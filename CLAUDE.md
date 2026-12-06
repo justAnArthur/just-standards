@@ -28,7 +28,21 @@ bun run format
 bun test ./engine ./packs
 ```
 
-There is no build: Bun runs the TypeScript. The desktop app in `app/` builds only inside just-apps.
+There is no build for the engine: Bun runs the TypeScript. The web app in `apps/web` is a Bun workspace:
+
+```bash
+bun --cwd apps/web dev
+```
+
+```bash
+bun --cwd apps/web test
+```
+
+```bash
+bun --cwd apps/web check
+```
+
+It runs on PGlite (`DATABASE_URL=pglite://.pglite`) without a Postgres server; its variables are in `apps/web/.env.example`.
 
 ## Layout
 
@@ -41,7 +55,8 @@ engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, 
 engine/core/shell/      running programs: run, gh, reading process output
 engine/sdk/             the public API packs import as just-standards/sdk; testing/ holds fixtures for pack tests
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
-app/src/                the desktop app: ui/, hooks/, domain/, native/
+apps/web/app/           the web app's routes (Next.js App Router)
+apps/web/src/           the web app's modules: env, db (Drizzle schema, migrations in apps/web/drizzle), auth, grid, runs
 .github/                workflows, the banner, brand assets
 ```
 

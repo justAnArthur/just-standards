@@ -1,0 +1,40 @@
+# The web app (apps/web): unit tests and types on every push and pull request, and the Playwright onboarding suite
+# against each Vercel preview once it is ready (Vercel reports a deployment_status). Repo-owned, not the toolkit's.
+name: web
+on:
+  push:
+    branches: [main]
+  pull_request:
+  deployment_status:
+
+jobs:
+  test:
+    if: github.event_name != 'deployment_status'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+        working-directory: apps/web
+      - run: bun run test
+        working-directory: apps/web
+      - run: bun run lint
+
+  e2e:
+    if: github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Preview'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+        working-directory: apps/web
+      - run: bunx playwright test
+        working-directory: apps/web
+        env:
+          E2E_BASE_URL: ${{ github.event.deployment_status.target_url }}
+          TEST_SIGN_IN_SECRET: ${{ secrets.TEST_SIGN_IN_SECRET }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
