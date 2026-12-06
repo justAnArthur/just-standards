@@ -1,5 +1,5 @@
 id: location-pages
-version: 1
+version: 2
 title: Every location has its own page with its address and hours
 label: location pages
 why: people search for "car rental Košice airport"; a page per location, indexable and with the address and opening hours in its text, is what ranks and what a map pin links to
@@ -10,6 +10,7 @@ tags: [seo]
 severity: should
 strength: substance
 scope: crawl
+layer: site
 owner_role: seo
 sources:
   - title: 'Google Search Central: Local business (LocalBusiness) structured data'

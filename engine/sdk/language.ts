@@ -1,0 +1,59 @@
+// Which language a page's copy is written in, told cheaply by counting each language's most common short words. Enough to
+// catch `<html lang="en">` on a Slovak page or an English page left untranslated; not a general language detector.
+
+/**
+ * Each language's frequent words that its neighbours don't share (Slovak `sa`, `pre`, `sú`; Czech `se`, `pro`, `jsou`), so
+ * close languages are told apart. Lowercased, as written.
+ */
+const STOPWORDS: Record<string, string[]> = {
+  en: 'the and of to in is for with on that this are you your from by at be or as our we it not have will can an all more'.split(' '),
+  sk: 'sa je pre na sú aj ako alebo ktoré ktorý ktorá že sme ste nie len tiež už pri zo so vás vám naše našich máme môžete ich bez'.split(' '),
+  cs: 'se je pro na jsou i jak nebo které který která že jsme jste ne jen také už při ze vás vám naše našich máme můžete jejich bez'.split(' '),
+  de: 'der die das und ist zu den mit von für auf nicht sie ein eine im dem des wir ihr sind auch oder bei aus wie'.split(' '),
+  fr: 'le la les et des est pour une dans du en que qui sur pas vous nous avec au ce sont aux par plus votre'.split(' '),
+  es: 'el la los las y de que en es por para con una del se su al lo como más sus nuestro está pero'.split(' '),
+  it: 'il la di che e per un una del della sono non con le gli nel alla anche come più dei questo nostro'.split(' '),
+  pl: 'i w na się z do jest nie że to jak dla od po są przez lub oraz także tylko może naszych'.split(' '),
+  hu: 'a az és hogy nem egy is van meg ha csak már mint vagy az el ez de még kell minden'.split(' '),
+  nl: 'de het een en van is dat op te zijn met voor niet aan er ook als bij door naar wij uw'.split(' '),
+  pt: 'o a os as e de que em um uma para com não do da dos das por mais se no na seu sua'.split(' '),
+  da: 'og i at det en til er som på de med han af for ikke der var mig sig men et har om vi jer'.split(' '),
+  sv: 'och i att det som en på är av för med till den har de inte om ett vi kan oss eller från'.split(' '),
+  fo: 'og í at er tað ein til sum á við hann hon ikki eru fyri hesin hetta vit tit frá eisini'.split(' '),
+  is: 'og í að er það á til sem við ekki um en fyrir eru hann hún frá eða þú við okkur'.split(' '),
+  fi: 'ja on ei se että oli kun mutta tai myös jos kuin ovat sekä tämä joka niin voi meidän'.split(' '),
+}
+
+/** Fewer hits than this, and the text is too short or too foreign to tell. */
+const MIN_HITS = 8
+/** The winner must count this many times the hits of the next language. */
+const MARGIN = 1.5
+
+export interface Detected {
+  /** ISO 639-1: `sk`, `en` */
+  language: string
+  /** stopword hits of the winner, and of the language it beat */
+  hits: number
+  runnerUp?: { language: string; hits: number }
+}
+
+/** The languages the detector knows. */
+export const DETECTABLE = Object.keys(STOPWORDS)
+
+/**
+ * The language of `text`, or undefined when it can't be told: too few common words, or two languages too close. With
+ * `among`, only those languages are compared (a site's own), which makes close pairs reliable.
+ */
+export function detectLanguage(text: string, among: string[] = DETECTABLE): Detected | undefined {
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? []
+  const counts = new Map<string, number>()
+  for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
+  const scored = among
+    .filter(language => STOPWORDS[language])
+    .map(language => ({ language, hits: [...new Set(STOPWORDS[language])].reduce((sum, word) => sum + (counts.get(word) ?? 0), 0) }))
+    .sort((a, b) => b.hits - a.hits)
+  const [best, next] = scored
+  if (!best || best.hits < MIN_HITS) return undefined
+  if (next && best.hits < MARGIN * next.hits) return undefined
+  return { language: best.language, hits: best.hits, ...(next ? { runnerUp: next } : {}) }
+}

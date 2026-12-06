@@ -51,10 +51,15 @@ function defaultsOf(probe: Probe) {
   const defaults: Defaults = {}
   let index = -1
   let configBefore = false
+  const updated = new Set<string>()
   probe.dataLayer?.forEach((entry, i) => {
     const args = 'args' in entry ? entry.args : 'push' in entry && Array.isArray(entry.push) ? entry.push : undefined
     if (!args) return
     if (args[0] === 'config' && index === -1) configBefore = true
+    // an update that grants before the visitor chose anything: consent given on their behalf
+    if (args[0] === 'consent' && args[1] === 'update' && typeof args[2] === 'object' && args[2]) {
+      for (const signal of SIGNALS) if ((args[2] as Record<string, unknown>)[signal] === 'granted') updated.add(signal)
+    }
     if (args[0] !== 'consent' || args[1] !== 'default' || typeof args[2] !== 'object' || !args[2]) return
     if (index === -1) index = i
     for (const signal of SIGNALS) {
@@ -68,21 +73,23 @@ function defaultsOf(probe: Probe) {
       if (value !== undefined) defaults[signal] = value ? 'granted' : 'denied'
     }
   }
-  return { defaults, found: index !== -1 || Object.keys(defaults).length > 0, configBefore }
+  for (const signal of SIGNALS) if (probe.ics?.[signal]?.update === true) updated.add(signal)
+  return { defaults, found: index !== -1 || Object.keys(defaults).length > 0, configBefore, grantedBeforeChoice: SIGNALS.filter(signal => updated.has(signal)) }
 }
 
 /**
  * When the page loads Google tags: the four Consent Mode v2 signals default to denied before any choice, set before the
- * first `config`, and the first hits say so (`gcs=G100`).
+ * first `config`, no `consent update` grants them before the visitor chooses, and the first hits say so (`gcs=G100`).
  */
 export default async function consentMode([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   if (!visit) return { state: 'error', evidence: 'no page was visited' }
   const probe = visit.probe as Probe
   const tags = visit.requests.filter(r => !r.interacted && GOOGLE_TAG.test(r.url))
   const hits = visit.requests.filter(r => !r.interacted && HIT.test(r.url))
-  if (tags.length === 0 && hits.length === 0 && !probe.gtag && !probe.gtm) return { state: 'pass', evidence: 'no Google tags on the page' }
+  if (tags.length === 0 && hits.length === 0 && !probe.gtag && !probe.gtm)
+    return { state: 'na', evidence: 'no Google tags on the page: no consent mode to set' }
 
-  const { defaults, found, configBefore } = defaultsOf(probe)
+  const { defaults, found, configBefore, grantedBeforeChoice } = defaultsOf(probe)
   const failures: string[] = []
   if (!found) failures.push('Google tags load, but no consent default is set before any choice')
   else {
@@ -93,6 +100,7 @@ export default async function consentMode([visit]: Visit[], _ctx: Context): Prom
       failures.push(`no default for ${missing.join(', ')}${missing.some(s => s.startsWith('ad_') && s !== 'ad_storage') ? ' (Consent Mode v2)' : ''}`)
     if (configBefore) failures.push("gtag('config') runs before gtag('consent', 'default')")
   }
+  if (grantedBeforeChoice.length) failures.push(`consent is updated to granted for ${grantedBeforeChoice.join(', ')} before the visitor chose anything`)
   const states = [...new Set(hits.map(hit => new URL(hit.url).searchParams.get('gcs') ?? 'none'))]
   if (states.includes('none')) failures.push('a Google Analytics hit before any choice carries no consent state (no gcs)')
   const notDenied = states.filter(state => state !== 'none' && state !== 'G100')

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every page that exists in several languages links each version, itself included, with `<link rel="alternate" hreflang>`: valid codes, an `x-default`, every target answering 200 and linking back. A single-language site passes without any.
+The check passes on the PR's preview, and every page that exists in several languages links each version, itself included, with `<link rel="alternate" hreflang>`: valid codes, an `x-default`, every target answering 200 and linking back. A site in more than one language that carries none fails; a single-language site is not applicable.
 Google only recommends `x-default` (a fallback for unmatched languages); this standard requires it, so add it.
 
 ## Make what is missing
@@ -15,6 +15,19 @@ Google only recommends `x-default` (a fallback for unmatched languages); this st
 
 ## Hand off only when
 Nothing on this item needs a person: which translations exist is in the CMS or the routes.
+
+## Owning layer
+- **site:** the Metadata API's `alternates.languages` (or the layout's `<link rel="alternate">`) built from the route's locale and its counterparts, and `x-default`.
+- **toolkit (payload-www):** the shared metadata helper that builds alternates from Payload's localized slugs; fix it there.
+- **cms-content:** a missing translation: add the page in the CMS; don't point its alternate at the other language's home.
+- Don't touch the sitemap, redirects or the switcher for this item.
+
+## Forbidden shortcuts
+- Alternates on the home page only, while inner pages carry none.
+- Every alternate pointing at each language's home instead of the page's own counterpart.
+- An alternate URL that redirects (`/en/` → `/en`) or answers 404.
+- One-way alternates (the English page lists Slovak, the Slovak page doesn't list English back).
+- `x-default` listed without the page itself, or `en_GB` spellings.
 
 ## Don't
 - Hard-code the alternates in the layout (every page then points at the other language's home page, and nothing is reciprocal).

@@ -1,5 +1,6 @@
 id: accessibility
-version: 2
+version: 3
+strict: true
 title: Accessibility
 description: 'What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor''s setting, and an accessibility statement.'
 kind: outcome
@@ -14,6 +15,9 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: a pass means a real fix. alt-text catches junk alt (file names, placeholders, one alt pasted on every image); html-lang reads the crawl and fails a lang that isn't the copy's language; viewport reads the crawl and fails initial-scale under 1; axe reads five pages; keyboard fails a transparent focus ring; skip-link reads three pages and presses Enter on the link; reduced-motion scrolls the page. Each item has a junk fixture, an owning layer and forbidden shortcuts; must items a verify.md."
   - version: 2
     date: 2026-12-06
     notes: "Items in groups (page, interaction); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: seo/image-alt → accessibility/alt-text; website/html-lang → accessibility/html-lang; accessibility/keyboard-nav → accessibility/keyboard; website/viewport → accessibility/viewport."

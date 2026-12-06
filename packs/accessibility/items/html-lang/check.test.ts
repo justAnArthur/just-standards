@@ -1,0 +1,29 @@
+import { afterAll, expect, test } from 'bun:test'
+import { html, site } from 'just-standards/sdk/testing/web'
+import htmlLang from './check.ts'
+
+const slovak =
+  '<h1>Požičovňa áut</h1><p>Sme požičovňa áut v Bratislave a na letisku. Ponúkame autá pre rodiny aj firmy, ktoré sa dajú vyzdvihnúť už ráno. Ceny sú bez skrytých poplatkov a pri dlhšom prenájme máme zľavy. Môžete si vybrať auto, ktoré vám vyhovuje, alebo nám zavolajte a poradíme vám, ako je to s poistením a so zálohou.</p>'
+const english =
+  '<h1>Car rental</h1><p>We are a car rental in Bratislava and at the airport. We offer cars for families and for companies, with no hidden fees. You can pick up your car in the morning, and our team will help you with the insurance and the deposit. All of our cars are new, and you can book them online with your card.</p>'
+
+const good = site({ '/': html('', slovak, 'sk'), '/en': html('', english, 'en'), '/kontakt': html('', '<h1>Kontakt</h1>', 'sk-SK') })
+const junk = site({ '/': html('', slovak, 'en'), '/a': html('', english, 'xx'), '/b': html('', english, 'sk_SK') })
+const homeOnly = site({ '/': html('', slovak, 'sk'), '/o-nas': html('', slovak, 'en') })
+afterAll(() => [good, junk, homeOnly].forEach(s => s.server.stop(true)))
+
+test('each page names a real language and its copy is in it', async () => {
+  expect(await htmlLang(good.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('sk ×2, en ×1') })
+})
+
+test('junk: lang="en" on a Slovak page, a made-up tag and the og:locale spelling fail', async () => {
+  const outcome = await htmlLang(junk.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/: lang="en", but the copy reads as Slovak (sk)')
+  expect(outcome.evidence).toContain('/a: lang="xx" is not a language tag')
+  expect(outcome.evidence).toContain('/b: lang="sk_SK" is not a language tag (write sk-SK)')
+})
+
+test('junk: a right lang on the home page alone fails on the inner page', async () => {
+  expect(await htmlLang(homeOnly.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/o-nas: lang="en"') })
+})
