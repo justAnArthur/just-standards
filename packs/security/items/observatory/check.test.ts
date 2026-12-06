@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
-import observatory, { atLeast, failedTests } from './check.ts'
+import { join } from 'node:path'
+import observatory, { atLeast, FLOOR, failedTests } from './check.ts'
 
 // A fake Observatory: each host answers what `scans` holds for it.
 const scans: Record<string, { status?: number; body: unknown }> = {}
@@ -78,7 +79,7 @@ test('a C fails and lists the failed tests from the latest scan', async () => {
   expect(asked).toEqual(['POST /api/v2/scan c.example', 'GET /api/v2/analyze c.example'])
 })
 
-test('an A passes with one request; the grade to reach is configurable', async () => {
+test('an A passes with one request; the grade to reach can be raised', async () => {
   scans['a.example'] = scan('A', 0)
   expect(await observatory(ctx('https://a.example'))).toEqual({
     state: 'pass',
@@ -87,9 +88,14 @@ test('an A passes with one request; the grade to reach is configurable', async (
   expect(asked).toHaveLength(1)
   process.env.STANDARDS_OBSERVATORY_GRADE = 'A+'
   expect((await observatory(ctx('https://a.example'))).state).toBe('fail')
-  process.env.STANDARDS_OBSERVATORY_GRADE = 'C'
+})
+
+test('junk: lowering the grade to reach through the environment changes nothing', async () => {
+  process.env.STANDARDS_OBSERVATORY_GRADE = 'F'
   scans['c2.example'] = scan('C', 1)
-  expect((await observatory(ctx('https://c2.example'))).state).toBe('pass')
+  const outcome = await observatory(ctx('https://c2.example'))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('under B+')
 })
 
 test('a host Observatory cannot scan, a server error and localhost are errors, never a pass', async () => {
@@ -104,4 +110,9 @@ test('a host Observatory cannot scan, a server error and localhost are errors, n
   process.env.STANDARDS_OBSERVATORY_URL = 'http://127.0.0.1:1'
   expect((await observatory(ctx('https://a.example'))).evidence).toStartWith("Observatory didn't answer for a.example")
   process.env.STANDARDS_OBSERVATORY_URL = server.url.origin
+})
+
+test('the floor is the grade item.yml names', async () => {
+  const item = Bun.YAML.parse(await Bun.file(join(import.meta.dir, 'item.yml')).text()) as { title: string }
+  expect(item.title).toContain(`grades the site ${FLOOR} or better`)
 })

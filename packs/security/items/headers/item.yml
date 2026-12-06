@@ -1,15 +1,20 @@
 id: headers
-version: 2
-title: Basic security headers
+version: 3
+title: Security headers on every response
 label: security headers
-why: HSTS keeps visitors on HTTPS and nosniff stops browsers guessing content types; scanners and buyers check both
+why: >-
+  HSTS keeps visitors on HTTPS, nosniff stops browsers guessing content types, frame protection stops clickjacking, a
+  referrer policy keeps booking IDs and search parameters away from third parties, a permissions policy stops an embedded
+  or injected third party asking for the camera, microphone or location in the site's name, and no version banner tells
+  a scanner which known vulnerabilities to try. One headers() block sets them for every response, inner pages and error
+  pages included; scanners and buyers check all of them.
 applies_to: [website, webapp]
 group: headers
-tags: [security]
+tags: [security, privacy]
 severity: must
 strength: format
-scope: home
-aliases: [website/security-headers]
+scope: crawl
+aliases: [website/security-headers, security/frame-protection, security/referrer-policy, security/permissions-policy, security/server-leak]
 owner_role: engineering
 sources:
   - title: 'MDN: Strict-Transport-Security'
@@ -18,13 +23,23 @@ sources:
     url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options'
   - title: 'OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security'
     url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts'
+  - title: 'MDN: Content-Security-Policy frame-ancestors'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors'
+  - title: 'MDN: X-Frame-Options'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options'
+  - title: 'OWASP Clickjacking Defense Cheat Sheet'
+    url: 'https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html'
+  - title: 'MDN: Referrer-Policy'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy'
+  - title: 'OWASP HTTP Headers Cheat Sheet: Referrer-Policy'
+    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy'
+  - title: 'MDN: Permissions-Policy'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy'
+  - title: 'OWASP HTTP Headers Cheat Sheet: Permissions-Policy'
+    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy'
+  - title: 'OWASP HTTP Headers Cheat Sheet: Server and X-Powered-By'
+    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server'
+  - title: 'OWASP WSTG: Fingerprint web server'
+    url: 'https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/'
 check:
-  kind: http
-  requests:
-    - path: /
-      expect:
-        - header: strict-transport-security
-          # at least a year (31536000 s), what MDN, OWASP and the HSTS preload list ask for
-          matches: 'max-age=(\d{9,}|[4-9]\d{7}|3[2-9]\d{6}|31[6-9]\d{5}|315[4-9]\d{4}|3153[6-9]\d{3})\b'
-        - header: x-content-type-options
-          equals: nosniff
+  kind: script

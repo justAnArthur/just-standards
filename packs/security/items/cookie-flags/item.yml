@@ -1,10 +1,12 @@
 id: cookie-flags
-version: 1
+version: 2
 title: Cookies carry Secure and SameSite, sessions HttpOnly
 label: cookie flags
-why: a cookie without Secure can be read on a hijacked http:// request, one without SameSite rides along on other sites' requests, and a session cookie script can read is what an injected script steals
+why: >-
+  a cookie without Secure can be read on a hijacked http:// request, one without SameSite rides along on other sites'
+  requests, and a session cookie script can read is what an injected script steals. Read from every Set-Cookie of the
+  crawl sample, the redirect hops and the login pages, so a cookie set on an inner page or a locale redirect counts too
 applies_to: [website, webapp]
-applies_when: { feature: cookies }
 group: cookies
 tags: [security, privacy]
 severity: should
