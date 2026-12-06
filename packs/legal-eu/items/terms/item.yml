@@ -1,6 +1,6 @@
 id: terms
-version: 2
-title: The home page links the terms, and they cover the price, cancellation and complaints
+version: 3
+title: The home page links the terms, and a selling site's terms cover the price, cancellation and complaints
 label: terms
 why: a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; Slovak and EU consumer law make them binding only when they were available
 applies_to: [website, webapp]

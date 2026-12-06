@@ -1,7 +1,7 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
-import { legalNames, validCvr, validIco, validVat } from '../../legal.ts'
+import { companyIds, legalNames, validId, validVat, vatCandidate } from '../../legal.ts'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
@@ -13,6 +13,8 @@ export async function pagesFor(url: string) {
 export interface Facts {
   site: string
   names: string[]
+  /** a name written right before a valid company ID, without a legal form: a sole trader ("Ján Novák - NOVASTAV"), a municipality */
+  holders: string[]
   /** company IDs with their label: `IČO 31322832`, `HRB 12345`, `CVR 12345678` */
   ids: string[]
   dic: string[]
@@ -26,30 +28,45 @@ export interface Facts {
   pages: string[]
 }
 
-const ID =
-  /\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|FN|V-tal|Reg\.?\s?no\.?|Company (?:registration )?(?:number|no\.?)|Registration (?:number|no\.?)|Cégjegyzékszám)\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{4,12})/giu
 const DIC = /\bDIČ\s*[:.]?\s*(\d{10})\b/giu
-/** A VAT number after its label: a country prefix, then groups a space separates only when a digit follows. */
+/**
+ * A value after a VAT label, in any case: a two-letter prefix (CHE for Switzerland), then groups a space, dot or dash
+ * separates only when a digit follows. `vatCandidate` keeps only the values that are VAT numbers at all.
+ */
 const VAT_ID =
-  /\b(?:IČ\s?DPH|VAT(?: ID| No\.?| number| reg\.? no\.?)?|USt-?Id(?:Nr)?\.?|UID|TVA|IVA|BTW|MOMS(?:-?nr\.?)?|NIP|ALV)\s*[:.]?\s*([A-Z]{2}\s?(?:[0-9A-Z+*]{1,12}(?:[\s.](?=\d))?){1,4})/gu
+  /\b(?:IČ\s?DPH|VAT(?:[\s-]?(?:ID|No\.?|number|reg(?:istration)?\.?\s?(?:no\.?|number)?))?|USt-?Id(?:Nr)?\.?|MwSt\.?-?(?:Nr|ID)\.?|UID|TVA(?: intracommunautaire)?|IVA|BTW(?:-?(?:nummer|nr\.?|id))?|MOMS(?:-?nr\.?)?|NIP|ALV)\s*[:.]?\s*((?:CHE|[A-Z]{2})[\s-]?(?:[0-9A-Z+*]{1,12}(?:[\s.-](?=\d))?){1,4})/giu
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi
 const PHONE = /(?:\+|00)\d{2,3}[\s/()-]*\d(?:[\s/()-]?\d){6,11}|\b0\d{1,3}[\s/-]\d{3}[\s/-]?\d{3,4}\b/g
-/** A postcode: Slovak and Czech `811 01`, four or five digits before a town, Faroese `FO-100`. */
-const POSTCODE = /\b\d{3}\s\d{2}\b|\b(?:[A-Z]{1,2}-)?\d{4,5}\s+\p{Lu}\p{L}+|\bFO-?\d{3}\b/gu
+/** A postcode: Slovak and Czech `811 01`, UK `EC1A 1BB`, Polish `00-950` and four or five digits before a town, Faroese `FO-100`. */
+const POSTCODE = /\b\d{3}\s\d{2}\b|\b[A-Z]{1,2}\d[A-Z\d]?\s\d[A-Z]{2}\b|\b(?:[A-Z]{1,2}-)?(?:\d{4,5}|\d{2}-\d{3})\s+\p{Lu}\p{L}+|\bFO-?\d{3}\b/gu
 const AROUND = 50
+/** Two to six capitalised words ending a phrase, a dash or ampersand between: "Ján Novák - NOVASTAV", "Mesto Senec". */
+const HOLDER = /(?<![\p{L}'’-])\p{Lu}[\p{L}'’-]*(?:\s+(?:[-–&]\s+)?\p{Lu}[\p{L}'’-]*){1,5}$/u
 
 const distinct = (values: string[]) => [...new Set(values.map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean))]
 
+/** The name right before a company ID: the capitalised words that end its sentence's first phrase (up to a comma). */
+function holderBefore(text: string, index: number) {
+  const before = text.slice(Math.max(0, index - 80), index)
+  const sentence = before.slice(Math.max(...[...'.;:!?|'].map(mark => before.lastIndexOf(mark))) + 1)
+  return (sentence.split(',')[0] ?? '').trim().match(HOLDER)?.[0]
+}
+
 /** The operator facts of each page (visible text and JSON-LD), merged. */
 export async function factsOf(site: string, pages: { url: string; html: string }[]): Promise<Facts> {
-  const facts: Facts = { site, names: [], ids: [], dic: [], vat: [], emails: [], phones: [], addresses: [], jsonLd: [], pages: [] }
+  const facts: Facts = { site, names: [], holders: [], ids: [], dic: [], vat: [], emails: [], phones: [], addresses: [], jsonLd: [], pages: [] }
   for (const { url, html } of pages) {
     const text = await visibleText(html)
     const before = JSON.stringify(facts)
     facts.names.push(...legalNames(text))
-    facts.ids.push(...[...text.matchAll(ID)].map(match => `${match[1]} ${match[2]}`))
+    const ids = companyIds(text)
+    facts.ids.push(...ids.map(id => `${id.label} ${id.number}`))
+    for (const id of ids) {
+      const holder = validId(id.label, id.number) ? holderBefore(text, id.index) : undefined
+      if (holder) facts.holders.push(holder)
+    }
     facts.dic.push(...[...text.matchAll(DIC)].map(match => match[1] ?? ''))
-    facts.vat.push(...[...text.matchAll(VAT_ID)].map(match => (match[1] ?? '').replace(/[\s.]/g, '')))
+    facts.vat.push(...[...text.matchAll(VAT_ID)].flatMap(match => vatCandidate(match[1] ?? '') ?? []))
     facts.emails.push(...(text.match(EMAIL) ?? []), ...[...html.matchAll(/href=["']mailto:([^"'?]+)/gi)].map(match => match[1] ?? ''))
     facts.phones.push(...(text.match(PHONE) ?? []), ...[...html.matchAll(/href=["']tel:([^"']+)/gi)].map(match => match[1] ?? ''))
     facts.addresses.push(
@@ -67,19 +84,19 @@ export async function factsOf(site: string, pages: { url: string; html: string }
     }
     if (JSON.stringify(facts) !== before) facts.pages.push(pathOf(url))
   }
-  for (const key of ['names', 'ids', 'dic', 'vat', 'emails', 'phones', 'addresses'] as const) facts[key] = distinct(facts[key])
+  for (const key of ['names', 'holders', 'ids', 'dic', 'vat', 'emails', 'phones', 'addresses'] as const) facts[key] = distinct(facts[key])
   return facts
 }
 
 /** What the facts can't be, checked without a model: missing, or IDs and VAT numbers that are not in their format. */
 export function factGaps(facts: Facts) {
   const gaps: string[] = []
-  if (facts.names.length === 0 && !facts.jsonLd.some(entry => entry.legalName)) gaps.push('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)')
+  if (facts.names.length === 0 && facts.holders.length === 0 && !facts.jsonLd.some(entry => entry.legalName))
+    gaps.push('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)')
   if (facts.ids.length === 0) gaps.push('no company ID (IČO, the register number)')
   for (const id of facts.ids) {
-    const [label = '', number = ''] = id.split(/\s(.*)/s)
-    if (/^(IČO|IČ|ICO)$/i.test(label) && !validIco(number)) gaps.push(`${id} is not a valid IČO (8 digits with a check digit)`)
-    if (/^CVR$/i.test(label) && !validCvr(number)) gaps.push(`${id} is not a valid CVR number`)
+    const [label = '', number = ''] = id.split(/\s(?=\d)(.*)/s)
+    if (!validId(label, number)) gaps.push(`${id} is not a valid ${/^CVR$/i.test(label) ? 'CVR number' : 'IČO (8 digits with a check digit)'}`)
   }
   const vat = [...facts.vat, ...facts.jsonLd.map(entry => entry.vatID?.replace(/[\s.]/g, '')).filter((value): value is string => !!value)]
   for (const number of new Set(vat)) if (!validVat(number)) gaps.push(`VAT number ${number} is not in its country's format`)
