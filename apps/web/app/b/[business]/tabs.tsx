@@ -13,7 +13,7 @@ const TABS: { id: BusinessTab; label: string; path: string }[] = [
 
 export function BusinessTabs({ slug, current }: { slug: string; current: BusinessTab }) {
   return (
-    <nav aria-label="Business" className="flex gap-1 overflow-x-auto border-border border-b">
+    <nav aria-label="Business" className="flex shrink-0 gap-1 overflow-x-auto border-border border-b">
       {TABS.map(tab => (
         <Link
           key={tab.id}

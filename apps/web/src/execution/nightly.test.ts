@@ -43,17 +43,15 @@ const business = async (n: number, login: string, repos: Repo[]) => {
     await db.insert(schema.installationRepo).values({ id: r.id, installationId: n, fullName: r.full_name, private: true })
     const name = r.full_name.split('/')[1]
     await db.insert(schema.asset).values({ id: `${id}-${name}`, businessId: id, slug: name!, kind: 'repo', name: r.full_name, repoId: r.id, repo: r.full_name })
-    await db
-      .insert(schema.asset)
-      .values({
-        id: `${id}-${name}-site`,
-        businessId: id,
-        slug: `${name}-site`,
-        kind: 'website',
-        name: `${name}.com`,
-        url: `https://${name}.com`,
-        parentId: `${id}-${name}`,
-      })
+    await db.insert(schema.asset).values({
+      id: `${id}-${name}-site`,
+      businessId: id,
+      slug: `${name}-site`,
+      kind: 'website',
+      name: `${name}.com`,
+      url: `https://${name}.com`,
+      parentId: `${id}-${name}`,
+    })
   }
   await db
     .insert(schema.checkRun)

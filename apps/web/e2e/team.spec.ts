@@ -8,7 +8,7 @@ for (const viewport of [
   { name: 'desktop', width: 1280, height: 800 },
   { name: 'mobile', width: 390, height: 844 },
 ] as const)
-  test(`an owner invites a teammate, who gets in; assets get owners, on ${viewport.name}`, async ({ page, baseURL }, info) => {
+  test(`an owner invites a teammate, who gets in; assets get owners, on ${viewport.name}`, async ({ page, browser, baseURL }, info) => {
     test.setTimeout(90_000)
     const org = `team${viewport.name}`
     const mate = `mate-${viewport.name}`
@@ -37,6 +37,7 @@ for (const viewport of [
     await team.getByRole('combobox', { name: `Owner of ${org}-www` }).click()
     await page.getByRole('option', { name: `${org}-owner` }).click()
     await expect(team.getByRole('combobox', { name: `Owner of ${org}-www` })).toContainText(`${org}-owner`)
+    await expect(page.getByRole('listbox')).toHaveCount(0)
     const nightly = page.getByRole('switch', { name: 'Check changed repos every night' })
     await expect(nightly).toBeChecked()
     await nightly.click()
@@ -44,19 +45,22 @@ for (const viewport of [
     await expectAccessible(page)
     await shoot(page, 'team-1-settings')
 
-    // The teammate signs in: the invite lets them in and makes them a member.
-    await signIn(page, baseURL, info, mate, `gho_${mate}-org`)
-    await page.goto('/dashboard')
-    await expect(page.getByRole('list', { name: 'Businesses' })).toContainText(org)
-    await page.goto(`/b/${org}/settings#team`)
-    await expect(page.locator('section[aria-labelledby=team]').getByRole('list', { name: 'Members' })).toContainText('invited')
-    await expect(page.getByText('Only an owner invites people and removes them.')).toBeVisible()
-    await expectAccessible(page)
-    await shoot(page, 'team-2-member')
+    // The teammate signs in, in a browser of their own: the invite lets them in and makes them a member.
+    const theirs = await browser.newContext({ viewport: viewport })
+    const matePage = await theirs.newPage()
+    await signIn(matePage, baseURL, info, mate, `gho_${mate}-org`)
+    await matePage.goto('/dashboard')
+    await expect(matePage.getByRole('list', { name: 'Businesses' })).toContainText(org)
+    await matePage.goto(`/b/${org}/settings#team`)
+    await expect(matePage.locator('section[aria-labelledby=team]').getByRole('list', { name: 'Members' })).toContainText('invited')
+    await expect(matePage.getByText('Only an owner invites people and removes them.')).toBeVisible()
+    await expectAccessible(matePage)
+    await shoot(matePage, 'team-2-member')
+    await theirs.close()
 
-    // Back as the owner: the invited member can be removed.
-    await signIn(page, baseURL, info, `${org}-owner`, `gho_${org}`)
-    await page.goto(`/b/${org}/settings#team`)
+    // The owner sees them joined, and can remove them.
+    await page.reload()
+    await expect(page.getByRole('list', { name: 'Members' })).toContainText(`@${mate} · invited`)
     await page.getByRole('button', { name: new RegExp(`^Remove ${mate}`) }).click()
     await expect(page.getByRole('list', { name: 'Members' })).not.toContainText(mate)
   })

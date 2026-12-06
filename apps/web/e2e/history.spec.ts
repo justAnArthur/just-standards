@@ -65,6 +65,7 @@ for (const viewport of [
     await page.getByRole('link', { name: 'History', exact: true }).click()
 
     const sections = ['Pass rate', 'By asset', 'Failing longest', 'Recent changes']
+    await expect(page.getByRole('heading', { name: 'Recent changes', level: 2 })).toBeVisible()
     const headings = await page.getByRole('heading', { level: 2 }).allTextContents()
     expect(headings.filter(text => sections.includes(text))).toEqual(sections)
     await expect(page.getByTestId('pass-rate-change')).toHaveText('No change since the previous run')
