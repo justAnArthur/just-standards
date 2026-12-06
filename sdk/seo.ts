@@ -1,6 +1,6 @@
-import type { Context } from '../core/checks/context.ts'
-import { crawl, type Page } from '../core/crawl.ts'
-import type { Outcome } from '../core/schema.ts'
+import type { Context } from '../core/checks/index.ts'
+import { crawl, type Page } from '../core/checks/index.ts'
+import type { Outcome } from '../core/workspace/index.ts'
 
 /** The crawl's page count: the same as a `crawl` item's default, so every seo item reads one shared crawl. */
 export const PAGES = 20

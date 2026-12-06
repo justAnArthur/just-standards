@@ -1,4 +1,4 @@
-import type { RunRecord } from '../runs'
+import type { RunRecord } from '../domain/runs'
 
 /** What the web host's `standards fix` works on: the run's facts, as the CLI would know them. */
 export interface FixPlan {

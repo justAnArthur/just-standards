@@ -1,0 +1,57 @@
+# Standards
+
+What a business holds the things it runs to, how each is checked, and how a failure is fixed.
+
+## Language
+
+**Business**:
+An owner whose **Assets** are held to the **Packs** it adopts, with its own context for **Workers**.
+_Avoid_: client, account, org
+
+**Asset**:
+One thing a **Business** runs and is checked: a website, a web app or a repo.
+_Avoid_: site (for all kinds), project, target
+
+**Workspace**:
+The folder that holds the **Businesses**, the **Workers**, the **Pack sources** and the saved results.
+_Avoid_: config, state dir
+
+**Pack**:
+A versioned set of **Items** on one subject, adopted by a **Business** as a whole.
+_Avoid_: ruleset, profile, category
+
+**Item**:
+One standard in a **Pack**: why it matters, the **Check** that measures it and the **Recipe** that fixes it.
+_Avoid_: rule, requirement, standard (for one item)
+
+**Check**:
+How an **Item** is measured on an **Asset**, ending in pass, fail, error or not applicable, with evidence.
+_Avoid_: test, audit, probe
+
+**Recipe**:
+The instructions a **Worker** follows to make an **Item** pass, and when to hand off to a person.
+_Avoid_: playbook, fix guide
+
+**Cell**:
+One **Item** on one **Asset**: the unit the grid shows and a **Fix run** works on.
+_Avoid_: finding, result row
+
+**Waiver**:
+A **Business**'s recorded decision that a **Cell** doesn't apply, with a reason and an expiry.
+_Avoid_: exception, ignore, skip
+
+**Worker**:
+A Claude Code preset that runs **Fix runs**: its model, effort, permissions and allowed tools.
+_Avoid_: agent, bot, runner
+
+**Fix run**:
+A **Worker** fixing failing **Cells** of one **Asset** in its own worktree, ending in a pull request.
+_Avoid_: job, task, fix
+
+**Pack source**:
+A repo or folder of **Packs** a **Workspace** loads besides the built-in ones.
+_Avoid_: plugin, registry, extension
+
+**Stack**:
+Notes on how a kind of codebase is built, given to **Workers** for **Assets** on it.
+_Avoid_: framework, template

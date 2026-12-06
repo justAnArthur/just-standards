@@ -2,7 +2,7 @@
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '../../core/checks/context.ts'
+import type { Context } from '../../core/checks/index.ts'
 import { html, site } from './web.ts'
 
 export { html, site }

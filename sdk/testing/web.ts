@@ -1,6 +1,6 @@
-import type { Context } from '../../core/checks/context.ts'
-import type { LoadedItem } from '../../core/load.ts'
-import type { Business } from '../../core/schema.ts'
+import type { Context } from '../../core/checks/index.ts'
+import type { LoadedItem } from '../../core/workspace/index.ts'
+import type { Business } from '../../core/workspace/index.ts'
 
 type Route = string | ((origin: string, request: Request) => string | Response)
 

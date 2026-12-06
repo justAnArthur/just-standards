@@ -1,0 +1,48 @@
+# just-standards
+
+Standards as packs of checks and recipes, a CLI that checks a business's assets against them, and Claude Code as the fixer. The domain's words are in [GLOSSARY.md](GLOSSARY.md); how to write a pack is in [docs/packs.md](docs/packs.md).
+
+## Commands
+
+```bash
+bun install
+```
+
+```bash
+bun cli/standards.ts validate
+```
+
+```bash
+bun run check
+```
+
+```bash
+bun test ./core ./packs ./sdk
+```
+
+There is no build: Bun runs the TypeScript. The desktop app in `app/` builds only inside just-apps.
+
+## Layout
+
+```text
+cli/standards.ts     the CLI: parses arguments and calls the modules below through their index.ts
+core/workspace/      the model: schema, loading a workspace and its packs and pack sources, writing config
+core/checks/         running a check: context, expectations, cells and status; kinds/ (one runner per check kind), web/ (browser, crawl, HTML, consent, trackers)
+core/catalog/        validating and watching packs: recipes, self-contained imports, cited sources
+core/fix/            fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+core/shell/          running programs: run, gh, reading process output
+sdk/                 the public API packs import as just-standards/sdk; testing/ holds fixtures for pack tests
+packs/<pack>/        the built-in, generic packs: pack.yml, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
+stacks/              what fix runs learned about a stack, added to fix prompts
+app/src/             the desktop app: ui/, hooks/, domain/, native/
+docs/                spec, milestones, pack authoring, the rework plan
+```
+
+## Rules
+
+- A module is entered through its `index.ts`. Import `core/checks/index.ts`, not `core/checks/kinds/http.ts`, from outside `core/checks`. Dependencies point one way: `fix` and `catalog` use `checks`, `checks` uses `workspace`, all may use `shell`.
+- A pack imports only `just-standards/sdk` and its own files; `standards validate` fails anything else.
+- The `architecture` pack checks this repo too (`module-layout`, `module-seams`, `domain-glossary`): keep them passing.
+- Commits are Conventional Commits with a scope (`feat(packs):`, `fix(core):`), see `.github/AGENTS.md`; the release workflow reads them.
+
+@.github/AGENTS.md
