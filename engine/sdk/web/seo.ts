@@ -1,5 +1,5 @@
-import { type Context, crawl, type Page, sampled } from '../core/checks/index.ts'
-import type { Outcome } from '../core/workspace/index.ts'
+import { type Context, crawl, type Page, sampled } from '../../core/checks/index.ts'
+import type { Outcome } from '../../core/workspace/index.ts'
 
 export { isHome, pool, some } from './site.ts'
 

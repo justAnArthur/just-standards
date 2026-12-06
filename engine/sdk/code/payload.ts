@@ -1,5 +1,5 @@
-import type { Context } from '../core/checks/index.ts'
-import type { Outcome } from '../core/workspace/index.ts'
+import type { Context } from '../../core/checks/index.ts'
+import type { Outcome } from '../../core/workspace/index.ts'
 import { type Checkout, type Finding, type NextApp, perApp } from './next.ts'
 
 export { grep, lines, listed, source, withoutComments } from './next.ts'
