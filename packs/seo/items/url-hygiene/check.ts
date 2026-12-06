@@ -1,15 +1,8 @@
 import { type Context, type Outcome, pathOf, sitemapOf, sitemapPages } from 'just-standards/sdk'
 import { htmlPages } from 'just-standards/sdk/seo'
+import { decoded } from 'just-standards/sdk/site'
 
 const SHOWN = 3
-
-const decoded = (path: string) => {
-  try {
-    return decodeURIComponent(path)
-  } catch {
-    return path
-  }
-}
 
 const examples = (urls: string[]) => `${urls.slice(0, SHOWN).map(pathOf).join(', ')}${urls.length > SHOWN ? ` and ${urls.length - SHOWN} more` : ''}`
 

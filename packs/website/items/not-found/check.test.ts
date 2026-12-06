@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
-import notFound, { isHome } from './check.ts'
+import notFound from './check.ts'
 
 // What the server answers for an unknown path.
 let answer: 'branded' | 'locale' | 'soft' | 'empty' | 'crash' | 'json' | 'redirect-home' = 'branded'
@@ -22,23 +22,6 @@ const server = Bun.serve({
 afterAll(() => server.stop(true))
 
 const check = (path = '/') => notFound({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}${path}` } } as Context)
-
-describe('isHome', () => {
-  const page = 'https://www.avis.sk/x'
-  test('the root, with or without www, and a locale home', () => {
-    expect(isHome('/', page, 'https://www.avis.sk')).toBe(true)
-    expect(isHome('https://avis.sk', page, 'https://www.avis.sk/')).toBe(true)
-    expect(isHome('/en/', page, 'https://www.avis.sk')).toBe(true)
-    expect(isHome('/en-gb', page, 'https://www.avis.sk')).toBe(true)
-  })
-  test('not another page, host or scheme; under a subpath, its own root', () => {
-    expect(isHome('/kontakt', page, 'https://www.avis.sk')).toBe(false)
-    expect(isHome('https://avis.fo/', page, 'https://www.avis.sk')).toBe(false)
-    expect(isHome('mailto:a@avis.sk', page, 'https://www.avis.sk')).toBe(false)
-    expect(isHome('/', 'https://me.github.io/modo/ui/x', 'https://me.github.io/modo/ui/')).toBe(false)
-    expect(isHome('/modo/ui/', 'https://me.github.io/modo/ui/x', 'https://me.github.io/modo/ui/')).toBe(true)
-  })
-})
 
 describe('not-found', () => {
   test('passes a 404 HTML page that links home', async () => {

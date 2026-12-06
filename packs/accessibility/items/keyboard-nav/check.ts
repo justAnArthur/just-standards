@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core'
-import { type Context, dismissConsent, type Focus, type Outcome, type Visit } from 'just-standards/sdk'
+import type { Context, Focus, Outcome, Visit } from 'just-standards/sdk'
+import { closeBanner } from 'just-standards/sdk/probe'
 import type { DomDocument, DomField } from 'just-standards/sdk/dom'
 
 declare const document: DomDocument, innerHeight: number, scrollY: number
@@ -51,9 +52,8 @@ function markTargets(max: number) {
   return { targets, tabbable }
 }
 export async function probe(page: Page): Promise<Probe> {
-  const dismissed = await dismissConsent(page)
-  const marked = await page.evaluate(markTargets, TARGETS)
-  return { ...(dismissed ? { dismissed: dismissed.text } : {}), ...marked }
+  const dismissed = await closeBanner(page)
+  return { ...dismissed, ...(await page.evaluate(markTargets, TARGETS)) }
 }
 
 const name = (stop: Focus) => `"${stop.text || stop.href || stop.tag}" (${stop.tag})`

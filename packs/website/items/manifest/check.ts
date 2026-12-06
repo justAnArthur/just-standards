@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
+import { homePage } from 'just-standards/sdk/site'
 
 interface Icon {
   src?: string
@@ -37,14 +38,8 @@ export function manifestProblems(manifest: Manifest): string[] {
 
 /** The home page links a web app manifest with a name, start_url, theme and background colours, and 192 and 512 px icons that load. */
 export default async function manifest({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  let page: Response
-  try {
-    page = await get(asset.url)
-  } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
-  }
-  if (page.status !== 200) return { state: 'error', evidence: challenged(page) ?? `${asset.url} answered ${page.status}` }
+  const page = await homePage({ asset })
+  if (!(page instanceof Response)) return page
   const home = page.url || asset.url
   const link = (await select(await page.text(), 'link[rel~="manifest"]'))[0]?.attrs.href
   if (!link) return { state: 'fail', evidence: 'the home page has no <link rel="manifest">' }

@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
-import brokenImages, { imagesOf, shown } from './check.ts'
+import brokenImages, { imageUrls, shown } from './check.ts'
 
 const png = () => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } })
 const good = site(
@@ -28,7 +28,7 @@ afterAll(() => [good, bad].forEach(s => s.server.stop(true)))
 
 test('reads img src, the first srcset candidate and picture sources; skips data: and video sources', async () => {
   expect(
-    await imagesOf(
+    await imageUrls(
       '<img src="/a.png"><img srcset="/b.png 1x, /b2.png 2x"><picture><source srcset="/c.png 640w"></picture><video><source src="/v.mp4"></video><img src="data:x">',
       'https://a.example/x/',
     ),

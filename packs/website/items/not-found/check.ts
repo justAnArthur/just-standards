@@ -1,20 +1,5 @@
-import { type Context, get, hostOf, type Outcome, resolve, select } from 'just-standards/sdk'
-
-const trimSlash = (path: string) => path.replace(/\/+$/, '')
-
-/** A link to the site's home: its base path, or a locale's home under it (`/sk`, `/en-gb/`), on the same host with or without `www.`. */
-export function isHome(href: string, page: string, base: string) {
-  let url: URL
-  try {
-    url = new URL(href, page)
-  } catch {
-    return false
-  }
-  if (!/^https?:$/.test(url.protocol) || hostOf(url.href) !== hostOf(base)) return false
-  const root = trimSlash(new URL(base).pathname)
-  const path = trimSlash(url.pathname)
-  return path === root || new RegExp(`^${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/[a-z]{2}(-[a-z]{2,4})?$`, 'i').test(path)
-}
+import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
+import { anchorsOf, isHome } from 'just-standards/sdk/site'
 
 export default async function notFound({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -33,9 +18,9 @@ export default async function notFound({ asset }: Context): Promise<Outcome> {
   if (!/html/.test(response.headers.get('content-type') ?? '')) {
     return { state: 'fail', evidence: `${url} answered 404 with ${response.headers.get('content-type') || 'no content type'}, not an HTML page` }
   }
-  const links = await select(html, 'a[href]')
+  const links = await anchorsOf(html)
   const page = response.url || url
-  if (!links.some(link => isHome(link.attrs.href as string, page, asset.url as string))) {
+  if (!links.some(link => URL.canParse(link.href, page) && isHome(new URL(link.href, page).href, asset.url as string))) {
     const body = (html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? '').replace(/<(script|style|template)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '')
     const empty = body.trim() === '' ? ': its body is empty as served, so the page only exists once JavaScript runs' : ''
     return { state: 'fail', evidence: `${url} answers 404, but its HTML has no link to the home page (${links.length} links)${empty}` }

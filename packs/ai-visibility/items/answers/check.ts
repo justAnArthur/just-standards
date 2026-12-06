@@ -1,14 +1,12 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { statusOf } from 'just-standards/sdk/links'
+import { reachable } from 'just-standards/sdk/links'
 import { askAbout, findPages } from 'just-standards/sdk/pages'
 
 /** Where a site answers its customers' questions: the home page, the FAQ, the (rental) terms and the pricing page. */
 export async function pagesFor(url: string) {
   const found = await findPages(url)
   if (!found) return undefined
-  const urls = [...new Set([found.home, found.faq, found.terms, found.pricing].filter((page): page is string => Boolean(page)))]
-  const statuses = await Promise.all(urls.map(statusOf))
-  return urls.filter((_, i) => statuses[i] === 200)
+  return reachable([found.home, found.faq, found.terms, found.pricing])
 }
 
 export default async function answers(ctx: Context): Promise<Outcome> {

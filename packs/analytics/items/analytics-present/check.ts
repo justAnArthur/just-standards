@@ -1,4 +1,5 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { homePage } from 'just-standards/sdk/site'
 
 /**
  * Each tool by what its loader leaves in the HTML: a script URL, its snippet, or (in a Next.js page) the props of its
@@ -42,14 +43,8 @@ export function toolsIn(html: string): Found[] {
 
 /** The home page loads a known analytics tool, directly or once the visitor consents. */
 export default async function analyticsPresent({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  let response: Response
-  try {
-    response = await get(asset.url)
-  } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
-  }
-  if (response.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${response.status}` }
+  const response = await homePage({ asset })
+  if (!(response instanceof Response)) return response
   const found = toolsIn(await response.text())
   if (found.length === 0) {
     return { state: 'fail', evidence: `${asset.url} loads none of ${TOOLS.map(tool => tool.name).join(', ')} in its HTML` }
