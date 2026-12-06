@@ -96,7 +96,8 @@ for (const viewport of [
     await expect(failingPane.getByLabel('Reason')).toBeHidden()
     await shoot(page, 'details-5-waived')
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('button', { name: `${failingName}: Waived` })).toBeVisible()
+    // On a phone the grid scrolls sideways: the cell is there, maybe out of view.
+    await expect(page.getByRole('button', { name: `${failingName}: Waived` })).toHaveCount(1)
     await page.getByRole('link', { name: 'Settings', exact: true }).first().click()
     const waivers = page.getByRole('list', { name: 'Waivers' })
     await expect(waivers).toContainText('The client has no logo yet')

@@ -27,12 +27,26 @@ export function usePaneHref() {
   }
 }
 
-/** A pane: labelled, with its own focus loop and Esc to close. */
-export function PaneFrame({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A pane: labelled, with its own focus loop and Esc to close. `close` is where Esc goes: the page without its panes,
+ * unless told (a pack's pane drops `?pack=` too).
+ */
+export function PaneFrame({ label, close: closeTo, children }: { label: string; close?: string; children: ReactNode }) {
   const router = useRouter()
   const href = usePaneHref()
   const root = useRef<HTMLDivElement>(null)
-  const close = href(null)
+  const close = closeTo ?? href(null)
+  // Esc closes the pane wherever focus is: a waive or a lift re-renders the pane and may drop focus to the body. A
+  // menu inside that handles Esc itself stops it before it gets here.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      router.push(close, { scroll: false })
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [router, close])
   useEffect(() => {
     // A pane opened from another (an item from a pack) finds focus on the body: the page's main region stands in.
     const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined
@@ -54,10 +68,6 @@ export function PaneFrame({ label, children }: { label: string; children: ReactN
       aria-label={label}
       className="flex min-h-0 flex-1 flex-col overflow-y-auto select-text"
       onKeyDown={event => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          router.push(close, { scroll: false })
-        }
         if (event.key !== 'Tab' || !root.current) return
         const stops = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null)
         const [first, last] = [stops[0], stops.at(-1)]

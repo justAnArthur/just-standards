@@ -26,17 +26,8 @@ export function PackPane({ slug, pack, business, cells }: { slug: string; pack: 
   const href = usePackHref()
   const close = () => router.push(href(null), { scroll: false })
   return (
-    // PaneFrame's own Esc keeps `?pack=`: this one, caught first, closes the pack.
-    // biome-ignore lint/a11y/noStaticElementInteractions: it only closes on Esc; the pane's controls are the focusable ones.
-    <div
-      className="flex min-h-0 flex-1 flex-col"
-      onKeyDownCapture={event => {
-        if (event.key !== 'Escape') return
-        event.stopPropagation()
-        close()
-      }}
-    >
-      <PaneFrame label={`${pack.title} pack`}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <PaneFrame label={`${pack.title} pack`} close={href(null)}>
         <PackDetail
           pack={pack}
           businesses={[business]}
