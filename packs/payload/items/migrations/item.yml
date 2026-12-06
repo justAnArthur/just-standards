@@ -5,8 +5,12 @@ label: Migrations
 why: >-
   with push on, Payload alters the production database from whatever code booted, and a deploy can drop columns with content in them; committed migrations, run before the build, change it on purpose and the same way everywhere
 applies_to: [repo]
-category: ops
+group: cms
+tags: [ops]
 severity: must
+strength: format
+scope: repo
+fix: propose
 sources:
   - title: Payload docs, Migrations
     url: https://payloadcms.com/docs/database/migrations

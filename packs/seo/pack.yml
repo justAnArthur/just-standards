@@ -1,19 +1,29 @@
 id: seo
-version: 1
+version: 2
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a sample of the sitemap (one crawl shared by every item).
+kind: outcome
 items:
-  - titles
-  - descriptions
+  # crawl
+  - { id: canonical-host, since: 2 }
   - canonical-self
-  - one-h1
-  - hreflang
-  - internal-links
-  - image-alt
   - indexable
-  - breadcrumbs
+  - internal-links
+  - { id: robots, since: 2 }
+  - { id: sitemap, since: 2 }
   - url-hygiene
+  # page
+  - descriptions
+  - one-h1
+  - titles
+  - { id: meta-basics, since: 2 }
+  # structured-data
+  - breadcrumbs
+  - { id: organization, since: 2 }
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (crawl, page, structured-data); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/canonical-host → seo/canonical-host; website/robots-sitemap → seo/robots; website/sitemap-health → seo/sitemap; website/meta-basics → seo/meta-basics; website/structured-data → seo/organization."
   - version: 1
     date: 2026-11-21
     notes: "First version: titles, descriptions, canonical-self, one-h1, hreflang, internal-links, image-alt, indexable, breadcrumbs, url-hygiene."

@@ -4,8 +4,11 @@ title: A Permissions-Policy that turns off what the site doesn't use
 label: permissions policy
 why: it stops an embedded or injected third party from asking for the camera, microphone or location in the site's name
 applies_to: [website, webapp]
-category: security
+group: headers
+tags: [security, privacy]
 severity: nice
+strength: format
+scope: home
 owner_role: engineering
 sources:
   - title: 'MDN: Permissions-Policy'

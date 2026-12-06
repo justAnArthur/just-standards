@@ -6,8 +6,11 @@ why: >-
   with cacheComponents on, `export const dynamic` and its siblings, and a generateStaticParams that returns no params,
   fail `next build`, and the deploy with it
 applies_to: [repo]
-category: code
+group: cache
+tags: [code]
 severity: must
+strength: substance
+scope: repo
 sources:
   - title: Next.js docs, Route Segment Config
     url: https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config

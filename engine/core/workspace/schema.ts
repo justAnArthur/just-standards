@@ -262,8 +262,8 @@ export const Check = z.discriminatedUnion('kind', [
 ])
 export type Check = z.infer<typeof Check>
 
-/** What an item is about; the grid groups its columns by it. */
-export const Category = z.enum([
+/** What an item is about; an item has one or more. The first is its `category`, which older readers group by. */
+export const Tag = z.enum([
   'seo',
   'sharing',
   'ai',
@@ -280,8 +280,46 @@ export const Category = z.enum([
   'brand',
   'docs',
   'code',
+  'stack',
+  'structure',
 ])
-export type Category = z.infer<typeof Category>
+export type Tag = z.infer<typeof Tag>
+/** The single tag older item files and readers use; `tags` replaces it. */
+export const Category = Tag
+export type Category = Tag
+
+/**
+ * How much a pass proves (packs/README.md): `substance` inspects the value itself (bytes, rendered text, a run of the
+ * tool); `format` checks its shape; `presence` only that it exists; `external` trusts another service's verdict. A
+ * `presence` item can't be `must`.
+ */
+export const Strength = z.enum(['substance', 'format', 'presence', 'external'])
+export type Strength = z.infer<typeof Strength>
+
+/**
+ * What the check reads, as the item claims it: the home page, a fixed list of pages, the crawl sample, the whole
+ * sitemap, the repo, its GitHub metadata, DNS, or another service. `standards validate` holds it to the check.
+ */
+export const Scope = z.enum(['home', 'pages', 'crawl', 'sitemap', 'repo', 'github', 'dns', 'external'])
+export type Scope = z.infer<typeof Scope>
+
+/**
+ * What a site has that makes an item apply, detected on its home page: more than one language, physical locations,
+ * trackers, cookies, a login, a CMS, a video. Without it the cell is not applicable, not a pass.
+ */
+export const Feature = z.enum(['multilingual', 'locations', 'trackers', 'cookies', 'login', 'cms', 'video'])
+export type Feature = z.infer<typeof Feature>
+
+/**
+ * Who owns the fix: the site's own code, a shared toolkit, the UI library, the content in the CMS, the infrastructure
+ * (hosting, DNS, the CDN) or a person (a contract, a renewal, a legal fact).
+ */
+export const Layer = z.enum(['site', 'toolkit', 'ui', 'cms-content', 'infra', 'person'])
+export type Layer = z.infer<typeof Layer>
+
+/** `auto`: a worker may write the fix. `propose`: it never writes code; it files a proposal a person decides on. */
+export const FixMode = z.enum(['auto', 'propose'])
+export type FixMode = z.infer<typeof FixMode>
 
 /** `must`: broken, illegal, or losing money. `should`: expected of a good asset. `nice`: polish. "Perfect" is every must and should passing. */
 export const Severity = z.enum(['must', 'should', 'nice'])
@@ -289,7 +327,22 @@ export type Severity = z.infer<typeof Severity>
 
 export const ItemKey = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'a pack/item key')
 
-export const Item = z.object({
+/** What a pack answers: how a site turns out (checked on its URL), a feature only some sites have, or how the repo is built. */
+export const PackKind = z.enum(['outcome', 'vertical', 'implementation'])
+export type PackKind = z.infer<typeof PackKind>
+
+const AppliesWhen = z
+  .object({
+    /** Only for assets whose code uses this dependency, in this version range (`>=15`): read from the asset's local checkout. */
+    dependency: z.string().optional(),
+    version: z.string().optional(),
+    /** Only for sites that have this: without it the cell is not applicable (`na`), never a pass. */
+    feature: Feature.optional(),
+  })
+  .strict()
+  .refine(when => !when.version || when.dependency, 'a version needs a dependency')
+
+const ItemFields = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   version: z.number().int().positive(),
   title: z.string(),
@@ -297,12 +350,26 @@ export const Item = z.object({
   label: z.string().max(20).optional(),
   why: z.string(),
   applies_to: z.array(AssetKind).min(1),
-  category: Category,
+  /** The group in its pack: one fix site (`security/headers` is one headers() block). The key stays `pack/item`. */
+  group: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  tags: z.array(Tag).default([]),
+  /** Older files: one tag. Read as `tags: [category]`. */
+  category: Tag.optional(),
   severity: Severity.default('should'),
+  strength: Strength.optional(),
+  scope: Scope.optional(),
+  /** Passing this item makes these not applicable: a stricter item covers a looser one. */
+  implies: z.array(z.lazy(() => ItemKey)).default([]),
+  fix: FixMode.optional(),
+  layer: Layer.default('site'),
+  /** Keys this item had before it moved or merged (`website/og-image`): saved results, waivers, labels and `requires` still find it. */
+  aliases: z.array(z.lazy(() => ItemKey)).default([]),
   /** Where the standard comes from: the official docs, spec or checklist it follows. Shown to workers and in specs, and watched by `standards sources`. */
   sources: z.array(z.object({ title: z.string(), url: z.url() })).default([]),
-  /** Only for assets whose code uses this dependency, in this version range (`>=15`): read from the asset's local checkout. */
-  applies_when: z.object({ dependency: z.string(), version: z.string().optional() }).optional(),
+  applies_when: AppliesWhen.optional(),
   /** Items that must pass first, on this asset or one sharing its repo: a fix starts from what they provide (brand assets, a design system). */
   requires: z.array(ItemKey).default([]),
   /** It requests paths a firewall reads as an attack (`/.env`, `/.git/HEAD`): only checked when asked for by name, or for a business that allows it. */
@@ -314,13 +381,25 @@ export const Item = z.object({
   owner_role: z.string().optional(),
   check: Check,
 })
-export type Item = z.infer<typeof Item>
+
+/** Tags that make an item a decision for a person by default (`fix: propose`). */
+const PROPOSE_TAGS = new Set<Tag>(['stack', 'structure'])
+
+export const Item = ItemFields.transform((item, ctx) => {
+  const tags = item.tags.length ? item.tags : item.category ? [item.category] : []
+  if (tags.length === 0) ctx.addIssue({ code: 'custom', path: ['tags'], message: 'give tags (or the older category)' })
+  const category = item.category ?? (tags[0] as Tag)
+  const fix = item.fix ?? (tags.some(tag => PROPOSE_TAGS.has(tag)) ? 'propose' : 'auto')
+  return { ...item, tags, category, fix }
+})
+export type Item = z.output<typeof Item>
 
 export const Pack = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   version: z.number().int().positive(),
   title: z.string(),
   description: z.string().optional(),
+  kind: PackKind.optional(),
   /** in order; `since` is the pack version that added the item */
   items: z.array(z.union([z.string(), z.object({ id: z.string(), since: z.number().int().positive() })])),
   changelog: z.array(z.object({ version: z.number(), date: z.string(), notes: z.string() })).default([]),
@@ -378,7 +457,8 @@ export const Worker = z.object({
 })
 export type Worker = z.infer<typeof Worker>
 
-export type State = 'pass' | 'fail' | 'error'
+/** `na`: the item doesn't apply to this asset (a single-language site and hreflang), which is not a pass. */
+export type State = 'pass' | 'fail' | 'error' | 'na'
 
 export interface Outcome {
   state: State

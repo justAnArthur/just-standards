@@ -6,8 +6,11 @@ why: >-
   a render-blocking file from another host holds the whole page blank until that host answers; when it is slow or down,
   so is the site
 applies_to: [website, webapp]
-category: performance
+group: delivery
+tags: [performance]
 severity: should
+strength: substance
+scope: home
 owner_role: engineering
 sources:
   - title: 'Chrome for Developers (Lighthouse): Eliminate render-blocking resources'

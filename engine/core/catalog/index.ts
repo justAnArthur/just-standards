@@ -1,5 +1,5 @@
 export { importProblems } from './imports.ts'
 export { recipeProblems } from './recipes.ts'
 export { checkSources } from './sources.ts'
-export { scopeOf, STRICT_SECTIONS, strictProblems } from './strict.ts'
+export { adoptionWarnings, scopeOf, STRICT_SECTIONS, strictProblems, taxonomyProblems } from './strict.ts'
 export type { Finding, Scope } from './strict.ts'

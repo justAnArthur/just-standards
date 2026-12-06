@@ -1,16 +1,32 @@
 id: security
-version: 2
+version: 3
 title: Security
-description: "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors."
+description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
+kind: outcome
 items:
+  # cookies
+  - cookie-flags
+  # disclosure
+  - { id: security-txt, since: 3 }
+  # email
+  - { id: email-auth, since: 3 }
+  # exposure
+  - exposed-files
+  # external
+  - { id: observatory, since: 3 }
+  # headers
   - csp
+  - { id: headers, since: 3 }
   - frame-protection
   - referrer-policy
-  - cookie-flags
   - permissions-policy
   - server-leak
-  - exposed-files
+  # transport
+  - { id: tls, since: 3 }
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Items in groups (cookies, disclosure, email, exposure, external, headers, transport); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: eu-consumer/security-txt → security/security-txt; eu-consumer/email-auth → security/email-auth; scanners/observatory → security/observatory; website/security-headers → security/headers; website/tls → security/tls."
   - version: 2
     date: 2026-11-22
     notes: "csp v2: a nonce policy fails when the served page's scripts don't carry the nonce. On a prerendered Next.js site (AVIS Lease) such a policy passed and blocked every script."

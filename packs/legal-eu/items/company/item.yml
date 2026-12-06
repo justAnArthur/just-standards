@@ -1,0 +1,21 @@
+id: company
+version: 1
+title: The site says which company runs it
+label: company identity
+why: e-commerce law (SK zákon 22/2004, EU Directive 2000/31/EC Art. 5) asks for the operator's name, seat, register entry, tax IDs and contact on the site; customers and AI answers check who they deal with
+applies_to: [website, webapp]
+group: identity
+tags: [legal]
+severity: must
+strength: substance
+scope: crawl
+layer: cms-content
+aliases: [eu-consumer/company-identity]
+owner_role: legal
+sources:
+  - title: 'Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti'
+    url: 'https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4'
+  - title: 'E-Commerce Directive 2000/31/EC, Article 5: general information to be provided'
+    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217'
+check:
+  kind: script

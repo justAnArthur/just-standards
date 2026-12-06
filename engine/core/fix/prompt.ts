@@ -1,6 +1,6 @@
 import { join } from 'node:path'
-import { type Cell, cellsOf, readResults, type Setup } from '../checks/index.ts'
-import { type Business, Category, type Result, Severity, type Workspace } from '../workspace/index.ts'
+import { type Cell, cellsOf, readResults, resultOf as savedResult, type Setup } from '../checks/index.ts'
+import { type Business, Category, resolveKey, type Result, Severity, type Workspace } from '../workspace/index.ts'
 
 export class PromptError extends Error {}
 
@@ -100,7 +100,8 @@ function cellsOfAsset(ws: Workspace, business: Business, assetId: string) {
 }
 
 /** The instructions a worker gets to fix one or more failing items on one asset. */
-export async function fixPrompt(ws: Workspace, business: Business, assetId: string, itemKeys: string[], branch: string, background: Background = {}) {
+export async function fixPrompt(ws: Workspace, business: Business, assetId: string, keys: string[], branch: string, background: Background = {}) {
+  const itemKeys = keys.map(key => resolveKey(ws, key))
   const cells = cellsOfAsset(ws, business, assetId)
   const results = await readResults(ws, business.id)
   const sections = await Promise.all(
@@ -119,7 +120,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
   ].join('\n\n')
 }
 
-const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!' }
+const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', na: '∅' }
 const CATEGORY_ORDER = Category.options
 const SEVERITY_ORDER = Severity.options
 
@@ -144,7 +145,7 @@ export async function specOf(ws: Workspace, business: Business, assetId: string,
     )
   if (cells.length === 0) throw new PromptError(`no standards of ${business.id}/${assetId} match the filter`)
   const results = await readResults(ws, business.id)
-  const resultOf = (cell: Cell) => results[`${assetId}:${cell.item.key}`]
+  const resultOf = (cell: Cell) => savedResult(results, assetId, cell.item)
 
   const table = [
     '| category | standard | severity | now |',

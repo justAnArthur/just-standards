@@ -28,3 +28,6 @@ export type {
   DomVideo,
   StyleSheetConstructor,
 } from './dom.ts'
+export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './locales.ts'
+export type { Locale, Site } from './locales.ts'
+export { TRACKERS, trackerOf } from './trackers.ts'

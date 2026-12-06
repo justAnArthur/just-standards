@@ -4,8 +4,12 @@ title: Each location page links to a map or embeds one
 label: map link
 why: the next step after reading an address is finding the way; a link to Google Maps, Apple Maps or OpenStreetMap (or an embedded map) takes one tap
 applies_to: [website]
-category: conversion
+applies_when: { feature: locations }
+group: locations
+tags: [conversion]
 severity: nice
+strength: presence
+scope: crawl
 owner_role: web
 sources:
   - title: 'Google Maps Platform: Get started with Maps URLs'

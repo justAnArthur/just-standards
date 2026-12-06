@@ -1,0 +1,15 @@
+id: analytics
+version: 1
+title: The home page loads an analytics tool
+label: analytics
+why: without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild goes unnoticed for months
+applies_to: [website, webapp]
+group: measurement
+tags: [analytics]
+severity: should  # must again once rewritten to check substance (a presence item can't be must)
+strength: presence
+scope: home
+aliases: [analytics/analytics-present]
+owner_role: marketing
+check:
+  kind: script

@@ -6,8 +6,11 @@ why: >-
   since Next 15 these are Promises; 15 still tolerated sync access with a warning, 16 removed it, so a sync read is a
   type error in the build or undefined at runtime
 applies_to: [repo]
-category: code
+group: apis
+tags: [code]
 severity: must
+strength: substance
+scope: repo
 sources:
   - title: Next.js docs, upgrading to version 16 (Async Request APIs)
     url: https://nextjs.org/docs/app/guides/upgrading/version-16

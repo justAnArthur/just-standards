@@ -4,8 +4,11 @@ title: README written from the code
 label: README
 why: the README is the page people and AI tools read first; a thin or boilerplate one hides what the repo does
 applies_to: [repo]
-category: docs
+group: docs
+tags: [docs]
 severity: must
+strength: format
+scope: github
 owner_role: engineering
 sources:
   - title: 'GitHub Docs: About READMEs'

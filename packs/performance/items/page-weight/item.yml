@@ -6,8 +6,11 @@ why: >-
   every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that
   grew with each release is slow long before anyone notices
 applies_to: [website, webapp]
-category: performance
+group: lab
+tags: [performance]
 severity: should
+strength: external
+scope: home
 owner_role: engineering
 sources:
   - title: 'Chrome for Developers (Lighthouse): Avoid enormous network payloads'

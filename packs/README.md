@@ -14,7 +14,7 @@ my-standards/
       notes.md                     what a fixer should know about code this pack applies to (optional)
       <helper>.ts                  code shared by this pack's items (optional)
       items/<item>/
-        item.yml                   the standard: why, severity, applies_to, applies_when, requires, check
+        item.yml                   the standard: why, group, tags, severity, strength, scope, applies_when, requires, fix, layer, check
         recipe.md                  how a worker fixes it (packs/RECIPE.md)
         check.ts                   for `kind: script` or a browser `script`
         check.test.ts              tests, with a fixture the check must fail
@@ -28,7 +28,55 @@ my-standards/
 2. **Pack ids are unique across sources.** A source can't reuse the id of a built-in pack or another source's pack; the workspace refuses to load it. Prefix house packs if in doubt (`acme-seo`).
 3. **`requires` goes by key.** An item may require `pack/item` from any loaded pack (`brand-media/og-video` requires `ai-ready/brand-assets`). `validate` fails a key that no loaded pack has. Requiring another source's pack means that source must be in the workspace too: say so in your README.
 4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry, and give new items `since:`. Businesses can pin `pack@version`.
-5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`. When you move one, say so in both changelogs.
+5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`: list the old key in the item's `aliases`, and say so in both changelogs.
+
+## The item, field by field
+
+Packs are of three kinds (`kind` in `pack.yml`), so a pack answers one question:
+
+| Kind | Checked on | Built-in packs |
+|---|---|---|
+| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `legal-eu`, `content`, `brand`, `ops` |
+| `vertical` | the live URL, only when the site has the feature | `i18n` (more than one language), `local-business` (places to visit) |
+| `implementation` | the repo | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
+
+Inside a pack, items sit in **groups**: a group is one fix site (`security/headers` is one `headers()` block). The key stays `pack/item`; the group is a field.
+
+```yaml
+id: og-image
+group: media                      # its group in the pack
+tags: [sharing, seo, brand]       # what it is about; replaces the single `category`, which older files may still give
+severity: must                    # rules below
+strength: substance               # substance | format | presence | external: how much a pass proves
+scope: crawl                      # home | pages | crawl | sitemap | repo | github | dns | external: what the check reads
+applies_when:
+  feature: multilingual           # multilingual | locations | trackers | cookies | login | cms | video; without it: n/a
+  dependency: next                # and/or a dependency in the asset's checkout, with an optional `version` range
+requires: [brand/icons]           # must pass first: a fix builds on it
+implies: []                       # passing this makes those not applicable (a stricter item covers a looser one)
+fix: auto                         # auto | propose: propose never writes code, it files a proposal
+layer: site                       # site | toolkit | ui | cms-content | infra | person: who owns the fix
+aliases: [website/og-image]       # keys it had before it moved
+```
+
+**Severity rules**, so they stop drifting:
+- `must`: illegal (EU consumer, privacy and accessibility law), a security exposure, broken for visitors, or losing money (the booking path, field Core Web Vitals).
+- `should`: what a good site does, with a measurable effect.
+- `nice`: polish and cross-checks (`observatory`, `one-h1`, repo topics).
+- A `presence` item is never `must`: `standards validate` fails it.
+- An item can be `must` in a vertical and absent elsewhere.
+
+**Strength.** `substance` inspects the value itself (bytes, rendered text, a run of the tool); `format` checks its shape; `presence` only that it exists; `external` trusts another service's verdict.
+
+**Scope.** For a declarative check, `validate` derives what it reads and fails a `scope` that says otherwise; a `script` check's scope is what it declares. An item whose `why` or "Done when" claims every page must read the crawl.
+
+**Not applicable.** An item with `applies_when.feature` is checked only on sites that have the feature, detected on the home page (`engine/core/checks/features.ts`). Without it the cell is `na`, shown in the grid and counted as neither pass nor fail. A passing item's `implies` turns the implied cells `na` too.
+
+**Fix mode.** `fix: propose` is the default for items tagged `stack` or `structure`, and is set on media, migrations, redirects, CSP and consent items: they need a person's decision, so a worker writes a proposal, not code.
+
+**Dependencies.** `requires` must have no cycle, and an outcome or vertical item doesn't require an implementation item (nor the reverse); `implies` may cross.
+
+**Moving an item.** Give it `aliases: [old/key]`. Saved results, waivers, `std:` labels, `requires` and `--item` find it by the old key, and a business adopting the old pack keeps getting it (`standards validate` warns, saying which packs to adopt and drop).
 
 ## Strict checks
 
