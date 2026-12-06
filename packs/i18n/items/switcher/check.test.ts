@@ -1,11 +1,19 @@
 import { afterAll, expect, test } from 'bun:test'
+import { site } from 'just-standards/sdk/testing/web'
 import { bilingual, monolingual } from '../../fixture.ts'
 import switcherKeepsPage from './check.ts'
 
 const good = bilingual(true)
 const bad = bilingual(false)
 const one = monolingual()
-afterAll(() => [good, bad, one].forEach(s => s.server.stop(true)))
+const page = (lang: string, head: string, body: string) => `<!doctype html><html lang="${lang}"><head>${head}</head><body>${body}</body></html>`
+// languages declared on the home page only; the inner pages offer no way across
+const homeOnly = site({
+  '/': o => page('sk', `<link rel="alternate" hreflang="en" href="${o}/en">`, '<a href="/en">English</a><a href="/flotila">Flotila</a>'),
+  '/en': page('en', '', '<h1>Car rental</h1>'),
+  '/flotila': page('sk', '', '<h1>Flotila</h1>'),
+})
+afterAll(() => [good, bad, one, homeOnly].forEach(s => s.server.stop(true)))
 
 test('a switcher that links the same page passes; going home is fine where the page has no counterpart', async () => {
   const outcome = await switcherKeepsPage(good.ctx())
@@ -21,6 +29,13 @@ test("a switcher that goes to the other language's home fails, naming the page's
   expect(outcome.evidence).not.toContain('/blog/novinka')
 })
 
-test('a single-language site passes', async () => {
-  expect((await switcherKeepsPage(one.ctx())).state).toBe('pass')
+test('junk: no switcher links on any inner page fails', async () => {
+  expect(await switcherKeepsPage(homeOnly.ctx())).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('has language switcher links in its HTML as served'),
+  })
+})
+
+test('a single-language site is not applicable', async () => {
+  expect((await switcherKeepsPage(one.ctx())).state).toBe('na')
 })

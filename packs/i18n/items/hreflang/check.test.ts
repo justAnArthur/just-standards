@@ -11,7 +11,7 @@ const good = site({
 })
 const bad = site(
   {
-    '/': html('<title>Home</title>'),
+    '/': html('<title>Home</title>', '<a href="/sk">Slovensky</a>'),
     // no x-default, an underscore code, and a German page that doesn't link back
     '/b': o => html(alt('en', `${o}/b`) + alt('en_GB', `${o}/b`) + alt('de', `${o}/b-de`)),
     '/b-de': html('', '', 'de'),
@@ -23,10 +23,22 @@ const bad = site(
   },
   ['/', '/b', '/c', '/d', '/e'],
 )
-afterAll(() => [single, good, bad].forEach(s => s.server.stop(true)))
+// two languages, by the switcher, and not one hreflang tag
+const switcherOnly = site({
+  '/': html('<title>Domov</title>', '<a href="/en">English</a><h1>Požičovňa</h1>', 'sk'),
+  '/en': html('<title>Home</title>', '<a href="/">Slovensky</a><h1>Rental</h1>'),
+})
+afterAll(() => [single, good, bad, switcherOnly].forEach(s => s.server.stop(true)))
 
-test('a site without alternates is single-language and passes', async () => {
-  expect(await hreflang(single.ctx())).toEqual({ state: 'pass', evidence: 'no page carries hreflang alternates: a single-language site (2 pages)' })
+test('a single-language site is not applicable', async () => {
+  expect(await hreflang(single.ctx())).toEqual({ state: 'na', evidence: 'one language (en, from <html lang>)' })
+})
+
+test('junk: a site in two languages without any hreflang fails', async () => {
+  expect(await hreflang(switcherOnly.ctx())).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('the site is in sk (<html lang>), en (switcher), but none of 2 pages carries hreflang alternates'),
+  })
 })
 
 test('reciprocal alternates with x-default pass', async () => {
@@ -45,4 +57,5 @@ test('names each way alternates break', async () => {
   expect(evidence).toContain(`/c: hreflang fr → ${bad.url}/gone answered 404`)
   expect(evidence).toContain('/d: lists itself as en but <html lang="sk">')
   expect(evidence).toContain("/e: its alternates don't include the page itself")
+  expect(evidence).toContain('/: its alternates leave out en (<html lang>), sk (switcher)')
 })
