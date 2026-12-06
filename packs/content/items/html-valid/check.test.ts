@@ -37,12 +37,7 @@ const site = (pages: Record<string, string>, status: Record<string, number> = {}
     fetch(request) {
       const { pathname, origin } = new URL(request.url)
       if (pathname === '/robots.txt') return new Response('')
-      if (pathname === '/sitemap.xml')
-        return new Response(
-          `<urlset>${listed
-            .map(path => `<url><loc>${origin}${path}</loc></url>`)
-            .join('')}</urlset>`,
-        )
+      if (pathname === '/sitemap.xml') return new Response(`<urlset>${listed.map(path => `<url><loc>${origin}${path}</loc></url>`).join('')}</urlset>`)
       const html = pages[pathname]
       if (status[pathname]) return new Response('slow down', { status: status[pathname], headers: { 'content-type': 'text/html' } })
       return html ? new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('nope', { status: 404 })
@@ -127,7 +122,14 @@ test('a local checker is preferred: vnu on the PATH, else STANDARDS_VNU_JAR with
 test('junk: a sitemap of one URL and clean first pages; an error on a page the links reach still fails', async () => {
   const links = ['/a', '/b', '/c', '/d', '/e'].map(path => `<a href="${path}">${path}</a>`).join('')
   const server = site(
-    { '/': page(`<p>${links}</p>`), '/a': page('<p>a</p>'), '/b': page('<p>b</p>'), '/c': page('<p>c</p>'), '/d': page('<p>d</p>'), '/e': page('<center>e</center>') },
+    {
+      '/': page(`<p>${links}</p>`),
+      '/a': page('<p>a</p>'),
+      '/b': page('<p>b</p>'),
+      '/c': page('<p>c</p>'),
+      '/d': page('<p>d</p>'),
+      '/e': page('<center>e</center>'),
+    },
     {},
     ['/'],
   )

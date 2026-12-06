@@ -29,7 +29,8 @@ export async function unlinkedPhones(html: string) {
 }
 
 /** Domains no one reads mail at: the reserved examples, a theme's defaults, and one-letter names (`a@b.cc`). */
-const NO_MAILBOX = /^(example|test|invalid|localhost)$|(^|\.)(example\.(com|org|net)|domain\.(com|org|net)|yourdomain\.\w+|yoursite\.\w+|company\.com|email\.com|mail\.example)$/i
+const NO_MAILBOX =
+  /^(example|test|invalid|localhost)$|(^|\.)(example\.(com|org|net)|domain\.(com|org|net)|yourdomain\.\w+|yoursite\.\w+|company\.com|email\.com|mail\.example)$/i
 
 /** Whether a mailto: link names a mailbox someone could read: an address, at a domain that isn't a placeholder. */
 export function mailbox(href: string) {

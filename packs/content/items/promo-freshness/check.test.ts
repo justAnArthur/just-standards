@@ -37,7 +37,7 @@ const junk = site({
 })
 afterAll(() => junk.server.stop(true))
 
-test('junk: last year\'s campaign fails in code, whatever hidden dates or text for the judge say', async () => {
+test("junk: last year's campaign fails in code, whatever hidden dates or text for the judge say", async () => {
   const outcome = await promoFreshness(junk.ctx(), now)
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('"Black Friday 2025" is a 2025 campaign shown in 2026')

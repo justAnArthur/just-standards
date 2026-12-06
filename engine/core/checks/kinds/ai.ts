@@ -88,10 +88,7 @@ export interface Fields {
   removed: string[]
 }
 
-const squash = (text: string) =>
-  decode(text)
-    .replace(/\s+/g, ' ')
-    .trim()
+const squash = (text: string) => decode(text).replace(/\s+/g, ' ').trim()
 
 /** A text without its sentences that address the judge; those go to `removed`. */
 function stripAddressed(text: string, removed: string[]) {
@@ -294,7 +291,9 @@ const MIN_QUOTE_WORDS = 2
 export function quoted(quote: string, pages: Fields[]) {
   const wanted = normalize(quote)
   if (!wanted) return false
-  const shown = pages.map(fields => normalize([fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')))
+  const shown = pages.map(fields =>
+    normalize([fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')),
+  )
   return shown.some(text => text.includes(wanted))
 }
 
@@ -308,10 +307,13 @@ interface Verdict {
 export function verdictOf(verdict: Verdict, pages: Fields[]): Outcome {
   const quote = (verdict.quote ?? '').trim()
   const removed = [...new Set(pages.flatMap(fields => fields.removed))]
-  const note = removed.length ? ` (left out text addressed to the judge: "${removed[0]!.slice(0, 80)}"${removed.length > 1 ? ` and ${removed.length - 1} more` : ''})` : ''
+  const note = removed.length
+    ? ` (left out text addressed to the judge: "${removed[0]!.slice(0, 80)}"${removed.length > 1 ? ` and ${removed.length - 1} more` : ''})`
+    : ''
   const evidence = `${verdict.evidence.trim()}${quote && !verdict.evidence.includes(quote) ? ` Quote: "${quote.slice(0, 160)}".` : ''}${note}`
   if (!pages.length) return { state: verdict.state, evidence }
-  if (quote && !quoted(quote, pages)) return { state: 'error', evidence: `the judge quoted text that isn't on the page ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
+  if (quote && !quoted(quote, pages))
+    return { state: 'error', evidence: `the judge quoted text that isn't on the page ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
   if (verdict.state === 'pass' && normalize(quote).split(' ').filter(Boolean).length < MIN_QUOTE_WORDS)
     return { state: 'error', evidence: `the judge passed without quoting the page: ${verdict.evidence.trim()}${note}` }
   return { state: verdict.state, evidence }
@@ -341,5 +343,8 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (code !== 0) return { state: 'error', evidence: `claude exited ${code}: ${stderr.trim().slice(0, 300)}` }
   const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict }
   if (output.is_error || !output.structured_output) return { state: 'error', evidence: output.result.slice(0, 300) }
-  return verdictOf(output.structured_output, pages.map(page => page.fields))
+  return verdictOf(
+    output.structured_output,
+    pages.map(page => page.fields),
+  )
 }

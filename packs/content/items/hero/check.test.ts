@@ -29,7 +29,8 @@ test('junk: a heading moved off the screen does not count, and the judge is neve
   const outcome = await hero(junk.ctx())
   expect(outcome).toEqual({
     state: 'fail',
-    evidence: 'the home page has no visible h1 as served (an h1 a visitor doesn\'t see doesn\'t count: "Car rental in Bratislava for travellers. Book a car now.")',
+    evidence:
+      'the home page has no visible h1 as served (an h1 a visitor doesn\'t see doesn\'t count: "Car rental in Bratislava for travellers. Book a car now.")',
   })
 })
 
