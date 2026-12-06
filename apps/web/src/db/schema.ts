@@ -287,7 +287,9 @@ export const invite = pgTable(
     businessId: text('business_id')
       .notNull()
       .references(() => business.id, { onDelete: 'cascade' }),
-    /** The GitHub login, lower-case. */
+    /** The invited GitHub user's id: it survives renames, and a login someone else takes later doesn't match it. */
+    githubId: bigint('github_id', { mode: 'number' }).notNull(),
+    /** Their login when invited, lower-case, for showing. */
     githubLogin: text('github_login').notNull(),
     role: text('role', { enum: ['owner', 'member'] })
       .default('member')
@@ -296,7 +298,7 @@ export const invite = pgTable(
     createdAt: created(),
     acceptedAt: timestamp('accepted_at'),
   },
-  table => [uniqueIndex('invite_business_login_idx').on(table.businessId, table.githubLogin)],
+  table => [uniqueIndex('invite_business_github_idx').on(table.businessId, table.githubId), index('invite_github_idx').on(table.githubId)],
 )
 
 export const checkRun = pgTable(

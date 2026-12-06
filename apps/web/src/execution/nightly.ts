@@ -9,7 +9,7 @@ import { failStale, RunInProgress } from './runs.ts'
 const { asset, business, checkRun, githubInstallation } = schema
 
 /** Per business: the run it got and on which assets, or why it got none. */
-export type NightlyOutcome = { business: string; runId: string; assets: string[] } | { business: string; skipped: string }
+export type NightlyOutcome = { business: string; runId: string; assets: string[]; error?: string } | { business: string; skipped: string }
 
 /**
  * Whether a cron request may run: `Authorization: Bearer <CRON_SECRET>`, as Vercel Cron sends it. 503 while no
@@ -72,7 +72,13 @@ const notTonight = (b: { nightly: boolean; installationId: number | null; delete
  * its changed repos and their websites. A business's failure (GitHub refusing, say) is reported and the rest go on.
  * The runs are only recorded: the caller starts their workflows.
  */
-export async function nightlyRuns(db: Db, api: GithubApi, executor: 'sandbox' | 'fake'): Promise<NightlyOutcome[]> {
+export async function nightlyRuns(
+  db: Db,
+  api: GithubApi,
+  executor: 'sandbox' | 'fake',
+  /** Called as each run is recorded, so its workflow starts then, not after every business was looked at. */
+  onRun?: (runId: string) => Promise<string | undefined>,
+): Promise<NightlyOutcome[]> {
   const businesses = await db
     .select({
       id: business.id,
@@ -110,7 +116,9 @@ export async function nightlyRuns(db: Db, api: GithubApi, executor: 'sandbox' | 
         skip('no repo changed')
         continue
       }
-      outcomes.push({ business: b.slug, runId: await startNightlyRun(db, b.id, executor, changed), assets: changed })
+      const runId = await startNightlyRun(db, b.id, executor, changed)
+      const error = onRun ? await onRun(runId) : undefined
+      outcomes.push({ business: b.slug, runId, assets: changed, ...(error ? { error } : {}) })
     } catch (error) {
       if (error instanceof RunInProgress) {
         skip('a run is under way')

@@ -54,7 +54,7 @@ const point = (runId: string, at: Date, counts: { pass: number; fail: number; er
   return { runId, at, ...counts, rate: total ? counts.pass / total : 0 }
 }
 
-/** The last `limit` finished runs that checked every item (Run checks or the nightly check), oldest first. */
+/** The last `limit` finished runs that checked every item on every asset, oldest first. */
 async function fullRuns(db: Db, businessId: string, limit: number) {
   const rows = await db
     .select({ id: checkRun.id, at: checkRun.createdAt })
@@ -65,6 +65,8 @@ async function fullRuns(db: Db, businessId: string, limit: number) {
         eq(checkRun.state, 'done'),
         inArray(checkRun.trigger, ['manual', 'nightly']),
         sql`cardinality(${checkRun.items}) = 0`,
+        // Every asset too: a nightly run of the repos that changed would read as the whole business's rate.
+        sql`cardinality(${checkRun.assets}) = 0`,
         // A run that stored nothing (no assets yet) has no rate.
         sql`exists (select 1 from ${result} where ${result.checkRunId} = ${checkRun.id})`,
       ),

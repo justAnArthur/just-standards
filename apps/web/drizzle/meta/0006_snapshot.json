@@ -1,5 +1,5 @@
 {
-  "id": "f370bb8b-0e32-4cef-9252-e87db5d62462",
+  "id": "c6035044-4ebd-4a07-b044-aa5a32731163",
   "prevId": "b67710d4-1eae-449c-9d71-79c1de837b00",
   "version": "7",
   "dialect": "postgresql",
@@ -981,6 +981,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "github_id": {
+          "name": "github_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
         "github_login": {
           "name": "github_login",
           "type": "text",
@@ -1015,8 +1021,8 @@
         }
       },
       "indexes": {
-        "invite_business_login_idx": {
-          "name": "invite_business_login_idx",
+        "invite_business_github_idx": {
+          "name": "invite_business_github_idx",
           "columns": [
             {
               "expression": "business_id",
@@ -1025,13 +1031,28 @@
               "nulls": "last"
             },
             {
-              "expression": "github_login",
+              "expression": "github_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invite_github_idx": {
+          "name": "invite_github_idx",
+          "columns": [
+            {
+              "expression": "github_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

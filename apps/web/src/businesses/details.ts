@@ -8,6 +8,8 @@ const { asset } = schema
 /** Whether the business's changed repos are checked every night. */
 export async function setNightly(db: Db, userId: string, slug: string, on: boolean): Promise<void> {
   const owned = await businessFor(db, userId, slug)
+  // It spends sandbox time every night: an owner's call.
+  if (owned.role !== 'owner') throw new Error('only an owner of the business turns the nightly check on or off')
   await db.update(schema.business).set({ nightly: on }).where(eq(schema.business.id, owned.id))
 }
 

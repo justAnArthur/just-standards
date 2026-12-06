@@ -15,20 +15,16 @@ export async function GET(request: Request) {
   if (refusal) return new Response(refusal === 503 ? 'the cron is not configured: set CRON_SECRET' : 'unauthorized', { status: refusal })
   const kind = executorKind(e)
   const database = await db()
-  const report = []
-  for (const outcome of await nightlyRuns(database, github(), kind)) {
-    if (!('runId' in outcome)) {
-      report.push(outcome)
-      continue
-    }
+  // Each run's workflow starts as soon as it is recorded: a timeout later leaves no run queued with nothing behind it.
+  const report = await nightlyRuns(database, github(), kind, async runId => {
     try {
-      await start(checkRunWorkflow, [outcome.runId, kind])
-      report.push(outcome)
+      await start(checkRunWorkflow, [runId, kind])
+      return undefined
     } catch (error) {
       // Like runChecksAction: a run whose workflow never started is failed, so the next night may start one.
-      await failRun(database, outcome.runId, error)
-      report.push({ ...outcome, error: error instanceof Error ? error.message : String(error) })
+      await failRun(database, runId, error)
+      return error instanceof Error ? error.message : String(error)
     }
-  }
+  })
   return Response.json(report)
 }

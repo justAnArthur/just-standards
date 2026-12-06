@@ -11,7 +11,7 @@ export async function signedInPage() {
   if (!user) redirect('/')
   const database = await db()
   // An owner's invite becomes a membership the first time its GitHub user is here.
-  await acceptInvites(database, user.id, user.login)
+  if (user.githubId) await acceptInvites(database, user.id, user.githubId)
   const businesses = await businessesOf(database, user.id)
   const nav: ShellBusiness[] = businesses.map(business => ({ slug: business.slug, name: business.name, badge: String(business.assets) }))
   return { user, database, businesses, nav }

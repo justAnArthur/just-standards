@@ -243,7 +243,7 @@ export async function liftWaiverAction(slug: string, assetId: string | null, ite
 export async function inviteAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await inviteMember(await db(), user.id, slug, String(form.get('login') ?? ''), form.get('role') === 'owner' ? 'owner' : 'member')
+    await inviteMember(await db(), github(), user.id, slug, String(form.get('login') ?? ''), form.get('role') === 'owner' ? 'owner' : 'member')
   } catch (error) {
     return refusal(error)
   }

@@ -225,7 +225,12 @@ export function NightlySwitch({ on, set }: { on: boolean; set: (on: boolean) => 
   const { busy, error, run } = useRun()
   return (
     <div className="flex flex-col gap-1">
-      <Switch label="Check changed repos every night" checked={on} disabled={busy === 'nightly'} onCheckedChange={next => run('nightly', () => set(next))} />
+      <Switch
+        label="Check changed repos every night"
+        checked={on}
+        aria-busy={busy === 'nightly'}
+        onCheckedChange={next => busy !== 'nightly' && run('nightly', () => set(next))}
+      />
       <p className="m-0 text-caption text-muted-foreground">
         At 03:00 UTC, each repo pushed to since the last run is checked again, with its websites. Unchanged repos aren’t.
       </p>

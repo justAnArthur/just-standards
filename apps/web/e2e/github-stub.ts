@@ -2,7 +2,12 @@
 // installed the App on three repos: `gho_stub` reaches utegsk, `gho_<name>` reaches `<name>` (a test's own org, so
 // tests don't share a business). Installation tokens are `ghs_<installation id>`. One public pack source,
 // stubpacks/standards-stub, serves a pack of two website items.
+import { createHash } from 'node:crypto'
+
 const port = Number(process.argv[2] ?? 3108)
+
+/** A user's GitHub id, as the test sign-in gives it (src/auth/test-sign-in.ts): invites match on it. */
+const userId = (login: string) => 9_000_000_000_000 + parseInt(createHash('sha256').update(login.toLowerCase()).digest('hex').slice(0, 10), 16)
 
 interface Org {
   installation: { id: number; account: { id: number; login: string; type: 'Organization' }; suspended_at: null }
@@ -65,6 +70,8 @@ Bun.serve({
     const url = new URL(request.url)
     const fromSource = source(url)
     if (fromSource) return fromSource
+    const user = url.pathname.match(/^\/users\/([A-Za-z0-9-]+)$/)
+    if (user) return Response.json({ id: userId(user[1]!), login: user[1] })
     if (url.pathname === '/user/installations') {
       if (!bearer(request).startsWith('gho_')) return Response.json({ message: 'Bad credentials' }, { status: 401 })
       const org = orgOf(bearer(request))
