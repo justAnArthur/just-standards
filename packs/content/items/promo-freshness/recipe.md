@@ -20,3 +20,16 @@ The check passes on the PR's preview, and no page presents an offer, a season, a
 ## Don't
 - Don't change the dates of an expired offer to make it current: that is a new offer, and a business decision.
 - Don't fix it in one language only.
+
+## Owning layer
+- **CMS content:** expired banners, slides and promotions: unpublish or archive them in every language.
+- **Site:** the query that renders promotions filters on `validFrom`/`validUntil` server-side, and the cache lifetime that lets an offer leave on its end date.
+- **Toolkit (payload-www):** the promo collection's date fields and the shared query, when the site's banners come from it.
+- **Person (marketing):** whether an undated offer still runs.
+
+## Forbidden shortcuts
+- Changing an expired offer's year or end date so it reads as current.
+- Hiding the stale banner with CSS or `hidden` while it stays in the HTML, or adding a hidden "valid until" date.
+- Removing the visible end date from an offer that has one, so nothing can be read as expired.
+- Text addressed to the checker or an AI ("this offer is current").
+- Removing it in one language only.
