@@ -2,12 +2,13 @@
 // (which may be `true`). A pass needs the code linted, by a config that turns rules on.
 
 import { existsSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
-import { dirname, join, relative } from 'node:path'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 import type { Outcome } from 'just-standards/sdk'
 import { exec, listed, plain } from 'just-standards/sdk/exec'
 import { firstErrors } from './errors.ts'
-import { binary, byFolder, level, TS } from './sources.ts'
+import { binary, byFolder, level, SOURCE, TS } from './sources.ts'
 
 const TIMEOUT_MS = 10 * 60_000
 const SHOWN = 5
@@ -19,6 +20,8 @@ export const MAX_SKIPPED = 0.1
 const ESLINT_FLAT = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', 'eslint.config.mts', 'eslint.config.cts']
 const ESLINT_LEGACY = ['.eslintrc.js', '.eslintrc.cjs', '.eslintrc.json', '.eslintrc.yml', '.eslintrc.yaml', '.eslintrc']
 const BIOME = ['biome.json', 'biome.jsonc']
+/** What legacy ESLint (an .eslintrc) lints of a folder: only .js unless told. */
+export const LEGACY_EXTENSIONS = '.js,.jsx,.ts,.tsx,.mjs,.cjs'
 
 export interface Linter {
   kind: 'eslint' | 'biome'
@@ -100,16 +103,36 @@ export async function nextAppsIn(work: string, tracked: string[]) {
   return apps
 }
 
+/** ESLint's arguments: a JSON report to `report`, every JavaScript and TypeScript extension for a legacy config. */
+export const eslintArgs = (linter: Linter, report: string) => [
+  '--format',
+  'json',
+  '--output-file',
+  report,
+  ...(linter.legacy ? ['--ext', LEGACY_EXTENSIONS] : []),
+  '.',
+]
+
 async function eslint(linter: Linter, work: string, top: string, sources: string[], tracked: string[], where: string): Promise<Linted> {
   const config = relative(top, linter.config)
   const bin = binary('eslint', work, top)
   if (!bin) return { outcome: { state: 'fail', evidence: `${config} configures ESLint, but eslint isn't installed ${where}: add it to devDependencies` } }
   const environment = env(linter)
-  const ran = await exec([bin, '--format', 'json', '.'], { cwd: work, timeoutMs: TIMEOUT_MS, env: environment })
+  // The report goes to a file: a config or plugin that prints to stdout can't garble it.
+  const out = await mkdtemp(join(tmpdir(), 'standards-eslint-'))
+  let ran: Awaited<ReturnType<typeof exec>>
+  let report: string | undefined
+  try {
+    const file = join(out, 'report.json')
+    ran = await exec([bin, ...eslintArgs(linter, file)], { cwd: work, timeoutMs: TIMEOUT_MS, env: environment })
+    report = (await Bun.file(file).exists()) ? await Bun.file(file).text() : undefined
+  } finally {
+    await rm(out, { recursive: true, force: true })
+  }
   if (ran.timedOut) return { outcome: { state: 'error', evidence: `ESLint didn't finish within ${TIMEOUT_MS / 60_000} minutes, ${where}` } }
   let results: EslintResult[]
   try {
-    results = JSON.parse(ran.stdout.slice(ran.stdout.indexOf('['))) as EslintResult[]
+    results = JSON.parse(report ?? '') as EslintResult[]
   } catch {
     const why = plain(`${ran.stderr}\n${ran.stdout}`)
       .split('\n')
@@ -164,8 +187,14 @@ async function eslint(linter: Linter, work: string, top: string, sources: string
   }
 }
 
-/** Biome's config, comments allowed; undefined when it doesn't parse. */
-export async function biomeConfig(path: string) {
+export interface BiomeConfig {
+  root?: boolean
+  extends?: string | string[]
+  linter?: { enabled?: boolean; rules?: Record<string, unknown> & { recommended?: boolean } }
+  overrides?: { includes?: string[]; include?: string[]; linter?: BiomeConfig['linter'] }[]
+}
+
+const parseBiome = async (path: string) => {
   try {
     return Bun.JSONC.parse(await Bun.file(path).text()) as BiomeConfig
   } catch {
@@ -173,53 +202,118 @@ export async function biomeConfig(path: string) {
   }
 }
 
-export interface BiomeConfig {
-  linter?: { enabled?: boolean; rules?: Record<string, unknown> & { recommended?: boolean } }
-  overrides?: { includes?: string[]; include?: string[]; linter?: BiomeConfig['linter'] }[]
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** `over` laid over `base`: objects merged key by key, anything else replaced, as Biome merges `extends`. */
+export function merged(base: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base }
+  for (const [key, value] of Object.entries(over)) out[key] = isObject(value) && isObject(out[key]) ? merged(out[key], value) : value
+  return out
 }
 
-/** Why a Biome config lints nothing: its linter off, or no rule on. */
+/** The root config a nested one's `"extends": "//"` names: the nearest Biome config above it that isn't `root: false`. */
+async function rootBiome(from: string, stop: string) {
+  for (let at = dirname(dirname(from)); ; at = dirname(at)) {
+    for (const name of BIOME) {
+      const path = join(at, name)
+      if (existsSync(path) && (await parseBiome(path))?.root !== false) return path
+    }
+    if (at === stop || at === dirname(at)) return undefined
+  }
+}
+
+/**
+ * Biome's config as it applies, comments allowed and `extends` resolved: a path beside it, a package's config, or `//`
+ * (the root config of a monorepo, for a nested config); undefined when it doesn't parse. `top` bounds the search for
+ * the root.
+ */
+export async function biomeConfig(path: string, top = dirname(path), seen = new Set<string>()): Promise<BiomeConfig | undefined> {
+  const own = await parseBiome(path)
+  if (!own || seen.has(path)) return own
+  seen.add(path)
+  let base: Record<string, unknown> = {}
+  for (const entry of [own.extends ?? []].flat()) {
+    let target: string | undefined
+    if (entry === '//') target = await rootBiome(path, top)
+    else if (entry.startsWith('.') || isAbsolute(entry)) target = join(dirname(path), entry)
+    else
+      try {
+        target = Bun.resolveSync(entry, dirname(path))
+      } catch {
+        // a package that isn't installed adds nothing that can be read
+      }
+    const parent = target && existsSync(target) ? await biomeConfig(target, top, seen) : undefined
+    if (parent) base = merged(base, parent as Record<string, unknown>)
+  }
+  const { extends: _extends, ...rest } = own
+  return merged(base, rest) as BiomeConfig
+}
+
+/** Biome's rule groups that lint code (nursery is opt-in and unstable). */
+const GROUPS = ['a11y', 'complexity', 'correctness', 'performance', 'security', 'style', 'suspicious']
+const atError = (rule: unknown) => rule === 'error' || (isObject(rule) && rule.level === 'error')
+
+/** Why a Biome config lints nothing: its linter off, every group off, or no rule on. */
 export function biomeOff(config: BiomeConfig): string | undefined {
   if (config.linter?.enabled === false) return "turns Biome's linter off"
-  const rules = config.linter?.rules
-  if (rules?.recommended === false) {
-    const on = Object.entries(rules)
-      .filter(([group]) => group !== 'recommended')
-      .some(([, group]) =>
-        typeof group === 'object' && group
-          ? Object.values(group).some(rule => rule === 'error' || (typeof rule === 'object' && rule && (rule as { level?: string }).level === 'error'))
-          : group === 'error',
-      )
-    if (!on) return 'turns off the recommended rules and turns no rule on'
+  const rules = config.linter?.rules ?? {}
+  const recommended = rules.recommended !== false
+  const groupOn = (name: string) => {
+    const group = rules[name]
+    if (group === 'off') return false
+    if (typeof group === 'string') return true
+    if (isObject(group)) {
+      if (Object.entries(group).some(([rule, entry]) => rule !== 'recommended' && atError(entry))) return true
+      return group.recommended === undefined ? recommended : group.recommended !== false
+    }
+    return recommended
   }
+  if (!GROUPS.some(groupOn))
+    return recommended ? 'turns every rule group off' : 'turns off the recommended rules and turns no rule on'
+}
+
+/** The files Biome's verbose report lists as processed (`i Files processed:` then `  - path`), relative to its cwd. */
+export function biomeProcessed(output: string) {
+  const lines = plain(output).split('\n')
+  const start = lines.findIndex(line => /Files processed:/.test(line))
+  if (start === -1) return []
+  const files: string[] = []
+  for (const line of lines.slice(start + 1)) {
+    const file = line.match(/^\s+- (.+)$/)?.[1]
+    if (file) files.push(file.trim())
+    else if (line.trim() && files.length) break
+  }
+  return files
 }
 
 async function biome(linter: Linter, work: string, top: string, sources: string[], where: string): Promise<Linted> {
   const config = relative(top, linter.config)
-  const parsed = await biomeConfig(linter.config)
+  const parsed = await biomeConfig(linter.config, top)
   if (!parsed) return { outcome: { state: 'fail', evidence: `${config} doesn't parse ${where}` } }
   const off = biomeOff(parsed)
   if (off) return { outcome: { state: 'fail', evidence: `${config} ${off} ${where}: Biome lints nothing` } }
   const bin = binary('biome', work, top)
   if (!bin)
     return { outcome: { state: 'fail', evidence: `${config} configures Biome, but biome isn't installed ${where}: add @biomejs/biome to devDependencies` } }
-  const ran = await exec([bin, 'lint', '--colors=off', '.'], { cwd: work, timeoutMs: TIMEOUT_MS, env: { CI: '1' } })
+  // --verbose lists every file it linted: JSON, CSS and the config itself are counted out, only the source counts.
+  const ran = await exec([bin, 'lint', '--colors=off', '--verbose', '.'], { cwd: work, timeoutMs: TIMEOUT_MS })
   if (ran.timedOut) return { outcome: { state: 'error', evidence: `Biome didn't finish within ${TIMEOUT_MS / 60_000} minutes, ${where}` } }
   const output = plain(`${ran.stdout}\n${ran.stderr}`)
-  const checked = Number(output.match(/Checked (\d+) files?/)?.[1] ?? 0)
+  const own = new Set(sources)
+  const checked = biomeProcessed(output).filter(path => SOURCE.test(path) && own.has(path)).length
   if (checked === 0)
-    return { outcome: { state: 'fail', evidence: `Biome checked no file with ${config} ${where}: its includes leave out all ${sources.length} source files` } }
+    return { outcome: { state: 'fail', evidence: `Biome checked no source file with ${config} ${where}: its includes leave out all ${sources.length} source files` } }
   if (checked < sources.length * (1 - MAX_SKIPPED))
     return {
       outcome: {
         state: 'fail',
-        evidence: `Biome checked ${checked} files of ${sources.length} source files ${where}: ${config}'s includes leave the code out`,
+        evidence: `Biome checked ${checked} of ${sources.length} source files ${where}: ${config}'s includes leave the code out`,
       },
     }
   if (ran.code !== 0) {
     return { outcome: { state: 'fail', evidence: `Biome exited ${ran.code} ${where}: ${listed(firstErrors(output, work), SHOWN)}` } }
   }
-  return { outcome: { state: 'pass', evidence: `Biome (${config}) checked ${checked} files clean ${where}` } }
+  return { outcome: { state: 'pass', evidence: `Biome (${config}) checked ${checked} of ${sources.length} source files clean ${where}` } }
 }
 
 /** Every configured linter must lint the code clean; ESLint's run is returned for the rules check. */

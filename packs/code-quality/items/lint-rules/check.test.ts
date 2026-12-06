@@ -78,6 +78,34 @@ test('Biome: both rules at error, and no override turning them down', () => {
   ])
 })
 
+test('junk: a blanket line disable, a file disable over several lines, and a type error silenced without a reason', () => {
+  const nextLine = `// ${['eslint', 'disable', 'next', 'line'].join('-')}`
+  const sameLine = `// ${['eslint', 'disable', 'line'].join('-')}`
+  const multi = `/*\n  ${['eslint', 'disable'].join('-')}\n  @typescript-eslint/no-explicit-any\n*/`
+  const ignore = `// @${['ts', 'ignore'].join('-')}`
+  const expectError = `// @${['ts', 'expect', 'error'].join('-')}`
+  expect(
+    disables(
+      [
+        nextLine,
+        `const a = 1 ${sameLine}`,
+        multi,
+        ignore,
+        `${ignore} the SDK's types are wrong here`,
+        expectError,
+        `${expectError} -- the fixture is malformed on purpose`,
+        `${nextLine} no-console -- a CLI prints`,
+      ].join('\n'),
+    ),
+  ).toEqual([
+    ':1 disables every ESLint rule on a line',
+    ':2 disables every ESLint rule on a line',
+    ':3 disables @typescript-eslint/no-explicit-any for the file',
+    ':7 silences a type error (@ts-ignore) without a reason',
+    ':9 silences a type error (@ts-expect-error) without a reason',
+  ])
+})
+
 test('comments that switch the rules off', () => {
   const line = `// ${['eslint', 'disable', 'next', 'line'].join('-')} @typescript-eslint/no-explicit-any`
   expect(disables(`${disable()}\n${line}\n${line} -- the SDK types it any\n// @ts-nocheck\n${disable('no-console')}\n`)).toEqual([
