@@ -34,6 +34,7 @@ import { groupsFor, packGroups } from './standards-view.ts'
 import { LiveGrid } from './live-grid.tsx'
 import { CellPane, ItemPane } from './panes.tsx'
 import { RunsList } from './runs-list.tsx'
+import { BusinessTabs } from './tabs.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -430,6 +431,7 @@ export default async function BusinessPage({
             {plural(grid.cells.filter(cell => cell.state !== 'waived').length, 'check')}
           </p>
         </header>
+        <BusinessTabs slug={slug} current="grid" />
         <LiveGrid slug={slug} initial={grid} active={query.cell} />
         <RunsList slug={slug} runs={await checkRunsOf(database, business.id, 10)} />
       </div>

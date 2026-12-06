@@ -410,17 +410,15 @@ test('a pack source’s recipe is read without its images', async () => {
   await setUp()
   const id = (await businessFor(db, 'arthur', 'utegsk')).id
   const item = { id: 'a', pack: 'x-web', key: 'x-web/a', title: 'A', version: 1, since: 1, recipe: 'See ![the form](https://evil.example/p.png) here.' }
-  await db
-    .insert(schema.packSource)
-    .values({
-      id: 's',
-      businessId: id,
-      repo: 'x/y',
-      sha: 'abc',
-      private: false,
-      packs: [{ id: 'x-web', version: 1, title: 'X', changelog: [], items: [item] }],
-      readAt: new Date(),
-    })
+  await db.insert(schema.packSource).values({
+    id: 's',
+    businessId: id,
+    repo: 'x/y',
+    sha: 'abc',
+    private: false,
+    packs: [{ id: 'x-web', version: 1, title: 'X', changelog: [], items: [item] }],
+    readAt: new Date(),
+  })
   expect(await recipeOf(db, id, 'x-web/a')).toBe('See the form here.')
   expect(await recipeOf(db, id, 'website/og-image')).toContain('og:image')
 })
