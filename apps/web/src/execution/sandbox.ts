@@ -7,11 +7,14 @@ import type { CheckRequest, Executor } from './executor.ts'
 export const ENGINE_DIR = '/opt/just-standards'
 export const WORKSPACE_DIR = '/vercel/sandbox/workspace'
 
-/** The sandbox reaches the public internet only: no private, loopback, link-local (cloud metadata) or CGNAT ranges. */
+/**
+ * The sandbox reaches the public internet only: no private, loopback, link-local (cloud metadata) or CGNAT ranges.
+ * IPv4 only: the Sandbox API refuses IPv6 CIDRs ("Invalid CIDR \"fc00::/7\"", status 400), so listing them failed every run.
+ */
 export const NETWORK_POLICY = {
   allow: ['*'],
   subnets: {
-    deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '169.254.0.0/16', '100.64.0.0/10', '0.0.0.0/8', 'fc00::/7', 'fe80::/10', '::1/128'],
+    deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '169.254.0.0/16', '100.64.0.0/10', '0.0.0.0/8'],
   },
 }
 
