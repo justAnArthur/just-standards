@@ -1,12 +1,12 @@
 id: description
-version: 1
+version: 2
 title: One-line description
 label: description
 why: the description is what GitHub search, link previews and profile pages show
 applies_to: [repo]
 group: metadata
 tags: [docs]
-severity: should
+severity: nice
 strength: format
 scope: github
 layer: person
@@ -17,4 +17,6 @@ check:
     - field: description
       min_length: 20
       max_length: 100
-      not_matches: '\.$'
+      # three words at least, no trailing period, and not a placeholder
+      matches: '\S+\s+\S+\s+\S+'
+      not_matches: '\.$|^\s*(test|testing|todo|tbd|wip|placeholder|description|my (first|new|test) (repo|project|app)|a (repo|repository|project) for)\b|\b(lorem ipsum|for testing|test repo|testing repo|hello world|asdf|qwerty|my first)\b'
