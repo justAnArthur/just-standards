@@ -118,14 +118,24 @@ export async function currentUser(headers: Headers) {
 export async function githubToken(headers: Headers): Promise<string | undefined> {
   const user = await currentUser(headers)
   if (!user) return undefined
-  const github = await githubOf(await db(), user.id)
-  if (!github) return undefined
   // A test sign-in user's token is for the GitHub stub, stored as given; there is no GitHub provider to refresh it.
-  if (testSignInFor(env()) && isTestUser(user.email)) return github.account.accessToken ?? undefined
+  if (testSignInFor(env()) && isTestUser(user.email)) return (await githubOf(await db(), user.id))?.account.accessToken ?? undefined
+  return githubTokenOf(await auth(), await db(), user.id, headers)
+}
+
+/**
+ * A user's GitHub token through Better Auth, which decrypts it and refreshes an expired one. Better Auth selects the
+ * account by its own row id (`account.id`), not by GitHub's user id (`account.accountId`).
+ */
+export async function githubTokenOf(authed: Auth, database: Db, userId: string, headers?: Headers): Promise<string | undefined> {
+  const github = await githubOf(database, userId)
+  if (!github) return undefined
   try {
-    const { accessToken } = await (await auth()).api.getAccessToken({ body: { accountId: github.account.accountId }, headers })
+    const { accessToken } = await authed.api.getAccessToken({ body: { accountId: github.account.id, userId }, ...(headers ? { headers } : {}) })
     return accessToken
-  } catch {
+  } catch (error) {
+    // Without a token the onboarding page can't see installations; say why in the logs rather than nothing.
+    console.error(`no GitHub token for user ${userId}`, error)
     return undefined
   }
 }

@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi, Installation, Repo, WebhookEvent } from '../github/index.ts'
 
-const { asset, business, githubInstallation, installationRepo, webhookDelivery } = schema
+const { account, asset, business, githubInstallation, installationRepo, membership, webhookDelivery } = schema
 
 type RepoRow = Pick<Repo, 'id' | 'full_name' | 'private'> & Partial<Pick<Repo, 'archived' | 'default_branch' | 'homepage'>>
 
@@ -104,6 +104,24 @@ export async function syncInstallation(db: Db, api: GithubApi, installationId: n
   return businessId
 }
 
+/**
+ * Whoever installed the App owns its business, if they have signed in here: on a personal account only its own user
+ * can install, and on an org only an owner (or a member allowed to manage Apps). Without this, the business appeared
+ * only after the installer opened the onboarding page.
+ */
+async function ownByInstaller(db: Db, businessId: string, installation: Installation, senderId: number): Promise<void> {
+  if (installation.account.type === 'User' && installation.account.id !== senderId) return
+  const [installer] = await db
+    .select({ userId: account.userId })
+    .from(account)
+    .where(and(eq(account.providerId, 'github'), eq(account.accountId, String(senderId))))
+  if (!installer) return
+  await db
+    .insert(membership)
+    .values({ businessId, userId: installer.userId, role: 'owner' })
+    .onConflictDoUpdate({ target: [membership.businessId, membership.userId], set: { role: 'owner' } })
+}
+
 /** Records a delivery id; false when it was already applied (a redelivery or a replay). */
 export async function firstDelivery(db: Db, id: string, event: string): Promise<boolean> {
   const inserted = await db.insert(webhookDelivery).values({ id, event }).onConflictDoNothing().returning({ id: webhookDelivery.id })
@@ -127,7 +145,8 @@ export async function applyWebhook(db: Db, api: GithubApi, delivery: WebhookEven
       }
       // GitHub's API is the truth for what exists now; a sync reads it (and a 404 means it is gone).
       if (delivery.action === 'created' || delivery.action === 'new_permissions_accepted' || delivery.action === 'unsuspend') {
-        await syncInstallation(db, api, id)
+        const businessId = await syncInstallation(db, api, id)
+        if (delivery.action === 'created' && delivery.sender) await ownByInstaller(db, businessId, delivery.installation, delivery.sender.id)
         return
       }
       await upsertInstallation(db, delivery.installation, false)
