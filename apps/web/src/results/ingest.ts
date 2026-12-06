@@ -1,0 +1,43 @@
+// Results into the database: every result is kept (append-only), and its cell moves to the new state.
+import { and, eq } from 'drizzle-orm'
+import { type Db, schema } from '../db/index.ts'
+import { nextCell, parseResult } from './cells.ts'
+
+const { cell, result } = schema
+
+/** Stores one line of a check run if it is a result for one of `assets` (engine asset id → asset row id). */
+export async function ingestLine(db: Db, checkRunId: string, assets: Map<string, string>, line: string): Promise<boolean> {
+  const parsed = parseResult(line)
+  const assetId = parsed && assets.get(parsed.asset)
+  if (!parsed || !assetId) return false
+  const checkedAt = new Date(parsed.checked_at)
+  await db.transaction(async tx => {
+    const [stored] = await tx
+      .insert(result)
+      .values({
+        checkRunId,
+        assetId,
+        item: parsed.item,
+        itemVersion: parsed.item_version,
+        state: parsed.state,
+        evidence: parsed.evidence,
+        checkedAt,
+        ms: parsed.ms,
+      })
+      .returning({ id: result.id })
+    const [previous] = await tx
+      .select()
+      .from(cell)
+      .where(and(eq(cell.assetId, assetId), eq(cell.item, parsed.item)))
+      .for('update')
+    // An older result arriving late doesn't move the cell back.
+    if (previous && previous.checkedAt > checkedAt) return
+    const next = nextCell(previous, parsed.state, checkedAt)
+    const values = { assetId, item: parsed.item, ...next, resultId: stored!.id, checkedAt }
+    await tx
+      .insert(cell)
+      .values(values)
+      .onConflictDoUpdate({ target: [cell.assetId, cell.item], set: values })
+  })
+  return true
+}

@@ -56,7 +56,7 @@ engine/core/shell/      running programs: run, gh, reading process output
 engine/sdk/             the public API packs import as just-standards/sdk; testing/ holds fixtures for pack tests
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
 apps/web/app/           the web app's routes (Next.js App Router)
-apps/web/src/           the web app's modules: env, db (Drizzle schema, migrations in apps/web/drizzle), auth, grid, runs
+apps/web/src/           the web app's modules: env, db (Drizzle schema, migrations in apps/web/drizzle), auth, github, businesses, catalog (built-in packs as data: `bun scripts/catalog.ts`), execution (Executor: Vercel Sandbox or fake, one Workflow per check run), results (append-only results, cells), grid, runs
 .github/                workflows, the banner, brand assets
 ```
 
