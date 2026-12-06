@@ -14,8 +14,8 @@
     "test": "bun test ./engine ./packs",
     "standards": "bun engine/cli/standards.ts",
     "lint": "eslint .",
-    "format": "bun fmt 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}'",
-    "format:check": "bun fmt --check 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}'"
+    "format": "bun fmt 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}' 'apps/runner/src/**/*.ts'",
+    "format:check": "bun fmt --check 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}' 'apps/runner/src/**/*.ts'"
   },
   "dependencies": {
     "axe-core": "^4.14.1",
