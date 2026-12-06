@@ -107,4 +107,8 @@ async function git(cwd: string, ...args: string[]) {
   return out.trim()
 }
 
-const exists = (path: string) => lstat(path).then(() => true, () => false)
+const exists = (path: string) =>
+  lstat(path).then(
+    () => true,
+    () => false,
+  )

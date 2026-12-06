@@ -9,7 +9,8 @@ export default (ctx: Context) =>
     if (migrations.length === 0) return { fail: 'no migrations folder is committed' }
     let scripts: Record<string, string> = {}
     try {
-      scripts = (JSON.parse((await co.read(app.root ? `${app.root}/package.json` : 'package.json')) ?? '{}') as { scripts?: Record<string, string> }).scripts ?? {}
+      scripts =
+        (JSON.parse((await co.read(app.root ? `${app.root}/package.json` : 'package.json')) ?? '{}') as { scripts?: Record<string, string> }).scripts ?? {}
     } catch {
       // an unreadable package.json has no migrate script
     }

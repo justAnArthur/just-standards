@@ -89,7 +89,18 @@ export async function recheckLabeled(ws: Workspace, onResult: (result: Result) =
 
   for (const repo of repos) {
     const cursor = cursors[repo] ?? { since: new Date(now - FIRST_LOOK_BACK_MS).toISOString(), pending: [] }
-    const merged = await gh<MergedPr[]>(['pr', 'list', '--repo', repo, '--state', 'merged', '--limit', '30', '--json', 'number,url,mergedAt,mergeCommit,labels'])
+    const merged = await gh<MergedPr[]>([
+      'pr',
+      'list',
+      '--repo',
+      repo,
+      '--state',
+      'merged',
+      '--limit',
+      '30',
+      '--json',
+      'number,url,mergedAt,mergeCommit,labels',
+    ])
     if (!merged) continue
     const labeled = merged
       .filter(pr => pr.labels.some(label => label.name.startsWith(LABEL_PREFIX)))

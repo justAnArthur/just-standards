@@ -38,7 +38,11 @@ export default async function locationsSchema(ctx: Context): Promise<Outcome> {
   const found = await survey(ctx)
   if (!found) return unreachable(ctx)
   const brand = brandOf(ctx)
-  const read = `read ${some(found.read.map(p => pathOf(p.final)), 6, ', ')}`
+  const read = `read ${some(
+    found.read.map(p => pathOf(p.final)),
+    6,
+    ', ',
+  )}`
   const broken = found.invalid.length ? `; JSON-LD that doesn't parse on ${found.invalid.join(', ')}` : ''
 
   // one entry per business, though home and its own page may both carry it
@@ -64,10 +68,15 @@ export default async function locationsSchema(ctx: Context): Promise<Outcome> {
   }
   const unlisted = found.listed.filter(place => !businesses.some(other => samePlace(place, other, brand)))
   if (unlisted.length) {
-    problems.push(`${unlisted.length} of the ${found.listed.length} locations in the business context have no LocalBusiness: ${some(unlisted.map(describe), 4, ', ')}`)
+    problems.push(
+      `${unlisted.length} of the ${found.listed.length} locations in the business context have no LocalBusiness: ${some(unlisted.map(describe), 4, ', ')}`,
+    )
   }
 
   const count = `${businesses.length} LocalBusiness node${businesses.length > 1 ? 's' : ''} (${some([...new Set(businesses.map(p => typesOf(p.node ?? {})[0]))], 3, ', ')})`
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)}${broken} (${count}; ${read})` }
-  return { state: 'pass', evidence: `${count}, each with a name, a full PostalAddress, telephone, geo, opening hours and a url that answers${broken} (${read})` }
+  return {
+    state: 'pass',
+    evidence: `${count}, each with a name, a full PostalAddress, telephone, geo, opening hours and a url that answers${broken} (${read})`,
+  }
 }

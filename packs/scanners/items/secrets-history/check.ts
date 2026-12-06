@@ -45,7 +45,11 @@ export function scanArgs(version: string, root: string) {
 export default async function secretsHistory({ asset }: Context): Promise<Outcome> {
   if (!asset.path) return { state: 'error', evidence: `gitleaks reads the history of a local checkout: give asset ${asset.id} a path` }
   const gitleaks = Bun.which('gitleaks')
-  if (!gitleaks) return { state: 'error', evidence: 'gitleaks is not installed (brew install gitleaks, or https://github.com/gitleaks/gitleaks#installing); nothing was scanned' }
+  if (!gitleaks)
+    return {
+      state: 'error',
+      evidence: 'gitleaks is not installed (brew install gitleaks, or https://github.com/gitleaks/gitleaks#installing); nothing was scanned',
+    }
   const dir = expandHome(asset.path)
   const top = await run(['git', 'rev-parse', '--show-toplevel', '--show-prefix'], dir)
   if (!top.ok) return { state: 'error', evidence: `${dir} is not a git checkout` }
@@ -56,7 +60,20 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
   try {
     const report = join(out, 'report.json')
     const ran = await exec(
-      [gitleaks, ...scanArgs(version, root), '--no-banner', '--redact', '--log-level', 'error', '--exit-code', '0', '--report-format', 'json', '--report-path', report],
+      [
+        gitleaks,
+        ...scanArgs(version, root),
+        '--no-banner',
+        '--redact',
+        '--log-level',
+        'error',
+        '--exit-code',
+        '0',
+        '--report-format',
+        'json',
+        '--report-path',
+        report,
+      ],
       // gitleaks reads .gitleaksignore from its working directory
       { cwd: root, timeoutMs: TIMEOUT_MS },
     )
@@ -72,7 +89,9 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
     const hashes = await Promise.all(found.map(leak => hashOnly(leak, root)))
     const leaks = found.filter((_, i) => !hashes[i])
     const dismissed = found.length - leaks.length
-    const aside = dismissed ? `; ${dismissed} matches of ${[...new Set(found.filter((_, i) => hashes[i]).map(leak => leak.RuleID))].join(', ')} on a bare 40-hex value (a commit hash, not a token) not counted` : ''
+    const aside = dismissed
+      ? `; ${dismissed} matches of ${[...new Set(found.filter((_, i) => hashes[i]).map(leak => leak.RuleID))].join(', ')} on a bare 40-hex value (a commit hash, not a token) not counted`
+      : ''
     const commits = await run(['git', 'rev-list', '--count', '--all'], root)
     const where = `${prefix ? `${prefix} in ` : ''}${commits.ok ? `${commits.stdout.trim()} commits` : 'the history'} of ${root}`
     if (leaks.length === 0) return { state: 'pass', evidence: `gitleaks ${version} found no secrets in ${where}${aside}` }

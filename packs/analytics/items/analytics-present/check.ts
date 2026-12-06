@@ -9,7 +9,10 @@ export const TOOLS: { name: string; signs: RegExp[] }[] = [
   { name: 'Google Analytics 4', signs: [/googletagmanager\.com\/gtag\/js/, /gtag\(\s*['"]config['"]\s*,\s*['"]G-[A-Z0-9]+/] },
   // self-hosted too: `<script src="https://stats.example.com/script.js" data-website-id>`, or next-umami's `websiteId` prop
   { name: 'Umami', signs: [/<script\b[^>]*\bdata-website-id=/, /umami[^<]{0,300}?website-?id|website-?id[^<]{0,300}?umami/i, /cloud\.umami\.is\/script\.js/] },
-  { name: 'Plausible', signs: [/plausible\.io\/js\//, /\bwindow\.plausible\b/, /data-domain=[^>]*src=["'][^"']*plausible|plausible[^"']*\.js["'][^>]*data-domain/] },
+  {
+    name: 'Plausible',
+    signs: [/plausible\.io\/js\//, /\bwindow\.plausible\b/, /data-domain=[^>]*src=["'][^"']*plausible|plausible[^"']*\.js["'][^>]*data-domain/],
+  },
   { name: 'Matomo', signs: [/\bmatomo\.(js|php)\b/, /\bpiwik\.(js|php)\b/, /\b_paq\.push\(/, /cdn\.matomo\.cloud/] },
   { name: 'Fathom', signs: [/cdn\.usefathom\.com\/script\.js/] },
   { name: 'Simple Analytics', signs: [/scripts\.simpleanalyticscdn\.com/] },

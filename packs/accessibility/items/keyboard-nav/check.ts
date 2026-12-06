@@ -18,12 +18,16 @@ interface Probe {
 /** In the page: marks what Tab must reach, the visible header links and buttons and the form controls of the first two screens. */
 function markTargets(max: number) {
   const shown = (el: DomField) =>
-    !el.closest('[inert],[aria-hidden=true]') && !el.disabled && el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) &&
+    !el.closest('[inert],[aria-hidden=true]') &&
+    !el.disabled &&
+    el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) &&
     el.getBoundingClientRect().width > 1
   const header = [...document.querySelectorAll('header a[href], nav a[href], header button, [role=banner] a[href], [role=banner] button')]
-  const forms = [...document.querySelectorAll('main input:not([type=hidden]), main select, main textarea, main button, form input:not([type=hidden]), form select, form textarea')].filter(
-    el => el.getBoundingClientRect().top + scrollY < innerHeight * 2,
-  )
+  const forms = [
+    ...document.querySelectorAll(
+      'main input:not([type=hidden]), main select, main textarea, main button, form input:not([type=hidden]), form select, form textarea',
+    ),
+  ].filter(el => el.getBoundingClientRect().top + scrollY < innerHeight * 2)
   const seen = new Set()
   const targets: { id: string; tag: string; text: string }[] = []
   for (const el of [...header, ...forms] as DomField[]) {
@@ -31,7 +35,14 @@ function markTargets(max: number) {
     seen.add(el)
     const id = String(targets.length)
     el.setAttribute('data-std-target', id)
-    const label = el.labels?.[0]?.innerText || el.getAttribute('aria-label') || el.innerText || el.getAttribute('placeholder') || el.getAttribute('name') || el.getAttribute('title') || ''
+    const label =
+      el.labels?.[0]?.innerText ||
+      el.getAttribute('aria-label') ||
+      el.innerText ||
+      el.getAttribute('placeholder') ||
+      el.getAttribute('name') ||
+      el.getAttribute('title') ||
+      ''
     targets.push({ id, tag: el.tagName.toLowerCase(), text: String(label).replace(/\s+/g, ' ').trim().slice(0, 40) })
   }
   const tabbable = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, [tabindex], summary, iframe')].filter(
@@ -74,12 +85,22 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
   const reached = new Set(on.map(stop => stop.target).filter(Boolean))
   const missed = targets.filter(target => !reached.has(target.id))
   if (missed.length) {
-    failures.push(`${stops.length} Tab presses never reach ${missed.slice(0, SHOWN).map(t => `"${t.text || t.tag}" (${t.tag})`).join(', ')}${missed.length > SHOWN ? ` and ${missed.length - SHOWN} more` : ''}`)
+    failures.push(
+      `${stops.length} Tab presses never reach ${missed
+        .slice(0, SHOWN)
+        .map(t => `"${t.text || t.tag}" (${t.tag})`)
+        .join(', ')}${missed.length > SHOWN ? ` and ${missed.length - SHOWN} more` : ''}`,
+    )
   }
   const unseen = [...new Map(on.filter(stop => !stop.frame && (!stop.shown || stop.changes === false)).map(stop => [stop.key, stop])).values()]
   if (unseen.length) {
     const why = (stop: Focus) => (stop.shown ? '' : ', off screen')
-    failures.push(`no visible focus on ${unseen.slice(0, SHOWN).map(stop => `${name(stop)}${why(stop)}`).join(', ')}${unseen.length > SHOWN ? ` and ${unseen.length - SHOWN} more` : ''}`)
+    failures.push(
+      `no visible focus on ${unseen
+        .slice(0, SHOWN)
+        .map(stop => `${name(stop)}${why(stop)}`)
+        .join(', ')}${unseen.length > SHOWN ? ` and ${unseen.length - SHOWN} more` : ''}`,
+    )
   }
   const trap = trapOf(stops, tabbable)
   if (trap) failures.push(trap)

@@ -15,6 +15,13 @@ export default async function frameProtection(ctx: Context): Promise<Outcome> {
     return { state: 'fail', evidence: `Content-Security-Policy frame-ancestors ${open.join(' ')} lets any site frame the page` }
   }
   if (xfo && /^(deny|sameorigin)$/i.test(xfo)) return { state: 'pass', evidence: `X-Frame-Options: ${xfo}` }
-  if (xfo) return { state: 'fail', evidence: `X-Frame-Options: ${xfo} is not one browsers obey (DENY or SAMEORIGIN; ALLOW-FROM is ignored), and there is no frame-ancestors` }
-  return { state: 'fail', evidence: `${page.url} sends neither Content-Security-Policy frame-ancestors nor X-Frame-Options, so any site can frame it (clickjacking)` }
+  if (xfo)
+    return {
+      state: 'fail',
+      evidence: `X-Frame-Options: ${xfo} is not one browsers obey (DENY or SAMEORIGIN; ALLOW-FROM is ignored), and there is no frame-ancestors`,
+    }
+  return {
+    state: 'fail',
+    evidence: `${page.url} sends neither Content-Security-Policy frame-ancestors nor X-Frame-Options, so any site can frame it (clickjacking)`,
+  }
 }

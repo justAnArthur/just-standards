@@ -31,9 +31,7 @@ export async function expectOne(expect: HttpExpect, response: Pick<Response, 'st
   if (elements.length === 0) return expect.optional || counted ? undefined : `${expect.select} not found on ${url}`
   // A count alone says nothing about the elements' values.
   if (counted && !expect.attr && !VALUE_KEYS.some(key => expect[key] !== undefined)) return undefined
-  const failures = await Promise.all(
-    elements.map(element => assertValue(label, expect.attr ? element.attrs[expect.attr] : element.text.trim(), expect, url)),
-  )
+  const failures = await Promise.all(elements.map(element => assertValue(label, expect.attr ? element.attrs[expect.attr] : element.text.trim(), expect, url)))
   // one matching element is enough: pages often carry several JSON-LD blocks or icons
   return failures.includes(undefined) ? undefined : failures[0]
 }

@@ -28,7 +28,8 @@ function syncRequestApis(code: string) {
   // a property read straight off the call (`cookies().get('x')`, even after `await`, reads the Promise)
   for (const match of code.matchAll(new RegExp(`${call}\\s*\\.\\s*\\w`, 'g'))) hits.push(lineAt(code, match.index))
   // the call kept in a variable, or destructured, without await
-  for (const match of code.matchAll(new RegExp(`\\b(?:const|let|var)\\s+(?:\\w+|\\{[^}]*\\})\\s*(?::[^=]+)?=\\s*${call}`, 'g'))) hits.push(lineAt(code, match.index))
+  for (const match of code.matchAll(new RegExp(`\\b(?:const|let|var)\\s+(?:\\w+|\\{[^}]*\\})\\s*(?::[^=]+)?=\\s*${call}`, 'g')))
+    hits.push(lineAt(code, match.index))
   return hits
 }
 

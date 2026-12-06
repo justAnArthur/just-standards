@@ -13,7 +13,8 @@ const run = async (files: Record<string, string>) => {
 const code = {
   'src/db.ts': 'export const url = process.env.DATABASE_URL\nconst { SMTP_HOST, SMTP_PORT: port = 25 } = process.env\n',
   'src/client.tsx': "const key = import.meta.env.VITE_KEY ?? process.env['NEXT_PUBLIC_SITE']\nif (import.meta.env.DEV) {}\n",
-  'src/platform.ts': 'process.env.NODE_ENV; process.env.VERCEL_URL; process.env.NEXT_PUBLIC_VERCEL_ENV; process.env.CI; process.env.XDG_CACHE_HOME; process.env.LOCALAPPDATA\n',
+  'src/platform.ts':
+    'process.env.NODE_ENV; process.env.VERCEL_URL; process.env.NEXT_PUBLIC_VERCEL_ENV; process.env.CI; process.env.XDG_CACHE_HOME; process.env.LOCALAPPDATA\n',
   'scripts/migrate.ts': "process.env.PAYLOAD_MIGRATING = 'true'\nif (process.env.PAYLOAD_MIGRATING) {}\n",
   'src/db.test.ts': 'process.env.TEST_ONLY\n',
 }
@@ -34,7 +35,11 @@ test('names the variables the example misses, and skips platform, bundler, test 
 })
 
 test('passes when every variable is listed, commented or not, in any example file', async () => {
-  const outcome = await run({ ...code, '.env.example': 'DATABASE_URL=\n# SMTP_HOST=\nSMTP_PORT=25\n', 'apps/web/.env.local.example': 'VITE_KEY=\nexport NEXT_PUBLIC_SITE=\n' })
+  const outcome = await run({
+    ...code,
+    '.env.example': 'DATABASE_URL=\n# SMTP_HOST=\nSMTP_PORT=25\n',
+    'apps/web/.env.local.example': 'VITE_KEY=\nexport NEXT_PUBLIC_SITE=\n',
+  })
   expect(outcome).toEqual({ state: 'pass', evidence: '.env.example, apps/web/.env.local.example lists all 5 variables the code reads' })
 })
 

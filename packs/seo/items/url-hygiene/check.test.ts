@@ -4,7 +4,11 @@ import urlHygiene from './check.ts'
 
 const clean = site({}, ['/', '/fleet', '/fleet/van', '/po%C5%BEi%C4%8Dov%C5%88a', '/terms.pdf'])
 const messy = site({}, ['/', '/Fleet', '/fleet/', '/contact', '/about/', '/about/team/', '/search?q=van', '/contact', 'http://www.localhost/x'])
-const none = Bun.serve({ port: 0, fetch: request => (new URL(request.url).pathname === '/' ? new Response('<html></html>', { headers: { 'content-type': 'text/html' } }) : new Response('nope', { status: 404 })) })
+const none = Bun.serve({
+  port: 0,
+  fetch: request =>
+    new URL(request.url).pathname === '/' ? new Response('<html></html>', { headers: { 'content-type': 'text/html' } }) : new Response('nope', { status: 404 }),
+})
 afterAll(() => {
   for (const s of [clean, messy]) s.server.stop(true)
   none.stop(true)
@@ -27,7 +31,8 @@ test('names uppercase, query strings, mixed slashes, duplicates and a second ori
     'two trailing-slash styles: 3 end in / against 5 (/fleet/, /about/, /about/team/)',
     '1 listed more than once: /contact',
     'pages listed under several spellings: /Fleet and /fleet/',
-  ]) expect(outcome.evidence).toContain(part)
+  ])
+    expect(outcome.evidence).toContain(part)
 })
 
 test('a site that does not answer is an error, not a missing sitemap', async () => {

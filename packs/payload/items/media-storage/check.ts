@@ -15,7 +15,10 @@ export default (ctx: Context) =>
       if (/\b\w+Storage\s*\(|payloadCloudPlugin\s*\(|openinary\w*\s*\(/i.test(text)) used = true
     }
     if (!uploads) return { pass: 'no upload collection' }
-    if (adapters.length === 0) return { fail: 'an upload collection stores files on the server disk: no storage adapter (an @payloadcms/storage-* adapter, Payload Cloud, or an adapter such as the Openinary one)' }
+    if (adapters.length === 0)
+      return {
+        fail: 'an upload collection stores files on the server disk: no storage adapter (an @payloadcms/storage-* adapter, Payload Cloud, or an adapter such as the Openinary one)',
+      }
     if (!used) return { fail: `${adapters.join(', ')} is installed but no code sets it up` }
     return { pass: `uploads go through ${adapters.join(', ')}` }
   })

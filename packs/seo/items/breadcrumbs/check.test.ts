@@ -22,7 +22,16 @@ const bad = site({
   '/': html(''),
   '/about': html(ld({ '@type': 'Organization', name: 'Acme' })),
   '/broken': html('<script type="application/ld+json">{ not json</script>'),
-  '/nameless': o => html(ld({ '@type': 'BreadcrumbList', itemListElement: [{ position: 1, item: `${o}/` }, { position: 2, name: 'Nameless' }] })),
+  '/nameless': o =>
+    html(
+      ld({
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { position: 1, item: `${o}/` },
+          { position: 2, name: 'Nameless' },
+        ],
+      }),
+    ),
 })
 afterAll(() => [ok, bad].forEach(s => s.server.stop(true)))
 
@@ -37,6 +46,7 @@ test('names the inner pages without one, unparseable JSON-LD and incomplete list
   const outcome = await breadcrumbs(bad.ctx())
   expect(outcome).toEqual({
     state: 'fail',
-    evidence: "2 of 3 inner pages have no BreadcrumbList: /about, /broken (1 JSON-LD block don't parse); /nameless: BreadcrumbList item 1 has no name (3 inner pages)",
+    evidence:
+      "2 of 3 inner pages have no BreadcrumbList: /about, /broken (1 JSON-LD block don't parse); /nameless: BreadcrumbList item 1 has no name (3 inner pages)",
   })
 })

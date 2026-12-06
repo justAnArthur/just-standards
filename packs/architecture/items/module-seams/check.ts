@@ -19,7 +19,10 @@ export default async function moduleSeams(ctx: Context): Promise<Outcome> {
   const deep = deepImports(edges, modules)
   const cycles = siblingCycles(edges)
   if (deep.length === 0 && cycles.length === 0) {
-    return { state: 'pass', evidence: `${edges.length} imports between ${code.length} files: ${modules.size} modules entered only through their entry, and no cycles between sibling folders` }
+    return {
+      state: 'pass',
+      evidence: `${edges.length} imports between ${code.length} files: ${modules.size} modules entered only through their entry, and no cycles between sibling folders`,
+    }
   }
   const parts: string[] = []
   if (deep.length) {

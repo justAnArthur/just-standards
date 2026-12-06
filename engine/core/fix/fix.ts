@@ -77,8 +77,9 @@ function args(worker: Worker, interactive: boolean, packDirs: string[], mcp: str
   ]
 }
 
-const packDirsOf = (ws: Workspace, items: string[]) =>
-  [...new Set(items.map(key => ws.packs.get(key.split('/')[0] as string)?.dir).filter((dir): dir is string => !!dir))]
+const packDirsOf = (ws: Workspace, items: string[]) => [
+  ...new Set(items.map(key => ws.packs.get(key.split('/')[0] as string)?.dir).filter((dir): dir is string => !!dir)),
+]
 
 function env(worker: Worker) {
   const profile = resolve(expandHome(worker.profile))
@@ -245,7 +246,9 @@ export async function fix(ws: Workspace, business: Business, assetId: string, it
     return undefined
   }
   const readFinish = async () => {
-    const finished = (await Bun.file(finishFile(ws.dir, id)).json().catch(() => undefined)) as Finish | undefined
+    const finished = (await Bun.file(finishFile(ws.dir, id))
+      .json()
+      .catch(() => undefined)) as Finish | undefined
     if (finished) Object.assign(record, { summary: finished.summary, missing: finished.missing })
     return finished
   }
@@ -271,7 +274,13 @@ export async function fix(ws: Workspace, business: Business, assetId: string, it
     if (failing.length === 0 || round >= MAX_ROUNDS || stopped) break
     record.rounds = round + 1
     await unlink(finishFile(ws.dir, id)).catch(() => {})
-    send(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: sendBack(record.preview!, record.missing) }] }, parent_tool_use_id: null }))
+    send(
+      JSON.stringify({
+        type: 'user',
+        message: { role: 'user', content: [{ type: 'text', text: sendBack(record.preview!, record.missing) }] },
+        parent_tool_use_id: null,
+      }),
+    )
     result = await nextResult()
   }
   open = false

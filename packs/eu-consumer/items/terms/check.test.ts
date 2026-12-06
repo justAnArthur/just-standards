@@ -4,7 +4,10 @@ import terms from './check.ts'
 
 const home = (lang: string, links: string) => `<html lang="${lang}"><body><footer>${links}</footer></body></html>`
 const pages: Record<string, string> = {
-  '/vop/': home('sk', '<a href="/sluzby/vop">Všeobecné obchodné podmienky</a><a href="/sluzby/reklamacny-poriadok">Reklamačný poriadok</a><a href="/podmienky-gdpr">Podmienky ochrany osobných údajov</a>'),
+  '/vop/': home(
+    'sk',
+    '<a href="/sluzby/vop">Všeobecné obchodné podmienky</a><a href="/sluzby/reklamacny-poriadok">Reklamačný poriadok</a><a href="/podmienky-gdpr">Podmienky ochrany osobných údajov</a>',
+  ),
   '/en-on-sk/': home('sk', '<a href="/terms">Terms and conditions</a>'),
   '/broken/': home('en', '<a href="/missing">Rental conditions</a>'),
   '/none/': home('de', '<a href="/datenschutz">Datenschutz</a>'),
@@ -30,7 +33,9 @@ test('passes the terms and the complaints procedure, and leaves the privacy term
 })
 
 test('fails terms in another language, a broken link, and no link at all', async () => {
-  expect((await terms(ctx('/en-on-sk/'))).evidence).toBe('the home page links no terms or rental conditions in its language (sk); it links "terms and conditions", not in sk')
+  expect((await terms(ctx('/en-on-sk/'))).evidence).toBe(
+    'the home page links no terms or rental conditions in its language (sk); it links "terms and conditions", not in sk',
+  )
   expect((await terms(ctx('/broken/'))).evidence).toBe(`"rental conditions" http://localhost:${server.port}/missing answered 404`)
   expect(await terms(ctx('/none/'))).toEqual({ state: 'fail', evidence: 'the home page links no terms or rental conditions in its language (de)' })
 })

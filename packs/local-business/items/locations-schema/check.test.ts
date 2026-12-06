@@ -39,21 +39,35 @@ test('names what each node lacks, and the context locations without a node', asy
   const outcome = await locationsSchema(await withContext(bad.ctx(), CONTEXT))
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('Acme on / lacks address, telephone, geo, openingHoursSpecification')
-  expect(outcome.evidence).toContain('2 of the 2 locations in the business context have no LocalBusiness: Acme Letisko (Ivanská cesta 5285/91), Acme Mesto (Seberíniho 9)')
+  expect(outcome.evidence).toContain(
+    '2 of the 2 locations in the business context have no LocalBusiness: Acme Letisko (Ivanská cesta 5285/91), Acme Mesto (Seberíniho 9)',
+  )
 })
 
 test('Places in a contactPoint are named as the near miss', async () => {
-  const places = site({ '/': () => html(ld({ '@type': 'Organization', contactPoint: { '@type': 'Place', name: 'Acme Letisko', address: 'Ivanská cesta 5285/91, 821 04 Bratislava' } })) })
+  const places = site({
+    '/': () =>
+      html(ld({ '@type': 'Organization', contactPoint: { '@type': 'Place', name: 'Acme Letisko', address: 'Ivanská cesta 5285/91, 821 04 Bratislava' } })),
+  })
   const outcome = await locationsSchema(places.ctx())
   places.server.stop(true)
   expect(outcome).toEqual({
     state: 'fail',
-    evidence: 'no LocalBusiness JSON-LD (AutoRental or another subtype); 1 schema.org Place node with an address (Acme Letisko (Ivanská cesta 5285/91)) on /: make each a LocalBusiness subtype such as AutoRental (read /)',
+    evidence:
+      'no LocalBusiness JSON-LD (AutoRental or another subtype); 1 schema.org Place node with an address (Acme Letisko (Ivanská cesta 5285/91)) on /: make each a LocalBusiness subtype such as AutoRental (read /)',
   })
 })
 
 test('a text address is not a PostalAddress', () => {
-  expect(missingOf({ '@type': 'AutoRental', name: 'A', address: 'Dlhá 248, Senica', telephone: '1', geo: { latitude: 1, longitude: 2 }, openingHours: 'Mo', url: 'x' })).toEqual([
-    'a PostalAddress (address is plain text)',
-  ])
+  expect(
+    missingOf({
+      '@type': 'AutoRental',
+      name: 'A',
+      address: 'Dlhá 248, Senica',
+      telephone: '1',
+      geo: { latitude: 1, longitude: 2 },
+      openingHours: 'Mo',
+      url: 'x',
+    }),
+  ).toEqual(['a PostalAddress (address is plain text)'])
 })

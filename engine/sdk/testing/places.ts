@@ -46,7 +46,12 @@ const branchPage = (name: string, street: string, phone: string, tel: string) =>
 /** A rental with two branches, each with its own page, AutoRental JSON-LD, hours, a map link and tel: links. */
 export const kept = () =>
   site({
-    '/': o => html(ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Acme', telephone: '+421 900 200 200' }, letisko(o)] }), `<h1>Acme</h1>${footer}`, 'sk'),
+    '/': o =>
+      html(
+        ld({ '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Acme', telephone: '+421 900 200 200' }, letisko(o)] }),
+        `<h1>Acme</h1>${footer}`,
+        'sk',
+      ),
     '/kontakt': o =>
       html(
         ld([{ '@type': 'Organization', name: 'Acme', department: [letisko(o), mesto(o)] }]),
@@ -78,7 +83,13 @@ export const neglected = () =>
             '@type': 'Organization',
             name: 'Acme',
             contactPoint: [
-              { '@type': 'Place', name: 'Acme Letisko', address: 'Ivanská cesta 5285/91, 821 04 Bratislava', telephone: '+421 915 080 400', url: `${o}/d8e38a3c` },
+              {
+                '@type': 'Place',
+                name: 'Acme Letisko',
+                address: 'Ivanská cesta 5285/91, 821 04 Bratislava',
+                telephone: '+421 915 080 400',
+                url: `${o}/d8e38a3c`,
+              },
               { '@type': 'Place', name: 'Acme Call Centrum', address: '   ', telephone: '+421 900 200 200' },
             ],
           },

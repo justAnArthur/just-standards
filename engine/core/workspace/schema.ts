@@ -254,7 +254,10 @@ export const Asset = z.object({
   kind: AssetKind,
   url: z.url().optional(),
   /** owner/name on GitHub */
-  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/).optional(),
+  repo: z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/)
+    .optional(),
   /** local checkout; `~` allowed */
   path: z.string().optional(),
   stack: z.string().optional(),
@@ -272,9 +275,7 @@ export const Business = z.object({
   worker: z.string().optional(),
   /** Run intrusive items (probes of `/.env` and the like) in every check: only for sites whose firewall lets the checker through. */
   intrusive: z.boolean().optional(),
-  waivers: z
-    .array(z.object({ item: z.string(), asset: z.string().optional(), reason: z.string(), until: z.iso.date().optional() }))
-    .default([]),
+  waivers: z.array(z.object({ item: z.string(), asset: z.string().optional(), reason: z.string(), until: z.iso.date().optional() })).default([]),
 })
 export type Business = z.infer<typeof Business>
 

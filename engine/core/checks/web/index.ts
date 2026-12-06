@@ -7,4 +7,19 @@ export type { Page } from './crawl.ts'
 export { decode, select } from './html.ts'
 export type { Element } from './html.ts'
 export { siteOf, trackingCookie } from './trackers.ts'
-export type { ComputedStyleOf, DomAnimation, DomDocument, DomElement, DomField, DomImage, DomList, DomNode, DomRect, DomRoot, DomStyle, DomStyleSheet, DomVideo, StyleSheetConstructor } from './dom.ts'
+export type {
+  ComputedStyleOf,
+  DomAnimation,
+  DomDocument,
+  DomElement,
+  DomField,
+  DomImage,
+  DomList,
+  DomNode,
+  DomRect,
+  DomRoot,
+  DomStyle,
+  DomStyleSheet,
+  DomVideo,
+  StyleSheetConstructor,
+} from './dom.ts'

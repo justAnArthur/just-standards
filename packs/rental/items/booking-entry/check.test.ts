@@ -3,7 +3,10 @@ import { html, site } from 'just-standards/sdk/testing/places'
 import bookingEntry, { bookingForm } from './check.ts'
 
 const linked = site({
-  '/': html('', '<a href="/blog/rezervacia-vozidla">Rezervácia vozidla</a><a href="/rezervacia/sprava">Moja rezervácia</a><a href="/rezervacia/auto">Hľadaj vozidlá</a>'),
+  '/': html(
+    '',
+    '<a href="/blog/rezervacia-vozidla">Rezervácia vozidla</a><a href="/rezervacia/sprava">Moja rezervácia</a><a href="/rezervacia/auto">Hľadaj vozidlá</a>',
+  ),
   '/rezervacia/auto': html('', 'Booking'),
   '/blog/rezervacia-vozidla': html('', 'Post'),
 })
@@ -29,7 +32,7 @@ test('no form and no link fails', async () => {
   expect((await bookingEntry(none.ctx())).state).toBe('fail')
 })
 
-test('a form with a pick-up place and a date, as inputs or as a widget\'s labels', async () => {
+test("a form with a pick-up place and a date, as inputs or as a widget's labels", async () => {
   expect(await bookingForm('<form><label for="p">Miesto vyzdvihnutia</label><select id="p"></select><input type="date" name="from"></form>')).toBeTruthy()
   expect(await bookingForm('<div><p>Pick-up location</p><button>Bratislava</button><p>Date from</p><button>Choose a date</button></div>')).toBeTruthy()
   expect(await bookingForm('<form><input type="email" name="email" placeholder="E-mail"></form>')).toBeUndefined()

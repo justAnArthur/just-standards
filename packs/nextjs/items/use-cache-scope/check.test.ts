@@ -22,7 +22,8 @@ test("async 'use cache' functions taking request values as arguments pass", asyn
 
 test("cookies() inside a 'use cache' function, and a sync cached function, fail", async () => {
   const outcome = await run({
-    'lib/data.ts': "import { cookies } from 'next/headers'\nexport async function prices() {\n  'use cache'\n  const locale = (await cookies()).get('locale')\n  return locale\n}\nexport function total() {\n  'use cache'\n  return 1\n}\n",
+    'lib/data.ts':
+      "import { cookies } from 'next/headers'\nexport async function prices() {\n  'use cache'\n  const locale = (await cookies()).get('locale')\n  return locale\n}\nexport function total() {\n  'use cache'\n  return 1\n}\n",
     'lib/file.ts': "'use cache'\nimport { headers } from 'next/headers'\nexport function list() {\n  return headers()\n}\n",
   })
   expect(outcome.state).toBe('fail')
@@ -33,6 +34,8 @@ test("cookies() inside a 'use cache' function, and a sync cached function, fail"
 })
 
 test("'use cache: private' may read cookies", async () => {
-  const outcome = await run({ 'lib/me.ts': "import { cookies } from 'next/headers'\nexport async function me() {\n  'use cache: private'\n  return (await cookies()).get('id')\n}\n" })
+  const outcome = await run({
+    'lib/me.ts': "import { cookies } from 'next/headers'\nexport async function me() {\n  'use cache: private'\n  return (await cookies()).get('id')\n}\n",
+  })
   expect(outcome.state).toBe('pass')
 })

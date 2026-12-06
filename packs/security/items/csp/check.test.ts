@@ -41,14 +41,20 @@ describe('csp', () => {
     const ok = '<script nonce="abc" src="/app.js"></script><script nonce="abc">boot()</script><script type="application/ld+json">{}</script>'
     expect((await serve(header, csp, ok)).state).toBe('pass')
     const prerendered = '<script src="/_next/static/chunks/main.js" async></script><script>self.__next_f.push([1])</script>'
-    expect(await serve(header, csp, prerendered)).toEqual({ state: 'fail', evidence: expect.stringContaining("2 of the page's 2 scripts carry no matching nonce") })
+    expect(await serve(header, csp, prerendered)).toEqual({
+      state: 'fail',
+      evidence: expect.stringContaining("2 of the page's 2 scripts carry no matching nonce"),
+    })
     // without 'strict-dynamic', an external script from an allowed source runs without the nonce
     expect((await serve({ 'content-security-policy': "script-src 'self' 'nonce-abc'" }, csp, '<script src="/app.js"></script>')).state).toBe('pass')
   })
   test('fails no policy, Report-Only alone, and a weak one', async () => {
     expect((await serve({}, csp)).evidence).toContain('sends no Content-Security-Policy')
     const reportOnly = await serve({ 'content-security-policy-report-only': "script-src 'self'" }, csp)
-    expect(reportOnly).toEqual({ state: 'fail', evidence: expect.stringContaining('only Content-Security-Policy-Report-Only is sent, which blocks nothing; it holds scripts already') })
+    expect(reportOnly).toEqual({
+      state: 'fail',
+      evidence: expect.stringContaining('only Content-Security-Policy-Report-Only is sent, which blocks nothing; it holds scripts already'),
+    })
     expect((await serve({ 'content-security-policy': "script-src 'self' 'unsafe-inline'" }, csp)).evidence).toContain('is sent, but script-src allows')
   })
 })

@@ -24,7 +24,10 @@ const server = Bun.serve({
     if (pathname === '/dns') {
       const name = searchParams.get('name')
       const answers: Record<string, { type: number; data: string }[]> = {
-        'acme.test': [{ type: 16, data: '"google-site-verification=x"' }, { type: 16, data: '"v=spf1 include:_spf.google.com" " ~all"' }],
+        'acme.test': [
+          { type: 16, data: '"google-site-verification=x"' },
+          { type: 16, data: '"v=spf1 include:_spf.google.com" " ~all"' },
+        ],
         '_dmarc.acme.test': [{ type: 16, data: '"v=DMARC1; p=none"' }],
       }
       return Response.json({ Status: 0, Answer: answers[name ?? ''] ?? [] })
@@ -36,8 +39,7 @@ const server = Bun.serve({
 
 const asset = (extra: Partial<Asset> = {}): Asset => ({ id: 'site', kind: 'website', url: `http://localhost:${server.port}`, ...extra })
 const business = { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as Business
-const run = (check: unknown, a = asset(), wsDir?: string) =>
-  runCheck({ business, asset: a, item: { check: Check.parse(check) } as LoadedItem, wsDir })
+const run = (check: unknown, a = asset(), wsDir?: string) => runCheck({ business, asset: a, item: { check: Check.parse(check) } as LoadedItem, wsDir })
 
 let repoDir = ''
 beforeAll(async () => {
@@ -47,7 +49,11 @@ beforeAll(async () => {
   await Bun.write(join(repoDir, 'brand/logo.svg'), '<svg/>')
   await Bun.write(join(repoDir, 'app/page.tsx'), "export const dynamic = 'force-dynamic'\nexport default function Page() {}\n")
   await Bun.write(join(repoDir, 'app/layout.tsx'), 'export default function Layout() {}\n')
-  for (const args of [['init', '-q'], ['add', '.']]) Bun.spawnSync(['git', ...args], { cwd: repoDir })
+  for (const args of [
+    ['init', '-q'],
+    ['add', '.'],
+  ])
+    Bun.spawnSync(['git', ...args], { cwd: repoDir })
 })
 afterAll(async () => {
   server.stop(true)
@@ -82,14 +88,17 @@ describe('crawl', () => {
 
 describe('dns', () => {
   test('one record of a name that holds is enough; TXT parts are joined', async () => {
-    const outcome = await run({
-      kind: 'dns',
-      records: [
-        { type: 'TXT', expect: { matches: '^v=spf1 .*~all$' } },
-        { name: '_dmarc', type: 'TXT', expect: { matches: 'p=(quarantine|reject)' } },
-        { name: 'nothing', type: 'TXT' },
-      ],
-    }, asset({ url: 'https://www.acme.test' }))
+    const outcome = await run(
+      {
+        kind: 'dns',
+        records: [
+          { type: 'TXT', expect: { matches: '^v=spf1 .*~all$' } },
+          { name: '_dmarc', type: 'TXT', expect: { matches: 'p=(quarantine|reject)' } },
+          { name: 'nothing', type: 'TXT' },
+        ],
+      },
+      asset({ url: 'https://www.acme.test' }),
+    )
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('TXT _dmarc.acme.test does not match /p=(quarantine|reject)/ ("v=DMARC1; p=none")')
     expect(outcome.evidence).toContain('no TXT nothing.acme.test record')
@@ -98,10 +107,16 @@ describe('dns', () => {
 })
 
 describe('psi', () => {
-  test("field data wins; the lab run stands in when there is none", async () => {
+  test('field data wins; the lab run stands in when there is none', async () => {
     const check = { kind: 'psi', field: { lcp_ms: 2500, inp_ms: 200, cls: 0.1 }, lab: { performance: 0.9 } }
     psiAnswer = {
-      loadingExperience: { metrics: { LARGEST_CONTENTFUL_PAINT_MS: { percentile: 3100 }, INTERACTION_TO_NEXT_PAINT: { percentile: 120 }, CUMULATIVE_LAYOUT_SHIFT_SCORE: { percentile: 4 } } },
+      loadingExperience: {
+        metrics: {
+          LARGEST_CONTENTFUL_PAINT_MS: { percentile: 3100 },
+          INTERACTION_TO_NEXT_PAINT: { percentile: 120 },
+          CUMULATIVE_LAYOUT_SHIFT_SCORE: { percentile: 4 },
+        },
+      },
       lighthouseResult: { categories: { performance: { score: 0.93 } } },
     }
     const field = await run(check)
@@ -110,10 +125,16 @@ describe('psi', () => {
 
     forgetPsi()
     psiAnswer = {
-      lighthouseResult: { categories: { performance: { score: 0.95 } }, audits: { 'largest-contentful-paint': { numericValue: 1800 }, 'cumulative-layout-shift': { numericValue: 0.02 } } },
+      lighthouseResult: {
+        categories: { performance: { score: 0.95 } },
+        audits: { 'largest-contentful-paint': { numericValue: 1800 }, 'cumulative-layout-shift': { numericValue: 0.02 } },
+      },
     }
     const lab = await run(check)
-    expect(lab).toEqual({ state: 'pass', evidence: `http://localhost:${server.port}/: LCP 1.8 s; CLS 0.02; (lab: no field data, mobile); Lighthouse performance 95` })
+    expect(lab).toEqual({
+      state: 'pass',
+      evidence: `http://localhost:${server.port}/: LCP 1.8 s; CLS 0.02; (lab: no field data, mobile); Lighthouse performance 95`,
+    })
   })
 })
 
@@ -137,7 +158,10 @@ describe('repo', () => {
 
 describe('http', () => {
   test('sends the request headers, and counts elements', async () => {
-    const outcome = await run({ kind: 'http', requests: [{ path: '/b', headers: { 'user-agent': 'GPTBot/1.0' }, expect: [{ status: 200 }, { select: 'h1', max_count: 1 }] }] })
+    const outcome = await run({
+      kind: 'http',
+      requests: [{ path: '/b', headers: { 'user-agent': 'GPTBot/1.0' }, expect: [{ status: 200 }, { select: 'h1', max_count: 1 }] }],
+    })
     expect(outcome).toEqual({ state: 'fail', evidence: `2 h1 on http://localhost:${server.port}/b, expected at most 1` })
   })
 })

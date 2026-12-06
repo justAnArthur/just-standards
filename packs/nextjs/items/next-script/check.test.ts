@@ -24,7 +24,8 @@ test('next/script, JSON-LD and an inline theme script pass', async () => {
       '  )',
       '}',
     ].join('\n'),
-    'app/page.tsx': 'export default () => <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@type": "Organization" }) }} />\n',
+    'app/page.tsx':
+      'export default () => <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@type": "Organization" }) }} />\n',
   })
   expect(outcome).toEqual({ state: 'pass', evidence: 'no raw <script> loads a third-party script' })
 })

@@ -16,7 +16,14 @@ const nu = Bun.serve({
     const lines = body.split('\n')
     const messages = lines.flatMap((line, i) => [
       ...(line.includes('<center>') ? [{ type: 'error', lastLine: i + 1, message: 'The “center” element is obsolete.' }] : []),
-      ...[...line.matchAll(/<b id="(\w+)">/g)].map(match => ({ type: 'error', lastLine: i + 1, message: `Duplicate ID “${match[1]}”.`, extract: `x${match[0]}y`, hiliteStart: 1, hiliteLength: match[0].length })),
+      ...[...line.matchAll(/<b id="(\w+)">/g)].map(match => ({
+        type: 'error',
+        lastLine: i + 1,
+        message: `Duplicate ID “${match[1]}”.`,
+        extract: `x${match[0]}y`,
+        hiliteStart: 1,
+        hiliteLength: match[0].length,
+      })),
       ...(line.includes('<section>') ? [{ type: 'info', subType: 'warning', lastLine: i + 1, message: 'Section lacks heading.' }] : []),
     ])
     return Response.json({ messages })
@@ -30,7 +37,12 @@ const site = (pages: Record<string, string>, status: Record<string, number> = {}
     fetch(request) {
       const { pathname, origin } = new URL(request.url)
       if (pathname === '/robots.txt') return new Response('')
-      if (pathname === '/sitemap.xml') return new Response(`<urlset>${Object.keys(pages).map(path => `<url><loc>${origin}${path}</loc></url>`).join('')}</urlset>`)
+      if (pathname === '/sitemap.xml')
+        return new Response(
+          `<urlset>${Object.keys(pages)
+            .map(path => `<url><loc>${origin}${path}</loc></url>`)
+            .join('')}</urlset>`,
+        )
       const html = pages[pathname]
       if (status[pathname]) return new Response('slow down', { status: status[pathname], headers: { 'content-type': 'text/html' } })
       return html ? new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('nope', { status: 404 })
@@ -90,7 +102,10 @@ test('the same error is shown once with its count and the markup it points at; a
   expect(posted).toHaveLength(3) // the page that got a 502 was asked once more
   const huge = site({ '/': page('HUGE') })
   servers.push(huge)
-  expect(await check(huge.url.origin)).toEqual({ state: 'error', evidence: 'not validated: / (the Nu checker answered 502, 0 KB of HTML); nothing was validated' })
+  expect(await check(huge.url.origin)).toEqual({
+    state: 'error',
+    evidence: 'not validated: / (the Nu checker answered 502, 0 KB of HTML); nothing was validated',
+  })
 })
 
 test('requests to the public checker are a gap apart', async () => {

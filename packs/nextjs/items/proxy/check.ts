@@ -24,7 +24,8 @@ export default (ctx: Context) =>
       for (const line of codeLines(text, RUNTIME)) hits.push(`${path}:${line} (proxy has no runtime option: setting one throws)`)
     }
     for (const file of await configFiles(app, co)) {
-      for (const line of codeLines(file.text, /\bskipMiddlewareUrlNormalize\b/)) hits.push(`${file.path}:${line} (skipMiddlewareUrlNormalize → skipProxyUrlNormalize)`)
+      for (const line of codeLines(file.text, /\bskipMiddlewareUrlNormalize\b/))
+        hits.push(`${file.path}:${line} (skipMiddlewareUrlNormalize → skipProxyUrlNormalize)`)
     }
     if (hits.length > 0) return { fail: `the middleware convention is deprecated for proxy: ${listed(hits)}` }
     if (files.length === 0) return { pass: `no middleware or proxy${edge}` }

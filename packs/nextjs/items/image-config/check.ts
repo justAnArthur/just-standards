@@ -22,7 +22,8 @@ export default (ctx: Context) =>
           hits.push(`${at(match.index)} (a pattern that allows any host)`)
         }
         const svg = block.match(/dangerouslyAllowSVG\s*:\s*true/)
-        if (svg?.index !== undefined && !/contentSecurityPolicy\s*:/.test(block)) hits.push(`${at(svg.index)} (SVGs allowed without images.contentSecurityPolicy)`)
+        if (svg?.index !== undefined && !/contentSecurityPolicy\s*:/.test(block))
+          hits.push(`${at(svg.index)} (SVGs allowed without images.contentSecurityPolicy)`)
       }
     }
     if (hits.length > 0) return { fail: `the image optimizer accepts more than it should: ${listed(hits)}` }

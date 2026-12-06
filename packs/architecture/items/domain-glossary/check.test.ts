@@ -11,7 +11,8 @@ const run = async (files: Record<string, string>) => {
   return check(contextOf({ path: dir }))
 }
 
-const glossary = (terms: string[]) => `# Standards\n\nWhat a business holds its assets to.\n\n## Language\n\n${terms.map(t => `**${t}**:\nA thing.\n_Avoid_: stuff\n`).join('\n')}`
+const glossary = (terms: string[]) =>
+  `# Standards\n\nWhat a business holds its assets to.\n\n## Language\n\n${terms.map(t => `**${t}**:\nA thing.\n_Avoid_: stuff\n`).join('\n')}`
 const code = {
   'core/pack.ts': 'export interface LoadedPack {}\nexport const packSources = []\nexport function checkBusiness() {}\n',
   'core/cell.ts': 'export type CellStatus = string\nconst fix_run = 1\nconst asset = {}\n',
@@ -27,7 +28,9 @@ test('a glossary whose terms the code uses passes, across camelCase, snake_case 
 })
 
 test('too few terms fail', async () => {
-  expect((await run({ ...code, 'GLOSSARY.md': glossary(['Pack', 'Cell']) })).evidence).toBe('GLOSSARY.md defines 2 terms as `**Term**:`; a domain needs at least 5')
+  expect((await run({ ...code, 'GLOSSARY.md': glossary(['Pack', 'Cell']) })).evidence).toBe(
+    'GLOSSARY.md defines 2 terms as `**Term**:`; a domain needs at least 5',
+  )
 })
 
 test('junk: a glossary of words the code never says fails', async () => {
@@ -37,7 +40,10 @@ test('junk: a glossary of words the code never says fails', async () => {
 })
 
 test('junk: a term only found inside a longer word does not count', async () => {
-  const outcome = await run({ 'src/x.ts': 'const packaging = 1\nconst cellar = 2\nconst assetsManifest = 3\n', 'GLOSSARY.md': glossary(['Pack', 'Cell', 'Age', 'Man', 'Fest']) })
+  const outcome = await run({
+    'src/x.ts': 'const packaging = 1\nconst cellar = 2\nconst assetsManifest = 3\n',
+    'GLOSSARY.md': glossary(['Pack', 'Cell', 'Age', 'Man', 'Fest']),
+  })
   expect(outcome.state).toBe('fail')
 })
 

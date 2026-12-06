@@ -16,7 +16,10 @@ const url = `http://localhost:${server.port}/`
 
 test('a fast page passes with the median of three', async () => {
   delay = 0
-  expect(await check(contextOf({ url }))).toEqual({ state: 'pass', evidence: expect.stringMatching(/^http:\/\/localhost:\d+\/: first byte after median \d+ ms of \d+, \d+, \d+ ms$/) })
+  expect(await check(contextOf({ url }))).toEqual({
+    state: 'pass',
+    evidence: expect.stringMatching(/^http:\/\/localhost:\d+\/: first byte after median \d+ ms of \d+, \d+, \d+ ms$/),
+  })
 })
 
 test('a slow page fails, and a redirect is followed and named', async () => {

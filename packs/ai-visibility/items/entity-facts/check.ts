@@ -15,6 +15,10 @@ export default async function entityFacts(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const found = await pagesFor(ctx.asset.url)
   if (!found) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
-  const outcome = await askAbout(ctx, found.pages.map(page => page.url), await jsonLdSection(found.pages))
+  const outcome = await askAbout(
+    ctx,
+    found.pages.map(page => page.url),
+    await jsonLdSection(found.pages),
+  )
   return found.contactFound ? outcome : { ...outcome, evidence: `${outcome.evidence}; the home page links no contact page` }
 }

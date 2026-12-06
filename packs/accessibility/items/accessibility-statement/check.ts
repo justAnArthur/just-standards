@@ -2,7 +2,8 @@ import { type Context, type Outcome, readable } from 'just-standards/sdk'
 import { htmlOf, linksOf, pathOf } from 'just-standards/sdk/links'
 
 /** What the link to the statement says, by text or by its path. */
-const LINK = /accessib|a11y|prístupnos|pristupnos|přístupnost|barrierefrei|aðgengi|tilgængelighed|tilgaengelighed|accessibilit|accesibilidad|accessibilità|dostępnoś|akadálymentes|wcag/i
+const LINK =
+  /accessib|a11y|prístupnos|pristupnos|přístupnost|barrierefrei|aðgengi|tilgængelighed|tilgaengelighed|accessibilit|accesibilidad|accessibilità|dostępnoś|akadálymentes|wcag/i
 /** What makes a page a conformance statement: the standard or the law it is measured against. */
 const STANDARD = /WCAG|EN\s?301\s?549|2019\/882|accessibility act|351\/2022|zákon\S* o prístupnosti|barrierefreiheitsstärkungsgesetz|\bBFSG\b|BITV/i
 

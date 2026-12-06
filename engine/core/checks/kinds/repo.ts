@@ -54,7 +54,8 @@ async function grepFiles(expect: Extract<RepoExpect, { grep: string }>, src: Sou
     const line = text.slice(0, match.index).split('\n').length
     hits.push(`${path}:${line}`)
   }
-  if (expect.none) return hits.length ? `/${expect.grep}/ in ${hits.slice(0, SHOWN).join(', ')}${hits.length > SHOWN ? ` and ${hits.length - SHOWN} more` : ''}` : undefined
+  if (expect.none)
+    return hits.length ? `/${expect.grep}/ in ${hits.slice(0, SHOWN).join(', ')}${hits.length > SHOWN ? ` and ${hits.length - SHOWN} more` : ''}` : undefined
   return hits.length ? undefined : `no file matching ${expect.in} contains /${expect.grep}/`
 }
 

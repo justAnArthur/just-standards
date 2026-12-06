@@ -11,12 +11,25 @@ interface Rule {
 export const RULES: Rule[] = [
   { what: 'filler text', test: node => node.match(/\blorem ipsum\b|\bdolor sit amet\b/i) },
   { what: 'a to-do', test: node => node.match(/\b(TODO|FIXME|TBD|XXX)\b(?=\s*[:\-–(]|$)/) },
-  { what: 'an unfilled template', test: node => node.match(/\{\{[^{}]{0,60}\}\}|\$\{[^{}]{1,60}\}|\{(?:[a-z][\w.]*|[A-Z_]{3,})\}|%(?:s|d)\b|\[\[[^\]]{1,40}\]\]/) },
-  { what: 'a value rendered as text', test: node => node.match(/^(undefined|null|NaN|\[object Object\])$|\bundefined\b|\bNaN\b|\[object Object\]|(?:€|\$|£|EUR|Kč|DKK|kr\.?)\s?null\b|\bnull\s?(?:€|EUR|Kč|DKK|kr)/) },
+  {
+    what: 'an unfilled template',
+    test: node => node.match(/\{\{[^{}]{0,60}\}\}|\$\{[^{}]{1,60}\}|\{(?:[a-z][\w.]*|[A-Z_]{3,})\}|%(?:s|d)\b|\[\[[^\]]{1,40}\]\]/),
+  },
+  {
+    what: 'a value rendered as text',
+    test: node =>
+      node.match(
+        /^(undefined|null|NaN|\[object Object\])$|\bundefined\b|\bNaN\b|\[object Object\]|(?:€|\$|£|EUR|Kč|DKK|kr\.?)\s?null\b|\bnull\s?(?:€|EUR|Kč|DKK|kr)/,
+      ),
+  },
   {
     what: 'an unfinished section',
     test: node =>
-      node.length <= 80 ? node.match(/\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|\bčoskoro (tu|k dispozícii)\b|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/i) : null,
+      node.length <= 80
+        ? node.match(
+            /\bcoming soon\b|\bunder construction\b|\bvo výstavbe\b|\bpripravujeme\b|\bčoskoro (tu|k dispozícii)\b|\bkemur (skjótt|bráðum)\b|\bkommer snart\b|\bin bearbeitung\b|\bdemnächst\b/i,
+          )
+        : null,
   },
 ]
 

@@ -9,7 +9,10 @@ const available = await browserAvailable('packs/performance (browser items)')
 // Images as the formats they claim: only the content type and the decoded size matter to the checks.
 const png = await new Response(Bun.file(`${import.meta.dir}/../../.github/assets/brand/icon-1024.png`)).arrayBuffer().catch(() => undefined)
 const image = (type: string) => () => (png ? new Response(png, { headers: { 'content-type': type } }) : new Response('', { status: 404 }))
-const js = (kb: number) => () => new Response(`/*${Array.from({ length: kb * 1024 }, (_, i) => String.fromCharCode(33 + ((i * 7919) % 90))).join('')}*/`, { headers: { 'content-type': 'text/javascript' } })
+const js = (kb: number) => () =>
+  new Response(`/*${Array.from({ length: kb * 1024 }, (_, i) => String.fromCharCode(33 + ((i * 7919) % 90))).join('')}*/`, {
+    headers: { 'content-type': 'text/javascript' },
+  })
 
 const site = serve({
   '/light/': html('<main><h1>Light</h1></main>'),
@@ -19,14 +22,26 @@ const site = serve({
   '/quiet/': html('<main><h1>Fine</h1></main>'),
   '/blocking/': req => {
     const other = `http://127.0.0.1:${new URL(req.url).port}`
-    return new Response(html('<main><h1>Blocked</h1></main>', `<link rel="stylesheet" href="${other}/fonts.css"><script src="${other}/widget.js"></script><link rel="stylesheet" href="/own.css">`), {
-      headers: { 'content-type': 'text/html' },
-    })
+    return new Response(
+      html(
+        '<main><h1>Blocked</h1></main>',
+        `<link rel="stylesheet" href="${other}/fonts.css"><script src="${other}/widget.js"></script><link rel="stylesheet" href="/own.css">`,
+      ),
+      {
+        headers: { 'content-type': 'text/html' },
+      },
+    )
   },
   '/deferred/': req =>
-    new Response(html('<main><h1>Deferred</h1></main>', `<script defer src="http://127.0.0.1:${new URL(req.url).port}/widget.js"></script><link rel="stylesheet" href="/own.css">`), {
-      headers: { 'content-type': 'text/html' },
-    }),
+    new Response(
+      html(
+        '<main><h1>Deferred</h1></main>',
+        `<script defer src="http://127.0.0.1:${new URL(req.url).port}/widget.js"></script><link rel="stylesheet" href="/own.css">`,
+      ),
+      {
+        headers: { 'content-type': 'text/html' },
+      },
+    ),
   '/fonts.css': () => new Response('body{}', { headers: { 'content-type': 'text/css' } }),
   '/own.css': () => new Response('body{}', { headers: { 'content-type': 'text/css' } }),
   '/widget.js': () => new Response('void 0', { headers: { 'content-type': 'text/javascript' } }),
@@ -43,7 +58,10 @@ afterAll(async () => {
 
 describe.skipIf(!available)('page-weight', () => {
   test('a light page passes with its numbers', async () => {
-    expect(await checkItem('performance/page-weight', site.url('/light/'))).toMatchObject({ state: 'pass', evidence: expect.stringMatching(/^\/light\/: \d+ KB transferred, JS 0 KB/) })
+    expect(await checkItem('performance/page-weight', site.url('/light/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringMatching(/^\/light\/: \d+ KB transferred, JS 0 KB/),
+    })
   })
   test('fails over 400 KB of script and names the heaviest file', async () => {
     const outcome = await checkItem('performance/page-weight', site.url('/heavy/'))
@@ -74,7 +92,10 @@ describe.skipIf(!available)('third-party', () => {
     expect(outcome.evidence).not.toContain('own.css')
   })
   test('a deferred third-party script passes', async () => {
-    expect(await checkItem('performance/third-party', site.url('/deferred/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 render-blocking file, all from localhost') })
+    expect(await checkItem('performance/third-party', site.url('/deferred/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('1 render-blocking file, all from localhost'),
+    })
   })
 })
 
@@ -86,6 +107,9 @@ describe.skipIf(!available || !png)('modern-images', () => {
     expect(outcome.evidence).toContain('1 oversized: /car.png')
   })
   test('passes a WebP that fills its box', async () => {
-    expect(await checkItem('performance/modern-images', site.url('/new-images/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 content images, all AVIF, WebP or SVG') })
+    expect(await checkItem('performance/modern-images', site.url('/new-images/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('1 content images, all AVIF, WebP or SVG'),
+    })
   })
 })

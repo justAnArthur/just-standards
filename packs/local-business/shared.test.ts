@@ -43,8 +43,21 @@ test('hours need a time range and a day or hours word', () => {
 test('the business context lists locations under a heading, with an address and an optional page', () => {
   const markdown = `# Acme\nSome text.\n\n## Pick-up points\n- **Bratislava Letisko**: Ivanská cesta 5285/91, 821 04 Bratislava\n- [Košice](https://acme.sk/pobocky/kosice) — K letisku 6, 040 17 Košice\n- Call centre\n\n## Legacy URLs\n- /old.html`
   expect(parseLocations(markdown)).toEqual([
-    { name: 'Bratislava Letisko', source: 'business context', address: 'Ivanská cesta 5285/91, 821 04 Bratislava', street: 'Ivanská cesta 5285/91', postcode: '821 04' },
-    { name: 'Košice', source: 'business context', address: 'K letisku 6, 040 17 Košice', street: 'K letisku 6', postcode: '040 17', url: 'https://acme.sk/pobocky/kosice' },
+    {
+      name: 'Bratislava Letisko',
+      source: 'business context',
+      address: 'Ivanská cesta 5285/91, 821 04 Bratislava',
+      street: 'Ivanská cesta 5285/91',
+      postcode: '821 04',
+    },
+    {
+      name: 'Košice',
+      source: 'business context',
+      address: 'K letisku 6, 040 17 Košice',
+      street: 'K letisku 6',
+      postcode: '040 17',
+      url: 'https://acme.sk/pobocky/kosice',
+    },
     { name: 'Call centre', source: 'business context' },
   ])
 })

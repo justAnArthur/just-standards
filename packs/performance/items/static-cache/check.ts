@@ -58,7 +58,8 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
 
   const problems: string[] = []
   const encoding = page.headers.get('content-encoding')
-  if (html.length >= MIN_COMPRESSIBLE && !/\b(br|gzip|zstd|deflate)\b/i.test(encoding ?? '')) problems.push(`the HTML is sent uncompressed (${Math.round(html.length / 1024)} KB, no br or gzip)`)
+  if (html.length >= MIN_COMPRESSIBLE && !/\b(br|gzip|zstd|deflate)\b/i.test(encoding ?? ''))
+    problems.push(`the HTML is sent uncompressed (${Math.round(html.length / 1024)} KB, no br or gzip)`)
 
   const urls = sample(hashedAssets(html, page.url))
   const checked = await Promise.all(

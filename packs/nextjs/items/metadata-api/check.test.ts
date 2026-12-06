@@ -13,7 +13,8 @@ const run = async (files: Record<string, string>) => {
 
 test('fails on a hand-written <head> and next/head in app/', async () => {
   const outcome = await run({
-    'app/layout.tsx': "export const metadata = {}\nexport default ({ children }) => (\n  <html>\n    <head>\n      <meta name=\"x\" content=\"y\" />\n    </head>\n  </html>\n)\n",
+    'app/layout.tsx':
+      'export const metadata = {}\nexport default ({ children }) => (\n  <html>\n    <head>\n      <meta name="x" content="y" />\n    </head>\n  </html>\n)\n',
     'app/about/page.tsx': "import Head from 'next/head'\n",
   })
   expect(outcome.state).toBe('fail')

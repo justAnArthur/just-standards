@@ -23,7 +23,10 @@ afterAll(() => server.stop(true))
 const url = (path: string) => `http://localhost:${server.port}${path}`
 
 test('compressed HTML and immutable hashed assets pass; other hosts are not sampled', async () => {
-  expect(await check(contextOf({ url: url('/good') }))).toEqual({ state: 'pass', evidence: `${url('/good')}: HTML gzip; 2 hashed assets immutable or cached a year` })
+  expect(await check(contextOf({ url: url('/good') }))).toEqual({
+    state: 'pass',
+    evidence: `${url('/good')}: HTML gzip; 2 hashed assets immutable or cached a year`,
+  })
 })
 
 test('uncompressed HTML and a hashed asset cached for an hour fail; an unhashed name is not sampled', async () => {

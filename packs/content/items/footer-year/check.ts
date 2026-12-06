@@ -30,7 +30,9 @@ export function notices(html: string): Notice[] {
     const end = rest.search(END)
     const segment = end < 0 ? rest.slice(0, 200) : rest.slice(0, end)
     after = at + segment.length
-    const text = decode(segment.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
+    const text = decode(segment.replace(/<[^>]*>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim()
     const years = [...text.matchAll(/\b(19[89]\d|20\d\d)\b/g)].map(year => Number(year[1]))
     found.push({ text, year: years.length ? Math.max(...years) : undefined, empty: /<!--\s*-->\s*<!--\s*-->/.test(segment) })
   }
@@ -39,9 +41,7 @@ export function notices(html: string): Notice[] {
 
 /** The visible markup: no scripts, styles, head or comments other than React's empty `<!-- -->` markers. */
 const visible = (html: string) =>
-  (html.match(/<body[\s\S]*$/i)?.[0] ?? html)
-    .replace(/<(script|style|template|noscript|svg)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<!--(?!\s*-->)[\s\S]*?-->/g, '')
+  (html.match(/<body[\s\S]*$/i)?.[0] ?? html).replace(/<(script|style|template|noscript|svg)\b[\s\S]*?<\/\1>/gi, '').replace(/<!--(?!\s*-->)[\s\S]*?-->/g, '')
 
 /** The notice that speaks for the site: the last one in the footer, else the last on the page; ones stating a year first. */
 export function siteNotice(html: string) {
@@ -57,7 +57,10 @@ export function judge(notice: Notice | undefined, now = new Date()): Outcome {
   const current = now.getUTCFullYear()
   if (notice.year === undefined) {
     if (notice.empty) {
-      return { state: 'fail', evidence: `the notice ${quote(notice.text)} has an empty slot where the year goes: it is rendered only by JavaScript, so crawlers and the first paint show none` }
+      return {
+        state: 'fail',
+        evidence: `the notice ${quote(notice.text)} has an empty slot where the year goes: it is rendered only by JavaScript, so crawlers and the first paint show none`,
+      }
     }
     return { state: 'pass', evidence: `the notice ${quote(notice.text)} states no year` }
   }

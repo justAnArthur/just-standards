@@ -4,8 +4,7 @@ import { type Context, get, type Outcome } from 'just-standards/sdk'
 export const securityTxtUrl = (url: string) => new URL('/.well-known/security.txt', url).href
 
 /** The values of one field, by name, case-insensitively. */
-const fields = (text: string, name: string) =>
-  [...text.matchAll(new RegExp(`^${name}:[ \\t]*(.+?)\\s*$`, 'gim'))].map(match => match[1] as string)
+const fields = (text: string, name: string) => [...text.matchAll(new RegExp(`^${name}:[ \\t]*(.+?)\\s*$`, 'gim'))].map(match => match[1] as string)
 
 /** `/.well-known/security.txt` answers 200 as text, with a Contact and an Expires that lies ahead. */
 export default async function securityTxt({ asset }: Context, now = new Date()): Promise<Outcome> {

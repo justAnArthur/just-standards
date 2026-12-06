@@ -29,7 +29,8 @@ export function charsetProblem(contentType: string, bytes: Uint8Array): string |
   if (meta && !isUtf8(meta.charset)) return `<meta> declares charset ${meta.charset}${header ? `, against the header's ${header}` : ''}`
   if (header) return undefined
   if (!meta) return 'neither the Content-Type header nor a <meta charset> declares UTF-8'
-  if (meta.at >= PRESCAN) return `<meta charset="${meta.charset}"> starts at byte ${meta.at}, after the first ${PRESCAN} where browsers look for it, and the header has no charset`
+  if (meta.at >= PRESCAN)
+    return `<meta charset="${meta.charset}"> starts at byte ${meta.at}, after the first ${PRESCAN} where browsers look for it, and the header has no charset`
 }
 
 /** The home page declares UTF-8: in its Content-Type header, or a `<meta charset>` in its first 1024 bytes; and its bytes are UTF-8. */

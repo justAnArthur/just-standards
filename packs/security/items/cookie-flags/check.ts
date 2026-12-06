@@ -75,7 +75,8 @@ export default async function cookieFlags({ asset }: Context): Promise<Outcome> 
     return missing.length > 0 ? [`${cookie.name} (set on ${page}) lacks ${missing.join(', ')}`] : []
   })
   const names = [...seen.keys()].join(', ')
-  if (failures.length === 0) return { state: 'pass', evidence: `${seen.size} cookies (${names}) carry Secure and SameSite, session cookies HttpOnly (${answered} pages)` }
+  if (failures.length === 0)
+    return { state: 'pass', evidence: `${seen.size} cookies (${names}) carry Secure and SameSite, session cookies HttpOnly (${answered} pages)` }
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
   return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${answered} pages)` }
 }

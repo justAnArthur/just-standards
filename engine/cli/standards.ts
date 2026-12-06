@@ -2,8 +2,37 @@
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { cellsOf, type CellStatus, checkBusiness, closeBrowser, statusOf } from '../core/checks/index.ts'
-import { allowWorker, clone, ConfigError, expandHome, initWorkspace, loadWorkspace, readSources, removeBusiness, removeWorker, type Result, setBusiness, setWorker, syncSources, type Workspace } from '../core/workspace/index.ts'
-import { fix, fixPrompt, githubLogin, githubStatus, listRuns, mergePr, PromptError, prView, recheckLabeled, serveMcp, specOf, syncRuns, transcriptOf } from '../core/fix/index.ts'
+import {
+  allowWorker,
+  clone,
+  ConfigError,
+  expandHome,
+  initWorkspace,
+  loadWorkspace,
+  readSources,
+  removeBusiness,
+  removeWorker,
+  type Result,
+  setBusiness,
+  setWorker,
+  syncSources,
+  type Workspace,
+} from '../core/workspace/index.ts'
+import {
+  fix,
+  fixPrompt,
+  githubLogin,
+  githubStatus,
+  listRuns,
+  mergePr,
+  PromptError,
+  prView,
+  recheckLabeled,
+  serveMcp,
+  specOf,
+  syncRuns,
+  transcriptOf,
+} from '../core/fix/index.ts'
 import { checkSources, importProblems, recipeProblems } from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
 import { env } from '../core/env/index.ts'
@@ -205,14 +234,19 @@ async function main() {
       if (json) line(change)
       else if (change.state !== 'same') console.log(`${change.state.padEnd(8)} ${change.url}  (${change.items.join(', ')})`)
     }
-    if (!json) console.log(`${changes.length} sources, ${changes.filter(c => c.state !== 'same').length} new, changed or gone${flags.update ? '; lock updated' : ''}`)
+    if (!json)
+      console.log(`${changes.length} sources, ${changes.filter(c => c.state !== 'same').length} new, changed or gone${flags.update ? '; lock updated' : ''}`)
     return
   }
   if (command === 'spec') {
     const [businessId, assetId] = rest
     if (!businessId || !assetId) throw new PromptError('usage: standards spec <business> <asset> [--severity must,should] [--category seo,…]')
     const [business] = pick(ws, [businessId])
-    const list = (value?: string) => value?.split(',').map(part => part.trim()).filter(Boolean)
+    const list = (value?: string) =>
+      value
+        ?.split(',')
+        .map(part => part.trim())
+        .filter(Boolean)
     return console.log(await specOf(ws, business!, assetId, { severities: list(flags.severity), categories: list(flags.category) }))
   }
   if (command === 'fix') return runFix(ws, rest)

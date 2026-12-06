@@ -33,5 +33,8 @@ test('JSON-LD with only a name has nothing to compare', async () => {
   const named = site({ '/': html(ld({ '@type': 'AutoRental', name: 'Acme' }), '<footer>Acme</footer>') })
   const outcome = await napConsistent(named.ctx())
   named.server.stop(true)
-  expect(outcome).toEqual({ state: 'fail', evidence: 'the JSON-LD gives only a name ("Acme"), no address or phone on / to compare with the text; see local-business/locations-schema' })
+  expect(outcome).toEqual({
+    state: 'fail',
+    evidence: 'the JSON-LD gives only a name ("Acme"), no address or phone on / to compare with the text; see local-business/locations-schema',
+  })
 })

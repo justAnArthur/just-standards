@@ -23,7 +23,13 @@ export default async function thirdParty([visit]: Visit[], _ctx: Context): Promi
   const foreign = all.filter(entry => siteOf(new URL(local(entry.url)).hostname) !== site)
   const kind = (type: string) => (type === 'link' || type === 'css' ? 'stylesheet' : type)
   if (foreign.length) {
-    return { state: 'fail', evidence: `render-blocking from other hosts: ${foreign.slice(0, 5).map(e => `${kind(e.type)} ${e.url.slice(0, 90)}`).join(', ')}` }
+    return {
+      state: 'fail',
+      evidence: `render-blocking from other hosts: ${foreign
+        .slice(0, 5)
+        .map(e => `${kind(e.type)} ${e.url.slice(0, 90)}`)
+        .join(', ')}`,
+    }
   }
   return { state: 'pass', evidence: `${all.length} render-blocking file${all.length === 1 ? '' : 's'}, all from ${site}` }
 }

@@ -4,7 +4,10 @@ import { type Business, Item, type LoadedItem, runCheck } from 'just-standards/s
 
 // DNS over HTTPS answers per domain
 const zones: Record<string, Record<string, string[]>> = {
-  'good.test': { 'good.test': ['google-site-verification=x', 'v=spf1 include:_spf.google.com ~all'], '_dmarc.good.test': ['v=DMARC1; p=quarantine; rua=mailto:d@good.test'] },
+  'good.test': {
+    'good.test': ['google-site-verification=x', 'v=spf1 include:_spf.google.com ~all'],
+    '_dmarc.good.test': ['v=DMARC1; p=quarantine; rua=mailto:d@good.test'],
+  },
   'none.test': { 'none.test': ['v=spf1 include:spf.brevo.com ~all'], '_dmarc.none.test': ['v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com'] },
   'sub.test': { 'sub.test': ['v=spf1 +all'], '_dmarc.sub.test': ['v=DMARC1; sp=reject; p=none'] },
 }
@@ -25,8 +28,7 @@ afterAll(() => {
   delete process.env.STANDARDS_DOH_URL
   server.stop(true)
 })
-const run = (domain: string) =>
-  runCheck({ business: { id: 'b' } as Business, asset: { id: 'site', kind: 'website', url: `https://www.${domain}` }, item })
+const run = (domain: string) => runCheck({ business: { id: 'b' } as Business, asset: { id: 'site', kind: 'website', url: `https://www.${domain}` }, item })
 
 test('SPF and DMARC p=quarantine pass', async () => {
   expect(await run('good.test')).toEqual({ state: 'pass', evidence: 'TXT good.test, TXT _dmarc.good.test' })

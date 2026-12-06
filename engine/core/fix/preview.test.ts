@@ -54,7 +54,10 @@ esac
   await chmod(fake, 0o755)
   process.env.STANDARDS_GH_BIN = fake
   const site = { id: 'site', kind: 'website', url: 'https://acme.example', repo: 'acme/site' }
-  await Bun.write(join(dir, 'businesses/acme.yml'), JSON.stringify({ id: 'acme', name: 'Acme', assets: [{ ...site, vercel_bypass: 'acme-bypass' }], packs: ['website'] }))
+  await Bun.write(
+    join(dir, 'businesses/acme.yml'),
+    JSON.stringify({ id: 'acme', name: 'Acme', assets: [{ ...site, vercel_bypass: 'acme-bypass' }], packs: ['website'] }),
+  )
   await Bun.write(join(dir, 'businesses/open.yml'), JSON.stringify({ id: 'open', name: 'Open', assets: [site], packs: ['website'] }))
   await Bun.write(join(dir, 'secrets.yml'), `acme-bypass: ${SECRET}\n`)
   await Bun.write(

@@ -8,7 +8,12 @@ const HIDDEN = 'script, style, noscript, template, svg, iframe, head'
 const CHROME = 'header, nav, footer, aside, [role="banner"], [role="navigation"], [role="contentinfo"], dialog'
 
 const words = (text: string) => text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length
-const collapse = (text: string) => text.replace(/&nbsp;|&#160;/g, ' ').replace(/&[a-z]+;|&#\d+;/g, '').replace(/\s+/g, ' ').trim()
+const collapse = (text: string) =>
+  text
+    .replace(/&nbsp;|&#160;/g, ' ')
+    .replace(/&[a-z]+;|&#\d+;/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 /** The visible text inside the elements matching `selector`, with `drop` removed first. */
 async function textOf(html: string, selector: string, drop: string) {

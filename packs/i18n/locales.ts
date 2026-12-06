@@ -48,7 +48,36 @@ const EXTRA: Record<string, string[]> = {
 }
 
 // Languages whose names a switcher's label is compared with, in English and in the language itself.
-const COMMON = ['sk', 'cs', 'en', 'de', 'fo', 'da', 'hu', 'pl', 'uk', 'fr', 'es', 'it', 'nl', 'pt', 'ru', 'sv', 'nb', 'fi', 'is', 'ro', 'hr', 'sl', 'bg', 'el', 'tr', 'zh', 'ja', 'ko']
+const COMMON = [
+  'sk',
+  'cs',
+  'en',
+  'de',
+  'fo',
+  'da',
+  'hu',
+  'pl',
+  'uk',
+  'fr',
+  'es',
+  'it',
+  'nl',
+  'pt',
+  'ru',
+  'sv',
+  'nb',
+  'fi',
+  'is',
+  'ro',
+  'hr',
+  'sl',
+  'bg',
+  'el',
+  'tr',
+  'zh',
+  'ja',
+  'ko',
+]
 
 /** The language a label names exactly: its English name, its own name or a common label ("English", "Slovensky", "Deutsch"). */
 export function languageNamed(label: string) {
@@ -181,5 +210,10 @@ export const isOutcome = (value: unknown): value is Outcome => typeof value === 
 export function oneLanguage(site: Site): Outcome | undefined {
   if (site.locales.length > 1) return undefined
   const only = site.locales[0]
-  return { state: 'pass', evidence: only ? `one language (${only.code}, from ${only.via.join(', ')}): nothing to check` : 'one language (no <html lang>, no alternates or switcher): nothing to check' }
+  return {
+    state: 'pass',
+    evidence: only
+      ? `one language (${only.code}, from ${only.via.join(', ')}): nothing to check`
+      : 'one language (no <html lang>, no alternates or switcher): nothing to check',
+  }
 }

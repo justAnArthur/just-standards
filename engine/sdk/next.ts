@@ -296,7 +296,10 @@ export function importsFrom(text: string, module: string) {
   const pattern = new RegExp(`import\\s*(?:type\\s*)?\\{([^}]*)\\}\\s*from\\s*['"]${module.replace(/[/.]/g, '\\$&')}['"]`, 'g')
   for (const [, list] of text.matchAll(pattern)) {
     for (const part of (list as string).split(',')) {
-      const [imported, local] = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)
+      const [imported, local] = part
+        .trim()
+        .replace(/^type\s+/, '')
+        .split(/\s+as\s+/)
       if (imported) names.set((local ?? imported).trim(), imported.trim())
     }
   }

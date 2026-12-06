@@ -50,7 +50,13 @@ function judge(expect: BrowserExpect, visits: Visit[]): string[] {
     if ('console' in expect) {
       const ignore = expect.console.ignore ? new RegExp(expect.console.ignore, 'i') : undefined
       const errors = v.console.filter(message => !ignore?.test(message))
-      if (errors.length) failures.push(`${where}: ${errors.length} console error${errors.length > 1 ? 's' : ''}: ${errors.slice(0, 2).map(e => `"${e.slice(0, 140)}"`).join('; ')}`)
+      if (errors.length)
+        failures.push(
+          `${where}: ${errors.length} console error${errors.length > 1 ? 's' : ''}: ${errors
+            .slice(0, 2)
+            .map(e => `"${e.slice(0, 140)}"`)
+            .join('; ')}`,
+        )
     }
     if ('transfer' in expect) {
       const total = v.requests.reduce((sum, request) => sum + request.bytes, 0)
@@ -108,7 +114,11 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   const visits = await Promise.all(urls.map(url => visit(url, options)))
 
   const challenged = visits.find(v => v.challenged)
-  if (challenged) return { state: 'error', evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through` }
+  if (challenged)
+    return {
+      state: 'error',
+      evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
+    }
   const broken = visits.find(v => v.error || v.status === 0 || v.status === 429 || v.status >= 500)
   if (broken) return { state: 'error', evidence: `${broken.url} ${broken.error ? `did not load: ${broken.error}` : `answered ${broken.status}`}` }
   const missing = visits.filter(v => v.status >= 400)

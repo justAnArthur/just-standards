@@ -13,7 +13,10 @@ const run = async (files: Record<string, string>, deps: Record<string, string> =
 }
 
 test('passes an upload collection stored through an adapter', async () => {
-  const files = { 'src/collections/Media.ts': 'export const Media = { slug: "media", upload: true }', 'src/plugins.ts': 's3Storage({ collections: { media: true } })' }
+  const files = {
+    'src/collections/Media.ts': 'export const Media = { slug: "media", upload: true }',
+    'src/plugins.ts': 's3Storage({ collections: { media: true } })',
+  }
   expect((await run(files, { '@payloadcms/storage-s3': '3.94.0' })).state).toBe('pass')
 })
 

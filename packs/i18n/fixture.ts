@@ -11,7 +11,8 @@ const alt = (origin: string, sk: string, en: string) =>
 export function bilingual(good: boolean) {
   return site({
     '/': origin => page('sk', alt(origin, '/', '/en'), '<nav><a href="/en" hreflang="en">English</a></nav><h1>Požičovňa áut</h1>'),
-    '/en': origin => (good ? page('en', alt(origin, '/', '/en'), '<nav><a href="/">Slovensky</a></nav><h1>Car rental</h1>') : new Response('crash', { status: 500 })),
+    '/en': origin =>
+      good ? page('en', alt(origin, '/', '/en'), '<nav><a href="/">Slovensky</a></nav><h1>Car rental</h1>') : new Response('crash', { status: 500 }),
     '/flotila': origin => page('sk', alt(origin, '/flotila', '/en/fleet'), `<nav><a href="${good ? '/en/fleet' : '/en'}">EN</a></nav><h1>Flotila</h1>`),
     '/en/fleet': origin => page('en', alt(origin, '/flotila', '/en/fleet'), `<nav><a href="${good ? '/flotila' : '/'}">SK</a></nav><h1>Fleet</h1>`),
     // a Slovak-only page: its alternates leave English out, so the switcher's way home is right
@@ -20,4 +21,5 @@ export function bilingual(good: boolean) {
   })
 }
 
-export const monolingual = () => site({ '/': page('sk', '', '<h1>Požičovňa áut</h1><a href="/kontakt">Kontakt</a>'), '/kontakt': page('sk', '', '<h1>Kontakt</h1>') })
+export const monolingual = () =>
+  site({ '/': page('sk', '', '<h1>Požičovňa áut</h1><a href="/kontakt">Kontakt</a>'), '/kontakt': page('sk', '', '<h1>Kontakt</h1>') })

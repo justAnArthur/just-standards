@@ -16,7 +16,9 @@ const site = serve({
   '/keys-bad/': html(
     `<style>a:focus,button:focus{outline:none}</style><header><nav><a href="/fleet">Fleet</a> <a href="/places" tabindex="-1">Locations</a></nav></header>${form}`,
   ),
-  '/keys-trap/': html(`<header><a href="/fleet">Fleet</a></header><main><input aria-label="Stuck" onkeydown="if (event.key === 'Tab') event.preventDefault()"><a href="/b">Beyond</a></main>`),
+  '/keys-trap/': html(
+    `<header><a href="/fleet">Fleet</a></header><main><input aria-label="Stuck" onkeydown="if (event.key === 'Tab') event.preventDefault()"><a href="/b">Beyond</a></main>`,
+  ),
   '/keys-banner/': html(
     `${header}${form}<div role="dialog" aria-modal="true" id="cmp"><p>We use cookies.</p><button onclick="cmp.remove()">Reject all</button><button onclick="cmp.remove()">Accept all</button></div>
      <script>document.addEventListener('keydown', e => { if (e.key === 'Tab' && document.getElementById('cmp') && !cmp.contains(document.activeElement)) { e.preventDefault(); cmp.querySelector('button').focus() } })</script>`,
@@ -28,7 +30,9 @@ const site = serve({
   '/skip-broken/': html(`<a href="#content">Skip to content</a>${header}${form}`),
   '/skip-none/': html(`${header}${form}`),
   // motion
-  '/motion/': html(`<style>@keyframes spin{to{transform:rotate(1turn)}}.spin{width:60px;height:60px;background:red;animation:spin 2s linear infinite}</style><div class="spin"></div>`),
+  '/motion/': html(
+    `<style>@keyframes spin{to{transform:rotate(1turn)}}.spin{width:60px;height:60px;background:red;animation:spin 2s linear infinite}</style><div class="spin"></div>`,
+  ),
   '/still/': html(
     `<style>@keyframes spin{to{transform:rotate(1turn)}}.spin{width:60px;height:60px;background:red}@media (prefers-reduced-motion: no-preference){.spin{animation:spin 2s linear infinite}}</style><div class="spin"></div><button style="transition:opacity .2s">ok</button>`,
   ),
@@ -53,13 +57,19 @@ describe.skipIf(!available)('axe', () => {
     expect(outcome.evidence).toContain('color-contrast (serious) ×1')
   })
   test('a clean page passes', async () => {
-    expect(await checkItem('accessibility/axe', site.url('/clean/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('no serious or critical axe violations') })
+    expect(await checkItem('accessibility/axe', site.url('/clean/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('no serious or critical axe violations'),
+    })
   })
 })
 
 describe.skipIf(!available)('keyboard-nav', () => {
   test('passes a page with native controls and default focus rings', async () => {
-    expect(await checkItem('accessibility/keyboard-nav', site.url('/clean/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('Tab reaches all 5 header and form controls') })
+    expect(await checkItem('accessibility/keyboard-nav', site.url('/clean/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('Tab reaches all 5 header and form controls'),
+    })
   })
   test('fails a link Tab skips and focus that shows nothing', async () => {
     const outcome = await checkItem('accessibility/keyboard-nav', site.url('/keys-bad/'))
@@ -81,17 +91,29 @@ describe.skipIf(!available)('keyboard-nav', () => {
 
 describe.skipIf(!available)('skip-link', () => {
   test('passes a hidden link that shows on focus and points at main', async () => {
-    expect(await checkItem('accessibility/skip-link', site.url('/skip-good/'))).toMatchObject({ state: 'pass', evidence: 'skip link "Skip to content" → #main, visible when focused (/skip-good/; desktop)' })
+    expect(await checkItem('accessibility/skip-link', site.url('/skip-good/'))).toMatchObject({
+      state: 'pass',
+      evidence: 'skip link "Skip to content" → #main, visible when focused (/skip-good/; desktop)',
+    })
   })
   test('fails a skip link to nothing, and a page without one', async () => {
-    expect(await checkItem('accessibility/skip-link', site.url('/skip-broken/'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('points at #content, which no element') })
-    expect(await checkItem('accessibility/skip-link', site.url('/skip-none/'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('no skip link: the first Tab stop is "Fleet" (a → /fleet)') })
+    expect(await checkItem('accessibility/skip-link', site.url('/skip-broken/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('points at #content, which no element'),
+    })
+    expect(await checkItem('accessibility/skip-link', site.url('/skip-none/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no skip link: the first Tab stop is "Fleet" (a → /fleet)'),
+    })
   })
 })
 
 describe.skipIf(!available)('reduced-motion', () => {
   test('fails a looping animation that ignores the setting', async () => {
-    expect(await checkItem('accessibility/reduced-motion', site.url('/motion/'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('div.spin (spin): CSS animation, looping') })
+    expect(await checkItem('accessibility/reduced-motion', site.url('/motion/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('div.spin (spin): CSS animation, looping'),
+    })
   })
   test('passes motion behind prefers-reduced-motion and short transitions', async () => {
     expect((await checkItem('accessibility/reduced-motion', site.url('/still/'))).state).toBe('pass')
@@ -106,7 +128,13 @@ describe('accessibility-statement', () => {
     })
   })
   test('fails a statement without a standard, and a site without one', async () => {
-    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-vague/'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/a11y-vague/accessibility names no standard') })
-    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-none/'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('links no accessibility statement') })
+    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-vague/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('/a11y-vague/accessibility names no standard'),
+    })
+    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-none/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('links no accessibility statement'),
+    })
   })
 })

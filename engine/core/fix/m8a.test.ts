@@ -24,15 +24,24 @@ beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'standards-m8a-'))
   const write = (path: string, text: string) => Bun.write(join(dir, path), text)
   await write('packs/kit/pack.yml', 'id: kit\nversion: 1\ntitle: Kit\nitems: [brand, video, odd]\n')
-  await write('packs/kit/items/brand/item.yml', item('brand', 'applies_to: [repo]\ncategory: brand\nseverity: must\ncheck: { kind: repo, expect: [{ file: brand/logo.svg }] }\n'))
+  await write(
+    'packs/kit/items/brand/item.yml',
+    item('brand', 'applies_to: [repo]\ncategory: brand\nseverity: must\ncheck: { kind: repo, expect: [{ file: brand/logo.svg }] }\n'),
+  )
   await write(
     'packs/kit/items/video/item.yml',
-    item('video', `applies_to: [website]\ncategory: sharing\nrequires: [kit/brand]\ntools: [sh]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n`),
+    item(
+      'video',
+      `applies_to: [website]\ncategory: sharing\nrequires: [kit/brand]\ntools: [sh]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n`,
+    ),
   )
   await write('packs/kit/items/video/recipe.md', 'Make the video from the brand folder.\n')
   await write(
     'packs/kit/items/odd/item.yml',
-    item('odd', 'applies_to: [website]\ncategory: seo\nseverity: nice\ntools: [definitely-not-installed-xyz]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n'),
+    item(
+      'odd',
+      'applies_to: [website]\ncategory: seo\nseverity: nice\ntools: [definitely-not-installed-xyz]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n',
+    ),
   )
   const url = `http://localhost:${server.port}`
   await write(
@@ -119,7 +128,10 @@ describe('requires', () => {
   test('a requires that names no loaded item is a config error', async () => {
     const other = await mkdtemp(join(tmpdir(), 'standards-req-'))
     await Bun.write(join(other, 'packs/x/pack.yml'), 'id: x\nversion: 1\ntitle: X\nitems: [a]\n')
-    await Bun.write(join(other, 'packs/x/items/a/item.yml'), item('a', 'applies_to: [website]\ncategory: seo\nrequires: [nope/none]\ncheck: { kind: http, requests: [{ expect: [{ status: 200 }] }] }\n'))
+    await Bun.write(
+      join(other, 'packs/x/items/a/item.yml'),
+      item('a', 'applies_to: [website]\ncategory: seo\nrequires: [nope/none]\ncheck: { kind: http, requests: [{ expect: [{ status: 200 }] }] }\n'),
+    )
     expect(loadWorkspace(other)).rejects.toThrow(ConfigError)
     expect(loadWorkspace(other)).rejects.toThrow('requires nope/none, which no pack has')
     await rm(other, { recursive: true, force: true })
@@ -159,9 +171,21 @@ describe('labels', () => {
     const ws = await loadWorkspace(dir)
     await results()
     const merged = [
-      { number: 5, url: 'https://github.com/acme/widgets/pull/5', mergedAt: new Date(NOW - HOUR).toISOString(), mergeCommit: { oid: 'aaa' }, labels: [{ name: 'std:kit/video' }, { name: 'bug' }] },
+      {
+        number: 5,
+        url: 'https://github.com/acme/widgets/pull/5',
+        mergedAt: new Date(NOW - HOUR).toISOString(),
+        mergeCommit: { oid: 'aaa' },
+        labels: [{ name: 'std:kit/video' }, { name: 'bug' }],
+      },
       { number: 6, url: 'https://github.com/acme/widgets/pull/6', mergedAt: new Date(NOW - HOUR).toISOString(), mergeCommit: { oid: 'ccc' }, labels: [] },
-      { number: 7, url: 'https://github.com/acme/widgets/pull/7', mergedAt: new Date(NOW - 60_000).toISOString(), mergeCommit: { oid: 'bbb' }, labels: [{ name: 'std:kit/odd' }] },
+      {
+        number: 7,
+        url: 'https://github.com/acme/widgets/pull/7',
+        mergedAt: new Date(NOW - 60_000).toISOString(),
+        mergeCommit: { oid: 'bbb' },
+        labels: [{ name: 'std:kit/odd' }],
+      },
     ]
     await Bun.write(join(dir, 'merged.json'), JSON.stringify(merged))
 

@@ -26,7 +26,9 @@ test('a page found by its slug, without the address or hours, or noindex, fails'
     '/kontakt': html('', 'Kontakt'),
     '/o-nas/mesto': html('<meta name="robots" content="noindex">', '<h1>Acme Mesto</h1><p>Prenájom áut v meste</p>'),
   })
-  const outcome = await locationPages(await withContext(thin.ctx(), '## Locations\n- Acme Mesto: Seberíniho 9, 821 03 Bratislava\n- Acme Letisko: Ivanská cesta 5285/91, 821 04 Bratislava'))
+  const outcome = await locationPages(
+    await withContext(thin.ctx(), '## Locations\n- Acme Mesto: Seberíniho 9, 821 03 Bratislava\n- Acme Letisko: Ivanská cesta 5285/91, 821 04 Bratislava'),
+  )
   thin.server.stop(true)
   expect(outcome.evidence).toStartWith(
     'Acme Mesto (Seberíniho 9): /o-nas/mesto is noindex, doesn\'t show the address "Seberíniho 9", shows no opening hours; Acme Letisko (Ivanská cesta 5285/91) has no page of its own',

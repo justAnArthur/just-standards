@@ -12,7 +12,10 @@ const run = async (files: Record<string, string>, next = '16.2.0') => {
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 
 test('a middleware file fails; proxy.ts exporting proxy passes', async () => {
-  expect(await run({ 'src/middleware.ts': 'export function middleware() {}\n' })).toEqual({ state: 'fail', evidence: expect.stringContaining('src/middleware.ts (rename to proxy)') })
+  expect(await run({ 'src/middleware.ts': 'export function middleware() {}\n' })).toEqual({
+    state: 'fail',
+    evidence: expect.stringContaining('src/middleware.ts (rename to proxy)'),
+  })
   expect(await run({ 'proxy.ts': "export function proxy() {}\nexport const config = { matcher: ['/'] }\n" })).toEqual({
     state: 'pass',
     evidence: 'proxy.ts follows the proxy convention',

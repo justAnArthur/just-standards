@@ -1,7 +1,11 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { COMPLAINTS, htmlOf, langOf, legalLinks, linksOf, pathOf, PRIVACY, statusOf, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 
-const NOT_TERMS = new RegExp(`${Object.values(PRIVACY).map(pattern => pattern.source).join('|')}|cookie`)
+const NOT_TERMS = new RegExp(
+  `${Object.values(PRIVACY)
+    .map(pattern => pattern.source)
+    .join('|')}|cookie`,
+)
 
 /** The home page links the terms (or rental conditions, or the complaints procedure) in its language, and they answer 200. */
 export default async function terms({ asset }: Context): Promise<Outcome> {
