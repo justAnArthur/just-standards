@@ -20,6 +20,7 @@ export interface PresetView {
   effort: string
   permissionMode: string
   allow: string[]
+  maxCostUsd: number
   remove: () => Promise<FormResult>
 }
 
@@ -101,6 +102,11 @@ export function PresetForm({ preset, profiles, save, onDone }: { preset?: Preset
       </Field>
       <Choice label="Effort" name="effort" value={effort} options={EFFORTS.map(e => [e, e])} onChange={setEffort} />
       <Choice label="Permissions" name="permissionMode" value={mode} options={MODES} onChange={setMode} />
+      <Field>
+        <Field.Label>Cost cap, USD</Field.Label>
+        <Input variant="bordered" size="compact" name="maxCostUsd" type="number" min={1} max={500} defaultValue={String(preset?.maxCostUsd ?? 10)} required />
+        <Field.Description>A run stops once it and its reviews cost this much.</Field.Description>
+      </Field>
       <Field className="sm:col-span-2">
         <Field.Label>Allowed without asking</Field.Label>
         <Input
