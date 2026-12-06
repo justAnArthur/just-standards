@@ -45,7 +45,7 @@ const secretValue = (value: string) => SECRET_VALUE.test(value) || serviceRoleJw
 
 /**
  * A NEXT_PUBLIC_ variable, or one next.config's `env` inlines, given a secret's value: a secret-looking literal, or
- * another variable whose name says secret (`NEXT_PUBLIC_FOO=$STRIPE_SECRET_KEY`, `NEXT_PUBLIC_FOO: process.env.SECRET`).
+ * another variable whose name says secret (`NEXT_PUBLIC_FOO=$STRIPE_SECRET_KEY`, a public name set from a secret-named env var in next.config).
  */
 function publishedSecrets(path: string, text: string, envFile: boolean, inlinedNames: Set<string>) {
   const hits: string[] = []
