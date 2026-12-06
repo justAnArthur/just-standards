@@ -41,3 +41,19 @@ Rules for writing one:
 - **Make, don't defer.** If an input can be produced from the repo (a video from brand assets, an image from a template, copy from the site's own facts), say how. If the repo lacks what's needed, the item should `requires:` the `ai-ready` item that provides it.
 - **Facts only from the site and the business context.** Never invent an address, a company ID, a price or a review.
 - **Shared code is shared.** In a repo that serves several sites, fix it once where all sites get it, unless the standard is per site.
+
+## verify.md
+
+A `must` item also has `verify.md`, the rubric an independent reviewer applies to a fix's diff (`packs/README.md`, "How a fix is judged"). Same shape for every item:
+
+```markdown
+## Accept only if
+- [ ] A1 the fix lives in <owning layer>: <path patterns>
+- [ ] A2 reuses <helper> if it exists
+- [ ] A3 values come from <source of truth> (CMS field, site config), not literals
+## Reject if
+- [ ] R1 <forbidden shortcut 1>
+- [ ] R2 the check is satisfied only for the checked pages / UA
+- [ ] R3 a new helper duplicates an existing one
+- [ ] R4 changes outside the item's scope (unrelated refactors, formatting churn)
+```
