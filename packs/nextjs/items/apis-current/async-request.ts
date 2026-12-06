@@ -1,5 +1,4 @@
-import type { Context } from 'just-standards/sdk'
-import { closing, functionSpan, importsFrom, lineAt, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
+import { type Checkout, closing, functionSpan, importsFrom, lineAt, type NextApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** The files Next passes `params` (and `searchParams`) to as a Promise since 15. */
 const SPECIAL = /(^|\/)(page|layout|route|default|opengraph-image|twitter-image|icon|apple-icon)\.(tsx|jsx|ts|js|mjs)$/
@@ -19,11 +18,31 @@ function syncLines(code: string) {
   return skip
 }
 
-/** `cookies()`, `headers()` and `draftMode()` from next/headers, used without `await` (or React's `use`). */
+/**
+ * Local functions that hand a request API's Promise back unawaited: `const jar = () => cookies()`,
+ * `function h() { return headers() }`. A property read off their call (`jar().get('x')`) is the same sync read.
+ */
+function wrappers(code: string, call: string) {
+  const names = new Set<string>()
+  const arrow = new RegExp(`\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*(?:async\\s*)?\\([^)]*\\)\\s*(?::[^=]+)?=>\\s*${call}`, 'g')
+  for (const match of code.matchAll(arrow)) names.add(match[1] as string)
+  for (const match of code.matchAll(/\bfunction\s+(\w+)\s*\(/g)) {
+    const span = functionSpan(code, match.index)
+    if (!span) continue
+    const body = code
+      .split('\n')
+      .slice(span[0] - 1, span[1])
+      .join('\n')
+    if (new RegExp(`\\breturn\\s+${call}`).test(body)) names.add(match[1] as string)
+  }
+  return [...names]
+}
+
+/** `cookies()`, `headers()` and `draftMode()` from next/headers used without `await` (or React's `use`), directly or through a local wrapper. */
 function syncRequestApis(code: string) {
   const names = [...importsFrom(code, 'next/headers')].filter(([, imported]) => REQUEST_APIS.has(imported)).map(([local]) => local)
   if (names.length === 0) return []
-  const call = `\\b(?:${names.join('|')})\\(\\)`
+  const call = `\\b(?:${[...names, ...wrappers(code, `\\b(?:${names.join('|')})\\(\\)`)].join('|')})\\(\\)`
   const hits: number[] = []
   // a property read straight off the call (`cookies().get('x')`, even after `await`, reads the Promise)
   for (const match of code.matchAll(new RegExp(`${call}\\s*\\.\\s*\\w`, 'g'))) hits.push(lineAt(code, match.index))
@@ -70,18 +89,17 @@ function syncParams(code: string) {
   return hits
 }
 
-export default (ctx: Context) =>
-  perApp(ctx, async (app, co) => {
-    const hits: string[] = []
-    for (const path of source(app.files, /\.(tsx|jsx|ts|js|mjs)$/)) {
-      const text = await co.read(path)
-      if (!text) continue
-      const code = withoutComments(text)
-      const lines = new Set(syncRequestApis(code))
-      if (SPECIAL.test(path) && app.appFiles.includes(path)) for (const line of syncParams(code)) lines.add(line)
-      code.split('\n').forEach((line, index) => UNWRAPPED.test(line) && lines.add(index + 1))
-      for (const line of [...lines].sort((a, b) => a - b)) hits.push(`${path}:${line}`)
-    }
-    if (hits.length > 0) return { fail: `request APIs read synchronously (await params, searchParams, cookies(), headers(), draftMode()): ${listed(hits)}` }
-    return { pass: 'params, searchParams, cookies(), headers() and draftMode() are awaited' }
-  })
+/** Where the app reads params, searchParams, cookies(), headers() or draftMode() synchronously: `path:line (why)`. */
+export async function asyncRequestHits(app: NextApp, co: Checkout) {
+  const hits: string[] = []
+  for (const path of source(app.files, /\.(tsx|jsx|ts|js|mjs)$/)) {
+    const text = await co.read(path)
+    if (!text) continue
+    const code = withoutComments(text)
+    const lines = new Set(syncRequestApis(code))
+    if (SPECIAL.test(path) && app.appFiles.includes(path)) for (const line of syncParams(code)) lines.add(line)
+    code.split('\n').forEach((line, index) => UNWRAPPED.test(line) && lines.add(index + 1))
+    for (const line of [...lines].sort((a, b) => a - b)) hits.push(`${path}:${line} (a request API read synchronously)`)
+  }
+  return hits
+}

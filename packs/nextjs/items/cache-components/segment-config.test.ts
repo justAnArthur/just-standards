@@ -29,8 +29,11 @@ test('reads cacheComponents from a config the next.config imports', async () => 
   expect(outcome.state).toBe('fail')
 })
 
-test('allows segment config when cacheComponents is off, and ignores comments', async () => {
-  expect((await check(await repo({ 'next.config.ts': 'export default {}\n', 'app/page.tsx': PAGE }))).state).toBe('pass')
+test('without cacheComponents the item is not applicable, not a pass; comments are ignored', async () => {
+  expect(await check(await repo({ 'next.config.ts': 'export default {}\n', 'app/page.tsx': PAGE }))).toEqual({
+    state: 'na',
+    evidence: 'cacheComponents is off',
+  })
   const commented = await check(await repo({ 'next.config.ts': 'export default { cacheComponents: true }\n', 'app/page.tsx': '// export const dynamic = 1\n' }))
   expect(commented.state).toBe('pass')
 })

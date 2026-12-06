@@ -53,3 +53,15 @@ test('a raw <script src> and an inline gtag snippet fail, naming the lines', asy
   expect(outcome.evidence).toContain('app/layout.tsx:5 (<script src>)')
   expect(outcome.evidence).toContain('app/layout.tsx:9 (inline third-party tag)')
 })
+
+test('junk: an unknown vendor loaded by a hand-written loader, in a hook or an inline snippet, fails', async () => {
+  const outcome = await run({
+    'src/hooks/useWidget.ts':
+      "'use client'\nimport { useEffect } from 'react'\nexport function useWidget() {\n  useEffect(() => {\n    const s = document.createElement('script')\n    s.src = 'https://widget.vendor.test/w.js'\n    document.head.appendChild(s)\n  }, [])\n}\n",
+    'app/layout.tsx':
+      "export default ({ children }) => <html><head><script dangerouslySetInnerHTML={{ __html: `(function(){var s=document.createElement('script');s.src='https://x.test/a.js';document.head.appendChild(s)})()` }} /></head><body>{children}</body></html>\n",
+  })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('src/hooks/useWidget.ts:5 (a script injected by hand)')
+  expect(outcome.evidence).toContain('app/layout.tsx:1 (a script injected by hand)')
+})

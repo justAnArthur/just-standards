@@ -1,18 +1,5 @@
-import type { Context } from 'just-standards/sdk'
-import {
-  atLeast,
-  closing,
-  codeLines,
-  configFiles,
-  elements,
-  importsFrom,
-  lineAt,
-  listed,
-  perApp,
-  source,
-  versionOf,
-  withoutComments,
-} from 'just-standards/sdk/next'
+import { atLeast, type Checkout, closing, codeLines, configFiles, elements, lineAt, type NextApp, source, withoutComments } from 'just-standards/sdk/next'
+import { takes } from './bindings.ts'
 
 type Where = 'config' | 'source' | 'app'
 
@@ -32,7 +19,7 @@ const RULES: Rule[] = [
   {
     since: '15.0.0',
     where: 'config',
-    pattern: /(^|[{,\s])(serverComponentsExternalPackages|bundlePagesExternals)\s*:/,
+    pattern: /(^|[{,\s])['"]?(serverComponentsExternalPackages|bundlePagesExternals)['"]?\s*:/,
     what: 'experimental.serverComponentsExternalPackages → serverExternalPackages, bundlePagesExternals → bundlePagesRouterDependencies',
   },
   { since: '15.0.0', where: 'source', pattern: /\buseFormState\b/, imports: ['react-dom', 'useFormState'], what: "useFormState → React's useActionState" },
@@ -66,29 +53,27 @@ function experimentalTurbopack(text: string) {
   return hits
 }
 
-export default (ctx: Context) =>
-  perApp(ctx, async (app, co) => {
-    const version = await versionOf(app, co)
-    const rules = RULES.filter(rule => atLeast(version, rule.since))
-    const v16 = atLeast(version, '16.0.0')
-    const hits: string[] = []
-    const scan = (path: string, text: string, where: Where[]) => {
-      for (const rule of rules.filter(rule => where.includes(rule.where))) {
-        if (rule.imports && !importsFrom(text, rule.imports[0]).has(rule.imports[1])) continue
-        for (const line of codeLines(text, rule.pattern)) hits.push(`${path}:${line} (${rule.what})`)
-      }
+/** What the app uses that its Next version deprecated: `path:line (what replaces it)`. */
+export async function deprecatedHits(app: NextApp, co: Checkout, version: string | undefined) {
+  const rules = RULES.filter(rule => atLeast(version, rule.since))
+  const v16 = atLeast(version, '16.0.0')
+  const hits: string[] = []
+  const scan = (path: string, text: string, where: Where[]) => {
+    for (const rule of rules.filter(rule => where.includes(rule.where))) {
+      if (rule.imports && !takes(text, ...rule.imports)) continue
+      for (const line of codeLines(text, rule.pattern)) hits.push(`${path}:${line} (deprecated: ${rule.what})`)
     }
-    const config = await configFiles(app, co)
-    for (const file of config) {
-      scan(file.path, file.text, ['config'])
-      if (v16) for (const line of experimentalTurbopack(file.text)) hits.push(`${file.path}:${line} (experimental.turbopack → turbopack)`)
-    }
-    for (const path of source(app.files, /\.(tsx|jsx|ts|js|mjs)$/)) {
-      if (config.some(file => file.path === path)) continue
-      const text = (await co.read(path)) ?? ''
-      scan(path, text, app.appFiles.includes(path) ? ['source', 'app'] : ['source'])
-      if (v16) for (const line of priorityProps(text)) hits.push(`${path}:${line} (Image priority → preload)`)
-    }
-    if (hits.length > 0) return { fail: `uses what next ${version ?? '(latest)'} deprecated: ${listed(hits)}` }
-    return { pass: `nothing next ${version ?? '(latest)'} deprecated is in use` }
-  })
+  }
+  const config = await configFiles(app, co)
+  for (const file of config) {
+    scan(file.path, file.text, ['config'])
+    if (v16) for (const line of experimentalTurbopack(file.text)) hits.push(`${file.path}:${line} (deprecated: experimental.turbopack → turbopack)`)
+  }
+  for (const path of source(app.files, /\.(tsx|jsx|ts|js|mjs)$/)) {
+    if (config.some(file => file.path === path)) continue
+    const text = (await co.read(path)) ?? ''
+    scan(path, text, app.appFiles.includes(path) ? ['source', 'app'] : ['source'])
+    if (v16) for (const line of priorityProps(text)) hits.push(`${path}:${line} (deprecated: Image priority → preload)`)
+  }
+  return hits
+}

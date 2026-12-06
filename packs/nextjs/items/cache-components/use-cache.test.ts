@@ -5,7 +5,11 @@ import check from './check.ts'
 
 const dirs: string[] = []
 const run = async (files: Record<string, string>, next = '16.2.0') => {
-  const dir = await gitRepo({ 'package.json': JSON.stringify({ dependencies: { next } }), ...files })
+  const dir = await gitRepo({
+    'package.json': JSON.stringify({ dependencies: { next } }),
+    'next.config.ts': 'export default { cacheComponents: true }\n',
+    ...files,
+  })
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
@@ -17,7 +21,7 @@ test("async 'use cache' functions taking request values as arguments pass", asyn
       "import { cookies } from 'next/headers'\nexport async function prices({ locale }: { locale: string }) {\n  'use cache'\n  return fetch(`/prices/${locale}`)\n}\nexport async function page() {\n  const locale = (await cookies()).get('locale')?.value ?? 'sk'\n  return prices({ locale })\n}\n",
     'lib/cached.ts': "'use cache'\nexport const pageSize = 20\nexport async function list() {}\nexport const get = async () => {}\n",
   })
-  expect(outcome).toEqual({ state: 'pass', evidence: "2 'use cache' scopes, all async, none reading cookies() or headers()" })
+  expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining("2 'use cache' scopes, all async, none reading cookies() or headers()") })
 })
 
 test("cookies() inside a 'use cache' function, and a sync cached function, fail", async () => {
@@ -27,10 +31,10 @@ test("cookies() inside a 'use cache' function, and a sync cached function, fail"
     'lib/file.ts': "'use cache'\nimport { headers } from 'next/headers'\nexport function list() {\n  return headers()\n}\n",
   })
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain("lib/data.ts:4 (cookies()/headers() inside 'use cache')")
+  expect(outcome.evidence).toContain("lib/data.ts:4 (cookies() inside 'use cache')")
   expect(outcome.evidence).toContain("lib/data.ts:8 (a 'use cache' function must be async)")
   expect(outcome.evidence).toContain("lib/file.ts:3 (an export of a 'use cache' file must be async)")
-  expect(outcome.evidence).toContain("lib/file.ts:4 (cookies()/headers() in a 'use cache' file)")
+  expect(outcome.evidence).toContain("lib/file.ts:4 (headers() in a 'use cache' file)")
 })
 
 test("'use cache: private' may read cookies", async () => {

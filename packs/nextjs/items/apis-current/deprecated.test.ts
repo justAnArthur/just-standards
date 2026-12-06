@@ -21,11 +21,11 @@ test('names deprecated APIs with their replacement', async () => {
   })
   expect(outcome.state).toBe('fail')
   for (const hit of [
-    'next.config.ts:4 (experimental.turbopack',
-    'next.config.ts:5 (experimental.serverComponentsExternalPackages',
-    'app/page.tsx:2 (unstable_cacheLife',
-    "app/page.tsx:3 (runtime 'edge'",
-    'app/page.tsx:5 (Image priority',
+    'next.config.ts:4 (deprecated: experimental.turbopack',
+    'next.config.ts:5 (deprecated: experimental.serverComponentsExternalPackages',
+    'app/page.tsx:2 (deprecated: unstable_cacheLife',
+    "app/page.tsx:3 (deprecated: runtime 'edge'",
+    'app/page.tsx:5 (deprecated: Image priority',
   ])
     expect(outcome.evidence).toContain(hit)
 })

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's branch: no component or stylesheet loads a font from a font CDN, the same families and weights load through `next/font`, and the text looks the same.
+The check passes on the PR's branch: no component or stylesheet loads a font, or font CSS, from another host (any CDN, `<link>`, `@import` or `@font-face`), the same families and weights load through `next/font`, and the text looks the same.
 
 ## Make what is missing
 - **Google Fonts:** for each family in the `<link>` or `@import`, `import { Inter } from 'next/font/google'` in the root layout, with the weights and styles the URL listed and `subsets` for the site's languages (`latin-ext` for Slovak and Czech). Expose it as a CSS variable (`variable: '--font-sans'`) on `<html>`, and point the existing CSS or Tailwind theme at the variable, so no class has to change.
@@ -13,6 +13,15 @@ The check passes on the PR's branch: no component or stylesheet loads a font fro
 
 ## Hand off only when
 The font is licensed only through its CDN (Adobe Fonts) and no free family is close enough: say which in the PR.
+
+## Owning layer
+- **Next.js site:** the root layout (or `app/fonts.ts`) and the global stylesheet.
+- **UI library:** a font the shared UI package loads from a CDN is fixed in that package and released, not overridden in the site.
+
+## Forbidden shortcuts
+- Swapping Google Fonts for another CDN (jsDelivr, Fontsource on unpkg, rsms.me) the check didn't used to name.
+- An `@font-face` whose `src` points at `fonts.gstatic.com` or any other host.
+- A remote stylesheet `<link>` or `@import` that pulls the same font CSS.
 
 ## Don't
 - Don't leave the `<link rel="preconnect">` to fonts.gstatic.com behind.
