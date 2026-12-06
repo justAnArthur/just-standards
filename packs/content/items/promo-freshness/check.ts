@@ -54,7 +54,8 @@ export function staleClaims(text: string, now: Date) {
   for (const match of text.matchAll(UNTIL)) {
     const [day, month, y] = match[2] ? [match[2], match[3], match[4]] : match[6] ? [match[8], match[7], match[6]] : [match[10], match[11], match[12]]
     const end = Date.UTC(Number(y), Number(month) - 1, Number(day))
-    if (Number.isFinite(end) && Number(month) >= 1 && Number(month) <= 12 && end < today) found.push(`"${short(match[0].trim())}" ended on ${new Date(end).toISOString().slice(0, 10)}`)
+    if (Number.isFinite(end) && Number(month) >= 1 && Number(month) <= 12 && end < today)
+      found.push(`"${short(match[0].trim())}" ended on ${new Date(end).toISOString().slice(0, 10)}`)
   }
   return [...new Set(found)]
 }
@@ -71,7 +72,13 @@ export default async function promoFreshness(ctx: Context, now = new Date()): Pr
   // what a visitor reads, hidden text left out: a past campaign or end date fails without asking the AI
   const stale: string[] = []
   for (const url of pages) {
-    const html = url === home ? homeHtml : await get(url).then(answer => (answer.ok ? answer.text() : ''), () => '')
+    const html =
+      url === home
+        ? homeHtml
+        : await get(url).then(
+            answer => (answer.ok ? answer.text() : ''),
+            () => '',
+          )
     for (const claim of staleClaims(await visibleText(html), now)) stale.push(`${pathOf(url)}: ${claim}`)
   }
   if (stale.length) return { state: 'fail', evidence: `${some(stale)} (read ${pages.map(pathOf).join(', ')})` }

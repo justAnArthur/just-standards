@@ -70,8 +70,12 @@ export function themeProblems(tags: { content?: string; media?: string }[], mani
 /** What's wrong with an icon's bytes for its size: not an image, or not as large as the manifest says. */
 export function iconProblem(bytes: Uint8Array, size: number): string | undefined {
   const format = sniff(bytes)
-  if (format === 'svg') return /<(path|rect|circle|ellipse|polygon|polyline|line|text|image|use)\b/i.test(new TextDecoder().decode(bytes)) ? undefined : 'is an SVG that draws nothing'
-  if (format !== 'png' && format !== 'webp' && format !== 'jpeg' && format !== 'gif') return `is ${format === 'empty' ? 'empty' : `${format} bytes`}, not a PNG or WebP`
+  if (format === 'svg')
+    return /<(path|rect|circle|ellipse|polygon|polyline|line|text|image|use)\b/i.test(new TextDecoder().decode(bytes))
+      ? undefined
+      : 'is an SVG that draws nothing'
+  if (format !== 'png' && format !== 'webp' && format !== 'jpeg' && format !== 'gif')
+    return `is ${format === 'empty' ? 'empty' : `${format} bytes`}, not a PNG or WebP`
   const decoded = imageSize(bytes)
   if (!decoded) return `is a ${format} whose size can't be read`
   if (decoded.width < size || decoded.height < size) return `is ${decoded.width}×${decoded.height}, not ${size}×${size}`
@@ -123,5 +127,8 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   const tags = (await select(html, 'meta[name="theme-color" i]')).map(tag => ({ content: tag.attrs.content, media: tag.attrs.media }))
   problems.push(...themeProblems(tags, parsed.theme_color))
   if (problems.length > 0) return { state: 'fail', evidence: `the manifest ${url}: ${[...new Set(problems)].join(', ')}` }
-  return { state: 'pass', evidence: `${url}: "${parsed.name}", start_url ${parsed.start_url}, theme ${parsed.theme_color} (and the page's theme-color), 192 and 512 px icons decoded at size` }
+  return {
+    state: 'pass',
+    evidence: `${url}: "${parsed.name}", start_url ${parsed.start_url}, theme ${parsed.theme_color} (and the page's theme-color), 192 and 512 px icons decoded at size`,
+  }
 }

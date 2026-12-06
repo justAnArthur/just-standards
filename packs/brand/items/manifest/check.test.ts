@@ -26,7 +26,11 @@ const full = {
 }
 const head = '<link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#30296c">'
 const good = site({ '/': html(head), '/site.webmanifest': json(full), '/icon-192.png': png(192), '/icon-512.png': png(512) })
-const missingIcon = site({ '/': html('<link rel="manifest" href="/m.json"><meta name="theme-color" content="#30296C">'), '/m.json': json(full), '/icon-192.png': png(192) })
+const missingIcon = site({
+  '/': html('<link rel="manifest" href="/m.json"><meta name="theme-color" content="#30296C">'),
+  '/m.json': json(full),
+  '/icon-192.png': png(192),
+})
 const none = site({ '/': html('<title>Acme</title>') })
 const broken = site({ '/': html('<link rel="manifest" href="/m.json">'), '/m.json': html('soft 404') })
 // the cheapest hack: icons claimed at 192 and 512 in the JSON, each a 1×1 PNG; theme-color any word

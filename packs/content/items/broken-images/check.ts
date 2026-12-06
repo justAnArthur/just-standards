@@ -90,7 +90,8 @@ export function bytesProblem(bytes: Uint8Array, whole: boolean): string | undefi
   const format = sniff(bytes)
   if (format === 'svg') return DRAWS.test(new TextDecoder().decode(bytes)) ? undefined : 'is an SVG that draws nothing'
   if (format === 'avif' || format === 'ico') return undefined
-  if (format !== 'png' && format !== 'jpeg' && format !== 'gif' && format !== 'webp') return `is ${format === 'empty' ? 'empty' : `${format} bytes`}, not an image`
+  if (format !== 'png' && format !== 'jpeg' && format !== 'gif' && format !== 'webp')
+    return `is ${format === 'empty' ? 'empty' : `${format} bytes`}, not an image`
   const size = imageSize(bytes)
   if (!size) return whole ? `is a ${format} that can't be decoded` : undefined
   if (size.width <= PLACEHOLDER_PX && size.height <= PLACEHOLDER_PX) return `is a ${size.width}×${size.height} placeholder, not a picture`

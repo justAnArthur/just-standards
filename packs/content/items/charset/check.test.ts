@@ -25,7 +25,10 @@ const utf8 = (body: string) => () => new Response(`<meta charset="utf-8"><p>${bo
 const s = site({ '/': utf8('Požičovňa'), '/cennik': utf8('Cenník') })
 // the cheapest hack: <meta charset> on the home page only, an inner page served from an old template in Windows-1250
 const junk = site(
-  { '/': utf8('Požičovňa'), '/stare': () => new Response(new Uint8Array([60, 112, 62, 0x9e, 0x61, 60, 47, 112, 62]), { headers: { 'content-type': 'text/html' } }) },
+  {
+    '/': utf8('Požičovňa'),
+    '/stare': () => new Response(new Uint8Array([60, 112, 62, 0x9e, 0x61, 60, 47, 112, 62]), { headers: { 'content-type': 'text/html' } }),
+  },
   ['/', '/stare'],
 )
 const undeclared = site({ '/': utf8('Požičovňa'), '/o-nas': () => new Response('<p>O nás</p>', { headers: { 'content-type': 'text/html' } }) })

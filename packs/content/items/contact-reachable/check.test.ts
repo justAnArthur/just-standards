@@ -54,7 +54,9 @@ test('a footer that only links the contact page passes when that page offers a w
 
 describe('junk: contact links that lead nowhere', () => {
   test('a placeholder address, and a contact link to a missing page or to the page itself, fail', async () => {
-    expect(await problemsOf(html('', '<footer><a href="mailto:a@b.cc">Write</a></footer>'))).toEqual([`mailto: link "mailto:a@b.cc" isn't an address anyone reads`])
+    expect(await problemsOf(html('', '<footer><a href="mailto:a@b.cc">Write</a></footer>'))).toEqual([
+      `mailto: link "mailto:a@b.cc" isn't an address anyone reads`,
+    ])
     expect(await problemsOf(html('', '<footer><a href="mailto:info@example.com">Write</a></footer>'))).toHaveLength(1)
     const junk = site({
       '/': html('', '<footer><a href="/contact">Contact</a></footer>'),

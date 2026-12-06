@@ -34,10 +34,7 @@ export async function firstScreen(html: string): Promise<FirstScreen> {
   const hiddenHeadings: string[] = []
   const actions: string[] = []
   let action: number | undefined
-  const clean = (text: string) =>
-    decode(text)
-      .replace(/\s+/g, ' ')
-      .trim()
+  const clean = (text: string) => decode(text).replace(/\s+/g, ' ').trim()
   // whether the element being opened is itself unseen: its end tag handler is then the h1's, which must close both
   let selfUnseen = false
   await new HTMLRewriter()
@@ -103,7 +100,8 @@ export default async function hero(ctx: Context): Promise<Outcome> {
   const screen = await firstScreen(await response.text())
   const hiddenNote = screen.hiddenHeadings.length ? ` (an h1 a visitor doesn't see doesn't count: "${short(screen.hiddenHeadings[0] as string)}")` : ''
   if (!screen.heading) return { state: 'fail', evidence: `the home page has no visible h1 as served${hiddenNote}` }
-  if (screen.actions.length === 0) return { state: 'fail', evidence: `the first screen under "${short(screen.heading)}" has no visible button or call to action` }
+  if (screen.actions.length === 0)
+    return { state: 'fail', evidence: `the first screen under "${short(screen.heading)}" has no visible button or call to action` }
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: PROMPT, pages: ['/'] }, ctx)
   return { ...outcome, evidence: `${outcome.evidence}${hiddenNote}` }
 }

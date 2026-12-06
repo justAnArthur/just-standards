@@ -40,7 +40,10 @@ const bad = site(
 // the cheapest hack: every broken photo swapped for a 1×1 image, an HTML page served as image/jpeg, an empty SVG
 const junk = site(
   {
-    '/': html('', '<img src="/car.png" width="800" height="600" alt="Car"><div style="background-image: url(\'/hero.jpg\')"></div><img src="/logo.svg" alt="Acme">'),
+    '/': html(
+      '',
+      '<img src="/car.png" width="800" height="600" alt="Car"><div style="background-image: url(\'/hero.jpg\')"></div><img src="/logo.svg" alt="Acme">',
+    ),
     '/car.png': png(1, 1),
     '/hero.jpg': () => new Response('<!doctype html><p>not found</p>', { headers: { 'content-type': 'image/jpeg' } }),
     '/logo.svg': () => new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } }),

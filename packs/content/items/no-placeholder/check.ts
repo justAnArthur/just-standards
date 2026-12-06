@@ -13,7 +13,9 @@ export const RULES: Rule[] = [
   {
     what: 'filler text',
     test: node =>
-      node.match(/\blorem ipsum\b|\bdolor sit amet\b|\blipsum\b|\bli europan lingues\b|\bfar far away,? behind the word mountains\b|\bthe quick brown fox jumps\b/i),
+      node.match(
+        /\blorem ipsum\b|\bdolor sit amet\b|\blipsum\b|\bli europan lingues\b|\bfar far away,? behind the word mountains\b|\bthe quick brown fox jumps\b/i,
+      ),
   },
   {
     what: "a template's sample copy",

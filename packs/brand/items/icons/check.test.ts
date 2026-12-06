@@ -20,13 +20,17 @@ const svg = () =>
   new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#30296c"/><path d="M8 16h16"/></svg>`, {
     headers: { 'content-type': 'image/svg+xml' },
   })
-const links = '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/icon-48.png" sizes="48x48"><link rel="apple-touch-icon" href="/apple-icon.png">'
+const links =
+  '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/icon-48.png" sizes="48x48"><link rel="apple-touch-icon" href="/apple-icon.png">'
 
 const good = site({ '/': html(links), '/icon.svg': svg, '/icon-48.png': png(48), '/apple-icon.png': png(180) })
 // the cheapest hacks: icon links that answer 200 with the site's HTML, and a 1×1 touch icon
 const junk = site({
   '/': html(links),
-  '/icon.svg': () => new Response(html('<title>Acme</title>', '<h1>Acme car rental</h1><p>The home page, served for every path the router does not know.</p>'), { headers: { 'content-type': 'image/svg+xml' } }),
+  '/icon.svg': () =>
+    new Response(html('<title>Acme</title>', '<h1>Acme car rental</h1><p>The home page, served for every path the router does not know.</p>'), {
+      headers: { 'content-type': 'image/svg+xml' },
+    }),
   '/icon-48.png': png(48),
   '/apple-icon.png': png(1),
 })
