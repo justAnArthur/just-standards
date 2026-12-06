@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { cellsOf, type CellStatus, checkBusiness, closeBrowser, statusOf } from '../core/checks/index.ts'
+import { cellsOf, type CellStatus, checkBusiness, closeBrowser } from '../core/checks/index.ts'
 import {
   allowWorker,
   clone,
@@ -29,6 +29,9 @@ import {
   PromptError,
   prView,
   recheckLabeled,
+  requireContext,
+  reviewedStatus,
+  reviewRun,
   serveMcp,
   specOf,
   syncRuns,
@@ -73,7 +76,9 @@ const USAGE = `standards <command> [options]
         --into <dir>                 (default ~/Projects/<owner>/<name>)
   github status                      who gh is signed in as
   github login                       sign gh in through the browser
-  mcp --run <id>                     the MCP server a fix run's worker calls finish on (stdio)
+  review <run>                       the independent review of a run's diff, again (its worktree must still exist); NDJSON
+  mcp --run <id> [--role reviewer]   the MCP server of a run (stdio): finish, context and propose for its worker, review for its reviewer
+  hook context --run <id>            the PreToolUse hook of a run: refuses edits, commits and PRs until its context note exists
 
   --workspace <dir>   default $STANDARDS_WORKSPACE, then the current directory
   --json              one JSON object per line (also when stdout is not a terminal)`
@@ -89,6 +94,7 @@ const { values: flags, positionals } = parseArgs({
     worker: { type: 'string' },
     interactive: { type: 'boolean' },
     run: { type: 'string' },
+    role: { type: 'string' },
     into: { type: 'string' },
     method: { type: 'string' },
     severity: { type: 'string' },
@@ -108,6 +114,9 @@ const GLYPH: Record<CellStatus['state'], string> = {
   fail: paint(31, '✕'),
   error: paint(33, '!'),
   na: paint(90, '∅'),
+  'pass-unreviewed': paint(33, 'u'),
+  rejected: paint(31, 'r'),
+  proposal: paint(36, 'p'),
   stale: paint(90, '◷'),
   unchecked: paint(90, '·'),
   waived: paint(90, '–'),
@@ -149,7 +158,7 @@ async function check(ws: Workspace, ids: string[]) {
 
 async function status(ws: Workspace, ids: string[]) {
   for (const business of pick(ws, ids)) {
-    const cells = await statusOf(ws, business)
+    const cells = await reviewedStatus(ws, business)
     if (json) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
@@ -195,8 +204,16 @@ async function main() {
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {
-    if (!flags.run) throw new RunError('usage: standards mcp --run <id>')
-    return serveMcp(dir, flags.run, lines(Bun.stdin.stream()), text => process.stdout.write(`${text}\n`))
+    if (!flags.run) throw new RunError('usage: standards mcp --run <id> [--role fixer|reviewer]')
+    const role = flags.role === 'reviewer' ? 'reviewer' : 'fixer'
+    return serveMcp(dir, flags.run, lines(Bun.stdin.stream()), text => process.stdout.write(`${text}\n`), role)
+  }
+  // Claude Code's PreToolUse hook in a fix run: no edit, commit or PR before the context note.
+  if (command === 'hook' && rest[0] === 'context') {
+    if (!flags.run) throw new RunError('usage: standards hook context --run <id>')
+    const verdict = await requireContext(dir, flags.run, await Bun.stdin.text())
+    if (verdict.message) console.error(verdict.message)
+    process.exit(verdict.code)
   }
   if (command === 'github') return github(rest[0])
   if (command === 'workspace' && rest[0] === 'init') {
@@ -283,6 +300,10 @@ async function main() {
   if (command === 'fix') return runFix(ws, rest)
   if (command === 'runs') return runs(ws, rest)
   if (command === 'pr') return pr(ws, rest)
+  if (command === 'review') {
+    if (!rest[0]) throw new RunError('usage: standards review <run> [--worker <id>]')
+    return line(await reviewRun(ws, rest[0], { worker: flags.worker, emit: line }))
+  }
   if (command === 'worker') return worker(ws, rest)
   if (command === 'business') return business(ws, rest)
   if (command === 'clone') {
