@@ -1,0 +1,19 @@
+id: domain-glossary
+version: 1
+title: The domain's words are written down, and the code uses them
+label: glossary
+why: >-
+  when the code, the docs and the people use different words for one thing, every change starts with translation; a
+  glossary gives modules their names and lets an agent read the code in the domain's language
+applies_to: [repo]
+category: docs
+severity: should
+owner_role: engineering
+tools: [npx]
+sources:
+  - title: "mattpocock/skills: domain-modeling, GLOSSARY.md format"
+    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
+  - title: "Martin Fowler: Ubiquitous Language"
+    url: "https://martinfowler.com/bliki/UbiquitousLanguage.html"
+check:
+  kind: script

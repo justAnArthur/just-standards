@@ -1,0 +1,19 @@
+id: module-seams
+version: 1
+title: Modules are entered through their interface, with no cycles between neighbours
+label: module seams
+why: >-
+  an import that reaches past a module's entry file couples the caller to its internals, so the module can't change
+  behind its seam; two folders importing each other can't be understood, tested or moved one without the other
+applies_to: [repo]
+category: code
+severity: should
+owner_role: engineering
+tools: [npx]
+sources:
+  - title: "mattpocock/skills: improve-codebase-architecture"
+    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
+  - title: "mattpocock/skills: codebase-design (module, interface, depth, seam)"
+    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
+check:
+  kind: script

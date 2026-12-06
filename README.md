@@ -9,12 +9,16 @@ Standards, written as packs. Each standard in a pack is a check that measures it
 ![The desktop app: one business, its assets × pack items, with failing, passing and in-flight cells](.github/screenshot.png)
 
 ```text
-core/           model, pack loader, check runners (http, crawl, dns, psi, browser, repo, github, script, ai), fix prompts
-cli/            the `standards` CLI
-core/pack-sources.ts  pack sources: packs loaded from other repos (`packs.yml` in the workspace)
-app/            the desktop app (just-apps: mounted at apps/standards there, builds only inside just-apps)
-stacks/         what fix runs learned about a stack (next, payload-next), added to prompts
-packs/RECIPE.md the recipe template every item follows
+cli/                  the `standards` CLI
+core/workspace/       the model: schema, loading a workspace, its packs and pack sources (`packs.yml`), writing config
+core/checks/          running checks: context, expectations, cells and status; kinds/ (http, crawl, dns, psi, browser, repo, github, script, ai), web/ (browser, crawl, HTML, consent, trackers)
+core/catalog/         validating and watching packs: recipes, self-contained imports, cited sources
+core/fix/             fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+core/shell/           running programs
+sdk/                  the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
+app/                  the desktop app (just-apps: mounted at apps/standards there, builds only inside just-apps)
+stacks/               what fix runs learned about a stack (next, payload-next), added to prompts
+packs/RECIPE.md       the recipe template every item follows
 packs/website/        og tags, icons, robots + sitemap, sitemap health, JSON-LD, llms.txt, security headers, hero, canonical host, 404, TLS, lang, viewport, charset, manifest, domain expiry, theme-color
 packs/sharing/        the full Open Graph set, a 1200×630 share image, the X large-image card
 packs/seo/            titles, descriptions, self canonicals, one h1, hreflang, internal links, alt text, indexable, breadcrumbs, URL hygiene
@@ -32,9 +36,9 @@ packs/scanners/       Mozilla Observatory, W3C Nu checker, OSV for dependencies,
 packs/nextjs/         no segment config under cacheComponents, next/image, next/font, the Metadata API, a current Next
 packs/payload/        Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview
 packs/repo/           README from the code, description, homepage, license, .gitignore, no .env, AGENTS.md, .env.example
-sdk/            the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
-docs/           the MVP spec, the milestones, the M8 plan
-assets/         brand masters (logo, app icon, lockups) and social images
+packs/architecture/   code grouped into modules, imports through module interfaces with no cycles, a domain glossary (from mattpocock/skills)
+docs/                 the MVP spec, the milestones, pack authoring, the rework plan
+assets/               brand masters (logo, app icon, lockups) and social images
 ```
 
 ## CLI

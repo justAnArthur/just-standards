@@ -1,0 +1,19 @@
+id: module-layout
+version: 1
+title: Code is grouped into modules, not kept in flat folders
+label: module layout
+why: >-
+  a folder with dozens of files has no shape: a reader, or an agent, must open them one by one to learn which belong
+  together, changes spread across files nobody grouped, and the next file lands in the pile too
+applies_to: [repo]
+category: code
+severity: should
+owner_role: engineering
+tools: [npx]
+sources:
+  - title: "mattpocock/skills: improve-codebase-architecture"
+    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
+  - title: "mattpocock/skills: codebase-design (module, interface, depth, seam)"
+    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
+check:
+  kind: script

@@ -13,7 +13,7 @@ const run = async (files: Record<string, string>) => {
 const code = {
   'src/db.ts': 'export const url = process.env.DATABASE_URL\nconst { SMTP_HOST, SMTP_PORT: port = 25 } = process.env\n',
   'src/client.tsx': "const key = import.meta.env.VITE_KEY ?? process.env['NEXT_PUBLIC_SITE']\nif (import.meta.env.DEV) {}\n",
-  'src/platform.ts': 'process.env.NODE_ENV; process.env.VERCEL_URL; process.env.NEXT_PUBLIC_VERCEL_ENV; process.env.CI\n',
+  'src/platform.ts': 'process.env.NODE_ENV; process.env.VERCEL_URL; process.env.NEXT_PUBLIC_VERCEL_ENV; process.env.CI; process.env.XDG_CACHE_HOME; process.env.LOCALAPPDATA\n',
   'scripts/migrate.ts': "process.env.PAYLOAD_MIGRATING = 'true'\nif (process.env.PAYLOAD_MIGRATING) {}\n",
   'src/db.test.ts': 'process.env.TEST_ONLY\n',
 }
