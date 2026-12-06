@@ -1,8 +1,9 @@
 id: repo
-version: 5
+version: 6
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
+strict: true
 items:
   # docs
   - readme
@@ -13,6 +14,9 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 6
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture and a recipe naming the owning layer and the forbidden shortcuts; the must items a verify.md. readme v2 reads the checkout (scope repo, substance): 400 characters of prose without code, badges or markup, two section headings, no filler (a repeated character, line or paragraph, lorem ipsum), and the package.json scripts it names exist (and it names at least one). description v2 (nice): three words at least and no placeholder (\"my first repo for testing\"). homepage v3: not a placeholder domain, a local address or the repo's own github.com URL. license v2 (format): an SPDX id, not NOASSERTION or OTHER. env-example v2: an example holding what look like real secrets (a copied .env) fails."
   - version: 5
     date: 2026-12-06
     notes: "Items in groups (docs, metadata, env); each item has tags, strength, scope, fix and layer."

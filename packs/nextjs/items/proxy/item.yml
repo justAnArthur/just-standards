@@ -1,5 +1,5 @@
 id: proxy
-version: 1
+version: 2
 title: proxy.ts, not middleware.ts
 label: proxy
 why: >-
@@ -9,7 +9,7 @@ applies_to: [repo]
 group: config
 tags: [code]
 severity: should
-strength: presence
+strength: format
 scope: repo
 sources:
   - title: Next.js docs, upgrading to version 16 (middleware to proxy)

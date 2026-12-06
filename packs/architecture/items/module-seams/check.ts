@@ -13,7 +13,7 @@ export default async function moduleSeams(ctx: Context): Promise<Outcome> {
   if (isOutcome(co)) return co
   if (!co.local) return { state: 'error', evidence: 'module-seams reads every source file: give the asset a local `path`' }
   const code = co.files.filter(isCode)
-  if (code.length === 0) return { state: 'pass', evidence: `${co.where} has no code` }
+  if (code.length === 0) return { state: 'na', evidence: `${co.where} has no code` }
   const edges = await importGraph(co, code)
   const modules = modulesOf(co.files)
   const deep = deepImports(edges, modules)

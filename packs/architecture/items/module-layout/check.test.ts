@@ -41,3 +41,17 @@ test('junk: splitting a flat folder into numbered folders of 12 still counts fil
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('core/b/ (13 files)')
 })
+
+test('junk: a flat folder renamed fixtures/ or examples/ still counts when the source imports it', async () => {
+  const hidden = many('src/fixtures', 20)
+  const index = Object.keys(hidden)
+    .map((path, i) => `import { x${i} } from './${path.slice(4).replace(/\.ts$/, '')}'`)
+    .join('\n')
+  const outcome = await run({ ...hidden, 'src/index.ts': `${index}\n` })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('src/fixtures/ (20 files)')
+})
+
+test('a repo with no source code is not applicable, not a pass', async () => {
+  expect((await run({ 'README.md': '# docs only\n' })).state).toBe('na')
+})

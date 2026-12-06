@@ -1,5 +1,5 @@
 id: env-vars
-version: 1
+version: 2
 title: Secrets stay server-side, the browser reads only NEXT_PUBLIC_
 label: env vars
 why: >-
@@ -9,7 +9,7 @@ applies_to: [repo]
 group: config
 tags: [security]
 severity: must
-strength: format
+strength: substance
 scope: repo
 sources:
   - title: Next.js docs, Production Checklist (Environment Variables)

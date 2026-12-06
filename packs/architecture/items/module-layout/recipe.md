@@ -13,6 +13,15 @@ Install the method once: `npx skills add mattpocock/skills@improve-codebase-arch
 ## Hand off only when
 The grouping needs a decision only the owner can make (two equally good splits, or a split that changes a public package's exports): write the candidates as `improve-codebase-architecture`'s report, with before/after diagrams, and hand that off instead of code.
 
+## Owning layer
+- **The repo:** its own source folders; the proposal names the modules and which files move where.
+- **Person:** the module boundaries are a design decision: the worker proposes them (`fix: propose`), the owner accepts.
+
+## Forbidden shortcuts
+- Splitting a flat folder into numbered or alphabetical folders (`a/`, `b/`, `part-1/`) of twelve files each.
+- Moving source into `fixtures/`, `examples/`, `vendor/` or a `generated/` name the check skips.
+- Merging many files into one huge file so no folder looks flat.
+
 ## Don't
 - Don't make folders of 12 by alphabet, file type (`utils/`, `helpers/`, `types/`) or number: the check counts files, a reviewer reads names.
 - Don't move tests away from the code they test.

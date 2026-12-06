@@ -1,5 +1,5 @@
 id: redirects
-version: 1
+version: 2
 title: Editors can redirect moved URLs from the CMS
 label: Redirects
 why: >-
@@ -8,7 +8,7 @@ applies_to: [repo]
 group: cms
 tags: [seo]
 severity: should
-strength: presence
+strength: substance
 scope: repo
 fix: propose
 sources:
