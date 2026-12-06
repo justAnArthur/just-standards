@@ -30,7 +30,6 @@ packs/analytics/       an analytics tool on the page
 packs/performance/     Core Web Vitals (CrUX), Lighthouse, TTFB, static caching, page weight, console errors, render-blocking third parties, image formats
 packs/accessibility/   axe-core, keyboard reach and visible focus, skip link, reduced motion, accessibility statement
 packs/local-business/  LocalBusiness JSON-LD per location, location pages, NAP, map link, current hours
-packs/rental/          booking entry, fleet data, FAQPage, rental terms, prices with VAT
 packs/scanners/        Mozilla Observatory, W3C Nu checker, OSV for dependencies, gitleaks, the repo's lint and typecheck
 packs/nextjs/          no segment config under cacheComponents, next/image, next/font, the Metadata API, a current Next
 packs/payload/         Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview

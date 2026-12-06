@@ -375,13 +375,6 @@
       "website/structured-data"
     ]
   },
-  "https://developers.google.com/search/docs/appearance/structured-data/product": {
-    "sha256": "db99929d908486d84979310b6239759a9f012f7ebc36e374c880efd69bc72a7f",
-    "checked_at": "2026-11-21T12:07:56.145Z",
-    "items": [
-      "rental/fleet-data"
-    ]
-  },
   "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
     "sha256": "6014fde502c53383a43ea841ef707cc87ae61dc93ca480707079a6c699bab5f8",
     "checked_at": "2026-11-21T12:08:01.170Z",
@@ -574,13 +567,6 @@
       "scanners/lint-clean"
     ]
   },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:01998L0006-20220528#art_2": {
-    "sha256": "942bec2c994c7b49809be1865a9fe64fce2da658c3471a245fe35677147e561f",
-    "checked_at": "2026-11-21T12:07:57.033Z",
-    "items": [
-      "rental/prices-shown"
-    ]
-  },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217": {
     "sha256": "597fe634e523931a886c3b71e49c82125867efb6f6a7f08d0bea8185a81d5b5f",
     "checked_at": "2026-11-21T12:08:15.536Z",
@@ -608,8 +594,6 @@
     "sha256": "4dc3c2eb59457458b57924e1643f5fdf88d1cbe1ae1b8b9834b2f01e11b29b1a",
     "checked_at": "2026-11-21T12:07:56.741Z",
     "items": [
-      "rental/rental-terms",
-      "rental/prices-shown",
       "eu-consumer/terms"
     ]
   },
@@ -653,13 +637,6 @@
     "checked_at": "2026-11-21T12:08:21.652Z",
     "items": [
       "eu-consumer/adr-info"
-    ]
-  },
-  "https://europa.eu/youreurope/citizens/travel/driving-abroad/car-rental-abroad/index_en.htm": {
-    "sha256": "41133aca281a16f3fd8091d3f9d78cef19c30d05e9aa0ee51b8f3a7254a41f01",
-    "checked_at": "2026-11-21T12:07:56.338Z",
-    "items": [
-      "rental/rental-terms"
     ]
   },
   "https://git-scm.com/docs/gitignore": {
@@ -954,20 +931,6 @@
       "seo/breadcrumbs"
     ]
   },
-  "https://schema.org/Car": {
-    "sha256": "9ec5af4a9aa61a96f11809cae894eab80f0aa4e6a244d29a9201f19e9cd6df3c",
-    "checked_at": "2026-11-21T12:07:55.778Z",
-    "items": [
-      "rental/fleet-data"
-    ]
-  },
-  "https://schema.org/FAQPage": {
-    "sha256": "db77b0e62f7942e5eef644e5b0882811726864cb48c6f7a406e05eb67b92eb6d",
-    "checked_at": "2026-11-21T12:07:56.200Z",
-    "items": [
-      "rental/faq-schema"
-    ]
-  },
   "https://schema.org/LocalBusiness": {
     "sha256": "2fd66c9d73d1ae04588bb55b9a44d6138fe1575abab6f192d542acbb67febf35",
     "checked_at": "2026-11-21T12:16:44.734Z",
@@ -1022,7 +985,6 @@
     "sha256": "c6e31304e50cd8e8e8c3ded95e74a10eaf34cac8c8e5aad5af644dbebdc9fbef",
     "checked_at": "2026-11-21T12:07:57.344Z",
     "items": [
-      "rental/prices-shown",
       "eu-consumer/terms",
       "eu-consumer/adr-info"
     ]
