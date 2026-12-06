@@ -1,5 +1,5 @@
 id: descriptions
-version: 1
+version: 2
 title: Every page has its own description
 label: descriptions
 why: search engines show the description under the title when it fits the query; a missing or shared one gets replaced by a random snippet
@@ -16,8 +16,14 @@ sources:
 check:
   kind: crawl
   expect:
+    # its own words: not the title again, not the site name, not placeholder text, and no other page's (a description
+    # copied to every locale's page is the same text on two pages of the crawl)
     - select: meta[name="description"]
       attr: content
       min_length: 70
       max_length: 160
       unique: true
+      not_matches: 'lorem ipsum|dolor sit amet'
+      differs_from:
+        - { select: head > title }
+        - { select: 'meta[property="og:site_name"]', attr: content }

@@ -1,5 +1,5 @@
 id: breadcrumbs
-version: 1
+version: 2
 title: Inner pages carry breadcrumbs
 label: breadcrumbs
 why: a BreadcrumbList shows the page's place in the site in search results instead of a raw URL, and tells crawlers how pages relate
@@ -7,7 +7,7 @@ applies_to: [website]
 group: structured-data
 tags: [seo]
 severity: should
-strength: format
+strength: substance
 scope: crawl
 owner_role: seo
 sources:
@@ -16,4 +16,6 @@ sources:
   - title: 'schema.org: BreadcrumbList'
     url: 'https://schema.org/BreadcrumbList'
 check:
+  # each inner page of the crawl: a BreadcrumbList from a home page down the page's own URL path to the page itself,
+  # positions 1..n, each crumb's name written on the page (or microdata on the visible trail); no inner page is n/a
   kind: script

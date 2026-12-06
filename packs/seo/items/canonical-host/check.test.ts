@@ -1,19 +1,21 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
-import canonicalHost, { judgeHosts, otherHost } from './check.ts'
+import canonicalHost, { DEEP, judgeHosts, otherHost } from './check.ts'
 
 // Two names for one server: `localhost` serves the site, `127.0.0.1` is the alias, behaving as `alias` says.
-let alias: 'redirect' | 'temporary' | 'chain' | 'duplicate' = 'redirect'
+let alias: 'redirect' | 'root' | 'temporary' | 'chain' | 'duplicate' = 'redirect'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
-    const { hostname, pathname } = new URL(request.url)
+    const { hostname, pathname, search } = new URL(request.url)
     const canonical = `http://localhost:${server.port}`
     if (hostname === 'localhost') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
     if (alias === 'duplicate') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
     if (alias === 'temporary') return Response.redirect(`${canonical}${pathname}`, 302)
     if (alias === 'chain' && pathname === '/') return Response.redirect(`http://127.0.0.1:${server.port}/home`, 301)
-    return Response.redirect(`${canonical}/`, 308)
+    // the cheapest alias: every path to the home page
+    if (alias === 'root') return Response.redirect(`${canonical}/`, 308)
+    return Response.redirect(`${canonical}${pathname}${search}`, 308)
   },
 })
 afterAll(() => server.stop(true))
@@ -42,6 +44,15 @@ describe('judgeHosts', () => {
   test('finds the canonical host from where the start URL lands', async () => {
     alias = 'redirect'
     expect((await judgeHosts(other, [site, other])).state).toBe('pass')
+  })
+
+  test('junk: an alias that sends every path to the home page fails', async () => {
+    alias = 'root'
+    const outcome = await judgeHosts(site, [other])
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toBe(
+      `${other.slice(0, -1)}${DEEP} redirects to ${site}: the path and query are lost on the way to http://localhost:${server.port}`,
+    )
   })
 
   test('fails a temporary redirect', async () => {
