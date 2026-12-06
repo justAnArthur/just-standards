@@ -30,7 +30,14 @@ const SECRET_NAME = /(secret|token|passw(or)?d|api[_-]?key|private[_-]?key|acces
 /** Values that say they are not a real one. */
 const PLACEHOLDER = /^(x+|\*+|\.+|-+|0+)$|your|example|changeme|change[_-]?me|placeholder|replace|dummy|sample|todo|fixme|redacted|<|>|\$\{|\{\{|process\.env/i
 const ALLOWED = /gitleaks:allow|standards:allow-secret/
-
+/** Names of settings that hold where something is, not a credential: `TOKEN_URL`, `SECRET_NAME`, `API_KEY_PATH`. */
+const LOCATION_NAME = /(name|url|uri|path|endpoint|file|dir)$/i
+/** Values that are a URL or a file path (`https://…`, `./keys/dev.pem`, `/run/secrets/token`), not a credential. */
+const LOCATION_VALUE = /^([a-z][\w+.-]*:\/\/|\.{0,2}\/|~\/)|^[\w.-]+(\/[\w.-]+)+\.\w{1,5}$/i
+/** Test fixtures and tests: generated keys and made-up config values live there by design. */
+export const FIXTURE = /(^|\/)(fixtures?|__fixtures__|testdata)\/|\.(test|spec)\.[cm]?[jt]sx?$/
+/** A PEM body that says it is made up, or is too short or too plain to be a key. */
+const FAKE_PEM = /fake|example|dummy|test|placeholder|\.\.\.|x{8,}/i
 /** Shannon entropy in bits per character. */
 export function entropy(value: string) {
   const counts = new Map<string, number>()
@@ -52,9 +59,34 @@ export function secretsIn(line: string, config: boolean): string[] {
     // NAME=value, NAME: value, "name": "value"
     const pair = line.match(/^\s*(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
     const [, name = '', value = ''] = pair ?? []
-    if (pair && SECRET_NAME.test(name) && value.length >= 20 && !PLACEHOLDER.test(value) && entropy(value) >= 3.5) found.push('high-entropy-value')
+    if (
+      pair &&
+      SECRET_NAME.test(name) &&
+      !LOCATION_NAME.test(name) &&
+      !LOCATION_VALUE.test(value) &&
+      value.length >= 20 &&
+      !PLACEHOLDER.test(value) &&
+      entropy(value) >= 3.5
+    )
+      found.push('high-entropy-value')
   }
   return found
+}
+
+/**
+ * A Firebase web config's `apiKey`: public by design (it names the project to the browser; access is held by
+ * Firebase's security rules), so it isn't counted.
+ */
+export const isFirebaseWebKey = (line: string, text: string) => /\bapiKey\b/.test(line) && /authDomain|firebaseapp\.com|initializeApp/.test(text)
+
+/** Whether the PEM block that starts at `start` is made up: a test's key that says so, or a body too short or plain for one. */
+export function fakePem(lines: string[], start: number) {
+  const end = lines.findIndex((line, i) => i > start && /-----END /.test(line))
+  const body = lines
+    .slice(start + 1, end === -1 ? start + 1 : end)
+    .join('')
+    .replace(/\s|\\n|["'`+,]/g, '')
+  return FAKE_PEM.test(body) || body.length < 64 || entropy(body) < 4
 }
 
 /** No credential in any tracked file: provider formats everywhere, high-entropy secret values in config files (.env.example included). */
@@ -64,16 +96,30 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   const candidates = co.files.filter(path => !SKIP.test(path))
   const files = co.local ? candidates : candidates.filter(path => CONFIG.test(path)).slice(0, REMOTE_MAX)
   const hits: string[] = []
+  const publicKeys: string[] = []
+  const fixtures: string[] = []
   for (const path of files) {
     const text = await co.read(path)
     if (text === undefined || text.includes('\0')) continue
     const config = CONFIG.test(path)
-    for (const [i, line] of text.split('\n').entries()) {
+    const fixture = FIXTURE.test(path)
+    const lines = text.split('\n')
+    for (const [i, line] of lines.entries()) {
       if (line.length > 2000) continue
-      for (const rule of secretsIn(line, config)) hits.push(`${rule} in ${path}:${i + 1}`)
+      for (const rule of secretsIn(line, config)) {
+        const at = `${path}:${i + 1}`
+        if (rule === 'google-api-key' && isFirebaseWebKey(line, text)) publicKeys.push(at)
+        else if (fixture && (rule === 'high-entropy-value' || (rule === 'private-key' && fakePem(lines, i)))) fixtures.push(at)
+        else hits.push(`${rule} in ${at}`)
+      }
     }
   }
   const scope = co.local ? `${files.length} tracked files` : `${files.length} config files (a remote checkout: give the asset a path to scan every file)`
-  if (hits.length) return { state: 'fail', evidence: `${hits.length} secrets in ${scope} of ${co.where}: ${listed(hits, SHOWN)}` }
-  return { state: 'pass', evidence: `no secret in ${scope} of ${co.where}` }
+  const notes = [
+    ...(publicKeys.length ? [`${publicKeys.length} Firebase web apiKey not counted (public by design: ${listed(publicKeys, 2, ', ')})`] : []),
+    ...(fixtures.length ? [`${fixtures.length} made-up values in test fixtures not counted (${listed(fixtures, 2, ', ')})`] : []),
+  ]
+  const note = notes.length ? `; ${notes.join('; ')}` : ''
+  if (hits.length) return { state: 'fail', evidence: `${hits.length} secrets in ${scope} of ${co.where}: ${listed(hits, SHOWN)}${note}` }
+  return { state: 'pass', evidence: `no secret in ${scope} of ${co.where}${note}` }
 }
