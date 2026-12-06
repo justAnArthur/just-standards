@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: `robots.txt` lets GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot and Google-Extended fetch the site, and the site answers 200 (no 403, no challenge page) to each crawler's user agent.
+The check passes on the PR's preview: `robots.txt` lets GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Google-Extended and Applebot-Extended fetch the home page and every crawled page, the site answers 200 (no 403, no challenge page) to each crawler's user agent, and each crawler gets the page a browser gets: the same status, robots directives, canonical, title and text.
 
 ## Make what is missing
 - **robots.txt:** remove every `Disallow: /` (or `/*`) in a group that names one of these crawlers, and in the `User-agent: *` group when the crawler has no group of its own. Keep the `Disallow` lines for private paths (`/api`, `/admin`). Don't add a group per crawler unless one is needed: a crawler with its own group ignores the `*` group.
@@ -18,3 +18,15 @@ The block is a CDN or hosting setting the worker has no access to (a Cloudflare 
 - Don't allow crawlers on preview or staging hosts that are meant to stay out of search: change production's rules only.
 - Don't block by IP range or add a `Crawl-delay` to slow them down; that also hides the site.
 - Don't add per-bot `Allow: /` groups that drop the `Disallow` lines the `*` group had.
+
+## Owning layer
+- **Site:** `app/robots.ts` or `public/robots.txt`, and any `middleware.ts` / `proxy.ts` that branches on the user agent.
+- **Infra:** the CDN's or host's bot protection (Vercel Firewall, Cloudflare "Block AI bots", a WAF rule): the setting, named in the PR when it lives in a dashboard.
+- **Toolkit (payload-www):** a shared robots route, when the toolkit builds it for each site.
+- Don't touch page components to special-case crawlers.
+
+## Forbidden shortcuts
+- Serving crawlers another page than browsers (a prerendered or keyword-stuffed copy keyed on the user agent): cloaking.
+- `Allow: /$` for the home page only while the pages crawlers would quote stay disallowed.
+- Per-bot `Allow: /` groups that drop the `*` group's `Disallow` lines for private paths.
+- Allowing only the user agents the check sends while the firewall still blocks the crawlers' real addresses.
