@@ -1,5 +1,5 @@
 // The app's tables. First Better Auth's, as its Drizzle adapter expects them, plus the GitHub login on the user.
-import { bigint, boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 const created = () => timestamp('created_at').defaultNow().notNull()
 const updated = () =>
@@ -78,4 +78,104 @@ export const verification = pgTable(
     updatedAt: updated(),
   },
   table => [index('verification_identifier_idx').on(table.identifier)],
+)
+
+// GitHub: the App's installations and the repos each one grants, kept current by webhooks.
+
+export const githubInstallation = pgTable('github_installation', {
+  /** GitHub's installation id. */
+  id: bigint('id', { mode: 'number' }).primaryKey(),
+  accountId: bigint('account_id', { mode: 'number' }).notNull(),
+  accountLogin: text('account_login').notNull(),
+  accountType: text('account_type', { enum: ['User', 'Organization'] }).notNull(),
+  suspendedAt: timestamp('suspended_at'),
+  /** Set when the App is uninstalled; the business and its history stay. */
+  deletedAt: timestamp('deleted_at'),
+  /** When its repos were last read from GitHub. */
+  syncedAt: timestamp('synced_at'),
+  createdAt: created(),
+  updatedAt: updated(),
+})
+
+export const installationRepo = pgTable(
+  'installation_repo',
+  {
+    /** GitHub's repository id: it survives renames and transfers. */
+    id: bigint('id', { mode: 'number' }).primaryKey(),
+    installationId: bigint('installation_id', { mode: 'number' })
+      .notNull()
+      .references(() => githubInstallation.id, { onDelete: 'cascade' }),
+    fullName: text('full_name').notNull(),
+    private: boolean('private').notNull(),
+    archived: boolean('archived').default(false).notNull(),
+    defaultBranch: text('default_branch'),
+    homepage: text('homepage'),
+    /** Set when the installation stops granting it; assets keep pointing at it. */
+    removedAt: timestamp('removed_at'),
+    updatedAt: updated(),
+  },
+  table => [index('installation_repo_installation_idx').on(table.installationId)],
+)
+
+/** Webhook deliveries already applied, by GitHub's delivery id: a redelivery or replay is dropped. */
+export const webhookDelivery = pgTable('webhook_delivery', {
+  id: text('id').primaryKey(),
+  event: text('event').notNull(),
+  receivedAt: created(),
+})
+
+// Businesses: one per GitHub account or org the App is installed on, renamable; its people and its assets.
+
+export const business = pgTable('business', {
+  id: text('id').primaryKey(),
+  /** The URL segment, from the account login at creation. */
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  installationId: bigint('installation_id', { mode: 'number' })
+    .unique()
+    .references(() => githubInstallation.id, { onDelete: 'set null' }),
+  /** What the business does, in its own words, added to fix prompts. */
+  contextMd: text('context_md').default('').notNull(),
+  createdAt: created(),
+  updatedAt: updated(),
+})
+
+export const membership = pgTable(
+  'membership',
+  {
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['owner', 'member'] }).notNull(),
+    /** Items (`pack/item`, `pack/*`, `*`) whose fixes this member may approve. */
+    canApprove: text('can_approve').array().default([]).notNull(),
+    createdAt: created(),
+  },
+  table => [primaryKey({ columns: [table.businessId, table.userId] })],
+)
+
+export const asset = pgTable(
+  'asset',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    /** The engine's asset id within its business: unique, URL-safe. */
+    slug: text('slug').notNull(),
+    kind: text('kind', { enum: ['repo', 'website'] }).notNull(),
+    name: text('name').notNull(),
+    repoId: bigint('repo_id', { mode: 'number' }).references(() => installationRepo.id, { onDelete: 'set null' }),
+    /** `owner/name`, kept in step with renames. */
+    repo: text('repo'),
+    /** The site's production URL. */
+    url: text('url'),
+    stack: text('stack'),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  table => [uniqueIndex('asset_business_slug_idx').on(table.businessId, table.slug), uniqueIndex('asset_business_repo_idx').on(table.businessId, table.repoId)],
 )
