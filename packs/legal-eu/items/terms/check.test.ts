@@ -2,7 +2,8 @@ import { afterAll, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
 import terms from './check.ts'
 
-const home = (lang: string, links: string) => html('<title>Acme</title>', `<main>Požičovňa áut</main><footer>${links}</footer>`, lang)
+const home = (lang: string, links: string, main = 'Požičovňa áut od 29 € na deň <a href="/rezervacia">Rezervovať</a>') =>
+  html('<title>Acme</title>', `<main>${main}</main><footer>${links}</footer>`, lang)
 const filler = (sentence: string, times: number) => Array.from({ length: times }, () => sentence).join(' ')
 const VOP = html(
   '<title>VOP</title>',
@@ -76,7 +77,46 @@ test('junk: a long page named like terms that says nothing about cancellation or
     '/en/terms': html('', `<p>${filler('The price is paid in advance; you may cancel, and complaints go to our office.', 30)}</p>`, 'en'),
   })
   expect((await terms(junk.ctx())).evidence).toBe(
-    '"všeobecné obchodné podmienky" /vop say nothing in sk about withdrawal or cancellation, complaints or liability',
+    'the site sells (a link to "rezervovať"), and "všeobecné obchodné podmienky" /vop say nothing in sk about withdrawal or cancellation, complaints or liability',
   )
   expect((await terms(junk.ctx('/en/'))).evidence).toContain('/en/terms is in en, not sk')
+})
+
+const TERMS_OF_USE = html(
+  '<title>Terms of use</title>',
+  `<h1>Terms of use</h1><p>${filler('By using this website you agree to these terms; the content is provided for information and may change without notice.', 15)}</p>`,
+  'en',
+)
+
+test('a site that sells nothing needs substantive terms of use only, not the price, withdrawal and complaints', async () => {
+  const blog = serve({
+    '/': home('en', '<a href="/terms-of-use">Terms of use</a>', 'Notes on architecture, published weekly.'),
+    '/terms-of-use': TERMS_OF_USE,
+  })
+  expect(await terms(blog.ctx())).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining('"terms of use" /terms-of-use are terms to read; the home page sells nothing'),
+  })
+})
+
+test('Hungarian terms that state the "ár" (price) of a selling site pass: word edges read accented letters', async () => {
+  const shop = serve({
+    '/': home('hu', '<a href="/aszf">Általános Szerződési Feltételek</a>', 'Autókölcsönzés 9 990 Ft/nap <a href="/kosar">Kosár</a>'),
+    '/aszf': html(
+      '<title>ÁSZF</title>',
+      `<h1>Általános Szerződési Feltételek</h1><p>A bérlés ár a mindenkori árlista szerint, a foglaláskor fizetendő.</p>
+      <p>A fogyasztó 14 napon belül indoklás nélkül elállhat; az elállás joga a szolgáltatás megkezdéséig áll fenn.</p>
+      <p>${filler('Panasz esetén ügyfélszolgálatunk 30 napon belül írásban válaszol, és tájékoztat a békéltető testületről.', 20)}</p>`,
+      'hu',
+    ),
+  })
+  expect(await terms(shop.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('cover the price') })
+})
+
+test('junk: a site that sells nothing still needs terms to read, not one line', async () => {
+  const junk = serve({
+    '/': home('en', '<a href="/terms">Terms of use</a>', 'Notes on architecture.'),
+    '/terms': html('', '<p>Use at your own risk.</p>', 'en'),
+  })
+  expect(await terms(junk.ctx())).toEqual({ state: 'fail', evidence: expect.stringMatching(/"terms of use" \/terms \d+ words, under 250/) })
 })
