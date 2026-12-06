@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Grid } from '../../../src/results/index.ts'
 import { runChecksAction } from '../../actions.ts'
 import { Submit } from '../../_ui/submit.tsx'
+import { usePaneHref } from './panes.tsx'
+import Link from 'next/link'
 
 const POLL_MS = 1500
 const live = (grid: Grid) => grid.run?.state === 'queued' || grid.run?.state === 'running'
@@ -37,7 +39,10 @@ function RunStatus({ slug, grid }: { slug: string; grid: Grid }) {
         <p className="m-0 min-w-0 flex-1 py-1 text-body text-destructive-strong">
           The run failed{run.error ? `: ${run.error}` : '.'} {checked} of {total} cells checked.
         </p>
-        <form action={runChecksAction.bind(null, slug)}>
+        <Link href={`/b/${slug}/runs/${run.id}`} className="px-2 text-body text-destructive-strong underline underline-offset-4">
+          Details
+        </Link>
+        <form action={runChecksAction.bind(null, slug, [])}>
           <Submit variant="ghost" size="compact">
             Try again
           </Submit>
@@ -59,12 +64,22 @@ function RunStatus({ slug, grid }: { slug: string; grid: Grid }) {
         'Not checked yet'
       )}
       {run && failing > 0 && ` · ${failing} failing`}
+      {run && (
+        <>
+          {' · '}
+          <Link href={`/b/${slug}/runs/${run.id}`} className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+            Run details
+          </Link>
+        </>
+      )}
     </p>
   )
 }
 
 /** The grid, polled while a check run is under way so cells fill as results land. */
-export function LiveGrid({ slug, initial }: { slug: string; initial: Grid }) {
+/** `active`: the open cell, `asset:pack/item`, lit in the grid. */
+export function LiveGrid({ slug, initial, active }: { slug: string; initial: Grid; active?: string }) {
+  const paneHref = usePaneHref()
   const [grid, setGrid] = useState(initial)
   const router = useRouter()
   const wasLive = useRef(live(initial))
@@ -97,6 +112,9 @@ export function LiveGrid({ slug, initial }: { slug: string; initial: Grid }) {
           packs={grid.packs}
           cells={grid.cells}
           workers={[]}
+          active={active}
+          onOpenCell={cell => router.push(paneHref('cell', `${cell.asset}:${cell.item}`), { scroll: false })}
+          onOpenItem={item => router.push(paneHref('item', item), { scroll: false })}
           fixDisabled
           fixDisabledReason="Fix runs start from your machine, once it is connected (a later phase)."
           className="min-h-[24rem] flex-1"

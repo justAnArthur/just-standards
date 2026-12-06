@@ -8,6 +8,7 @@ import { z } from 'zod'
 import {
   addPackSource,
   addWebsite,
+  adoptionOf,
   businessFor,
   pickRepos,
   refreshPackSource,
@@ -203,13 +204,25 @@ export async function setSourceTrustedAction(slug: string, sourceId: string, tru
 }
 
 /** Press Run: records a check run and starts its workflow; the grid polls until it ends. */
-export async function runChecksAction(slug: string) {
+/** The most items one Re-check names: each is its own engine run in the sandbox. */
+const RECHECK_MAX = 5
+
+export async function runChecksAction(slug: string, items: unknown = []) {
   const user = await signedIn()
   const e = env()
   const kind = executorKind(e)
   const database = await db()
+  // Only items the business's assets follow, never an intrusive one (named, the engine would run its probes), once each.
+  const named = Array.isArray(items) ? [...new Set(items.filter((item): item is string => typeof item === 'string'))] : []
+  let checked: string[] = []
+  if (named.length) {
+    const owned = await businessFor(database, user.id, slug)
+    const followed = new Map((await adoptionOf(database, owned.id)).grid.packs.flatMap(pack => pack.entries.map(item => [item.key, item] as const)))
+    checked = named.filter(key => followed.has(key) && !(followed.get(key) as { intrusive?: boolean }).intrusive).slice(0, RECHECK_MAX)
+    if (!checked.length) return
+  }
   try {
-    const runId = await startCheckRun(database, user.id, slug, kind)
+    const runId = await startCheckRun(database, user.id, slug, kind, checked)
     await start(checkRunWorkflow, [runId, kind]).catch(async error => {
       await failRun(database, runId, error)
       throw error

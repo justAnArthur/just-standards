@@ -1,5 +1,5 @@
-// Pack sources: a git repo of packs on GitHub, read at one commit. Only `pack.yml` and `item.yml` are read, as data,
-// and checked against the shape the engine loads; recipes and check code stay in the repo, for the sandbox.
+// Pack sources: a git repo of packs on GitHub, read at one commit. Only `pack.yml`, `item.yml` and `recipe.md` are
+// read, as data (the first two checked against the shape the engine loads); check code stays in the repo, for the sandbox.
 import type { LoadedItem } from '@justanarthur/modo-ui-standards'
 import { parse } from 'yaml'
 import { z } from 'zod'
@@ -41,6 +41,9 @@ const ItemFile = z
   })
   .passthrough()
 
+/** The longest recipe kept: a page of Markdown. */
+const RECIPE_MAX = 40_000
+
 /** The most items a source may hold: past this it isn't a pack source. */
 const MAX_FILES = 600
 
@@ -59,6 +62,12 @@ export async function readSource(api: GithubApi, repo: string, ref: string | und
   const packFiles = files.filter(file => /^packs\/[a-z0-9-]+\/pack\.yml$/.test(file.path))
   if (!packFiles.length) throw new Error(`${meta.full_name} has no packs/<pack>/pack.yml`)
   const itemFiles = files.filter(file => /^packs\/[a-z0-9-]+\/items\/[a-z0-9-]+\/item\.yml$/.test(file.path))
+  const recipeFiles = new Map(
+    files.flatMap(file => {
+      const match = file.path.match(/^packs\/([a-z0-9-]+)\/items\/([a-z0-9-]+)\/recipe\.md$/)
+      return match ? [[`${match[1]}/${match[2]}`, file] as const] : []
+    }),
+  )
   if (packFiles.length + itemFiles.length > MAX_FILES) throw new Error(`${meta.full_name} has more than ${MAX_FILES} packs and items`)
   const read = async (file: { path: string; sha: string }) => {
     try {
@@ -73,7 +82,8 @@ export async function readSource(api: GithubApi, repo: string, ref: string | und
       const [, pack, id] = file.path.match(/^packs\/([^/]+)\/items\/([^/]+)\//)!
       const parsed = ItemFile.safeParse(await read(file))
       if (!parsed.success) throw new Error(`${file.path}: ${parsed.error.issues[0]?.message ?? 'not an item'}`)
-      items.set(`${pack}/${id}`, parsed.data)
+      const recipe = recipeFiles.get(`${pack}/${id}`)
+      items.set(`${pack}/${id}`, { ...parsed.data, ...(recipe ? { recipe: (await api.blob(meta.full_name, recipe.sha, token)).slice(0, RECIPE_MAX) } : {}) })
     }),
   )
   const packs = await Promise.all(

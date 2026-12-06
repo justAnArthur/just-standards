@@ -96,10 +96,20 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
   }
 }
 
-/** The results of one cell, newest first: its history. */
-export const historyOf = (db: Db, assetId: string, item: string) =>
+/** The results of one cell, newest first: its history (the last `limit`). */
+export const historyOf = (db: Db, assetId: string, item: string, limit = 50) =>
   db
     .select()
     .from(result)
     .where(and(eq(result.assetId, assetId), eq(result.item, item)))
     .orderBy(desc(result.checkedAt))
+    .limit(limit)
+
+/** When the cell started failing, while it fails. */
+export async function failingSinceOf(db: Db, assetId: string, item: string): Promise<Date | undefined> {
+  const [row] = await db
+    .select({ since: cell.failingSince })
+    .from(cell)
+    .where(and(eq(cell.assetId, assetId), eq(cell.item, item)))
+  return row?.since ?? undefined
+}

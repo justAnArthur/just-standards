@@ -260,6 +260,8 @@ export const checkRun = pgTable(
     items: text('items').array().default([]).notNull(),
     startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
     error: text('error'),
+    /** The tail of what the engine printed besides results (its stderr), for the run's page. */
+    log: text('log'),
     createdAt: created(),
     startedAt: timestamp('started_at'),
     finishedAt: timestamp('finished_at'),

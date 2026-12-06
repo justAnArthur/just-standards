@@ -16,11 +16,30 @@ import { Submit } from '../../_ui/submit.tsx'
 import { type FormAction, useAction } from '../../_ui/use-action.ts'
 import { Saved } from './forms.tsx'
 import type { PackGroup, PackView } from './standards-view.ts'
+import { usePaneHref } from './panes.tsx'
+import Link from 'next/link'
 
 /** A checkbox row that grows with a label wrapping on a narrow screen, instead of spilling over the next row. */
 const WRAP = 'h-auto min-h-7 py-1'
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** Opens an item's pane: what it asks, why, its sources and recipe. */
+function AboutItem({ itemKey, title }: { itemKey: string; title: string }) {
+  const href = usePaneHref()
+  const Info = useIcon('info')
+  return (
+    <Link
+      href={href('item', itemKey)}
+      scroll={false}
+      aria-label={`About ${title}`}
+      title={`About ${title}`}
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-focus-ring"
+    >
+      <Info size={14} aria-hidden />
+    </Link>
+  )
+}
 
 /** A pack's items, shown on demand under its row. */
 function ItemsToggle({ open, onToggle, controls, of, children }: { open: boolean; onToggle: () => void; controls: string; of: string; children: ReactNode }) {
@@ -152,7 +171,8 @@ export function DefaultsForm({
                           )}
                           <ul id={listId} hidden={shown !== pack.id} className="m-0 list-none py-1 pl-8">
                             {pack.items.map(item => (
-                              <li key={item.key} className="flex items-baseline gap-2 py-0.5 text-caption">
+                              <li key={item.key} className="flex items-center gap-2 py-0.5 text-caption">
+                                <AboutItem itemKey={item.key} title={item.title} />
                                 <span className="text-foreground">{item.title}</span>
                                 <span className="text-muted-foreground">
                                   {item.severity} · {item.appliesTo.join(', ')}
@@ -430,6 +450,7 @@ export function AssetStandards({
                                   </Badge>
                                 )}
                                 {state && <span className="text-caption text-muted-foreground">Last: {state}</span>}
+                                <AboutItem itemKey={item.key} title={item.title} />
                               </li>
                             )
                           })}

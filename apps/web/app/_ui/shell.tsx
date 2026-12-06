@@ -5,6 +5,7 @@ import Button from '@justanarthur/modo-ui/components/actions/button'
 import Sidebar from '@justanarthur/modo-ui/components/navigation/sidebar'
 import DesktopShell from '@justanarthur/modo-ui/blocks/desktop-shell'
 import { useIcon } from '@justanarthur/modo-ui/lib/icon-context'
+import { cn } from '@justanarthur/modo-ui/lib/utils'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useLayoutEffect, useState } from 'react'
@@ -37,6 +38,8 @@ interface ShellProps {
   paneLabel?: string
   /** Where closing the side pane goes: the page without it. */
   paneClose?: string
+  /** The pane is a modal dialog: the page under it is inert until it closes. */
+  paneModal?: boolean
   children: ReactNode
 }
 
@@ -47,8 +50,13 @@ function Title({ crumbs }: { crumbs: Crumb[] }) {
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1
           return (
-            <li key={crumb.label} className="flex min-w-0 items-center gap-1.5">
-              {index > 0 && <span aria-hidden>›</span>}
+            // On a phone only the page's own crumb shows: the sidebar has the way back.
+            <li key={crumb.label} className={cn('min-w-0 items-center gap-1.5', last ? 'flex' : 'hidden sm:flex')}>
+              {index > 0 && (
+                <span aria-hidden className={cn(last && 'hidden sm:inline')}>
+                  ›
+                </span>
+              )}
               {crumb.href && !last ? (
                 <Link
                   href={crumb.href}
@@ -128,7 +136,7 @@ function Nav({ login, businesses, route }: { login: string; businesses: ShellBus
   )
 }
 
-export function Shell({ login, businesses, crumbs, trailing, pane, paneLabel = 'Side pane', paneClose, children }: ShellProps) {
+export function Shell({ login, businesses, crumbs, trailing, pane, paneLabel = 'Side pane', paneClose, paneModal, children }: ShellProps) {
   const route = usePathname()
   const router = useRouter()
   const [leftOpen, setLeftOpen] = useState(true)
@@ -148,7 +156,7 @@ export function Shell({ login, businesses, crumbs, trailing, pane, paneLabel = '
         onLeftOpenChange={setLeftOpen}
         leftLabel="Sidebar"
         main={
-          <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+          <main id="main" tabIndex={-1} inert={Boolean(pane && paneModal)} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
             {children}
           </main>
         }

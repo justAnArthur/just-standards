@@ -2,7 +2,18 @@
 // switches on or off of the business's packs.
 import type { LoadedPack } from '@justanarthur/modo-ui-standards'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
-import { builtinPacks, clashes, defaultPacks, engineAdoption, normalizeOverrides, type Override, readSource, sourceRepo, toPacks } from '../catalog/index.ts'
+import {
+  builtinPacks,
+  builtinRecipe,
+  clashes,
+  defaultPacks,
+  engineAdoption,
+  normalizeOverrides,
+  type Override,
+  readSource,
+  sourceRepo,
+  toPacks,
+} from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
 import type { CliPack } from '../grid/index.ts'
@@ -51,7 +62,8 @@ export async function catalogOf(db: Db, businessId: string): Promise<CatalogPack
   return [
     ...builtinPacks().map(pack => ({ pack })),
     ...sources.flatMap(source =>
-      toPacks(source.packs as CliPack[]).map(pack => ({
+      // Recipes stay in the row: the item pane reads them (recipeOf), the grid never carries them.
+      toPacks((source.packs as CliPack[]).map(pack => ({ ...pack, items: pack.items.map(({ recipe: _, ...item }) => item) }))).map(pack => ({
         pack,
         source: { id: source.id, repo: source.repo, sha: source.sha, trusted: source.trusted, private: source.private },
       })),
@@ -218,4 +230,16 @@ export async function adoptionOf(db: Db, businessId: string) {
   const engine = engineAdoption(assets, packs, defaults, overrides)
   const followed = new Set(engine.packs)
   return { catalog, defaults, overrides, engine, grid: { packs: packs.filter(pack => followed.has(pack.id)), waivers: engine.waivers } }
+}
+
+/** An item's recipe: built in, or from the pack source that has it. */
+export async function recipeOf(db: Db, businessId: string, key: string): Promise<string | undefined> {
+  const builtin = builtinRecipe(key)
+  if (builtin) return builtin
+  for (const source of await sourcesOf(db, businessId))
+    for (const pack of source.packs as CliPack[])
+      for (const item of pack.items)
+        // A third party's images would load from their server when the pane opens: their alt text stays instead.
+        if (item.key === key) return item.recipe?.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+  return undefined
 }
