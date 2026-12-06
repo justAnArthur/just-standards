@@ -84,7 +84,7 @@ async function fresh(dir: string): Promise<RepoRun> {
     while (!managerOf(installAt) && installAt !== worktree && installAt !== dirname(installAt)) installAt = dirname(installAt)
     if (!managerOf(installAt)) return all({ state: 'error', evidence: `no lockfile ${at}, so dependencies can't be installed as the repo pins them` })
     if (!inPlace || !existsSync(join(installAt, 'node_modules'))) {
-      const setup = await installDeps(installAt)
+      const setup = await installDeps(installAt, { scripts: false })
       if (setup && !setup.ok)
         return all({ state: 'error', evidence: `\`${setup.command}\` failed ${where}: ${firstErrors(setup.error ?? '', worktree, 3).join('; ')}` })
     }
