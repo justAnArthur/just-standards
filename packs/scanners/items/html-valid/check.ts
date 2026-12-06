@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Context, crawl, env, get, type Outcome, type Page, pathOf } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
+import { short } from 'just-standards/sdk/site'
 import { exec, listed, spaced } from '../../shared.ts'
 
 /** The home page and two pages sampled from the sitemap. */
@@ -87,8 +88,6 @@ async function local(cmd: string[], pages: string[]): Promise<Message[][]> {
     await rm(dir, { recursive: true, force: true })
   }
 }
-
-const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
 /**
  * `/fleet:12: Element “div” not allowed as child of element “ul” in this context. at <div class="card"> ×3`: the markup

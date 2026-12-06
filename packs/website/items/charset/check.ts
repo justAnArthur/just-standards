@@ -1,5 +1,5 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { homePage } from 'just-standards/sdk/site'
 
 /** HTML §13.2.3.2: a browser looks for `<meta charset>` in the first 1024 bytes only. */
 const PRESCAN = 1024
@@ -35,14 +35,8 @@ export function charsetProblem(contentType: string, bytes: Uint8Array): string |
 
 /** The home page declares UTF-8: in its Content-Type header, or a `<meta charset>` in its first 1024 bytes; and its bytes are UTF-8. */
 export default async function charset({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  let response: Response
-  try {
-    response = await get(asset.url)
-  } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
-  }
-  if (response.status !== 200) return { state: 'error', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
+  const response = await homePage({ asset })
+  if (!(response instanceof Response)) return response
   const type = response.headers.get('content-type') ?? ''
   const problem = charsetProblem(type, new Uint8Array(await response.arrayBuffer()))
   if (problem) return { state: 'fail', evidence: problem }

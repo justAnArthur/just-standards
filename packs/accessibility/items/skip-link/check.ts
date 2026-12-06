@@ -1,5 +1,5 @@
-import type { Page } from 'playwright-core'
-import { type Context, dismissConsent, type Outcome, type Visit } from 'just-standards/sdk'
+import type { Context, Outcome, Visit } from 'just-standards/sdk'
+import { closeBanner } from 'just-standards/sdk/probe'
 
 /** What skip links say, in the site languages: "skip to content", "preskočiť na obsah", "zum Inhalt", "beint til innihald"… */
 const SKIP =
@@ -9,10 +9,7 @@ const SKIP =
 const TO_CONTENT = /^#(main|content|main-?content|obsah|inhalt|innihald|page|primary)/i
 
 /** A cookie banner first in the tab order is closed, as a visitor would, before the first Tab. */
-export async function probe(page: Page) {
-  const dismissed = await dismissConsent(page)
-  return dismissed ? { dismissed: dismissed.text } : {}
-}
+export const probe = closeBanner
 
 /** One of the first Tab stops is a same-page link that says it skips, points at an element that exists, and shows when focused. */
 export default async function skipLink([visit]: Visit[], _ctx: Context): Promise<Outcome> {

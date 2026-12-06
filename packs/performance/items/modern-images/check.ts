@@ -1,15 +1,16 @@
 import type { Page } from 'playwright-core'
 import { type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { scrollThrough } from 'just-standards/sdk/probe'
+import { tail } from 'just-standards/sdk/site'
 import type { DomDocument } from 'just-standards/sdk/dom'
 
-declare const document: DomDocument, innerHeight: number, scrollTo: (x: number, y: number) => void
+declare const document: DomDocument
 
 /** Smaller than this (CSS px²) is an icon or a logo, not a content image. */
 const CONTENT_AREA = 100 * 100
 /** Delivered at more than this many times the device pixels it is shown at, in both dimensions. */
 const OVERSIZED = 2
 const LEGACY = /^image\/(jpeg|jpg|png|gif|bmp)$/
-const SCROLL_STEPS = 12
 const SHOWN = 4
 
 interface Shown {
@@ -22,16 +23,7 @@ interface Shown {
 
 /** Scrolls through the page so lazy images load, then lists the loaded `<img>`s with their delivered and rendered sizes. */
 export async function probe(page: Page): Promise<Shown[]> {
-  for (let step = 1; step <= SCROLL_STEPS; step++) {
-    const more = await page.evaluate(n => {
-      scrollTo(0, innerHeight * n)
-      return innerHeight * (n + 1) < document.documentElement.scrollHeight
-    }, step)
-    await page.waitForTimeout(200)
-    if (!more) break
-  }
-  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
-  await page.evaluate(() => scrollTo(0, 0))
+  await scrollThrough(page)
   return page.evaluate(() =>
     [...document.images]
       .filter(img => img.complete && img.naturalWidth > 0 && /^https?:/.test(img.currentSrc || img.src))
@@ -42,10 +34,7 @@ export async function probe(page: Page): Promise<Shown[]> {
   )
 }
 
-const short = (url: string) => {
-  const path = pathOf(url)
-  return path.length > 60 ? `…${path.slice(-57)}` : path
-}
+const short = (url: string) => tail(pathOf(url))
 
 /** Every content image is served as AVIF or WebP (or SVG), and none is delivered at more than twice the pixels it fills. */
 export default async function modernImages(visits: Visit[], _ctx: Context): Promise<Outcome> {

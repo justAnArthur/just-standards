@@ -2,6 +2,7 @@
 // a way to hand the right pages to an AI check.
 import { ai, type Context, get } from '../core/checks/index.ts'
 import type { Outcome } from '../core/workspace/index.ts'
+import { anchorsOf } from './site.ts'
 
 export interface Link {
   /** absolute, without its fragment */
@@ -12,43 +13,25 @@ export interface Link {
 
 /** Every http(s) link of a page, resolved against its URL, in document order. */
 export async function linksOf(html: string, base: string): Promise<Link[]> {
-  const links: Link[] = []
-  let open: Link | undefined
-  await new HTMLRewriter()
-    .on('a[href]', {
-      element(element) {
-        let href: URL
-        try {
-          href = new URL(element.getAttribute('href') ?? '', base)
-        } catch {
-          open = undefined
-          return
-        }
-        if (!/^https?:$/.test(href.protocol)) return void (open = undefined)
-        href.hash = ''
-        open = { href: href.href, text: [element.getAttribute('aria-label'), element.getAttribute('title')].filter(Boolean).join(' ') }
-        links.push(open)
-        element.onEndTag(() => void (open = undefined))
-      },
-      text(chunk) {
-        if (open) open.text += chunk.text
-      },
-    })
-    .on('a[href] img[alt]', {
-      element(element) {
-        if (open) open.text += ` ${element.getAttribute('alt')}`
-      },
-    })
-    .transform(new Response(html))
-    .text()
-  for (const link of links) link.text = decode(link.text).replace(/\s+/g, ' ').trim().toLowerCase()
-  return links
+  return (await anchorsOf(html)).flatMap(anchor => {
+    let href: URL
+    try {
+      href = new URL(anchor.href, base)
+    } catch {
+      return []
+    }
+    if (!/^https?:$/.test(href.protocol)) return []
+    href.hash = ''
+    return [{ href: href.href, text: anchor.text.toLowerCase() }]
+  })
 }
 
-const decode = (text: string) =>
-  text.replace(/&(amp|nbsp|#(\d+)|#x([0-9a-f]+));/gi, (_, name: string, dec?: string, hex?: string) =>
-    dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(Number.parseInt(hex, 16)) : name === 'amp' ? '&' : ' ',
-  )
+/** The distinct `urls` that answer 200, in order; undefined ones are skipped. */
+export async function reachable(urls: (string | undefined)[]) {
+  const distinct = [...new Set(urls.filter((url): url is string => Boolean(url)))]
+  const statuses = await Promise.all(distinct.map(statusOf))
+  return distinct.filter((_, i) => statuses[i] === 200)
+}
 
 /** The primary language subtag of `<html lang>`: `sk` for `sk-SK`; undefined when there is none. */
 export function langOf(html: string) {
@@ -207,8 +190,6 @@ export async function legalPages(url: string): Promise<LegalPages | undefined> {
 }
 
 /** The distinct pages of `found` among `keys`, home first, keeping only those that answer 200. */
-export async function answering(found: LegalPages, keys: (keyof Omit<LegalPages, 'links' | 'home'>)[]) {
-  const urls = [...new Set([found.home, ...keys.map(key => found[key]).filter((url): url is string => Boolean(url))])]
-  const statuses = await Promise.all(urls.map(statusOf))
-  return urls.filter((_, i) => statuses[i] === 200)
+export function answering(found: LegalPages, keys: (keyof Omit<LegalPages, 'links' | 'home'>)[]) {
+  return reachable([found.home, ...keys.map(key => found[key])])
 }
