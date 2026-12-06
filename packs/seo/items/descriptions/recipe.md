@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every page in the sitemap has a `<meta name="description">` of 70–160 characters that says what that page offers, different from every other page's.
+The check passes on the PR's preview, and every page in the sitemap has a `<meta name="description">` of 70–160 characters that says what that page offers, different from every other page's (each locale's version in its own words) and from the page's title.
 Google sets no length limit and cuts the snippet to fit the device; the 70–160 characters are this standard's budget for a description that is shown whole, so keep to them.
 
 ## Make what is missing
@@ -15,6 +15,17 @@ Google sets no length limit and cuts the snippet to fit the device; the 70–160
 
 ## Hand off only when
 Nothing on this item needs a person: descriptions are written from what each page says.
+
+## Owning layer
+- **Next.js / Astro:** each route's metadata (`generateMetadata`, the layout's prop), from the page's own data.
+- **Payload + Next on the shared toolkit (payload-www):** the toolkit's metadata builder for the fallback template; each document's SEO description and a translation per locale are CMS content.
+- Don't touch: the title or `og:site_name` to dodge the "copy" finding.
+
+## Forbidden shortcuts
+- The title (or the site name) repeated as the description.
+- One description copied to every locale's version of a page, or to every page of a collection.
+- Lorem ipsum, keyword lists, or the URL or title appended to make descriptions unique.
+- A description served only to crawlers.
 
 ## Don't
 - Put the same site-wide description on every page, or make them unique by appending the URL or the title.
