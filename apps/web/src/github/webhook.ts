@@ -19,6 +19,8 @@ export type WebhookEvent =
       action: 'created' | 'deleted' | 'suspend' | 'unsuspend' | 'new_permissions_accepted'
       installation: Installation
       repositories?: RepoRef[]
+      /** Who did it: on `created`, the person who installed the App. */
+      sender?: { id: number; login: string }
     }
   | {
       event: 'installation_repositories'

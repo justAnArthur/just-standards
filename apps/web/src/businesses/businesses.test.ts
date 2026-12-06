@@ -220,3 +220,33 @@ describe('webhooks', () => {
 })
 
 const eqId = (id: number) => eq(schema.installationRepo.id, id)
+
+describe('the installer owns the business from the webhook', () => {
+  const mine: Installation = { id: 11, account: { id: 88618060, login: 'justAnArthur', type: 'User' }, suspended_at: null }
+  const signedInWithGithub = (userId: string, githubId: number) =>
+    db.insert(schema.account).values({ id: `acc-${userId}`, userId, providerId: 'github', accountId: String(githubId) })
+
+  test('a personal account installed by its own user: that user owns it without opening onboarding', async () => {
+    await signedInWithGithub('arthur', 88618060)
+    const github = new FakeGithub({ 11: [repo(5, 'justAnArthur/just-standards')] })
+    github.installations[11] = mine
+    await applyWebhook(db, github, { event: 'installation', action: 'created', installation: mine, sender: { id: 88618060, login: 'justAnArthur' } })
+    expect(await businessesOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'justanarthur', role: 'owner', account: 'justAnArthur' })])
+  })
+
+  test('an installer who never signed in here, or someone else on a personal account, gets nothing', async () => {
+    await signedInWithGithub('teammate', 2)
+    const github = new FakeGithub({ 11: [] })
+    github.installations[11] = mine
+    await applyWebhook(db, github, { event: 'installation', action: 'created', installation: mine, sender: { id: 2, login: 'teammate' } })
+    await applyWebhook(db, github, { event: 'installation', action: 'created', installation: mine, sender: { id: 3, login: 'nobody' } })
+    expect(await db.select().from(schema.membership)).toEqual([])
+  })
+
+  test("an org's installer owns it", async () => {
+    await signedInWithGithub('teammate', 2)
+    const github = new FakeGithub({ 7: [] })
+    await applyWebhook(db, github, { event: 'installation', action: 'created', installation: uteg, sender: { id: 2, login: 'teammate' } })
+    expect((await businessesOf(db, 'teammate'))[0]?.role).toBe('owner')
+  })
+})
