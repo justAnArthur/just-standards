@@ -35,6 +35,8 @@ const SETTLE_MS = 1000
 /** A visit that takes longer (a page that never stops, a probe that hangs) is cut off: its context is closed. */
 const VISIT_TIMEOUT_MS = 90_000
 const CLOSE_TIMEOUT_MS = 5000
+/** Of a request's body, what a visit keeps. */
+const MAX_BODY_CHARS = 4096
 /** What a hosting platform adds to its previews only (Vercel's toolbar): not the site's, left out of what a visit collects. */
 const PREVIEW_ONLY = /^https:\/\/vercel\.live\//
 
@@ -190,6 +192,8 @@ export interface Request {
   /** sent after the visit's first interaction (a click in a probe, a Tab) */
   interacted: boolean
   failure?: string
+  /** the body a POST sent, its first 4 KB: an analytics tool batches its hits there (GA4's `en=page_view`) */
+  body?: string
 }
 
 export interface Cookie {
@@ -347,6 +351,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         const done = (async () => {
           const response = failure ? null : await request.response().catch(() => null)
           const sizes = await request.sizes().catch(() => undefined)
+          const body = request.method() === 'GET' ? null : request.postData()
           result.requests.push({
             url: address,
             type: request.resourceType(),
@@ -357,6 +362,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
             ...(trackerOf(address) ? { tracker: trackerOf(address) } : {}),
             interacted: late.has(request),
             ...(failure ? { failure } : {}),
+            ...(body ? { body: body.slice(0, MAX_BODY_CHARS) } : {}),
           })
         })()
         pending.add(done)

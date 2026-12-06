@@ -114,3 +114,71 @@ test('junk: a Slovak label on an English policy, and a policy as a PDF', async (
   )
   expect((await privacyPolicy(pdf.ctx())).evidence).toContain('/gdpr.pdf is a PDF')
 })
+
+const POLICY_NL = page(
+  'nl',
+  '',
+  `<h1>Privacyverklaring</h1><p>Verwerkingsverantwoordelijke is Acme Verhuur B.V., KvK 12345678. Wij verwerken persoonsgegevens voor de volgende doeleinden: het uitvoeren van de huurovereenkomst en de klantenservice.</p>
+  <p>U heeft het recht op inzage, rectificatie en verwijdering van uw gegevens, op beperking van de verwerking, op overdraagbaarheid en het recht van bezwaar. U kunt een klacht indienen bij de Autoriteit Persoonsgegevens.</p>
+  <p>${filler('Wij bewaren de gegevens niet langer dan nodig is voor het doel waarvoor ze zijn verzameld en volgens de wettelijke termijnen.', 15)}</p>`,
+)
+const POLICY_SV = page(
+  'sv',
+  '',
+  `<h1>Integritetspolicy</h1><p>Personuppgiftsansvarig är Acme Uthyrning AB, org.nr 556123-4567. Vi behandlar personuppgifter för följande ändamål: att fullgöra hyresavtalet och ge kundservice.</p>
+  <p>Du har rätt till tillgång till dina uppgifter, rättelse, radering och begränsning av behandlingen, rätt till dataportabilitet och rätt att invända. Du kan lämna klagomål till Integritetsskyddsmyndigheten (IMY).</p>
+  <p>${filler('Vi sparar uppgifterna så länge det behövs för ändamålet och enligt lagstadgade tidsfrister, därefter raderas de på ett säkert sätt.', 15)}</p>`,
+)
+const POLICY_ET = page(
+  'et',
+  '',
+  `<h1>Privaatsuspoliitika</h1><p>Vastutav töötleja on Acme Rent OÜ, Narva mnt 5, 10117 Tallinn.</p>
+  <p>${filler('Isikuandmeid töödeldakse lepingu täitmiseks ja klienditeeninduseks ning neid säilitatakse seadusega ettenähtud tähtaja jooksul.', 25)}</p>`,
+)
+
+test('passes complete Dutch and Swedish policies, and a policy in a language without a word list on what needs no words', async () => {
+  const nordic = serve(
+    {
+      '/': page('nl', '<a href="/privacy">Privacyverklaring</a><p>Acme Verhuur B.V.</p>'),
+      '/sv': page('sv', '<a href="/sv/integritet">Integritetspolicy</a><p>Acme Uthyrning AB</p>'),
+      '/privacy': POLICY_NL,
+      '/sv/integritet': POLICY_SV,
+    },
+    ['/', '/sv'],
+  )
+  expect(await privacyPolicy(nordic.ctx())).toMatchObject({ state: 'pass' })
+
+  const estonian = serve({ '/': page('et', '<a href="/privaatsus">Privacy</a>'), '/privaatsus': POLICY_ET }, ['/'])
+  expect(await privacyPolicy(estonian.ctx())).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining('in et the purposes and rights were not read (no word list for the language)'),
+  })
+})
+
+test('the web agency a footer credit names is not the operator: the policy naming the company that runs the site passes', async () => {
+  const credited = serve(
+    {
+      '/': page('sk', '<a href="/gdpr">Ochrana osobných údajov</a><p>© Acme Rent. Web vytvorilo Studio Pixel s.r.o.</p>'),
+      '/gdpr': POLICY_SK,
+    },
+    ['/'],
+  )
+  expect(await privacyPolicy(credited.ctx())).toMatchObject({ state: 'pass' })
+})
+
+test('junk: a Dutch page of filler behind a "Privacyverklaring" link', async () => {
+  const junk = serve(
+    {
+      '/': page('nl', '<a href="/privacy">Privacyverklaring</a><p>Acme Verhuur B.V.</p>'),
+      '/privacy': page(
+        'nl',
+        '',
+        `<h1>Privacyverklaring</h1><p>Acme Verhuur B.V.</p>${filler('Wij vinden uw privacy heel belangrijk en gaan zorgvuldig om met alles wat u ons toevertrouwt.', 25)}`,
+      ),
+    },
+    ['/'],
+  )
+  const outcome = await privacyPolicy(junk.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('states no purposes in nl')
+})

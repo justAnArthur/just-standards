@@ -11,13 +11,32 @@ export const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '
 async function text(url: string) {
   try {
     const response = await get(url)
-    return response.ok ? await response.text() : undefined
+    return response.ok ? await sitemapText(response) : undefined
   } catch {
     return undefined
   }
 }
 
-const locs = (xml: string) => [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map(match => (match[1] as string).replaceAll('&amp;', '&'))
+/** A sitemap's text: a `.xml.gz` served as gzip bytes (not as a Content-Encoding fetch undoes) is decompressed. */
+export async function sitemapText(response: Response) {
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const gzip = bytes[0] === 0x1f && bytes[1] === 0x8b
+  return new TextDecoder().decode(gzip ? Bun.gunzipSync(bytes) : bytes)
+}
+
+/**
+ * The URLs a sitemap lists: the `<loc>`s of XML, or the lines of a text sitemap (one absolute URL per line, which the
+ * sitemaps protocol allows); none for anything else, an HTML page included.
+ */
+export function sitemapLocs(body: string) {
+  if (/^\s*</.test(body)) return [...body.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)].map(match => (match[1] as string).replaceAll('&amp;', '&'))
+  const lines = body
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+  return lines.every(line => /^https?:\/\/\S+$/i.test(line)) ? lines : []
+}
+const locs = sitemapLocs
 
 /** The sitemap robots.txt names, else `/sitemap.xml`, else `/sitemap-index.xml` (Astro's default) when only that one answers. */
 export async function sitemapOf(base: string) {

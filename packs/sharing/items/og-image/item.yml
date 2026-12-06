@@ -1,8 +1,8 @@
 id: og-image
-version: 2
+version: 3
 title: Every page shares a 1200×630 image of its own
 label: "og:image"
-why: a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and one picture for every page makes every share look the same
+why: a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and posts or products that all share the home page's picture look the same in every share
 applies_to: [website, webapp]
 group: media
 tags: [sharing, seo, brand]
@@ -19,5 +19,6 @@ sources:
     url: 'https://ogp.me/#structured'
 check:
   # every crawled page: an absolute og:image (and twitter:image when set), each image fetched once and read by its bytes:
-  # PNG, JPEG, WebP or GIF, 1200×630 or larger at that shape (±5%), 5 KB to 5 MB; and not one image on every page
+  # PNG, JPEG, WebP or GIF, 1200×630 or larger at that shape (±5%), up to 5 MB, a PNG not of one colour (others at least 5 KB);
+  # and one picture (by its bytes) not the card of pages of different og:types and 5 or more titles
   kind: script

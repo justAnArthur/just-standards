@@ -17,6 +17,9 @@ items:
 changelog:
   - version: 3
     date: 2026-12-06
+    notes: "keyboard takes one target per radio group (its checked radio, else the first) and skips a spam honeypot out of the Tab order or off the page; html-lang judges only a declared language the detector knows, by a clear margin, and never between Norwegian, Danish and Swedish or Czech and Slovak, so a short lang=\"nb\" page no longer fails as Danish."
+  - version: 3
+    date: 2026-12-06
     notes: "Strict: a pass means a real fix. alt-text catches junk alt (file names, placeholders, one alt pasted on every image); html-lang reads the crawl and fails a lang that isn't the copy's language; viewport reads the crawl and fails initial-scale under 1; axe reads five pages; keyboard fails a transparent focus ring; skip-link reads three pages and presses Enter on the link; reduced-motion scrolls the page. Each item has a junk fixture, an owning layer and forbidden shortcuts; must items a verify.md."
   - version: 2
     date: 2026-12-06

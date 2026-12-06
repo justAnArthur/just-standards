@@ -61,16 +61,26 @@ export function matchIn(lexicon: Lexicon, lang: string | undefined, text: string
   return own.some(pattern => pattern.test(lower))
 }
 
-/** Legal forms that end a company's name: s.r.o., a.s., GmbH, Ltd, ApS, Sp/f… */
-const FORM =
-  /(?:spol\.\s?s\s?r\.\s?o\.|s\.\s?r\.\s?o\.|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s\.|GmbH(?:\s?&\s?Co\.\s?KG)?|\bAG\b|\bUG\b|\bKG\b|\bLtd\b\.?|\bLimited\b|\bLLC\b|\bInc\b\.?|\bApS\b|\bA\/S\b|\bP\/F\b|\bSp\/f\b|\bSp\.\s?f\.|\bSE\b|\bS\.A\.|\bSAS\b|\bSARL\b|\bS\.r\.l\.|\bB\.V\.|\bN\.V\.|sp\.\s?z\s?o\.\s?o\.|\bKft\.|\bZrt\.)/u
-/** Up to five capitalised words before a legal form, an optional comma between: "AVIS Budget Slovakia, s.r.o.". */
-const WORD = "[\\p{Lu}\\d][\\p{L}\\d&'’.-]*"
-const NAMED = new RegExp(`((?:${WORD}\\s+){0,4}${WORD}),?\\s+(${FORM.source})`, 'gu')
+/** Whether a lexicon has words for `lang`: a language it can't read leaves its topics unjudged; an unknown one reads every language. */
+export const reads = (lexicon: Lexicon, lang: string | undefined) => !lang || lang in lexicon
 
-/** Company names with their legal form, as written in `text`. */
+/** Legal forms that end a company's name: s.r.o., a.s., GmbH, Ltd, ApS, AB, Oy, d.o.o., S.L., B.V., Sp/f… */
+const FORM =
+  /(?:spol\.\s?s\s?r\.\s?o\.|s\.\s?r\.\s?o\.|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s\.|GmbH(?:\s?&\s?Co\.\s?KG)?|\bAG\b|\bUG\b|\bKG\b|\bOHG\b|\be\.\s?K\.|\bLtd\b\.?|\bLimited\b|\bLLC\b|\bLLP\b|\bPLC\b|\bplc\b|\bInc\b\.?|\bApS\b|\bA\/S\b|\bI\/S\b|\bP\/F\b|\bSp\/f\b|\bSp\.\s?f\.|\bAB\b|\bASA?\b|\bOyj?\b|\bOÜ(?!\p{L})|\bSIA\b|\bUAB\b|\bd\.\s?o\.\s?o\.|\bd\.\s?d\.|\bSE\b|\bS\.\s?A\.(?:\s?S\.)?|\bSAS\b|\bSARL\b|\bS\.\s?L\.(?:\s?U\.)?|\bS\.\s?p\.\s?A\.|\bSpA\b|\bS\.r\.l\.|\bSrl\b|\bSRL\b|\bLda\b\.?|\bB\.\s?V\.|\bBV\b|\bN\.\s?V\.|\bNV\b|sp\.\s?z\s?o\.\s?o\.|\bKft\.|\bZrt\.|\bNyrt\.|\bBt\.)/u
+/**
+ * Up to five capitalised words before a legal form, an optional comma between: "AVIS Budget Slovakia, s.r.o.". A dot
+ * only inside a word ("Org.nr"), so a name doesn't run back over the end of a sentence.
+ */
+const WORD = "[\\p{Lu}\\d][\\p{L}\\d&'’-]*(?:\\.[\\p{L}\\d&'’-]+)*"
+const NAMED = new RegExp(`((?:${WORD}\\s+){0,4}${WORD}),?\\s+(${FORM.source})`, 'gu')
+/** A credit for who built the site, right before a name ("Web vytvorilo", "Design:", "Made by"): that agency isn't the operator. */
+const CREDIT =
+  /(?:(?:web(?:site)?|site|design(?:ed)?|made|created|developed|powered|built|reali[sz]ed|hosted)\s+by|vytvoril[ao]?|vytvořil[ao]?|realizáci[ae]|realizace|tvorba(?:\s+(?:webu?|stránky|stránok))?|web\s?design|webdizajn|dizajn|design|erstellt\s+von|umsetzung|programovanie)\s*[:–-]?\s*$/iu
+
+/** Company names with their legal form, as written in `text`, leaving out a web agency that a credit names. */
 export function legalNames(text: string) {
-  return [...new Set([...text.matchAll(NAMED)].map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim()))]
+  const found = [...text.matchAll(NAMED)].filter(match => !CREDIT.test(text.slice(Math.max(0, (match.index ?? 0) - 40), match.index)))
+  return [...new Set(found.map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim()))]
 }
 
 /** The operator's name as the site states it: JSON-LD `legalName` (or an organization's `name`), else names with a legal form in the visible text. */
@@ -119,11 +129,15 @@ export function validCvr(value: string) {
   return [2, 7, 6, 5, 4, 3, 2, 1].reduce((total, weight, i) => total + weight * Number(digits[i]), 0) % 11 === 0
 }
 
-/** The format of each EU VAT number after its country prefix (VIES), and Slovakia's check: the 10 digits are a multiple of 11. */
+/**
+ * The format of each VAT number after its country prefix: the EU's (VIES), the UK's, Norway's (MVA) and Switzerland's
+ * (UID CHE-123.456.789, compacted to CH and E with nine digits); Slovakia's 10 digits must also be a multiple of 11.
+ */
 const VAT: Record<string, RegExp> = {
   AT: /^U\d{8}$/,
   BE: /^[01]\d{9}$/,
   BG: /^\d{9,10}$/,
+  CH: /^E\d{9}(?:MWST|TVA|IVA)?$/,
   CY: /^\d{8}[A-Z]$/,
   CZ: /^\d{8,10}$/,
   DE: /^\d{9}$/,
@@ -133,6 +147,7 @@ const VAT: Record<string, RegExp> = {
   ES: /^[A-Z0-9]\d{7}[A-Z0-9]$/,
   FI: /^\d{8}$/,
   FR: /^[A-HJ-NP-Z0-9]{2}\d{9}$/,
+  GB: /^\d{9}$|^\d{12}$|^(?:GD|HA)\d{3}$/,
   HR: /^\d{11}$/,
   HU: /^\d{8}$/,
   IE: /^\d{7}[A-W][A-I]?$|^\d[A-Z+*]\d{5}[A-W]$/,
@@ -142,6 +157,7 @@ const VAT: Record<string, RegExp> = {
   LV: /^\d{11}$/,
   MT: /^\d{8}$/,
   NL: /^\d{9}B\d{2}$/,
+  NO: /^\d{9}(?:MVA)?$/,
   PL: /^\d{10}$/,
   PT: /^\d{9}$/,
   RO: /^\d{2,10}$/,
@@ -151,7 +167,37 @@ const VAT: Record<string, RegExp> = {
   XI: /^\d{9}$|^\d{12}$/,
 }
 
-/** Whether `value` is an EU VAT number in its country's format (spaces aside); a Slovak one must also be a multiple of 11. */
+/**
+ * A company register ID after its label, `IČO 31 322 832`, `HRB 12345`, `CVR-nr. 10150817`, `KvK 12345678`,
+ * `RCS Paris B 123 456 789`, `Org.nr 556123-4567`: the label (without "nr", "number"), then the number.
+ */
+const ID = new RegExp(
+  [
+    String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|V-tal|Y-tunnus|Reg\.?\s?no|`,
+    String.raw`Company (?:registration )?(?:number|no)|Registration (?:number|no)|Cégjegyzékszám)`,
+    String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB])?`,
+    String.raw`\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12})(?!\d)`,
+  ].join(''),
+  'giu',
+)
+
+/** The company register IDs `text` gives, with their label (its base: `CVR` for "CVR-nr.") and where each is written. */
+export function companyIds(text: string) {
+  return [...text.matchAll(ID)].map(match => ({
+    label: (match[1] ?? '').replace(/\s+/g, ' '),
+    number: match[2] ?? '',
+    index: match.index ?? 0,
+  }))
+}
+
+/** Whether an ID is valid as far as its label tells: an IČO and a CVR have check digits; other registers' numbers are taken as written. */
+export function validId(label: string, number: string) {
+  if (/^(IČO|IČ|ICO)$/i.test(label)) return validIco(number)
+  if (/^CVR$/i.test(label)) return validCvr(number)
+  return true
+}
+
+/** Whether `value` is a VAT number in its country's format (spaces, dots, dashes aside); a Slovak one must also be a multiple of 11. */
 export function validVat(value: string) {
   const compact = value.replace(/[\s.-]/g, '').toUpperCase()
   const country = compact.slice(0, 2)
@@ -159,6 +205,16 @@ export function validVat(value: string) {
   const format = VAT[country]
   if (!format?.test(rest)) return false
   return country !== 'SK' || BigInt(rest) % 11n === 0n
+}
+
+/**
+ * The value after a VAT label, compacted, when it looks like a VAT number: an upper-case country prefix of the table, then
+ * six digits or more. Words after the label ("excl. VAT AND SHIPPING", "VAT AT 20 %") are not a number and are skipped.
+ */
+export function vatCandidate(value: string) {
+  const compact = value.replace(/[\s.-]/g, '')
+  if (!(compact.slice(0, 2) in VAT) || (compact.match(/\d/g)?.length ?? 0) < 6) return undefined
+  return compact
 }
 
 export const VAT_COUNTRIES = Object.keys(VAT)
