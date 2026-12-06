@@ -1,5 +1,5 @@
 id: reduced-motion
-version: 1
+version: 2
 title: Nothing moves on load for a visitor who asked for reduced motion
 label: reduced motion
 why: >-
@@ -11,6 +11,7 @@ tags: [accessibility]
 severity: nice
 strength: substance
 scope: home
+layer: site
 owner_role: engineering
 sources:
   - title: 'W3C: Understanding WCAG 2.2 SC 2.3.3 Animation from Interactions'
