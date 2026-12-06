@@ -1,0 +1,29 @@
+id: apis-current
+version: 2
+title: Nothing the installed Next.js removed or deprecated, and request APIs awaited
+label: APIs current
+why: >-
+  an option, import or script the installed major removed fails the build, the lint run or the page that relies on it;
+  params, searchParams, cookies() and headers() are Promises since 15 and a sync read is a type error or undefined in
+  16; and a deprecated API works only until the next major removes it
+applies_to: [repo]
+group: apis
+tags: [code]
+severity: must
+strength: substance
+scope: repo
+layer: site
+aliases: [nextjs/async-request-apis, nextjs/deprecated-apis, nextjs/removed-apis]
+sources:
+  - title: Next.js docs, upgrading to version 16
+    url: https://nextjs.org/docs/app/guides/upgrading/version-16
+  - title: Next.js docs, upgrading to version 15
+    url: https://nextjs.org/docs/app/guides/upgrading/version-15
+  - title: Next.js docs, Image Component
+    url: https://nextjs.org/docs/app/api-reference/components/image
+  - title: Next.js docs, Route Segment Config
+    url: https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config
+applies_when: { dependency: next, version: ">=15" }
+owner_role: engineering
+check:
+  kind: script

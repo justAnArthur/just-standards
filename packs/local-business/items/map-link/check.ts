@@ -1,5 +1,5 @@
 import { type Context, type Outcome, select } from 'just-standards/sdk'
-import { allLocations, brandOf, describe, locationPage, type Page, pathOf, some, survey, unreachable } from 'just-standards/sdk/places'
+import { allLocations, brandOf, describe, fold, locationPage, type Page, pathOf, type Place, some, survey, unreachable } from 'just-standards/sdk/places'
 
 /** Google Maps, Apple Maps, OpenStreetMap, Mapy.cz, Waze, Bing and HERE, linked or embedded. */
 export const MAP =
@@ -12,6 +12,45 @@ export async function mapsOn(html: string) {
   return [...new Set([...links, ...frames].filter(url => MAP.test(url)))]
 }
 
+/** Short links (maps.app.goo.gl) don't say where they go: taken as pointing at the place. */
+const SHORT = /^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)\//i
+/** How near (in degrees, about a kilometre) a map's coordinates must be to the place's. */
+const NEAR = 0.01
+
+const geoOf = (place: Place) => {
+  const geo = [place.node?.geo].flat()[0] as Record<string, unknown> | undefined
+  const [lat, lng] = [Number(geo?.latitude), Number(geo?.longitude)]
+  return Number.isFinite(lat) && Number.isFinite(lng) && geo ? { lat, lng } : undefined
+}
+
+/**
+ * Whether a map URL points at the place: coordinates near its geo, or its street (or town and name) in the query. A map of
+ * nowhere (`?q=nowhere`, the bare maps home) is no way to the door.
+ */
+export function pointsAt(url: string, place: Place) {
+  if (SHORT.test(url)) return true
+  let decoded = url
+  try {
+    decoded = decodeURIComponent(url.replace(/\+/g, ' '))
+  } catch {
+    // a malformed escape: read the URL as written
+  }
+  const geo = geoOf(place)
+  // coordinates in any spelling: `@48.68,17.36`, `query=48.68,17.36`, `mlat=48.68&mlon=17.36`, `#map=17/48.68/17.36`
+  const numbers = (decoded.match(/-?\d{1,3}\.\d{2,}/g) ?? []).map(Number)
+  for (let i = 0; geo && i + 1 < numbers.length; i++) {
+    if (Math.abs((numbers[i] as number) - geo.lat) <= NEAR && Math.abs((numbers[i + 1] as number) - geo.lng) <= NEAR) return true
+  }
+  const text = ` ${fold(decoded)} `
+  const street = fold((place.street ?? '').replace(/\d+[\w/]*/g, ' ')).trim()
+  if (street && text.includes(` ${street} `)) return true
+  const town = fold(place.locality ?? '').trim()
+  const name = fold(place.name)
+    .split(' ')
+    .filter(word => word.length > 3)
+  return Boolean(town && text.includes(` ${town} `) && name.some(word => text.includes(` ${word} `)))
+}
+
 export default async function mapLink(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const found = await survey(ctx)
@@ -20,13 +59,13 @@ export default async function mapLink(ctx: Context): Promise<Outcome> {
   const locations = allLocations(found, brand)
 
   // each location's own page; where there are none, the contact page holds them all
-  const pages = new Map<string, { page: Page; places: string[] }>()
+  const pages = new Map<string, { page: Page; places: Place[] }>()
   for (const place of locations) {
     const { page } = await locationPage(place, found, brand)
     const at = page ?? found.contact
     if (!at) continue
     const entry = pages.get(at.final) ?? { page: at, places: [] }
-    entry.places.push(describe(place))
+    entry.places.push(place)
     pages.set(at.final, entry)
   }
   if (pages.size === 0 && found.contact) pages.set(found.contact.final, { page: found.contact, places: [] })
@@ -40,11 +79,15 @@ export default async function mapLink(ctx: Context): Promise<Outcome> {
     const needed = Math.max(1, places.length)
     if (found.length < needed) {
       problems.push(
-        `${pathOf(page.final)} has ${found.length || 'no'} map link${found.length === 1 ? '' : 's'}${places.length > 1 ? ` for ${places.length} locations` : ''}${places.length ? ` (${some(places, 3, ', ')})` : ''}`,
+        `${pathOf(page.final)} has ${found.length || 'no'} map link${found.length === 1 ? '' : 's'}${places.length > 1 ? ` for ${places.length} locations` : ''}${places.length ? ` (${some(places.map(describe), 3, ', ')})` : ''}`,
       )
+      continue
     }
+    const lost = places.filter(place => !found.some(url => pointsAt(url, place)))
+    if (lost.length)
+      problems.push(`${pathOf(page.final)}: no map points at ${some(lost.map(describe), 3, ', ')} (${found.map(url => url.slice(0, 80)).join(', ')})`)
   }
   const read = `${pages.size} page${pages.size > 1 ? 's' : ''} for ${locations.length} location${locations.length === 1 ? '' : 's'}`
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)} (${read})` }
-  return { state: 'pass', evidence: `every location page links to a map or embeds one: ${maps} map${maps === 1 ? '' : 's'} (${read})` }
+  return { state: 'pass', evidence: `every location page links to a map of its location, or embeds one: ${maps} map${maps === 1 ? '' : 's'} (${read})` }
 }

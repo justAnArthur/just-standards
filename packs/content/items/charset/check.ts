@@ -1,5 +1,6 @@
-import type { Context, Outcome } from 'just-standards/sdk'
-import { homePage } from 'just-standards/sdk/site'
+import { type Context, type Outcome, pathOf } from 'just-standards/sdk'
+import { homePage, some } from 'just-standards/sdk/site'
+import { htmlPages } from '../../shared.ts'
 
 /** HTML §13.2.3.2: a browser looks for `<meta charset>` in the first 1024 bytes only. */
 const PRESCAN = 1024
@@ -33,12 +34,25 @@ export function charsetProblem(contentType: string, bytes: Uint8Array): string |
     return `<meta charset="${meta.charset}"> starts at byte ${meta.at}, after the first ${PRESCAN} where browsers look for it, and the header has no charset`
 }
 
-/** The home page declares UTF-8: in its Content-Type header, or a `<meta charset>` in its first 1024 bytes; and its bytes are UTF-8. */
-export default async function charset({ asset }: Context): Promise<Outcome> {
-  const response = await homePage({ asset })
+/**
+ * Every crawled page declares UTF-8: in its Content-Type header, or a `<meta charset>` in its first 1024 bytes; and its
+ * bytes are UTF-8. The home page is read as bytes; the crawl's other pages as the text it decoded, where a byte that
+ * isn't UTF-8 shows as U+FFFD.
+ */
+export default async function charset(ctx: Context): Promise<Outcome> {
+  const response = await homePage(ctx)
   if (!(response instanceof Response)) return response
   const type = response.headers.get('content-type') ?? ''
-  const problem = charsetProblem(type, new Uint8Array(await response.arrayBuffer()))
-  if (problem) return { state: 'fail', evidence: problem }
-  return { state: 'pass', evidence: /charset/i.test(type) ? `Content-Type: ${type}` : 'a <meta charset="utf-8"> in the first 1024 bytes' }
+  const homeProblem = charsetProblem(type, new Uint8Array(await response.arrayBuffer()))
+  const pages = await htmlPages(ctx)
+  if (!Array.isArray(pages)) return pages
+  const failures = homeProblem ? [`${pathOf(ctx.asset.url as string)}: ${homeProblem}`] : []
+  for (const page of pages.slice(1)) {
+    const problem = page.html.includes('\uFFFD')
+      ? 'the bytes of the page are not valid UTF-8 (a character decoded as U+FFFD)'
+      : charsetProblem(page.headers.get('content-type') ?? '', new TextEncoder().encode(page.html))
+    if (problem) failures.push(`${pathOf(page.url)}: ${problem}`)
+  }
+  if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }
+  return { state: 'pass', evidence: `every page declares UTF-8 where a browser reads it, and its bytes are UTF-8 (${pages.length} pages)` }
 }

@@ -1,44 +1,52 @@
-import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from 'just-standards/sdk'
-import analyticsPresent, { toolsIn } from './check.ts'
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { closeBrowser } from 'just-standards/sdk'
+import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
 
-describe('toolsIn', () => {
-  test('finds loaders by script URL and snippet, self-hosted Umami included', () => {
-    expect(toolsIn('<script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script>')).toEqual([
-      { name: 'Google Analytics 4', gated: false },
-    ])
-    expect(toolsIn('<script defer src="https://stats.acme.sk/script.js" data-website-id="3ec34ac3"></script>')).toEqual([{ name: 'Umami', gated: false }])
-    expect(toolsIn('<script defer data-domain="acme.sk" src="https://plausible.io/js/script.js"></script>')).toEqual([{ name: 'Plausible', gated: false }])
-    expect(toolsIn('<script>var _paq = window._paq = []; _paq.push(["trackPageView"]);</script>')).toEqual([{ name: 'Matomo', gated: false }])
-  })
+setDefaultTimeout(60_000)
+const available = await browserAvailable('ops/analytics')
 
-  test("finds a Next.js component's props in the server payload, but not a bare dns-prefetch", () => {
-    const payload = '<script>self.__next_f.push([1,"{\\"websiteId\\":\\"3ec34ac3\\",\\"url\\":\\"https://umami.uteg.sk\\"}"])</script>'
-    expect(toolsIn(payload).map(tool => tool.name)).toEqual(['Umami'])
-    expect(toolsIn('<link rel="dns-prefetch" href="https://umami.uteg.sk"><link rel="preconnect" href="https://www.googletagmanager.com">')).toEqual([])
-  })
-
-  test('a placeholder a consent manager runs later counts, marked as after consent', () => {
-    const gated = '<script type="text/plain" data-category="analytics" src="https://www.googletagmanager.com/gtag/js?id=G-X1"></script>'
-    expect(toolsIn(gated)).toEqual([{ name: 'Google Analytics 4', gated: true }])
-    expect(toolsIn(`${gated}<script>(function(w,d,s,l,i){})(window,document,'script','dataLayer','GTM-5TDZW7N')</script>`)).toEqual([
-      { name: 'Google Tag Manager', gated: false },
-      { name: 'Google Analytics 4', gated: true },
-    ])
-  })
+// `/g/collect?tid=G-…&en=page_view` is a GA4 pageview on any host; the fixture answers it
+const hit = (tid: string) => `new Image().src = '/g/collect?v=2&tid=${tid}&en=page_view&dl=' + encodeURIComponent(location.href)`
+const banner = (onAccept: string) =>
+  `<div id="cmp" style="position:fixed;bottom:0;left:0;right:0;background:#fff"><p>We use cookies to measure visits.</p>
+   <button onclick="cmp.remove(); ${onAccept}">Accept all</button><button onclick="cmp.remove()">Reject all</button></div>`
+const site = serve({
+  '/g/collect': () => new Response(new Uint8Array([71, 73, 70]), { headers: { 'content-type': 'image/gif' } }),
+  // the cheap pass of the old check: an ID in the HTML that loads nothing and sends nothing
+  '/string/': html('<main><h1>Hi</h1></main><!-- GTM-XXXX --><script type="text/plain" data-category="analytics">gtag("config", "G-ABC1234")</script>'),
+  // the snippet's example ID, sending
+  '/placeholder/': html(`<main><h1>Hi</h1></main><script>${hit('G-XXXXXXX')}</script>`),
+  // waits for consent, then sends a pageview
+  '/consented/': html(`<main><h1>Hi</h1></main>${banner(hit('G-Q7RX2PL9KD'))}`),
+  // a cookieless tool that counts at once
+  '/umami/': html("<main><h1>Hi</h1></main><script>fetch('/api/send', { method: 'POST', body: '{}' })</script>"),
+  '/api/send': () => new Response('{}', { headers: { 'content-type': 'application/json' } }),
+})
+afterAll(async () => {
+  site.stop()
+  await closeBrowser()
 })
 
-const server = Bun.serve({
-  port: 0,
-  fetch: request =>
-    new Response(new URL(request.url).pathname === '/with' ? '<script src="https://cdn.usefathom.com/script.js" data-site="X"></script>' : '<p>none</p>', {
-      headers: { 'content-type': 'text/html' },
-    }),
-})
-afterAll(() => server.stop(true))
-const ctx = (path: string) => ({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}${path}` } }) as Context
-
-test('passes a page with a tool and fails one without', async () => {
-  expect(await analyticsPresent(ctx('/with'))).toEqual({ state: 'pass', evidence: 'Fathom' })
-  expect((await analyticsPresent(ctx('/without'))).state).toBe('fail')
+describe.skipIf(!available)('analytics', () => {
+  test('junk: a GTM ID in a comment and a script that never runs send no pageview', async () => {
+    expect(await checkItem('ops/analytics', site.url('/string/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('/string/ sent no analytics pageview (no cookie banner to accept)'),
+    })
+  })
+  test("junk: a pageview to the snippet's example ID fails", async () => {
+    expect(await checkItem('ops/analytics', site.url('/placeholder/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('placeholder ID (G-XXXXXXX)'),
+    })
+  })
+  test('a pageview after the visitor accepts passes', async () => {
+    expect(await checkItem('ops/analytics', site.url('/consented/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('pageview sent to Google Analytics 4 after consent; banner accepted with "Accept all"'),
+    })
+  })
+  test('a cookieless tool counting at once passes', async () => {
+    expect(await checkItem('ops/analytics', site.url('/umami/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('pageview sent to Umami') })
+  })
 })

@@ -1,5 +1,5 @@
 id: homepage
-version: 2
+version: 3
 title: Homepage that answers
 label: homepage
 why: the homepage link is the way from the repo to the live thing; a dead one costs trust. A private repo has no outside visitors, so it is held to this only once it is public
@@ -7,7 +7,7 @@ applies_to: [repo]
 group: metadata
 tags: [docs]
 severity: nice
-strength: presence
+strength: format
 scope: github
 layer: person
 owner_role: engineering
@@ -17,4 +17,7 @@ check:
   expect:
     - field: homepage
       absolute_url: true
+      # the live thing, not a placeholder domain or a local address; a repo with nothing deployed (a library, a tool)
+      # may point at its own README, as the repo-standard house style does
+      not_matches: '^https?://([\w-]+\.)*(example\.(com|org|net)|localhost|127\.0\.0\.1|0\.0\.0\.0)([:/]|$)'
       follow: { status: 200 }

@@ -10,6 +10,15 @@ Add the license the business context names, with the full standard text from cho
 - The business context names no license: the owner picks one.
 - Other people wrote part of the code (contributors besides the owner, named co-authors, code copied from another repo): the owner decides; list who in the PR.
 
+## Owning layer
+- **The repo:** its `LICENSE` file, with the text from choosealicense.com.
+- **Person:** which license, and who holds the copyright, is the owner's decision from the business context.
+
+## Forbidden shortcuts
+- A stub `LICENSE` (one line, "All rights reserved", a custom text) that GitHub reads as `NOASSERTION` or `OTHER`.
+- A license chosen without the business context naming it.
+- A `license` field in `package.json` with no `LICENSE` file behind it.
+
 ## Don't
 - Don't replace an existing license; if it contradicts `package.json`, report it.
 - Don't license material written by others as the owner's.

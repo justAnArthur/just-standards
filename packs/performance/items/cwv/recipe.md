@@ -14,6 +14,18 @@ Fix what the failing metric points at, measured first: run Lighthouse on the pre
 ## Hand off only when
 The cost is a third-party script the business requires (booking widget, chat) and no lighter way to load it works: name it with its measured cost.
 
+## Owning layer
+- **site:** what makes the page slow for real visitors: the hero image's size and priority, render-blocking CSS and fonts, layout shifts from images without dimensions or late banners, long tasks in the bundle.
+- **ui:** shared components that shift layout (carousels, banners) or block the main thread.
+- **infra:** caching and the CDN, when the first byte is the slow part.
+- Don't touch content or remove features to win milliseconds.
+
+## Forbidden shortcuts
+- Serving a stripped page to Lighthouse or PSI's user agent.
+- Hiding the hero (LCP element) behind a late-loading placeholder that counts as the LCP.
+- Fixing the lab run while field data (what Chrome users get) stays over the limit.
+- Lazy-loading the LCP image or deferring interactivity until after the measurement.
+
 ## Don't
 - Don't hide content until load or skip rendering for Lighthouse's user agent: that fakes the lab and leaves real visitors where they were.
 - Don't remove analytics or consent banners to win milliseconds.

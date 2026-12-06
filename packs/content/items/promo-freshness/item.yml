@@ -1,5 +1,5 @@
 id: promo-freshness
-version: 1
+version: 2
 title: No expired offer is shown as current
 label: promo freshness
 why: an offer that ended, a summer deal in November or a Black Friday from last year costs trust and invites complaints from customers who expect the price; consumer law treats an advertised price as an offer
@@ -8,7 +8,7 @@ group: page
 tags: [conversion]
 severity: must
 strength: substance
-scope: home
+scope: pages
 layer: cms-content
 owner_role: marketing
 sources:

@@ -1,17 +1,17 @@
 id: cookie-consent
-version: 1
-title: Nothing tracks before consent, and rejecting is one click
+version: 2
+title: Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner
 label: cookie consent
 why: >-
   the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators
   (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide "reject" behind a settings screen
 applies_to: [website, webapp]
-applies_when: { feature: trackers }
 group: consent
 tags: [privacy]
 severity: must
 strength: substance
 scope: home
+layer: site
 fix: propose
 aliases: [eu-consumer/cookie-consent]
 owner_role: legal
@@ -29,5 +29,6 @@ check:
   expect:
     # loaded fresh, with nothing clicked: no request to a known tracker, no tracker or third-party cookie
     - trackers: {}
-  # the banner: a reject as easy as accept, and nothing tracks after it is clicked
+  # the banner: a reject as easy as accept, and nothing tracks after it is clicked, on the home page and the next page;
+  # without a banner, nothing may track even after scrolling; the accept path, from a fresh start, shows what the banner guards
   script: check.ts

@@ -1,5 +1,6 @@
 id: ops
-version: 1
+version: 2
+strict: true
 title: Operations
 description: 'What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.'
 kind: outcome
@@ -11,6 +12,9 @@ items:
   # runtime
   - no-console-errors
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Strict. analytics (must again) is checked in a browser: the home page sends a pageview, after accepting the cookie banner where there is one, under a real ID; an ID in the HTML that sends nothing fails. no-console-errors reads five pages, scrolled to the end. Junk fixtures, owning layer and forbidden shortcuts; verify.md for analytics. domain-expiry (v2): a site on a platform subdomain (vercel.app, github.io…) is not applicable instead of passing; WHOIS reads the registry's expiry field before a registrar's, and an expiry more than ten years out is an error, not a pass."
   - version: 1
     date: 2026-12-06
     notes: "Items in groups (domain, measurement, runtime); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/domain-expiry → ops/domain-expiry; analytics/analytics-present → ops/analytics; performance/no-console-errors → ops/no-console-errors."

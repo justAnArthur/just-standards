@@ -33,7 +33,15 @@ beforeAll(async () => {
     port: 0,
     fetch: request =>
       request.headers.get('x-vercel-protection-bypass') === SECRET
-        ? new Response('<html></html>', { headers: { 'strict-transport-security': 'max-age=63072000', 'x-content-type-options': 'nosniff' } })
+        ? new Response('<html></html>', {
+            headers: {
+              'strict-transport-security': 'max-age=63072000; includeSubDomains',
+              'x-content-type-options': 'nosniff',
+              'x-frame-options': 'DENY',
+              'referrer-policy': 'strict-origin-when-cross-origin',
+              'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+            },
+          })
         : new Response(null, { status: 302, headers: { location: 'https://vercel.com/sso-api?url=x' } }),
   })
   dir = await mkdtemp(join(tmpdir(), 'standards-preview-'))
@@ -86,7 +94,7 @@ test("checks the run's items on the preview, through its protection bypass", asy
   expect(preview).toMatchObject({ sha: 'abc1234', url: server.url.origin })
   expect(preview.note).toBeUndefined()
   expect(preview.results).toHaveLength(1)
-  expect(preview.results[0]).toMatchObject({ item: 'security/headers', state: 'pass', evidence: `${server.url.origin}/` })
+  expect(preview.results[0]).toMatchObject({ item: 'security/headers', state: 'pass' })
 })
 
 test('says why nothing was checked: a protected preview without a bypass, or no deployment yet', async () => {
@@ -102,10 +110,11 @@ test("a preview stands in for production: its production URLs are read from it, 
   const items = ['seo/canonical-self', 'seo/indexable', 'security/tls']
   const preview = await checkPreview(ws, { business: 'alias', asset: 'site', items, worktree: '/nowhere' } as RunRecord, 'abc1234')
   expect(preview).toMatchObject({ url: aliased.url.origin, skipped: ['security/tls'] })
-  expect(preview.results.map(r => [r.item, r.state, r.evidence])).toEqual([
-    ['seo/canonical-self', 'pass', '2 pages (the home page, 1 from the sitemap)'],
-    ['seo/indexable', 'pass', '2 pages (the home page, 1 from the sitemap)'],
+  expect(preview.results.map(r => [r.item, r.state])).toEqual([
+    ['seo/canonical-self', 'pass'],
+    ['seo/indexable', 'pass'],
   ])
+  expect(preview.results[0]?.evidence).toContain('2 pages')
 })
 
 test('a missing secret names the file', async () => {
