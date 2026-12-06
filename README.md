@@ -9,41 +9,41 @@ Standards, written as packs. Each standard in a pack is a check that measures it
 ![The desktop app: one business, its assets × pack items, with failing, passing and in-flight cells](.github/screenshot.png)
 
 ```text
-src/cli/              the `standards` CLI
-src/core/workspace/   the model: schema, loading a workspace, its packs and pack sources (`packs.yml`), writing config
-src/core/checks/      running checks: context, expectations, cells and status; kinds/ (http, crawl, dns, psi, browser, repo, github, script, ai), web/ (browser, crawl, HTML, consent, trackers)
-src/core/catalog/     validating and watching packs: recipes, self-contained imports, cited sources
-src/core/fix/         fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
-src/core/shell/       running programs
-src/sdk/              the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
-app/                  the desktop app (just-apps: mounted at apps/standards there, builds only inside just-apps)
-packs/README.md       how to write a pack or a pack source, and the SDK
-packs/RECIPE.md       the recipe template every item follows
-packs/<pack>/notes.md what fix runs learned about the code a pack applies to, added to fix prompts
-packs/website/        og tags, icons, robots + sitemap, sitemap health, JSON-LD, llms.txt, security headers, hero, canonical host, 404, TLS, lang, viewport, charset, manifest, domain expiry, theme-color
-packs/sharing/        the full Open Graph set, a 1200×630 share image, the X large-image card
-packs/seo/            titles, descriptions, self canonicals, one h1, hreflang, internal links, alt text, indexable, breadcrumbs, URL hygiene
-packs/ai-visibility/  AI crawlers let through, server-rendered content, entity facts, customer answers
-packs/eu-consumer/    privacy policy, terms, company identity, ADR, security.txt, SPF and DMARC, cookie consent, Consent Mode v2
-packs/security/       no exposed .git/.env files, CSP, framing, Referrer-Policy, cookie flags, Permissions-Policy, no version banners
-packs/content/        no expired offers, broken images or placeholders, a contact in every footer, this year in the footer
-packs/i18n/           every language reachable, unknown locales 404, copy in the page's language, a switcher that keeps the page
-packs/analytics/      an analytics tool on the page
-packs/performance/    Core Web Vitals (CrUX), Lighthouse, TTFB, static caching, page weight, console errors, render-blocking third parties, image formats
-packs/accessibility/  axe-core, keyboard reach and visible focus, skip link, reduced motion, accessibility statement
-packs/local-business/ LocalBusiness JSON-LD per location, location pages, NAP, map link, current hours
-packs/rental/         booking entry, fleet data, FAQPage, rental terms, prices with VAT
-packs/scanners/       Mozilla Observatory, W3C Nu checker, OSV for dependencies, gitleaks, the repo's lint and typecheck
-packs/nextjs/         no segment config under cacheComponents, next/image, next/font, the Metadata API, a current Next
-packs/payload/        Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview
-packs/repo/           README from the code, description, homepage, license, .gitignore, no .env, AGENTS.md, .env.example
-packs/architecture/   code grouped into modules, imports through module interfaces with no cycles, a domain glossary (from mattpocock/skills)
-.github/assets/       brand masters (logo, app icon, lockups) and social images
+engine/cli/            the `standards` CLI
+engine/core/workspace/ the model: schema, loading a workspace, its packs and pack sources (`packs.yml`), writing config
+engine/core/checks/    running checks: context, expectations, cells and status; kinds/ (http, crawl, dns, psi, browser, repo, github, script, ai), web/ (browser, crawl, HTML, consent, trackers)
+engine/core/catalog/   validating and watching packs: recipes, self-contained imports, cited sources
+engine/core/fix/       fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+engine/core/shell/     running programs
+engine/sdk/            the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
+app/                   the desktop app (just-apps: mounted at apps/standards there, builds only inside just-apps)
+packs/README.md        how to write a pack or a pack source, and the SDK
+packs/RECIPE.md        the recipe template every item follows
+packs/<pack>/notes.md  what fix runs learned about the code a pack applies to, added to fix prompts
+packs/website/         og tags, icons, robots + sitemap, sitemap health, JSON-LD, llms.txt, security headers, hero, canonical host, 404, TLS, lang, viewport, charset, manifest, domain expiry, theme-color
+packs/sharing/         the full Open Graph set, a 1200×630 share image, the X large-image card
+packs/seo/             titles, descriptions, self canonicals, one h1, hreflang, internal links, alt text, indexable, breadcrumbs, URL hygiene
+packs/ai-visibility/   AI crawlers let through, server-rendered content, entity facts, customer answers
+packs/eu-consumer/     privacy policy, terms, company identity, ADR, security.txt, SPF and DMARC, cookie consent, Consent Mode v2
+packs/security/        no exposed .git/.env files, CSP, framing, Referrer-Policy, cookie flags, Permissions-Policy, no version banners
+packs/content/         no expired offers, broken images or placeholders, a contact in every footer, this year in the footer
+packs/i18n/            every language reachable, unknown locales 404, copy in the page's language, a switcher that keeps the page
+packs/analytics/       an analytics tool on the page
+packs/performance/     Core Web Vitals (CrUX), Lighthouse, TTFB, static caching, page weight, console errors, render-blocking third parties, image formats
+packs/accessibility/   axe-core, keyboard reach and visible focus, skip link, reduced motion, accessibility statement
+packs/local-business/  LocalBusiness JSON-LD per location, location pages, NAP, map link, current hours
+packs/rental/          booking entry, fleet data, FAQPage, rental terms, prices with VAT
+packs/scanners/        Mozilla Observatory, W3C Nu checker, OSV for dependencies, gitleaks, the repo's lint and typecheck
+packs/nextjs/          no segment config under cacheComponents, next/image, next/font, the Metadata API, a current Next
+packs/payload/         Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview
+packs/repo/            README from the code, description, homepage, license, .gitignore, no .env, AGENTS.md, .env.example
+packs/architecture/    code grouped into modules, imports through module interfaces with no cycles, a domain glossary (from mattpocock/skills)
+.github/assets/        brand masters (logo, app icon, lockups) and social images
 ```
 
 ## CLI
 
-Needs [Bun](https://bun.sh), for the repo pack `gh`, and for browser items a Chromium that playwright-core can start (`bunx playwright-core install chromium-headless-shell`; an older Playwright's build, Google Chrome or `STANDARDS_CHROMIUM` also do). A workspace is a folder with `businesses/<id>.yml` (assets, adopted packs, waivers), `businesses/<id>.context.md` (what a worker should know about the business), `workers.yml` (Claude Code presets) and optionally `packs.yml` (pack sources); `standards workspace init` makes one, and `src/core/workspace/schema.ts` is the format.
+Needs [Bun](https://bun.sh), for the repo pack `gh`, and for browser items a Chromium that playwright-core can start (`bunx playwright-core install chromium-headless-shell`; an older Playwright's build, Google Chrome or `STANDARDS_CHROMIUM` also do). A workspace is a folder with `businesses/<id>.yml` (assets, adopted packs, waivers), `businesses/<id>.context.md` (what a worker should know about the business), `workers.yml` (Claude Code presets) and optionally `packs.yml` (pack sources); `standards workspace init` makes one, and `engine/core/workspace/schema.ts` is the format.
 
 ```bash
 bun install
@@ -54,31 +54,31 @@ export STANDARDS_WORKSPACE=~/Projects/standards-workspace
 ```
 
 ```text
-bun src/cli/standards.ts check [business…]                 run the checks and save the results
-bun src/cli/standards.ts status [business…]                the saved state of every cell
-bun src/cli/standards.ts prompt <business> <asset> <item>  the fix instructions for a worker
-bun src/cli/standards.ts spec <business> <asset>           every adopted standard by category, with recipes: a definition of done
-bun src/cli/standards.ts validate                          load the workspace and every pack
-bun src/cli/standards.ts packs                             every loaded pack and its source (built-in, a pack source, the workspace)
-bun src/cli/standards.ts packs sync                        clone or update the git pack sources in the workspace's packs.yml
-bun src/cli/standards.ts fix <business> <asset> <item…> --worker <id> [--interactive]
+bun engine/cli/standards.ts check [business…]                 run the checks and save the results
+bun engine/cli/standards.ts status [business…]                the saved state of every cell
+bun engine/cli/standards.ts prompt <business> <asset> <item>  the fix instructions for a worker
+bun engine/cli/standards.ts spec <business> <asset>           every adopted standard by category, with recipes: a definition of done
+bun engine/cli/standards.ts validate                          load the workspace and every pack
+bun engine/cli/standards.ts packs                             every loaded pack and its source (built-in, a pack source, the workspace)
+bun engine/cli/standards.ts packs sync                        clone or update the git pack sources in the workspace's packs.yml
+bun engine/cli/standards.ts fix <business> <asset> <item…> --worker <id> [--interactive]
                                                        a worker fixes the items in a new worktree and opens a PR
-bun src/cli/standards.ts runs [business…]                  the fix runs, newest first
-bun src/cli/standards.ts runs transcript <id>              everything Claude Code printed in a run
-bun src/cli/standards.ts runs sync [run…]                  read open PRs and check their previews; clean up after merged and closed ones
-bun src/cli/standards.ts pr view <run>                     the run's pull request: state, checks, files, body
-bun src/cli/standards.ts pr merge <run> [--method merge|squash|rebase]
+bun engine/cli/standards.ts runs [business…]                  the fix runs, newest first
+bun engine/cli/standards.ts runs transcript <id>              everything Claude Code printed in a run
+bun engine/cli/standards.ts runs sync [run…]                  read open PRs and check their previews; clean up after merged and closed ones
+bun engine/cli/standards.ts pr view <run>                     the run's pull request: state, checks, files, body
+bun engine/cli/standards.ts pr merge <run> [--method merge|squash|rebase]
                                                        merge it, then clean up like runs sync
-bun src/cli/standards.ts workspace init <dir>              businesses/, workers.yml with the presets, .gitignore
-bun src/cli/standards.ts worker set --json '<Worker>'      add or replace a worker in workers.yml
-bun src/cli/standards.ts worker remove <id>
-bun src/cli/standards.ts worker allow <id> <rule>          add a rule such as 'Bash(python3 -)' to its allow list
-bun src/cli/standards.ts business set --json '<Business>'  write businesses/<id>.yml
-bun src/cli/standards.ts business remove <id>
-bun src/cli/standards.ts clone <business> <asset> [--into <dir>]
+bun engine/cli/standards.ts workspace init <dir>              businesses/, workers.yml with the presets, .gitignore
+bun engine/cli/standards.ts worker set --json '<Worker>'      add or replace a worker in workers.yml
+bun engine/cli/standards.ts worker remove <id>
+bun engine/cli/standards.ts worker allow <id> <rule>          add a rule such as 'Bash(python3 -)' to its allow list
+bun engine/cli/standards.ts business set --json '<Business>'  write businesses/<id>.yml
+bun engine/cli/standards.ts business remove <id>
+bun engine/cli/standards.ts clone <business> <asset> [--into <dir>]
                                                        clone the asset's repo into ~/Projects/<owner>/<name> and set its path
-bun src/cli/standards.ts github status                     who gh is signed in as
-bun src/cli/standards.ts github login                      sign gh in through the browser
+bun engine/cli/standards.ts github status                     who gh is signed in as
+bun engine/cli/standards.ts github login                      sign gh in through the browser
 ```
 
 Output is a table in a terminal and one JSON object per line when piped (or with `--json`). `fix` and `runs` always print NDJSON. A fix run works in `<path>/.worktrees/std-<item>`, records itself in `<workspace>/.state/runs/<id>/`, and exits 0 only when it ends with a PR; the worker reports the PR, a summary and what is still missing through the `finish` tool of `standards mcp`. Before the worker starts, the run installs dependencies from the lockfile. The worker waits for the PR's CI and fixes what fails, and a run that needs something from a person leaves a draft. The run's items are then checked on the PR's preview deployment; a protected Vercel preview needs `vercel_bypass` on the asset and the secret in the workspace's git-ignored `secrets.yml`. Each item has a category and a severity, may require other items (a cell waits, blocked, until they pass), and may name the tools its fix needs. A run labels its PR `std:<item>`; once a labeled PR is merged and deployed, `runs sync` checks those items again on every site of that repo. `businesses/<id>.context.md` and the `notes.md` of each pack with an item on the asset go into the worker's prompt, and `spec` prints every standard of an asset as one brief. A run ends only when its items pass on the PR (the preview standing in for production, a repo checked on its worktree); while one fails, the worker is sent back, twice at most.

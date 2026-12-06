@@ -9,7 +9,7 @@ bun install
 ```
 
 ```bash
-bun src/cli/standards.ts validate
+bun engine/cli/standards.ts validate
 ```
 
 ```bash
@@ -17,7 +17,7 @@ bun run check
 ```
 
 ```bash
-bun test ./src ./packs
+bun test ./engine ./packs
 ```
 
 There is no build: Bun runs the TypeScript. The desktop app in `app/` builds only inside just-apps.
@@ -25,21 +25,21 @@ There is no build: Bun runs the TypeScript. The desktop app in `app/` builds onl
 ## Layout
 
 ```text
-src/cli/standards.ts     the CLI: parses arguments and calls the modules below through their index.ts
-src/core/workspace/      the model: schema, loading a workspace and its packs and pack sources, writing config
-src/core/checks/         running a check: context, expectations, cells and status; kinds/ (one runner per check kind), web/ (browser, crawl, HTML, consent, trackers)
-src/core/catalog/        validating and watching packs: recipes, self-contained imports, cited sources
-src/core/fix/            fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
-src/core/shell/          running programs: run, gh, reading process output
-src/sdk/                 the public API packs import as just-standards/sdk; testing/ holds fixtures for pack tests
-packs/<pack>/            the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
-app/src/                 the desktop app: ui/, hooks/, domain/, native/
-.github/                 workflows, the banner, brand assets
+engine/cli/standards.ts the CLI: parses arguments and calls the modules below through their index.ts
+engine/core/workspace/  the model: schema, loading a workspace and its packs and pack sources, writing config
+engine/core/checks/     running a check: context, expectations, cells and status; kinds/ (one runner per check kind), web/ (browser, crawl, HTML, consent, trackers)
+engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
+engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+engine/core/shell/      running programs: run, gh, reading process output
+engine/sdk/             the public API packs import as just-standards/sdk; testing/ holds fixtures for pack tests
+packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
+app/src/                the desktop app: ui/, hooks/, domain/, native/
+.github/                workflows, the banner, brand assets
 ```
 
 ## Rules
 
-- A module is entered through its `index.ts`. Import `src/core/checks/index.ts`, not `src/core/checks/kinds/http.ts`, from outside `src/core/checks`. Dependencies point one way: `fix` and `catalog` use `checks`, `checks` uses `workspace`, all may use `shell`.
+- A module is entered through its `index.ts`. Import `engine/core/checks/index.ts`, not `engine/core/checks/kinds/http.ts`, from outside `engine/core/checks`. Dependencies point one way: `fix` and `catalog` use `checks`, `checks` uses `workspace`, all may use `shell`.
 - Design notes and plans stay out of git (`docs/` is ignored); what the code needs explained lives next to it.
 - A pack imports only `just-standards/sdk` and its own files; `standards validate` fails anything else.
 - The `architecture` pack checks this repo too (`module-layout`, `module-seams`, `domain-glossary`): keep them passing.

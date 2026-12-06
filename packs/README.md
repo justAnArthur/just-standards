@@ -20,7 +20,7 @@ my-standards/
         check.test.ts              tests, with a fixture the check must fail
 ```
 
-`pack.yml` and `item.yml` have the same format as the built-in packs (`src/core/workspace/schema.ts`). Copy a built-in pack to start.
+`pack.yml` and `item.yml` have the same format as the built-in packs (`engine/core/workspace/schema.ts`). Copy a built-in pack to start.
 
 ## Rules
 
