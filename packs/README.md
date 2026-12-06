@@ -63,10 +63,13 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
-| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `PRIVACY`, `TERMS`… |
+| `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
+| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
 | `just-standards/sdk/places` | Places and JSON-LD: `jsonLd`, `isLocalBusiness`, `placeOf`, `samePlace`, `textOf`, `footerOf`… |
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
-| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages`, `isHome` |
+| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
+| `just-standards/sdk/probe` | For a browser `probe`: `closeBanner(page)` (the cookie banner out of the way), `scrollThrough(page)` (lazy content loaded) |
+| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
 | `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |

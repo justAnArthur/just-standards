@@ -1,4 +1,5 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { homePage } from 'just-standards/sdk/site'
 
 /** Words of visible text the main content needs as served: a short landing page has a few hundred, an empty app shell a handful. */
 export const MIN_WORDS = 120
@@ -60,14 +61,8 @@ export async function served(html: string) {
 
 /** The home page's HTML as served, before any JavaScript runs, carries an h1 and its main content. */
 export default async function serverRendered({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  let response: Response
-  try {
-    response = await get(asset.url)
-  } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
-  }
-  if (response.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${response.status}` }
+  const response = await homePage({ asset })
+  if (!(response instanceof Response)) return response
   const page = await served(await response.text())
   const problems = [
     !page.h1 && 'no h1 with text in the HTML as served',

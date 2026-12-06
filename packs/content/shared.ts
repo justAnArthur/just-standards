@@ -1,11 +1,15 @@
-// What the content items share: the crawl, a page's visible text, and short evidence lists.
+// What the content items share: the crawl, a page's visible text, and quoted evidence.
 import { type Context, crawl, decode, type Outcome, type Page, pathOf } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
+import { short } from 'just-standards/sdk/site'
 
 /** The crawl's page count: the same as the seo items', so the site is crawled once. */
 export const PAGES = 20
 
-/** The crawled pages that answered with HTML, or the outcome to return when the site can't be read. */
+/**
+ * The crawled pages that answered with HTML, or the outcome to return when the site can't be read. Stricter than the seo
+ * items' `htmlPages`: a home page that errors, or a challenge on any page, is an error, since these items judge every page.
+ */
 export async function htmlPages({ asset }: Context): Promise<Page[] | Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const pages = await crawl(asset.url, PAGES)
@@ -52,21 +56,4 @@ export async function textNodes(html: string, root = 'body'): Promise<string[]> 
   return nodes
 }
 
-/** "first; second; third; and 4 more", for evidence */
-export function some(list: string[], shown = 5, separator = '; ') {
-  const more = list.length > shown ? `${separator}and ${list.length - shown} more` : ''
-  return `${list.slice(0, shown).join(separator)}${more}`
-}
-
-/** `fn` over every item, at most `limit` at a time, results in order. */
-export async function pool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length)
-  let next = 0
-  const worker = async () => {
-    for (let i = next++; i < items.length; i = next++) results[i] = await fn(items[i] as T)
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return results
-}
-
-export const quote = (text: string, max = 60) => `"${text.length > max ? `${text.slice(0, max - 1)}…` : text}"`
+export const quote = (text: string, max = 60) => `"${short(text, max)}"`

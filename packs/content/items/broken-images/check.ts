@@ -1,32 +1,16 @@
-import { type Context, get, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { type Context, get, type Outcome, pathOf } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
-import { htmlPages, pool, some } from '../../shared.ts'
+import { imagesOf, pool, short, some } from 'just-standards/sdk/site'
+import { htmlPages } from '../../shared.ts'
 
 /** Distinct image URLs fetched across the sampled pages. */
 const LIMIT = 120
 // image optimizers are slow and rate limited: a burst reads as an attack
 const CONCURRENCY = 4
 
-/** The first URL of a srcset: one width stands for the rest, which come from the same source. */
-const firstOfSrcset = (srcset: string) => srcset.split(',')[0]?.trim().split(/\s+/)[0]
-
-/** The images a page loads: each `img` (its `src`, else its first `srcset` candidate) and each `picture > source`. */
-export async function imagesOf(html: string, base: string) {
-  const urls: string[] = []
-  const add = (value: string | undefined) => {
-    const raw = value?.trim()
-    if (!raw || /^(data|blob|about|javascript):/i.test(raw)) return
-    try {
-      const url = new URL(raw, base)
-      url.hash = ''
-      if (/^https?:$/.test(url.protocol)) urls.push(url.href)
-    } catch {
-      urls.push(raw)
-    }
-  }
-  for (const img of await select(html, 'img')) add(img.attrs.src || firstOfSrcset(img.attrs.srcset ?? ''))
-  for (const source of await select(html, 'picture source')) add(firstOfSrcset(source.attrs.srcset ?? '') || source.attrs.src)
-  return [...new Set(urls)]
+/** The distinct URLs of the images a page loads: each `img` and each `picture > source`. */
+export async function imageUrls(html: string, base: string) {
+  return [...new Set((await imagesOf(html, base)).flatMap(image => (image.src ? [image.src] : [])))]
 }
 
 /** An image URL for evidence: an optimizer's (`/_next/image?url=…`) by the source it resizes, and short. */
@@ -39,7 +23,7 @@ export function shown(url: string) {
   } catch {
     // not a URL: the evidence keeps it as written
   }
-  return text.length > 120 ? `${text.slice(0, 119)}…` : text
+  return short(text, 120)
 }
 
 /** What's wrong with an image URL's answer, or undefined; `blocked` when the host's firewall answered instead. */
@@ -64,7 +48,7 @@ export default async function brokenImages(ctx: Context): Promise<Outcome> {
   if (!Array.isArray(pages)) return pages
   const firstSeen = new Map<string, string>()
   for (const page of pages) {
-    for (const url of await imagesOf(page.html, page.final)) if (!firstSeen.has(url)) firstSeen.set(url, pathOf(page.url))
+    for (const url of await imageUrls(page.html, page.final)) if (!firstSeen.has(url)) firstSeen.set(url, pathOf(page.url))
   }
   const urls = [...firstSeen.keys()].slice(0, LIMIT)
   if (urls.length === 0) return { state: 'pass', evidence: `no images on ${pages.length} pages` }

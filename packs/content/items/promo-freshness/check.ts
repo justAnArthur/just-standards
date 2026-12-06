@@ -1,5 +1,5 @@
-import { ai, type Context, decode, get, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { ai, type Context, decode, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { decoded, homePage } from 'just-standards/sdk/site'
 
 /** Offer pages read besides the home page: the model reads every page whole, so few. */
 const OFFERS = 3
@@ -9,14 +9,6 @@ const OFFER =
   /akci|aktualit|zľav|zlav|promo|offer|ponuk|kampa|deal|\bsale\b|special|discount|kupón|kupon|voucher|black.?friday|cyber.?monday|vianoc|christmas|xmas|velk\S*noc|easter|letn|summer|zimn|winter|jesen|autumn|tilbo|avsl|rabat|angebot/i
 /** Not offers: articles dated by nature, and the legal pages. */
 const NOT_OFFER = /blog|novinky-z|magaz|clan|člán|podmien|terms|privacy|cookie|gdpr/i
-
-const decoded = (path: string) => {
-  try {
-    return decodeURIComponent(path)
-  } catch {
-    return path
-  }
-}
 
 /** The home page's links to offer pages on its own host, in document order, at most `OFFERS`. */
 export async function offerPages(html: string, home: string) {
@@ -43,15 +35,9 @@ export async function offerPages(html: string, home: string) {
 /** An AI reads the home page and the offer pages it links, told today's date: nothing expired is presented as current. */
 export default async function promoFreshness(ctx: Context, now = new Date()): Promise<Outcome> {
   const { asset } = ctx
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  let response: Response
-  try {
-    response = await get(asset.url)
-  } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
-  }
-  if (response.status !== 200) return { state: 'error', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
-  const home = response.url || asset.url
+  const response = await homePage({ asset })
+  if (!(response instanceof Response)) return response
+  const home = response.url || (asset.url as string)
   const pages = [home, ...(await offerPages(await response.text(), home))]
 
   const today = now.toISOString().slice(0, 10)
