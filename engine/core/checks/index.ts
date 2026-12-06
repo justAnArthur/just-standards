@@ -34,7 +34,9 @@ export {
   select,
   siteOf,
   sitemapOf,
+  sitemapLocs,
   sitemapPages,
+  sitemapText,
   spread,
   trackingCookie,
 } from './web/index.ts'

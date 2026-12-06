@@ -108,7 +108,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 
 | Import | What it gives |
 |---|---|
-| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
+| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |

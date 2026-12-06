@@ -14,6 +14,9 @@ items:
 changelog:
   - version: 2
     date: 2026-12-06
+    notes: "analytics reads request bodies (a GA4 page_view batched in a POST), knows Mixpanel, Segment and Pirsch besides the ten tools, and counts a request only on a tool's own collector or a first-party proxy speaking its protocol (GA4 v=2&tid=G-…&en=page_view, Plausible {\"n\":\"pageview\"}…); a site's own /api/event answering 200 is no pageview."
+  - version: 2
+    date: 2026-12-06
     notes: "Strict. analytics (must again) is checked in a browser: the home page sends a pageview, after accepting the cookie banner where there is one, under a real ID; an ID in the HTML that sends nothing fails. no-console-errors reads five pages, scrolled to the end. Junk fixtures, owning layer and forbidden shortcuts; verify.md for analytics. domain-expiry (v2): a site on a platform subdomain (vercel.app, github.io…) is not applicable instead of passing; WHOIS reads the registry's expiry field before a registrar's, and an expiry more than ten years out is an error, not a pass."
   - version: 1
     date: 2026-12-06

@@ -7,10 +7,19 @@ const slovak =
 const english =
   '<h1>Car rental</h1><p>We are a car rental in Bratislava and at the airport. We offer cars for families and for companies, with no hidden fees. You can pick up your car in the morning, and our team will help you with the insurance and the deposit. All of our cars are new, and you can book them online with your card.</p>'
 
+// short Bokmål, whose common words are mostly Danish ones
+const norwegian =
+  '<h1>Bilutleie</h1><p>Vi er et bilutleiefirma i Oslo og på flyplassen. Vi tilbyr biler for familier og for bedrifter, og det er ingen skjulte gebyrer. Du kan hente bilen om morgenen, og vi hjelper deg med forsikring og depositum. Alle bilene er nye, og du kan bestille dem på nett.</p>'
+const nordic = site({ '/': html('', norwegian, 'nb'), '/no': html('', norwegian, 'no'), '/da': html('', norwegian, 'da') })
+
+test('a short Norwegian page declared nb, no or da passes: the detector does not tell them apart', async () => {
+  expect(await htmlLang(nordic.ctx())).toMatchObject({ state: 'pass' })
+})
+
 const good = site({ '/': html('', slovak, 'sk'), '/en': html('', english, 'en'), '/kontakt': html('', '<h1>Kontakt</h1>', 'sk-SK') })
 const junk = site({ '/': html('', slovak, 'en'), '/a': html('', english, 'xx'), '/b': html('', english, 'sk_SK') })
 const homeOnly = site({ '/': html('', slovak, 'sk'), '/o-nas': html('', slovak, 'en') })
-afterAll(() => [good, junk, homeOnly].forEach(s => s.server.stop(true)))
+afterAll(() => [good, junk, homeOnly, nordic].forEach(s => s.server.stop(true)))
 
 test('each page names a real language and its copy is in it', async () => {
   expect(await htmlLang(good.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('sk ×2, en ×1') })
