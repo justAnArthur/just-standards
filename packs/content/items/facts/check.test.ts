@@ -1,30 +1,43 @@
 import { afterAll, expect, test } from 'bun:test'
-import { pagesFor } from './check.ts'
-import { jsonLdSection } from 'just-standards/sdk/pages'
+import { survey } from 'just-standards/sdk/places'
+import { html, kept, ld, neglected, site } from 'just-standards/sdk/testing/places'
+import facts, { napProblems } from './check.ts'
 
-// The AI's answer is not tested here (it needs `claude`); what it reads is.
-const html = (body: string) => new Response(`<html lang="en"><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } })
-const server = Bun.serve({
-  port: 0,
-  fetch(request) {
-    const { pathname } = new URL(request.url)
-    if (pathname === '/') {
-      return html(`<script type="application/ld+json">{"@type":"AutoRental","telephone":"+298 358800"}</script>
-        <a href="/en/contact">Contact us</a><a href="/en/faq">FAQ</a><a href="/en/services/rental-terms-and-conditions">Vehicle Rental Conditions</a>
-        <a href="/en/terms">Terms</a><a href="/pricing">Prices</a>`)
-    }
-    if (pathname === '/pricing') return new Response('gone', { status: 404 })
-    if (pathname === '/bare/') return html('<p>no links</p>')
-    return html('page')
-  },
+// The AI's answer is not tested here (it needs `claude`); the comparison that runs before it is.
+const good = kept()
+const bad = neglected()
+// the cheapest hack: JSON-LD with a phone and an address the visitor never reads, the address in a hidden element
+const junk = site({
+  '/': html(
+    ld({
+      '@type': 'AutoRental',
+      name: 'Acme',
+      telephone: '+421 900 111 222',
+      address: { '@type': 'PostalAddress', streetAddress: 'Hlavná 1', postalCode: '811 01', addressLocality: 'Bratislava' },
+    }),
+    '<h1>Acme</h1><div hidden>Hlavná 1, 811 01 Bratislava</div><footer>Acme · <a href="tel:+421900999888">+421 900 999 888</a></footer>',
+  ),
 })
-afterAll(() => server.stop(true))
-const base = `http://localhost:${server.port}`
+afterAll(() => [good, bad, junk].forEach(s => s.server.stop(true)))
 
-test('entity-facts reads the home page and the contact page, and hands the model their JSON-LD', async () => {
-  const found = await pagesFor(`${base}/`)
-  expect(found?.pages.map(page => page.url)).toEqual([`${base}/`, `${base}/en/contact`])
-  expect(await jsonLdSection(found?.pages ?? [])).toContain('"telephone":"+298 358800"')
-  expect(await pagesFor(`${base}/bare/`)).toMatchObject({ contactFound: false })
-  expect(await jsonLdSection([{ url: base, html: '<p></p>' }])).toBe('The pages carry no JSON-LD.')
+test('the JSON-LD name, phones and addresses are in the visible text of the home, contact and branch pages', async () => {
+  const ctx = good.ctx()
+  const found = await survey(ctx)
+  const { problems, compared } = await napProblems(found!, ctx)
+  expect(problems).toEqual([])
+  expect(compared).toBe('3 names, 2 phones, 2 addresses from JSON-LD')
+})
+
+test('a JSON-LD phone and address the text never shows fail, before any AI', async () => {
+  const outcome = await facts(bad.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain("the JSON-LD phone +421 915 080 400 (Acme Letisko) isn't in the visible text")
+  expect(outcome.evidence).toContain("1 of 1 JSON-LD addresses aren't in the visible text: Acme Letisko: Ivanská cesta 5285/91")
+})
+
+test('junk: a phone in JSON-LD other than the footer, and an address only in a hidden element, fail', async () => {
+  const outcome = await facts(junk.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain("the JSON-LD phone +421 900 111 222 (Acme) isn't in the visible text, which shows +421 900 999 888")
+  expect(outcome.evidence).toContain("1 of 1 JSON-LD addresses aren't in the visible text: Acme: Hlavná 1")
 })

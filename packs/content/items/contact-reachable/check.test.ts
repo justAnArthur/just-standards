@@ -39,3 +39,37 @@ test('passes linked contacts, fails an undialable link and a written-out number,
   expect(outcome.evidence).toContain(`/: tel: link "tel:+421 900 200 200 (0,60€/min.)" isn't a number a phone can dial`)
   expect(outcome.evidence).toContain('/vop: "+421 2 2086 2620" is written out but not a tel: link')
 })
+
+test('a footer that only links the contact page passes when that page offers a way in', async () => {
+  const linked = site({
+    '/': html('', '<footer><a href="/kontakt">Kontakt</a></footer>'),
+    '/kontakt': html('', '<h1>Kontakt</h1><form method="post"><input name="email"><button>Send</button></form><footer><a href="/kontakt">Kontakt</a></footer>'),
+  })
+  try {
+    expect(await contactReachable(linked.ctx())).toMatchObject({ state: 'pass' })
+  } finally {
+    linked.server.stop(true)
+  }
+})
+
+describe('junk: contact links that lead nowhere', () => {
+  test('a placeholder address, and a contact link to a missing page or to the page itself, fail', async () => {
+    expect(await problemsOf(html('', '<footer><a href="mailto:a@b.cc">Write</a></footer>'))).toEqual([`mailto: link "mailto:a@b.cc" isn't an address anyone reads`])
+    expect(await problemsOf(html('', '<footer><a href="mailto:info@example.com">Write</a></footer>'))).toHaveLength(1)
+    const junk = site({
+      '/': html('', '<footer><a href="/contact">Contact</a></footer>'),
+      '/about': html('', '<p>About</p><footer><a href="#">Contact us</a></footer>'),
+      '/empty': html('', '<p>Empty</p><footer><a href="/contact-empty">Contact</a></footer>'),
+      '/contact-empty': html('', '<h1>Contact</h1><p>We would love to hear from you.</p>'),
+    })
+    try {
+      const outcome = await contactReachable(junk.ctx())
+      expect(outcome.state).toBe('fail')
+      expect(outcome.evidence).toContain('/: the contact link "/contact" answers 404')
+      expect(outcome.evidence).toContain('/about: the contact link "#" leads nowhere')
+      expect(outcome.evidence).toContain('/empty: the contact link "/contact-empty" leads to a page with no phone, e-mail or form')
+    } finally {
+      junk.server.stop(true)
+    }
+  })
+})
