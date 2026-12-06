@@ -245,6 +245,29 @@ export const packSource = pgTable(
   table => [uniqueIndex('pack_source_business_repo_idx').on(table.businessId, table.repo)],
 )
 
+/**
+ * A cell set aside on purpose: the item isn't checked on the asset (on every asset when `assetId` is null) until the
+ * date, or for good. The engine's waiver, with who set it and why.
+ */
+export const waiver = pgTable(
+  'waiver',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id').references(() => asset.id, { onDelete: 'cascade' }),
+    /** `pack/item`. */
+    item: text('item').notNull(),
+    reason: text('reason').notNull(),
+    /** The last day it holds (an ISO date); for good when null. */
+    until: text('until'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: created(),
+  },
+  table => [index('waiver_business_idx').on(table.businessId)],
+)
+
 export const checkRun = pgTable(
   'check_run',
   {
@@ -258,6 +281,8 @@ export const checkRun = pgTable(
     state: text('state', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
     /** `pack/item`; every adopted item when empty. */
     items: text('items').array().default([]).notNull(),
+    /** Asset slugs; every asset when empty (a re-check of one cell names one). */
+    assets: text('assets').array().default([]).notNull(),
     startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
     error: text('error'),
     /** The tail of what the engine printed besides results (its stderr), for the run's page. */

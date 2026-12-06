@@ -86,6 +86,12 @@ describe('check commands', () => {
     expect(checkCommands(request())).toEqual([[`${ENGINE_DIR}/engine/cli/standards.ts`, 'check', 'acme', '--json']])
   })
 
+  test('one run per named item and asset: a re-check of one cell', () => {
+    expect(checkCommands(request({ items: ['website/robots'], onlyAssets: ['site'] })).map(args => args.slice(-4))).toEqual([
+      ['--item', 'website/robots', '--asset', 'site'],
+    ])
+  })
+
   test('one run per named item: the CLI takes a single --item', () => {
     const commands = checkCommands(request({ items: ['website/robots', 'repo/readme'] }))
     expect(commands.map(args => args.slice(-2))).toEqual([

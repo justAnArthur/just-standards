@@ -1,8 +1,7 @@
 // A check run's life: started by a member (one at a time per business), executed by an Executor, its results
 // ingested as they arrive, then done or failed.
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { businessFor, catalogOf, overridesOf, packsOf, siteUrl } from '../businesses/index.ts'
-import { engineAdoption } from '../catalog/index.ts'
+import { adoptionOf, businessFor, siteUrl } from '../businesses/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
@@ -36,7 +35,14 @@ export async function failRun(db: Db, runId: string, why: unknown): Promise<void
 }
 
 /** Records a queued check run for the business (refused while one is under way) and returns its id. */
-export async function startCheckRun(db: Db, userId: string, slug: string, executor: 'sandbox' | 'fake', items: string[] = []): Promise<string> {
+export async function startCheckRun(
+  db: Db,
+  userId: string,
+  slug: string,
+  executor: 'sandbox' | 'fake',
+  items: string[] = [],
+  assets: string[] = [],
+): Promise<string> {
   const owned = await businessFor(db, userId, slug)
   if (!(await db.select({ id: asset.id }).from(asset).where(eq(asset.businessId, owned.id)).limit(1)).length)
     throw new Error('add an asset before running checks')
@@ -47,7 +53,7 @@ export async function startCheckRun(db: Db, userId: string, slug: string, execut
     if (latest && (latest.state === 'queued' || latest.state === 'running') && Date.now() - latest.createdAt.getTime() < STALE_MS)
       throw new RunInProgress('a check run is already under way')
     const id = crypto.randomUUID()
-    await tx.insert(checkRun).values({ id, businessId: owned.id, executor, state: 'queued', items, startedBy: userId })
+    await tx.insert(checkRun).values({ id, businessId: owned.id, executor, state: 'queued', items, assets, startedBy: userId })
     return id
   })
 }
@@ -84,13 +90,10 @@ export async function requestFor(
         .where(and(eq(installationRepo.installationId, row.business.installationId), isNull(installationRepo.removedAt)))
     : []
   const grantedIds = new Set(granted.map(repo => repo.id))
-  const catalog = await catalogOf(db, row.business.id)
-  const { packs, waivers } = engineAdoption(
-    assets.map(a => ({ id: a.id, slug: a.slug, kind: a.kind })),
-    catalog.map(entry => entry.pack),
-    await packsOf(db, row.business.id),
-    await overridesOf(db, row.business.id),
-  )
+  const {
+    catalog,
+    engine: { packs, waivers },
+  } = await adoptionOf(db, row.business.id)
   const followed = new Set(packs)
   const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
   // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
@@ -101,14 +104,17 @@ export async function requestFor(
       return repo ? [[source.id, repo.id] as const] : []
     }),
   )
-  const waived = new Set(waivers.map(w => `${w.asset}:${w.item}`))
-  const expected = assets.flatMap(a =>
-    catalog
-      .filter(({ pack }) => followed.has(pack.id))
-      .flatMap(({ pack }) => pack.entries)
-      .filter(item => (item.applies_to as string[]).includes(a.kind) && !waived.has(`${a.slug}:${item.key}`))
-      .map(item => ({ asset: a.slug, item: item.key, version: item.version })),
-  )
+  const only = new Set(row.run.assets)
+  const isWaived = (slug: string, item: string) => waivers.some(w => w.item === item && (!w.asset || w.asset === slug))
+  const expected = assets
+    .filter(a => !only.size || only.has(a.slug))
+    .flatMap(a =>
+      catalog
+        .filter(({ pack }) => followed.has(pack.id))
+        .flatMap(({ pack }) => pack.entries)
+        .filter(item => (item.applies_to as string[]).includes(a.kind) && !isWaived(a.slug, item.key))
+        .map(item => ({ asset: a.slug, item: item.key, version: item.version })),
+    )
   return {
     request: {
       runId,
@@ -120,6 +126,7 @@ export async function requestFor(
         return { id: a.slug, kind: a.kind, ...(url ? { url } : {}), ...(a.repo ? { repo: a.repo } : {}) }
       }),
       ...(row.run.items.length ? { items: row.run.items } : {}),
+      ...(row.run.assets.length ? { onlyAssets: row.run.assets } : {}),
     },
     assets: new Map(assets.map(a => [a.slug, a.id])),
     repoIds: assets.flatMap(a => (a.repoId && grantedIds.has(a.repoId) ? [a.repoId] : [])),

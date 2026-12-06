@@ -9,7 +9,10 @@ import {
   addPackSource,
   addWebsite,
   adoptionOf,
+  assetsOf,
   businessFor,
+  liftWaiver,
+  setWaiver,
   pickRepos,
   refreshPackSource,
   removePackSource,
@@ -203,11 +206,39 @@ export async function setSourceTrustedAction(slug: string, sourceId: string, tru
   revalidatePath(`/b/${slug}`)
 }
 
+/** Waives an item on one asset (or every asset, `assetId` null): it isn't checked until the date. */
+export async function waiveAction(slug: string, assetId: string | null, item: string, waiver: { reason: string; until?: string }): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setWaiver(await db(), user.id, slug, {
+      assetId,
+      item,
+      reason: String(waiver?.reason ?? ''),
+      ...(waiver?.until ? { until: String(waiver.until) } : {}),
+    })
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+export async function liftWaiverAction(slug: string, assetId: string | null, item: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await liftWaiver(await db(), user.id, slug, { assetId: typeof assetId === 'string' && assetId ? assetId : null, item })
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
 /** Press Run: records a check run and starts its workflow; the grid polls until it ends. */
 /** The most items one Re-check names: each is its own engine run in the sandbox. */
 const RECHECK_MAX = 5
 
-export async function runChecksAction(slug: string, items: unknown = []) {
+export async function runChecksAction(slug: string, items: unknown = [], assets: unknown = []) {
   const user = await signedIn()
   const e = env()
   const kind = executorKind(e)
@@ -221,8 +252,24 @@ export async function runChecksAction(slug: string, items: unknown = []) {
     checked = named.filter(key => followed.has(key) && !(followed.get(key) as { intrusive?: boolean }).intrusive).slice(0, RECHECK_MAX)
     if (!checked.length) return
   }
+  // A re-check of one cell names its asset: only one of the business's own.
+  const onAssets = Array.isArray(assets) ? [...new Set(assets.filter((asset): asset is string => typeof asset === 'string'))] : []
+  let onlyAssets: string[] = []
+  if (onAssets.length) {
+    const owned = await businessFor(database, user.id, slug)
+    const slugs = new Set((await assetsOf(database, owned.id)).map(asset => asset.slug))
+    onlyAssets = onAssets.filter(asset => slugs.has(asset)).slice(0, RECHECK_MAX)
+    if (!onlyAssets.length) return
+  }
+  // A re-check of cells that are all waived would be an empty run.
+  if (checked.length && onlyAssets.length) {
+    const owned = await businessFor(database, user.id, slug)
+    const { waivers } = (await adoptionOf(database, owned.id)).engine
+    const waived = (item: string, asset: string) => waivers.some(w => w.item === item && (!w.asset || w.asset === asset))
+    if (checked.every(item => onlyAssets.every(asset => waived(item, asset)))) return
+  }
   try {
-    const runId = await startCheckRun(database, user.id, slug, kind, checked)
+    const runId = await startCheckRun(database, user.id, slug, kind, checked, onlyAssets)
     await start(checkRunWorkflow, [runId, kind]).catch(async error => {
       await failRun(database, runId, error)
       throw error

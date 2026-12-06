@@ -136,13 +136,15 @@ for (const viewport of VIEWPORTS)
     await expectAccessible(page)
     await shoot(page, '8-grid')
 
-    // The Edit pane: rename, and the same forms as setup.
-    await page.goto(`/b/${org}?edit=1`)
+    // The settings: rename, and the same forms as setup.
+    await page.getByRole('link', { name: 'Settings' }).first().click()
+    await expect(page.getByRole('heading', { name: 'General' })).toBeVisible()
     await page.getByLabel('Business name').fill('')
     await page.getByLabel('Business name').fill(`Renamed ${viewport.name}`)
     await page.getByRole('button', { name: 'Rename' }).click()
     await expect(page.getByText('Saved.').first()).toBeVisible()
-    await shoot(page, '9-edit')
+    await expectAccessible(page)
+    await shoot(page, '9-settings')
 
     await page.goto('/dashboard')
     const listed = page.getByRole('list', { name: 'Businesses' })

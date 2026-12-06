@@ -8,31 +8,48 @@ import type { Asset, Business, CellStatus, LoadedItem, LoadedPack, Result } from
 import CellDetail from '@justanarthur/modo-ui-standards/blocks/cell-detail'
 import ItemDetail from '@justanarthur/modo-ui-standards/blocks/item-detail'
 import Link from 'next/link'
+import { Submit } from '../../_ui/submit.tsx'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, startTransition, useEffect, useRef, useState } from 'react'
+import type { FormResult } from '../../actions.ts'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
 /** `?key=value` on the current URL, other params kept, the other panes' params dropped. */
 export function usePaneHref() {
   const params = useSearchParams()
-  return (key: 'cell' | 'item' | 'edit' | null, value?: string) => {
+  return (key: 'cell' | 'item' | null, value?: string) => {
     const next = new URLSearchParams(params)
-    for (const pane of ['cell', 'item', 'edit']) next.delete(pane)
+    for (const pane of ['cell', 'item']) next.delete(pane)
     if (key && value) next.set(key, value)
     const query = next.toString()
     return query ? `?${query}` : '?'
   }
 }
 
-/** A pane: labelled, with its own focus loop and Esc to close. */
-export function PaneFrame({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * A pane: labelled, with its own focus loop and Esc to close. `close` is where Esc goes: the page without its panes,
+ * unless told (a pack's pane drops `?pack=` too).
+ */
+export function PaneFrame({ label, close: closeTo, children }: { label: string; close?: string; children: ReactNode }) {
   const router = useRouter()
   const href = usePaneHref()
   const root = useRef<HTMLDivElement>(null)
-  const close = href(null)
+  const close = closeTo ?? href(null)
+  // Esc closes the pane wherever focus is: a waive or a lift re-renders the pane and may drop focus to the body. A
+  // menu inside that handles Esc itself stops it before it gets here.
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      router.push(close, { scroll: false })
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [router, close])
+  useEffect(() => {
+    // A pane opened from another (an item from a pack) finds focus on the body: the page's main region stands in.
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined
     const first = root.current?.querySelector<HTMLElement>('h2, h1')
     first?.setAttribute('tabindex', '-1')
     first?.focus()
@@ -51,10 +68,6 @@ export function PaneFrame({ label, children }: { label: string; children: ReactN
       aria-label={label}
       className="flex min-h-0 flex-1 flex-col overflow-y-auto select-text"
       onKeyDown={event => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          router.push(close, { scroll: false })
-        }
         if (event.key !== 'Tab' || !root.current) return
         const stops = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null)
         const [first, last] = [stops[0], stops.at(-1)]
@@ -136,17 +149,47 @@ export interface CellPaneProps {
   /** The run that made the last result. */
   runId?: string
   recipe?: string
+  /** Re-checks this cell: this item on this asset. */
   recheck: () => Promise<void>
+  waive: (waiver: { reason: string; until?: string }) => Promise<FormResult>
+  lift: () => Promise<FormResult>
+  /** Why the cell can't be waived or its waiver lifted here: the item is switched off in the asset's standards. */
+  waiveOff?: string
   /** The time "12m ago" counts from, taken once on the server so both renders agree. */
   now: number
 }
 
-export function CellPane({ slug, cell, item, pack, asset, business, history, failingSince, runId, recipe, recheck, now }: CellPaneProps) {
+export function CellPane({
+  slug,
+  cell,
+  item,
+  pack,
+  asset,
+  business,
+  history,
+  failingSince,
+  runId,
+  recipe,
+  recheck,
+  waive,
+  lift,
+  waiveOff,
+  now,
+}: CellPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
+  const [error, setError] = useState<string>()
+  const act = (work: () => Promise<FormResult>) =>
+    startTransition(async () => {
+      const result = await work()
+      setError(result.error)
+      if (!result.error) router.refresh()
+    })
   return (
     <PaneFrame label={`${item.title} on ${asset.url ?? asset.repo ?? asset.id}`}>
       <CellDetail
+        // Waived or lifted, the pane starts over: its Waive form closes.
+        key={cell.waiver ? 'waived' : 'open'}
         cell={cell}
         item={item}
         pack={pack}
@@ -157,13 +200,20 @@ export function CellPane({ slug, cell, item, pack, asset, business, history, fai
         now={now}
         fixDisabled
         fixDisabledReason="Fix runs start from your machine, once it is connected (a later phase)."
-        waiveDisabled
-        waiveDisabledReason="Switch the item off for this asset in its standards instead."
+        waiveDisabled={Boolean(waiveOff)}
+        {...(waiveOff ? { waiveDisabledReason: waiveOff } : {})}
+        onWaive={waiver => act(() => waive(waiver))}
+        onLiftWaiver={() => act(lift)}
         onRecheck={() => void recheck()}
         onClose={() => router.push(href(null), { scroll: false })}
         className="shrink-0 overflow-visible"
       />
       <div className="flex flex-col gap-2 px-5 pb-6">
+        {error && (
+          <p role="alert" className="m-0 rounded-box bg-destructive-wash px-3 py-2 text-body text-destructive-strong">
+            {error}
+          </p>
+        )}
         {failingSince && (
           <p className="m-0 text-body text-foreground">
             Failing since{' '}
@@ -201,9 +251,11 @@ export interface ItemPaneProps {
   cells: CellStatus[]
   recipe?: string
   now: number
+  /** Re-checks the item on every asset that follows it; none when it can't be (intrusive, or not followed). */
+  recheck?: () => Promise<void>
 }
 
-export function ItemPane({ item, pack, business, cells, recipe, now }: ItemPaneProps) {
+export function ItemPane({ item, pack, business, cells, recipe, now, recheck }: ItemPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
   return (
@@ -218,6 +270,15 @@ export function ItemPane({ item, pack, business, cells, recipe, now }: ItemPaneP
         onClose={() => router.push(href(null), { scroll: false })}
         className="shrink-0 overflow-visible"
       />
+      {recheck && (
+        <div className="px-5 pb-4">
+          <form action={recheck}>
+            <Submit variant="secondary" size="compact">
+              Re-check on every asset
+            </Submit>
+          </form>
+        </div>
+      )}
       <StandardInfo item={item} recipe={recipe} />
     </PaneFrame>
   )

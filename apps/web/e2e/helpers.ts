@@ -20,6 +20,10 @@ const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.mi
  * role checkbox) holds Base UI's aria-hidden root and form input.
  */
 export async function expectAccessible(page: Page) {
+  // A hover left where the last click was would tint a row: judge the page at rest, the pointer on the title bar's
+  // middle (not the left edge, where the shell's sidebar peeks out).
+  const size = page.viewportSize()
+  if (size) await page.mouse.move(Math.round(size.width / 2), 4)
   await page.addScriptTag({ content: axe })
   const violations = await page.evaluate(async () => {
     const run = (

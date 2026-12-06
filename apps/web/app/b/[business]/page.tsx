@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, packsPicked, recipeOf, sourcesOf } from '../../../src/businesses/index.ts'
-import type { CliPack } from '../../../src/grid/index.ts'
+import { adoptionOf, assetsOf, businessFor, NotAllowed, packsPicked, recipeOf, sourcesOf } from '../../../src/businesses/index.ts'
+import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../../../src/results/index.ts'
 import { STEP, TITLE } from '../../_ui/journey.tsx'
@@ -13,27 +12,12 @@ import { detailsCookie, setupProgress, setupStates } from '../../_ui/setup-state
 import { Shell } from '../../_ui/shell.tsx'
 import { Step, Steps } from '../../_ui/steps.tsx'
 import { Submit } from '../../_ui/submit.tsx'
-import {
-  addPackSourceAction,
-  addWebsiteAction,
-  leaveDetailsAction,
-  refreshPackSourceAction,
-  removePackSourceAction,
-  removeWebsiteAction,
-  renameAction,
-  runChecksAction,
-  setAssetStandardsAction,
-  setContextAction,
-  setPacksAction,
-  setSourceTrustedAction,
-  setWebsiteUrlAction,
-} from '../../actions.ts'
-import { AddWebsite, ContextForm, RenameForm, WebsiteRow } from './forms.tsx'
-import { AssetStandards, DefaultsForm, SourcesPanel } from './standards.tsx'
-import { groupsFor, packGroups } from './standards-view.ts'
+import { leaveDetailsAction, liftWaiverAction, runChecksAction, waiveAction } from '../../actions.ts'
+import { businessForms } from './business-forms.tsx'
 import { LiveGrid } from './live-grid.tsx'
 import { CellPane, ItemPane } from './panes.tsx'
 import { RunsList } from './runs-list.tsx'
+import { BusinessTabs } from './tabs.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,7 +33,7 @@ export default async function BusinessPage({
   searchParams,
 }: {
   params: Promise<{ business: string }>
-  searchParams: Promise<{ change?: string; edit?: string; cell?: string; item?: string }>
+  searchParams: Promise<{ change?: string; cell?: string; item?: string }>
 }) {
   const { user, database, businesses, nav } = await signedInPage()
   const { business: slug } = await params
@@ -65,11 +49,10 @@ export default async function BusinessPage({
     sourcesOf(database, business.id),
     adoptionOf(database, business.id),
   ])
-  const { catalog, defaults: adopted, overrides } = standards
+  const { catalog, defaults: adopted } = standards
   const grid = await gridOf(database, business, standards.grid)
   const repos = assets.filter(asset => asset.kind === 'repo')
   const websites = assets.filter(asset => asset.kind === 'website')
-  const sites = new Set(websites.map(asset => asset.url))
   const running = grid.run?.state === 'queued' || grid.run?.state === 'running'
   const choice = (await cookies()).get(detailsCookie(business.id))?.value
   const states = setupStates({
@@ -86,106 +69,7 @@ export default async function BusinessPage({
   const account = businesses.find(row => row.slug === slug)?.account ?? slug
   const crumbs = [{ label: 'Businesses', href: '/dashboard' }, { label: business.name }]
 
-  const groups = packGroups(catalog)
-  const items = catalog.filter(({ pack }) => adopted.includes(pack.id)).reduce((sum, { pack }) => sum + pack.entries.length, 0)
-  const builtin = catalog.filter(entry => !entry.source)
-  const switchesBy = new Map<string, Record<string, boolean>>()
-  for (const row of overrides) switchesBy.set(row.assetId, { ...switchesBy.get(row.assetId), [row.key]: row.on })
-  const cellsBy = new Map<string, Record<string, string>>()
-  for (const cell of grid.cells)
-    if (cell.state !== 'unchecked' && cell.state !== 'waived') cellsBy.set(cell.asset, { ...cellsBy.get(cell.asset), [cell.item]: cell.state })
-  const changedAssets = new Set(overrides.map(row => row.assetId)).size
-
-  const standardsFor = (asset: (typeof assets)[number]) => (
-    <AssetStandards
-      name={asset.name}
-      groups={groupsFor(groups, asset.kind)}
-      defaults={adopted}
-      overrides={switchesBy.get(asset.id) ?? {}}
-      cells={cellsBy.get(asset.slug) ?? {}}
-      action={setAssetStandardsAction.bind(null, slug, asset.id)}
-    />
-  )
-  const siteRow = (site: (typeof assets)[number]) => (
-    <li key={site.id} className="flex flex-col gap-2">
-      <WebsiteRow
-        site={{
-          id: site.id,
-          url: site.url ?? '',
-          name: site.name,
-          save: setWebsiteUrlAction.bind(null, slug, site.id),
-          remove: removeWebsiteAction.bind(null, slug, site.id),
-        }}
-      />
-      {standardsFor(site)}
-    </li>
-  )
-  const orphans = websites.filter(site => !repos.some(repo => repo.id === site.parentId))
-  const forms = {
-    standards: (submitLabel?: string) => (
-      <div className="flex flex-col gap-4">
-        <SourcesPanel
-          builtin={{ packs: builtin.length, items: builtin.reduce((sum, { pack }) => sum + pack.entries.length, 0) }}
-          sources={sources.map(source => ({
-            id: source.id,
-            repo: source.repo,
-            sha: source.sha,
-            private: source.private,
-            trusted: source.trusted,
-            packs: (source.packs as CliPack[]).length,
-            items: (source.packs as CliPack[]).reduce((sum, pack) => sum + pack.items.length, 0),
-            readAt: source.readAt.toISOString(),
-            refresh: refreshPackSourceAction.bind(null, slug, source.id),
-            remove: removePackSourceAction.bind(null, slug, source.id),
-            trust: setSourceTrustedAction.bind(null, slug, source.id),
-          }))}
-          add={addPackSourceAction.bind(null, slug)}
-        />
-        <div className="flex flex-col gap-1">
-          <h3 className="m-0 text-body weight-medium text-foreground">The business’s packs</h3>
-          <p className="m-0 text-caption text-muted-foreground">Every asset follows these; switch a pack or an item for one asset in the next step.</p>
-        </div>
-        <DefaultsForm groups={groups} defaults={adopted} action={setPacksAction.bind(null, slug)} submitLabel={submitLabel} />
-      </div>
-    ),
-    assets: (
-      <div className="flex flex-col gap-4">
-        {repos.map(repo => {
-          const homepage = repo.url && !sites.has(repo.url) ? [repo.url] : []
-          const own = websites.filter(site => site.parentId === repo.id)
-          return (
-            <section key={repo.id} aria-label={repo.name} className="flex flex-col gap-3 rounded-xl border border-border p-3">
-              <header className="flex flex-wrap items-baseline gap-2">
-                <h3 className="m-0 text-subtitle text-foreground">{repo.name}</h3>
-                <span className="text-caption text-muted-foreground">{repo.repo}</span>
-              </header>
-              {standardsFor(repo)}
-              <div className="flex flex-col gap-2 border-border border-l-2 pl-3">
-                <h4 className="m-0 text-caption weight-medium text-muted-foreground">Websites of {repo.name}</h4>
-                {own.length > 0 && (
-                  <ul aria-label={`Websites of ${repo.name}`} className="m-0 flex list-none flex-col gap-3 p-0">
-                    {own.map(siteRow)}
-                  </ul>
-                )}
-                <AddWebsite
-                  add={addWebsiteAction.bind(null, slug, repo.id)}
-                  suggested={homepage}
-                  label={own.length ? `Another website of ${repo.name}` : `Website of ${repo.name}`}
-                />
-              </div>
-            </section>
-          )
-        })}
-        {orphans.length > 0 && (
-          <section aria-label="Other websites" className="flex flex-col gap-3 rounded-xl border border-border p-3">
-            <h3 className="m-0 text-subtitle text-foreground">Other websites</h3>
-            <ul className="m-0 flex list-none flex-col gap-3 p-0">{orphans.map(siteRow)}</ul>
-          </section>
-        )}
-      </div>
-    ),
-    context: <ContextForm context={business.contextMd} max={CONTEXT_MAX} action={setContextAction.bind(null, slug)} />,
-  }
+  const { forms, items, changedAssets } = businessForms({ slug, business, assets, sources, standards, grid })
   // A cell's or an item's pane, by its URL: `?cell=<asset>:<pack/item>`, `?item=<pack/item>`.
   const lookup = (key: string) => {
     for (const { pack } of catalog) {
@@ -231,7 +115,14 @@ export default async function BusinessPage({
           {...(since ? { failingSince: since.toISOString() } : {})}
           {...(history[0] ? { runId: history[0].checkRunId } : {})}
           recipe={await recipeOf(database, business.id, key)}
-          recheck={runChecksAction.bind(null, slug, [key])}
+          recheck={runChecksAction.bind(null, slug, [key], [assetSlug])}
+          waive={waiveAction.bind(null, slug, row.id, key)}
+          lift={liftWaiverAction.bind(null, slug, row.id, key)}
+          {...(cell.waiver?.reason === OFF_HERE
+            ? { waiveOff: 'Switched off in this asset’s standards: switch it back on there.' }
+            : cell.waiver && !cell.waiver.asset
+              ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
+              : {})}
           now={Date.now()}
         />
       )
@@ -247,6 +138,9 @@ export default async function BusinessPage({
           cells={grid.cells.filter(cell => cell.item === found.item.key)}
           recipe={await recipeOf(database, business.id, found.item.key)}
           now={Date.now()}
+          {...(standards.grid.packs.some(pack => pack.id === found.pack.id) && !(found.item as { intrusive?: boolean }).intrusive
+            ? { recheck: runChecksAction.bind(null, slug, [found.item.key], []) }
+            : {})}
         />
       )
   }
@@ -363,44 +257,7 @@ export default async function BusinessPage({
     )
   }
 
-  const editing = query.edit === '1' && !detail
-  const pane =
-    detail ??
-    (editing && (
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-5">
-        <header className="flex items-start gap-3">
-          <h2 className="min-w-0 flex-1 text-title text-foreground">Edit {business.name}</h2>
-          <LinkButton href={here} variant="ghost" size="compact">
-            Close
-          </LinkButton>
-        </header>
-        <RenameForm name={business.name} action={renameAction.bind(null, slug)} />
-        <section aria-labelledby="pane-websites" className="flex flex-col gap-3">
-          <h3 id="pane-websites" className="text-subtitle text-foreground">
-            Assets and context
-          </h3>
-          {forms.assets}
-          {forms.context}
-        </section>
-        <section aria-labelledby="pane-standards" className="flex flex-col gap-3">
-          <h3 id="pane-standards" className="text-subtitle text-foreground">
-            Standards
-          </h3>
-          {forms.standards()}
-        </section>
-        <section aria-labelledby="pane-repos" className="flex flex-col gap-2">
-          <h3 id="pane-repos" className="text-subtitle text-foreground">
-            Repos
-          </h3>
-          <p className="text-caption text-muted-foreground">
-            {plural(repos.length, 'repo')} from @{account}.{' '}
-            <Link href={`/onboarding/repos#${slug}`} className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
-              Pick repos
-            </Link>
-          </p>
-        </section>
-      </div>
-    ))
+  const pane = detail
 
   return (
     <Shell
@@ -409,17 +266,15 @@ export default async function BusinessPage({
       crumbs={crumbs}
       trailing={
         <span className="flex items-center gap-2">
-          {!editing && (
-            <LinkButton href={`${here}?edit=1`} variant="ghost" size="compact" leadingIcon="pencil">
-              Edit
-            </LinkButton>
-          )}
+          <LinkButton href={`${here}/settings`} variant="ghost" size="compact" leadingIcon="settings">
+            Settings
+          </LinkButton>
           {run}
         </span>
       }
       pane={pane || undefined}
-      paneLabel={detail ? 'Details' : `Edit ${business.name}`}
-      paneModal={Boolean(detail)}
+      paneLabel="Details"
+      paneModal
       paneClose={paneClose}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
@@ -430,6 +285,7 @@ export default async function BusinessPage({
             {plural(grid.cells.filter(cell => cell.state !== 'waived').length, 'check')}
           </p>
         </header>
+        <BusinessTabs slug={slug} current="grid" />
         <LiveGrid slug={slug} initial={grid} active={query.cell} />
         <RunsList slug={slug} runs={await checkRunsOf(database, business.id, 10)} />
       </div>
