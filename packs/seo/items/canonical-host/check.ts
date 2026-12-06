@@ -67,6 +67,20 @@ async function judgeAlias(alias: string, canonical: URL): Promise<string | { dns
   if (!reached) return `${alias} does not reach ${canonical.origin}${error ? ` (${error})` : ''}: ${show(chain)}`
   if (chain.length > limit) return `${alias} takes ${chain.length} redirects to reach ${canonical.origin}, at most ${limit}: ${show(chain)}`
   if (chain.some(hop => !PERMANENT.includes(hop.status))) return `${alias} redirects temporarily (${show(chain)}): use 301 or 308`
+  return keepsPath(alias, canonical, limit)
+}
+
+/** A deep link with a query, as someone shared it on the other host: the redirect must land on the same path and query. */
+export const DEEP = '/standards-check/deep-link?ref=shared'
+
+/** A problem when the alias sends a deep link to the home page (or anywhere but its own path) on the canonical origin. */
+async function keepsPath(alias: string, canonical: URL, limit: number) {
+  const deep = new URL(DEEP, alias).href
+  const { chain, reached } = await follow(deep, canonical.origin, limit)
+  const last = chain.at(-1)?.location
+  if (!reached || !last) return `${deep} does not reach ${canonical.origin}: ${show(chain)}`
+  const landed = new URL(last, deep)
+  if (`${landed.pathname}${landed.search}` !== DEEP) return `${deep} redirects to ${landed.href}: the path and query are lost on the way to ${canonical.origin}`
 }
 
 /**

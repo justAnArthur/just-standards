@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every link from one page of the site to another answers 200, directly or through a single redirect: no 404s, no 5xx, no chains of redirects.
+The check passes on the PR's preview, and every link from one page of the site to another answers 200, directly or through a single redirect: no 404s, no 5xx, no chains of redirects; and a page that doesn't exist answers 404, so a broken link can be seen as one.
 
 ## Make what is missing
 - **Find each link's source:** a hard-coded `href` in a component, a menu or footer entry in the CMS, or a link inside rich text (blog posts and news often carry old URLs: `.html` pages, `/sk/` prefixes, the bare domain or `http://`).
@@ -15,6 +15,19 @@ The check passes on the PR's preview, and every link from one page of the site t
 
 ## Hand off only when
 A linked document is legally required (terms, a complaints form) and exists neither in the repo, the CMS, the site nor the business context: say which document and where it's linked.
+
+## Owning layer
+- **The site:** hard-coded links in components, the route table, `next.config` redirects.
+- **CMS content:** links inside documents, menus and footers: fix them in the content (a migration for many), every locale.
+- **Payload + Next on the shared toolkit (payload-www):** the redirects plugin and the not-found handling when the toolkit provides them.
+- **Infra:** a host-level catch-all or rewrite that answers 200 for every path.
+- Don't touch: other sites' redirects in a shared repo.
+
+## Forbidden shortcuts
+- A catch-all route or rewrite answering 200 (the home page, a search page) for any unknown path, so broken links look alive.
+- Redirecting unknown URLs to the home page.
+- Hiding broken links with `rel="nofollow"`, CSS, or a `span` with a click handler instead of an `<a href>`.
+- Deleting a link that has a working replacement.
 
 ## Don't
 - Redirect unknown URLs to the home page (a soft 404), or hide broken links with `rel="nofollow"` or CSS.
