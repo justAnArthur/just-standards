@@ -4,12 +4,15 @@ import { headers } from 'next/headers'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { currentUser, githubToken } from '../../../src/auth/index.ts'
-import { businessesOf, joinReachable, reposOf, syncInstallation } from '../../../src/businesses/index.ts'
+import { businessesOf, type Role, reposOf, roleIn, staleInstallations, syncInstallation, syncMemberships } from '../../../src/businesses/index.ts'
 import { db, schema } from '../../../src/db/index.ts'
 import { github, installUrl } from '../../../src/github/index.ts'
 import { pickReposAction } from '../../actions.ts'
 
 export const dynamic = 'force-dynamic'
+
+/** An installation's repos are read again from GitHub when the last read is older than this (webhooks may be lost). */
+const REFRESH_MS = 60 * 60_000
 
 /**
  * Step 2: pick repos. GitHub sends people here after installing the App (`installation_id`). Every installation the
@@ -23,11 +26,28 @@ export default async function PickRepos({ searchParams }: { searchParams: Promis
   const token = await githubToken(requestHeaders)
   const api = github()
   const fresh = Number((await searchParams).installation_id) || undefined
-  if (token) {
+  const problems: string[] = []
+  if (token && user.githubId) {
     const reachable = await api.userInstallations(token)
     const known = new Set((await database.select({ id: schema.githubInstallation.id }).from(schema.githubInstallation)).map(row => row.id))
-    for (const installation of reachable) if (!known.has(installation.id) || installation.id === fresh) await syncInstallation(database, api, installation.id)
-    await joinReachable(database, user.id, reachable)
+    const stale = new Set(await staleInstallations(database, [...known], new Date(Date.now() - REFRESH_MS)))
+    const roles = new Map<number, Role>()
+    for (const installation of reachable) {
+      const name = installation.account.login
+      try {
+        if (!known.has(installation.id) || stale.has(installation.id) || installation.id === fresh) await syncInstallation(database, api, installation.id)
+        if (installation.suspended_at) {
+          problems.push(`The App is suspended on ${name}.`)
+          continue
+        }
+        const role = await roleIn(api, token, user.githubId, installation)
+        if (role) roles.set(installation.id, role)
+      } catch (error) {
+        console.error(`syncing installation ${installation.id} (${name})`, error)
+        problems.push(`Couldn't read ${name} from GitHub just now; its repos may be out of date.`)
+      }
+    }
+    await syncMemberships(database, user.id, roles)
   }
   const businesses = await businessesOf(database, user.id)
   const install = installUrl()
@@ -40,6 +60,11 @@ export default async function PickRepos({ searchParams }: { searchParams: Promis
         </Link>
       </header>
       {!token && <p role="alert">Sign in with GitHub to see the accounts and orgs the App is installed on.</p>}
+      {problems.map(problem => (
+        <p key={problem} role="alert">
+          {problem}
+        </p>
+      ))}
       {businesses.length === 0 && (
         <EmptyState
           title="The App isn't installed anywhere you can reach"

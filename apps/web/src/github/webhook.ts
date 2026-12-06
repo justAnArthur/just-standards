@@ -39,5 +39,5 @@ const EVENTS = new Set(['installation', 'installation_repositories', 'repository
 /** The event behind a delivery, or undefined for one this app ignores. */
 export function parseEvent(name: string | null, body: string): WebhookEvent | undefined {
   if (!name || !EVENTS.has(name)) return undefined
-  return { event: name, ...JSON.parse(body) } as WebhookEvent
+  return { ...JSON.parse(body), event: name } as WebhookEvent
 }

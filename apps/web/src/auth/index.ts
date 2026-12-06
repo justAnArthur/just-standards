@@ -108,7 +108,7 @@ export async function currentUser(headers: Headers) {
   const github = await githubOf(await db(), session.user.id)
   const identity = github?.identity ?? undefined
   if (!(testSignInFor(e) && isTestUser(session.user.email)) && !allows(e.ALLOWED_GITHUB_USERS, identity)) return undefined
-  return { ...session.user, login: identity?.login ?? session.user.name }
+  return { ...session.user, login: identity?.login ?? session.user.name, githubId: identity?.id }
 }
 
 /**

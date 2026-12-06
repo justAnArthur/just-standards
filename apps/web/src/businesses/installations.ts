@@ -1,72 +1,94 @@
 // Installations into businesses: each account or org the App is installed on is one business, and webhooks keep its
 // installation and repos current.
-import { and, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi, Installation, Repo, WebhookEvent } from '../github/index.ts'
 
-const { asset, business, githubInstallation, installationRepo } = schema
+const { asset, business, githubInstallation, installationRepo, webhookDelivery } = schema
 
 type RepoRow = Pick<Repo, 'id' | 'full_name' | 'private'> & Partial<Pick<Repo, 'archived' | 'default_branch' | 'homepage'>>
 
-const repoValues = (installationId: number, repo: RepoRow) => ({
-  id: repo.id,
-  installationId,
-  fullName: repo.full_name,
-  private: repo.private,
-  archived: repo.archived ?? false,
-  defaultBranch: repo.default_branch ?? null,
-  homepage: repo.homepage || null,
-  removedAt: null,
-})
-
-async function upsertRepos(db: Db, installationId: number, repos: RepoRow[]) {
+/** Writes repos as GitHub reported them. Only a full sync (`revive`) brings back a repo marked removed. */
+async function upsertRepos(db: Db, installationId: number, repos: RepoRow[], revive: boolean) {
   for (const repo of repos) {
-    const values = repoValues(installationId, repo)
-    await db.insert(installationRepo).values(values).onConflictDoUpdate({ target: installationRepo.id, set: values })
+    const values = {
+      id: repo.id,
+      installationId,
+      fullName: repo.full_name,
+      private: repo.private,
+      archived: repo.archived ?? false,
+      defaultBranch: repo.default_branch ?? null,
+      homepage: repo.homepage || null,
+    }
+    await db
+      .insert(installationRepo)
+      .values(values)
+      .onConflictDoUpdate({ target: installationRepo.id, set: revive ? { ...values, removedAt: null } : values })
     await db.update(asset).set({ repo: repo.full_name }).where(eq(asset.repoId, repo.id))
   }
 }
 
-/** A slug free among businesses: the login, lowercased, then `-2`, `-3`… */
-async function freeSlug(db: Db, login: string): Promise<string> {
-  const base = login.toLowerCase().replace(/[^a-z0-9-]/g, '-')
-  const taken = new Set(
-    (
-      await db
-        .select({ slug: business.slug })
-        .from(business)
-        .where(sql`${business.slug} like ${`${base}%`}`)
-    ).map(row => row.slug),
-  )
-  let slug = base
-  for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`
-  return slug
-}
+const slugBase = (login: string) => login.toLowerCase().replace(/[^a-z0-9-]/g, '-')
+const isUniqueViolation = (error: unknown) =>
+  (error as { code?: string; cause?: { code?: string } })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505'
 
-/** The installation as GitHub has it, and its business (created on first sight, named after the account). */
-export async function upsertInstallation(db: Db, installation: Installation): Promise<string> {
+/**
+ * The installation's row and its business. The business is found by installation, else by account (a reinstall gets
+ * a new installation id: the business, its members and assets carry over), else created, named after the account.
+ * Concurrent first sightings (the redirect after install and the `created` webhook) settle on one business.
+ * `fromGithub`: the installation was just read from GitHub's API, so it exists (a webhook payload may be stale).
+ */
+export async function upsertInstallation(db: Db, installation: Installation, fromGithub: boolean): Promise<string> {
   const values = {
     id: installation.id,
     accountId: installation.account.id,
     accountLogin: installation.account.login,
     accountType: installation.account.type,
     suspendedAt: installation.suspended_at ? new Date(installation.suspended_at) : null,
-    deletedAt: null,
   }
-  await db.insert(githubInstallation).values(values).onConflictDoUpdate({ target: githubInstallation.id, set: values })
-  const [found] = await db.select({ id: business.id }).from(business).where(eq(business.installationId, installation.id))
-  if (found) return found.id
-  const id = crypto.randomUUID()
-  const slug = await freeSlug(db, installation.account.login)
-  await db.insert(business).values({ id, slug, name: installation.account.login, installationId: installation.id })
-  return id
+  await db
+    .insert(githubInstallation)
+    .values(values)
+    .onConflictDoUpdate({ target: githubInstallation.id, set: fromGithub ? { ...values, deletedAt: null } : values })
+
+  const own = async () => (await db.select({ id: business.id }).from(business).where(eq(business.installationId, installation.id)))[0]?.id
+  const found = await own()
+  if (found) return found
+
+  const [previous] = await db
+    .select({ id: business.id })
+    .from(business)
+    .innerJoin(githubInstallation, eq(githubInstallation.id, business.installationId))
+    .where(and(eq(githubInstallation.accountId, installation.account.id), isNotNull(githubInstallation.deletedAt)))
+  if (previous) {
+    await db.update(business).set({ installationId: installation.id }).where(eq(business.id, previous.id))
+    return previous.id
+  }
+
+  const base = slugBase(installation.account.login)
+  for (let n = 1; n < 50; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`
+    try {
+      const inserted = await db
+        .insert(business)
+        .values({ id: crypto.randomUUID(), slug, name: installation.account.login, installationId: installation.id })
+        .onConflictDoNothing({ target: business.installationId })
+        .returning({ id: business.id })
+      return inserted[0]?.id ?? (await own())!
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error
+    }
+  }
+  throw new Error(`no free slug for ${installation.account.login}`)
 }
 
 /** Reads the installation and every repo it grants from GitHub; repos it no longer grants are marked removed. */
 export async function syncInstallation(db: Db, api: GithubApi, installationId: number): Promise<string> {
-  const businessId = await upsertInstallation(db, await api.installation(installationId))
+  const installation = await api.installation(installationId)
+  const businessId = await upsertInstallation(db, installation, true)
+  if (installation.suspended_at) return businessId
   const repos = await api.installationRepos(installationId)
-  await upsertRepos(db, installationId, repos)
+  await upsertRepos(db, installationId, repos, true)
   const kept = repos.map(repo => repo.id)
   await db
     .update(installationRepo)
@@ -78,40 +100,82 @@ export async function syncInstallation(db: Db, api: GithubApi, installationId: n
         kept.length ? notInArray(installationRepo.id, kept) : undefined,
       ),
     )
+  await db.update(githubInstallation).set({ syncedAt: new Date() }).where(eq(githubInstallation.id, installationId))
   return businessId
 }
 
-/** Applies one webhook delivery. */
+/** Records a delivery id; false when it was already applied (a redelivery or a replay). */
+export async function firstDelivery(db: Db, id: string, event: string): Promise<boolean> {
+  const inserted = await db.insert(webhookDelivery).values({ id, event }).onConflictDoNothing().returning({ id: webhookDelivery.id })
+  return inserted.length > 0
+}
+
+export async function forgetDelivery(db: Db, id: string): Promise<void> {
+  await db.delete(webhookDelivery).where(eq(webhookDelivery.id, id))
+}
+
+/** Applies one webhook delivery. Deliveries can arrive out of order, so none brings back what was deleted. */
 export async function applyWebhook(db: Db, api: GithubApi, delivery: WebhookEvent): Promise<void> {
   const now = new Date()
   switch (delivery.event) {
-    case 'installation':
+    case 'installation': {
+      const id = delivery.installation.id
       if (delivery.action === 'deleted') {
-        await db.update(githubInstallation).set({ deletedAt: now }).where(eq(githubInstallation.id, delivery.installation.id))
-        await db.update(installationRepo).set({ removedAt: now }).where(eq(installationRepo.installationId, delivery.installation.id))
+        await db.update(githubInstallation).set({ deletedAt: now }).where(eq(githubInstallation.id, id))
+        await db.update(installationRepo).set({ removedAt: now }).where(eq(installationRepo.installationId, id))
         return
       }
-      if (delivery.action === 'created' || delivery.action === 'new_permissions_accepted') {
-        await syncInstallation(db, api, delivery.installation.id)
+      // GitHub's API is the truth for what exists now; a sync reads it (and a 404 means it is gone).
+      if (delivery.action === 'created' || delivery.action === 'new_permissions_accepted' || delivery.action === 'unsuspend') {
+        await syncInstallation(db, api, id)
         return
       }
-      await upsertInstallation(db, delivery.installation)
+      await upsertInstallation(db, delivery.installation, false)
       return
+    }
     case 'installation_repositories': {
-      await upsertInstallation(db, delivery.installation)
-      await upsertRepos(db, delivery.installation.id, delivery.repositories_added)
+      const id = delivery.installation.id
+      const [known] = await db.select().from(githubInstallation).where(eq(githubInstallation.id, id))
+      if (known?.deletedAt) return
+      if (!known) {
+        await syncInstallation(db, api, id)
+        return
+      }
+      await upsertRepos(db, id, delivery.repositories_added, true)
       const removed = delivery.repositories_removed.map(repo => repo.id)
-      if (removed.length) await db.update(installationRepo).set({ removedAt: now }).where(inArray(installationRepo.id, removed))
+      if (removed.length)
+        await db
+          .update(installationRepo)
+          .set({ removedAt: now })
+          .where(and(eq(installationRepo.installationId, id), inArray(installationRepo.id, removed)))
       return
     }
     case 'repository': {
-      const [known] = await db.select().from(installationRepo).where(eq(installationRepo.id, delivery.repository.id))
+      const installationId = delivery.installation?.id
+      if (!installationId) return
+      const [known] = await db
+        .select()
+        .from(installationRepo)
+        .where(and(eq(installationRepo.id, delivery.repository.id), eq(installationRepo.installationId, installationId)))
       if (!known) return
       if (delivery.action === 'deleted' || delivery.action === 'transferred') {
         await db.update(installationRepo).set({ removedAt: now }).where(eq(installationRepo.id, known.id))
         return
       }
-      await upsertRepos(db, known.installationId, [delivery.repository])
+      await upsertRepos(db, installationId, [delivery.repository], false)
     }
   }
 }
+
+/** Installations whose repos were last read before `before` (or never): the onboarding page refreshes them. */
+export const staleInstallations = async (db: Db, ids: number[], before: Date) =>
+  ids.length
+    ? (
+        await db
+          .select({ id: githubInstallation.id, syncedAt: githubInstallation.syncedAt })
+          .from(githubInstallation)
+          .where(inArray(githubInstallation.id, ids))
+      )
+        .filter(row => !row.syncedAt || row.syncedAt < before)
+        .map(row => row.id)
+    : []

@@ -1,33 +1,52 @@
 // What a member sees and changes: their businesses, a business's repos, its assets, its name.
-import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
-import type { Installation } from '../github/index.ts'
+import type { GithubApi, Installation } from '../github/index.ts'
 
 const { asset, business, githubInstallation, installationRepo, membership } = schema
 
 export class NotAllowed extends Error {}
 
+export type Role = 'owner' | 'member'
+
 /**
- * Makes the user a member of every business whose installation their GitHub token can reach (GitHub decides who
- * belongs to an org). The first member of a business owns it.
+ * Who the user is to an installation, as GitHub says now: on a user account only that user (owner); on an org its
+ * active members, admins as owners. Collaborators on single repos get nothing.
  */
-export async function joinReachable(db: Db, userId: string, reachable: Installation[]): Promise<void> {
-  const ids = reachable.map(installation => installation.id)
-  if (!ids.length) return
-  for (const { id } of await db.select({ id: business.id }).from(business).where(inArray(business.installationId, ids))) {
-    const [{ members }] = (await db.select({ members: count() }).from(membership).where(eq(membership.businessId, id))) as [{ members: number }]
-    await db
-      .insert(membership)
-      .values({ businessId: id, userId, role: members === 0 ? 'owner' : 'member' })
-      .onConflictDoNothing()
-  }
+export async function roleIn(api: GithubApi, userToken: string, githubUserId: number, installation: Installation): Promise<Role | undefined> {
+  if (installation.account.type === 'User') return installation.account.id === githubUserId ? 'owner' : undefined
+  const membership = await api.orgMembership(userToken, installation.account.login)
+  if (membership?.state !== 'active') return undefined
+  return membership.role === 'admin' ? 'owner' : 'member'
+}
+
+/**
+ * Brings the user's memberships in line with GitHub: a role for each business whose installation gave one, and none
+ * for the rest (left the org, lost access, uninstalled).
+ */
+export async function syncMemberships(db: Db, userId: string, roles: Map<number, Role>): Promise<void> {
+  const ids = [...roles.keys()]
+  const businesses = ids.length
+    ? await db.select({ id: business.id, installationId: business.installationId }).from(business).where(inArray(business.installationId, ids))
+    : []
+  await db.transaction(async tx => {
+    const keep = businesses.map(row => row.id)
+    await tx.delete(membership).where(and(eq(membership.userId, userId), keep.length ? notInArray(membership.businessId, keep) : undefined))
+    for (const row of businesses) {
+      const role = roles.get(row.installationId!)!
+      await tx
+        .insert(membership)
+        .values({ businessId: row.id, userId, role })
+        .onConflictDoUpdate({ target: [membership.businessId, membership.userId], set: { role } })
+    }
+  })
 }
 
 export interface BusinessSummary {
   id: string
   slug: string
   name: string
-  account: string | null
+  account: string
   assets: number
   role: 'owner' | 'member'
 }
@@ -38,8 +57,8 @@ export async function businessesOf(db: Db, userId: string): Promise<BusinessSumm
     .select({ id: business.id, slug: business.slug, name: business.name, account: githubInstallation.accountLogin, role: membership.role })
     .from(membership)
     .innerJoin(business, eq(business.id, membership.businessId))
-    .leftJoin(githubInstallation, eq(githubInstallation.id, business.installationId))
-    .where(eq(membership.userId, userId))
+    .innerJoin(githubInstallation, eq(githubInstallation.id, business.installationId))
+    .where(and(eq(membership.userId, userId), isNull(githubInstallation.deletedAt)))
     .orderBy(asc(business.name))
   const counts = new Map<string, number>()
   if (rows.length)
@@ -63,7 +82,8 @@ export async function businessFor(db: Db, userId: string, slug: string) {
     .select({ business, role: membership.role })
     .from(business)
     .innerJoin(membership, and(eq(membership.businessId, business.id), eq(membership.userId, userId)))
-    .where(eq(business.slug, slug))
+    .innerJoin(githubInstallation, eq(githubInstallation.id, business.installationId))
+    .where(and(eq(business.slug, slug), isNull(githubInstallation.deletedAt)))
   if (!row) throw new NotAllowed(`no business ${slug} for this user`)
   return { ...row.business, role: row.role }
 }
@@ -101,29 +121,36 @@ export async function pickRepos(db: Db, userId: string, slug: string, repoIds: n
   const owned = await businessFor(db, userId, slug)
   const grantable = new Map((await reposOf(db, owned.id)).map(repo => [repo.id, repo]))
   const wanted = new Set(repoIds.filter(id => grantable.has(id)))
-  const current = await db
-    .select()
-    .from(asset)
-    .where(and(eq(asset.businessId, owned.id), eq(asset.kind, 'repo')))
-  const gone = current.filter(row => row.repoId === null || !wanted.has(row.repoId)).map(row => row.id)
-  if (gone.length) await db.delete(asset).where(inArray(asset.id, gone))
-  const have = new Set(current.map(row => row.repoId))
-  const taken = new Set(current.filter(row => !gone.includes(row.id)).map(row => row.slug))
-  for (const id of wanted) {
-    if (have.has(id)) continue
-    const repo = grantable.get(id)!
-    const name = repo.fullName.split('/')[1] ?? repo.fullName
-    await db.insert(asset).values({
-      id: crypto.randomUUID(),
-      businessId: owned.id,
-      slug: freeAssetSlug(taken, name),
-      kind: 'repo',
-      name,
-      repoId: id,
-      repo: repo.fullName,
-      url: repo.homepage,
-    })
-  }
+  await db.transaction(async tx => {
+    // One pick at a time per business: a double-submitted form waits here instead of racing.
+    await tx.select({ id: business.id }).from(business).where(eq(business.id, owned.id)).for('update')
+    const current = await tx
+      .select()
+      .from(asset)
+      .where(and(eq(asset.businessId, owned.id), eq(asset.kind, 'repo')))
+    const gone = current.filter(row => row.repoId === null || !wanted.has(row.repoId)).map(row => row.id)
+    if (gone.length) await tx.delete(asset).where(inArray(asset.id, gone))
+    const have = new Set(current.map(row => row.repoId))
+    const taken = new Set((await tx.select({ slug: asset.slug }).from(asset).where(eq(asset.businessId, owned.id))).map(row => row.slug))
+    for (const id of wanted) {
+      if (have.has(id)) continue
+      const repo = grantable.get(id)!
+      const name = repo.fullName.split('/')[1] ?? repo.fullName
+      await tx
+        .insert(asset)
+        .values({
+          id: crypto.randomUUID(),
+          businessId: owned.id,
+          slug: freeAssetSlug(taken, name),
+          kind: 'repo',
+          name,
+          repoId: id,
+          repo: repo.fullName,
+          url: repo.homepage,
+        })
+        .onConflictDoNothing()
+    }
+  })
 }
 
 /** Renames a business; its slug (and URL) stays. */

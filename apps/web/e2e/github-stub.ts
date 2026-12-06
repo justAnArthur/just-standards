@@ -14,6 +14,7 @@ Bun.serve({
   fetch(request) {
     const url = new URL(request.url)
     if (url.pathname === '/user/installations') return Response.json({ total_count: 1, installations: page(url, [installation]) })
+    if (url.pathname === '/user/memberships/orgs/utegsk') return Response.json({ state: 'active', role: 'admin' })
     if (url.pathname === `/app/installations/${installation.id}`) return Response.json(installation)
     if (url.pathname === `/app/installations/${installation.id}/access_tokens`)
       return Response.json({ token: 'ghs_stub', expires_at: new Date(Date.now() + 3_600_000).toISOString() })

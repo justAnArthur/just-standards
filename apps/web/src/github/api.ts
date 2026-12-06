@@ -84,6 +84,19 @@ export class GithubApi {
     return this.all<Installation>('/user/installations', userToken, 'installations')
   }
 
+  /**
+   * The signed-in user's membership of an org (GitHub App user tokens need the App's `members: read`), or undefined
+   * when they aren't a member.
+   */
+  async orgMembership(userToken: string, org: string): Promise<{ state: 'active' | 'pending'; role: 'admin' | 'member' } | undefined> {
+    try {
+      return await this.request(`/user/memberships/orgs/${encodeURIComponent(org)}`, userToken)
+    } catch (error) {
+      if (error instanceof GithubError && (error.status === 404 || error.status === 403)) return undefined
+      throw error
+    }
+  }
+
   installation(id: number): Promise<Installation> {
     return this.request<Installation>(`/app/installations/${id}`, this.jwt())
   }
