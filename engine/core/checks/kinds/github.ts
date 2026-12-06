@@ -1,7 +1,7 @@
 import { assertValue } from '../expect.ts'
 import type { Check, GithubField, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
-import { run } from '../../shell/index.ts'
+import { ghBin, run } from '../../shell/index.ts'
 
 type GithubCheck = Extract<Check, { kind: 'github' }>
 
@@ -26,7 +26,7 @@ function meta(repo: string) {
   const cached = metas.get(repo)
   if (cached) return cached
   const [owner, name] = repo.split('/') as [string, string]
-  const loaded = run(['gh', 'api', 'graphql', '-F', `owner=${owner}`, '-F', `name=${name}`, '-f', `query=${QUERY}`]).then(result => {
+  const loaded = run([ghBin(), 'api', 'graphql', '-F', `owner=${owner}`, '-F', `name=${name}`, '-f', `query=${QUERY}`]).then(result => {
     if (!result.ok) throw new Error(result.stderr || `gh api graphql failed for ${repo}`)
     return JSON.parse(result.stdout).data.repository as Meta
   })
@@ -36,12 +36,12 @@ function meta(repo: string) {
 
 /** A file's text from the default branch on GitHub, or undefined when it isn't there. */
 export async function remoteFile(repo: string, path: string) {
-  const result = await run(['gh', 'api', `repos/${repo}/contents/${path}`, '-H', 'Accept: application/vnd.github.raw'])
+  const result = await run([ghBin(), 'api', `repos/${repo}/contents/${path}`, '-H', 'Accept: application/vnd.github.raw'])
   return result.ok ? result.stdout : undefined
 }
 
 async function field(repo: string, name: GithubField): Promise<string | string[] | undefined> {
-  if (name === 'readme') return (await run(['gh', 'api', `repos/${repo}/readme`, '-H', 'Accept: application/vnd.github.raw'])).stdout || undefined
+  if (name === 'readme') return (await run([ghBin(), 'api', `repos/${repo}/readme`, '-H', 'Accept: application/vnd.github.raw'])).stdout || undefined
   const m = await meta(repo)
   const values: Record<Exclude<GithubField, 'readme'>, string | string[] | undefined> = {
     description: m.description ?? undefined,
@@ -58,6 +58,9 @@ export async function github(check: GithubCheck, { asset }: Context): Promise<Ou
   if (!asset.repo) return { state: 'error', evidence: `asset ${asset.id} has no repo` }
   const failures: string[] = []
   try {
+    if (check.public_only && (await meta(asset.repo)).isPrivate) {
+      return { state: 'pass', evidence: `github.com/${asset.repo} is private: this standard holds only public repos` }
+    }
     for (const expect of check.expect) {
       const failure = await assertValue(expect.field, await field(asset.repo, expect.field), expect)
       if (failure) failures.push(failure)
