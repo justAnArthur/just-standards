@@ -23,6 +23,7 @@ export {
   type PackSourceRow,
   packsOf,
   packsPicked,
+  recipeOf,
   refreshPackSource,
   removePackSource,
   setAssetStandards,

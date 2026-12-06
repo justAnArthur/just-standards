@@ -10,6 +10,9 @@ import type { CheckRequest, CheckSource, Executor } from './executor.ts'
 
 const { asset, business, checkRun, installationRepo } = schema
 
+/** The most of a run's stderr kept for its page: the tail, where the error usually is. */
+const LOG_MAX = 16_000
+
 /** A run still `running` after this long lost its process; another may start. */
 const STALE_MS = 30 * 60_000
 
@@ -168,6 +171,7 @@ export async function executeCheckRun(
         state: failed ? 'failed' : 'done',
         finishedAt: new Date(),
         error: exitCode === 0 ? null : stderr.trim().slice(-2000) || `exited with ${exitCode}`,
+        log: stderr.trim().slice(-LOG_MAX) || null,
       })
       .where(eq(checkRun.id, runId))
   } catch (error) {

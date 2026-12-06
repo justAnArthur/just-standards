@@ -5,6 +5,7 @@ import Button from '@justanarthur/modo-ui/components/actions/button'
 import Sidebar from '@justanarthur/modo-ui/components/navigation/sidebar'
 import DesktopShell from '@justanarthur/modo-ui/blocks/desktop-shell'
 import { useIcon } from '@justanarthur/modo-ui/lib/icon-context'
+import { cn } from '@justanarthur/modo-ui/lib/utils'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { type ReactNode, useLayoutEffect, useState } from 'react'
@@ -47,8 +48,13 @@ function Title({ crumbs }: { crumbs: Crumb[] }) {
         {crumbs.map((crumb, index) => {
           const last = index === crumbs.length - 1
           return (
-            <li key={crumb.label} className="flex min-w-0 items-center gap-1.5">
-              {index > 0 && <span aria-hidden>›</span>}
+            // On a phone only the page's own crumb shows: the sidebar has the way back.
+            <li key={crumb.label} className={cn('min-w-0 items-center gap-1.5', last ? 'flex' : 'hidden sm:flex')}>
+              {index > 0 && (
+                <span aria-hidden className={cn(last && 'hidden sm:inline')}>
+                  ›
+                </span>
+              )}
               {crumb.href && !last ? (
                 <Link
                   href={crumb.href}

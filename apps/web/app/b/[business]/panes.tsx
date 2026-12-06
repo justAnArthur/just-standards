@@ -1,0 +1,214 @@
+'use client'
+// The business page's side panes, as the desktop app's: a cell (its check, result, history and waiver) and an item
+// (what it asks, why, its sources and recipe, and its cells). Each has its own URL (`?cell=`, `?item=`); Esc closes
+// it, Tab stays inside it, and focus goes back to what opened it.
+import Badge from '@justanarthur/modo-ui/components/data-display/badge'
+import Markdown from '@justanarthur/modo-ui/components/data-display/markdown'
+import type { Asset, Business, CellStatus, LoadedItem, LoadedPack, Result } from '@justanarthur/modo-ui-standards'
+import CellDetail from '@justanarthur/modo-ui-standards/blocks/cell-detail'
+import ItemDetail from '@justanarthur/modo-ui-standards/blocks/item-detail'
+import Link from 'next/link'
+import { useRouter, useSearchParams } from 'next/navigation'
+import { type ReactNode, useEffect, useRef } from 'react'
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+
+/** `?key=value` on the current URL, other params kept, the other panes' params dropped. */
+export function usePaneHref() {
+  const params = useSearchParams()
+  return (key: 'cell' | 'item' | 'edit' | null, value?: string) => {
+    const next = new URLSearchParams(params)
+    for (const pane of ['cell', 'item', 'edit']) next.delete(pane)
+    if (key && value) next.set(key, value)
+    const query = next.toString()
+    return query ? `?${query}` : '?'
+  }
+}
+
+/** A pane: labelled, with its own focus loop and Esc to close. */
+export function PaneFrame({ label, children }: { label: string; children: ReactNode }) {
+  const router = useRouter()
+  const href = usePaneHref()
+  const root = useRef<HTMLDivElement>(null)
+  const close = href(null)
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    const first = root.current?.querySelector<HTMLElement>('h2, h1')
+    first?.setAttribute('tabindex', '-1')
+    first?.focus()
+    return () => {
+      if (opener?.isConnected) opener.focus()
+    }
+  }, [])
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only keeps Tab inside and closes on Esc; its controls are the focusable ones.
+    <div
+      ref={root}
+      role="dialog"
+      aria-label={label}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto select-text"
+      onKeyDown={event => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          router.push(close, { scroll: false })
+        }
+        if (event.key !== 'Tab' || !root.current) return
+        const stops = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null)
+        const [first, last] = [stops[0], stops.at(-1)]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last?.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first?.focus()
+        }
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** What the item asks for, past its check: severity, kind, sources and the recipe. */
+export function StandardInfo({ item, recipe }: { item: LoadedItem; recipe?: string }) {
+  const extra = item as LoadedItem & { severity?: string; category?: string; sources?: { title: string; url: string }[] }
+  return (
+    <div className="flex flex-col gap-6 px-5 pb-5">
+      <section className="flex flex-col gap-2">
+        <h3 className="m-0 text-subtitle text-foreground">Standard</h3>
+        <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-body">
+          <dt className="text-muted-foreground">Severity</dt>
+          <dd className="m-0">
+            <Badge size="compact" variant="outline">
+              {extra.severity ?? 'should'}
+            </Badge>
+          </dd>
+          <dt className="text-muted-foreground">Pack</dt>
+          <dd className="m-0 text-foreground">
+            {item.pack} · v{item.version}
+          </dd>
+          {extra.category && (
+            <>
+              <dt className="text-muted-foreground">About</dt>
+              <dd className="m-0 text-foreground">{extra.category}</dd>
+            </>
+          )}
+          <dt className="text-muted-foreground">Applies to</dt>
+          <dd className="m-0 text-foreground">{(item.applies_to as string[]).join(', ')}</dd>
+        </dl>
+      </section>
+      {extra.sources && extra.sources.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="m-0 text-subtitle text-foreground">Sources</h3>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {extra.sources.map(source => (
+              <li key={source.url}>
+                <a href={source.url} className="text-body text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+                  {source.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <section className="flex flex-col gap-2">
+        <h3 className="m-0 text-subtitle text-foreground">Recipe</h3>
+        {recipe ? <Markdown className="text-body">{recipe}</Markdown> : <p className="m-0 text-body text-muted-foreground">This item has no recipe.</p>}
+      </section>
+    </div>
+  )
+}
+
+export interface CellPaneProps {
+  slug: string
+  cell: CellStatus
+  item: LoadedItem
+  pack: LoadedPack
+  asset: Asset
+  business: Business
+  history: Result[]
+  failingSince?: string
+  /** The run that made the last result. */
+  runId?: string
+  recipe?: string
+  recheck: () => Promise<void>
+}
+
+export function CellPane({ slug, cell, item, pack, asset, business, history, failingSince, runId, recipe, recheck }: CellPaneProps) {
+  const router = useRouter()
+  const href = usePaneHref()
+  return (
+    <PaneFrame label={`${item.title} on ${asset.url ?? asset.repo ?? asset.id}`}>
+      <CellDetail
+        cell={cell}
+        item={item}
+        pack={pack}
+        asset={asset}
+        business={business}
+        workers={[]}
+        history={history}
+        fixDisabled
+        fixDisabledReason="Fix runs start from your machine, once it is connected (a later phase)."
+        waiveDisabled
+        waiveDisabledReason="Switch the item off for this asset in its standards instead."
+        onRecheck={() => void recheck()}
+        onClose={() => router.push(href(null), { scroll: false })}
+        className="shrink-0 overflow-visible"
+      />
+      <div className="flex flex-col gap-2 px-5 pb-6">
+        {failingSince && (
+          <p className="m-0 text-body text-foreground">
+            Failing since{' '}
+            <time dateTime={failingSince} suppressHydrationWarning>
+              {new Date(failingSince).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}
+            </time>
+            .
+          </p>
+        )}
+        {runId && (
+          <Link
+            href={`/b/${slug}/runs/${runId}`}
+            className="text-body text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+          >
+            The run that checked it last
+          </Link>
+        )}
+        <Link
+          href={href('item', item.key)}
+          scroll={false}
+          className="text-body text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
+        >
+          This item on every asset
+        </Link>
+      </div>
+      <StandardInfo item={item} recipe={recipe} />
+    </PaneFrame>
+  )
+}
+
+export interface ItemPaneProps {
+  item: LoadedItem
+  pack: LoadedPack
+  business: Business
+  cells: CellStatus[]
+  recipe?: string
+}
+
+export function ItemPane({ item, pack, business, cells, recipe }: ItemPaneProps) {
+  const router = useRouter()
+  const href = usePaneHref()
+  return (
+    <PaneFrame label={item.title}>
+      <ItemDetail
+        item={item}
+        pack={pack}
+        businesses={[business]}
+        status={{ [business.id]: cells }}
+        onOpenCell={cell => router.push(href('cell', `${cell.asset}:${cell.item}`), { scroll: false })}
+        onClose={() => router.push(href(null), { scroll: false })}
+        className="shrink-0 overflow-visible"
+      />
+      <StandardInfo item={item} recipe={recipe} />
+    </PaneFrame>
+  )
+}

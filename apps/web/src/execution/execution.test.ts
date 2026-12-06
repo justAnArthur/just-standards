@@ -3,9 +3,20 @@ import { eq } from 'drizzle-orm'
 import { adoptionOf, setAssetStandards, syncMemberships, upsertInstallation } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
-import { gridOf } from '../results/index.ts'
+import { failingSinceOf, gridOf, historyOf } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
-import { executeCheckRun, executorFor, executorKind, FakeExecutor, fakeState, RunInProgress, requestFor, startCheckRun } from './index.ts'
+import {
+  checkRunOf,
+  checkRunsOf,
+  executeCheckRun,
+  executorFor,
+  executorKind,
+  FakeExecutor,
+  fakeState,
+  RunInProgress,
+  requestFor,
+  startCheckRun,
+} from './index.ts'
 
 const setUp = async () => {
   const db = await memoryDb()
@@ -161,4 +172,43 @@ test('a result for a cell the run doesn’t check is dropped', async () => {
   await executeCheckRun(db, runId, sneaky)
   expect(await db.select().from(schema.result)).toEqual([])
   expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).cells.find(cell => cell.item === 'website/icons')?.state).toBe('waived')
+})
+
+test('a run’s page: who started it, where, when, its results by state, and the tail of its log', async () => {
+  const { db, business } = await setUp()
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  const noisy = {
+    run: async (_: unknown, onLine: (line: string) => Promise<void> | void) => {
+      const at = new Date().toISOString()
+      await onLine(
+        JSON.stringify({
+          type: 'result',
+          asset: 'acme-site',
+          item: 'website/icons',
+          item_version: 1,
+          state: 'fail',
+          evidence: 'no icon',
+          checked_at: at,
+          ms: 5,
+        }),
+      )
+      await onLine(
+        JSON.stringify({ type: 'result', asset: 'acme-site', item: 'website/og-image', item_version: 1, state: 'pass', evidence: 'ok', checked_at: at, ms: 5 }),
+      )
+      return { exitCode: 1, stderr: 'chromium: warming up\none check crashed' }
+    },
+  }
+  await executeCheckRun(db, runId, noisy)
+  const [listed] = await checkRunsOf(db, business.id)
+  expect(listed).toMatchObject({ id: runId, state: 'done', executor: 'fake', startedBy: 'u', counts: { pass: 1, fail: 1, error: 0 } })
+  const detail = await checkRunOf(db, business.id, runId)
+  expect(detail?.log).toBe('chromium: warming up\none check crashed')
+  expect(detail?.startedAt).toBeInstanceOf(Date)
+  expect(detail?.finishedAt).toBeInstanceOf(Date)
+  expect(await checkRunOf(db, 'another-business', runId)).toBeUndefined()
+
+  // The cell's history and since when it fails.
+  expect((await historyOf(db, 'a', 'website/icons')).map(row => row.state)).toEqual(['fail'])
+  expect(await failingSinceOf(db, 'a', 'website/icons')).toBeInstanceOf(Date)
+  expect(await failingSinceOf(db, 'a', 'website/og-image')).toBeUndefined()
 })

@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, packsPicked, sourcesOf } from '../../../src/businesses/index.ts'
+import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, packsPicked, recipeOf, sourcesOf } from '../../../src/businesses/index.ts'
 import type { CliPack } from '../../../src/grid/index.ts'
-import { failStale } from '../../../src/execution/index.ts'
-import { gridOf } from '../../../src/results/index.ts'
+import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
+import { failingSinceOf, gridOf, historyOf } from '../../../src/results/index.ts'
 import { STEP, TITLE } from '../../_ui/journey.tsx'
 import { LinkButton } from '../../_ui/link-button.tsx'
 import { plural, signedInPage } from '../../_ui/session.ts'
@@ -31,6 +32,8 @@ import { AddWebsite, ContextForm, RenameForm, WebsiteRow } from './forms.tsx'
 import { AssetStandards, DefaultsForm, SourcesPanel } from './standards.tsx'
 import { groupsFor, packGroups } from './standards-view.ts'
 import { LiveGrid } from './live-grid.tsx'
+import { CellPane, ItemPane } from './panes.tsx'
+import { RunsList } from './runs-list.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,7 +49,7 @@ export default async function BusinessPage({
   searchParams,
 }: {
   params: Promise<{ business: string }>
-  searchParams: Promise<{ change?: string; edit?: string }>
+  searchParams: Promise<{ change?: string; edit?: string; cell?: string; item?: string }>
 }) {
   const { user, database, businesses, nav } = await signedInPage()
   const { business: slug } = await params
@@ -78,6 +81,8 @@ export default async function BusinessPage({
   const progress = setupProgress(states)
   const change: Change | undefined = query.change === 'standards' || query.change === 'details' ? query.change : undefined
   const here = `/b/${slug}`
+  // Closing a pane keeps the setup step open that was being changed.
+  const paneClose = query.change ? `${here}?change=${query.change}` : here
   const account = businesses.find(row => row.slug === slug)?.account ?? slug
   const crumbs = [{ label: 'Businesses', href: '/dashboard' }, { label: business.name }]
 
@@ -181,8 +186,71 @@ export default async function BusinessPage({
     ),
     context: <ContextForm context={business.contextMd} max={CONTEXT_MAX} action={setContextAction.bind(null, slug)} />,
   }
+  // A cell's or an item's pane, by its URL: `?cell=<asset>:<pack/item>`, `?item=<pack/item>`.
+  const lookup = (key: string) => {
+    for (const { pack } of catalog) {
+      const item = pack.entries.find(entry => entry.key === key)
+      if (item) return { item, pack }
+    }
+    return undefined
+  }
+  let detail: ReactNode
+  if (query.cell) {
+    const at = query.cell.indexOf(':')
+    const [assetSlug, key] = [query.cell.slice(0, at), query.cell.slice(at + 1)]
+    const row = assets.find(asset => asset.slug === assetSlug)
+    const found = lookup(key)
+    const gridAsset = grid.business.assets.find(asset => asset.id === assetSlug)
+    if (row && found && gridAsset) {
+      const history = await historyOf(database, row.id, key)
+      const cell = grid.cells.find(c => c.asset === assetSlug && c.item === key) ?? {
+        asset: assetSlug,
+        item: key,
+        title: found.item.title,
+        state: 'unchecked' as const,
+      }
+      const since = await failingSinceOf(database, row.id, key)
+      detail = (
+        <CellPane
+          slug={slug}
+          cell={cell}
+          item={found.item}
+          pack={found.pack}
+          asset={gridAsset}
+          business={grid.business}
+          history={history.map(entry => ({
+            business: slug,
+            asset: assetSlug,
+            item: key,
+            item_version: entry.itemVersion,
+            state: entry.state,
+            evidence: entry.evidence,
+            checked_at: entry.checkedAt.toISOString(),
+            ms: entry.ms,
+          }))}
+          {...(since ? { failingSince: since.toISOString() } : {})}
+          {...(history[0] ? { runId: history[0].checkRunId } : {})}
+          recipe={await recipeOf(database, business.id, key)}
+          recheck={runChecksAction.bind(null, slug, [key])}
+        />
+      )
+    }
+  } else if (query.item) {
+    const found = lookup(query.item)
+    if (found)
+      detail = (
+        <ItemPane
+          item={found.item}
+          pack={found.pack}
+          business={grid.business}
+          cells={grid.cells.filter(cell => cell.item === found.item.key)}
+          recipe={await recipeOf(database, business.id, found.item.key)}
+        />
+      )
+  }
+
   const run = (
-    <form action={runChecksAction.bind(null, slug)}>
+    <form action={runChecksAction.bind(null, slug, [])}>
       <Submit size="compact" variant={states.run === 'done' ? 'tertiary' : 'primary'} disabled={running || assets.length === 0}>
         {running ? 'Checking…' : 'Run checks'}
       </Submit>
@@ -201,7 +269,7 @@ export default async function BusinessPage({
         </LinkButton>
       )
     return (
-      <Shell login={user.login} businesses={nav} crumbs={crumbs}>
+      <Shell login={user.login} businesses={nav} crumbs={crumbs} pane={detail} paneLabel="Details" paneClose={paneClose}>
         <Steps
           title={`Set up ${business.name}`}
           lead={`${progress.done} of ${progress.of} steps done. Next, the grid: every asset against every item of its standards.`}
@@ -293,42 +361,44 @@ export default async function BusinessPage({
     )
   }
 
-  const editing = query.edit === '1'
-  const pane = editing && (
-    <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-5">
-      <header className="flex items-start gap-3">
-        <h2 className="min-w-0 flex-1 text-title text-foreground">Edit {business.name}</h2>
-        <LinkButton href={here} variant="ghost" size="compact">
-          Close
-        </LinkButton>
-      </header>
-      <RenameForm name={business.name} action={renameAction.bind(null, slug)} />
-      <section aria-labelledby="pane-websites" className="flex flex-col gap-3">
-        <h3 id="pane-websites" className="text-subtitle text-foreground">
-          Assets and context
-        </h3>
-        {forms.assets}
-        {forms.context}
-      </section>
-      <section aria-labelledby="pane-standards" className="flex flex-col gap-3">
-        <h3 id="pane-standards" className="text-subtitle text-foreground">
-          Standards
-        </h3>
-        {forms.standards()}
-      </section>
-      <section aria-labelledby="pane-repos" className="flex flex-col gap-2">
-        <h3 id="pane-repos" className="text-subtitle text-foreground">
-          Repos
-        </h3>
-        <p className="text-caption text-muted-foreground">
-          {plural(repos.length, 'repo')} from @{account}.{' '}
-          <Link href={`/onboarding/repos#${slug}`} className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
-            Pick repos
-          </Link>
-        </p>
-      </section>
-    </div>
-  )
+  const editing = query.edit === '1' && !detail
+  const pane =
+    detail ??
+    (editing && (
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-5">
+        <header className="flex items-start gap-3">
+          <h2 className="min-w-0 flex-1 text-title text-foreground">Edit {business.name}</h2>
+          <LinkButton href={here} variant="ghost" size="compact">
+            Close
+          </LinkButton>
+        </header>
+        <RenameForm name={business.name} action={renameAction.bind(null, slug)} />
+        <section aria-labelledby="pane-websites" className="flex flex-col gap-3">
+          <h3 id="pane-websites" className="text-subtitle text-foreground">
+            Assets and context
+          </h3>
+          {forms.assets}
+          {forms.context}
+        </section>
+        <section aria-labelledby="pane-standards" className="flex flex-col gap-3">
+          <h3 id="pane-standards" className="text-subtitle text-foreground">
+            Standards
+          </h3>
+          {forms.standards()}
+        </section>
+        <section aria-labelledby="pane-repos" className="flex flex-col gap-2">
+          <h3 id="pane-repos" className="text-subtitle text-foreground">
+            Repos
+          </h3>
+          <p className="text-caption text-muted-foreground">
+            {plural(repos.length, 'repo')} from @{account}.{' '}
+            <Link href={`/onboarding/repos#${slug}`} className="text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
+              Pick repos
+            </Link>
+          </p>
+        </section>
+      </div>
+    ))
 
   return (
     <Shell
@@ -346,8 +416,8 @@ export default async function BusinessPage({
         </span>
       }
       pane={pane || undefined}
-      paneLabel={`Edit ${business.name}`}
-      paneClose={here}
+      paneLabel={detail ? 'Details' : `Edit ${business.name}`}
+      paneClose={paneClose}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
         <header className="flex flex-col gap-1">
@@ -357,7 +427,8 @@ export default async function BusinessPage({
             {plural(grid.cells.filter(cell => cell.state !== 'waived').length, 'check')}
           </p>
         </header>
-        <LiveGrid slug={slug} initial={grid} />
+        <LiveGrid slug={slug} initial={grid} active={query.cell} />
+        <RunsList slug={slug} runs={await checkRunsOf(database, business.id, 10)} />
       </div>
     </Shell>
   )

@@ -3,6 +3,7 @@
 import type { LoadedPack } from '@justanarthur/modo-ui-standards'
 import { type CliPack, toModel } from '../grid/index.ts'
 import builtin from './builtin.json' with { type: 'json' }
+import recipes from './recipes.json' with { type: 'json' }
 
 /** Packs as the engine prints them (items in place), shaped as the kit takes them (items as entries). */
 export const toPacks = (cli: CliPack[]): LoadedPack[] => toModel({ dir: '', businesses: [], workers: [], packs: cli }).packs
@@ -11,6 +12,9 @@ const packs: LoadedPack[] = toPacks(builtin as unknown as CliPack[])
 
 /** Every built-in pack, with its items as entries. */
 export const builtinPacks = (): LoadedPack[] => packs
+
+/** A built-in item's recipe (`recipe.md`), Markdown: how to make it pass. */
+export const builtinRecipe = (key: string): string | undefined => (recipes as Record<string, string>)[key]
 
 /** The packs a new business adopts: every built-in one. */
 export const defaultPacks = (): string[] => packs.map(pack => pack.id)
@@ -32,5 +36,5 @@ export {
   type PackState,
   standardsOf,
 } from './adoption.ts'
-export { generate } from './generate.ts'
+export { generate, generateWithRecipes } from './generate.ts'
 export { clashes, type ReadSource, readSource, sourceRepo } from './sources.ts'

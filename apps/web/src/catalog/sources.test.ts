@@ -35,6 +35,7 @@ test('a source’s packs and items are read as data, pinned to a commit', async 
     'packs/rental/items/prices/item.yml': item('prices'),
     'packs/rental/items/deposit/item.yml': item('deposit'),
     'packs/rental/items/prices/check.ts': 'never read',
+    'packs/rental/items/prices/recipe.md': '# Show prices\nWith VAT.',
     'README.md': '# x',
   })
   const source = await readSource(api, 'utegsk/standards-uteg', undefined, 'ghs_x')
@@ -49,6 +50,8 @@ test('a source’s packs and items are read as data, pinned to a commit', async 
       ],
     ],
   ])
+  expect((source.packs[0]!.items[0] as { recipe?: string }).recipe).toBe('# Show prices\nWith VAT.')
+  expect((source.packs[0]!.items[1] as { recipe?: string }).recipe).toBeUndefined()
   expect((await readSource(api, 'utegsk/standards-uteg', 'v2')).sha).toBe('def456')
 })
 

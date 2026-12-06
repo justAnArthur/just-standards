@@ -203,13 +203,13 @@ export async function setSourceTrustedAction(slug: string, sourceId: string, tru
 }
 
 /** Press Run: records a check run and starts its workflow; the grid polls until it ends. */
-export async function runChecksAction(slug: string) {
+export async function runChecksAction(slug: string, items: string[] = []) {
   const user = await signedIn()
   const e = env()
   const kind = executorKind(e)
   const database = await db()
   try {
-    const runId = await startCheckRun(database, user.id, slug, kind)
+    const runId = await startCheckRun(database, user.id, slug, kind, items.slice(0, 50))
     await start(checkRunWorkflow, [runId, kind]).catch(async error => {
       await failRun(database, runId, error)
       throw error
