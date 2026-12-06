@@ -45,6 +45,8 @@ export default defineConfig({
             GITHUB_APP_ID: '1',
             GITHUB_APP_SLUG: 'just-standards-test',
             GITHUB_APP_PRIVATE_KEY: appKey,
+            CHECK_EXECUTOR: 'fake',
+            FAKE_EXECUTOR_DELAY_MS: '20',
           },
         },
       ]

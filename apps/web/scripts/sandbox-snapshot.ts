@@ -1,0 +1,110 @@
+// `node scripts/sandbox-snapshot.ts [--ref <git sha>]`: builds the Vercel Sandbox snapshot checks run in, and prints its
+// id (SANDBOX_SNAPSHOT_ID) and the Chromium binary inside it (STANDARDS_CHROMIUM for the sandbox).
+//
+// The owner runs it, from apps/web, with Vercel credentials: VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID, or a
+// VERCEL_OIDC_TOKEN from `vercel env pull`. It boots the default image (vercel/sandbox/universal: Ubuntu, with Bun and
+// passwordless sudo), installs Bun if missing, gh, Chromium with its system libraries, and the engine at --ref in
+// /opt/just-standards; smoke-tests them; then snapshots the sandbox, which stops it. The snapshot never expires.
+// Node (24+, which runs TypeScript), not Bun: the SDK needs Node's undici, which Bun replaces with one it can't load.
+import { parseArgs } from 'node:util'
+import { type Command, Sandbox } from '@vercel/sandbox'
+import { z } from 'zod'
+
+const ENGINE_DIR = '/opt/just-standards'
+const BROWSERS_DIR = '/opt/ms-playwright'
+const REPO = 'https://github.com/justAnArthur/just-standards'
+
+const Env = z.object({
+  VERCEL_TOKEN: z.string().optional(),
+  VERCEL_TEAM_ID: z.string().optional(),
+  VERCEL_PROJECT_ID: z.string().optional(),
+})
+const e = Env.parse(process.env)
+const credentials =
+  e.VERCEL_TOKEN && e.VERCEL_TEAM_ID && e.VERCEL_PROJECT_ID ? { token: e.VERCEL_TOKEN, teamId: e.VERCEL_TEAM_ID, projectId: e.VERCEL_PROJECT_ID } : {}
+
+const { values } = parseArgs({ options: { ref: { type: 'string', default: 'main' } } })
+const ref = values.ref ?? 'main'
+if (!/^[\w./-]+$/.test(ref)) throw new Error(`not a git ref: ${ref}`)
+
+/** Runs a bash script in the sandbox, printing its output; fails on a non-zero exit. Returns its stdout. */
+async function sh(sandbox: Sandbox, title: string, script: string, sudo = false): Promise<string> {
+  console.log(`\n== ${title}`)
+  const command: Command = await sandbox.runCommand({ cmd: 'bash', args: ['-euo', 'pipefail', '-c', script], sudo, detached: true })
+  let stdout = ''
+  for await (const log of command.logs()) {
+    if (log.stream === 'stdout') stdout += log.data
+    ;(log.stream === 'stdout' ? process.stdout : process.stderr).write(log.data)
+  }
+  const done = await command.wait()
+  if (done.exitCode !== 0) throw new Error(`${title}: exit ${done.exitCode}`)
+  return stdout.trim()
+}
+
+const sandbox = await Sandbox.create({ timeout: 45 * 60_000, resources: { vcpus: 4 }, ...credentials })
+console.log(`sandbox ${sandbox.name}`)
+try {
+  await sh(
+    sandbox,
+    'Bun',
+    `command -v bun >/dev/null || (curl -fsSL https://bun.sh/install | BUN_INSTALL=/usr/local bash)
+     bun="$(command -v bun)"; [ "$bun" = /usr/local/bin/bun ] || ln -sf "$bun" /usr/local/bin/bun
+     /usr/local/bin/bun --version`,
+    true,
+  )
+
+  await sh(
+    sandbox,
+    'gh',
+    `if ! command -v gh >/dev/null; then
+       mkdir -p -m 755 /etc/apt/keyrings
+       curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /etc/apt/keyrings/githubcli-archive-keyring.gpg
+       chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
+       echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+       apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q gh
+     fi
+     gh --version`,
+    true,
+  )
+
+  // apps/ is the web app: the engine needs none of it, and its dependencies are large.
+  const user = await sh(sandbox, 'the default user', 'id -un')
+  await sh(sandbox, 'engine folder', `mkdir -p ${ENGINE_DIR} ${BROWSERS_DIR} && chown ${user} ${ENGINE_DIR} ${BROWSERS_DIR}`, true)
+  await sh(
+    sandbox,
+    `engine at ${ref}`,
+    `git clone -q ${REPO} ${ENGINE_DIR}
+     cd ${ENGINE_DIR} && git checkout -q ${ref} && git log -1 --format='%H %s'
+     rm -rf apps && bun install --production`,
+  )
+
+  // The engine's own playwright-core installs the Chromium revision it drives; --with-deps adds the system libraries.
+  await sh(
+    sandbox,
+    'Chromium',
+    `cd ${ENGINE_DIR} && PLAYWRIGHT_BROWSERS_PATH=${BROWSERS_DIR} /usr/local/bin/bun node_modules/playwright-core/cli.js install --with-deps chromium
+     chmod -R a+rX ${BROWSERS_DIR}`,
+    true,
+  )
+  const chromium = await sh(sandbox, 'Chromium binary', `find ${BROWSERS_DIR} -type f -name chrome -path '*/chromium-*' | head -1`)
+  if (!chromium) throw new Error(`no chrome binary under ${BROWSERS_DIR}`)
+
+  await sh(
+    sandbox,
+    'smoke test',
+    `bun ${ENGINE_DIR}/engine/cli/standards.ts --help | head -3
+     mkdir -p /tmp/smoke/businesses && STANDARDS_WORKSPACE=/tmp/smoke bun ${ENGINE_DIR}/engine/cli/standards.ts validate --json | tail -3
+     cd ${ENGINE_DIR} && bun -e "import { chromium } from 'playwright-core'; const b = await chromium.launch({ executablePath: '${chromium}' }); console.log('chromium', b.version()); await b.close()"
+     rm -rf /tmp/smoke`,
+  )
+
+  console.log('\n== snapshot (stops the sandbox)')
+  const snapshot = await sandbox.snapshot({ expiration: 0 })
+  // The snapshot is what's kept; the sandbox it was taken from isn't needed any more.
+  await sandbox.delete().catch(() => undefined)
+  console.log(`\nSANDBOX_SNAPSHOT_ID=${snapshot.snapshotId}`)
+  console.log(`SANDBOX_CHROMIUM=${chromium}`)
+} catch (error) {
+  await sandbox.stop().catch(() => undefined)
+  throw error
+}

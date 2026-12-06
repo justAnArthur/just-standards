@@ -42,6 +42,17 @@ export const Env = z.object({
   /** Who may sign in: comma-separated GitHub user ids (survive renames) or logins, `*` for anyone. justAnArthur's id. */
   ALLOWED_GITHUB_USERS: z.string().default('88618060'),
 
+  /**
+   * Where checks run: `sandbox` (Vercel Sandbox from SANDBOX_SNAPSHOT_ID) or `fake` (made-up results, for tests and
+   * local development). Unset: sandbox when a snapshot is set, else fake off production.
+   */
+  CHECK_EXECUTOR: z.enum(['sandbox', 'fake']).optional(),
+  /** The sandbox snapshot `node scripts/sandbox-snapshot.ts` printed, and the Chromium path inside it. */
+  SANDBOX_SNAPSHOT_ID: z.string().optional(),
+  SANDBOX_CHROMIUM: z.string().optional(),
+  /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
+  FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
+
   /** Turns on the test-only sign-in (Playwright). Ignored in production. */
   TEST_SIGN_IN_SECRET: secret.optional(),
 })

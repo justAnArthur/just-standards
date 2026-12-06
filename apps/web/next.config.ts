@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next'
+import { withWorkflow } from 'workflow/next'
 
 const config: NextConfig = {
   // PGlite (local development and tests) loads its own WebAssembly; don't bundle it.
@@ -9,4 +10,5 @@ const config: NextConfig = {
   },
 }
 
-export default config
+// Vercel Workflow: one durable workflow per check run (src/execution/workflow.ts).
+export default withWorkflow(config)
