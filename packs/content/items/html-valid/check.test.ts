@@ -31,7 +31,7 @@ const nu = Bun.serve({
 })
 
 const page = (body: string) => `<!doctype html>\n<html lang="en">\n<head><title>t</title></head>\n<body>\n${body}\n</body>\n</html>`
-const site = (pages: Record<string, string>, status: Record<string, number> = {}) =>
+const site = (pages: Record<string, string>, status: Record<string, number> = {}, listed = Object.keys(pages)) =>
   Bun.serve({
     port: 0,
     fetch(request) {
@@ -39,7 +39,7 @@ const site = (pages: Record<string, string>, status: Record<string, number> = {}
       if (pathname === '/robots.txt') return new Response('')
       if (pathname === '/sitemap.xml')
         return new Response(
-          `<urlset>${Object.keys(pages)
+          `<urlset>${listed
             .map(path => `<url><loc>${origin}${path}</loc></url>`)
             .join('')}</urlset>`,
         )
@@ -122,4 +122,17 @@ test('a local checker is preferred: vnu on the PATH, else STANDARDS_VNU_JAR with
   process.env.STANDARDS_VNU_JAR = '/opt/vnu.jar'
   expect(localChecker()).toEqual(Bun.which('java') ? ['java', '-jar', '/opt/vnu.jar'] : undefined)
   delete process.env.STANDARDS_VNU_JAR
+})
+
+test('junk: a sitemap of one URL and clean first pages; an error on a page the links reach still fails', async () => {
+  const links = ['/a', '/b', '/c', '/d', '/e'].map(path => `<a href="${path}">${path}</a>`).join('')
+  const server = site(
+    { '/': page(`<p>${links}</p>`), '/a': page('<p>a</p>'), '/b': page('<p>b</p>'), '/c': page('<p>c</p>'), '/d': page('<p>d</p>'), '/e': page('<center>e</center>') },
+    {},
+    ['/'],
+  )
+  servers.push(server)
+  const outcome = await check(server.url.origin)
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/e:5: The “center” element is obsolete.')
 })

@@ -1,29 +1,66 @@
 import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
 import { anchorsOf, isHome } from 'just-standards/sdk/site'
+import { visibleText } from 'just-standards/sdk/text'
 
-export default async function notFound({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  const url = resolve(`/__standards-404-check-${crypto.randomUUID().slice(0, 8)}`, asset.url)
+/** Words a 404 page needs besides its links: a heading and a sentence saying the page isn't there. */
+export const MIN_WORDS = 4
+
+/** Elements a visitor doesn't see: a link home inside one doesn't count. */
+const HIDDEN =
+  '[hidden], [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i], template, noscript, script'
+
+/** The page without what a visitor doesn't see. */
+const shown = (html: string) =>
+  new HTMLRewriter()
+    .on(HIDDEN, { element: element => void element.remove() })
+    .transform(new Response(html))
+    .text()
+
+const words = (text: string) => text.split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word)).length
+
+/** What's wrong with the answer to one unknown URL, or undefined for a 404 page that says so and links home. */
+async function problemOf(url: string, site: string): Promise<string | { error: string } | undefined> {
   let response: Response
   try {
     response = await get(url)
   } catch (error) {
-    return { state: 'error', evidence: `${url} did not answer (${(error as Error).message})` }
+    return { error: `${url} did not answer (${(error as Error).message})` }
   }
   const html = await response.text()
   const where = response.url && response.url !== url ? ` (redirected to ${response.url})` : ''
-
-  if (response.status === 200) return { state: 'fail', evidence: `${url} answered 200${where}: a soft 404, so crawlers index a page that isn't there` }
-  if (response.status !== 404 && response.status !== 410) return { state: 'fail', evidence: `${url} answered ${response.status}${where}, expected 404` }
+  if (response.status === 200) return `${url} answered 200${where}: a soft 404, so crawlers index a page that isn't there`
+  if (response.status !== 404 && response.status !== 410) return `${url} answered ${response.status}${where}, expected 404`
   if (!/html/.test(response.headers.get('content-type') ?? '')) {
-    return { state: 'fail', evidence: `${url} answered 404 with ${response.headers.get('content-type') || 'no content type'}, not an HTML page` }
+    return `${url} answered 404 with ${response.headers.get('content-type') || 'no content type'}, not an HTML page`
   }
-  const links = await anchorsOf(html)
+  const visible = await shown(html)
+  const text = await visibleText(visible)
+  const links = await anchorsOf(visible)
   const page = response.url || url
-  if (!links.some(link => URL.canParse(link.href, page) && isHome(new URL(link.href, page).href, asset.url as string))) {
-    const body = (html.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] ?? '').replace(/<(script|style|template)[\s\S]*?<\/\1>/gi, '').replace(/<[^>]+>/g, '')
-    const empty = body.trim() === '' ? ': its body is empty as served, so the page only exists once JavaScript runs' : ''
-    return { state: 'fail', evidence: `${url} answers 404, but its HTML has no link to the home page (${links.length} links)${empty}` }
+  const home = links.filter(link => URL.canParse(link.href, page) && isHome(new URL(link.href, page).href, site))
+  if (home.length === 0) {
+    const empty = text === '' ? ': its body is empty as served, so the page only exists once JavaScript runs' : ''
+    return `${url} answers 404, but its HTML has no visible link to the home page (${links.length} links)${empty}`
   }
-  return { state: 'pass', evidence: `${url} answers 404 with an HTML page that links home` }
+  // a bare link home is a dead end with an exit sign: the page must say what happened
+  const linkWords = links.reduce((sum, link) => sum + words(link.text), 0)
+  if (words(text) - linkWords < MIN_WORDS) return `${url} answers 404 with a link home, but says nothing else (${words(text)} words of text)`
+}
+
+/**
+ * Unknown URLs, at the top and deep in a section, answer 404 with an HTML page a visitor sees: it says the page isn't
+ * there and links home.
+ */
+export default async function notFound({ asset }: Context): Promise<Outcome> {
+  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  const token = crypto.randomUUID().slice(0, 8)
+  const urls = [resolve(`/__standards-404-check-${token}`, asset.url), resolve(`/__standards/404-check/${token}/missing`, asset.url)]
+  const problems: string[] = []
+  for (const url of urls) {
+    const problem = await problemOf(url, asset.url)
+    if (typeof problem === 'object') return { state: 'error', evidence: problem.error }
+    if (problem) problems.push(problem)
+  }
+  if (problems.length) return { state: 'fail', evidence: problems.join('; ') }
+  return { state: 'pass', evidence: `${urls.join(' and ')} answer 404 with an HTML page that says so and links home` }
 }

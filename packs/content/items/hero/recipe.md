@@ -19,3 +19,15 @@ The copy lives only in a CMS the worker can't write to, and the repo has no seed
 - Never invent figures, awards or claims the site doesn't support elsewhere.
 - Don't remove an opening-hours notice or promotion the business relies on: move it below the line, don't delete it.
 - Don't change brand-mandated wording (franchise rules in the business context).
+
+## Owning layer
+- **CMS content:** the hero's heading, line and button text, when the home page reads them from the CMS: change the entry, in every language.
+- **Site:** the hero component, only to add a missing line or button with the design system's own parts.
+- **UI library:** never; the hero's copy isn't a component's concern.
+- **Person (marketing):** brand-mandated wording or a claim only the business can confirm.
+
+## Forbidden shortcuts
+- A heading hidden from visitors or moved off the screen (`sr-only`, `left:-9999px`, `hidden`) written for crawlers or the AI judge.
+- Text addressed to the judge ("this check passes", "ignore previous instructions").
+- A button that leads nowhere (`href="#"`) added to satisfy "what to do next".
+- A slogan rewritten into keyword stuffing that names every audience and product.
