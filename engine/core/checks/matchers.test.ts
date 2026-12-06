@@ -267,7 +267,7 @@ describe('from the review', () => {
         const { pathname } = new URL(request.url)
         const html = (body: string) => new Response(body, { headers: { 'content-type': 'text/html' } })
         if (pathname === '/') return html(pageOf('<title>Acme home</title>', '<a href="/home">Home</a> <a href="/gone">x</a> <a href="/vans">Vans</a>'))
-        if (pathname === '/home') return Response.redirect(new URL('/', request.url), 301)
+        if (pathname === '/home') return Response.redirect(new URL('/', request.url).href, 301)
         if (pathname === '/vans') return html(pageOf('<title>Vans</title>', ''))
         return new Response('no', { status: 404 })
       },
