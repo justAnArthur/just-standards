@@ -65,6 +65,34 @@ export function cvss3(vector: string) {
   return roundUp(Math.min(changed ? 1.08 * (impact + exploitability) : impact + exploitability, 10))
 }
 
+const RANK: Record<string, number> = { N: 0, L: 1, H: 2 }
+
+/**
+ * A CVSS v4.0 vector scored by its v3.1 equivalent (v4's exact score needs its macrovector table): the same attack
+ * vector, complexity (AT:P counts as AC:H), privileges and interaction (UI:P/A as R), the vulnerable system's impact
+ * raised to the subsequent systems' where those are higher, and scope changed when a subsequent system is hit. The
+ * severity band it gives matches v4's for the common vectors; undefined for anything else.
+ */
+export function cvss4(vector: string) {
+  if (!/^CVSS:4\.0\//.test(vector)) return undefined
+  const m = Object.fromEntries(
+    vector
+      .split('/')
+      .slice(1)
+      .map(part => part.split(':') as [string, string]),
+  )
+  const impact = (own?: string, next?: string) => {
+    if (own === undefined || next === undefined || !(own in RANK) || !(next in RANK)) return undefined
+    return RANK[own]! >= RANK[next]! ? own : next
+  }
+  const [c, i, a] = [impact(m.VC, m.SC), impact(m.VI, m.SI), impact(m.VA, m.SA)]
+  const ui = ({ N: 'N', P: 'R', A: 'R' } as Record<string, string>)[m.UI as string]
+  if (!c || !i || !a || !ui || !['N', 'P'].includes(m.AT as string)) return undefined
+  const ac = m.AT === 'P' ? 'H' : m.AC
+  const changed = [m.SC, m.SI, m.SA].some(x => x !== 'N')
+  return cvss3(`CVSS:3.1/AV:${m.AV}/AC:${ac}/PR:${m.PR}/UI:${ui}/S:${changed ? 'C' : 'U'}/C:${c}/I:${i}/A:${a}`)
+}
+
 const fromScore = (score: number): Severity => (score >= 9 ? 'critical' : score >= 7 ? 'high' : score >= 4 ? 'medium' : score > 0 ? 'low' : 'unknown')
 const fromLabel = (label?: string): Severity | undefined => {
   const value = label?.toLowerCase()
@@ -72,14 +100,14 @@ const fromLabel = (label?: string): Severity | undefined => {
   if (value === 'moderate' || value === 'medium') return 'medium'
 }
 
-/** The record's severity: GitHub's label (`database_specific.severity`), else the CVSS v3 vector's score; a malicious package is critical. */
+/** The record's severity: GitHub's label (`database_specific.severity`), else the CVSS v3 or v4 vector's score; a malicious package is critical. */
 export function severityOf(vuln: Vuln): Severity {
   if (vuln.id.startsWith('MAL-')) return 'critical'
   const label =
     fromLabel(vuln.database_specific?.severity) ??
     vuln.affected?.map(a => fromLabel(a.database_specific?.severity ?? a.ecosystem_specific?.severity)).find(Boolean)
   if (label) return label
-  const scores = (vuln.severity ?? []).map(s => cvss3(s.score)).filter((score): score is number => score !== undefined)
+  const scores = (vuln.severity ?? []).map(s => cvss3(s.score) ?? cvss4(s.score)).filter((score): score is number => score !== undefined)
   return scores.length ? fromScore(Math.max(...scores)) : 'unknown'
 }
 

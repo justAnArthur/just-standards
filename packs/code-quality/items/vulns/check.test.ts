@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
-import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
-import dependencyVulns, { byPackage, cvss3, fixedIn, severityOf, type Vuln } from './check.ts'
+import { contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
+import dependencyVulns, { byPackage, cvss3, cvss4, fixedIn, severityOf, type Vuln } from './check.ts'
 import { markDev, parseLockfile } from '../../lockfiles.ts'
 
 describe('lockfiles', () => {
@@ -90,6 +90,19 @@ describe('severity', () => {
     expect(cvss3('CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H')).toBe(8.8)
     expect(cvss3('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N')).toBeUndefined()
   })
+  test('junk: a record scored only by a CVSS v4 vector is not unknown: its band matches v4', () => {
+    const v4 = (rest: string) => `CVSS:4.0/${rest}`
+    expect(severityOf({ id: 'CVE-4', severity: [{ type: 'CVSS_V4', score: v4('AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N') }] })).toBe('critical')
+    // v4 8.5
+    expect(severityOf({ id: 'CVE-5', severity: [{ type: 'CVSS_V4', score: v4('AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N') }] })).toBe('high')
+    // v4 6.9 and a stored XSS's 5.1
+    expect(severityOf({ id: 'CVE-6', severity: [{ type: 'CVSS_V4', score: v4('AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N') }] })).toBe('medium')
+    expect(severityOf({ id: 'CVE-7', severity: [{ type: 'CVSS_V4', score: v4('AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:N/SC:L/SI:L/SA:N') }] })).toBe('medium')
+    expect(cvss4('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:N/SC:N/SI:N/SA:N')).toBe(0)
+    expect(cvss4('CVSS:4.0/AV:N/AC:L')).toBeUndefined()
+    expect(cvss4('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')).toBeUndefined()
+  })
+
   test("GitHub's label first, then CVSS; a malicious package is critical", () => {
     expect(
       severityOf({
@@ -153,11 +166,11 @@ const osv = Bun.serve({
     return VULNS[id] ? Response.json(VULNS[id]) : Response.json({ code: 5, message: 'Bug not found.' }, { status: 404 })
   },
 })
-process.env.STANDARDS_OSV_URL = osv.url.origin
+const restore = setEnv({ STANDARDS_OSV_URL: osv.url.origin })
 const dirs: string[] = []
 afterAll(async () => {
   osv.stop(true)
-  delete process.env.STANDARDS_OSV_URL
+  restore()
   await Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true })))
 })
 const check = async (files: Record<string, string>) => {
@@ -228,9 +241,12 @@ test('no advisories pass; batches stay within OSV’s 1000 queries', async () =>
 })
 
 test('OSV down is an error', async () => {
-  process.env.STANDARDS_OSV_URL = 'http://127.0.0.1:1'
-  const down = await check({ 'package.json': DEPS, 'package-lock.json': lockOf({ react: '19.0.1' }) })
-  expect(down.state).toBe('error')
-  expect(down.evidence).toEndWith('nothing was audited')
-  process.env.STANDARDS_OSV_URL = osv.url.origin
+  const back = setEnv({ STANDARDS_OSV_URL: 'http://127.0.0.1:1' })
+  try {
+    const down = await check({ 'package.json': DEPS, 'package-lock.json': lockOf({ react: '19.0.1' }) })
+    expect(down.state).toBe('error')
+    expect(down.evidence).toEndWith('nothing was audited')
+  } finally {
+    back()
+  }
 })
