@@ -7,7 +7,8 @@
 export function challenged(response: { status: number; headers: Headers }) {
   for (const header of ['x-vercel-mitigated', 'cf-mitigated']) {
     const value = response.headers.get(header)
-    if (value) return `the host's firewall answered ${response.status} (${header}: ${value}) instead of the site, so the checker was treated as a bot and nothing was read`
+    if (value)
+      return `the host's firewall answered ${response.status} (${header}: ${value}) instead of the site, so the checker was treated as a bot and nothing was read`
   }
   if (response.status === 429) return `the host answered 429 (rate limited) instead of the page`
 }

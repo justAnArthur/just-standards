@@ -6,8 +6,7 @@ import { importProblems } from '../catalog/index.ts'
 import { ConfigError, loadWorkspace } from './load.ts'
 import { ENGINE_ROOT, readSources, syncSources } from './pack-sources.ts'
 
-const item = (id: string) =>
-  `id: ${id}\nversion: 1\ntitle: ${id}\nwhy: because\napplies_to: [repo]\ncategory: docs\ncheck: { kind: script }\n`
+const item = (id: string) => `id: ${id}\nversion: 1\ntitle: ${id}\nwhy: because\napplies_to: [repo]\ncategory: docs\ncheck: { kind: script }\n`
 
 /** A pack source in its own folder: one pack whose check imports only the SDK. */
 async function source(packId = 'house', manifest = 'sdk: 1\n') {
@@ -71,7 +70,10 @@ describe('pack sources', () => {
 
   test('validate flags a pack that imports outside its own folder', async () => {
     const src = await source()
-    await Bun.write(join(src, 'packs/house/items/rule/helper.ts'), "export { closeBrowser } from '../../../../../core/browser.ts'\nexport { x } from '../../lib.ts'\n")
+    await Bun.write(
+      join(src, 'packs/house/items/rule/helper.ts'),
+      "export { closeBrowser } from '../../../../../core/browser.ts'\nexport { x } from '../../lib.ts'\n",
+    )
     const ws = await loadWorkspace(await workspace(`- { id: house, path: ${src} }\n`))
     const problems = (await importProblems(ws)).filter(p => p.startsWith('house:'))
     expect(problems).toEqual(['house: items/rule/helper.ts imports ../../../../../core/browser.ts, outside the pack: use just-standards/sdk'])

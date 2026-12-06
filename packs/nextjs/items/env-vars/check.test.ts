@@ -13,9 +13,11 @@ afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: tru
 
 test('public names and server-only secrets pass', async () => {
   const outcome = await run({
-    '.env.example': 'NEXT_PUBLIC_SITE_URL=\nNEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=\nNEXT_PUBLIC_MAPBOX_TOKEN=\nCMS_API_TOKEN=\n# NEXT_PUBLIC_OLD_SECRET= is commented out\n',
+    '.env.example':
+      'NEXT_PUBLIC_SITE_URL=\nNEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=\nNEXT_PUBLIC_MAPBOX_TOKEN=\nCMS_API_TOKEN=\n# NEXT_PUBLIC_OLD_SECRET= is commented out\n',
     'lib/cms.ts': "import 'server-only'\nexport const token = process.env.CMS_API_TOKEN\n",
-    'components/Map.tsx': "'use client'\nexport const Map = () => <div data-url={process.env.NEXT_PUBLIC_SITE_URL} data-env={process.env.NODE_ENV} data-build={process.env.BUILD_ID} />\n",
+    'components/Map.tsx':
+      "'use client'\nexport const Map = () => <div data-url={process.env.NEXT_PUBLIC_SITE_URL} data-env={process.env.NODE_ENV} data-build={process.env.BUILD_ID} />\n",
     'next.config.ts': 'export default { env: { BUILD_ID: process.env.GIT_SHA } }\n',
   })
   expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('no secret is NEXT_PUBLIC_') })

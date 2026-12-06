@@ -69,7 +69,10 @@ export async function removeWorker(ws: Workspace, id: string) {
   findWorker(ws, id)
   const user = ws.businesses.find(b => b.worker === id)
   if (user) throw new ConfigError(`${user.id} uses worker ${id} as its default`)
-  await writeWorkers(ws, ws.workers.filter(w => w.id !== id))
+  await writeWorkers(
+    ws,
+    ws.workers.filter(w => w.id !== id),
+  )
 }
 
 /** Appends a permission rule to the worker's `allow`, once. */
@@ -113,7 +116,11 @@ export async function initWorkspace(dir: string) {
 }
 
 /** `owner/name` of a GitHub remote URL, lower-cased: GitHub ignores case. */
-const repoOf = (url: string) => url.trim().match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i)?.[1]?.toLowerCase()
+const repoOf = (url: string) =>
+  url
+    .trim()
+    .match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i)?.[1]
+    ?.toLowerCase()
 
 const tilde = (path: string) => (path.startsWith(homedir() + sep) ? `~${path.slice(homedir().length)}` : path)
 

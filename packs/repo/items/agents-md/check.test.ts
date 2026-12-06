@@ -10,7 +10,9 @@ const run = async (files: Record<string, string>) => {
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
-const manifest = JSON.stringify({ scripts: { dev: 'next dev', build: 'cross-env NODE_OPTIONS=--no-deprecation next build', test: 'vitest run', lint: 'eslint .' } })
+const manifest = JSON.stringify({
+  scripts: { dev: 'next dev', build: 'cross-env NODE_OPTIONS=--no-deprecation next build', test: 'vitest run', lint: 'eslint .' },
+})
 
 test('no AGENTS.md or CLAUDE.md fails', async () => {
   expect((await run({ 'README.md': '# x' })).evidence).toStartWith('no AGENTS.md or CLAUDE.md')

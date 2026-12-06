@@ -103,7 +103,8 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   if (robots.status >= 500) return { state: 'fail', evidence: `${robots.robots} answered ${robots.status}: crawlers read that as disallow all` }
 
   const baseline = await fetchAs(asset.url)
-  if (baseline.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${baseline.status || `nothing (${baseline.error})`} to a plain request` }
+  if (baseline.status !== 200)
+    return { state: 'error', evidence: `${asset.url} answered ${baseline.status || `nothing (${baseline.error})`} to a plain request` }
 
   const groups = parseRobots(robots.text)
   const failures: string[] = []

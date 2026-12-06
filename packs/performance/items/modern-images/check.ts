@@ -69,7 +69,9 @@ export default async function modernImages(visits: Visit[], _ctx: Context): Prom
     }
   }
   const failures = [
-    ...(legacy.length ? [`${legacy.length} of ${content} content images not AVIF/WebP: ${legacy.slice(0, SHOWN).join(', ')}${legacy.length > SHOWN ? '…' : ''}`] : []),
+    ...(legacy.length
+      ? [`${legacy.length} of ${content} content images not AVIF/WebP: ${legacy.slice(0, SHOWN).join(', ')}${legacy.length > SHOWN ? '…' : ''}`]
+      : []),
     ...(oversized.length ? [`${oversized.length} oversized: ${oversized.slice(0, SHOWN).join(', ')}${oversized.length > SHOWN ? '…' : ''}`] : []),
   ]
   if (failures.length) return { state: 'fail', evidence: failures.join('; ') }

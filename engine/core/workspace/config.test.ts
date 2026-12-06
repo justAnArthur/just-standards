@@ -36,7 +36,11 @@ beforeAll(async () => {
   env = { ...process.env, STANDARDS_WORKSPACE: ws, STANDARDS_GH_BIN: gh, FAKE_GH_LOG: join(dir, 'gh.log'), HOME: join(dir, 'home') }
 
   const git = (cwd: string, ...args: string[]) =>
-    Bun.spawn(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, stdout: 'ignore', stderr: 'ignore' }).exited
+    Bun.spawn(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+      cwd,
+      stdout: 'ignore',
+      stderr: 'ignore',
+    }).exited
   await git(dir, 'init', '-q', '-b', 'main', 'origin')
   await Bun.write(join(dir, 'origin/README.md'), '# widgets\n')
   await git(join(dir, 'origin'), 'add', '.')
@@ -86,11 +90,21 @@ describe('standards workspace init', () => {
 
 describe('standards worker', () => {
   test('set adds a worker, replaces one in place, and reads the old default mode as manual', async () => {
-    const added = await standards(['worker', 'set', '--json', JSON.stringify({ id: 'haiku', runtime: 'claude-code', model: 'haiku', permission_mode: 'default' })])
+    const added = await standards([
+      'worker',
+      'set',
+      '--json',
+      JSON.stringify({ id: 'haiku', runtime: 'claude-code', model: 'haiku', permission_mode: 'default' }),
+    ])
     expect(added.code).toBe(0)
     expect(added.json()).toEqual({ id: 'haiku', runtime: 'claude-code', profile: '~/.claude', model: 'haiku', permission_mode: 'manual', allow: [] })
 
-    const replaced = await standards(['worker', 'set', '--json', JSON.stringify({ id: 'opus-fixer', runtime: 'claude-code', model: 'opus', permission_mode: 'bypassPermissions' })])
+    const replaced = await standards([
+      'worker',
+      'set',
+      '--json',
+      JSON.stringify({ id: 'opus-fixer', runtime: 'claude-code', model: 'opus', permission_mode: 'bypassPermissions' }),
+    ])
     expect(replaced.code).toBe(0)
     const saved = await workers()
     expect(saved.map(w => w.id)).toEqual(['sonnet-fixer', 'opus-fixer', 'opus-reviewer', 'haiku'])

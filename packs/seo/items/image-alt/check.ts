@@ -99,9 +99,19 @@ export default async function imageAlt(ctx: Context): Promise<Outcome> {
     decorative += images.filter(image => image.attrs.alt?.trim() === '').length
     const unnamed = links.filter(link => link.images.length > 0 && !link.named && !link.text.trim() && !link.images.some(image => image.attrs.alt?.trim()))
     const path = pathOf(page.url)
-    if (missing.length) problems.push(`${path}: ${missing.length} of ${images.length} img have no alt (${missing.slice(0, 2).map(image => short(image.src)).join(', ')})`)
-    if (placeholder.length) problems.push(`${path}: alt "${placeholder[0]?.attrs.alt}" is a file name or placeholder${placeholder.length > 1 ? ` (and ${placeholder.length - 1} more)` : ''}`)
-    if (unnamed.length) problems.push(`${path}: ${unnamed.length} links hold only an image with no alt text, so they have no name (${short(unnamed[0]?.images[0]?.src ?? '')})`)
+    if (missing.length)
+      problems.push(
+        `${path}: ${missing.length} of ${images.length} img have no alt (${missing
+          .slice(0, 2)
+          .map(image => short(image.src))
+          .join(', ')})`,
+      )
+    if (placeholder.length)
+      problems.push(
+        `${path}: alt "${placeholder[0]?.attrs.alt}" is a file name or placeholder${placeholder.length > 1 ? ` (and ${placeholder.length - 1} more)` : ''}`,
+      )
+    if (unnamed.length)
+      problems.push(`${path}: ${unnamed.length} links hold only an image with no alt text, so they have no name (${short(unnamed[0]?.images[0]?.src ?? '')})`)
   }
 
   const sample = `${total} img on ${pages.length} pages, ${decorative} marked decorative with alt=""`

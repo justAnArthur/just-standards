@@ -4,7 +4,11 @@ import fleetData, { lacksOf } from './check.ts'
 
 const car = (name: string, offers: unknown) => ld({ '@type': 'Product', name, offers })
 const full = (name: string) =>
-  html(car(name, { '@type': 'Offer', price: 46, priceCurrency: 'EUR' }), `<h1>${name}</h1><dl><dt>Počet miest</dt><dd>5 miestne</dd><dt>Prevodovka</dt><dd>Automat</dd><dt>Batožina</dt><dd>3 batožiny</dd></dl><p>Cena od <b>46,00 €</b> / deň</p>`, 'sk')
+  html(
+    car(name, { '@type': 'Offer', price: 46, priceCurrency: 'EUR' }),
+    `<h1>${name}</h1><dl><dt>Počet miest</dt><dd>5 miestne</dd><dt>Prevodovka</dt><dd>Automat</dd><dt>Batožina</dt><dd>3 batožiny</dd></dl><p>Cena od <b>46,00 €</b> / deň</p>`,
+    'sk',
+  )
 
 const good = site(
   {

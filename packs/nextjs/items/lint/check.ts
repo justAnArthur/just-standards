@@ -39,6 +39,7 @@ export default (ctx: Context) =>
     }
     const manifest = manifests.get(app.root ? `${app.root}/package.json` : 'package.json') ?? ''
     if (/"eslintConfig"\s*:/.test(manifest) && NEXT_RULES.test(manifest)) return { pass: 'package.json eslintConfig uses eslint-config-next' }
-    if (eslint.length > 0) return { fail: `${eslint.join(', ')} doesn't use eslint-config-next, so Next's own rules (no-img-element, no-sync-scripts, the hooks rules) don't run` }
+    if (eslint.length > 0)
+      return { fail: `${eslint.join(', ')} doesn't use eslint-config-next, so Next's own rules (no-img-element, no-sync-scripts, the hooks rules) don't run` }
     return { fail: 'no ESLint or Biome config: Next 16 no longer lints during the build, and no linter runs its rules' }
   })

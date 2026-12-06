@@ -34,7 +34,10 @@ const ctx = (repo: string) => ({ asset: { id: 'code', kind: 'repo', repo } }) as
 const homepage = (public_only: boolean) => ({ kind: 'github' as const, public_only, expect: [{ field: 'homepage' as const, absolute_url: true }] })
 
 test('public_only passes a private repo and says why', async () => {
-  expect(await github(homepage(true), ctx('acme/secret'))).toEqual({ state: 'pass', evidence: 'github.com/acme/secret is private: this standard holds only public repos' })
+  expect(await github(homepage(true), ctx('acme/secret'))).toEqual({
+    state: 'pass',
+    evidence: 'github.com/acme/secret is private: this standard holds only public repos',
+  })
 })
 
 test('public_only still holds a public repo to the standard', async () => {

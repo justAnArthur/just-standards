@@ -4,7 +4,6 @@ import { type Business, Category, type Result, Severity, type Workspace } from '
 
 export class PromptError extends Error {}
 
-
 const RULES = (branch: string) => `## How to work
 
 - You are in a git worktree of this asset, on the branch \`${branch}\`. Change files only here.
@@ -52,7 +51,9 @@ async function itemSection(ws: Workspace, cell: Cell, result: Result | undefined
     `${heading} ${item.title} (\`${item.key}\` v${item.version}, ${item.severity})`,
     `Why: ${item.why}`,
     item.requires.length ? `Builds on: ${item.requires.map(key => `\`${key}\``).join(', ')}.` : '',
-    item.sources.length ? `Follows: ${item.sources.map(source => `[${source.title}](${source.url})`).join(', ')}. Where the source and the recipe differ, the source wins: read it.` : '',
+    item.sources.length
+      ? `Follows: ${item.sources.map(source => `[${source.title}](${source.url})`).join(', ')}. Where the source and the recipe differ, the source wins: read it.`
+      : '',
     stateLine(result),
     `The check:\n\n\`\`\`json\n${JSON.stringify(item.check, null, 2)}\n\`\`\``,
     recipe ? `${heading}# Recipe\n\n${recipe}\n\nFiles the recipe names are in its pack: \`${ws.packs.get(item.pack)?.dir}\`.` : '',
@@ -79,11 +80,16 @@ async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, 
     siblings.length > 0 &&
       `- The same repo also serves: ${siblings.map(other => `${other.id}${other.url ? ` (${other.url})` : ''}`).join(', ')}. A change to shared code changes them too: keep them working.`,
     setup?.ok && `- Dependencies: installed with \`${setup.command}\``,
-    setup && !setup.ok && `- Dependencies: \`${setup.command}\` failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,
+    setup &&
+      !setup.ok &&
+      `- Dependencies: \`${setup.command}\` failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,
     tools.length > 0 && `- Installed for these standards: ${tools.map(tool => `\`${tool}\``).join(', ')}`,
   ].filter(Boolean)
   const context = await readText(contextFile(ws, business.id))
-  const notes = await packNotes(ws, cellsOf(business, ws).filter(cell => cell.asset.id === asset.id))
+  const notes = await packNotes(
+    ws,
+    cellsOf(business, ws).filter(cell => cell.asset.id === asset.id),
+  )
   return [facts.join('\n'), context && `## About ${business.name}\n\n${context}`, ...notes].filter(Boolean)
 }
 

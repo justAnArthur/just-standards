@@ -53,7 +53,11 @@ let checkout = ''
 let env: Record<string, string | undefined> = {}
 
 async function git(cwd: string, ...args: string[]) {
-  const proc = Bun.spawn(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd, stdout: 'pipe', stderr: 'pipe' })
+  const proc = Bun.spawn(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+    cwd,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
   const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
   if (code !== 0) throw new Error(`git ${args.join(' ')}: ${await new Response(proc.stderr).text()}`)
   return stdout.trim()

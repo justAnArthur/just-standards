@@ -12,15 +12,19 @@ const run = async (files: Record<string, string>, next = '16.2.0') => {
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 
 test('passes on a clean Next 16 app', async () => {
-  expect((await run({ 'next.config.ts': 'export default { cacheComponents: true, turbopack: {} }\n', 'app/page.tsx': 'export default function Page() {}\n' })).state).toBe('pass')
+  expect(
+    (await run({ 'next.config.ts': 'export default { cacheComponents: true, turbopack: {} }\n', 'app/page.tsx': 'export default function Page() {}\n' })).state,
+  ).toBe('pass')
 })
 
 test('names what 16 removed in config, source and scripts', async () => {
   const dir = await gitRepo({
     'package.json': JSON.stringify({ dependencies: { next: '^16.0.0' }, scripts: { lint: 'next lint', build: 'next build' } }),
-    'next.config.js': "module.exports = {\n  eslint: { ignoreDuringBuilds: true },\n  publicRuntimeConfig: {},\n  experimental: { ppr: true },\n  // amp: {}\n}\n",
+    'next.config.js':
+      'module.exports = {\n  eslint: { ignoreDuringBuilds: true },\n  publicRuntimeConfig: {},\n  experimental: { ppr: true },\n  // amp: {}\n}\n',
     'app/page.tsx': "import getConfig from 'next/config'\nexport const experimental_ppr = true\n",
-    'app/actions.ts': "'use server'\nimport { revalidateTag } from 'next/cache'\nexport async function save() {\n  revalidateTag('posts')\n  revalidateTag(`post-${1}`, 'max')\n}\n",
+    'app/actions.ts':
+      "'use server'\nimport { revalidateTag } from 'next/cache'\nexport async function save() {\n  revalidateTag('posts')\n  revalidateTag(`post-${1}`, 'max')\n}\n",
     'app/@modal/(.)photo/page.tsx': 'export default function Page() {}\n',
   })
   dirs.push(dir)

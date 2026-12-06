@@ -38,5 +38,8 @@ test('a monorepo app finds the root config and a shared workspace config', async
     'apps/web/package.json': '{"dependencies":{"next":"16.0.0"}}',
   })
   dirs.push(dir)
-  expect(await check(contextOf({ path: dir }))).toEqual({ state: 'pass', evidence: 'eslint.config.mjs uses @acme/eslint-config, which builds on eslint-config-next' })
+  expect(await check(contextOf({ path: dir }))).toEqual({
+    state: 'pass',
+    evidence: 'eslint.config.mjs uses @acme/eslint-config, which builds on eslint-config-next',
+  })
 })

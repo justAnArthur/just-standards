@@ -11,7 +11,9 @@ import typecheckClean from './items/typecheck-clean/check.ts'
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 const git = (dir: string, ...args: string[]) =>
-  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir }).stdout.toString().trim()
+  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir })
+    .stdout.toString()
+    .trim()
 
 const TSC = Bun.resolveSync('typescript/bin/tsc', import.meta.dir)
 // A linter that reports every `var` in ESLint's stylish format and exits 1, as eslint does.
@@ -29,7 +31,10 @@ async function project(source: string, scripts: Record<string, string> = {}) {
   const files: Record<string, string> = {
     'package.json': JSON.stringify({ name: 'tiny', private: true, scripts: { lint: 'node lint.mjs', typecheck: `node ${TSC} --noEmit`, ...scripts } }),
     'package-lock.json': JSON.stringify({ name: 'tiny', lockfileVersion: 3, requires: true, packages: { '': { name: 'tiny' } } }),
-    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', types: [] }, include: ['src'] }),
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, target: 'ES2022', module: 'ESNext', moduleResolution: 'Bundler', types: [] },
+      include: ['src'],
+    }),
     'lint.mjs': LINTER,
     'src/index.ts': source,
   }
@@ -40,16 +45,25 @@ async function project(source: string, scripts: Record<string, string> = {}) {
   return dir
 }
 
-const worktrees = (dir: string) => git(dir, 'worktree', 'list', '--porcelain').split('\n').filter(line => line.startsWith('worktree ')).length
+const worktrees = (dir: string) =>
+  git(dir, 'worktree', 'list', '--porcelain')
+    .split('\n')
+    .filter(line => line.startsWith('worktree ')).length
 
 test('a type error and a lint error fail with file:line; the temporary worktree is gone afterwards', async () => {
   const dir = await project("export const n: number = 'one'\nvar x = 1\nexport { x }\n")
   const sha = git(dir, 'rev-parse', '--short=7', 'HEAD')
   const [typed, linted] = await Promise.all([typecheckClean(contextOf({ path: dir })), lintClean(contextOf({ path: dir }))])
   expect(typed.state).toBe('fail')
-  expect(typed.evidence).toMatch(new RegExp(`^\`npm run typecheck\` exited 2 after \\d+ s, in a fresh worktree at ${sha}: src/index.ts:1 TS2322 Type 'string' is not assignable to type 'number'.$`))
+  expect(typed.evidence).toMatch(
+    new RegExp(
+      `^\`npm run typecheck\` exited 2 after \\d+ s, in a fresh worktree at ${sha}: src/index.ts:1 TS2322 Type 'string' is not assignable to type 'number'.$`,
+    ),
+  )
   expect(linted.state).toBe('fail')
-  expect(linted.evidence).toMatch(/`npm run lint` exited 1 after \d+ s, in a fresh worktree at \w{7}: src\/index.ts:2 Unexpected var, use let or const instead \(no-var\)$/)
+  expect(linted.evidence).toMatch(
+    /`npm run lint` exited 1 after \d+ s, in a fresh worktree at \w{7}: src\/index.ts:2 Unexpected var, use let or const instead \(no-var\)$/,
+  )
   expect(worktrees(dir)).toBe(1)
   expect(existsSync(join(dir, '.worktrees'))).toBe(false)
 })
@@ -70,13 +84,13 @@ test("a run's own worktree is checked in place, without another worktree", async
   git(run, 'commit', '-q', '-am', 'fix the type')
   const outcome = await typecheckClean(contextOf({ path: run }))
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain("in the run’s worktree")
+  expect(outcome.evidence).toContain('in the run’s worktree')
   expect(worktrees(dir)).toBe(2)
 })
 
 test('no lint script fails; no package.json or checkout is an error', async () => {
   const dir = await project('export const n = 1\n', { lint: '' })
-  expect((await lintClean(contextOf({ path: dir }))).evidence).toStartWith("package.json has no lint script at")
+  expect((await lintClean(contextOf({ path: dir }))).evidence).toStartWith('package.json has no lint script at')
   expect((await lintClean(contextOf({}))).state).toBe('error')
 })
 
@@ -110,11 +124,16 @@ test("a monorepo whose packages are typed from their builds: the workspace packa
 })
 
 test('the first errors of tsc, ESLint and Biome', () => {
-  expect(firstErrors("/w/src/a.ts(3,5): error TS2322: Type 'string' is not assignable to type 'number'.\n", '/w')).toEqual(["src/a.ts:3 TS2322 Type 'string' is not assignable to type 'number'."])
-  expect(firstErrors('src/a.ts:3:5 - error TS2304: Cannot find name \'x\'.\n', '/w')).toEqual(["src/a.ts:3 TS2304 Cannot find name 'x'."])
-  expect(firstErrors('\n/w/app/page.tsx\n  12:5  error  \'x\' is assigned a value but never used  @typescript-eslint/no-unused-vars\n  13:1  warning  Unexpected console  no-console\n', '/w')).toEqual([
-    "app/page.tsx:12 'x' is assigned a value but never used (@typescript-eslint/no-unused-vars)",
+  expect(firstErrors("/w/src/a.ts(3,5): error TS2322: Type 'string' is not assignable to type 'number'.\n", '/w')).toEqual([
+    "src/a.ts:3 TS2322 Type 'string' is not assignable to type 'number'.",
   ])
+  expect(firstErrors("src/a.ts:3:5 - error TS2304: Cannot find name 'x'.\n", '/w')).toEqual(["src/a.ts:3 TS2304 Cannot find name 'x'."])
+  expect(
+    firstErrors(
+      "\n/w/app/page.tsx\n  12:5  error  'x' is assigned a value but never used  @typescript-eslint/no-unused-vars\n  13:1  warning  Unexpected console  no-console\n",
+      '/w',
+    ),
+  ).toEqual(["app/page.tsx:12 'x' is assigned a value but never used (@typescript-eslint/no-unused-vars)"])
   expect(firstErrors('src/a.ts:3:7 lint/correctness/noUnusedVariables  FIXABLE  ━━━━━━━━━━\n\n  ✖ This variable is unused.\n', '/w')).toEqual([
     'src/a.ts:3 lint/correctness/noUnusedVariables This variable is unused.',
   ])

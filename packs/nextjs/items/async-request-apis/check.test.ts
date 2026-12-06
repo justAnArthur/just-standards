@@ -37,17 +37,24 @@ test('awaited params, searchParams, cookies() and headers() pass', async () => {
 
 test('fails on sync params typed as objects, destructured or read, and on sync cookies(), naming the lines', async () => {
   const outcome = await run({
-    'app/[slug]/page.tsx': ['export default function Page({ params }: { params: { slug: string } }) {', '  const { slug } = params', '  return <h1>{params.slug}</h1>', '}'].join('\n'),
+    'app/[slug]/page.tsx': [
+      'export default function Page({ params }: { params: { slug: string } }) {',
+      '  const { slug } = params',
+      '  return <h1>{params.slug}</h1>',
+      '}',
+    ].join('\n'),
     'lib/session.ts':
       "import { cookies as jar, headers } from 'next/headers'\nexport const token = () => jar().get('token')\nexport function ua() {\n  const list = headers()\n  return list.get('user-agent')\n}\n",
   })
   expect(outcome.state).toBe('fail')
-  for (const hit of ['app/[slug]/page.tsx:1', 'app/[slug]/page.tsx:2', 'app/[slug]/page.tsx:3', 'lib/session.ts:2', 'lib/session.ts:4']) expect(outcome.evidence).toContain(hit)
+  for (const hit of ['app/[slug]/page.tsx:1', 'app/[slug]/page.tsx:2', 'app/[slug]/page.tsx:3', 'lib/session.ts:2', 'lib/session.ts:4'])
+    expect(outcome.evidence).toContain(hit)
 })
 
 test('an UnsafeUnwrapped cast left by the codemod fails', async () => {
   const outcome = await run({
-    'app/legacy/page.tsx': "import { type UnsafeUnwrappedCookies, cookies } from 'next/headers'\nexport default async function Page() {\n  const c = (await cookies()) as unknown as UnsafeUnwrappedCookies\n  return null\n}\n",
+    'app/legacy/page.tsx':
+      "import { type UnsafeUnwrappedCookies, cookies } from 'next/headers'\nexport default async function Page() {\n  const c = (await cookies()) as unknown as UnsafeUnwrappedCookies\n  return null\n}\n",
   })
   expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('app/legacy/page.tsx:1') })
 })
@@ -69,7 +76,8 @@ test('generateStaticParams keeps its plain params', async () => {
 
 test('headers() of another module and object literals named params are not request APIs', async () => {
   const outcome = await run({
-    'app/page.tsx': "import { headers } from './lib'\nexport default function Page() {\n  const h = headers()\n  return <Link href={{ pathname: '/x', params: { slug: 'a' } }} />\n}\n",
+    'app/page.tsx':
+      "import { headers } from './lib'\nexport default function Page() {\n  const h = headers()\n  return <Link href={{ pathname: '/x', params: { slug: 'a' } }} />\n}\n",
   })
   expect(outcome.state).toBe('pass')
 })

@@ -9,7 +9,9 @@ const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 
 const git = (dir: string, ...args: string[]) =>
-  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir }).stdout.toString().trim()
+  Bun.spawnSync(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: dir })
+    .stdout.toString()
+    .trim()
 
 /** A repo whose history is these commits, each a set of files written (null removes one). */
 async function repo(commits: Record<string, string | null>[]) {
@@ -35,7 +37,9 @@ const hasGitleaks = !!Bun.which('gitleaks')
 test('the subcommand follows the installed version', () => {
   expect(scanArgs('8.30.1', '/r')).toEqual(['git', '/r'])
   expect(scanArgs('v8.18.4', '/r')).toEqual(['detect', '--source', '/r'])
-  expect(describe({ RuleID: 'github-pat', File: 'app/config.ts', StartLine: 3, Commit: '0123456789abcdef' }, 'app/')).toBe('github-pat in config.ts:3 (commit 0123456)')
+  expect(describe({ RuleID: 'github-pat', File: 'app/config.ts', StartLine: 3, Commit: '0123456789abcdef' }, 'app/')).toBe(
+    'github-pat in config.ts:3 (commit 0123456)',
+  )
 })
 
 test.skipIf(!hasGitleaks)('a secret removed from the tree is still found in history, by rule, file, line and commit, never by value', async () => {
@@ -44,7 +48,9 @@ test.skipIf(!hasGitleaks)('a secret removed from the tree is still found in hist
   const leaked = git(dir, 'rev-list', '--all').split('\n')[1]!.slice(0, 7)
   const outcome = await secretsHistory(contextOf({ path: dir }))
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain(`found 1 secrets in 3 commits of ${await Bun.$`git -C ${dir} rev-parse --show-toplevel`.text().then(t => t.trim())}: github-pat in src/config.ts:1 (commit ${leaked})`)
+  expect(outcome.evidence).toContain(
+    `found 1 secrets in 3 commits of ${await Bun.$`git -C ${dir} rev-parse --show-toplevel`.text().then(t => t.trim())}: github-pat in src/config.ts:1 (commit ${leaked})`,
+  )
   expect(outcome.evidence).not.toContain(secret)
   expect(outcome.evidence).not.toContain(secret.slice(4, 14))
 })

@@ -29,7 +29,8 @@ function read(): Probe {
   const dataLayer = Array.isArray(dl)
     ? dl.map((entry: unknown) => {
         try {
-          if (Object.prototype.toString.call(entry) === '[object Arguments]') return { args: JSON.parse(JSON.stringify(Array.from(entry as ArrayLike<unknown>))) }
+          if (Object.prototype.toString.call(entry) === '[object Arguments]')
+            return { args: JSON.parse(JSON.stringify(Array.from(entry as ArrayLike<unknown>))) }
           return { push: JSON.parse(JSON.stringify(entry)) }
         } catch {
           return { unreadable: true as const }
@@ -37,9 +38,7 @@ function read(): Probe {
       })
     : null
   const entries = window.google_tag_data?.ics?.entries
-  const ics = entries
-    ? Object.fromEntries(Object.entries(entries).map(([key, value]) => [key, { default: value?.default, update: value?.update }]))
-    : null
+  const ics = entries ? Object.fromEntries(Object.entries(entries).map(([key, value]) => [key, { default: value?.default, update: value?.update }])) : null
   return { dataLayer, ics, gtag: typeof window.gtag === 'function', gtm: !!window.google_tag_manager }
 }
 
@@ -90,7 +89,8 @@ export default async function consentMode([visit]: Visit[], _ctx: Context): Prom
     const granted = SIGNALS.filter(signal => defaults[signal] === 'granted')
     const missing = SIGNALS.filter(signal => !defaults[signal])
     if (granted.length) failures.push(`the consent default grants ${granted.join(', ')}`)
-    if (missing.length) failures.push(`no default for ${missing.join(', ')}${missing.some(s => s.startsWith('ad_') && s !== 'ad_storage') ? ' (Consent Mode v2)' : ''}`)
+    if (missing.length)
+      failures.push(`no default for ${missing.join(', ')}${missing.some(s => s.startsWith('ad_') && s !== 'ad_storage') ? ' (Consent Mode v2)' : ''}`)
     if (configBefore) failures.push("gtag('config') runs before gtag('consent', 'default')")
   }
   const states = [...new Set(hits.map(hit => new URL(hit.url).searchParams.get('gcs') ?? 'none'))]

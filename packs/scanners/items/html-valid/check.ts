@@ -67,11 +67,13 @@ async function remote(html: string): Promise<Message[]> {
 async function local(cmd: string[], pages: string[]): Promise<Message[][]> {
   const dir = await mkdtemp(join(tmpdir(), 'standards-vnu-'))
   try {
-    const files = await Promise.all(pages.map(async (html, i) => {
-      const file = join(dir, `page-${i}.html`)
-      await Bun.write(file, html)
-      return file
-    }))
+    const files = await Promise.all(
+      pages.map(async (html, i) => {
+        const file = join(dir, `page-${i}.html`)
+        await Bun.write(file, html)
+        return file
+      }),
+    )
     const ran = await exec([...cmd, '--format', 'json', '--stdout', '--exit-zero-always', ...files], { timeoutMs: LOCAL_TIMEOUT_MS })
     if (ran.timedOut) throw new Error(`the local checker took over ${LOCAL_TIMEOUT_MS / 1000} s`)
     let messages: Message[]
@@ -118,7 +120,10 @@ export default async function htmlValid({ asset }: Context): Promise<Outcome> {
   const blocked = home && challenged(home)
   if (blocked) return { state: 'error', evidence: blocked }
   if (!home || home.error || home.status !== 200 || !home.html) {
-    return { state: 'error', evidence: `the home page could not be read (${home?.error ?? `${home?.status}, ${home?.html ? 'HTML' : 'not HTML'}`}); nothing was validated` }
+    return {
+      state: 'error',
+      evidence: `the home page could not be read (${home?.error ?? `${home?.status}, ${home?.html ? 'HTML' : 'not HTML'}`}); nothing was validated`,
+    }
   }
   const pages: Page[] = crawled.filter(page => page.status === 200 && page.html && !challenged(page))
   const skipped = crawled.filter(page => !pages.includes(page)).map(page => `${pathOf(page.url)} (${page.error ?? page.status})`)
@@ -129,7 +134,10 @@ export default async function htmlValid({ asset }: Context): Promise<Outcome> {
   let results: (Message[] | string)[]
   if (checker) {
     try {
-      results = await local(checker, pages.map(page => page.html))
+      results = await local(
+        checker,
+        pages.map(page => page.html),
+      )
     } catch (error) {
       return { state: 'error', evidence: `${(error as Error).message}; nothing was validated` }
     }

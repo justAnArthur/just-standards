@@ -14,7 +14,12 @@ export async function problemsOf(page: { url: string; final: string; html: strin
   const problems: string[] = []
   let links = 0
   for (const link of await select(page.html, 'a[href]')) {
-    const target = switchTarget(link, page.final, base, site.locales.map(locale => locale.language))
+    const target = switchTarget(
+      link,
+      page.final,
+      base,
+      site.locales.map(locale => locale.language),
+    )
     if (!target || primary(target.code) === own) continue
     links++
     const alternate = alternates.find(a => primary(a.code) === primary(target.code))
@@ -23,7 +28,9 @@ export async function problemsOf(page: { url: string; final: string; html: strin
     if (!isHome(target.href, site, base)) continue
     if (!alternate) problems.push(`${pathOf(page.url)}: the ${target.code} link goes to that language's home, ${pathOf(target.href)}`)
     else if (!isHome(alternate.href, site, base)) {
-      problems.push(`${pathOf(page.url)}: the ${target.code} link goes to ${pathOf(target.href)}, not to ${pathOf(alternate.href)}, its hreflang ${alternate.code}`)
+      problems.push(
+        `${pathOf(page.url)}: the ${target.code} link goes to ${pathOf(target.href)}, not to ${pathOf(alternate.href)}, its hreflang ${alternate.code}`,
+      )
     }
   }
   return { links, problems }
@@ -43,8 +50,16 @@ export default async function switcherKeepsPage(ctx: Context): Promise<Outcome> 
   const withSwitcher = results.filter(result => result.links > 0).length
   const problems = results.flatMap(result => result.problems)
   if (inner.length === 0) return { state: 'pass', evidence: 'no inner pages in the sitemap to read the switcher on' }
-  if (withSwitcher === 0) return { state: 'pass', evidence: `no language switcher links in the HTML of ${inner.length} inner pages as served (a switcher built only in JavaScript isn't read)` }
+  if (withSwitcher === 0)
+    return {
+      state: 'pass',
+      evidence: `no language switcher links in the HTML of ${inner.length} inner pages as served (a switcher built only in JavaScript isn't read)`,
+    }
   const more = problems.length > SHOWN ? `; and ${problems.length - SHOWN} more` : ''
-  if (problems.length > 0) return { state: 'fail', evidence: `${problems.slice(0, SHOWN).join('; ')}${more} (${withSwitcher} of ${inner.length} inner pages have switcher links)` }
-  return { state: 'pass', evidence: `the switcher keeps the page on ${withSwitcher} of ${inner.length} inner pages (the rest have no switcher links as served)` }
+  if (problems.length > 0)
+    return { state: 'fail', evidence: `${problems.slice(0, SHOWN).join('; ')}${more} (${withSwitcher} of ${inner.length} inner pages have switcher links)` }
+  return {
+    state: 'pass',
+    evidence: `the switcher keeps the page on ${withSwitcher} of ${inner.length} inner pages (the rest have no switcher links as served)`,
+  }
 }

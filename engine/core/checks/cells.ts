@@ -54,8 +54,7 @@ function usesDependency(item: LoadedItem, asset: Asset) {
 
 export function waiverOf(business: Business, cell: Cell) {
   return business.waivers.find(
-    waiver =>
-      waiver.item === cell.item.key && (!waiver.asset || waiver.asset === cell.asset.id) && (!waiver.until || waiver.until >= today()),
+    waiver => waiver.item === cell.item.key && (!waiver.asset || waiver.asset === cell.asset.id) && (!waiver.until || waiver.until >= today()),
   )
 }
 

@@ -77,7 +77,8 @@ export async function problemsOf(html: string): Promise<string[]> {
     const empty = (await textNodes(html)).length === 0 ? ': its body is empty as served, so the page exists only once JavaScript runs' : ''
     problems.push(footer.length > 0 ? 'the footer has no tel:, mailto: or contact link' : `no footer, and no tel:, mailto: or contact link on the page${empty}`)
   }
-  for (const link of links.filter(link => /^tel:/i.test(link.href) && !dialable(link.href))) problems.push(`tel: link ${quote(link.href)} isn't a number a phone can dial`)
+  for (const link of links.filter(link => /^tel:/i.test(link.href) && !dialable(link.href)))
+    problems.push(`tel: link ${quote(link.href)} isn't a number a phone can dial`)
   for (const link of links.filter(link => /^mailto:/i.test(link.href) && !/^mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}/i.test(link.href))) {
     problems.push(`mailto: link ${quote(link.href)} isn't an address`)
   }
@@ -91,6 +92,10 @@ export default async function contactReachable(ctx: Context): Promise<Outcome> {
   if (!Array.isArray(pages)) return pages
   const failures: string[] = []
   for (const page of pages) for (const problem of await problemsOf(page.html)) failures.push(`${pathOf(page.url)}: ${problem}`)
-  if (failures.length === 0) return { state: 'pass', evidence: `every page's footer links a phone, an e-mail or the contact page, and phone numbers are tel: links (${pages.length} pages)` }
+  if (failures.length === 0)
+    return {
+      state: 'pass',
+      evidence: `every page's footer links a phone, an e-mail or the contact page, and phone numbers are tel: links (${pages.length} pages)`,
+    }
   return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }
 }

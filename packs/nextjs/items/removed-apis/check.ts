@@ -24,10 +24,20 @@ export const RULES: Rule[] = [
   { since: '16.0.0', where: 'source', pattern: /from\s+['"]next\/config['"]/, what: 'next/config (getConfig) is removed' },
   { since: '16.0.0', where: 'config', pattern: /(^|[{,\s])amp\s*:/, what: 'AMP is removed' },
   { since: '16.0.0', where: 'source', pattern: /from\s+['"]next\/amp['"]|export\s+const\s+config\s*=\s*\{[^}]*\bamp\s*:/, what: 'AMP is removed' },
-  { since: '16.0.0', where: 'config', pattern: /(^|[{,\s])(ppr|dynamicIO|useCache)\s*:/, what: 'experimental ppr, dynamicIO and useCache are removed (cacheComponents replaces them)' },
+  {
+    since: '16.0.0',
+    where: 'config',
+    pattern: /(^|[{,\s])(ppr|dynamicIO|useCache)\s*:/,
+    what: 'experimental ppr, dynamicIO and useCache are removed (cacheComponents replaces them)',
+  },
   { since: '16.0.0', where: 'app', pattern: /^\s*export\s+const\s+experimental_ppr\b/, what: 'experimental_ppr is removed' },
   { since: '16.0.0', where: 'source', pattern: /\bunstable_rootParams\b/, what: 'unstable_rootParams is removed (next/root-params)' },
-  { since: '16.0.0', where: 'config', pattern: /(^|[{,\s])(appIsrStatus|buildActivity|buildActivityPosition)\s*:/, what: 'these devIndicators options are removed' },
+  {
+    since: '16.0.0',
+    where: 'config',
+    pattern: /(^|[{,\s])(appIsrStatus|buildActivity|buildActivityPosition)\s*:/,
+    what: 'these devIndicators options are removed',
+  },
   { since: '16.3.0', where: 'config', pattern: /(^|[{,\s])viewTransition\s*:/, what: 'experimental.viewTransition is removed' },
   { since: '16.4.0', where: 'config', pattern: /(^|[{,\s])appNewScrollHandler\s*:/, what: 'experimental.appNewScrollHandler is removed' },
   {

@@ -103,7 +103,11 @@ export default async function observatory({ asset }: Context): Promise<Outcome> 
   const summary = `${host} grades ${result.grade} (score ${result.score}, ${result.tests_passed}/${result.tests_quantity} tests passed, scanned ${result.scanned_at?.slice(0, 16).replace('T', ' ')})`
   const failed = (result.tests_failed ?? 0) > 0 ? await tests(host) : undefined
   const failures = failed ? failedTests(failed) : []
-  const shown = failures.length ? `; failed: ${listed(failures, 6)}` : (result.tests_failed ?? 0) > 0 ? `; ${result.tests_failed} tests failed (${result.details_url})` : ''
+  const shown = failures.length
+    ? `; failed: ${listed(failures, 6)}`
+    : (result.tests_failed ?? 0) > 0
+      ? `; ${result.tests_failed} tests failed (${result.details_url})`
+      : ''
   if (!atLeast(result.grade, min)) return { state: 'fail', evidence: `${summary}, under ${min}${shown}` }
   return { state: 'pass', evidence: `${summary}${shown}` }
 }

@@ -56,7 +56,10 @@ async function judgeAlias(alias: string, canonical: URL): Promise<string | { dns
   const first = chain[0]
   if (!first) {
     const host = new URL(alias).hostname
-    const resolves = await lookup(host).then(() => true, () => false)
+    const resolves = await lookup(host).then(
+      () => true,
+      () => false,
+    )
     if (!resolves) return { dns: true, problem: `${host} does not resolve: add a DNS record for it and redirect it to ${canonical.origin}` }
     return `${alias} does not answer (${error?.replace(`${alias}: `, '')}): it should redirect to ${canonical.origin}`
   }

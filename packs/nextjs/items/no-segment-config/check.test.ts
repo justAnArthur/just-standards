@@ -11,7 +11,7 @@ const repo = async (files: Record<string, string>) => {
 }
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 
-const PAGE = "export const revalidate = 60\nexport default function Page() {}\n"
+const PAGE = 'export const revalidate = 60\nexport default function Page() {}\n'
 
 test('fails on segment config in app/ when cacheComponents is on, naming the file and line', async () => {
   const outcome = await check(await repo({ 'next.config.ts': 'export default { cacheComponents: true }\n', 'src/app/[locale]/page.tsx': `// note\n${PAGE}` }))

@@ -6,8 +6,14 @@ import { fleetPages, homeOf } from '../../shared.ts'
 const FACTS: [string, RegExp][] = [
   ['seats', /\d+\s*-?\s*(miest|sedad|seat|sitz|pláss|sæde|sete|osob|person|passeng)|počet (miest|sedadiel)|\bseats\b|sitzplätze/i],
   ['transmission', /automat|manu[aá]l|prevodovk|transmission|gearbox|getriebe|schaltung|gírkass|gearkass|\bgear\b/i],
-  ['luggage or category', /batož|kufr|kufor|luggage|\bbags?\b|suitcase|gepäck|koffer|kuffert|taska|categor|kategór|skupina|\bgroup\b|segment|\bclass\b|trieda|klasse|bólkur/i],
-  ['"from" price', /(?:\bod|\bfrom|\bab|\bfrá|\bfra|\bjá od|starting at)\s*:?\s*(?:€|eur\b|kr\.?|dkk|czk|kč|\$|£)?\s*\d[\d\s.,]*\s*(?:€|eur\b|kr\b|dkk|czk|kč|,-)|(?:\bod|\bfrom|\bab|\bfrá|\bfra)\s*:?\s*(?:€|eur|kr\.?|dkk|czk|kč|\$|£)\s*\d/i],
+  [
+    'luggage or category',
+    /batož|kufr|kufor|luggage|\bbags?\b|suitcase|gepäck|koffer|kuffert|taska|categor|kategór|skupina|\bgroup\b|segment|\bclass\b|trieda|klasse|bólkur/i,
+  ],
+  [
+    '"from" price',
+    /(?:\bod|\bfrom|\bab|\bfrá|\bfra|\bjá od|starting at)\s*:?\s*(?:€|eur\b|kr\.?|dkk|czk|kč|\$|£)?\s*\d[\d\s.,]*\s*(?:€|eur\b|kr\b|dkk|czk|kč|,-)|(?:\bod|\bfrom|\bab|\bfrá|\bfra)\s*:?\s*(?:€|eur|kr\.?|dkk|czk|kč|\$|£)\s*\d/i,
+  ],
 ]
 
 const VEHICLE = /^(Car|Vehicle|Product|BusOrCoach|Motorcycle|MotorizedBicycle|IndividualProduct|ProductModel)$/
@@ -60,5 +66,8 @@ export default async function fleetData(ctx: Context): Promise<Outcome> {
     ? `${urls.length} of ${fleet.total} vehicle pages`
     : `the fleet page ${pathOf(urls[0]!)}, as no vehicle has a page of its own`
   if (problems.length) return { state: 'fail', evidence: `${problems.length} of ${urls.length}: ${some(problems, 3)} (${read})` }
-  return { state: 'pass', evidence: `seats, transmission, luggage or class and a "from" price in the text, and Car/Product JSON-LD with a priced Offer (${read})` }
+  return {
+    state: 'pass',
+    evidence: `seats, transmission, luggage or class and a "from" price in the text, and Car/Product JSON-LD with a priced Offer (${read})`,
+  }
 }

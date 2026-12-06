@@ -17,7 +17,9 @@ const LOCKFILES: [RegExp, string][] = [
   [/^pnpm-lock\.yaml$/, 'pnpm'],
   [/^yarn\.lock$/, 'yarn'],
 ]
-const INSTALL = new RegExp(`\\b${PM}\\s+(install|i|ci)\\b|\\b(pip|uv|poetry|bundle|cargo|go|composer|mvn|gradle)\\b.*\\b(install|sync|build|mod download|fetch)\\b`)
+const INSTALL = new RegExp(
+  `\\b${PM}\\s+(install|i|ci)\\b|\\b(pip|uv|poetry|bundle|cargo|go|composer|mvn|gradle)\\b.*\\b(install|sync|build|mod download|fetch)\\b`,
+)
 
 /** The doc's text with the files it imports (`@AGENTS.md`, Claude Code's import syntax), one level deep. */
 async function docText(co: Checkout) {
@@ -42,7 +44,11 @@ const codeOf = (markdown: string) => [
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** A script's command without its env prefix: `cross-env NODE_OPTIONS=… next build` → `next build`. */
-const commandOf = (body: string) => body.split('&&')[0]!.replace(/^\s*(cross-env\s+)?([A-Z_][A-Z0-9_]*=("[^"]*"|\S*)\s+)*/, '').trim()
+const commandOf = (body: string) =>
+  body
+    .split('&&')[0]!
+    .replace(/^\s*(cross-env\s+)?([A-Z_][A-Z0-9_]*=("[^"]*"|\S*)\s+)*/, '')
+    .trim()
 
 export default async function agentsMd(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)

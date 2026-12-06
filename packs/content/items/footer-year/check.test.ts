@@ -15,7 +15,11 @@ describe('siteNotice', () => {
   })
   test("React's markers: a year that is there, and one only JavaScript fills in", () => {
     expect(notice('<footer><p>© Copyright <!-- -->2026<!-- --> AVIS Car Rental</p></footer>')?.year).toBe(2026)
-    expect(notice('<footer><p>© Copyright <!-- --> <!-- --> Avis Car Rental</p></footer>')).toEqual({ text: '© Copyright Avis Car Rental', year: undefined, empty: true })
+    expect(notice('<footer><p>© Copyright <!-- --> <!-- --> Avis Car Rental</p></footer>')).toEqual({
+      text: '© Copyright Avis Car Rental',
+      year: undefined,
+      empty: true,
+    })
   })
   test('no footer: the last notice on the page; scripts and the head never count', () => {
     expect(notice('<script>var c = "© 2020"</script><div>&copy; 2024 Acme</div>')?.year).toBe(2024)
@@ -42,5 +46,8 @@ describe('judge', () => {
 const old = site({ '/': html('', '<footer><small>Copyright (c) 2023 Acme</small></footer>') })
 afterAll(() => old.server.stop(true))
 test('reads the home page', async () => {
-  expect(await footerYear(old.ctx(), now)).toEqual({ state: 'fail', evidence: '"Copyright (c) 2023 Acme" states 2023, not 2026: the footer looks unmaintained' })
+  expect(await footerYear(old.ctx(), now)).toEqual({
+    state: 'fail',
+    evidence: '"Copyright (c) 2023 Acme" states 2023, not 2026: the footer looks unmaintained',
+  })
 })

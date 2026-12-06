@@ -32,7 +32,17 @@ beforeEach(() => {
 
 const ctx = (url: string) => ({ asset: { id: 'site', kind: 'website', url } }) as Context
 const scan = (grade: string, failed: number) => ({
-  body: { details_url: 'https://developer.mozilla.org/en-US/observatory/analyze?host=x', scanned_at: '2026-11-21T11:37:36.401Z', error: null, grade, score: 50, status_code: 200, tests_failed: failed, tests_passed: 10 - failed, tests_quantity: 10 },
+  body: {
+    details_url: 'https://developer.mozilla.org/en-US/observatory/analyze?host=x',
+    scanned_at: '2026-11-21T11:37:36.401Z',
+    error: null,
+    grade,
+    score: 50,
+    status_code: 200,
+    tests_failed: failed,
+    tests_passed: 10 - failed,
+    tests_quantity: 10,
+  },
 })
 
 test('grades compare best first', () => {
@@ -70,7 +80,10 @@ test('a C fails and lists the failed tests from the latest scan', async () => {
 
 test('an A passes with one request; the grade to reach is configurable', async () => {
   scans['a.example'] = scan('A', 0)
-  expect(await observatory(ctx('https://a.example'))).toEqual({ state: 'pass', evidence: 'a.example grades A (score 50, 10/10 tests passed, scanned 2026-11-21 11:37)' })
+  expect(await observatory(ctx('https://a.example'))).toEqual({
+    state: 'pass',
+    evidence: 'a.example grades A (score 50, 10/10 tests passed, scanned 2026-11-21 11:37)',
+  })
   expect(asked).toHaveLength(1)
   process.env.STANDARDS_OBSERVATORY_GRADE = 'A+'
   expect((await observatory(ctx('https://a.example'))).state).toBe('fail')
@@ -81,7 +94,10 @@ test('an A passes with one request; the grade to reach is configurable', async (
 
 test('a host Observatory cannot scan, a server error and localhost are errors, never a pass', async () => {
   const unknown = await observatory(ctx('https://nowhere.example'))
-  expect(unknown).toEqual({ state: 'error', evidence: "Observatory couldn't scan nowhere.example (invalid-hostname-lookup: nowhere.example cannot be resolved); nothing was graded" })
+  expect(unknown).toEqual({
+    state: 'error',
+    evidence: "Observatory couldn't scan nowhere.example (invalid-hostname-lookup: nowhere.example cannot be resolved); nothing was graded",
+  })
   scans['down.example'] = { status: 500, body: 'oops' }
   expect((await observatory(ctx('https://down.example'))).evidence).toContain("Observatory couldn't scan down.example (answered 500); nothing was graded")
   expect((await observatory(ctx('http://localhost:3000'))).state).toBe('error')

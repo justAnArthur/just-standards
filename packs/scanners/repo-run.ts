@@ -60,7 +60,9 @@ export function typecheckCommand(pm: string, dir: string, scripts: Record<string
  * ESLint's stylish format, Biome's diagnostics; else the lines that say error, else the last lines.
  */
 export function firstErrors(output: string, root: string, max = SHOWN): string[] {
-  const lines = plain(output).split('\n').map(line => line.replaceAll(`${root}/`, '').replace(/\s+$/, ''))
+  const lines = plain(output)
+    .split('\n')
+    .map(line => line.replaceAll(`${root}/`, '').replace(/\s+$/, ''))
   const found: string[] = []
   let file: string | undefined
   for (const [i, line] of lines.entries()) {
@@ -77,7 +79,10 @@ export function firstErrors(output: string, root: string, max = SHOWN): string[]
     }
     const biome = line.match(/^(\S+?):(\d+):\d+\s+(\S+)/)
     if (biome && /━/.test(line)) {
-      const message = lines.slice(i + 1, i + 4).find(next => /^\s*[✖×!]/.test(next))?.replace(/^\s*[✖×!]\s*/, '')
+      const message = lines
+        .slice(i + 1, i + 4)
+        .find(next => /^\s*[✖×!]/.test(next))
+        ?.replace(/^\s*[✖×!]\s*/, '')
       found.push(`${biome[1]}:${biome[2]} ${biome[3]}${message ? ` ${message}` : ''}`)
     }
   }
@@ -101,7 +106,9 @@ const NO_LINT = (at: string) => `package.json has no lint script ${at}: add one 
 
 /** The repo's own workspace packages that tsc could not find (TS2307), by name. */
 export async function missingWorkspaceModules(output: string, root: string) {
-  const wanted = new Set([...output.matchAll(/TS2307: Cannot find module '([^']+)'|Cannot find module '([^']+)' or its corresponding type/g)].map(m => m[1] ?? m[2]) as string[])
+  const wanted = new Set(
+    [...output.matchAll(/TS2307: Cannot find module '([^']+)'|Cannot find module '([^']+)' or its corresponding type/g)].map(m => m[1] ?? m[2]) as string[],
+  )
   if (wanted.size === 0) return []
   const listedFiles = await run(['git', 'ls-files', '--', 'package.json', '**/package.json'], root)
   const names = new Set<string>()
@@ -113,7 +120,11 @@ export async function missingWorkspaceModules(output: string, root: string) {
       // not a readable manifest: it names no package
     }
   }
-  const packageOf = (spec: string) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/')
+  const packageOf = (spec: string) =>
+    spec
+      .split('/')
+      .slice(0, spec.startsWith('@') ? 2 : 1)
+      .join('/')
   return [...new Set([...wanted].map(packageOf).filter(name => names.has(name)))]
 }
 
@@ -146,7 +157,8 @@ async function fresh(dir: string): Promise<RepoRun> {
     if (!managerOf(installAt)) return both({ state: 'error', evidence: `no lockfile ${at}, so dependencies can't be installed as the repo pins them` })
     if (!inPlace || !existsSync(join(installAt, 'node_modules'))) {
       const setup = await installDeps(installAt)
-      if (setup && !setup.ok) return both({ state: 'error', evidence: `\`${setup.command}\` failed ${where}: ${firstErrors(setup.error ?? '', worktree, 3).join('; ')}` })
+      if (setup && !setup.ok)
+        return both({ state: 'error', evidence: `\`${setup.command}\` failed ${where}: ${firstErrors(setup.error ?? '', worktree, 3).join('; ')}` })
     }
 
     const pm = runnerOf(installAt)
@@ -165,8 +177,13 @@ async function fresh(dir: string): Promise<RepoRun> {
         const build = script(pm, 'build')
         const built = await exec(build.cmd, { cwd: work, timeoutMs: TIMEOUT_MS, env: { CI: '1', FORCE_COLOR: '0' } })
         if (built.code !== 0 || built.timedOut) {
-          const why = built.timedOut ? `didn't finish within ${TIMEOUT_MS / 60_000} minutes` : `exited ${built.code}: ${listed(firstErrors(`${built.stdout}\n${built.stderr}`, worktree), SHOWN)}`
-          return { lint: judge(lint, linted, where, worktree, NO_LINT(at)), typecheck: { state: 'fail', evidence: `the typecheck needs the build of ${listed(missing, 3, ', ')}, and \`${build.label}\` ${why}, ${where}` } }
+          const why = built.timedOut
+            ? `didn't finish within ${TIMEOUT_MS / 60_000} minutes`
+            : `exited ${built.code}: ${listed(firstErrors(`${built.stdout}\n${built.stderr}`, worktree), SHOWN)}`
+          return {
+            lint: judge(lint, linted, where, worktree, NO_LINT(at)),
+            typecheck: { state: 'fail', evidence: `the typecheck needs the build of ${listed(missing, 3, ', ')}, and \`${build.label}\` ${why}, ${where}` },
+          }
         }
         typed = await go(typecheck)
         typedWhere = `${where}, after \`${build.label}\` (${listed(missing, 3, ', ')} are typed from their builds)`

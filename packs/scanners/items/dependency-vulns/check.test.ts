@@ -26,13 +26,18 @@ describe('lockfiles', () => {
     ])
   })
   test('package-lock.json v1, nested dependencies and an npm: alias', () => {
-    const lock = { lockfileVersion: 1, dependencies: { a: { version: '1.0.0', dependencies: { b: { version: '2.0.0', dev: true } } }, c: { version: 'npm:d@3.0.0' } } }
+    const lock = {
+      lockfileVersion: 1,
+      dependencies: { a: { version: '1.0.0', dependencies: { b: { version: '2.0.0', dev: true } } }, c: { version: 'npm:d@3.0.0' } },
+    }
     expect(parseLockfile('package-lock.json', JSON.stringify(lock)).map(p => `${p.name}@${p.version}`)).toEqual(['a@1.0.0', 'b@2.0.0', 'd@3.0.0'])
   })
   test('pnpm-lock.yaml v9, v6 and v5 keys', () => {
-    const v9 = "lockfileVersion: '9.0'\npackages:\n  '@acemir/cssom@0.9.31':\n    resolution: {integrity: sha512-x}\n  next@16.2.6:\n    resolution: {integrity: sha512-y}\n  tarball@https://x.dev/t.tgz:\n    resolution: {tarball: https://x.dev/t.tgz}\n"
+    const v9 =
+      "lockfileVersion: '9.0'\npackages:\n  '@acemir/cssom@0.9.31':\n    resolution: {integrity: sha512-x}\n  next@16.2.6:\n    resolution: {integrity: sha512-y}\n  tarball@https://x.dev/t.tgz:\n    resolution: {tarball: https://x.dev/t.tgz}\n"
     expect(parseLockfile('pnpm-lock.yaml', v9).map(p => `${p.name}@${p.version}`)).toEqual(['@acemir/cssom@0.9.31', 'next@16.2.6'])
-    const v6 = "lockfileVersion: '6.0'\npackages:\n  /@babel/core@7.24.0(supports-color@7.2.0):\n    resolution: {integrity: sha512-x}\n  /react@18.2.0:\n    dev: false\n"
+    const v6 =
+      "lockfileVersion: '6.0'\npackages:\n  /@babel/core@7.24.0(supports-color@7.2.0):\n    resolution: {integrity: sha512-x}\n  /react@18.2.0:\n    dev: false\n"
     expect(parseLockfile('pnpm-lock.yaml', v6).map(p => `${p.name}@${p.version}`)).toEqual(['@babel/core@7.24.0', 'react@18.2.0'])
     const v5 = 'lockfileVersion: 5.4\npackages:\n  /@types/node/18.0.0:\n    dev: true\n  /ws/8.0.0_bufferutil@4.0.0:\n    dev: false\n'
     expect(parseLockfile('pnpm-lock.yaml', v5).map(p => `${p.name}@${p.version}`)).toEqual(['@types/node@18.0.0', 'ws@8.0.0'])
@@ -68,7 +73,13 @@ describe('severity', () => {
     expect(cvss3('CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N')).toBeUndefined()
   })
   test("GitHub's label first, then CVSS; a malicious package is critical", () => {
-    expect(severityOf({ id: 'GHSA-1', database_specific: { severity: 'MODERATE' }, severity: [{ type: 'CVSS_V3', score: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' }] })).toBe('medium')
+    expect(
+      severityOf({
+        id: 'GHSA-1',
+        database_specific: { severity: 'MODERATE' },
+        severity: [{ type: 'CVSS_V3', score: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' }],
+      }),
+    ).toBe('medium')
     expect(severityOf({ id: 'CVE-1', severity: [{ type: 'CVSS_V3', score: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H' }] })).toBe('critical')
     expect(severityOf({ id: 'MAL-2025-1' })).toBe('critical')
     expect(severityOf({ id: 'OSV-1' })).toBe('unknown')
@@ -98,7 +109,11 @@ const VULNS: Record<string, Vuln> = {
   'GHSA-lodash-mod': { id: 'GHSA-lodash-mod', database_specific: { severity: 'MODERATE' } },
   'GHSA-pad-gone': { id: 'GHSA-pad-gone', withdrawn: '2025-01-01T00:00:00Z', database_specific: { severity: 'CRITICAL' } },
 }
-const AFFECTED: Record<string, string[]> = { 'next@15.1.0': ['CVE-2025-1', 'GHSA-next-high'], 'lodash@4.17.20': ['GHSA-lodash-mod'], 'left-pad@1.3.0': ['GHSA-pad-gone'] }
+const AFFECTED: Record<string, string[]> = {
+  'next@15.1.0': ['CVE-2025-1', 'GHSA-next-high'],
+  'lodash@4.17.20': ['GHSA-lodash-mod'],
+  'left-pad@1.3.0': ['GHSA-pad-gone'],
+}
 const batches: number[] = []
 const osv = Bun.serve({
   port: 0,
@@ -108,7 +123,13 @@ const osv = Bun.serve({
       const { queries } = (await request.json()) as { queries: { package: { name: string; ecosystem: string }; version: string }[] }
       batches.push(queries.length)
       if (queries.length > 1000) return Response.json({ code: 3, message: 'too many queries' }, { status: 400 })
-      return Response.json({ results: queries.map(q => (AFFECTED[`${q.package.name}@${q.version}`] ? { vulns: AFFECTED[`${q.package.name}@${q.version}`]!.map(id => ({ id, modified: '2025-01-01T00:00:00Z' })) } : {})) })
+      return Response.json({
+        results: queries.map(q =>
+          AFFECTED[`${q.package.name}@${q.version}`]
+            ? { vulns: AFFECTED[`${q.package.name}@${q.version}`]!.map(id => ({ id, modified: '2025-01-01T00:00:00Z' })) }
+            : {},
+        ),
+      })
     }
     const id = decodeURIComponent(pathname.replace('/v1/vulns/', ''))
     return VULNS[id] ? Response.json(VULNS[id]) : Response.json({ code: 5, message: 'Bug not found.' }, { status: 404 })
@@ -127,13 +148,20 @@ const check = async (files: Record<string, string>) => {
   return dependencyVulns(contextOf({ path: dir }))
 }
 const lockOf = (packages: Record<string, string>) =>
-  JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'app' }, ...Object.fromEntries(Object.entries(packages).map(([name, version]) => [`node_modules/${name}`, { version }])) } })
+  JSON.stringify({
+    lockfileVersion: 3,
+    packages: { '': { name: 'app' }, ...Object.fromEntries(Object.entries(packages).map(([name, version]) => [`node_modules/${name}`, { version }])) },
+  })
 
 test('a high advisory fails, with its fixed version; the alias is not counted twice; moderate is only counted', async () => {
-  const outcome = await check({ 'package.json': '{}', 'package-lock.json': lockOf({ next: '15.1.0', lodash: '4.17.20', 'left-pad': '1.3.0', react: '19.0.0' }) })
+  const outcome = await check({
+    'package.json': '{}',
+    'package-lock.json': lockOf({ next: '15.1.0', lodash: '4.17.20', 'left-pad': '1.3.0', react: '19.0.0' }),
+  })
   expect(outcome).toEqual({
     state: 'fail',
-    evidence: '1 critical or high advisories on 1 of 4 package versions in package-lock.json: next@15.1.0 → GHSA-next-high high, fixed in 15.2.3; also 1 medium',
+    evidence:
+      '1 critical or high advisories on 1 of 4 package versions in package-lock.json: next@15.1.0 → GHSA-next-high high, fixed in 15.2.3; also 1 medium',
   })
 })
 

@@ -11,7 +11,8 @@ const run = async (files: Record<string, string>, next = '16.2.0') => {
 }
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 
-const GLOBAL_ERROR = "'use client' // error boundaries are Client Components\nexport default function GlobalError({ retry }) {\n  return <html><body><button onClick={() => retry()}>Retry</button></body></html>\n}\n"
+const GLOBAL_ERROR =
+  "'use client' // error boundaries are Client Components\nexport default function GlobalError({ retry }) {\n  return <html><body><button onClick={() => retry()}>Retry</button></body></html>\n}\n"
 
 test('a root not-found and a global-error with html and body pass', async () => {
   const outcome = await run({ 'src/app/not-found.tsx': 'export default function NotFound() {}\n', 'src/app/global-error.tsx': GLOBAL_ERROR })

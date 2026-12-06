@@ -1,5 +1,18 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { allLocations, brandOf, describe, hasAddress, hasHours, indexable, locationPage, pathOf, some, survey, textOf, unreachable } from 'just-standards/sdk/places'
+import {
+  allLocations,
+  brandOf,
+  describe,
+  hasAddress,
+  hasHours,
+  indexable,
+  locationPage,
+  pathOf,
+  some,
+  survey,
+  textOf,
+  unreachable,
+} from 'just-standards/sdk/places'
 
 export default async function locationPages(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
@@ -10,7 +23,11 @@ export default async function locationPages(ctx: Context): Promise<Outcome> {
   if (locations.length === 0) {
     return {
       state: 'fail',
-      evidence: `no locations known: no LocalBusiness or Place with an address in the JSON-LD of ${some(found.read.map(p => pathOf(p.final)), 4, ', ')}, and the business context lists none (a "## Locations" list)`,
+      evidence: `no locations known: no LocalBusiness or Place with an address in the JSON-LD of ${some(
+        found.read.map(p => pathOf(p.final)),
+        4,
+        ', ',
+      )}, and the business context lists none (a "## Locations" list)`,
     }
   }
 

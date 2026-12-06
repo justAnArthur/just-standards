@@ -49,7 +49,12 @@ const roundUp = (value: number) => {
 /** The base score of a CVSS v3.0/3.1 vector (`CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` → 9.8); undefined for anything else. */
 export function cvss3(vector: string) {
   if (!/^CVSS:3\.[01]\//.test(vector)) return undefined
-  const m = Object.fromEntries(vector.split('/').slice(1).map(part => part.split(':') as [string, string]))
+  const m = Object.fromEntries(
+    vector
+      .split('/')
+      .slice(1)
+      .map(part => part.split(':') as [string, string]),
+  )
   const changed = m.S === 'C'
   const pr = { N: 0.85, L: changed ? 0.68 : 0.62, H: changed ? 0.5 : 0.27 }[m.PR as string]
   const [av, ac, ui, c, i, a] = (['AV', 'AC', 'UI', 'C', 'I', 'A'] as const).map(key => WEIGHTS[key]![m[key] as string])
@@ -71,7 +76,9 @@ const fromLabel = (label?: string): Severity | undefined => {
 /** The record's severity: GitHub's label (`database_specific.severity`), else the CVSS v3 vector's score; a malicious package is critical. */
 export function severityOf(vuln: Vuln): Severity {
   if (vuln.id.startsWith('MAL-')) return 'critical'
-  const label = fromLabel(vuln.database_specific?.severity) ?? vuln.affected?.map(a => fromLabel(a.database_specific?.severity ?? a.ecosystem_specific?.severity)).find(Boolean)
+  const label =
+    fromLabel(vuln.database_specific?.severity) ??
+    vuln.affected?.map(a => fromLabel(a.database_specific?.severity ?? a.ecosystem_specific?.severity)).find(Boolean)
   if (label) return label
   const scores = (vuln.severity ?? []).map(s => cvss3(s.score)).filter((score): score is number => score !== undefined)
   return scores.length ? fromScore(Math.max(...scores)) : 'unknown'
@@ -174,8 +181,15 @@ export function byPackage(found: Finding[]) {
   return [...groups.values()].map(list => {
     const [first] = list as [Finding]
     if (list.length === 1) return describe(first)
-    const ids = list.slice(0, IDS_SHOWN).map(f => `${f.id} ${f.severity}`).join(', ') + (list.length > IDS_SHOWN ? `, and ${list.length - IDS_SHOWN} more` : '')
-    const fixes = list.map(f => f.fixed).filter((v): v is string => !!v).sort(Bun.semver.order)
+    const ids =
+      list
+        .slice(0, IDS_SHOWN)
+        .map(f => `${f.id} ${f.severity}`)
+        .join(', ') + (list.length > IDS_SHOWN ? `, and ${list.length - IDS_SHOWN} more` : '')
+    const fixes = list
+      .map(f => f.fixed)
+      .filter((v): v is string => !!v)
+      .sort(Bun.semver.order)
     const unfixed = list.filter(f => !f.fixed).length
     const fix = fixes.length ? `${fixes.at(-1)} fixes ${unfixed ? `all but ${unfixed}` : 'all'}` : 'no fixed version yet'
     return `${first.pkg.name}@${first.pkg.version}${first.pkg.dev ? ' (dev)' : ''} → ${ids}; ${fix}`

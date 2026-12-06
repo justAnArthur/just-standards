@@ -4,7 +4,9 @@ import analyticsPresent, { toolsIn } from './check.ts'
 
 describe('toolsIn', () => {
   test('finds loaders by script URL and snippet, self-hosted Umami included', () => {
-    expect(toolsIn('<script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script>')).toEqual([{ name: 'Google Analytics 4', gated: false }])
+    expect(toolsIn('<script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script>')).toEqual([
+      { name: 'Google Analytics 4', gated: false },
+    ])
     expect(toolsIn('<script defer src="https://stats.acme.sk/script.js" data-website-id="3ec34ac3"></script>')).toEqual([{ name: 'Umami', gated: false }])
     expect(toolsIn('<script defer data-domain="acme.sk" src="https://plausible.io/js/script.js"></script>')).toEqual([{ name: 'Plausible', gated: false }])
     expect(toolsIn('<script>var _paq = window._paq = []; _paq.push(["trackPageView"]);</script>')).toEqual([{ name: 'Matomo', gated: false }])

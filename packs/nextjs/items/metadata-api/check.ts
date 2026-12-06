@@ -15,7 +15,13 @@ export default (ctx: Context) =>
     for (const path of components) if (!((await co.read(path)) ?? '').includes('<svg')) withoutSvg.push(path)
     const hits = [...(await grep(co, components, HAND_WRITTEN)), ...(await grep(co, withoutSvg, TITLE))]
     if (hits.length > 0) return { fail: `head tags written by hand instead of metadata / generateMetadata: ${listed(hits)}` }
-    const exporting = (await grep(co, files.filter(path => /(^|\/)(layout|page)\.(tsx|jsx|ts|js)$/.test(path)), METADATA)).length
+    const exporting = (
+      await grep(
+        co,
+        files.filter(path => /(^|\/)(layout|page)\.(tsx|jsx|ts|js)$/.test(path)),
+        METADATA,
+      )
+    ).length
     if (exporting === 0) return { fail: 'no layout or page in app/ exports metadata or generateMetadata' }
     return { pass: `metadata from ${exporting} metadata / generateMetadata exports, no head tags by hand` }
   })

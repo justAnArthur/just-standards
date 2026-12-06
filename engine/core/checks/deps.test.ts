@@ -28,7 +28,10 @@ test('installs from the lockfile; nothing to do without one; a failure keeps the
   const empty = await repo({ 'package.json': '{"name":"empty"}', 'package-lock.json': lock })
   expect(await installDeps(empty)).toEqual({ command: 'npm ci', ok: true })
 
-  const broken = await repo({ 'package.json': '{"name":"broken","dependencies":{"left-pad":"1.3.0"}}', 'bun.lock': '{"lockfileVersion":1,"workspaces":{"":{"name":"broken"}},"packages":{}}' })
+  const broken = await repo({
+    'package.json': '{"name":"broken","dependencies":{"left-pad":"1.3.0"}}',
+    'bun.lock': '{"lockfileVersion":1,"workspaces":{"":{"name":"broken"}},"packages":{}}',
+  })
   const setup = await installDeps(broken)
   expect(setup).toMatchObject({ command: 'bun install --frozen-lockfile', ok: false })
   expect(setup?.error).toMatch(/lockfile/i)

@@ -8,19 +8,86 @@ declare const document: DomDocument, getComputedStyle: ComputedStyleOf, innerHei
 /** Words on a banner's buttons, by what they do; matched on the lowercased label. Reject is tried first: "allow only necessary" rejects. */
 const WORDS = {
   reject: [
-    'reject', 'decline', 'deny', 'refuse', 'disagree', "don't accept", 'do not accept', 'only (strictly )?(necessary|essential|required)',
-    '(necessary|essential|required)( cookies)? only', 'use (only )?necessary', 'continue without', 'odmietn', 'zamietn', 'nesúhlas',
-    'odmítn', 'nesouhlas', '(len|iba|jen|pouze) (nevyhnutn|nutn|potrebn|nezbytn)', 'ablehnen', 'nur (notwendig|essenziell|erforderlich|technisch)',
-    'avvís', 'nokta', 'afvis', 'kun nødvendige', 'refuser', 'tout refuser', 'rechazar', 'rifiut', 'odrzu', 'elutasít', 'csak a szükséges',
+    'reject',
+    'decline',
+    'deny',
+    'refuse',
+    'disagree',
+    "don't accept",
+    'do not accept',
+    'only (strictly )?(necessary|essential|required)',
+    '(necessary|essential|required)( cookies)? only',
+    'use (only )?necessary',
+    'continue without',
+    'odmietn',
+    'zamietn',
+    'nesúhlas',
+    'odmítn',
+    'nesouhlas',
+    '(len|iba|jen|pouze) (nevyhnutn|nutn|potrebn|nezbytn)',
+    'ablehnen',
+    'nur (notwendig|essenziell|erforderlich|technisch)',
+    'avvís',
+    'nokta',
+    'afvis',
+    'kun nødvendige',
+    'refuser',
+    'tout refuser',
+    'rechazar',
+    'rifiut',
+    'odrzu',
+    'elutasít',
+    'csak a szükséges',
   ],
   accept: [
-    'accept', 'agree', 'allow', '^ok(ay)?\\b', 'got it', 'súhlas', 'prija', 'povoli', 'akcept', 'rozumiem', 'přijm', 'souhlas', 'povolit',
-    'akzeptier', 'zustimm', 'einverstanden', 'alle erlauben', 'g[oó]ðtak', 'godkend', 'tillad', 'accepter', 'aceptar', 'accett',
-    'zgadzam', 'zaakceptuj', 'elfogad',
+    'accept',
+    'agree',
+    'allow',
+    '^ok(ay)?\\b',
+    'got it',
+    'súhlas',
+    'prija',
+    'povoli',
+    'akcept',
+    'rozumiem',
+    'přijm',
+    'souhlas',
+    'povolit',
+    'akzeptier',
+    'zustimm',
+    'einverstanden',
+    'alle erlauben',
+    'g[oó]ðtak',
+    'godkend',
+    'tillad',
+    'accepter',
+    'aceptar',
+    'accett',
+    'zgadzam',
+    'zaakceptuj',
+    'elfogad',
   ],
   settings: [
-    'settings', 'preferences', 'customi[sz]e', 'manage', 'more options', 'options', 'nastaven', 'prispôsob', 'upravi', 'předvolby',
-    'einstellung', 'anpassen', 'stillingar', 'indstilling', 'paramètres', 'personnaliser', 'configur', 'impostazioni', 'ustawienia', 'beállítás',
+    'settings',
+    'preferences',
+    'customi[sz]e',
+    'manage',
+    'more options',
+    'options',
+    'nastaven',
+    'prispôsob',
+    'upravi',
+    'předvolby',
+    'einstellung',
+    'anpassen',
+    'stillingar',
+    'indstilling',
+    'paramètres',
+    'personnaliser',
+    'configur',
+    'impostazioni',
+    'ustawienia',
+    'beállítás',
   ],
 }
 /** Text of the notice around the buttons: what tells a cookie banner from any other dialog. */
@@ -63,7 +130,14 @@ function inFrame({ words, notice, frame }: { words: typeof WORDS; notice: string
         if (around.length <= 3000 && isNotice.test(around)) inNotice = true
       }
       const position = node.nodeType === 1 ? getComputedStyle(node).position : ''
-      if (position === 'fixed' || position === 'sticky' || node.tagName === 'DIALOG' || /dialog/.test(node.getAttribute?.('role') ?? '') || node.getAttribute?.('aria-modal') === 'true') layered = true
+      if (
+        position === 'fixed' ||
+        position === 'sticky' ||
+        node.tagName === 'DIALOG' ||
+        /dialog/.test(node.getAttribute?.('role') ?? '') ||
+        node.getAttribute?.('aria-modal') === 'true'
+      )
+        layered = true
       node = node.parentElement ?? node.getRootNode().host
     }
     // a banner in a frame of its own (a consent manager's iframe) is a layer already

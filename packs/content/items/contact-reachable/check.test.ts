@@ -11,11 +11,14 @@ describe('the rules', () => {
     expect(dialable('tel:')).toBe(false)
   })
   test('phone numbers written out, outside tel: links', async () => {
-    const body = '<p>Volajte +421 900 200 200 alebo 00421 2 2086 2620.</p><a href="tel:+298358800">+298 358800</a><p>IČO 12345678, IBAN SK52 1100 0000 0029 4202 1111, 2026-11-21</p>'
+    const body =
+      '<p>Volajte +421 900 200 200 alebo 00421 2 2086 2620.</p><a href="tel:+298358800">+298 358800</a><p>IČO 12345678, IBAN SK52 1100 0000 0029 4202 1111, 2026-11-21</p>'
     expect(await unlinkedPhones(html('', body))).toEqual(['+421 900 200 200', '00421 2 2086 2620'])
   })
   test('the footer needs a contact link; a page without a footer is read whole', async () => {
-    expect(await problemsOf(html('', '<a href="/kontakt">Kontakt</a><footer><a href="/vop">VOP</a></footer>'))).toEqual(['the footer has no tel:, mailto: or contact link'])
+    expect(await problemsOf(html('', '<a href="/kontakt">Kontakt</a><footer><a href="/vop">VOP</a></footer>'))).toEqual([
+      'the footer has no tel:, mailto: or contact link',
+    ])
     expect(await problemsOf(html('', '<div class="site-footer"><a href="mailto:info@acme.sk">info@acme.sk</a></div>'))).toEqual([])
     expect(await problemsOf(html('', '<main><a href="/en/contact">Contact us</a></main>'))).toEqual([])
     expect(await problemsOf(html('', '<main>Hi</main>'))).toEqual(['no footer, and no tel:, mailto: or contact link on the page'])

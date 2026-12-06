@@ -7,11 +7,12 @@ const redirect = (to: string) => () => new Response(null, { status: 301, headers
 
 const ok = site(
   {
-  '/': html('', links('/a', '/a#top', '/old', 'mailto:a@b.c', 'tel:+421', '#x', 'https://elsewhere.test/404', '/no-head')),
-  '/a': html('', links('/')),
-  '/old': redirect('/a'),
-  // HEAD isn't implemented; GET answers
-  '/no-head': (_, request) => (request.method === 'HEAD' ? new Response(null, { status: 405 }) : new Response('<html></html>', { headers: { 'content-type': 'text/html' } })),
+    '/': html('', links('/a', '/a#top', '/old', 'mailto:a@b.c', 'tel:+421', '#x', 'https://elsewhere.test/404', '/no-head')),
+    '/a': html('', links('/')),
+    '/old': redirect('/a'),
+    // HEAD isn't implemented; GET answers
+    '/no-head': (_, request) =>
+      request.method === 'HEAD' ? new Response(null, { status: 405 }) : new Response('<html></html>', { headers: { 'content-type': 'text/html' } }),
   },
   ['/', '/a'],
 )

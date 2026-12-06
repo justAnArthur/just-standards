@@ -12,7 +12,14 @@ describe('the parts', () => {
     expect(registrable('my-app.vercel.app')).toEqual({ platform: 'vercel.app' })
   })
   test('expiry from RDAP and from the WHOIS formats registries use', () => {
-    expect(rdapExpiry({ events: [{ eventAction: 'registration', eventDate: '2016-06-12T22:03:49Z' }, { eventAction: 'expiration', eventDate: '2027-06-12T22:03:49Z' }] })).toEqual(new Date('2027-06-12T22:03:49Z'))
+    expect(
+      rdapExpiry({
+        events: [
+          { eventAction: 'registration', eventDate: '2016-06-12T22:03:49Z' },
+          { eventAction: 'expiration', eventDate: '2027-06-12T22:03:49Z' },
+        ],
+      }),
+    ).toEqual(new Date('2027-06-12T22:03:49Z'))
     expect(rdapExpiry({ events: [] })).toBeUndefined()
     expect(whoisExpiry('Domain:      avis.sk\nCreated:     2013-06-15\nValid Until:                  2027-06-15\n')).toEqual(new Date('2027-06-15'))
     expect(whoisExpiry('Registry Expiry Date: 2027-01-03T23:59:59Z')).toEqual(new Date('2027-01-03T23:59:59Z'))
@@ -50,6 +57,8 @@ test('a WHOIS query over TCP, and the registry IANA names', async () => {
 
 test('a platform subdomain passes without a lookup; localhost is an error', async () => {
   const ctx = (url: string) => ({ asset: { id: 'site', kind: 'website', url } }) as Context
-  expect((await domainExpiry(ctx('https://justanarthur.github.io/modo/ui/'), now)).evidence).toBe('justanarthur.github.io is a subdomain of github.io, which the platform renews')
+  expect((await domainExpiry(ctx('https://justanarthur.github.io/modo/ui/'), now)).evidence).toBe(
+    'justanarthur.github.io is a subdomain of github.io, which the platform renews',
+  )
   expect((await domainExpiry(ctx('http://localhost:3000'), now)).state).toBe('error')
 })

@@ -3,7 +3,8 @@ import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|svelte|astro)$/
-const NOT_RUNTIME = /(\.(test|spec|stories)\.|(^|\/)(playwright|vitest|jest|cypress)\.config\.|\.d\.ts$|(^|\/)(__tests__|tests?|e2e|fixtures?|node_modules|dist|vendor|public)\/|(^|\/)\.)/
+const NOT_RUNTIME =
+  /(\.(test|spec|stories)\.|(^|\/)(playwright|vitest|jest|cypress)\.config\.|\.d\.ts$|(^|\/)(__tests__|tests?|e2e|fixtures?|node_modules|dist|vendor|public)\/|(^|\/)\.)/
 const EXAMPLE = /^(\.env(\.[\w-]+)*\.(example|sample|template|dist)|\.env\.(example|sample|template)(\.[\w-]+)*|(example|sample)\.env)$/
 
 const READS = [
@@ -23,7 +24,8 @@ const BUNDLER = /^(MODE|DEV|PROD|SSR|BASE_URL|SITE|ASSETS_PREFIX)$/
 export default async function envExample(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
-  if (!co.local) return { state: 'error', evidence: `this check reads every source file and needs a local checkout: give the asset a path (${co.where} has none)` }
+  if (!co.local)
+    return { state: 'error', evidence: `this check reads every source file and needs a local checkout: give the asset a path (${co.where} has none)` }
 
   const reads = new Map<string, string>()
   const written = new Set<string>()
@@ -31,13 +33,17 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
     const text = (await co.read(path)) ?? ''
     const at = (index: number) => `${path}:${text.slice(0, index).split('\n').length}`
     const note = (name: string, index: number) => !reads.has(name) && reads.set(name, at(index))
-    for (const pattern of READS) for (const match of text.matchAll(pattern)) {
-      const name = match[1] as string
-      if (!(pattern === READS[0] && match[0].startsWith('import.meta.env') && BUNDLER.test(name))) note(name, match.index)
-    }
+    for (const pattern of READS)
+      for (const match of text.matchAll(pattern)) {
+        const name = match[1] as string
+        if (!(pattern === READS[0] && match[0].startsWith('import.meta.env') && BUNDLER.test(name))) note(name, match.index)
+      }
     for (const match of text.matchAll(DESTRUCTURED)) {
       for (const part of (match[1] as string).split(',')) {
-        const name = part.split(/[:=]/)[0]?.trim().replace(/^\.\.\./, '')
+        const name = part
+          .split(/[:=]/)[0]
+          ?.trim()
+          .replace(/^\.\.\./, '')
         if (name && /^[A-Za-z_]\w*$/.test(name)) note(name, match.index)
       }
     }
@@ -47,7 +53,11 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
   if (needed.length === 0) return { state: 'pass', evidence: 'the code reads no environment variables of its own' }
 
   const examples = co.files.filter(path => EXAMPLE.test(basename(path)))
-  const shown = (list: [string, string][]) => list.slice(0, 8).map(([name, at]) => `${name} (${at})`).join(', ') + (list.length > 8 ? ` and ${list.length - 8} more` : '')
+  const shown = (list: [string, string][]) =>
+    list
+      .slice(0, 8)
+      .map(([name, at]) => `${name} (${at})`)
+      .join(', ') + (list.length > 8 ? ` and ${list.length - 8} more` : '')
   if (examples.length === 0) return { state: 'fail', evidence: `no .env.example; the code reads ${shown(needed)}` }
 
   const listed = new Set<string>()

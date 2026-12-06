@@ -10,7 +10,19 @@ const TIMEOUT = 10_000
 // Second-level labels under which a registrable domain has three labels: example.co.uk, example.com.au.
 const SECOND_LEVEL = new Set(['co', 'com', 'org', 'net', 'ac', 'gov', 'edu'])
 // Hosts whose subdomains belong to the platform: its owner renews the domain, not the site's.
-const HOSTED = ['github.io', 'vercel.app', 'netlify.app', 'pages.dev', 'workers.dev', 'web.app', 'firebaseapp.com', 'herokuapp.com', 'onrender.com', 'fly.dev', 'azurewebsites.net']
+const HOSTED = [
+  'github.io',
+  'vercel.app',
+  'netlify.app',
+  'pages.dev',
+  'workers.dev',
+  'web.app',
+  'firebaseapp.com',
+  'herokuapp.com',
+  'onrender.com',
+  'fly.dev',
+  'azurewebsites.net',
+]
 
 /** The domain a registrar renews for a host: `avis.sk` for `www.avis.sk`, `acme.co.uk` for `shop.acme.co.uk`; or the platform it is hosted under. */
 export function registrable(host: string): { domain: string } | { platform: string } {
@@ -71,7 +83,9 @@ export function whoisExpiry(text: string) {
   const value = text.match(EXPIRY_FIELD)?.[1]
   if (!value) return undefined
   const dotted = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/)
-  const date = dotted ? new Date(Date.UTC(Number(dotted[3]), Number(dotted[2]) - 1, Number(dotted[1]))) : new Date(value.replace(/^(\d{4})\.(\d\d)\.(\d\d)/, '$1-$2-$3'))
+  const date = dotted
+    ? new Date(Date.UTC(Number(dotted[3]), Number(dotted[2]) - 1, Number(dotted[1])))
+    : new Date(value.replace(/^(\d{4})\.(\d\d)\.(\d\d)/, '$1-$2-$3'))
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 

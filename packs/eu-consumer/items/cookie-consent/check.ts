@@ -21,9 +21,7 @@ export async function probe(page: Page): Promise<Probe> {
   if (!(await clickConsent(page, reject))) return { buttons, unclickable: reject.text, after: [] }
   await page.waitForTimeout(AFTER_REJECT_MS)
   const site = siteOf(new URL(page.url()).hostname)
-  const after = (await page.context().cookies())
-    .map(cookie => ({ name: cookie.name, why: trackingCookie(cookie, site) ?? '' }))
-    .filter(({ why }) => why)
+  const after = (await page.context().cookies()).map(cookie => ({ name: cookie.name, why: trackingCookie(cookie, site) ?? '' })).filter(({ why }) => why)
   return { buttons, rejected: reject.text, after }
 }
 
@@ -56,5 +54,8 @@ export default async function cookieConsent([visit]: Visit[], _ctx: Context): Pr
     ...(fresh.length ? [`after "${rejected}", cookies ${fresh.slice(0, 8).join(', ')}`] : []),
   ]
   if (failures.length) return { state: 'fail', evidence: failures.join('; ') }
-  return { state: 'pass', evidence: `the banner offers ${quoted(buttons.filter(b => b.kind === 'reject'))} beside ${quoted(accept) || 'its other choices'}; after "${rejected}" nothing tracks` }
+  return {
+    state: 'pass',
+    evidence: `the banner offers ${quoted(buttons.filter(b => b.kind === 'reject'))} beside ${quoted(accept) || 'its other choices'}; after "${rejected}" nothing tracks`,
+  }
 }

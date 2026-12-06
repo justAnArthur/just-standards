@@ -5,7 +5,6 @@ import { ghBin, run } from '../../shell/index.ts'
 
 type GithubCheck = Extract<Check, { kind: 'github' }>
 
-
 const QUERY = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
   description homepageUrl isArchived isPrivate licenseInfo{spdxId}
   repositoryTopics(first:30){nodes{topic{name}}}

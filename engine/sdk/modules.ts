@@ -58,8 +58,7 @@ export function flatFolders(files: string[], max: number) {
 }
 
 /** Folders with an entry file: modules whose interface is that file. */
-export const modulesOf = (files: string[]) =>
-  new Set(files.filter(path => isCode(path) && ENTRY.test(posix.basename(path))).map(path => posix.dirname(path)))
+export const modulesOf = (files: string[]) => new Set(files.filter(path => isCode(path) && ENTRY.test(posix.basename(path))).map(path => posix.dirname(path)))
 
 const within = (path: string, dir: string) => dir === '.' || path.startsWith(`${dir}/`)
 
@@ -72,9 +71,7 @@ export function deepImports(edges: Edge[], modules: Set<string>) {
   for (const edge of edges) {
     if (isGenerated(edge.from)) continue
     // the outermost module that holds the target but not the importer: the first seam the import crosses
-    const module = [...modules]
-      .filter(dir => within(edge.to, dir) && !within(edge.from, dir))
-      .sort((a, b) => a.length - b.length)[0]
+    const module = [...modules].filter(dir => within(edge.to, dir) && !within(edge.from, dir)).sort((a, b) => a.length - b.length)[0]
     if (!module) continue
     const entry = ENTRY.test(posix.basename(edge.to)) && posix.dirname(edge.to) === module
     if (!entry) found.push({ ...edge, module })
@@ -137,4 +134,3 @@ function stronglyConnected(graph: Map<string, Set<string>>) {
   for (const node of new Set([...graph.keys(), ...[...graph.values()].flatMap(set => [...set])])) if (!index.has(node)) visit(node)
   return groups
 }
-

@@ -219,7 +219,9 @@ describe('standards fix', () => {
     for (let l = await run.next(); l; l = await run.next()) {
       if (l.type !== 'claude' || JSON.parse(l.line).type !== 'control_request') continue
       const { request_id } = JSON.parse(l.line)
-      run.proc.stdin.write(`${JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id, response: { behavior: 'allow', updatedInput: {} } } })}\n`)
+      run.proc.stdin.write(
+        `${JSON.stringify({ type: 'control_response', response: { subtype: 'success', request_id, response: { behavior: 'allow', updatedInput: {} } } })}\n`,
+      )
       run.proc.stdin.flush()
       break
     }

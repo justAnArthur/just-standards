@@ -21,7 +21,10 @@ export default async function sitemapHealth({ asset }: Context): Promise<Outcome
   if (urls.length === 0) return { state: 'fail', evidence: `${sitemap} lists no URLs` }
 
   const foreign = urls.filter(url => hostOf(url) !== hostOf(asset.url as string))
-  const checked = spread(urls.filter(url => !foreign.includes(url)), SAMPLE)
+  const checked = spread(
+    urls.filter(url => !foreign.includes(url)),
+    SAMPLE,
+  )
   const statuses = await Promise.all(
     checked.map(async url => {
       try {
@@ -37,7 +40,11 @@ export default async function sitemapHealth({ asset }: Context): Promise<Outcome
 
   const problems = [
     foreign.length > 0 && `${foreign.length} of ${urls.length} URLs on another host (e.g. ${foreign[0]})`,
-    broken.length > 0 && `${broken.length} of ${checked.length} sampled URLs don't answer 200: ${broken.slice(0, 3).map(b => `${b.url} → ${b.status || 'no answer'}`).join(', ')}`,
+    broken.length > 0 &&
+      `${broken.length} of ${checked.length} sampled URLs don't answer 200: ${broken
+        .slice(0, 3)
+        .map(b => `${b.url} → ${b.status || 'no answer'}`)
+        .join(', ')}`,
   ].filter(Boolean)
   if (problems.length > 0) return { state: 'fail', evidence: `${sitemap}: ${problems.join('; ')}` }
   return { state: 'pass', evidence: `${sitemap}: ${urls.length} URLs, ${checked.length} sampled, all 200` }

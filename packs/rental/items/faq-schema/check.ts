@@ -32,14 +32,20 @@ export default async function faqSchema(ctx: Context): Promise<Outcome> {
   if (faq.status !== 200 || !faq.html) return { state: 'fail', evidence: `the FAQ link ${path} answers ${faq.status || 'nothing'}` }
 
   const { faqs, questions, invalid } = await questionsOf(faq.html)
-  if (faqs === 0) return { state: 'fail', evidence: `${path} has no FAQPage JSON-LD${invalid ? ` (${invalid} JSON-LD block${invalid > 1 ? 's' : ''} don't parse)` : ''}` }
+  if (faqs === 0)
+    return { state: 'fail', evidence: `${path} has no FAQPage JSON-LD${invalid ? ` (${invalid} JSON-LD block${invalid > 1 ? 's' : ''} don't parse)` : ''}` }
   if (questions.length === 0) return { state: 'fail', evidence: `${path}: FAQPage has no Question in mainEntity` }
 
   const text = ` ${fold(await textOf(faq.html))} `
   const unseen = questions.filter(question => !plain(question.name) || !text.includes(` ${plain(question.name)} `))
   const unanswered = questions.filter(question => !question.answered)
   const problems = [
-    unseen.length && `${unseen.length} of ${questions.length} questions aren't in the page's text: ${some(unseen.map(q => `"${q.name.trim() || '(no name)'}"`), 3, ', ')}`,
+    unseen.length &&
+      `${unseen.length} of ${questions.length} questions aren't in the page's text: ${some(
+        unseen.map(q => `"${q.name.trim() || '(no name)'}"`),
+        3,
+        ', ',
+      )}`,
     unanswered.length && `${unanswered.length} have no acceptedAnswer text`,
   ].filter(Boolean)
   if (problems.length) return { state: 'fail', evidence: `${path}: ${problems.join('; ')}` }

@@ -10,7 +10,8 @@ const run = async (files: Record<string, string>) => {
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
-const many = (dir: string, count: number, ext = 'ts') => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${dir}/file${i}.${ext}`, `export const x${i} = ${i}\n`]))
+const many = (dir: string, count: number, ext = 'ts') =>
+  Object.fromEntries(Array.from({ length: count }, (_, i) => [`${dir}/file${i}.${ext}`, `export const x${i} = ${i}\n`]))
 
 test('a flat folder fails, named with its count', async () => {
   const outcome = await run({ ...many('core', 13), ...many('cli', 2) })
@@ -25,7 +26,13 @@ test('the same code in module folders passes', async () => {
 
 test("tests, fixtures, examples and generated files don't make a folder flat", async () => {
   const tests = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`core/t${i}.test.ts`, 'test']))
-  const outcome = await run({ ...many('core', 5), ...tests, ...many('examples/site/components', 30, 'tsx'), ...many('core/fixtures', 15), 'src/payload-types.ts': 'x' })
+  const outcome = await run({
+    ...many('core', 5),
+    ...tests,
+    ...many('examples/site/components', 30, 'tsx'),
+    ...many('core/fixtures', 15),
+    'src/payload-types.ts': 'x',
+  })
   expect(outcome.state).toBe('pass')
 })
 

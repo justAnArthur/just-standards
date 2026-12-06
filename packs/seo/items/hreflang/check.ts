@@ -104,7 +104,8 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
       if (!answer.alternates.some(back => sameUrl(back.href, page.final) || sameUrl(back.href, page.url))) {
         problems.push(`${path}: hreflang ${code} → ${pathOf(href)}, which doesn't link back`)
       }
-      if (answer.lang && primary(answer.lang) !== primary(code)) problems.push(`${path}: hreflang ${code} → ${pathOf(href)}, a page in <html lang="${answer.lang}">`)
+      if (answer.lang && primary(answer.lang) !== primary(code))
+        problems.push(`${path}: hreflang ${code} → ${pathOf(href)}, a page in <html lang="${answer.lang}">`)
     }
   }
 

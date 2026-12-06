@@ -8,7 +8,8 @@ import { loopback } from 'just-standards/sdk/testing/loopback'
 // a real browser: loading a page, letting it settle and probing it takes seconds
 setDefaultTimeout(60_000)
 const available = await canLaunch()
-if (!available) console.warn('browser.test.ts: skipped, no Chromium could be launched (bunx playwright-core install chromium-headless-shell, or set STANDARDS_CHROMIUM)')
+if (!available)
+  console.warn('browser.test.ts: skipped, no Chromium could be launched (bunx playwright-core install chromium-headless-shell, or set STANDARDS_CHROMIUM)')
 
 // One site on localhost; 127.0.0.1 on the same port is "another site": a third party, and a stand-in for a tracker's
 // collect endpoint (`/g/collect?tid=G-…` is Google Analytics on any host, server-side tagging included).
@@ -25,7 +26,8 @@ const server = loopback({
       loadingNow--
       return new Response('<!doctype html><title>slow</title>', { headers: { 'content-type': 'text/html' } })
     }
-    const html = (body: string) => new Response(`<!doctype html><html lang="en"><head><title>t</title></head><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } })
+    const html = (body: string) =>
+      new Response(`<!doctype html><html lang="en"><head><title>t</title></head><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } })
     if (pathname === '/big.js') return new Response(big, { headers: { 'content-type': 'text/javascript' } })
     if (pathname === '/g/collect') return new Response(new Uint8Array([71, 73, 70]), { headers: { 'content-type': 'image/gif' } })
     if (pathname === '/') {

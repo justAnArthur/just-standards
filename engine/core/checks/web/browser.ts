@@ -107,7 +107,9 @@ async function launch() {
       tried.push(`${options.executablePath ?? options.channel ?? 'bundled'}: ${(error as Error).message.split('\n')[0]}`)
     }
   }
-  throw new Error(`no Chromium could be launched (run \`bunx playwright-core install chromium-headless-shell\`, or set STANDARDS_CHROMIUM). Tried ${tried.join('; ')}`)
+  throw new Error(
+    `no Chromium could be launched (run \`bunx playwright-core install chromium-headless-shell\`, or set STANDARDS_CHROMIUM). Tried ${tried.join('; ')}`,
+  )
 }
 
 function browser() {
@@ -432,7 +434,9 @@ async function tabThrough(page: Page, tabs: number): Promise<Focus[]> {
   await page.evaluate(() => {
     // Focus styles that fade in would read as "no change" a moment after Tab; a stylesheet made in the CSSOM passes a CSP.
     const sheet = new CSSStyleSheet()
-    sheet.replaceSync('*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation-duration:0s!important;animation-delay:0s!important;scroll-behavior:auto!important}')
+    sheet.replaceSync(
+      '*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation-duration:0s!important;animation-delay:0s!important;scroll-behavior:auto!important}',
+    )
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
     // Tab starts from the top of the page, wherever a probe clicked.
     ;(document.activeElement as HTMLElement | null)?.blur?.()
@@ -476,13 +480,26 @@ function describeFocus(blurOnly: boolean) {
     // an outline that isn't drawn still changes its offset under Chrome's own :focus-visible rule
     const outline = s.outlineStyle === 'none' || s.outlineWidth === '0px' ? 'none' : `${s.outlineStyle} ${s.outlineWidth} ${s.outlineColor} ${s.outlineOffset}`
     return [
-      outline, s.boxShadow, s.borderTopColor, s.borderBottomColor,
-      s.borderBottomWidth, s.backgroundColor, s.color, s.textDecorationLine, s.opacity, s.transform, s.top, s.left, s.clip,
-      s.clipPath, s.width, s.height, pseudo ? s.content : '',
+      outline,
+      s.boxShadow,
+      s.borderTopColor,
+      s.borderBottomColor,
+      s.borderBottomWidth,
+      s.backgroundColor,
+      s.color,
+      s.textDecorationLine,
+      s.opacity,
+      s.transform,
+      s.top,
+      s.left,
+      s.clip,
+      s.clipPath,
+      s.width,
+      s.height,
+      pseudo ? s.content : '',
     ].join('|')
   }
-  const snapshot = (el: Element) =>
-    [style(el), style(el, '::before'), style(el, '::after'), style(el.parentElement), style(el.firstElementChild)].join('#')
+  const snapshot = (el: Element) => [style(el), style(el, '::before'), style(el, '::after'), style(el.parentElement), style(el.firstElementChild)].join('#')
 
   const stops = w.__stdStops
   const last = stops.at(-1)
@@ -500,11 +517,24 @@ function describeFocus(blurOnly: boolean) {
   const rect = el.getBoundingClientRect()
   const s = getComputedStyle(el)
   const shown =
-    rect.width >= 2 && rect.height >= 2 && rect.bottom > 0 && rect.right > 0 && rect.top < innerHeight && rect.left < innerWidth &&
-    s.visibility !== 'hidden' && Number(s.opacity) > 0.05
+    rect.width >= 2 &&
+    rect.height >= 2 &&
+    rect.bottom > 0 &&
+    rect.right > 0 &&
+    rect.top < innerHeight &&
+    rect.left < innerWidth &&
+    s.visibility !== 'hidden' &&
+    Number(s.opacity) > 0.05
   const field = el as HTMLInputElement
   const text = String(
-    (el as HTMLElement).innerText || el.getAttribute('aria-label') || field.labels?.[0]?.innerText || field.placeholder || field.value || el.getAttribute('title') || field.name || '',
+    (el as HTMLElement).innerText ||
+      el.getAttribute('aria-label') ||
+      field.labels?.[0]?.innerText ||
+      field.placeholder ||
+      field.value ||
+      el.getAttribute('title') ||
+      field.name ||
+      '',
   )
     .replace(/\s+/g, ' ')
     .trim()

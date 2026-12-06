@@ -22,27 +22,40 @@ const site = serve({
   // nothing to consent to; a footer's cookie-policy link beside a newsletter's OK is no banner
   '/plain/': html('<main><h1>Hi</h1></main><footer><a href="/cookies">Cookie policy</a><form><input aria-label="E-mail"><button>OK</button></form></footer>'),
   // tracks on load
-  '/eager/': html(`<main><h1>Hi</h1></main>${banner('<button>Accept all</button><button>Reject all</button>')}<script>document.cookie = '_ga=GA1.1.1; path=/'</script>`),
+  '/eager/': html(
+    `<main><h1>Hi</h1></main>${banner('<button>Accept all</button><button>Reject all</button>')}<script>document.cookie = '_ga=GA1.1.1; path=/'</script>`,
+  ),
   // accept on the first layer, reject behind settings
   '/no-reject/': html(`<main><h1>Hi</h1></main>${banner('<button>Prijať všetko</button><button>Nastavenia</button>')}`),
   // reject that doesn't stop the pixel
   '/leaky-reject/': req =>
     new Response(
-      html(`<main><h1>Hi</h1></main>${banner(`<button onclick="cmp.remove()">Prijať všetko</button><button onclick="cmp.remove(); new Image().src='http://127.0.0.1:${new URL(req.url).port}/g/collect?v=2&tid=G-TEST&gcs=G111'">Odmietnuť všetko</button>`)}`),
+      html(
+        `<main><h1>Hi</h1></main>${banner(`<button onclick="cmp.remove()">Prijať všetko</button><button onclick="cmp.remove(); new Image().src='http://127.0.0.1:${new URL(req.url).port}/g/collect?v=2&tid=G-TEST&gcs=G111'">Odmietnuť všetko</button>`)}`,
+      ),
       { headers: { 'content-type': 'text/html' } },
     ),
-  '/good/': html(`<main><h1>Hi</h1></main>${banner('<button onclick="cmp.remove()">Alle akzeptieren</button><button onclick="cmp.remove()">Nur notwendige</button>')}`),
+  '/good/': html(
+    `<main><h1>Hi</h1></main>${banner('<button onclick="cmp.remove()">Alle akzeptieren</button><button onclick="cmp.remove()">Nur notwendige</button>')}`,
+  ),
   // consent mode
   '/cm-good/': req =>
     new Response(
-      html(gtagStub("gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })", Number(new URL(req.url).port), 'G100')),
+      html(
+        gtagStub(
+          "gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })",
+          Number(new URL(req.url).port),
+          'G100',
+        ),
+      ),
       { headers: { 'content-type': 'text/html' } },
     ),
   '/cm-v1/': req =>
     new Response(html(gtagStub("gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'granted' })", Number(new URL(req.url).port), 'G101')), {
       headers: { 'content-type': 'text/html' },
     }),
-  '/cm-none/': req => new Response(html(gtagStub('', Number(new URL(req.url).port), 'none').replace('&gcs=none', '')), { headers: { 'content-type': 'text/html' } }),
+  '/cm-none/': req =>
+    new Response(html(gtagStub('', Number(new URL(req.url).port), 'none').replace('&gcs=none', '')), { headers: { 'content-type': 'text/html' } }),
 })
 port = site.port
 afterAll(async () => {
@@ -52,10 +65,16 @@ afterAll(async () => {
 
 describe.skipIf(!available)('cookie-consent', () => {
   test('a site that tracks nothing needs no banner', async () => {
-    expect(await checkItem('eu-consumer/cookie-consent', site.url('/plain/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('no cookie banner, and nothing tracks before a choice') })
+    expect(await checkItem('eu-consumer/cookie-consent', site.url('/plain/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('no cookie banner, and nothing tracks before a choice'),
+    })
   })
   test('fails a tracker cookie set before any choice', async () => {
-    expect(await checkItem('eu-consumer/cookie-consent', site.url('/eager/'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('before any choice, cookies _ga (Google Analytics)') })
+    expect(await checkItem('eu-consumer/cookie-consent', site.url('/eager/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('before any choice, cookies _ga (Google Analytics)'),
+    })
   })
   test('fails a banner without reject on its first layer', async () => {
     expect(await checkItem('eu-consumer/cookie-consent', site.url('/no-reject/'))).toMatchObject({
@@ -97,6 +116,9 @@ describe.skipIf(!available)('consent-mode', () => {
     expect(outcome.evidence).toContain('carries no consent state (no gcs)')
   })
   test('a page without Google tags passes', async () => {
-    expect(await checkItem('eu-consumer/consent-mode', site.url('/plain/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('no Google tags on the page') })
+    expect(await checkItem('eu-consumer/consent-mode', site.url('/plain/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('no Google tags on the page'),
+    })
   })
 })

@@ -41,7 +41,12 @@ export function dependencyVersion(dir: string, name: string) {
       } catch {
         // not installed or unreadable: fall back to the declared range below
       }
-      version ??= declared.match(/\d+\.\d+\.\d+/)?.[0] ?? declared.match(/\d+(\.\d+)?/)?.[0]?.replace(/^(\d+)$/, '$1.0').concat('.0')
+      version ??=
+        declared.match(/\d+\.\d+\.\d+/)?.[0] ??
+        declared
+          .match(/\d+(\.\d+)?/)?.[0]
+          ?.replace(/^(\d+)$/, '$1.0')
+          .concat('.0')
     }
   } catch {
     // no readable package.json: the dependency is unknown, so it doesn't apply

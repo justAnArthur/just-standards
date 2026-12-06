@@ -3,7 +3,10 @@ import { html, site } from 'just-standards/sdk/testing/web'
 import exposedFiles from './check.ts'
 
 const page = html('<title>Acme</title>', '<h1>Acme</h1>')
-const text = (body: string | Uint8Array, type = 'text/plain') => () => new Response(body, { headers: { 'content-type': type } })
+const text =
+  (body: string | Uint8Array, type = 'text/plain') =>
+  () =>
+    new Response(body, { headers: { 'content-type': type } })
 
 // A soft 404: every path answers the home page with 200.
 const soft = site({ '/': page }, [])

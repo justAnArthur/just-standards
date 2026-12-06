@@ -36,5 +36,8 @@ export default async function localesReachable(ctx: Context): Promise<Outcome> {
   const problems = answers.filter(Boolean)
   const codes = site.locales.map(locale => locale.code).join(', ')
   if (problems.length > 0) return { state: 'fail', evidence: `${problems.join('; ')} (declared: ${codes})` }
-  return { state: 'pass', evidence: `${site.locales.map(locale => `${locale.code} ${new URL(locale.home).pathname}`).join(', ')}: each answers 200 in its language` }
+  return {
+    state: 'pass',
+    evidence: `${site.locales.map(locale => `${locale.code} ${new URL(locale.home).pathname}`).join(', ')}: each answers 200 in its language`,
+  }
 }

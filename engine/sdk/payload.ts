@@ -42,5 +42,7 @@ export function perPayloadApp(ctx: Context, each: (app: PayloadApp, co: Checkout
 /** The app's own code: TypeScript and JavaScript sources outside generated and test files. */
 export const codeOf = (app: PayloadApp) =>
   app.files.filter(
-    path => /\.(tsx?|jsx?|mjs)$/.test(path) && !/(\.(test|spec|stories)\.|\.d\.ts$|(^|\/)(__tests__|tests?|e2e|public|migrations|node_modules)\/|payload-types\.ts$|importMap\.js$)/.test(path),
+    path =>
+      /\.(tsx?|jsx?|mjs)$/.test(path) &&
+      !/(\.(test|spec|stories)\.|\.d\.ts$|(^|\/)(__tests__|tests?|e2e|public|migrations|node_modules)\/|payload-types\.ts$|importMap\.js$)/.test(path),
   )

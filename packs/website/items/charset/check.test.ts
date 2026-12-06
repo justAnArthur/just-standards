@@ -15,7 +15,9 @@ test('no declaration, a late <meta>, another charset, or bytes that are not UTF-
   expect(charsetProblem('text/html', bytes('<html><body>x</body></html>'))).toBe('neither the Content-Type header nor a <meta charset> declares UTF-8')
   expect(charsetProblem('text/html', bytes(padded('<meta charset="utf-8">')))).toContain('after the first 1024 where browsers look for it')
   expect(charsetProblem('text/html; charset=windows-1250', bytes('<p>x</p>'))).toBe('the Content-Type header declares charset=windows-1250')
-  expect(charsetProblem('text/html; charset=utf-8', bytes('<meta charset="iso-8859-2">'))).toBe("<meta> declares charset iso-8859-2, against the header's utf-8")
+  expect(charsetProblem('text/html; charset=utf-8', bytes('<meta charset="iso-8859-2">'))).toBe(
+    "<meta> declares charset iso-8859-2, against the header's utf-8",
+  )
   expect(charsetProblem('text/html; charset=utf-8', new Uint8Array([60, 112, 62, 0xe8, 0x61, 60]))).toContain('not valid UTF-8')
 })
 

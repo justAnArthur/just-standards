@@ -3,11 +3,13 @@ import { html, site } from 'just-standards/sdk/testing/web'
 import cookieFlags, { cookieProblems, parseCookie, sessionLike } from './check.ts'
 
 const page = html('<title>Acme</title>')
-const setting = (...cookies: string[]) => () => {
-  const headers = new Headers({ 'content-type': 'text/html' })
-  for (const cookie of cookies) headers.append('set-cookie', cookie)
-  return new Response(page, { headers })
-}
+const setting =
+  (...cookies: string[]) =>
+  () => {
+    const headers = new Headers({ 'content-type': 'text/html' })
+    for (const cookie of cookies) headers.append('set-cookie', cookie)
+    return new Response(page, { headers })
+  }
 const good = site({
   '/': setting('NEXT_LOCALE=sk; Path=/; Secure; SameSite=Lax', 'old=; Max-Age=0; Path=/'),
   '/login': setting('payload-token=x; Path=/; Secure; HttpOnly; SameSite=Strict'),

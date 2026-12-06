@@ -42,8 +42,16 @@ export const PROBES: Probe[] = [
   { path: '/.npmrc', leaks: 'registry tokens', looks: text => notHtml(text) && /_authToken|registry\s*=|always-auth/i.test(text) },
   { path: '/.htpasswd', leaks: 'password hashes', looks: text => notHtml(text) && /^[\w.-]+:(\$apr1\$|\$2[aby]\$|\{SHA\}|[./0-9A-Za-z]{13}$)/m.test(text) },
   { path: '/docker-compose.yml', leaks: 'the deployment, often with secrets', looks: text => notHtml(text) && /^services:\s*$/m.test(text) },
-  { path: '/backup.sql', leaks: 'a database dump', looks: text => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text) },
-  { path: '/dump.sql', leaks: 'a database dump', looks: text => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text) },
+  {
+    path: '/backup.sql',
+    leaks: 'a database dump',
+    looks: text => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text),
+  },
+  {
+    path: '/dump.sql',
+    leaks: 'a database dump',
+    looks: text => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text),
+  },
 ]
 
 /** The first bytes of the body, without reading the rest. */
@@ -118,5 +126,10 @@ export default async function exposedFiles({ asset }: Context): Promise<Outcome>
     firewall > 0 && `${firewall} were challenged by the host's firewall`,
   ].filter(Boolean)
   const unanswered = failed.length > 0 ? `; ${failed.length} gave no answer` : ''
-  return { state: 'pass', evidence: `none of ${PROBES.length} paths (${PROBES.slice(0, 4).map(p => p.path).join(', ')}…) is served: ${how.join(', ')}${unanswered}` }
+  return {
+    state: 'pass',
+    evidence: `none of ${PROBES.length} paths (${PROBES.slice(0, 4)
+      .map(p => p.path)
+      .join(', ')}…) is served: ${how.join(', ')}${unanswered}`,
+  }
 }

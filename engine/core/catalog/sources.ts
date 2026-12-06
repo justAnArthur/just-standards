@@ -28,7 +28,10 @@ export interface SourceChange {
 async function textOf(html: string) {
   const text = (await readable(html)).replace(/<[^>]+>/g, ' ')
   // Long digit runs are request ids and timestamps some pages print on every load (support.google.com does).
-  return text.replace(/\d{6,}/g, '').replace(/\s+/g, ' ').trim()
+  return text
+    .replace(/\d{6,}/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 }
 
 const sha256 = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')

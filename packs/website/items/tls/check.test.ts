@@ -24,9 +24,29 @@ const ports: Record<'long' | 'short', number> = { long: 0, short: 0 }
 beforeAll(async () => {
   if (!hasOpenssl) return
   dir = await mkdtemp(join(tmpdir(), 'standards-tls-'))
-  for (const [name, days] of [['long', 365], ['short', 10]] as const) {
+  for (const [name, days] of [
+    ['long', 365],
+    ['short', 10],
+  ] as const) {
     const [key, cert] = [join(dir, `${name}.key`), join(dir, `${name}.crt`)]
-    Bun.spawnSync(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', String(days), '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'])
+    Bun.spawnSync([
+      'openssl',
+      'req',
+      '-x509',
+      '-newkey',
+      'rsa:2048',
+      '-nodes',
+      '-keyout',
+      key,
+      '-out',
+      cert,
+      '-days',
+      String(days),
+      '-subj',
+      '/CN=localhost',
+      '-addext',
+      'subjectAltName=DNS:localhost',
+    ])
     certs[name] = await Bun.file(cert).text()
     const server = Bun.serve({
       port: 0,

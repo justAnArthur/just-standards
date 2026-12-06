@@ -13,7 +13,10 @@ function emptyStaticParams(text: string) {
   for (const match of code.matchAll(STATIC_PARAMS)) {
     const span = functionSpan(code, match.index)
     if (!span) continue
-    const body = code.split('\n').slice(span[0] - 1, span[1]).join('\n')
+    const body = code
+      .split('\n')
+      .slice(span[0] - 1, span[1])
+      .join('\n')
     const empty = body.match(/return\s*\[\s*\]|=>\s*\[\s*\]/)
     if (empty?.index !== undefined) hits.push(span[0] + lineAt(body, empty.index) - 1)
   }

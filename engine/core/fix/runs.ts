@@ -5,7 +5,6 @@ import { ghBin, run, RunError } from '../shell/index.ts'
 import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
 import { checkPreview } from './preview.ts'
 
-
 type WithPr = RunRecord & { pr: NonNullable<RunRecord['pr']> }
 
 export const runsDir = (ws: Pick<Workspace, 'dir'>) => join(ws.dir, '.state', 'runs')
@@ -20,12 +19,16 @@ export async function writeRecord(ws: Workspace, record: RunRecord) {
   await Bun.write(join(runsDir(ws), record.id, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
 }
 
-
 /** Newest first. */
 export async function listRuns(ws: Workspace, businesses: string[] = []) {
   const ids = await readdir(runsDir(ws)).catch(() => [])
   const records = await Promise.all(
-    ids.map(id => Bun.file(join(runsDir(ws), id, 'run.json')).json().catch(() => undefined) as Promise<RunRecord | undefined>),
+    ids.map(
+      id =>
+        Bun.file(join(runsDir(ws), id, 'run.json'))
+          .json()
+          .catch(() => undefined) as Promise<RunRecord | undefined>,
+    ),
   )
   return records
     .filter((record): record is RunRecord => !!record && (businesses.length === 0 || businesses.includes(record.business)))
@@ -145,9 +148,7 @@ async function withPr(ws: Workspace, id: string) {
 
 const PR_FIELDS = 'number,url,title,state,isDraft,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,additions,deletions,changedFiles,files,body'
 
-type Rollup =
-  | { __typename: 'CheckRun'; name: string; status: string; conclusion: string }
-  | { __typename: 'StatusContext'; context: string; state: string }
+type Rollup = { __typename: 'CheckRun'; name: string; status: string; conclusion: string } | { __typename: 'StatusContext'; context: string; state: string }
 
 /** A check run's state is its progress and its conclusion the outcome; a commit status has one state for both. */
 function checkOf(check: Rollup) {
