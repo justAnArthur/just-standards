@@ -93,6 +93,7 @@ for (const viewport of [
     await failingPane.getByRole('button', { name: 'Waive', exact: true }).click()
     await expect(failingPane.getByRole('heading', { name: 'Waiver' })).toBeVisible()
     await expect(failingPane).toContainText('The client has no logo yet')
+    await expect(failingPane.getByLabel('Reason')).toBeHidden()
     await shoot(page, 'details-5-waived')
     await page.keyboard.press('Escape')
     await expect(page.getByRole('button', { name: `${failingName}: Waived` })).toBeVisible()

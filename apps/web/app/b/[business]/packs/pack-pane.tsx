@@ -14,7 +14,7 @@ export function usePackHref() {
   const params = useSearchParams()
   return (key: 'pack' | 'item' | null, value?: string) => {
     const next = new URLSearchParams(params)
-    for (const pane of ['cell', 'item', 'edit', ...(key === 'item' ? [] : ['pack'])]) next.delete(pane)
+    for (const pane of ['cell', 'item', ...(key === 'item' ? [] : ['pack'])]) next.delete(pane)
     if (key && value) next.set(key, value)
     const query = next.toString()
     return query ? `?${query}` : '?'

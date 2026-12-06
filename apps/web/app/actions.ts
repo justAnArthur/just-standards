@@ -226,7 +226,7 @@ export async function waiveAction(slug: string, assetId: string | null, item: st
 export async function liftWaiverAction(slug: string, assetId: string | null, item: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await liftWaiver(await db(), user.id, slug, { assetId, item })
+    await liftWaiver(await db(), user.id, slug, { assetId: typeof assetId === 'string' && assetId ? assetId : null, item })
   } catch (error) {
     return refusal(error)
   }
@@ -260,6 +260,13 @@ export async function runChecksAction(slug: string, items: unknown = [], assets:
     const slugs = new Set((await assetsOf(database, owned.id)).map(asset => asset.slug))
     onlyAssets = onAssets.filter(asset => slugs.has(asset)).slice(0, RECHECK_MAX)
     if (!onlyAssets.length) return
+  }
+  // A re-check of cells that are all waived would be an empty run.
+  if (checked.length && onlyAssets.length) {
+    const owned = await businessFor(database, user.id, slug)
+    const { waivers } = (await adoptionOf(database, owned.id)).engine
+    const waived = (item: string, asset: string) => waivers.some(w => w.item === item && (!w.asset || w.asset === asset))
+    if (checked.every(item => onlyAssets.every(asset => waived(item, asset)))) return
   }
   try {
     const runId = await startCheckRun(database, user.id, slug, kind, checked, onlyAssets)

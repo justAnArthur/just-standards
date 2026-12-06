@@ -86,7 +86,13 @@ export function PackRows({ groups, active }: { groups: RowGroup[]; active?: stri
 function PackItem({ pack, active }: { pack: PackRow; active: boolean }) {
   const followed = pack.following === 'default' || pack.following === 'some-assets'
   return (
-    <li className={cn(COLUMNS, 'relative flex flex-col gap-1 border-border border-b px-4 py-3 last:border-b-0 hover:bg-hover', active && 'bg-active')}>
+    <li
+      className={cn(
+        COLUMNS,
+        'group relative flex flex-col gap-1 border-border border-b px-4 py-3 last:border-b-0 hover:bg-hover',
+        active && 'bg-active [&_.text-muted-foreground]:text-foreground',
+      )}
+    >
       <span className="flex min-w-0 flex-col">
         {/* The title's link covers the row: a press anywhere on it opens the pack. */}
         <Link
@@ -97,9 +103,9 @@ function PackItem({ pack, active }: { pack: PackRow; active: boolean }) {
         >
           {pack.title}
         </Link>
-        {pack.description && <span className="line-clamp-2 text-caption text-muted-foreground">{pack.description}</span>}
+        {pack.description && <span className="line-clamp-2 text-caption text-muted-foreground group-hover:text-foreground">{pack.description}</span>}
       </span>
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground @2xl:contents">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground group-hover:text-foreground @2xl:contents">
         <span className="tabular-nums">v{pack.version}</span>
         <span className="tabular-nums">
           {pack.items} {pack.items === 1 ? 'item' : 'items'}

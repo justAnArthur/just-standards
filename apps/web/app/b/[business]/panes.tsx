@@ -18,9 +18,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 /** `?key=value` on the current URL, other params kept, the other panes' params dropped. */
 export function usePaneHref() {
   const params = useSearchParams()
-  return (key: 'cell' | 'item' | 'edit' | null, value?: string) => {
+  return (key: 'cell' | 'item' | null, value?: string) => {
     const next = new URLSearchParams(params)
-    for (const pane of ['cell', 'item', 'edit']) next.delete(pane)
+    for (const pane of ['cell', 'item']) next.delete(pane)
     if (key && value) next.set(key, value)
     const query = next.toString()
     return query ? `?${query}` : '?'
@@ -34,7 +34,8 @@ export function PaneFrame({ label, children }: { label: string; children: ReactN
   const root = useRef<HTMLDivElement>(null)
   const close = href(null)
   useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : undefined
+    // A pane opened from another (an item from a pack) finds focus on the body: the page's main region stands in.
+    const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : undefined
     const first = root.current?.querySelector<HTMLElement>('h2, h1')
     first?.setAttribute('tabindex', '-1')
     first?.focus()
@@ -177,6 +178,8 @@ export function CellPane({
   return (
     <PaneFrame label={`${item.title} on ${asset.url ?? asset.repo ?? asset.id}`}>
       <CellDetail
+        // Waived or lifted, the pane starts over: its Waive form closes.
+        key={cell.waiver ? 'waived' : 'open'}
         cell={cell}
         item={item}
         pack={pack}

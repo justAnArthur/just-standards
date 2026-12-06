@@ -83,7 +83,7 @@ export default async function PacksPage({
   else if (pack) pane = <PackPane slug={slug} pack={pack} business={grid.business} cells={grid.cells} />
   // Closing an item opened from a pack goes back to the pack.
   const paneClose = found && pack ? `${here}/packs?pack=${encodeURIComponent(pack.id)}` : `${here}/packs`
-  const editStandards = grid.run ? `${here}?edit=1` : `${here}?change=standards`
+  const editStandards = grid.run ? `${here}/settings#standards` : `${here}?change=standards`
 
   return (
     <Shell

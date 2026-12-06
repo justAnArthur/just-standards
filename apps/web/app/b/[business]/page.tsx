@@ -33,7 +33,7 @@ export default async function BusinessPage({
   searchParams,
 }: {
   params: Promise<{ business: string }>
-  searchParams: Promise<{ change?: string; edit?: string; cell?: string; item?: string }>
+  searchParams: Promise<{ change?: string; cell?: string; item?: string }>
 }) {
   const { user, database, businesses, nav } = await signedInPage()
   const { business: slug } = await params
@@ -117,8 +117,12 @@ export default async function BusinessPage({
           recipe={await recipeOf(database, business.id, key)}
           recheck={runChecksAction.bind(null, slug, [key], [assetSlug])}
           waive={waiveAction.bind(null, slug, row.id, key)}
-          lift={liftWaiverAction.bind(null, slug, cell.waiver?.asset ? row.id : null, key)}
-          {...(cell.waiver?.reason === OFF_HERE ? { waiveOff: 'Switched off in this asset’s standards: switch it back on there.' } : {})}
+          lift={liftWaiverAction.bind(null, slug, row.id, key)}
+          {...(cell.waiver?.reason === OFF_HERE
+            ? { waiveOff: 'Switched off in this asset’s standards: switch it back on there.' }
+            : cell.waiver && !cell.waiver.asset
+              ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
+              : {})}
           now={Date.now()}
         />
       )
