@@ -13,6 +13,14 @@ const site = serve({
   // the cheap fix for "no visible focus": an outline that is there, in a colour nobody sees
   '/transparent/': page('a,button,input{outline:none}a:focus,button:focus,input:focus{outline:2px solid transparent;outline-offset:2px}'),
   '/ring/': page('a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}'),
+  // Tab stops once per radio group, and skips a spam honeypot kept off the page and out of the Tab order
+  '/radios/': html(
+    `<style>a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Rent a car</h1><form>
+     <fieldset><legend>Size</legend><label><input type="radio" name="size" value="s"> Small</label> <label><input type="radio" name="size" value="m" checked> Medium</label> <label><input type="radio" name="size" value="l"> Large</label></fieldset>
+     <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">
+     <button>Search</button></form></main>`,
+  ),
 })
 afterAll(async () => {
   site.stop()
@@ -29,6 +37,12 @@ describe.skipIf(!available)('keyboard', () => {
     expect(await checkItem('accessibility/keyboard', site.url('/ring/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('Tab reaches all 4 header and form controls'),
+    })
+  })
+  test('a radio group is one Tab stop, and a honeypot out of the Tab order is not a target', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/radios/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('Tab reaches all 3 header and form controls'),
     })
   })
 })

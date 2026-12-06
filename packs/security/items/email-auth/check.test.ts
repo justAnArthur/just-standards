@@ -31,6 +31,20 @@ const records: Record<string, string[]> = {
   '_dmarc.twice.test': [DMARC],
   'shop.org.test': ['v=spf1 mx -all'],
   '_dmarc.org.test': ['v=DMARC1; p=reject; sp=none; rua=mailto:r@org.test'],
+  // two includes that share a third: no loop, the shared one counted twice
+  'diamond.test': ['v=spf1 include:_a.diamond.test include:_b.diamond.test -all'],
+  '_a.diamond.test': ['v=spf1 include:_shared.diamond.test -all'],
+  '_b.diamond.test': ['v=spf1 include:_shared.diamond.test -all'],
+  '_shared.diamond.test': ['v=spf1 ip4:192.0.2.1 -all'],
+  '_dmarc.diamond.test': [DMARC],
+  'loop.test': ['v=spf1 include:_spf.loop.test -all'],
+  '_spf.loop.test': ['v=spf1 include:loop.test -all'],
+  '_dmarc.loop.test': [DMARC],
+  // app.acme.test has no SPF, acme.test does and its DMARC rejects for subdomains too
+  'acme.test': ['v=spf1 mx -all'],
+  '_dmarc.acme.test': ['v=DMARC1; p=reject; rua=mailto:d@acme.test'],
+  'lax.test': ['v=spf1 mx -all'],
+  '_dmarc.lax.test': ['v=DMARC1; p=reject; sp=none; rua=mailto:d@lax.test'],
   ...many,
 }
 const server = Bun.serve({
@@ -87,4 +101,28 @@ test('junk: an SPF over 10 lookups and two SPF records fail', async () => {
 
 test("a subdomain falls under its organization's DMARC, through sp", async () => {
   expect((await run('shop.org.test')).evidence).toContain('_dmarc.org.test sp=none (for this subdomain)')
+})
+
+test('two includes sharing a third are no loop; their lookups all count', async () => {
+  expect(await walkSpf('diamond.test')).toEqual({ lookups: 4, all: '-', problems: [] })
+  expect((await run('diamond.test')).state).toBe('pass')
+})
+
+test('junk: an SPF that includes its own ancestor loops', async () => {
+  expect((await run('loop.test')).evidence).toContain('SPF of loop.test loops')
+})
+
+test("a subdomain that sends no mail passes on the organization's SPF under an enforcing DMARC", async () => {
+  expect(await run('app.acme.test')).toEqual({
+    state: 'pass',
+    evidence:
+      'SPF of acme.test (app.acme.test has none and sends no mail) "v=spf1 mx -all" (1 lookups, -all); _dmarc.acme.test "v=DMARC1; p=reject; rua=mailto:d@acme.test"',
+  })
+})
+
+test('junk: a subdomain without SPF whose inherited DMARC is sp=none fails', async () => {
+  const outcome = await run('app.lax.test')
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('app.lax.test has no SPF record')
+  expect(outcome.evidence).toContain('sp=none (for this subdomain)')
 })

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and a link to any page of the site, shared on LinkedIn, X, Slack or iMessage, shows a full-width picture made for that page (or that kind of page): every crawled page has an absolute `og:image` (and its `twitter:image`, if it sets one) that answers 200 with a real PNG, JPEG, WebP or GIF by its bytes, 1200×630 or larger at that 1.91:1 shape (within 5%), between 5 KB and 5 MB; and the pages don't all share one picture.
+The check passes on the PR's preview, and a link to any page of the site, shared on LinkedIn, X, Slack or iMessage, shows a full-width picture made for that page (or that kind of page): every crawled page has an absolute `og:image` (and its `twitter:image`, if it sets one) that answers 200 with a real PNG, JPEG, WebP or GIF by its bytes, 1200×630 or larger at that 1.91:1 shape (within 5%), up to 5 MB, and not a blank of one colour; and pages of different kinds (the home page, posts, products) don't share one picture. One card for every page of a small brochure site passes, reported as such.
 
 ## Make what is missing
 Make 1200×630 cards from the repo's brand assets and each page's own content: the logo, the page's headline, a photo from the page, in the design system's colors and fonts, with the text inside the central 1000×500 so no platform crops it.
@@ -22,7 +22,7 @@ Never: the cards are made from the repo's brand assets and the pages' content. I
 - Don't touch: other sites' cards in a shared repo, or the brand assets themselves.
 
 ## Forbidden shortcuts
-- The same image URL on every page.
+- The same image on every post or product, under URLs that differ only by a query (`og.png?p=2`): the bytes are compared.
 - A blank, one-colour or placeholder 1200×630 image, or the logo alone on a background.
 - A small image upscaled or padded to 1200×630, or a file renamed `.png` that is another format (an SVG, an HTML error page).
 - An image URL that answers only for the checker, or only on the sampled pages.

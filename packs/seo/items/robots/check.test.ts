@@ -33,6 +33,19 @@ const sites = {
     () => new Response('<!doctype html><html><body>Home</body></html>', { headers: { 'content-type': 'text/html' } }),
   ),
   noSitemapLine: serve('User-agent: *\nAllow: /'),
+  gzip: serve(
+    'User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml',
+    origin => new Response(Bun.gzipSync(urlset(origin, ['/', '/fleet'])), { headers: { 'content-type': 'application/gzip' } }),
+  ),
+  plainText: serve(
+    'User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml',
+    origin => new Response(`${origin}/\n${origin}/fleet\n${origin}/fleet/van\n`, { headers: { 'content-type': 'text/plain' } }),
+  ),
+  gzipBlocksListed: serve(
+    'User-agent: *\nDisallow: /fleet\nSitemap: {origin}/sitemap.xml',
+    origin => new Response(Bun.gzipSync(`${origin}/\n${origin}/fleet\n`), { headers: { 'content-type': 'application/gzip' } }),
+  ),
+  prose: serve('User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml', () => new Response('coming soon', { headers: { 'content-type': 'text/plain' } })),
 }
 const spa = Bun.serve({
   port: 0,
@@ -87,4 +100,14 @@ test('junk: robots.txt or the sitemap served by a catch-all HTML route fails', a
 
 test('no Sitemap line fails', async () => {
   expect(await robots(sites.noSitemapLine.ctx)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('no Sitemap: line') })
+})
+
+test('a gzipped sitemap (sitemap.xml.gz) and a text sitemap of one URL per line pass', async () => {
+  expect(await robots(sites.gzip.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('list 2 URLs, none disallowed') })
+  expect(await robots(sites.plainText.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('list 3 URLs, none disallowed') })
+})
+
+test('junk: a gzipped text sitemap still has its disallowed URLs found; a text file of prose is no sitemap', async () => {
+  expect((await robots(sites.gzipBlocksListed.ctx)).evidence).toContain('1 sitemap URLs are disallowed')
+  expect((await robots(sites.prose.ctx)).evidence).toContain('is not a sitemap: no <urlset>, nor one URL per line')
 })

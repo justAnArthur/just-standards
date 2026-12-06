@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
+import { deflateSync } from 'node:zlib'
 import { imageSize } from 'just-standards/sdk/image'
 import { html, site } from 'just-standards/sdk/testing/web'
 import ogImage from './check.ts'
@@ -14,6 +15,40 @@ function png(width: number, height: number, padding = 0) {
   view.setUint32(20, height)
   return bytes
 }
+
+/** A real, decodable RGB PNG: `colour(x, y)` gives each pixel, every row Sub-filtered; `level` 0 stores it uncompressed. */
+function realPng(width: number, height: number, colour: (x: number, y: number) => [number, number, number], level = 9) {
+  const raw = Buffer.alloc(height * (width * 3 + 1))
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1)
+    raw[row] = 1
+    let previous = [0, 0, 0]
+    for (let x = 0; x < width; x++) {
+      const pixel = colour(x, y)
+      for (let c = 0; c < 3; c++) raw[row + 1 + x * 3 + c] = ((pixel[c] as number) - (previous[c] as number)) & 0xff
+      previous = pixel
+    }
+  }
+  const chunk = (type: string, body: Uint8Array) => {
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(body.length)
+    head.write(type, 4, 'latin1')
+    const crc = Buffer.alloc(4)
+    crc.writeUInt32BE(Bun.hash.crc32(Buffer.concat([head.subarray(4), body])) >>> 0)
+    return Buffer.concat([head, body, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr.set([8, 2, 0, 0, 0], 8)
+  return new Uint8Array(
+    Buffer.concat([hex('89504e470d0a1a0a'), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw, { level })), chunk('IEND', new Uint8Array())]),
+  )
+}
+const blue: [number, number, number] = [51, 102, 204]
+/** A flat card: a blue background, a white headline bar and a yellow logo square. */
+const flat = (x: number, y: number): [number, number, number] =>
+  x >= 80 && x < 680 && y >= 260 && y < 320 ? [255, 255, 255] : x >= 1000 && x < 1120 && y >= 60 && y < 180 ? [255, 204, 0] : blue
 
 /** A JPEG's SOI, an APP0 and a comment segment, a fill byte, then a progressive start of frame (SOF2); `padding` bytes after. */
 function jpeg(width: number, height: number, padding = 0) {
@@ -60,13 +95,27 @@ const files = {
   '/og/logo.png': send(png(590, 180, 20_000)),
   '/og/huge.png': send(png(1200, 630, 5_100_000)),
   '/og/fake.png': () => new Response(html('<title>Not found</title>'), { headers: { 'content-type': 'image/png' } }),
+  '/og/solid.png': send(realPng(1200, 630, () => blue, 0)),
+  '/og/flat.png': send(realPng(1200, 630, flat)),
   '/og/card.svg': send(new TextEncoder().encode(`<svg xmlns="http://www.w3.org/2000/svg">${' '.repeat(6_000)}</svg>`), 'image/svg+xml'),
 }
 /** A page whose share image is `path` on the same origin. */
 const page = (title: string, path: string) => (o: string) => html(`<title>${title}</title><meta property="og:image" content="${o}${path}">`)
 
 const good = site({ ...files, '/': page('Acme', '/og/home.png'), '/fleet': page('Fleet', '/og/fleet.jpg'), '/fleet/van': page('Van', '/og/retina.png') })
-const oneForAll = site({ ...files, '/': page('Acme', '/og/home.png'), '/fleet': page('Fleet', '/og/home.png'), '/fleet/van': page('Van', '/og/home.png') })
+/** A page of og:type `type` whose share image is `path`. */
+const typed = (title: string, type: string, path: string) => (o: string) =>
+  html(`<title>${title}</title><meta property="og:type" content="${type}"><meta property="og:image" content="${o}${path}">`)
+// a small brochure site with one flat card for every page, a few kilobytes of PNG
+const oneForAll = site({ ...files, '/': page('Acme', '/og/flat.png'), '/fleet': page('Fleet', '/og/flat.png'), '/fleet/van': page('Van', '/og/flat.png') })
+// a blog whose posts all share the home page's card, under URLs that differ only by a query
+const blog = site({
+  ...files,
+  '/': typed('Acme', 'website', '/og/home.png?p=0'),
+  ...Object.fromEntries(
+    ['vans', 'cars', 'trucks', 'moving', 'insurance'].map((post, i) => [`/blog/${post}`, typed(`All about ${post}`, 'article', `/og/home.png?p=${i + 1}`)]),
+  ),
+})
 const junkFiles = site({
   ...files,
   '/': page('Acme', '/og/home.png'),
@@ -83,16 +132,28 @@ const missing = site({
   '/none': html('<title>None</title>'),
   '/relative': html('<title>Relative</title><meta property="og:image" content="/og/home.png">'),
 })
-afterAll(() => [good, oneForAll, junkFiles, missing].forEach(s => s.server.stop(true)))
+const solid = site({ ...files, '/': page('Acme', '/og/solid.png') })
+afterAll(() => [good, oneForAll, blog, solid, junkFiles, missing].forEach(s => s.server.stop(true)))
 
 test('each page with its own image, 1200×630 or larger at that shape, passes', async () => {
   expect(await ogImage(good.ctx())).toEqual({ state: 'pass', evidence: 'every page has a 1200×630 share image under 5.0 MB (3 pages, 3 images)' })
 })
 
-test('junk: one image on every page fails', async () => {
+test('one flat site-wide card on a small site passes, noted; a flat PNG of a few kilobytes is no placeholder', async () => {
+  expect(realPng(1200, 630, flat).length).toBeLessThan(5_000)
   const outcome = await ogImage(oneForAll.ctx())
+  expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('one site-wide card on all 3 pages') })
+})
+
+test('junk: posts sharing the home page card fail, though each URL differs (og.png?p=1, ?p=2)', async () => {
+  const outcome = await ogImage(blog.ctx())
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('the same og:image on all 3 pages')
+  expect(outcome.evidence).toContain('is the card of 6 pages of kinds website, article')
+})
+
+test('junk: a one-colour PNG fails by its pixels, whatever its size', async () => {
+  const outcome = await ogImage(solid.ctx())
+  expect(outcome.evidence).toContain('/og/solid.png is 1200×630 PNG of one colour (100.0% of its pixels)')
 })
 
 test('junk: a blank placeholder, a logo, a huge file, HTML served as image/png, SVG and a 404 fail', async () => {

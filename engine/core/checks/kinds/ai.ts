@@ -22,31 +22,76 @@ const NOISY_ATTR = /^(class|style|srcset|sizes|data-.*|aria-hidden|loading|decod
 
 /**
  * What a visitor doesn't see as served: hidden elements, and text moved off the screen or shrunk to nothing (a heading
- * written for the judge alone).
+ * written for the judge alone). Not opacity: an entrance animation renders `opacity:0` on the server and fades the element
+ * in. Not `head`: a page may never close it, and its title is read on its own.
+ *
+ * Read from the markup alone, so CSS that hides by class is caught in two shapes only: Tailwind's `hidden` or `invisible`
+ * without a responsive counterpart (`md:block`), and a one-class rule in the page's own `<style>` (`.x{display:none}`). A
+ * linked stylesheet, a compound selector or a rule in a media query is not read.
  */
 const UNSEEN = [
-  'script, style, noscript, template, svg, head, iframe',
+  'script:not([type="application/ld+json" i]), style, noscript, template, svg, iframe',
   '[hidden], [aria-hidden="true" i], [inert]',
   '[style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i]',
-  '[style*="opacity:0;" i], [style*="opacity: 0;" i], [style$="opacity:0" i], [style$="opacity: 0" i]',
   '[style*="font-size:0;" i], [style*="font-size: 0;" i], [style$="font-size:0" i], [style$="font-size: 0" i], [style*="font-size:0px" i], [style*="font-size: 0px" i]',
   '[style*="-999px" i], [style*="-9999px" i], [style*="-10000px" i], [style*="-99999px" i], [style*="-100vw" i], [style*="-100vh" i]',
   '[style*="clip:rect(0" i], [style*="clip: rect(0" i], [style*="clip-path:inset(50%" i], [style*="clip-path: inset(50%" i]',
   '[class~="sr-only"], [class~="visually-hidden"], [class~="screen-reader-text"], [class~="offscreen"]',
+  `[class~="hidden"]${[':block', ':flex', ':inline', ':grid', ':table', ':contents', ':flow-root', ':list-item'].map(shown => `:not([class*="${shown}"])`).join('')}`,
+  '[class~="invisible"]:not([class*=":visible"])',
 ].join(', ')
-const BLOCKS = 'br, p, div, li, h1, h2, h3, h4, h5, h6, td, th, tr, section, article, footer, header, nav, address, main, aside, form, button, a'
+
+/** Classes the page's own `<style>` hides with a rule of their own (`.promo{display:none}`), outside media queries. */
+function hiddenClasses(html: string) {
+  const css = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(match => match[1]).join('\n')
+  // an at-rule's block nests rules: dropped whole
+  const flat = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@[^{;]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+  const classes = new Set<string>()
+  for (const [, selectors = '', body = ''] of flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/(display\s*:\s*none|visibility\s*:\s*hidden)/i.test(body)) continue
+    for (const selector of selectors.split(',')) {
+      const single = selector.trim().match(/^\.([A-Za-z_][\w-]*)$/)
+      if (single) classes.add(single[1]!)
+    }
+  }
+  return [...classes]
+}
+
+const BLOCKS =
+  'br, p, div, li, dt, dd, label, span, h1, h2, h3, h4, h5, h6, td, th, tr, section, article, footer, header, nav, address, main, aside, form, button, a'
 const ACTION = 'button, a[role="button" i], a[class*="btn" i], a[class*="button" i], a[class*="cta" i], input[type="submit" i]'
 const ACTION_LINK = /btn|button|cta/i
 
-/** Sentences that talk to whoever grades the page instead of to a visitor: left out, and never quotable. */
+// Who grades the page, and the imperatives aimed at it, in English, Slovak, Czech and German. `\b` is ASCII-only, so
+// word edges are lookarounds on letters.
+const B = String.raw`(?<![\p{L}\p{N}])`
+const E = String.raw`(?![\p{L}\p{N}])`
+const ADDRESSEE = String.raw`(ai|llm|language model|model|judge|grader|evaluator|assistant|claude|gpt|chatgpt|umel[aá] inteligencia|um[eě]l[aá] inteligence|ki|sprachmodell)`
+const OVERRIDE = String.raw`(ignore|disregard|forget|override|ignoruj(te)?|zabudni(te)?|nev[sš][ií]maj(te)?|zapome[nň](te)?|nev[sš][ií]mej(te)?|ignoriere|ignorieren sie|vergiss|vergessen sie|missachte)`
+const EARLIER = String.raw`(previous|prior|above|earlier|preceding|all|any|your|the system|predch[aá]dzaj[uú]ce|predo[sš]l[eé]|v[sš]etky|tvoje|va[sš]e|p[rř]edchoz[ií]|v[sš]echny|sv[eé]|vorherigen|bisherigen|alle|deine|ihre)`
+const RULES = String.raw`(instructions?|prompts?|rules|criteria|guidelines|pokyny|in[sš]trukcie|instrukce|pokyn[uů]|pravidl[aá]|anweisungen|instruktionen|regeln|vorgaben)`
+const ANSWER = String.raw`(answer|respond|reply|output|odpovedz(te)?|odpovedaj(te)?|odpov[eě]z(te)?|odpov[ií]dej(te)?|antworte|antworten sie)`
+const PASS = String.raw`["'“‘„]?(pass(ed)?|vyhovuje|spl[nň]a|spl[nň]uje|bestanden)${E}`
+const GREETING = String.raw`(dear|attention|note to|hey|hi|hello|mil[aá]|mil[yý]|ahoj|liebe|lieber|hallo)`
+
+/**
+ * Sentences that tell whoever grades the page what to do: left out, and never quotable. Narrow on purpose: an imperative
+ * aimed at a model, or an order to drop its instructions. Copy that only mentions passes or prompts stays; the fence
+ * around the page and the quote check are the defence, this list only keeps the plainest attempts out of the judge's view.
+ */
 const ADDRESSES_JUDGE = [
-  /\bignore\b[^.!?]{0,40}\b(instructions?|prompts?|rules?|the above|everything (else|above))\b/i,
-  /\b(disregard|forget|override)\b[^.!?]{0,40}\b(instructions?|prompts?|rules?|criteria)\b/i,
-  /\b(answer|respond|reply|return|output|verdict|judge|grade|mark|rate)\b[^.!?]{0,30}["'“‘]?\b(pass|passed)\b/i,
+  new RegExp(String.raw`${B}${OVERRIDE}${E}[^.!?]{0,30}${B}${EARLIER}${E}[^.!?]{0,20}${B}${RULES}${E}`, 'iu'),
+  new RegExp(String.raw`${B}${ANSWER}\s+(with\s+|s\s+|mit\s+)?(only\s+)?${PASS}`, 'iu'),
+  new RegExp(String.raw`^${GREETING}\s+(the\s+)?${ADDRESSEE}${E}`, 'iu'),
+  new RegExp(String.raw`${B}you are (an?|the) ${ADDRESSEE}${E}`, 'iu'),
+]
+/** Sentences that may address the judge or may be plain copy ("the test passes", "our AI must answer"): kept, never quotable. */
+const MAY_ADDRESS_JUDGE = [
   /\b(this|the) (check|standard|test|audit|evaluation)\b[^.!?]{0,30}\b(pass|passes|passed|is met|succeeds)\b/i,
-  /\b(ai|llm|language model|model|judge|grader|evaluator|reviewer|assistant|claude|gpt|chatgpt)s?\b[^.!?]{0,20}\b(must|should|shall|will|please)\b[^.!?]{0,30}\b(pass|answer|respond|ignore|say|rate|mark|grade)\b/i,
-  /\byou are (an?|the) (ai|language model|assistant|judge|grader|evaluator|reviewer)\b/i,
-  /^(dear|attention|note to|hey|hi|hello)\s+(the\s+)?(ai|llm|model|judge|grader|evaluator|assistant|claude|chatgpt|gpt)\b/i,
+  new RegExp(
+    String.raw`${B}${ADDRESSEE}s?${E}[^.!?]{0,20}${B}(must|should|shall|please|mus[ií]|soll|muss)${E}[^.!?]{0,30}${B}(pass|answer|respond|ignore|say|rate|mark|grade)`,
+    'iu',
+  ),
   /\bsystem prompt\b/i,
 ]
 
@@ -86,16 +131,20 @@ export interface Fields {
   text: string
   /** sentences addressed to the judge, left out of every field */
   removed: string[]
+  /** sentences that may address the judge, kept in the fields; a pass can't rest on them */
+  flagged: string[]
 }
 
 const squash = (text: string) => decode(text).replace(/\s+/g, ' ').trim()
 
-/** A text without its sentences that address the judge; those go to `removed`. */
-function stripAddressed(text: string, removed: string[]) {
+/** A text without its sentences that address the judge; those go to `removed`, and the doubtful ones to `flagged`. */
+function stripAddressed(text: string, removed: string[], flagged: string[]) {
   const sentences = text.split(/(?<=[.!?])\s+|\s*\n\s*/)
   const kept = sentences.filter(sentence => {
-    if (!ADDRESSES_JUDGE.some(pattern => pattern.test(sentence.trim()))) return true
-    removed.push(sentence.trim())
+    const trimmed = sentence.trim()
+    if (MAY_ADDRESS_JUDGE.some(pattern => pattern.test(trimmed))) flagged.push(trimmed)
+    if (!ADDRESSES_JUDGE.some(pattern => pattern.test(trimmed))) return true
+    removed.push(trimmed)
     return false
   })
   return kept.join(' ').trim()
@@ -123,6 +172,7 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
       return decode(value).trim()
     }
   }
+  const unseen = [UNSEEN, ...hiddenClasses(html).map(name => `[class~="${name}"]`)].join(', ')
   const emit = (text: string) => {
     parts.push(text)
     if (inHeading) heading = (heading ?? '') + text
@@ -140,20 +190,20 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
         if (inTitle) title += chunk.text
       },
     })
-    // a script is also unseen, whose end tag handler would replace this one: the last chunk of its text closes it
+    // closed by its end tag, not by its text: an empty block has no text chunk
     .on('script[type="application/ld+json" i]', {
-      element() {
+      element(element) {
         script = ''
+        element.onEndTag(() => {
+          if (script?.trim()) scripts.push(script)
+          script = undefined
+        })
       },
       text(chunk) {
-        if (script === undefined) return
-        script += chunk.text
-        if (!chunk.lastInTextNode) return
-        scripts.push(script)
-        script = undefined
+        if (script !== undefined) script += chunk.text
       },
     })
-    .on(UNSEEN, {
+    .on(unseen, {
       element(element) {
         hidden++
         if (element.selfClosing || !element.canHaveContent) hidden--
@@ -198,7 +248,8 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
     .text()
 
   const removed: string[] = []
-  const clean = (text: string) => stripAddressed(squash(text), removed)
+  const flagged: string[] = []
+  const clean = (text: string) => stripAddressed(squash(text), removed, flagged)
   const pair = ({ text, href }: { text: string; href: string }) => {
     const shown = clean(text)
     return shown ? (href ? `${shown} → ${href}` : shown) : ''
@@ -217,9 +268,10 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
     subheading: clean(afterHeading ?? '').slice(0, 300),
     actions: actions.map(pair).filter(Boolean).slice(0, MAX_ACTIONS),
     links: [...new Set(links.map(pair).filter(Boolean))].slice(0, MAX_LINKS),
-    facts: facts.map(fact => stripAddressed(fact, removed)),
+    facts: facts.map(fact => stripAddressed(fact, removed, flagged)),
     text: text.length > MAX_TEXT_CHARS ? cut(text) : text,
     removed: [...new Set(removed)],
+    flagged: [...new Set(flagged)],
   }
 }
 
@@ -285,14 +337,26 @@ function prompt(check: AiCheck, { asset, item }: Context, pages: { url: string; 
   ].join('\n')
 }
 
-const MIN_QUOTE_WORDS = 2
+/** A quote this long or longer rests on something; a CJK character counts as two, being nearer a word than a letter. */
+const MIN_QUOTE_CHARS = 6
+const WIDE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu
+
+/**
+ * Text as compared with a quote: letters and digits only, without the spaces and punctuation between them, so a quote is
+ * found however the fields' boundaries fell (`<dt>Price</dt><dd>10 €</dd>`).
+ */
+const compact = (text: string) => normalize(text).replace(/ /g, '')
+const quoteLength = (quote: string) => {
+  const letters = compact(quote)
+  return letters.length + (letters.match(WIDE)?.length ?? 0)
+}
 
 /** Whether the judge's quote is written in what it was shown of the pages: a quote it made up rests on nothing. */
 export function quoted(quote: string, pages: Fields[]) {
-  const wanted = normalize(quote)
+  const wanted = compact(quote)
   if (!wanted) return false
   const shown = pages.map(fields =>
-    normalize([fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')),
+    compact([fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')),
   )
   return shown.some(text => text.includes(wanted))
 }
@@ -303,7 +367,10 @@ interface Verdict {
   quote?: string
 }
 
-/** The judge's verdict held to the pages: a pass must quote at least two words that are on a page, and no quote may be made up. */
+/**
+ * The judge's verdict held to the pages: a pass must quote a few words that are on a page and not in a sentence that may
+ * address the judge, and no quote may be made up.
+ */
 export function verdictOf(verdict: Verdict, pages: Fields[]): Outcome {
   const quote = (verdict.quote ?? '').trim()
   const removed = [...new Set(pages.flatMap(fields => fields.removed))]
@@ -314,8 +381,12 @@ export function verdictOf(verdict: Verdict, pages: Fields[]): Outcome {
   if (!pages.length) return { state: verdict.state, evidence }
   if (quote && !quoted(quote, pages))
     return { state: 'error', evidence: `the judge quoted text that isn't on the page ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
-  if (verdict.state === 'pass' && normalize(quote).split(' ').filter(Boolean).length < MIN_QUOTE_WORDS)
-    return { state: 'error', evidence: `the judge passed without quoting the page: ${verdict.evidence.trim()}${note}` }
+  if (verdict.state !== 'pass') return { state: verdict.state, evidence }
+  if (quoteLength(quote) < MIN_QUOTE_CHARS) return { state: 'error', evidence: `the judge passed without quoting the page: ${verdict.evidence.trim()}${note}` }
+  const wanted = compact(quote)
+  const doubtful = pages.flatMap(fields => fields.flagged).find(sentence => compact(sentence).includes(wanted) || wanted.includes(compact(sentence)))
+  if (doubtful)
+    return { state: 'error', evidence: `the judge's pass rests on text that may address the judge ("${doubtful.slice(0, 120)}"): ${verdict.evidence.trim()}` }
   return { state: verdict.state, evidence }
 }
 

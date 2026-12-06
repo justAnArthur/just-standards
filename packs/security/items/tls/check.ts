@@ -2,6 +2,7 @@ import { connect } from 'node:tls'
 import { type Context, type Outcome, select } from 'just-standards/sdk'
 import { isOutcome, paths, sample } from '../../headers.ts'
 
+/** Days a certificate must have left; a short-lived one (Let's Encrypt's 6 days) needs a third of its lifetime instead. */
 const MIN_DAYS = 21
 const DAY = 86_400_000
 const TIMEOUT = 15_000
@@ -11,6 +12,7 @@ export interface Peer {
   /** The certificate chains to a trusted root and names the host. */
   authorized: boolean
   error?: string
+  validFrom: Date
   validTo: Date
   /** `TLSv1.3`, `TLSv1.2`… */
   protocol: string
@@ -25,6 +27,7 @@ export function peer(host: string, port = 443, ca?: string): Promise<Peer> {
       done({
         authorized: socket.authorized,
         error: error ? String(error) : undefined,
+        validFrom: new Date(certificate.valid_from),
         validTo: new Date(certificate.valid_to),
         protocol: socket.getProtocol() ?? 'unknown',
       })
@@ -73,11 +76,16 @@ export async function mixedContent(html: string) {
   return [...found]
 }
 
-/** What's wrong with a certificate, or undefined. */
-export function judgePeer(host: string, { authorized, error, validTo, protocol }: Peer, now = new Date()) {
-  const days = Math.floor((validTo.getTime() - now.getTime()) / DAY)
+/**
+ * What's wrong with a certificate, or undefined. It must have left 21 days or a third of its lifetime, whichever is
+ * less: a 90-day certificate renewed at 30 days left passes, and so does a 6-day one renewed every few days.
+ */
+export function judgePeer(host: string, { authorized, error, validFrom, validTo, protocol }: Peer, now = new Date()) {
+  const left = validTo.getTime() - now.getTime()
+  const need = Math.min(MIN_DAYS * DAY, (validTo.getTime() - validFrom.getTime()) / 3)
   if (!authorized) return `the certificate of ${host} is not trusted (${error ?? 'unknown reason'})`
-  if (days < MIN_DAYS) return `the certificate of ${host} expires in ${days} days (${validTo.toISOString().slice(0, 10)}), under ${MIN_DAYS}`
+  if (left < need)
+    return `the certificate of ${host} expires in ${Math.floor(left / DAY)} days (${validTo.toISOString().slice(0, 10)}), under ${+(need / DAY).toFixed(1)}`
   if (!/^TLSv1\.[23]$/.test(protocol)) return `${host} negotiated ${protocol}, older than TLS 1.2`
 }
 

@@ -1,4 +1,4 @@
-import { type Context, env, type Outcome } from 'just-standards/sdk'
+import { type Context, env, type Outcome, siteOf } from 'just-standards/sdk'
 
 /** RFC 7208 §4.6.4: an SPF evaluation may cause at most 10 DNS lookups, or receivers fail it (permerror). */
 export const MAX_LOOKUPS = 10
@@ -25,11 +25,15 @@ export interface Spf {
   problems: string[]
 }
 
-/** Counts the lookups of `domain`'s SPF, following include: and redirect=, and finds the `all` in force. */
-export async function walkSpf(domain: string, depth = 0, seen = new Set<string>()): Promise<Omit<Spf, 'record'>> {
+/**
+ * Counts the lookups of `domain`'s SPF, following include: and redirect=, and finds the `all` in force. A loop is a
+ * domain that includes one of its own ancestors (`path`): two includes sharing a third are no loop, and that third's
+ * lookups count twice, as receivers count them.
+ */
+export async function walkSpf(domain: string, depth = 0, path: readonly string[] = []): Promise<Omit<Spf, 'record'>> {
   const problems: string[] = []
-  if (seen.has(domain) || depth > MAX_LOOKUPS) return { lookups: 0, problems: [`SPF of ${domain} loops`] }
-  seen.add(domain)
+  if (path.includes(domain) || depth > MAX_LOOKUPS) return { lookups: 0, problems: [`SPF of ${domain} loops`] }
+  const inside = [...path, domain]
   const records = await spfOf(domain)
   if (records.length === 0) return { lookups: 0, problems: [`${domain} has no SPF record`] }
   if (records.length > 1) problems.push(`${domain} has ${records.length} SPF records, so receivers fail it (permerror)`)
@@ -41,7 +45,7 @@ export async function walkSpf(domain: string, depth = 0, seen = new Set<string>(
     if (LOOKUP.test(term)) lookups++
     const include = term.match(/^[+~?-]?include:(.+)$/i)?.[1]
     if (include) {
-      const inner = await walkSpf(include, depth + 1, seen)
+      const inner = await walkSpf(include, depth + 1, inside)
       lookups += inner.lookups
       problems.push(...inner.problems)
     }
@@ -51,7 +55,7 @@ export async function walkSpf(domain: string, depth = 0, seen = new Set<string>(
   }
   // redirect= applies only when there is no `all`
   if (redirect && !all) {
-    const target = await walkSpf(redirect, depth + 1, seen)
+    const target = await walkSpf(redirect, depth + 1, inside)
     lookups += target.lookups
     problems.push(...target.problems)
     all = target.all
@@ -110,19 +114,26 @@ export async function dmarc(domain: string): Promise<Dmarc> {
 /**
  * One SPF record that ends in -all, or ~all under an enforcing DMARC, in at most 10 DNS lookups (includes and redirects
  * followed); and a DMARC record with p=quarantine or reject, on all the mail (pct=100 or absent) and with a rua address.
+ * A subdomain without an SPF of its own (app.acme.com, which sends no mail) is judged by its organizational domain's
+ * SPF when the DMARC it inherits enforces (sp, else p): mail claiming the subdomain then fails DMARC and is rejected.
  */
 export default async function emailAuth({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  const domain = new URL(asset.url).hostname.replace(/^www\./, '')
+  const host = new URL(asset.url).hostname.replace(/^www\./, '')
+  let domain = host
   let spf: Omit<Spf, 'record'>
   let policy: Dmarc
   let record: string | undefined
   try {
-    record = (await spfOf(domain))[0]
+    policy = await dmarc(host)
+    record = (await spfOf(host))[0]
+    if (!record && policy.enforcing && siteOf(host) !== host) {
+      domain = siteOf(host)
+      record = (await spfOf(domain))[0]
+    }
     spf = await walkSpf(domain)
-    policy = await dmarc(domain)
   } catch (error) {
-    return { state: 'error', evidence: `DNS lookup for ${domain} failed: ${(error as Error).message}` }
+    return { state: 'error', evidence: `DNS lookup for ${host} failed: ${(error as Error).message}` }
   }
   const problems = [...spf.problems]
   if (record) {
@@ -135,6 +146,6 @@ export default async function emailAuth({ asset }: Context): Promise<Outcome> {
   if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }
   return {
     state: 'pass',
-    evidence: `SPF "${record}" (${spf.lookups} lookups, ${spf.all}all); ${policy.name} "${policy.record}"`,
+    evidence: `SPF${domain === host ? '' : ` of ${domain} (${host} has none and sends no mail)`} "${record}" (${spf.lookups} lookups, ${spf.all}all); ${policy.name} "${policy.record}"`,
   }
 }

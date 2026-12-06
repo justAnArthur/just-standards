@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview and on the production domain (a preview has its own certificate), and browsers trust the connection with no warning: the certificate chains to a trusted root, names the host, has 21 days or more left, and the connection uses TLS 1.2 or newer; no page of the crawl sample loads a script, style, image or frame over `http://`, or posts a form to `http://`.
+The check passes on the PR's preview and on the production domain (a preview has its own certificate), and browsers trust the connection with no warning: the certificate chains to a trusted root, names the host, has 21 days or a third of its lifetime left, whichever is less, and the connection uses TLS 1.2 or newer; no page of the crawl sample loads a script, style, image or frame over `http://`, or posts a form to `http://`.
 
 ## Make what is missing
 - **Mixed content:** change each `http://` subresource or form target the evidence lists to `https://` (or to a path on the site's own origin). When the resource lives in the CMS (an image URL stored with `http://`), fix the URL at its source: the CMS's public URL setting (`serverURL`, `PAYLOAD_PUBLIC_SERVER_URL`, Strapi's `url`) or the media adapter's base URL, not by string replacement in a component. Content typed into rich text with `http://` is fixed in the CMS content, every entry that has it.
