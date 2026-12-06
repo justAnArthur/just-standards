@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: the Nu Html Checker reports no error on the home page and the two sampled pages, and the pages look and behave as before.
+The check passes on the PR's preview: the Nu Html Checker reports no error on the home page and five more pages of the crawl, and the pages look and behave as before.
 
 ## Make what is missing
 - The evidence names each error as `path:line: message`. The line is in the HTML as served, not in the source: fetch the page (`curl -s <preview-url><path> | sed -n '<line>p'`) to see the markup, then find the component that renders it.
@@ -18,3 +18,15 @@ The error is in markup a third party injects (a booking widget, a consent banner
 - Don't change the content to hide an error the code makes.
 - Don't remove an element or attribute that something depends on (analytics, tests, structured data) just to silence the checker: move or rename it to a valid one.
 - Don't send the checker a request per page in a loop: it is a public service.
+
+## Owning layer
+- **Site:** the shared layout and components that render the invalid markup.
+- **Toolkit (payload-www):** the rich-text serializer and shared blocks, when the errors come from them.
+- **UI library (modo-ui):** a component that nests elements invalidly: fix it there and bump it, not by patching each site.
+- **CMS content:** only markup an editor typed by hand into an HTML field.
+
+## Forbidden shortcuts
+- Fixing only the pages the checker sampled, while the same component stays broken elsewhere.
+- Serving the checker different markup (a user-agent switch) or stripping elements only for it.
+- Removing content or attributes that something depends on to silence an error.
+- Moving invalid markup into a client-side script so it isn't in the HTML as served.

@@ -1,5 +1,5 @@
 id: answers
-version: 1
+version: 2
 title: The site answers what its customers ask
 label: answers
 why: people ask AI assistants the questions they would ask at the counter; a site that answers them in plain text gets quoted, one that doesn't sends them elsewhere
@@ -8,7 +8,7 @@ group: content
 tags: [ai, content]
 severity: should
 strength: substance
-scope: crawl
+scope: pages
 layer: cms-content
 owner_role: content
 sources:
