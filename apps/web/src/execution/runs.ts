@@ -42,6 +42,7 @@ export async function startCheckRun(
   executor: 'sandbox' | 'fake',
   items: string[] = [],
   assets: string[] = [],
+  trigger: 'manual' | 'recheck' | 'nightly' = items.length || assets.length ? 'recheck' : 'manual',
 ): Promise<string> {
   const owned = await businessFor(db, userId, slug)
   if (!(await db.select({ id: asset.id }).from(asset).where(eq(asset.businessId, owned.id)).limit(1)).length)
@@ -53,7 +54,7 @@ export async function startCheckRun(
     if (latest && (latest.state === 'queued' || latest.state === 'running') && Date.now() - latest.createdAt.getTime() < STALE_MS)
       throw new RunInProgress('a check run is already under way')
     const id = crypto.randomUUID()
-    await tx.insert(checkRun).values({ id, businessId: owned.id, executor, state: 'queued', items, assets, startedBy: userId })
+    await tx.insert(checkRun).values({ id, businessId: owned.id, executor, state: 'queued', items, assets, trigger, startedBy: userId })
     return id
   })
 }

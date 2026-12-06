@@ -1,10 +1,11 @@
-// A business's sections, under its title: the grid, its runs, every pack it can follow, and its settings.
+// A business's sections, under its title: the grid, its history, its runs, every pack it can follow, its settings.
 import Link from 'next/link'
 
-export type BusinessTab = 'grid' | 'runs' | 'packs' | 'settings'
+export type BusinessTab = 'grid' | 'history' | 'runs' | 'packs' | 'settings'
 
 const TABS: { id: BusinessTab; label: string; path: string }[] = [
   { id: 'grid', label: 'Grid', path: '' },
+  { id: 'history', label: 'History', path: '/history' },
   { id: 'runs', label: 'Runs', path: '/runs' },
   { id: 'packs', label: 'Packs', path: '/packs' },
   { id: 'settings', label: 'Settings', path: '/settings' },

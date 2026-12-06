@@ -43,6 +43,13 @@
       "when": 1796589310077,
       "tag": "0005_waivers",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796593761907,
+      "tag": "0006_team_nightly",
+      "breakpoints": true
     }
   ]
 }
