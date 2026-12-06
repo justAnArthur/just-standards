@@ -1,6 +1,6 @@
 id: accessibility-statement
-version: 1
-title: An accessibility statement is linked from the home page
+version: 2
+title: Every page links an accessibility statement with the standard, the conformance status and a contact
 label: a11y statement
 why: >-
   the EAA (Annex V) and its national laws (Slovakia's 351/2022, Germany's BFSG) ask a service to say how it meets the
@@ -9,8 +9,8 @@ applies_to: [website, webapp]
 group: policies
 tags: [accessibility]
 severity: should
-strength: presence
-scope: home
+strength: substance
+scope: crawl
 layer: cms-content
 aliases: [accessibility/accessibility-statement]
 owner_role: legal

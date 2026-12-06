@@ -1,13 +1,13 @@
 id: terms
-version: 1
-title: The terms are linked from the home page
+version: 2
+title: The home page links the terms, and they cover the price, cancellation and complaints
 label: terms
 why: a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; Slovak and EU consumer law make them binding only when they were available
 applies_to: [website, webapp]
 group: policies
 tags: [legal]
-severity: should  # must again once rewritten to check substance (a presence item can't be must)
-strength: presence
+severity: must
+strength: substance
 scope: home
 layer: cms-content
 aliases: [eu-consumer/terms]
