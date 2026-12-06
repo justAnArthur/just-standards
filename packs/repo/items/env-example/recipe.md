@@ -16,6 +16,15 @@ The check passes on the PR's branch: `.env.example` (or `.env.sample`) at the ro
 ## Hand off only when
 Never: names and purposes come from the code, and values are placeholders.
 
+## Owning layer
+- **The repo:** `.env.example` beside each app with its own environment, written from the code that reads it.
+- **Infra:** the real values live in the host's environment settings; none of them belongs in the example.
+
+## Forbidden shortcuts
+- Copying `.env` (or `.env.local`, the hosting dashboard) to `.env.example` with its real values.
+- Listing names nothing reads to look complete, or names alone without saying what they are for.
+- Reading variables through a computed key (`process.env[name]`) so the check can't see them.
+
 ## Don't
 - Don't copy values from a `.env`, `.env.local` or the hosting dashboard, not even "test" ones.
 - Don't add `.env` itself (that's `code-quality/no-env`).

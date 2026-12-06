@@ -53,7 +53,7 @@ engine/core/checks/     running a check: context, expectations, cells and status
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/      running programs: run, gh, reading process output
-engine/sdk/             the public API packs import as just-standards/sdk; testing/ holds fixtures for pack tests
+engine/sdk/             the public API packs import as just-standards/sdk: web/ (pages, links, text, images), code/ (checkouts, Next.js, Payload, npm); testing/ holds fixtures for pack tests; package.json exports each by its subpath
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
 apps/web/app/           the web app's routes (Next.js App Router)
 apps/web/src/           the web app's modules: env, db (Drizzle schema, migrations in apps/web/drizzle), auth, github, businesses, catalog (built-in packs as data: `bun scripts/catalog.ts`), execution (Executor: Vercel Sandbox or fake, one Workflow per check run), results (append-only results, cells), grid, runs

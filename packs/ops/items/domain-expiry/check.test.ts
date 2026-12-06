@@ -55,10 +55,22 @@ test('a WHOIS query over TCP, and the registry IANA names', async () => {
   expect(whoisExpiry(await whois('127.0.0.1', 'avis.sk', tcp.port))).toEqual(new Date('2027-06-15'))
 })
 
-test('a platform subdomain passes without a lookup; localhost is an error', async () => {
+test('junk: a site on a platform subdomain is not applicable, not a pass; localhost is an error', async () => {
   const ctx = (url: string) => ({ asset: { id: 'site', kind: 'website', url } }) as Context
-  expect((await domainExpiry(ctx('https://justanarthur.github.io/modo/ui/'), now)).evidence).toBe(
-    'justanarthur.github.io is a subdomain of github.io, which the platform renews',
-  )
+  for (const url of ['https://justanarthur.github.io/modo/ui/', 'https://my-app.vercel.app/']) {
+    expect(await domainExpiry(ctx(url), now)).toMatchObject({
+      state: 'na',
+      evidence: expect.stringContaining("the platform's domain, not one the business registers"),
+    })
+  }
   expect((await domainExpiry(ctx('http://localhost:3000'), now)).state).toBe('error')
+})
+
+test("junk: a date in a remark, a reseller's later date, and an expiry no registry gives", () => {
+  expect(whoisExpiry('% Expires: 2030-01-01 (this notice)\n>>> Last update: 2026-11-21\n')).toBeUndefined()
+  // the registry's date wins over the registrar's, wherever each line is
+  expect(whoisExpiry('Registrar Registration Expiration Date: 2030-01-01\nRegistry Expiry Date: 2026-12-01T00:00:00Z\n')).toEqual(
+    new Date('2026-12-01T00:00:00Z'),
+  )
+  expect(judge('a.sk', { expires: new Date('2099-01-01'), source: 'WHOIS x' }, now)).toMatchObject({ state: 'error' })
 })

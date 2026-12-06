@@ -4,7 +4,7 @@ import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/tes
 
 // a real browser: loading a page, letting it settle and probing it takes seconds
 setDefaultTimeout(60_000)
-const available = await browserAvailable('packs/eu-consumer (browser items)')
+const available = await browserAvailable('packs/legal-eu (browser items)')
 
 // 127.0.0.1 on the same port is another site; `/g/collect?tid=G-…` is a Google Analytics hit on any host.
 const banner = (buttons: string) =>
@@ -67,7 +67,7 @@ describe.skipIf(!available)('cookie-consent', () => {
   test('a site that tracks nothing needs no banner', async () => {
     expect(await checkItem('legal-eu/cookie-consent', site.url('/plain/'))).toMatchObject({
       state: 'pass',
-      evidence: expect.stringContaining('no cookie banner, and nothing tracks before a choice'),
+      evidence: expect.stringContaining('no cookie banner, and nothing tracks, before or after scrolling the page'),
     })
   })
   test('fails a tracker cookie set before any choice', async () => {
@@ -115,9 +115,9 @@ describe.skipIf(!available)('consent-mode', () => {
     expect(outcome.evidence).toContain('no consent default is set before any choice')
     expect(outcome.evidence).toContain('carries no consent state (no gcs)')
   })
-  test('a page without Google tags passes', async () => {
+  test('a page without Google tags is not applicable, not a pass', async () => {
     expect(await checkItem('legal-eu/consent-mode', site.url('/plain/'))).toMatchObject({
-      state: 'pass',
+      state: 'na',
       evidence: expect.stringContaining('no Google tags on the page'),
     })
   })

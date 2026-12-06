@@ -1,5 +1,5 @@
 import { type Context, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
-import { alternatesOf, crawled, isOutcome, langOf, oneLanguage, primary, siteOf, switchTarget, type Site } from '../../locales.ts'
+import { alternatesOf, crawled, isOutcome, langOf, notMultilingual, primary, siteOf, switchTarget, type Site } from '../../locales.ts'
 
 /** Inner pages whose switcher is read. */
 const SAMPLE = 8
@@ -40,7 +40,7 @@ export async function problemsOf(page: { url: string; final: string; html: strin
 export default async function switcherKeepsPage(ctx: Context): Promise<Outcome> {
   const site = await siteOf(ctx)
   if (isOutcome(site)) return site
-  const single = oneLanguage(site)
+  const single = notMultilingual(site)
   if (single) return single
   const base = ctx.asset.url as string
   const pages = await crawled(base)
@@ -49,11 +49,12 @@ export default async function switcherKeepsPage(ctx: Context): Promise<Outcome> 
   const results = await Promise.all(inner.map(page => problemsOf(page, site, base)))
   const withSwitcher = results.filter(result => result.links > 0).length
   const problems = results.flatMap(result => result.problems)
-  if (inner.length === 0) return { state: 'pass', evidence: 'no inner pages in the sitemap to read the switcher on' }
+  if (inner.length === 0) return { state: 'na', evidence: 'no inner pages in the crawl to read the switcher on' }
+  // A switcher a visitor can't use without JavaScript, or none at all, is no way to the same page in another language.
   if (withSwitcher === 0)
     return {
-      state: 'pass',
-      evidence: `no language switcher links in the HTML of ${inner.length} inner pages as served (a switcher built only in JavaScript isn't read)`,
+      state: 'fail',
+      evidence: `none of ${inner.length} inner pages has language switcher links in its HTML as served (render the switcher's links on the server)`,
     }
   const more = problems.length > SHOWN ? `; and ${problems.length - SHOWN} more` : ''
   if (problems.length > 0)

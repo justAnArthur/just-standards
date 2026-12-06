@@ -1,8 +1,9 @@
 id: security
-version: 3
+version: 4
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
+strict: true
 items:
   # cookies
   - cookie-flags
@@ -17,13 +18,12 @@ items:
   # headers
   - csp
   - { id: headers, since: 3 }
-  - frame-protection
-  - referrer-policy
-  - permissions-policy
-  - server-leak
   # transport
   - { id: tls, since: 3 }
 changelog:
+  - version: 4
+    date: 2026-12-06
+    notes: "Strict: a pass means a real solution, and every item has a junk fixture. headers v3 absorbs frame-protection, referrer-policy, permissions-policy and server-leak (their keys are its aliases) and reads every response of the crawl sample and a not-found path: HSTS a year with includeSubDomains, nosniff, frame protection, a referrer policy, camera/microphone/geolocation restricted, no version banner (generator meta included). csp v3 reads the crawl sample and asks for object-src 'none', a base-uri and a fresh nonce per response. cookie-flags v2 reads the redirect hops and the login pages too, judges by role (a token value makes a session cookie), and no longer waits for the cookies feature. email-auth v2 fails ?all and +all, ~all without an enforcing DMARC, SPF over 10 lookups, DMARC pct under 100 or without rua. observatory v2 is nice, with B+ as a floor the environment may only raise. tls v2 looks for mixed content (and http:// form targets) on the crawl sample. exposed-files v2 probes .env copies, .git/index and logs, other VCS folders, keys and backups (named after the host too). security-txt v2 wants a mailto: or https: contact, an Expires within a year and a matching Canonical."
   - version: 3
     date: 2026-12-06
     notes: "Items in groups (cookies, disclosure, email, exposure, external, headers, transport); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: eu-consumer/security-txt → security/security-txt; eu-consumer/email-auth → security/email-auth; scanners/observatory → security/observatory; website/security-headers → security/headers; website/tls → security/tls."

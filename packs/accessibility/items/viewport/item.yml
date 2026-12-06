@@ -1,14 +1,15 @@
 id: viewport
-version: 1
+version: 2
 title: The page fits the phone and can be zoomed
 label: viewport
-why: without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require
+why: without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page
 applies_to: [website, webapp]
 group: page
 tags: [accessibility]
 severity: must
 strength: format
-scope: home
+scope: crawl
+layer: site
 aliases: [website/viewport]
 owner_role: engineering
 sources:
@@ -16,13 +17,12 @@ sources:
     url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport'
   - title: 'W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text'
     url: 'https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html'
+# the crawl sample: every page, not only the home page's layout
 check:
-  kind: http
-  requests:
-    - path: /
-      expect:
-        - select: meta[name="viewport"]
-          attr: content
-          matches: 'width\s*=\s*device-width'
-          # zooming turned off, or capped below 2× (WCAG asks for 200 %)
-          not_matches: 'user-scalable\s*=\s*(no|0)\b|maximum-scale\s*=\s*(0*1(\.\d*)?|0*\.\d+|0)\s*($|[,;])'
+  kind: crawl
+  expect:
+    - select: meta[name="viewport"]
+      attr: content
+      matches: 'width\s*=\s*device-width'
+      # zooming turned off, capped below 2x (WCAG asks for 200 %), or the page shown shrunk (initial-scale under 1)
+      not_matches: 'user-scalable\s*=\s*(no|0)\b|maximum-scale\s*=\s*(0*1(\.\d*)?|0*\.\d+|0)\s*($|[,;])|initial-scale\s*=\s*(0*\.\d+|0)\s*($|[,;])'

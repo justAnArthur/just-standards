@@ -1,5 +1,6 @@
 id: local-business
-version: 2
+version: 4
+strict: true
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
 kind: vertical
@@ -9,8 +10,13 @@ items:
   - location-pages
   - locations-schema
   - map-link
-  - nap-consistent
 changelog:
+  - version: 4
+    date: 2026-12-06
+    notes: "nap-consistent merged into content/facts (its key is an alias there): the name, phone and address in the JSON-LD must be what the page shows, on any site with facts, not only one with locations."
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict. locations-schema fails filler values (a street of \"1\", telephone \"x\", geo 0,0, hours as prose) and an address the page never shows; location-pages fails hours text that disagrees with the JSON-LD; map-link fails a map that doesn't point at its location; hours-current fails a notice whose dates have passed before the AI reads the rest. Junk fixtures, owning layer and forbidden shortcuts; verify.md for locations-schema. nap-consistent is being merged into content/facts in another change."
   - version: 2
     date: 2026-12-06
     notes: "Items in groups (locations); each item has tags, strength, scope, fix and layer."

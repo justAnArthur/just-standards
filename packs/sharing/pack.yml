@@ -1,16 +1,18 @@
 id: sharing
-version: 2
+version: 3
 title: Sharing
-description: What a link to the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage.
+description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
+strict: true
 items:
   # media
   - { id: og-image, since: 2 }
-  - og-image-size
   # tags
   - og-tags
-  - twitter-card
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: a pass means a real solution, each item has a junk fixture, recipes name the owning layer and forbidden shortcuts, both items have a verify.md. Merged, old keys kept as aliases: sharing/og-image-size into sharing/og-image, which now reads every crawled page's og:image (and twitter:image) by its bytes, 1200×630 at 5 KB to 5 MB, and fails one image on every page; sharing/twitter-card into sharing/og-tags, which now reads every crawled page: og:title its own and not the site name, og:description not the title, og:url the page itself, a valid og:type, summary_large_image with an image for it (must again)."
   - version: 2
     date: 2026-12-06
     notes: "Items in groups (media, tags); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/og-image → sharing/og-image; sharing/og-complete → sharing/og-tags."

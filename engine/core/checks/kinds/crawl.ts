@@ -1,9 +1,8 @@
 import { sameUrl } from '../expect.ts'
-import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select } from '../web/index.ts'
+import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { expectOne } from './http.ts'
-import { Unverifiable } from '../web/cloaking.ts'
 
 type CrawlCheck = Extract<Check, { kind: 'crawl' }>
 

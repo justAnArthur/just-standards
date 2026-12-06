@@ -1,0 +1,164 @@
+// What the legal-eu items share: reading a linked legal page as text, the operator's name, and the shape of company and
+// VAT numbers.
+import { get } from 'just-standards/sdk'
+import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from 'just-standards/sdk/text'
+
+/** A legal page, read: its visible text and language, or why it isn't a page that could hold a legal text. */
+export type LegalPage = { url: string; final: string; html: string; text: string; words: number; lang?: string } | { url: string; problem: string }
+
+const wordCount = (text: string) => text.split(/\s+/).filter(word => /\p{L}/u.test(word)).length
+
+/** The visible text of the home page and of a path that can't exist, to tell a real page from a soft 404 or the home page again. */
+export async function baselineOf(url: string) {
+  const origin = new URL(url).origin
+  const [home, missing] = await Promise.all([textOf(url), textOf(`${origin}/standards-check-missing-${crypto.randomUUID().slice(0, 8)}`)])
+  return [home, missing].filter((text): text is string => !!text)
+}
+
+async function textOf(url: string) {
+  try {
+    const response = await get(url)
+    if (!/html/.test(response.headers.get('content-type') ?? '')) {
+      await response.body?.cancel()
+      return undefined
+    }
+    return await visibleText(await response.text())
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Fetches a linked legal page and reads it: it must answer 200 with HTML (a PDF can't be read, nor checked for what it
+ * says) and not be the home page or the site's not-found text served again.
+ */
+export async function readLegalPage(url: string, baseline: string[]): Promise<LegalPage> {
+  let response: Response
+  try {
+    response = await get(url)
+  } catch (error) {
+    return { url, problem: `did not respond (${(error as Error).message})` }
+  }
+  const type = response.headers.get('content-type') ?? ''
+  if (response.status !== 200 || !/html/.test(type)) {
+    await response.body?.cancel()
+    if (response.status !== 200) return { url, problem: `answered ${response.status}` }
+    return { url, problem: `is ${/pdf/.test(type) ? 'a PDF' : type || 'not HTML'}, which can't be read as a page: publish the text as an HTML page` }
+  }
+  const html = await response.text()
+  const text = await visibleText(html)
+  if (baseline.some(other => other === text)) return { url, problem: 'serves the same text as the home page or a page that does not exist (a soft 404)' }
+  const lang = html.match(/<html\b[^>]*\blang\s*=\s*["']?([a-z]{2,3})/i)?.[1]?.toLowerCase()
+  return { url, final: response.url || url, html, text, words: wordCount(text), lang }
+}
+
+/** Patterns per language, `*` for any; `matchIn` reads the patterns for `lang`, or every language when it's unknown. */
+export type Lexicon = Record<string, RegExp>
+
+export function matchIn(lexicon: Lexicon, lang: string | undefined, text: string) {
+  const own = lang && lexicon[lang] ? [lexicon[lang] as RegExp] : Object.values(lexicon)
+  const lower = text.toLowerCase()
+  return own.some(pattern => pattern.test(lower))
+}
+
+/** Legal forms that end a company's name: s.r.o., a.s., GmbH, Ltd, ApS, Sp/f… */
+const FORM =
+  /(?:spol\.\s?s\s?r\.\s?o\.|s\.\s?r\.\s?o\.|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s\.|GmbH(?:\s?&\s?Co\.\s?KG)?|\bAG\b|\bUG\b|\bKG\b|\bLtd\b\.?|\bLimited\b|\bLLC\b|\bInc\b\.?|\bApS\b|\bA\/S\b|\bP\/F\b|\bSp\/f\b|\bSp\.\s?f\.|\bSE\b|\bS\.A\.|\bSAS\b|\bSARL\b|\bS\.r\.l\.|\bB\.V\.|\bN\.V\.|sp\.\s?z\s?o\.\s?o\.|\bKft\.|\bZrt\.)/u
+/** Up to five capitalised words before a legal form, an optional comma between: "AVIS Budget Slovakia, s.r.o.". */
+const WORD = "[\\p{Lu}\\d][\\p{L}\\d&'’.-]*"
+const NAMED = new RegExp(`((?:${WORD}\\s+){0,4}${WORD}),?\\s+(${FORM.source})`, 'gu')
+
+/** Company names with their legal form, as written in `text`. */
+export function legalNames(text: string) {
+  return [...new Set([...text.matchAll(NAMED)].map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim()))]
+}
+
+/** The operator's name as the site states it: JSON-LD `legalName` (or an organization's `name`), else names with a legal form in the visible text. */
+export async function operatorNames(html: string) {
+  const { nodes } = await jsonLdNodes(html)
+  const orgs = nodesOfType(nodes, ['Organization', 'Corporation', 'LocalBusiness', 'AutoRental', 'Store', 'OnlineStore'])
+  const legal = orgs.map(node => propertyText(node.legalName)).filter((name): name is string => !!name)
+  const named = legalNames(await visibleText(html))
+  const brand = orgs.map(node => propertyText(node.name)).filter((name): name is string => !!name)
+  return [...new Set([...legal, ...named, ...(legal.length + named.length ? [] : brand)])]
+}
+
+/**
+ * The first of `candidates` that `text` names (accents, case and punctuation aside). A name with a legal form also
+ * counts without its leading words, down to one word and the form: "Kontakt Acme Rent s.r.o." is named by "Rent s.r.o.".
+ */
+export function names(text: string, candidates: string[]) {
+  const haystack = ` ${normalize(text)} `
+  const has = (value: string) => !!normalize(value) && haystack.includes(` ${normalize(value)} `)
+  for (const candidate of candidates) {
+    const form = candidate.match(new RegExp(`,?\\s*(${FORM.source})\\s*$`, 'u'))
+    if (!form || form.index === undefined) {
+      if (has(candidate)) return candidate
+      continue
+    }
+    const words = candidate.slice(0, form.index).trim().split(/\s+/)
+    for (let start = 0; start < words.length; start++) {
+      const name = `${words.slice(start).join(' ')} ${form[1]}`
+      if (has(name)) return name
+    }
+  }
+}
+
+/** A Slovak or Czech IČO: 8 digits, the last a mod-11 check digit over weights 8…2. */
+export function validIco(value: string) {
+  const digits = value.replace(/\s/g, '')
+  if (!/^\d{8}$/.test(digits)) return false
+  const sum = [...digits.slice(0, 7)].reduce((total, digit, i) => total + Number(digit) * (8 - i), 0)
+  return (11 - (sum % 11)) % 10 === Number(digits[7])
+}
+
+/** A Danish CVR number: 8 digits whose weighted sum (2,7,6,5,4,3,2,1) is a multiple of 11. */
+export function validCvr(value: string) {
+  const digits = value.replace(/\s/g, '')
+  if (!/^\d{8}$/.test(digits)) return false
+  return [2, 7, 6, 5, 4, 3, 2, 1].reduce((total, weight, i) => total + weight * Number(digits[i]), 0) % 11 === 0
+}
+
+/** The format of each EU VAT number after its country prefix (VIES), and Slovakia's check: the 10 digits are a multiple of 11. */
+const VAT: Record<string, RegExp> = {
+  AT: /^U\d{8}$/,
+  BE: /^[01]\d{9}$/,
+  BG: /^\d{9,10}$/,
+  CY: /^\d{8}[A-Z]$/,
+  CZ: /^\d{8,10}$/,
+  DE: /^\d{9}$/,
+  DK: /^\d{8}$/,
+  EE: /^\d{9}$/,
+  EL: /^\d{9}$/,
+  ES: /^[A-Z0-9]\d{7}[A-Z0-9]$/,
+  FI: /^\d{8}$/,
+  FR: /^[A-HJ-NP-Z0-9]{2}\d{9}$/,
+  HR: /^\d{11}$/,
+  HU: /^\d{8}$/,
+  IE: /^\d{7}[A-W][A-I]?$|^\d[A-Z+*]\d{5}[A-W]$/,
+  IT: /^\d{11}$/,
+  LT: /^\d{9}$|^\d{12}$/,
+  LU: /^\d{8}$/,
+  LV: /^\d{11}$/,
+  MT: /^\d{8}$/,
+  NL: /^\d{9}B\d{2}$/,
+  PL: /^\d{10}$/,
+  PT: /^\d{9}$/,
+  RO: /^\d{2,10}$/,
+  SE: /^\d{12}$/,
+  SI: /^\d{8}$/,
+  SK: /^\d{10}$/,
+  XI: /^\d{9}$|^\d{12}$/,
+}
+
+/** Whether `value` is an EU VAT number in its country's format (spaces aside); a Slovak one must also be a multiple of 11. */
+export function validVat(value: string) {
+  const compact = value.replace(/[\s.-]/g, '').toUpperCase()
+  const country = compact.slice(0, 2)
+  const rest = compact.slice(2)
+  const format = VAT[country]
+  if (!format?.test(rest)) return false
+  return country !== 'SK' || BigInt(rest) % 11n === 0n
+}
+
+export const VAT_COUNTRIES = Object.keys(VAT)

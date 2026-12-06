@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
+import { isOutcome, notMultilingual, primary, siteOf } from '../../locales.ts'
 
 /** How many alternate URLs are fetched to check they answer 200 and link back. */
 const FETCHED = 40
@@ -33,7 +34,6 @@ async function alternatesOf(html: string, base: string): Promise<Alternate[]> {
 }
 
 const langOf = async (html: string) => (await select(html, 'html'))[0]?.attrs.lang?.trim()
-const primary = (code: string | undefined) => code?.split(/[-_]/)[0]?.toLowerCase()
 
 function codeProblem(code: string) {
   if (code.toLowerCase() === 'x-default') return undefined
@@ -57,18 +57,31 @@ async function fetchAlternate(url: string): Promise<Fetched> {
   }
 }
 
+/**
+ * On a site in more than one language, pages carry hreflang alternates: valid codes, an x-default, themselves among them,
+ * every language the site declares on its home page, and each alternate answers 200 and links back.
+ */
 export default async function hreflang(ctx: Context): Promise<Outcome> {
+  const site = await siteOf(ctx)
+  if (isOutcome(site)) return site
+  const single = notMultilingual(site)
+  if (single) return single
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
+  const declared = site.locales.map(locale => `${locale.code} (${locale.via.join(', ')})`).join(', ')
 
   const linked = new Map<Page, Alternate[]>()
   for (const page of pages) {
     const alternates = await alternatesOf(page.html, page.final)
     if (alternates.length > 0) linked.set(page, alternates)
   }
-  if (linked.size === 0) return { state: 'pass', evidence: `no page carries hreflang alternates: a single-language site (${pages.length} pages)` }
+  if (linked.size === 0) return { state: 'fail', evidence: `the site is in ${declared}, but none of ${pages.length} pages carries hreflang alternates` }
 
   const problems: string[] = []
+  // the home page has a counterpart in every language the site offers
+  const home = await alternatesOf(site.html, site.url)
+  const left = site.locales.filter(locale => !home.some(a => primary(a.code) === locale.language))
+  if (left.length) problems.push(`${pathOf(site.url)}: its alternates leave out ${left.map(locale => `${locale.code} (${locale.via.join(', ')})`).join(', ')}`)
   const targets = new Set<string>()
   for (const [page, alternates] of linked) {
     const path = pathOf(page.url)

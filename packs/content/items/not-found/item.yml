@@ -1,5 +1,5 @@
 id: not-found
-version: 1
+version: 2
 title: Unknown pages answer 404 with a page that links home
 label: "404"
 why: a soft 404 (200 for a page that isn't there) gets junk URLs indexed, a 500 looks like an outage, and a dead end without a link home loses the visitor
@@ -8,8 +8,8 @@ group: errors
 tags: [ops]
 severity: must
 strength: substance
-scope: home
-aliases: [website/not-found]
+scope: pages
+aliases: [website/not-found, nextjs/error-pages]
 owner_role: engineering
 sources:
   - title: 'Google Crawling Infrastructure: How HTTP status codes affect Google''s crawlers (soft 404)'

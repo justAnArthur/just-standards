@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every page has exactly one `h1`: the page's subject, as the visitor sees it at the top of the content.
+The check passes on the PR's preview, and every page has exactly one `h1`: the page's subject, with text a visitor reads at the top of the content.
 
 ## Make what is missing
 - **No `h1`:** promote the page's main visible heading (often an `h2` or a styled `div`) to `h1`. A page whose design has no heading gets one from its title, visually hidden only when the design truly has no place for it.
@@ -17,6 +17,17 @@ The check passes on the PR's preview, and every page has exactly one `h1`: the p
 
 ## Hand off only when
 Nothing on this item needs a person: the heading text is already on the page.
+
+## Owning layer
+- **Next.js / Astro:** the site's page templates and its heading component.
+- **UI library (ui):** only when the shared component hard-codes `h1`: give it a level prop there, for every site.
+- **CMS content:** rich-text `h1`s are mapped in the site's serializer, not edited out of every document.
+- Don't touch: the heading's styles.
+
+## Forbidden shortcuts
+- An empty `h1`, or one hidden (`hidden`, `display: none`, `aria-hidden`) while the visible heading stays a `div`.
+- Demoting every heading but one by deleting content.
+- An `h1` holding only the logo image or the site name on every page.
 
 ## Don't
 - Pass the check with an empty or hidden `h1` while the visible heading stays a `div`.

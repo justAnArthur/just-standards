@@ -11,6 +11,15 @@ Install `domain-modeling` (`npx skills add mattpocock/skills@domain-modeling`) a
 ## Hand off only when
 Never: the terms are in the code and the docs.
 
+## Owning layer
+- **The repo:** a root `GLOSSARY.md` (or one per context, linked from `GLOSSARY-MAP.md`), with terms taken from the code and docs.
+- **Person:** which word wins when the code and the people use two for one thing.
+
+## Forbidden shortcuts
+- A glossary of words the code never says, or of general programming words (`index`, `config`, `handler`) to reach the count.
+- Terms matched only inside longer identifiers.
+- Renaming code identifiers just to contain glossary words, without the concept behind them.
+
 ## Don't
 - Don't list words just because the code has them (`index`, `config`, `utils`): a glossary names the domain.
 - Don't put implementation details in definitions: `GLOSSARY.md` is a glossary, not a spec.

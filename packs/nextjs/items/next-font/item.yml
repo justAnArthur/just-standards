@@ -1,5 +1,5 @@
 id: next-font
-version: 1
+version: 2
 title: Fonts through next/font
 label: next/font
 why: a font CDN stylesheet blocks rendering, costs a connection to another host and shares visitors' IPs with it; next/font self-hosts and preloads
@@ -7,7 +7,7 @@ applies_to: [repo]
 group: components
 tags: [code, performance]
 severity: should
-strength: presence
+strength: format
 scope: repo
 sources:
   - title: Next.js docs, Font Module

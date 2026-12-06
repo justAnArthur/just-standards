@@ -15,6 +15,15 @@ The check passes on the PR's branch, and on the preview each third-party script 
 ## Hand off only when
 Never: the scripts and their IDs are in the repo.
 
+## Owning layer
+- **Next.js site:** the layout or page that needs the script.
+- **CMS content:** scripts editors set in a "head scripts" field render through one component in the site; change that component, not the content.
+
+## Forbidden shortcuts
+- A hand-written loader (`document.createElement('script')` in a `useEffect` or an inline snippet) instead of `next/script`.
+- Renaming a vendor's snippet so the third-party list doesn't match it.
+- Moving the `<script>` into `pages/_document` or an email template the check skips.
+
 ## Don't
 - Don't move JSON-LD (`type="application/ld+json"`) into next/script: data is fine as a plain `<script>`.
 - Don't use `strategy="worker"` in the App Router: the docs say it doesn't work there yet.

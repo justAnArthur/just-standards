@@ -13,6 +13,16 @@ The check passes on the PR's branch, and every remote image the site shows still
 ## Hand off only when
 Never: the hosts are in the code, the content and the env templates.
 
+## Owning layer
+- **Next.js site:** `images` in the app's `next.config`.
+- **Infra / CMS media:** the bucket, CDN or media host the site really serves images from; name that host, not its provider's whole domain.
+
+## Forbidden shortcuts
+- A wildcard over a whole TLD or any label (`**.com`, `*.*`, `**`).
+- A wildcard over a shared host anyone can publish on (`**.amazonaws.com`, `**.vercel.app`, `**.supabase.co`) instead of the site's own bucket or project.
+- `images.unoptimized: true` for the whole app, so the optimizer never runs.
+- `dangerouslyAllowSVG` with a `contentSecurityPolicy` that still allows scripts.
+
 ## Don't
 - Don't set `unoptimized: true` globally to get rid of the patterns.
 - Don't leave `protocol` out: it allows `http` too.

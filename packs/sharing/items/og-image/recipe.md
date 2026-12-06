@@ -1,21 +1,34 @@
 ## Done when
-The check passes on the PR's preview, and a link to the home page shared on LinkedIn, X, Slack or iMessage shows a large picture with the site's title and description: `og:image` (absolute URL, answers 200 as `image/*`, under 5 MB), `og:title`, `og:description` and `twitter:card` = `summary_large_image`.
+The check passes on the PR's preview, and a link to any page of the site, shared on LinkedIn, X, Slack or iMessage, shows a full-width picture made for that page (or that kind of page): every crawled page has an absolute `og:image` (and its `twitter:image`, if it sets one) that answers 200 with a real PNG, JPEG, WebP or GIF by its bytes, 1200×630 or larger at that 1.91:1 shape (within 5%), between 5 KB and 5 MB; and the pages don't all share one picture.
 
 ## Make what is missing
-- **The image:** use the brand's existing social image (1200×630) if the repo has one. Otherwise make one: a 1200×630 card with the logo, the site's headline and a photo from the site, in the brand's colors and fonts.
-  - **Next.js:** `app/opengraph-image.tsx` with `ImageResponse` (from `next/og`), reading the logo and fonts from the repo.
-  - **Any stack:** render an HTML card at 1200×630 and screenshot it with Playwright (`page.setViewportSize({ width: 1200, height: 630 })`, `page.screenshot({ path: 'public/og/home.png' })`), then commit the PNG.
-- **Title and description:** the page's own, or the site's from the business context.
+Make 1200×630 cards from the repo's brand assets and each page's own content: the logo, the page's headline, a photo from the page, in the design system's colors and fonts, with the text inside the central 1000×500 so no platform crops it.
+- **A template per kind of page:** the home page, a collection's documents (a car: its photo and model; a post: its cover and headline), a generic page (its title on the brand background). Generated at build or request time, not drawn by hand per page.
+- **Next.js:** `app/opengraph-image.tsx` (and one per route segment, `app/fleet/[slug]/opengraph-image.tsx`) with `ImageResponse` from `next/og`, reading the logo, fonts and the document's photo; Next sets `og:image`, its width and height.
+- **Any stack:** render an HTML card at 1200×630 per page and screenshot it with Playwright (`page.setViewportSize({ width: 1200, height: 630 })`), at build time into `public/og/<path>.png`; a JPEG at quality 85 when a photo makes the PNG large.
 
 ## Stacks
-- **Next.js:** `metadata.openGraph` and `metadata.twitter` in the root layout; `metadataBase` makes the image URL absolute. A page's `openGraph` replaces the layout's, so a page that sets one sets `images` again.
-- **Payload + Next:** a default image as an upload field on the SEO global, read in `generateMetadata`, with the static file in `public/` as the fallback.
-- **Astro / static:** the four `<meta>` tags in `<head>`, with the image under `public/` and its URL built from the site origin.
+- **Next.js:** `metadata.openGraph.images = [{ url, width: 1200, height: 630, alt }]` per route, or the `opengraph-image` file convention; `metadataBase` makes the URL absolute.
+- **Payload + Next:** an image size `og` (1200×630, `crop: 'center'`) in the media collection's `imageSizes`, so `generateMetadata` uses the document's `image.sizes.og.url`; a default card on the SEO global for pages without an image.
+- **Astro / static:** the files in `public/og/` and the `<meta>` tags in the layout, from the page's frontmatter.
 
 ## Hand off only when
-Never: the image is made from the repo's brand assets. If the repo has none, that is `ai-ready/brand-assets` failing, not this item.
+Never: the cards are made from the repo's brand assets and the pages' content. If the repo has no brand assets, that is `ai-ready/brand-assets` failing, not this item.
+
+## Owning layer
+- **Next.js / Astro:** the site's `opengraph-image` routes or build script, and the metadata that points at them.
+- **Payload + Next on the shared toolkit (payload-www):** the media collection's `og` image size and the metadata builder that picks it, fixed once for every site; each document's image is CMS content.
+- **Person:** only for a card design the brand must approve (`fix: propose`): the proposal shows the template rendered for three pages.
+- Don't touch: other sites' cards in a shared repo, or the brand assets themselves.
+
+## Forbidden shortcuts
+- The same image URL on every page.
+- A blank, one-colour or placeholder 1200×630 image, or the logo alone on a background.
+- A small image upscaled or padded to 1200×630, or a file renamed `.png` that is another format (an SVG, an HTML error page).
+- An image URL that answers only for the checker, or only on the sampled pages.
+- `og:image:width`/`height` tags claiming 1200×630 for an image of another size.
 
 ## Don't
-- Don't use a placeholder, a stock photo or the logo alone on white: a logo is not a 1200×630 card (see `sharing/og-image-size`).
-- Don't point the tags at a file you didn't commit: the check follows the URL.
+- Don't use SVG or AVIF: most platforms don't show them.
+- Don't point the tags at a file you didn't commit or generate: the check fetches every image.
 - Don't build the URL from the request host: previews would then point at themselves.
