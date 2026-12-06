@@ -66,13 +66,25 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
           continue
         }
         const found = byKey.get(`${row.id}:${item.key}`)
+        // Not applicable here (a feature the asset lacks, or implied by an item that passes): set aside like a waiver,
+        // with the engine's reason. The grid's states have no "n/a" of their own.
+        if (found?.cell.state === 'na') {
+          cells.push({
+            asset: row.slug,
+            item: item.key,
+            title: item.title,
+            state: 'waived',
+            waiver: { item: item.key, asset: row.slug, reason: `Not applicable here: ${found.result.evidence}` },
+          })
+          continue
+        }
         const fresh = found && run && found.cell.checkedAt >= (run.startedAt ?? run.createdAt)
         const checking = live && (runItems.size === 0 || runItems.has(item.key)) && (runAssets.size === 0 || runAssets.has(row.slug)) && !fresh
         cells.push({
           asset: row.slug,
           item: item.key,
           title: item.title,
-          state: found ? found.cell.state : 'unchecked',
+          state: found ? (found.cell.state as Exclude<typeof found.cell.state, 'na'>) : 'unchecked',
           ...(found
             ? {
                 result: {
@@ -80,7 +92,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
                   asset: row.slug,
                   item: item.key,
                   item_version: found.result.itemVersion,
-                  state: found.result.state,
+                  state: found.result.state as Exclude<typeof found.result.state, 'na'>,
                   evidence: found.result.evidence,
                   checked_at: found.result.checkedAt.toISOString(),
                   ms: found.result.ms,

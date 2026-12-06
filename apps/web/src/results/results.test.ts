@@ -18,12 +18,17 @@ describe('a cell over its results', () => {
     expect(nextCell({ state: 'fail', failingSince: t(1) }, 'error', t(2))).toEqual({ state: 'error', failingSince: t(1) })
     expect(nextCell({ state: 'pass', failingSince: null }, 'error', t(2))).toEqual({ state: 'error', failingSince: null })
   })
+
+  test('not applying clears a failing cell, like a pass', () => {
+    expect(nextCell({ state: 'fail', failingSince: t(1) }, 'na', t(2))).toEqual({ state: 'na', failingSince: null })
+    expect(parseResult('{"type":"result","asset":"s","item":"brand/icons","state":"na","evidence":"implied by brand/manifest"}')?.state).toBe('na')
+  })
 })
 
 test('parseResult reads result lines and skips the rest', () => {
   const line =
-    '{"type":"result","business":"b","asset":"site","item":"website/icons","item_version":2,"state":"fail","evidence":"no icon","checked_at":"2026-12-06T12:00:00Z","ms":12.6}'
-  expect(parseResult(line)).toMatchObject({ asset: 'site', item: 'website/icons', item_version: 2, state: 'fail', ms: 13 })
+    '{"type":"result","business":"b","asset":"site","item":"brand/icons","item_version":2,"state":"fail","evidence":"no icon","checked_at":"2026-12-06T12:00:00Z","ms":12.6}'
+  expect(parseResult(line)).toMatchObject({ asset: 'site', item: 'brand/icons', item_version: 2, state: 'fail', ms: 13 })
   expect(parseResult('{"type":"cell","asset":"site","item":"x","state":"fail"}')).toBeUndefined()
   expect(parseResult('{"type":"result","asset":"site","item":"x","state":"waived"}')).toBeUndefined()
   expect(parseResult('Checking…')).toBeUndefined()
@@ -40,7 +45,7 @@ test('results are kept; the cell holds the latest and when it started failing; t
       type: 'result',
       business: 'acme',
       asset: 'acme-site',
-      item: 'website/icons',
+      item: 'brand/icons',
       item_version: 1,
       state,
       evidence: state,
@@ -56,14 +61,23 @@ test('results are kept; the cell holds the latest and when it started failing; t
 
   const [cell] = await db.select().from(schema.cell)
   expect(cell).toMatchObject({ state: 'fail', failingSince: t(1), checkedAt: t(3) })
-  expect((await historyOf(db, 'a', 'website/icons')).map(r => r.state)).toEqual(['fail', 'pass', 'fail'])
+  expect((await historyOf(db, 'a', 'brand/icons')).map(r => r.state)).toEqual(['fail', 'pass', 'fail'])
 
-  const grid = await gridOf(db, { id: 'b', slug: 'acme', name: 'Acme' }, { packs: builtinPacks().filter(pack => pack.id === 'website'), waivers: [] })
-  const icons = grid.cells.find(c => c.item === 'website/icons')
+  const grid = await gridOf(
+    db,
+    { id: 'b', slug: 'acme', name: 'Acme' },
+    { packs: builtinPacks().filter(pack => pack.id === 'brand' || pack.id === 'sharing'), waivers: [] },
+  )
+  const icons = grid.cells.find(c => c.item === 'brand/icons')
   expect(icons).toMatchObject({ asset: 'acme-site', state: 'fail', result: { evidence: 'fail' } })
   expect(icons?.checking).toBeUndefined()
   // Cells the running run hasn't reported yet spin; no cell for an item that doesn't apply to a website.
-  expect(grid.cells.find(c => c.item === 'website/og-image')).toMatchObject({ state: 'unchecked', checking: true })
+  expect(grid.cells.find(c => c.item === 'sharing/og-image')).toMatchObject({ state: 'unchecked', checking: true })
   expect(grid.cells.every(c => c.asset === 'acme-site')).toBe(true)
   expect(grid.run?.state).toBe('running')
+
+  // An item that doesn't apply here shows set aside, with the engine's reason.
+  expect(await ingestLine(db, 'r', assets, line('na', 5))).toBe(true)
+  const after = await gridOf(db, { id: 'b', slug: 'acme', name: 'Acme' }, { packs: builtinPacks().filter(pack => pack.id === 'brand'), waivers: [] })
+  expect(after.cells.find(c => c.item === 'brand/icons')).toMatchObject({ state: 'waived', waiver: { reason: 'Not applicable here: na' } })
 })

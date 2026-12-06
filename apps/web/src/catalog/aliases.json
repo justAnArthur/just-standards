@@ -1,0 +1,110 @@
+{
+ "items": {
+  "accessibility/accessibility-statement": "legal-eu/accessibility-statement",
+  "accessibility/keyboard-nav": "accessibility/keyboard",
+  "ai-visibility/entity-facts": "content/facts",
+  "analytics/analytics-present": "ops/analytics",
+  "eu-consumer/adr-info": "legal-eu/adr",
+  "eu-consumer/company-identity": "legal-eu/company",
+  "eu-consumer/consent-mode": "legal-eu/consent-mode",
+  "eu-consumer/cookie-consent": "legal-eu/cookie-consent",
+  "eu-consumer/email-auth": "security/email-auth",
+  "eu-consumer/privacy-policy": "legal-eu/privacy",
+  "eu-consumer/security-txt": "security/security-txt",
+  "eu-consumer/terms": "legal-eu/terms",
+  "i18n/switcher-keeps-page": "i18n/switcher",
+  "performance/cwv-field": "performance/cwv",
+  "performance/no-console-errors": "ops/no-console-errors",
+  "repo/agents-md": "code-quality/agents-md",
+  "repo/gitignore": "code-quality/gitignore",
+  "repo/no-env": "code-quality/no-env",
+  "scanners/dependency-vulns": "code-quality/vulns",
+  "scanners/html-valid": "content/html-valid",
+  "scanners/lint-clean": "code-quality/lint",
+  "scanners/observatory": "security/observatory",
+  "scanners/secrets-history": "code-quality/secrets-history",
+  "scanners/typecheck-clean": "code-quality/typecheck",
+  "seo/hreflang": "i18n/hreflang",
+  "seo/image-alt": "accessibility/alt-text",
+  "sharing/og-complete": "sharing/og-tags",
+  "website/canonical-host": "seo/canonical-host",
+  "website/charset": "content/charset",
+  "website/domain-expiry": "ops/domain-expiry",
+  "website/hero": "content/hero",
+  "website/html-lang": "accessibility/html-lang",
+  "website/icons": "brand/icons",
+  "website/llms-txt": "ai-visibility/llms-txt",
+  "website/manifest": "brand/manifest",
+  "website/meta-basics": "seo/meta-basics",
+  "website/not-found": "content/not-found",
+  "website/og-image": "sharing/og-image",
+  "website/robots-sitemap": "seo/robots",
+  "website/security-headers": "security/headers",
+  "website/sitemap-health": "seo/sitemap",
+  "website/structured-data": "seo/organization",
+  "website/theme-color": "brand/theme-color",
+  "website/tls": "security/tls",
+  "website/viewport": "accessibility/viewport"
+ },
+ "packs": {
+  "accessibility": [
+   "legal-eu/accessibility-statement"
+  ],
+  "ai-visibility": [
+   "content/facts"
+  ],
+  "analytics": [
+   "ops/analytics"
+  ],
+  "eu-consumer": [
+   "security/security-txt",
+   "security/email-auth",
+   "legal-eu/consent-mode",
+   "legal-eu/cookie-consent",
+   "legal-eu/company",
+   "legal-eu/adr",
+   "legal-eu/privacy",
+   "legal-eu/terms"
+  ],
+  "performance": [
+   "ops/no-console-errors"
+  ],
+  "repo": [
+   "code-quality/agents-md",
+   "code-quality/gitignore",
+   "code-quality/no-env"
+  ],
+  "scanners": [
+   "security/observatory",
+   "content/html-valid",
+   "code-quality/lint",
+   "code-quality/typecheck",
+   "code-quality/vulns",
+   "code-quality/secrets-history"
+  ],
+  "seo": [
+   "i18n/hreflang",
+   "accessibility/alt-text"
+  ],
+  "website": [
+   "sharing/og-image",
+   "ai-visibility/llms-txt",
+   "security/headers",
+   "security/tls",
+   "brand/icons",
+   "brand/manifest",
+   "brand/theme-color",
+   "content/not-found",
+   "content/charset",
+   "content/hero",
+   "ops/domain-expiry",
+   "seo/canonical-host",
+   "seo/robots",
+   "seo/sitemap",
+   "seo/meta-basics",
+   "seo/organization",
+   "accessibility/html-lang",
+   "accessibility/viewport"
+  ]
+ }
+}

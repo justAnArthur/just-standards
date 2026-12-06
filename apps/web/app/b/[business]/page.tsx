@@ -102,16 +102,19 @@ export default async function BusinessPage({
           pack={found.pack}
           asset={gridAsset}
           business={grid.business}
-          history={history.map(entry => ({
-            business: slug,
-            asset: assetSlug,
-            item: key,
-            item_version: entry.itemVersion,
-            state: entry.state,
-            evidence: entry.evidence,
-            checked_at: entry.checkedAt.toISOString(),
-            ms: entry.ms,
-          }))}
+          // Not-applicable results aren't checks the pane's history can show; the cell says why it doesn't apply.
+          history={history
+            .filter(entry => entry.state !== 'na')
+            .map(entry => ({
+              business: slug,
+              asset: assetSlug,
+              item: key,
+              item_version: entry.itemVersion,
+              state: entry.state as Exclude<typeof entry.state, 'na'>,
+              evidence: entry.evidence,
+              checked_at: entry.checkedAt.toISOString(),
+              ms: entry.ms,
+            }))}
           {...(since ? { failingSince: since.toISOString() } : {})}
           {...(history[0] ? { runId: history[0].checkRunId } : {})}
           recipe={await recipeOf(database, business.id, key)}

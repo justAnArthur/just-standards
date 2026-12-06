@@ -343,7 +343,7 @@ export const result = pgTable(
       .references(() => asset.id, { onDelete: 'cascade' }),
     item: text('item').notNull(),
     itemVersion: integer('item_version').notNull(),
-    state: text('state', { enum: ['pass', 'fail', 'error'] }).notNull(),
+    state: text('state', { enum: ['pass', 'fail', 'error', 'na'] }).notNull(),
     evidence: text('evidence').notNull(),
     checkedAt: timestamp('checked_at').notNull(),
     ms: integer('ms').notNull(),
@@ -358,7 +358,7 @@ export const cell = pgTable(
       .notNull()
       .references(() => asset.id, { onDelete: 'cascade' }),
     item: text('item').notNull(),
-    state: text('state', { enum: ['pass', 'fail', 'error'] }).notNull(),
+    state: text('state', { enum: ['pass', 'fail', 'error', 'na'] }).notNull(),
     resultId: bigint('result_id', { mode: 'number' })
       .notNull()
       .references(() => result.id, { onDelete: 'cascade' }),

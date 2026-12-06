@@ -1,0 +1,64 @@
+// Keys that moved between packs (the engine's aliases): stored data is rewritten to the new keys once, at deploy, so
+// the rest of the app only ever meets current keys. Idempotent: a second pass finds nothing to rewrite.
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { type Db, schema } from '../db/index.ts'
+import aliases from './aliases.json' with { type: 'json' }
+import type { Aliases } from './generate.ts'
+
+const { adoption, assetStandard, cell, checkRun, result, waiver } = schema
+
+/** What a pass rewrote, by table. */
+export type Renamed = Record<'adoption' | 'assetStandard' | 'waiver' | 'cell' | 'result' | 'checkRun', number>
+
+const packOf = (key: string) => key.split('/')[0]!
+
+/**
+ * Rewrites old keys to new ones. `known`: the packs that exist now (built-in); an adopted pack that is gone becomes
+ * the packs its items moved to, and an asset's switch of a gone pack becomes the same switch of those items.
+ */
+export async function applyAliases(db: Db, known: string[], { items, packs }: Aliases = aliases as Aliases): Promise<Renamed> {
+  const renamed: Renamed = { adoption: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 }
+  const now = new Set(known)
+  const gone = Object.keys(packs).filter(pack => !now.has(pack))
+  const old = Object.keys(items)
+  await db.transaction(async tx => {
+    // A business that adopted a gone pack adopts the packs its items moved to.
+    for (const row of gone.length ? await tx.select().from(adoption).where(inArray(adoption.pack, gone)) : []) {
+      const into = [...new Set(packs[row.pack]!.map(packOf))].filter(pack => now.has(pack))
+      for (const pack of into) await tx.insert(adoption).values({ businessId: row.businessId, pack }).onConflictDoNothing()
+      await tx.delete(adoption).where(and(eq(adoption.businessId, row.businessId), eq(adoption.pack, row.pack)))
+      renamed.adoption++
+    }
+    // An asset's switches: a moved item's key follows it; a gone pack switched off switches its items off, switched on
+    // switches on the packs they went to.
+    const switches = await tx
+      .select()
+      .from(assetStandard)
+      .where(inArray(assetStandard.key, [...old, ...gone]))
+    for (const row of switches) {
+      const next: { key: string; on: boolean }[] = items[row.key]
+        ? [{ key: items[row.key]!, on: row.on }]
+        : row.on
+          ? [...new Set(packs[row.key]!.map(packOf))].filter(pack => now.has(pack)).map(key => ({ key, on: true }))
+          : packs[row.key]!.map(key => ({ key, on: false }))
+      for (const { key, on } of next) await tx.insert(assetStandard).values({ assetId: row.assetId, key, on }).onConflictDoNothing()
+      await tx.delete(assetStandard).where(and(eq(assetStandard.assetId, row.assetId), eq(assetStandard.key, row.key)))
+      renamed.assetStandard++
+    }
+    for (const [from, to] of Object.entries(items)) {
+      renamed.waiver += (await tx.update(waiver).set({ item: to }).where(eq(waiver.item, from)).returning({ id: waiver.id })).length
+      renamed.result += (await tx.update(result).set({ item: to }).where(eq(result.item, from)).returning({ id: result.id })).length
+      // A cell already kept under the new key wins; the old one goes.
+      await tx.delete(cell).where(and(eq(cell.item, from), sql`exists (select 1 from ${cell} c2 where c2.asset_id = ${cell.assetId} and c2.item = ${to})`))
+      renamed.cell += (await tx.update(cell).set({ item: to }).where(eq(cell.item, from)).returning({ a: cell.assetId })).length
+      renamed.checkRun += (
+        await tx
+          .update(checkRun)
+          .set({ items: sql`array_replace(${checkRun.items}, ${from}, ${to})` })
+          .where(sql`${from} = any(${checkRun.items})`)
+          .returning({ id: checkRun.id })
+      ).length
+    }
+  })
+  return renamed
+}
