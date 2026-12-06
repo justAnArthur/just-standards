@@ -1,16 +1,18 @@
 id: payload
-version: 1
+version: 2
 title: Payload CMS
-description: >-
-  What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed
-  migrations, redirects editors control, and a live preview. Every item reads the asset's local checkout and applies only
-  where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).
+description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
+kind: implementation
 items:
+  # cms
+  - live-preview
   - media-storage
   - migrations
   - redirects
-  - live-preview
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (cms); each item has tags, strength, scope, fix and layer."
   - version: 1
     date: 2026-12-06
-    notes: Split from payload-www v1, keeping what isn't specific to the org toolkit.
+    notes: "Split from payload-www v1, keeping what isn't specific to the org toolkit."

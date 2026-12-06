@@ -4,8 +4,11 @@ title: .env.example lists every variable the code reads
 label: .env.example
 why: a variable missing from the example is found when the app crashes in a worktree, a preview or a new machine
 applies_to: [repo]
-category: docs
+group: env
+tags: [docs]
 severity: must
+strength: substance
+scope: repo
 owner_role: engineering
 sources:
   - title: 'The Twelve-Factor App: III. Config'

@@ -1,11 +1,9 @@
-import { type Context, decode, type Outcome, pathOf } from 'just-standards/sdk'
-import { htmlPages, quote, some, textNodes } from '../../shared.ts'
+import { type Context, type Outcome, pathOf } from 'just-standards/sdk'
+import { type Anchor, anchorsOf, decoded, some } from 'just-standards/sdk/site'
+import { htmlPages, quote, textNodes } from '../../shared.ts'
 
 /** What a contact page is called, in the sites' languages, in a link's path or text. */
 const CONTACT = /kontakt|contact|samband|kapcsolat|contatt|contacto|impressum|o-nas|about-us|um-okkum/i
-
-/** Where the footer is: the element, its landmark role, or a container named after it. */
-const FOOTER = 'footer, [role="contentinfo"], [id*="footer" i], [class*="footer" i]'
 
 /**
  * A phone number written in international form: `+421 900 200 200`, `00421 2 2086 2620`, `+298 358800`. National forms
@@ -13,51 +11,11 @@ const FOOTER = 'footer, [role="contentinfo"], [id*="footer" i], [class*="footer"
  */
 const PHONE = /(?<![\w+])(?<!\d[\s.\-/])(?:\+|00)[1-9]\d{0,2}(?:[\s.\-/]?\(?\d{1,4}\)?){2,6}(?![\w])/g
 
-export interface Link {
-  href: string
-  text: string
-  inFooter: boolean
-}
-
-/** Every link of the page, and whether it sits in the footer. */
-export async function linksOf(html: string): Promise<Link[]> {
-  const links: Link[] = []
-  let footer = 0
-  let open: Link | undefined
-  await new HTMLRewriter()
-    .on(FOOTER, {
-      element(element) {
-        if (element.selfClosing || !element.canHaveContent) return
-        footer++
-        element.onEndTag(() => void footer--)
-      },
-    })
-    .on('a[href]', {
-      element(element) {
-        open = { href: (element.getAttribute('href') ?? '').trim(), text: element.getAttribute('aria-label') ?? '', inFooter: footer > 0 }
-        links.push(open)
-        if (element.canHaveContent) element.onEndTag(() => void (open = undefined))
-      },
-      text(chunk) {
-        if (open) open.text += chunk.text
-      },
-    })
-    .transform(new Response(html))
-    .text()
-  for (const link of links) link.text = decode(link.text).replace(/\s+/g, ' ').trim()
-  return links
-}
-
-const isContact = (link: Link) => /^(tel|mailto):/i.test(link.href) || CONTACT.test(link.href) || CONTACT.test(link.text)
+const isContact = (link: Anchor) => /^(tel|mailto):/i.test(link.href) || CONTACT.test(link.href) || CONTACT.test(link.text)
 
 /** A tel: link a phone can dial: digits, an optional +, visual separators, an optional extension. */
 export function dialable(href: string) {
-  let number = href.replace(/^tel:/i, '')
-  try {
-    number = decodeURIComponent(number)
-  } catch {
-    // malformed percent-encoding: judge the number as written
-  }
+  const number = decoded(href.replace(/^tel:/i, ''))
   return /^\+?\d{4,15}(;ext=\d+|[,;pPwW]+[\d*#]*)*$/.test(number.replace(/[\s().\-/]/g, ''))
 }
 
@@ -70,7 +28,7 @@ export async function unlinkedPhones(html: string) {
 }
 
 export async function problemsOf(html: string): Promise<string[]> {
-  const links = await linksOf(html)
+  const links = await anchorsOf(html)
   const footer = links.filter(link => link.inFooter)
   const problems: string[] = []
   if (!(footer.length > 0 ? footer : links).some(isContact)) {

@@ -1,27 +1,14 @@
-import { type Context, env, get, type Outcome } from 'just-standards/sdk'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { npmLatest } from 'just-standards/sdk/npm'
 import { perApp, rangeOf } from 'just-standards/sdk/next'
-
-const registry = () => env().STANDARDS_NPM_REGISTRY
-
-let latest: Promise<string> | undefined
-
-/** `next`'s latest release on npm, read once per process. */
-function latestNext() {
-  latest ??= get(`${registry()}/next/latest`).then(async response => {
-    if (!response.ok) throw new Error(`the npm registry answered ${response.status} for next/latest`)
-    return ((await response.json()) as { version: string }).version
-  })
-  return latest
-}
 
 const major = (range: string) => Number(range.match(/\d+/)?.[0])
 
 export default async function frameworkCurrent(ctx: Context): Promise<Outcome> {
   let newest: string
   try {
-    newest = await latestNext()
+    newest = await npmLatest('next')
   } catch (error) {
-    latest = undefined
     return { state: 'error', evidence: `can't read the latest next from the npm registry: ${(error as Error).message}` }
   }
   return perApp(

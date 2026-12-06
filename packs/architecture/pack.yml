@@ -1,17 +1,17 @@
 id: architecture
-version: 1
+version: 2
 title: Architecture
-description: >-
-  A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each
-  module entered through its interface with no cycles between neighbours, and the domain's words written down. The
-  vocabulary and the fixer are Matt Pocock's engineering skills (github.com/mattpocock/skills): improve-codebase-architecture,
-  codebase-design and domain-modeling. The checks read the asset's local checkout (`path`) and measure the import graph,
-  so a pass can't be argued into.
+description: 'A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each module entered through its interface with no cycles between neighbours, and the domain''s words written down. The vocabulary and the fixer are Matt Pocock''s engineering skills (github.com/mattpocock/skills): improve-codebase-architecture, codebase-design and domain-modeling. The checks read the asset''s local checkout (`path`) and measure the import graph, so a pass can''t be argued into.'
+kind: implementation
 items:
+  # structure
+  - domain-glossary
   - module-layout
   - module-seams
-  - domain-glossary
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (structure); each item has tags, strength, scope, fix and layer."
   - version: 1
     date: 2026-12-06
-    notes: First version, from mattpocock/skills (improve-codebase-architecture, codebase-design, domain-modeling).
+    notes: "First version, from mattpocock/skills (improve-codebase-architecture, codebase-design, domain-modeling)."

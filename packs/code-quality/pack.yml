@@ -1,0 +1,21 @@
+id: code-quality
+version: 1
+title: Code quality
+description: 'How a repo''s code is kept healthy, checked in the repo: lint and typecheck pass, no secrets committed, dependencies without known vulnerabilities, and agent docs whose commands run.'
+kind: implementation
+items:
+  # build
+  - lint
+  - typecheck
+  # deps
+  - vulns
+  # docs
+  - agents-md
+  # secrets
+  - gitignore
+  - no-env
+  - secrets-history
+changelog:
+  - version: 1
+    date: 2026-12-06
+    notes: "Items in groups (build, deps, docs, secrets); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: scanners/lint-clean → code-quality/lint; scanners/typecheck-clean → code-quality/typecheck; scanners/dependency-vulns → code-quality/vulns; repo/agents-md → code-quality/agents-md; repo/gitignore → code-quality/gitignore; repo/no-env → code-quality/no-env; scanners/secrets-history → code-quality/secrets-history."

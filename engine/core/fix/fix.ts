@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { blockersOf, cellsOf, cleanEnv, installDeps, managerOf, readResults } from '../checks/index.ts'
 import { ghBin, lines, run, RunError } from '../shell/index.ts'
-import { type Business, expandHome, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
+import { type Business, expandHome, resolveKey, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { type Finish, finishFile } from './mcp.ts'
 import { fixPrompt } from './prompt.ts'
 import { labelPr } from './labels.ts'
@@ -144,7 +144,8 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
 }
 
 /** Runs a worker on failing items of one asset, in a fresh worktree, until it opens a PR. Resolves with the final record. */
-export async function fix(ws: Workspace, business: Business, assetId: string, items: string[], options: FixOptions) {
+export async function fix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions) {
+  const items = keys.map(key => resolveKey(ws, key))
   const { worker, path, tools: needed } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
@@ -267,7 +268,8 @@ export async function fix(ws: Workspace, business: Business, assetId: string, it
     // The labels say which standards the PR touches; after it is merged and deployed, only those are checked again.
     if (round === 0) await labelPr(record.pr.url, ws, items, worktree)
     record.preview = await verify(ws, record, worktree, options.signal)
-    failing = record.preview?.results.filter(r => r.state !== 'pass').map(r => r.item) ?? []
+    // not applicable any more (the tracker is gone) is done, not failing
+    failing = record.preview?.results.filter(r => r.state !== 'pass' && r.state !== 'na').map(r => r.item) ?? []
     await writeRecord(ws, record)
     // Stop when it passes, can't be checked, or the rounds are used up. Naming something `missing` doesn't stop it:
     // workers put work there they could do (a nonce CSP, a soft 404), so they are sent back and asked again.
@@ -329,7 +331,7 @@ const previewPollMs = () => settings().STANDARDS_PREVIEW_POLL_MS
 
 /** The message that sends a worker back: what still fails on the preview, and what to do. */
 function sendBack(preview: NonNullable<RunRecord['preview']>, missing: string[] = []) {
-  const failing = preview.results.filter(r => r.state !== 'pass')
+  const failing = preview.results.filter(r => r.state !== 'pass' && r.state !== 'na')
   return [
     `These standards still fail on the PR's preview (${preview.url ?? 'its worktree'}, commit ${preview.sha.slice(0, 7)}):`,
     '',

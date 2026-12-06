@@ -4,8 +4,11 @@ title: No source, secrets or server internals are served
 label: exposed files
 why: a served .git folder hands out the source and its history, a served .env or backup hands out database and API keys; bots probe these paths on every site within hours of launch
 applies_to: [website, webapp]
-category: security
+group: exposure
+tags: [security]
 severity: must
+strength: substance
+scope: home
 intrusive: true
 owner_role: engineering
 sources:

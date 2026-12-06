@@ -4,8 +4,11 @@ title: Home page answers within 800 ms
 label: TTFB
 why: nothing renders before the first byte; a slow server or an uncached page delays every other metric
 applies_to: [website, webapp]
-category: performance
+group: lab
+tags: [performance]
 severity: should
+strength: external
+scope: home
 preview: false
 owner_role: engineering
 sources:

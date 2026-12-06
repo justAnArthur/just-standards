@@ -73,7 +73,7 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-const record = (business: string) => ({ business, asset: 'site', items: ['website/security-headers'] }) as RunRecord
+const record = (business: string) => ({ business, asset: 'site', items: ['security/headers'] }) as RunRecord
 
 test('the preview is the newest successful deployment of the commit', async () => {
   expect(await previewUrl('acme/site', 'abc1234')).toBe(server.url.origin)
@@ -86,7 +86,7 @@ test("checks the run's items on the preview, through its protection bypass", asy
   expect(preview).toMatchObject({ sha: 'abc1234', url: server.url.origin })
   expect(preview.note).toBeUndefined()
   expect(preview.results).toHaveLength(1)
-  expect(preview.results[0]).toMatchObject({ item: 'website/security-headers', state: 'pass', evidence: `${server.url.origin}/` })
+  expect(preview.results[0]).toMatchObject({ item: 'security/headers', state: 'pass', evidence: `${server.url.origin}/` })
 })
 
 test('says why nothing was checked: a protected preview without a bypass, or no deployment yet', async () => {
@@ -99,12 +99,12 @@ test('says why nothing was checked: a protected preview without a bypass, or no 
 
 test("a preview stands in for production: its production URLs are read from it, and its own noindex doesn't count", async () => {
   const ws = await loadWorkspace(dir)
-  const items = ['seo/canonical-self', 'seo/indexable', 'website/tls']
+  const items = ['seo/canonical-self', 'seo/indexable', 'security/tls']
   const preview = await checkPreview(ws, { business: 'alias', asset: 'site', items, worktree: '/nowhere' } as RunRecord, 'abc1234')
-  expect(preview).toMatchObject({ url: aliased.url.origin, skipped: ['website/tls'] })
+  expect(preview).toMatchObject({ url: aliased.url.origin, skipped: ['security/tls'] })
   expect(preview.results.map(r => [r.item, r.state, r.evidence])).toEqual([
-    ['seo/canonical-self', 'pass', '2 pages (the home page and a sample of the sitemap)'],
-    ['seo/indexable', 'pass', '2 pages (the home page and a sample of the sitemap)'],
+    ['seo/canonical-self', 'pass', '2 pages (the home page, 1 from the sitemap)'],
+    ['seo/indexable', 'pass', '2 pages (the home page, 1 from the sitemap)'],
   ])
 })
 
