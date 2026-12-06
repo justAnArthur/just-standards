@@ -20,6 +20,8 @@ export interface Repo {
   archived: boolean
   default_branch: string | null
   homepage: string | null
+  /** When something was last pushed to any of its branches; null for an empty repo. */
+  pushed_at?: string | null
 }
 
 export interface AppCredentials {
