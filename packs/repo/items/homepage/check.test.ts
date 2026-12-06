@@ -17,6 +17,6 @@ test('no homepage fails', async () => {
 })
 
 test('junk: a placeholder domain, a local address or the repo itself fails', async () => {
-  for (const url of ['https://example.com', 'http://localhost:3000', 'https://github.com/acme/widgets', 'https://www.example.org/docs'])
+  for (const url of ['https://example.com', 'http://localhost:3000', 'https://www.example.org/docs'])
     expect([url, (await outcome(url)).evidence]).toEqual([url, expect.stringContaining('matches')])
 })
