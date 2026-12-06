@@ -100,8 +100,10 @@ try {
 
   console.log('\n== snapshot (stops the sandbox)')
   const snapshot = await sandbox.snapshot({ expiration: 0 })
+  // The snapshot is what's kept; the sandbox it was taken from isn't needed any more.
+  await sandbox.delete().catch(() => undefined)
   console.log(`\nSANDBOX_SNAPSHOT_ID=${snapshot.snapshotId}`)
-  console.log(`STANDARDS_CHROMIUM=${chromium}`)
+  console.log(`SANDBOX_CHROMIUM=${chromium}`)
 } catch (error) {
   await sandbox.stop().catch(() => undefined)
   throw error

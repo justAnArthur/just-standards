@@ -7,7 +7,7 @@ import { auth, currentUser } from '../src/auth/index.ts'
 import { addWebsite, pickRepos, removeWebsite, renameBusiness, setPacks, setWebsiteUrl } from '../src/businesses/index.ts'
 import { db } from '../src/db/index.ts'
 import { env } from '../src/env/index.ts'
-import { checkRunWorkflow, executorKind, RunInProgress, startCheckRun } from '../src/execution/index.ts'
+import { checkRunWorkflow, executorKind, failRun, RunInProgress, startCheckRun } from '../src/execution/index.ts'
 
 export async function signInWithGithub() {
   const { url } = await (
@@ -74,7 +74,10 @@ export async function runChecksAction(slug: string) {
   const database = await db()
   try {
     const runId = await startCheckRun(database, user.id, slug, kind)
-    await start(checkRunWorkflow, [runId, kind])
+    await start(checkRunWorkflow, [runId, kind]).catch(async error => {
+      await failRun(database, runId, error)
+      throw error
+    })
   } catch (error) {
     if (!(error instanceof RunInProgress)) throw error
   }

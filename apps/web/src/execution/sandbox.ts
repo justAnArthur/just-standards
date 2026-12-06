@@ -7,6 +7,14 @@ import type { CheckRequest, Executor } from './executor.ts'
 export const ENGINE_DIR = '/opt/just-standards'
 export const WORKSPACE_DIR = '/vercel/sandbox/workspace'
 
+/** The sandbox reaches the public internet only: no private, loopback, link-local (cloud metadata) or CGNAT ranges. */
+export const NETWORK_POLICY = {
+  allow: ['*'],
+  subnets: {
+    deny: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '127.0.0.0/8', '169.254.0.0/16', '100.64.0.0/10', '0.0.0.0/8', 'fc00::/7', 'fe80::/10', '::1/128'],
+  },
+}
+
 /** The most stderr a run keeps: its tail, where the error usually is. */
 const STDERR_MAX = 64 * 1024
 
@@ -85,19 +93,27 @@ export class SandboxExecutor implements Executor {
       timeout: timeoutMs,
       ...(vcpus ? { resources: { vcpus } } : {}),
       tags: { run: request.runId },
+      // One run, one throwaway sandbox: nothing to resume, so no filesystem snapshot when it stops.
+      persistent: false,
+      networkPolicy: NETWORK_POLICY,
       signal,
       ...credentials,
     })
 
     let stopped: Promise<unknown> | undefined
-    const stop = () => (stopped ??= sandbox.stop().catch(() => undefined))
+    const stop = () =>
+      (stopped ??= sandbox
+        .stop()
+        .catch(() => undefined)
+        .then(() => sandbox.delete())
+        .catch(() => undefined))
     signal?.addEventListener('abort', stop, { once: true })
     try {
       await sandbox.fs.mkdir(`${WORKSPACE_DIR}/businesses`, { recursive: true, signal })
       const files = workspaceFiles(request).map(({ path, content }) => ({ path: `${WORKSPACE_DIR}/${path}`, content }))
       await sandbox.writeFiles(files, { signal })
 
-      const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR }
+      const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR, PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright' }
       if (chromium) env.STANDARDS_CHROMIUM = chromium
       if (request.githubToken) env.GH_TOKEN = request.githubToken
 

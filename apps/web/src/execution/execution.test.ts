@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import { syncMemberships, upsertInstallation } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
@@ -47,4 +48,27 @@ test('production never makes results up', () => {
   expect(() => executorFor('sandbox', production)).toThrow('SANDBOX_SNAPSHOT_ID')
   expect(executorKind(env({}))).toBe('fake')
   expect(executorKind(env({ SANDBOX_SNAPSHOT_ID: 'snap_1' }))).toBe('sandbox')
+})
+
+test('two Run presses at once start one run', async () => {
+  const { db } = await setUp()
+  const tries = await Promise.allSettled([startCheckRun(db, 'u', 'acme', 'fake'), startCheckRun(db, 'u', 'acme', 'fake')])
+  expect(tries.filter(t => t.status === 'fulfilled').length).toBe(1)
+  expect((await db.select().from(schema.checkRun)).length).toBe(1)
+})
+
+test('a removed asset drops its late results instead of failing the run', async () => {
+  const { db, business } = await setUp()
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  const removing = {
+    run: async (_: unknown, onLine: (line: string) => Promise<void> | void) => {
+      await db.delete(schema.asset).where(eq(schema.asset.id, 'a'))
+      await onLine(
+        JSON.stringify({ type: 'result', asset: 'acme-site', item: 'website/icons', state: 'pass', evidence: '', checked_at: new Date().toISOString(), ms: 1 }),
+      )
+      return { exitCode: 0, stderr: '' }
+    },
+  }
+  await executeCheckRun(db, runId, removing)
+  expect((await gridOf(db, business, ['website'])).run?.state).toBe('done')
 })

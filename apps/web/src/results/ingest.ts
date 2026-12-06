@@ -11,6 +11,8 @@ export async function ingestLine(db: Db, checkRunId: string, assets: Map<string,
   const assetId = parsed && assets.get(parsed.asset)
   if (!parsed || !assetId) return false
   const checkedAt = new Date(parsed.checked_at)
+  // The asset was removed while the run went on: its results have nowhere to go.
+  if (!(await db.select({ id: schema.asset.id }).from(schema.asset).where(eq(schema.asset.id, assetId))).length) return false
   await db.transaction(async tx => {
     const [stored] = await tx
       .insert(result)

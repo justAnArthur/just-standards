@@ -21,8 +21,10 @@ export function LiveGrid({ slug, initial }: { slug: string; initial: Grid }) {
   useEffect(() => {
     if (!live(grid)) return
     const timer = setTimeout(async () => {
-      const response = await fetch(`/api/b/${encodeURIComponent(slug)}/grid`, { cache: 'no-store' })
-      if (response.ok) setGrid((await response.json()) as Grid)
+      const response = await fetch(`/api/b/${encodeURIComponent(slug)}/grid`, { cache: 'no-store' }).catch(() => undefined)
+      // A failed poll tries again: a new object keeps the effect going.
+      if (response?.ok) setGrid((await response.json()) as Grid)
+      else setGrid(current => ({ ...current }))
     }, POLL_MS)
     return () => clearTimeout(timer)
   }, [grid, slug])

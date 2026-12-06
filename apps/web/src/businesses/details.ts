@@ -24,12 +24,17 @@ export async function setPacks(db: Db, userId: string, slug: string, packs: stri
   })
 }
 
-/** An http(s) URL, normalized; anything else throws. */
+const PRIVATE_HOST =
+  /^(localhost|.*\.localhost|.*\.internal|.*\.local|0\.0\.0\.0|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|\[.*\])$/i
+
+/** An http(s) URL to a public host, normalized; anything else throws. */
 export function siteUrl(input: string): string {
   const trimmed = input.trim()
   const url = new URL(/^[a-z]+:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)
   if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('a website URL is http or https')
   if (url.username || url.password) throw new Error('a website URL carries no credentials')
+  // Checks visit the public web; the sandbox's network policy blocks private ranges too.
+  if (PRIVATE_HOST.test(url.hostname)) throw new Error('a website URL is a public host')
   return url.origin + (url.pathname === '/' ? '' : url.pathname)
 }
 
@@ -58,10 +63,19 @@ export async function addWebsite(db: Db, userId: string, slug: string, input: st
 export async function setWebsiteUrl(db: Db, userId: string, slug: string, assetId: string, input: string): Promise<void> {
   const owned = await businessFor(db, userId, slug)
   const url = siteUrl(input)
-  await db
-    .update(asset)
-    .set({ url, name: new URL(url).host })
+  const [row] = await db
+    .select()
+    .from(asset)
     .where(and(eq(asset.id, assetId), eq(asset.businessId, owned.id), eq(asset.kind, 'website')))
+  if (!row || row.url === url) return
+  await db.transaction(async tx => {
+    await tx
+      .update(asset)
+      .set({ url, name: new URL(url).host })
+      .where(eq(asset.id, row.id))
+    // Another site: the old site's cells (and how long they failed) don't describe it. Its results stay as history.
+    await tx.delete(schema.cell).where(eq(schema.cell.assetId, row.id))
+  })
 }
 
 /** Removes a website asset and its results. */
