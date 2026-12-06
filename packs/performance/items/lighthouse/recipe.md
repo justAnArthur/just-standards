@@ -16,6 +16,16 @@ Read the report's opportunities and diagnostics (PageSpeed Insights for the prev
 ## Hand off only when
 The cost is a third-party script the business requires, and it can't be deferred: name it with its measured cost.
 
+## Owning layer
+- **site:** the page's own weight and order: images, fonts, render-blocking CSS and JS, third-party tags.
+- **infra:** compression and caching, when the server is the slow part.
+- Don't touch content or remove features for a score.
+
+## Forbidden shortcuts
+- Serving a different, lighter page to Lighthouse's user agent.
+- Delaying all scripts until the first interaction so the lab run never sees them.
+- Removing content or features from the measured page only.
+
 ## Don't
 - Don't detect Lighthouse and serve it a different page.
 - Don't drop content or features to raise the score.
