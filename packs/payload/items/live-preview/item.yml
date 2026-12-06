@@ -1,5 +1,5 @@
 id: live-preview
-version: 1
+version: 2
 title: Editors see a live preview of what they edit
 label: Live preview
 why: >-
@@ -8,7 +8,7 @@ applies_to: [repo]
 group: cms
 tags: [content]
 severity: nice
-strength: presence
+strength: format
 scope: repo
 sources:
   - title: Payload docs, Live Preview

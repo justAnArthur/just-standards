@@ -1,5 +1,5 @@
 id: media-storage
-version: 1
+version: 2
 title: Uploads go to object storage, not the server's disk
 label: Media storage
 why: >-
@@ -7,8 +7,8 @@ why: >-
 applies_to: [repo]
 group: cms
 tags: [ops]
-severity: should  # must again once rewritten to check substance (a presence item can't be must)
-strength: presence
+severity: must
+strength: substance
 scope: repo
 fix: propose
 sources:
