@@ -1,10 +1,10 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
-import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
-import depsCurrent, { behind, unpinned } from './check.ts'
+import { contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
+import depsCurrent, { behind, nodeMajor, unpinned } from './check.ts'
 
 // A fake registry: each package's latest version (names unique to this file, as npmLatest remembers them per process).
-const LATEST: Record<string, string> = { 'dc-next': '16.2.0', 'dc-react': '19.1.0', 'dc-old': '5.0.0', 'dc-zero': '0.9.0' }
+const LATEST: Record<string, string> = { 'dc-next': '16.2.0', 'dc-react': '19.1.0', 'dc-old': '5.0.0', 'dc-zero': '0.9.0', '@types/node': '25.0.0' }
 const registry = Bun.serve({
   port: 0,
   fetch(request) {
@@ -12,13 +12,11 @@ const registry = Bun.serve({
     return LATEST[name] ? Response.json({ name, version: LATEST[name] }) : new Response('not found', { status: 404 })
   },
 })
-const before = process.env.STANDARDS_NPM_REGISTRY
-process.env.STANDARDS_NPM_REGISTRY = registry.url.origin
+const restore = setEnv({ STANDARDS_NPM_REGISTRY: registry.url.origin })
 const dirs: string[] = []
 afterAll(async () => {
   registry.stop(true)
-  if (before === undefined) delete process.env.STANDARDS_NPM_REGISTRY
-  else process.env.STANDARDS_NPM_REGISTRY = before
+  restore()
   await Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true })))
 })
 const check = async (files: Record<string, string>) => {
@@ -72,6 +70,34 @@ test('the release-line distance and unpinned ranges', () => {
   expect(behind('14.2.0', '16.0.0')).toBe(2)
   expect(behind('0.7.0', '0.9.1')).toBe(2)
   expect(behind('0.9.0', '1.0.0')).toBe(1)
-  for (const range of ['latest', '*', 'x', '', 'canary']) expect(unpinned(range)).toBe(true)
-  for (const range of ['^16.0.0', '~1.2', '>=14 <17', '16.2.0']) expect(unpinned(range)).toBe(false)
+  for (const range of ['latest', '*', 'x', '', 'canary', '>=0', 'x.x.x', '>= 0.0.0', 'X.x']) expect(unpinned(range)).toBe(true)
+  for (const range of ['^16.0.0', '~1.2', '>=14 <17', '16.2.0', '>=14', '0.x']) expect(unpinned(range)).toBe(false)
+  expect(nodeMajor('>=20.11', undefined)).toBe(20)
+  expect(nodeMajor(undefined, 'v22.3.0\n')).toBe(22)
+  expect(nodeMajor(undefined, 'lts/iron')).toBeUndefined()
+})
+
+test('junk: ">=0" and "x.x.x" pin nothing either', async () => {
+  const outcome = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '>=0', 'dc-react': 'x.x.x' } }), 'package-lock.json': lockOf({}) })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('dc-next ">=0" pins no version (package.json); dc-react "x.x.x" pins no version (package.json)')
+})
+
+test('junk: more than a few failed lookups is an error, not a pass over what was left', async () => {
+  const missing = Object.fromEntries(['a', 'b', 'c', 'd'].map(name => [`dc-gone-${name}`, '^1.0.0']))
+  const outcome = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', ...missing } }), 'package-lock.json': lockOf({}) })
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toStartWith('the npm registry could not be asked about 4 of 5 dependencies')
+})
+
+test("@types/node follows the Node the app runs on, not npm latest", async () => {
+  const lock = lockOf({ '@types/node': '22.10.0' })
+  const node22 = await check({ 'package.json': JSON.stringify({ engines: { node: '>=22' }, devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
+  expect(node22).toEqual({ state: 'pass', evidence: 'all 1 direct dependencies are within 1 major of npm latest, as locked' })
+  const nvmrc = await check({ '.nvmrc': '20\n', 'package.json': JSON.stringify({ devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
+  expect(nvmrc.state).toBe('fail')
+  expect(nvmrc.evidence).toContain('@types/node 22.10.0 types another Node than the 20 it runs on (package.json)')
+  const unknown = await check({ 'package.json': JSON.stringify({ devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
+  expect(unknown.state).toBe('pass')
+  expect(unknown.evidence).toEndWith('@types/node not compared (no engines.node or .nvmrc says which Node it types)')
 })
