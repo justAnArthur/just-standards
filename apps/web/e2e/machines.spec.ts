@@ -17,7 +17,7 @@ for (const viewport of [
     // None yet: how to connect one.
     await page.goto('/machines')
     await expect(page.getByText('None connected yet.')).toBeVisible()
-    await expect(page.getByLabel('Start pairing')).toHaveText('bunx just-standards-runner connect')
+    await expect(page.getByLabel('Start pairing', { exact: true })).toHaveText('bunx just-standards-runner connect')
     await expectAccessible(page)
     await shoot(page, 'machines-1-none')
 

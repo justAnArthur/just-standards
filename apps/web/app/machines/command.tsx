@@ -12,7 +12,7 @@ export function Command({ text, label }: { text: string; label: string }) {
       >
         {text}
       </code>
-      <Copy value={text} aria-label={`Copy: ${label}`} />
+      <Copy variant="glyph" value={text} aria-label={`Copy: ${label}`} />
     </div>
   )
 }

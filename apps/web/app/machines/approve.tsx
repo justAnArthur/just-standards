@@ -42,7 +42,7 @@ export function CodeForm({ initial }: { initial?: string }) {
 export function ConnectForm({ action }: { action: (form: FormData) => Promise<void> }) {
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
-      <Field className="w-48">
+      <Field className="w-64">
         <Field.Label>Type the code your terminal shows</Field.Label>
         <Input variant="bordered" name="typed" required autoComplete="off" placeholder="ABCD-2345" className="font-mono uppercase" />
       </Field>

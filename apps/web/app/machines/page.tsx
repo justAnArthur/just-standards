@@ -39,10 +39,12 @@ export default async function MachinesPage() {
         </header>
 
         <Section id="connect" title="Connect a machine" lead="In a terminal on the computer, with Bun installed:">
-          <ol className="m-0 flex list-decimal flex-col gap-3 pl-5 text-body text-foreground">
-            <li className="flex flex-col gap-2">
-              Start pairing. It prints a code and this site’s address.
-              <Command text="bunx just-standards-runner connect" label="Start pairing" />
+          <ol className="m-0 flex min-w-0 list-decimal flex-col gap-3 pl-5 text-body text-foreground">
+            <li>
+              <div className="flex min-w-0 flex-col gap-2">
+                Start pairing. It prints a code and this site’s address.
+                <Command text="bunx just-standards-runner connect" label="Start pairing" />
+              </div>
             </li>
             <li>
               Open{' '}
@@ -51,10 +53,12 @@ export default async function MachinesPage() {
               </a>{' '}
               and enter the code. The machine shows up below.
             </li>
-            <li className="flex flex-col gap-2">
-              Keep it running: in that terminal, or, if you want, as a background service that starts at login (launchd on macOS, a systemd user unit on Linux).
-              Nothing is installed until you run this:
-              <Command text="bun add -g just-standards-runner && just-standards-runner service install" label="Install the background service" />
+            <li>
+              <div className="flex min-w-0 flex-col gap-2">
+                Keep it running: in that terminal, or, if you want, as a background service that starts at login (launchd on macOS, a systemd user unit on
+                Linux). Nothing is installed until you run this:
+                <Command text="bun add -g just-standards-runner && just-standards-runner service install" label="Install the background service" />
+              </div>
             </li>
           </ol>
           <p className="m-0 text-caption text-muted-foreground">
