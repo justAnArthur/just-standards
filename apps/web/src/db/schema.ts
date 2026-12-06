@@ -1,5 +1,5 @@
 // The app's tables. First Better Auth's, as its Drizzle adapter expects them, plus the GitHub login on the user.
-import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { bigint, boolean, index, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 const created = () => timestamp('created_at').defaultNow().notNull()
 const updated = () =>
@@ -178,81 +178,4 @@ export const asset = pgTable(
     updatedAt: updated(),
   },
   table => [uniqueIndex('asset_business_slug_idx').on(table.businessId, table.slug), uniqueIndex('asset_business_repo_idx').on(table.businessId, table.repoId)],
-)
-
-// Standards and results: the packs a business adopts, check runs, their results (append-only) and each cell's state.
-
-export const adoption = pgTable(
-  'adoption',
-  {
-    businessId: text('business_id')
-      .notNull()
-      .references(() => business.id, { onDelete: 'cascade' }),
-    /** A pack id; built-in packs for now, a pack source's packs from phase 4. */
-    pack: text('pack').notNull(),
-    /** The pack version followed; the latest when null. */
-    version: integer('version'),
-    createdAt: created(),
-  },
-  table => [primaryKey({ columns: [table.businessId, table.pack] })],
-)
-
-export const checkRun = pgTable(
-  'check_run',
-  {
-    id: text('id').primaryKey(),
-    businessId: text('business_id')
-      .notNull()
-      .references(() => business.id, { onDelete: 'cascade' }),
-    executor: text('executor', { enum: ['sandbox', 'fake', 'machine'] }).notNull(),
-    /** What was checked: production, or a pull request's preview (`preview:<sha>`). */
-    target: text('target').default('prod').notNull(),
-    state: text('state', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
-    /** `pack/item`; every adopted item when empty. */
-    items: text('items').array().default([]).notNull(),
-    startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
-    error: text('error'),
-    createdAt: created(),
-    startedAt: timestamp('started_at'),
-    finishedAt: timestamp('finished_at'),
-  },
-  table => [index('check_run_business_idx').on(table.businessId, table.createdAt)],
-)
-
-export const result = pgTable(
-  'result',
-  {
-    id: bigserial('id', { mode: 'number' }).primaryKey(),
-    checkRunId: text('check_run_id')
-      .notNull()
-      .references(() => checkRun.id, { onDelete: 'cascade' }),
-    assetId: text('asset_id')
-      .notNull()
-      .references(() => asset.id, { onDelete: 'cascade' }),
-    item: text('item').notNull(),
-    itemVersion: integer('item_version').notNull(),
-    state: text('state', { enum: ['pass', 'fail', 'error'] }).notNull(),
-    evidence: text('evidence').notNull(),
-    checkedAt: timestamp('checked_at').notNull(),
-    ms: integer('ms').notNull(),
-  },
-  table => [index('result_cell_idx').on(table.assetId, table.item, table.checkedAt)],
-)
-
-export const cell = pgTable(
-  'cell',
-  {
-    assetId: text('asset_id')
-      .notNull()
-      .references(() => asset.id, { onDelete: 'cascade' }),
-    item: text('item').notNull(),
-    state: text('state', { enum: ['pass', 'fail', 'error'] }).notNull(),
-    resultId: bigint('result_id', { mode: 'number' })
-      .notNull()
-      .references(() => result.id, { onDelete: 'cascade' }),
-    /** When it started failing; null while it passes. An error leaves it as it was. */
-    failingSince: timestamp('failing_since'),
-    checkedAt: timestamp('checked_at').notNull(),
-  },
-  table => [primaryKey({ columns: [table.assetId, table.item] })],
 )
