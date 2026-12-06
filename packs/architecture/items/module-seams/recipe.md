@@ -11,6 +11,16 @@ Use `codebase-design`'s vocabulary and `improve-codebase-architecture`'s method 
 ## Hand off only when
 Breaking the cycle needs a design decision (which module owns a concept): write it up as `improve-codebase-architecture`'s report and hand that off.
 
+## Owning layer
+- **The repo:** each module's `index.ts` (its interface) and the importers that reach past it.
+- **Person:** which module owns a concept, when breaking a cycle needs that decision.
+
+## Forbidden shortcuts
+- Deleting `index.ts` files so the check stops seeing a module.
+- `export * from './internals'` in the entry just to route deep imports through it.
+- Breaking a cycle by duplicating the shared code in both modules.
+- A `utils/` grab-bag both sides import instead of the module the code belongs to.
+
 ## Don't
 - Don't delete `index.ts` files to make the check stop seeing a module.
 - Don't re-export a module's whole internals (`export * from './impl'`) just to route imports: the interface is what callers need.
