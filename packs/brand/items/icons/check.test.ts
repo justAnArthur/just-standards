@@ -1,0 +1,59 @@
+import { afterAll, expect, test } from 'bun:test'
+import { type Check, http, Item } from 'just-standards/sdk'
+import { html, site } from 'just-standards/sdk/testing/web'
+
+// The item is an `http` check: its follow rules, run through the engine (parsed, so the defaults apply).
+const check = Item.parse(Bun.YAML.parse(await Bun.file(`${import.meta.dir}/item.yml`).text())).check as Extract<Check, { kind: 'http' }>
+
+/** A PNG of `size`×`size`, padded past the 100-byte floor like a real icon. */
+function pngOf(size: number) {
+  const bytes = new Uint8Array(160)
+  bytes.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+  const view = new DataView(bytes.buffer)
+  view.setUint32(16, size)
+  view.setUint32(20, size)
+  bytes.set([8, 6, 0, 0, 0], 24)
+  return bytes
+}
+const png = (size: number) => () => new Response(pngOf(size), { headers: { 'content-type': 'image/png' } })
+const svg = () =>
+  new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#30296c"/><path d="M8 16h16"/></svg>`, {
+    headers: { 'content-type': 'image/svg+xml' },
+  })
+const links = '<link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="icon" href="/icon-48.png" sizes="48x48"><link rel="apple-touch-icon" href="/apple-icon.png">'
+
+const good = site({ '/': html(links), '/icon.svg': svg, '/icon-48.png': png(48), '/apple-icon.png': png(180) })
+// the cheapest hacks: icon links that answer 200 with the site's HTML, and a 1×1 touch icon
+const junk = site({
+  '/': html(links),
+  '/icon.svg': () => new Response(html('<title>Acme</title>', '<h1>Acme car rental</h1><p>The home page, served for every path the router does not know.</p>'), { headers: { 'content-type': 'image/svg+xml' } }),
+  '/icon-48.png': png(48),
+  '/apple-icon.png': png(1),
+})
+const missing = site({ '/': html('<link rel="icon" href="/icon.svg">'), '/icon.svg': svg })
+afterAll(() => [good, junk, missing].forEach(s => s.server.stop(true)))
+
+test('favicons that are images and a 180×180 touch icon pass', async () => {
+  expect(await http(check, good.ctx())).toMatchObject({ state: 'pass' })
+})
+
+test('junk: an HTML page behind an icon link, and a 1×1 touch icon, fail', async () => {
+  const outcome = await http(check, junk.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('icon.svg is html by its bytes, not an image')
+})
+
+test('junk: a 1×1 touch icon fails on its own', async () => {
+  const one = site({ '/': html(links), '/icon.svg': svg, '/icon-48.png': png(48), '/apple-icon.png': png(1) })
+  try {
+    const outcome = await http(check, one.ctx())
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('apple-icon.png is 1×1, under 180×180')
+  } finally {
+    one.server.stop(true)
+  }
+})
+
+test('no touch icon fails', async () => {
+  expect((await http(check, missing.ctx())).state).toBe('fail')
+})
