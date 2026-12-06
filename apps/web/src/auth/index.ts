@@ -107,7 +107,7 @@ export async function currentUser(headers: Headers) {
   const e = env()
   const github = await githubOf(await db(), session.user.id)
   const identity = github?.identity ?? undefined
-  if (!(testSignInFor(e, undefined) && isTestUser(session.user.email)) && !allows(e.ALLOWED_GITHUB_USERS, identity)) return undefined
+  if (!(testSignInFor(e) && isTestUser(session.user.email)) && !allows(e.ALLOWED_GITHUB_USERS, identity)) return undefined
   return { ...session.user, login: identity?.login ?? session.user.name }
 }
 
@@ -120,6 +120,8 @@ export async function githubToken(headers: Headers): Promise<string | undefined>
   if (!user) return undefined
   const github = await githubOf(await db(), user.id)
   if (!github) return undefined
+  // A test sign-in user's token is for the GitHub stub, stored as given; there is no GitHub provider to refresh it.
+  if (testSignInFor(env()) && isTestUser(user.email)) return github.account.accessToken ?? undefined
   try {
     const { accessToken } = await (await auth()).api.getAccessToken({ body: { accountId: github.account.accountId }, headers })
     return accessToken
