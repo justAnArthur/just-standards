@@ -1,0 +1,235 @@
+'use client'
+// The business's team in its settings: members (from the GitHub org or invited), invites not yet taken up, an owner's
+// invite form, who owns each asset, and the nightly check.
+import Button from '@justanarthur/modo-ui/components/actions/button'
+import Badge from '@justanarthur/modo-ui/components/data-display/badge'
+import Field from '@justanarthur/modo-ui/components/inputs/field'
+import Input from '@justanarthur/modo-ui/components/inputs/input'
+import Select from '@justanarthur/modo-ui/components/inputs/select'
+import Switch from '@justanarthur/modo-ui/components/inputs/switch'
+import { useRouter } from 'next/navigation'
+import { startTransition, useState } from 'react'
+import type { FormResult } from '../../../actions.ts'
+import { Submit } from '../../../_ui/submit.tsx'
+import { type FormAction, useAction } from '../../../_ui/use-action.ts'
+import { Saved } from '../forms.tsx'
+
+/** Runs a server action from a button, refreshes, and keeps its refusal to show. */
+function useRun() {
+  const router = useRouter()
+  const [busy, setBusy] = useState<string>()
+  const [error, setError] = useState<string>()
+  const run = (key: string, work: () => Promise<FormResult>) => {
+    setBusy(key)
+    startTransition(async () => {
+      const result = await work()
+      setBusy(undefined)
+      setError(result.error)
+      router.refresh()
+    })
+  }
+  return { busy, error, run }
+}
+
+function Refusal({ error }: { error?: string }) {
+  if (!error) return null
+  return (
+    <p role="alert" className="m-0 text-caption text-destructive-strong">
+      {error}
+    </p>
+  )
+}
+
+export interface MemberView {
+  userId: string
+  name: string
+  login: string | null
+  role: 'owner' | 'member'
+  source: 'github' | 'invite'
+  remove?: () => Promise<FormResult>
+}
+
+export interface InviteView {
+  id: string
+  login: string
+  role: 'owner' | 'member'
+  invitedBy: string | null
+  takeBack?: () => Promise<FormResult>
+}
+
+export function TeamPanel({ members, invites, invite }: { members: MemberView[]; invites: InviteView[]; invite?: FormAction }) {
+  const { busy, error, run } = useRun()
+  return (
+    <div className="flex flex-col gap-4">
+      <Refusal error={error} />
+      <ul aria-label="Members" className="m-0 flex list-none flex-col rounded-xl border border-border p-0">
+        {members.map(member => (
+          <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-border border-b px-3 py-2 last:border-b-0">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-body text-foreground">{member.name}</span>
+              <span className="text-caption text-muted-foreground">
+                {member.login ? `@${member.login} · ` : ''}
+                {member.source === 'github' ? 'from the GitHub org' : 'invited'}
+              </span>
+            </span>
+            <Badge variant="outline" size="compact">
+              {member.role === 'owner' ? 'Owner' : 'Member'}
+            </Badge>
+            {member.remove && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="compact"
+                loading={busy === member.userId}
+                aria-label={`Remove ${member.name}`}
+                onClick={() => run(member.userId, member.remove!)}
+              >
+                Remove
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {invites.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <h3 className="m-0 text-body weight-medium text-foreground">Invites not taken up yet</h3>
+          <ul aria-label="Invites" className="m-0 flex list-none flex-col rounded-xl border border-border p-0">
+            {invites.map(pending => (
+              <li key={pending.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-border border-b px-3 py-2 last:border-b-0">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-body text-foreground">@{pending.login}</span>
+                  <span className="text-caption text-muted-foreground">
+                    as {pending.role === 'owner' ? 'an owner' : 'a member'}
+                    {pending.invitedBy ? `, by ${pending.invitedBy}` : ''}; they get in by signing in with GitHub
+                  </span>
+                </span>
+                {pending.takeBack && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="compact"
+                    loading={busy === pending.id}
+                    aria-label={`Take back the invite of @${pending.login}`}
+                    onClick={() => run(pending.id, pending.takeBack!)}
+                  >
+                    Take back
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {invite ? <InviteForm action={invite} /> : <p className="m-0 text-caption text-muted-foreground">Only an owner invites people and removes them.</p>}
+    </div>
+  )
+}
+
+function InviteForm({ action }: { action: FormAction }) {
+  const { result, pending, onSubmit, touched } = useAction(action)
+  const [login, setLogin] = useState('')
+  const [role, setRole] = useState('member')
+  const [last, setLast] = useState(result)
+  if (last !== result) {
+    setLast(result)
+    if (result.saved) setLogin('')
+  }
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <input type="hidden" name="role" value={role} />
+      <div className="flex flex-wrap items-end gap-2">
+        <Field invalid={Boolean(result.error)} className="min-w-48 flex-1">
+          <Field.Label>Invite by GitHub login</Field.Label>
+          <Input
+            variant="bordered"
+            size="compact"
+            name="login"
+            required
+            placeholder="octocat"
+            autoComplete="off"
+            value={login}
+            onValueChange={next => {
+              setLogin(next)
+              touched()
+            }}
+          />
+        </Field>
+        <Field className="w-36">
+          <Field.Label>As</Field.Label>
+          <Select size="compact" value={role} onValueChange={setRole}>
+            <Select.Trigger variant="bordered" aria-label="Role" />
+            <Select.Content>
+              <Select.Item value="member">Member</Select.Item>
+              <Select.Item value="owner">Owner</Select.Item>
+            </Select.Content>
+          </Select>
+        </Field>
+        <Submit size="compact" variant="secondary" pending={pending}>
+          Invite
+        </Submit>
+      </div>
+      {result.error ? (
+        <p role="alert" className="m-0 text-caption text-destructive-strong">
+          {result.error}
+        </p>
+      ) : (
+        <p className="m-0 text-caption text-muted-foreground">They sign in with GitHub; the invite lets them in and makes them a member.</p>
+      )}
+      <Saved result={result}>Invited.</Saved>
+    </form>
+  )
+}
+
+export interface AssetOwnerView {
+  id: string
+  name: string
+  kind: string
+  ownerId: string | null
+  set: (ownerId: string) => Promise<FormResult>
+}
+
+/** Who answers for each asset: one member, or nobody. */
+export function AssetOwners({ assets, members }: { assets: AssetOwnerView[]; members: { userId: string; name: string }[] }) {
+  const { error, run } = useRun()
+  if (!assets.length) return <p className="m-0 text-body text-muted-foreground">No assets yet.</p>
+  return (
+    <div className="flex flex-col gap-2">
+      <Refusal error={error} />
+      <ul aria-label="Asset owners" className="m-0 flex list-none flex-col rounded-xl border border-border p-0">
+        {assets.map(asset => (
+          <li key={asset.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-border border-b px-3 py-2 last:border-b-0">
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-body text-foreground">{asset.name}</span>
+              <span className="text-caption text-muted-foreground">{asset.kind}</span>
+            </span>
+            <Select size="compact" value={asset.ownerId ?? ''} onValueChange={next => run(asset.id, () => asset.set(next))}>
+              <Select.Trigger variant="bordered" aria-label={`Owner of ${asset.name}`} className="w-48" />
+              <Select.Content align="end">
+                <Select.Item value="">Nobody</Select.Item>
+                {members.map(member => (
+                  <Select.Item key={member.userId} value={member.userId}>
+                    {member.name}
+                  </Select.Item>
+                ))}
+              </Select.Content>
+            </Select>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** The nightly check, on or off. */
+export function NightlySwitch({ on, set }: { on: boolean; set: (on: boolean) => Promise<FormResult> }) {
+  const { busy, error, run } = useRun()
+  return (
+    <div className="flex flex-col gap-1">
+      <Switch label="Check changed repos every night" checked={on} disabled={busy === 'nightly'} onCheckedChange={next => run('nightly', () => set(next))} />
+      <p className="m-0 text-caption text-muted-foreground">
+        At 03:00 UTC, each repo pushed to since the last run is checked again, with its websites. Unchanged repos aren’t.
+      </p>
+      <Refusal error={error} />
+    </div>
+  )
+}

@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test'
+import { expectAccessible, shoot, signIn } from './helpers.ts'
+
+// Runs against the local build with the GitHub stub; a preview talks to the real GitHub.
+test.skip(!!process.env.E2E_BASE_URL, 'needs the GitHub stub')
+
+for (const viewport of [
+  { name: 'desktop', width: 1280, height: 800 },
+  { name: 'mobile', width: 390, height: 844 },
+] as const)
+  test(`an owner invites a teammate, who gets in; assets get owners, on ${viewport.name}`, async ({ page, baseURL }, info) => {
+    test.setTimeout(90_000)
+    const org = `team${viewport.name}`
+    const mate = `mate-${viewport.name}`
+    await page.setViewportSize(viewport)
+    await signIn(page, baseURL, info, `${org}-owner`, `gho_${org}`)
+    await page.goto('/onboarding/repos')
+    await page
+      .getByRole('region', { name: `@${org}` })
+      .getByRole('checkbox', { name: `${org}/${org}-www` })
+      .click()
+    await page.getByRole('button', { name: 'Save and continue' }).click()
+    await expect(page).toHaveURL(new RegExp(`/b/${org}$`))
+
+    // The team: the owner, an invite with a refusal first.
+    await page.goto(`/b/${org}/settings#team`)
+    const team = page.locator('section[aria-labelledby=team]')
+    await expect(team.getByRole('list', { name: 'Members' })).toContainText(`${org}-owner`)
+    await team.getByLabel('Invite by GitHub login').fill('not a login!')
+    await team.getByRole('button', { name: 'Invite' }).click()
+    await expect(team.getByText('A GitHub login is letters, digits and hyphens')).toBeVisible()
+    await team.getByLabel('Invite by GitHub login').fill(`@${mate}`)
+    await team.getByRole('button', { name: 'Invite' }).click()
+    await expect(team.getByRole('list', { name: 'Invites' })).toContainText(`@${mate}`)
+
+    // Who owns what, and the nightly check.
+    await team.getByRole('combobox', { name: `Owner of ${org}-www` }).click()
+    await page.getByRole('option', { name: `${org}-owner` }).click()
+    await expect(team.getByRole('combobox', { name: `Owner of ${org}-www` })).toContainText(`${org}-owner`)
+    const nightly = page.getByRole('switch', { name: 'Check changed repos every night' })
+    await expect(nightly).toBeChecked()
+    await nightly.click()
+    await expect(nightly).not.toBeChecked()
+    await expectAccessible(page)
+    await shoot(page, 'team-1-settings')
+
+    // The teammate signs in: the invite lets them in and makes them a member.
+    await signIn(page, baseURL, info, mate, `gho_${mate}-org`)
+    await page.goto('/dashboard')
+    await expect(page.getByRole('list', { name: 'Businesses' })).toContainText(org)
+    await page.goto(`/b/${org}/settings#team`)
+    await expect(page.locator('section[aria-labelledby=team]').getByRole('list', { name: 'Members' })).toContainText('invited')
+    await expect(page.getByText('Only an owner invites people and removes them.')).toBeVisible()
+    await expectAccessible(page)
+    await shoot(page, 'team-2-member')
+
+    // Back as the owner: the invited member can be removed.
+    await signIn(page, baseURL, info, `${org}-owner`, `gho_${org}`)
+    await page.goto(`/b/${org}/settings#team`)
+    await page.getByRole('button', { name: new RegExp(`^Remove ${mate}`) }).click()
+    await expect(page.getByRole('list', { name: 'Members' })).not.toContainText(mate)
+  })

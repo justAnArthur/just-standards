@@ -5,6 +5,12 @@ import { businessFor } from './businesses.ts'
 
 const { asset } = schema
 
+/** Whether the business's changed repos are checked every night. */
+export async function setNightly(db: Db, userId: string, slug: string, on: boolean): Promise<void> {
+  const owned = await businessFor(db, userId, slug)
+  await db.update(schema.business).set({ nightly: on }).where(eq(schema.business.id, owned.id))
+}
+
 /** The longest business context kept: a page of markdown, not a document store. */
 export const CONTEXT_MAX = 20_000
 

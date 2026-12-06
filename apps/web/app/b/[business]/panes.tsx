@@ -153,6 +153,8 @@ export interface CellPaneProps {
   recheck: () => Promise<void>
   waive: (waiver: { reason: string; until?: string }) => Promise<FormResult>
   lift: () => Promise<FormResult>
+  /** The member who answers for the asset. */
+  owner?: string
   /** Why the cell can't be waived or its waiver lifted here: the item is switched off in the asset's standards. */
   waiveOff?: string
   /** The time "12m ago" counts from, taken once on the server so both renders agree. */
@@ -174,6 +176,7 @@ export function CellPane({
   waive,
   lift,
   waiveOff,
+  owner,
   now,
 }: CellPaneProps) {
   const router = useRouter()
@@ -214,6 +217,7 @@ export function CellPane({
             {error}
           </p>
         )}
+        <p className="m-0 text-body text-foreground">{owner ? `${owner} owns this asset.` : 'Nobody owns this asset yet; pick an owner in the settings.'}</p>
         {failingSince && (
           <p className="m-0 text-body text-foreground">
             Failing since{' '}

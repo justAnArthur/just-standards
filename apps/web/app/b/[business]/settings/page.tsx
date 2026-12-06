@@ -1,14 +1,24 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, sourcesOf, today } from '../../../../src/businesses/index.ts'
+import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, sourcesOf, teamOf, today } from '../../../../src/businesses/index.ts'
 import { failStale } from '../../../../src/execution/index.ts'
 import { gridOf } from '../../../../src/results/index.ts'
 import { plural, signedInPage } from '../../../_ui/session.ts'
 import { Shell } from '../../../_ui/shell.tsx'
-import { liftWaiverAction, renameAction, setContextAction } from '../../../actions.ts'
+import {
+  inviteAction,
+  liftWaiverAction,
+  removeInviteAction,
+  removeMemberAction,
+  renameAction,
+  setAssetOwnerAction,
+  setContextAction,
+  setNightlyAction,
+} from '../../../actions.ts'
 import { businessForms } from '../business-forms.tsx'
 import { ContextForm, RenameForm } from '../forms.tsx'
 import { BusinessTabs } from '../tabs.tsx'
+import { AssetOwners, NightlySwitch, TeamPanel } from './team.tsx'
 import { WaiverList } from './waivers.tsx'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +48,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
   await failStale(database, business.id)
   const [assets, sources, standards] = await Promise.all([assetsOf(database, business.id), sourcesOf(database, business.id), adoptionOf(database, business.id)])
   const grid = await gridOf(database, business, standards.grid)
+  const team = await teamOf(database, business.id)
+  const owner = business.role === 'owner'
   const { forms } = businessForms({ slug, business, assets, sources, standards, grid })
   const account = businesses.find(row => row.slug === slug)?.account ?? slug
   const titles = new Map(standards.catalog.flatMap(({ pack }) => pack.entries.map(item => [item.key, item.title] as const)))
@@ -56,6 +68,36 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
           <Section id="general" title="General" lead={`@${account} on GitHub; the address stays /b/${slug}.`}>
             <RenameForm name={business.name} action={renameAction.bind(null, slug)} />
             <ContextForm context={business.contextMd} max={CONTEXT_MAX} action={setContextAction.bind(null, slug)} />
+          </Section>
+          <Section id="team" title="Team" lead="Who works on this business: the GitHub org's members, and people an owner invited.">
+            <TeamPanel
+              members={team.members.map(member => ({
+                ...member,
+                ...(owner && member.source === 'invite' && member.userId !== user.id ? { remove: removeMemberAction.bind(null, slug, member.userId) } : {}),
+              }))}
+              invites={team.invites.map(pending => ({
+                id: pending.id,
+                login: pending.login,
+                role: pending.role,
+                invitedBy: pending.invitedBy,
+                ...(owner ? { takeBack: removeInviteAction.bind(null, slug, pending.id) } : {}),
+              }))}
+              {...(owner ? { invite: inviteAction.bind(null, slug) } : {})}
+            />
+            <h3 className="m-0 text-body weight-medium text-foreground">Who owns what</h3>
+            <AssetOwners
+              assets={assets.map(asset => ({
+                id: asset.id,
+                name: asset.name,
+                kind: asset.kind,
+                ownerId: asset.ownerId,
+                set: setAssetOwnerAction.bind(null, slug, asset.id),
+              }))}
+              members={team.members.map(member => ({ userId: member.userId, name: member.name }))}
+            />
+          </Section>
+          <Section id="nightly" title="Nightly checks">
+            <NightlySwitch on={business.nightly} set={setNightlyAction.bind(null, slug)} />
           </Section>
           <Section id="worker" title="Default worker" lead="The Claude Code preset that fixes a failing cell when you don't pick one.">
             <p className="m-0 rounded-box bg-muted px-3 py-2 text-body text-foreground">

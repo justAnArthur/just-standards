@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, NotAllowed, packsPicked, recipeOf, sourcesOf } from '../../../src/businesses/index.ts'
+import { adoptionOf, assetsOf, businessFor, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
 import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../../../src/results/index.ts'
@@ -116,6 +116,7 @@ export default async function BusinessPage({
           {...(history[0] ? { runId: history[0].checkRunId } : {})}
           recipe={await recipeOf(database, business.id, key)}
           recheck={runChecksAction.bind(null, slug, [key], [assetSlug])}
+          {...(row.ownerId ? { owner: (await teamOf(database, business.id)).members.find(m => m.userId === row.ownerId)?.name ?? 'A former member' } : {})}
           waive={waiveAction.bind(null, slug, row.id, key)}
           lift={liftWaiverAction.bind(null, slug, row.id, key)}
           {...(cell.waiver?.reason === OFF_HERE
