@@ -108,7 +108,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
     itemKeys.map(key => {
       const cell = cells.find(c => c.item.key === key)
       if (!cell) throw new PromptError(`${key} does not apply to ${business.id}/${assetId}`)
-      return itemSection(ws, cell, results[`${assetId}:${key}`])
+      return itemSection(ws, cell, savedResult(results, assetId, cell.item))
     }),
   )
   return [

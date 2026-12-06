@@ -69,7 +69,11 @@ function usesDependency(item: LoadedItem, asset: Asset) {
 
 export function waiverOf(business: Business, cell: Cell) {
   return business.waivers.find(
-    waiver => waiver.item === cell.item.key && (!waiver.asset || waiver.asset === cell.asset.id) && (!waiver.until || waiver.until >= today()),
+    // a waiver written for an item's old key keeps waiving it
+    waiver =>
+      (waiver.item === cell.item.key || cell.item.aliases.includes(waiver.item)) &&
+      (!waiver.asset || waiver.asset === cell.asset.id) &&
+      (!waiver.until || waiver.until >= today()),
   )
 }
 
@@ -119,7 +123,8 @@ function stateOf(item: LoadedItem, result: Result | undefined): CellState {
   if (!result) return 'unchecked'
   const age = (Date.now() - Date.parse(result.checked_at)) / 86_400_000
   if (age > STALE_DAYS) return 'stale'
-  if (result.state === 'pass' && result.item_version < item.version) return 'pass-older'
+  // a pass of an older version, or saved under the item's old key before it moved, is a pass of something else
+  if (result.state === 'pass' && (result.item_version < item.version || result.item !== item.key)) return 'pass-older'
   return result.state
 }
 
@@ -142,7 +147,11 @@ export function blockersOf(business: Business, ws: Workspace, cell: Cell, result
   const all = cellsOf(business, ws)
   return cell.item.requires.filter(key => {
     const related = all.filter(other => other.item.key === key && (other.asset.id === cell.asset.id || sameRepo(other.asset, cell.asset)))
-    return related.length > 0 && !related.some(other => resultOf(results, other.asset.id, other.item)?.state === 'pass' || waiverOf(business, other))
+    // a required item that doesn't apply (na) blocks nothing
+    return (
+      related.length > 0 &&
+      !related.some(other => ['pass', 'na'].includes(resultOf(results, other.asset.id, other.item)?.state ?? '') || waiverOf(business, other))
+    )
   })
 }
 

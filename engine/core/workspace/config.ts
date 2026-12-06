@@ -86,7 +86,7 @@ export async function allowWorker(ws: Workspace, id: string, rule: string) {
 
 export async function setBusiness(ws: Workspace, json: string | undefined) {
   const business = parseWith(Business, fromJson(json, 'Business'), 'business')
-  checkRefs(business, ws.packs, ws.workers)
+  checkRefs(business, ws.packs, ws.workers, ws.packAliases)
   await mkdir(join(ws.dir, 'businesses'), { recursive: true })
   await writeBusiness(ws, business)
   return business
