@@ -1,8 +1,0 @@
-# AGENTS.md — Standards
-
-Standards is a desktop app on the just-apps platform (`@justanarthur/modo-ui` + Tauri). It lives in `app/` of the `just-standards` repo (beside the engine in `core/`, `cli/` and `packs/`, which work without it). just-apps mounts that repo at `apps/standards` and finds the app in its `app/` folder; the app builds only there: read `../../../AGENTS.md` first, it has the platform's layout, rules and checks.
-
-- Here: the app's screens and logic (`src/`), its config (`app.json`), its own native commands (`src-tauri/src/main.rs`). Everything generic (window chrome, settings window, command palette, store, Tauri setup) comes from the platform; a capability other apps could use goes there, not here.
-- Never edit `src-tauri/tauri.conf.json` or `src-tauri/capabilities/` by hand: `bun run app sync standards` (from the just-apps root) writes them from `app.json`.
-- Run: `bun run app dev standards` (desktop) or `bun run dev` here (browser, web host).
-- Releases: only the app releases (the engine doesn't, for now). Commits scoped `app`, `standards-app`, `ui`, `native` or `just-standards-app` bump `app/package.json` and tag `just-standards-app@x.y.z` (`bump-version.yml`); an unscoped commit or an engine scope bumps nothing, and `just-standards` is the engine's own name, not the app's. The tag makes the GitHub release (`release-on-tag.yml`) and runs `build-macos-on-tag.yml`, which checks out just-apps (secret `PLATFORM_TOKEN`), puts this repo at `apps/standards`, builds a universal `Standards.app` and attaches it. See `../.github/AGENTS.md` for the toolkit's rules. After committing here, commit the new submodule pointer in just-apps.

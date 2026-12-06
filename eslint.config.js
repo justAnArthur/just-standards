@@ -4,7 +4,7 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['node_modules/', 'app/', '**/fixtures/**', 'docs/'] },
+  { ignores: ['**/node_modules/', '**/.next/', 'apps/web/next-env.d.ts', '**/fixtures/**', 'docs/'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

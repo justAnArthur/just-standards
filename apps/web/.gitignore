@@ -1,0 +1,11 @@
+.next/
+.pglite/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+.env*.local
+.vercel
+.env
+.env.*
+!.env.example
