@@ -2,6 +2,7 @@ import { connect } from 'node:net'
 import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 const MIN_DAYS = 60
+const MAX_DAYS = 3654
 const DAY = 86_400_000
 const BOOTSTRAP = 'https://data.iana.org/rdap/dns.json'
 const IANA_WHOIS = 'whois.iana.org'
@@ -75,12 +76,28 @@ export function whois(server: string, query: string, port = 43): Promise<string>
   })
 }
 
-const EXPIRY_FIELD =
-  /^\s*(?:registry expiry date|registrar registration expiration date|expiration date|expiry date|expires on|expires|expire|valid until|paid-till|renewal date|expiration time)\s*:\s*(.+?)\s*$/im
+/**
+ * The fields a WHOIS answer states the expiry in, the registry's own first: a registrar's date (or a reseller's, further
+ * down) can differ from the registry's, and only the registry's decides when the domain lapses.
+ */
+const EXPIRY_FIELDS = [
+  'registry expiry date',
+  'valid until',
+  'expiration date',
+  'expiry date',
+  'paid-till',
+  'expires on',
+  'expires',
+  'expire',
+  'expiration time',
+  'renewal date',
+  'registrar registration expiration date',
+]
 
 /** The expiry a WHOIS answer states: `Valid Until: 2027-06-15` (SK-NIC), `Registry Expiry Date: 2027-06-12T22:03:49Z`, `15.06.2027`. */
 export function whoisExpiry(text: string) {
-  const value = text.match(EXPIRY_FIELD)?.[1]
+  // a field at the start of a line: remarks and disclaimers (`% …`, `# …`, `>>> …`) don't count
+  const value = EXPIRY_FIELDS.map(field => text.match(new RegExp(`^[ \\t]*${field}[ \\t]*:[ \\t]*(.+?)[ \\t]*$`, 'im'))?.[1]).find(Boolean)
   if (!value) return undefined
   const dotted = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/)
   const date = dotted
@@ -135,6 +152,8 @@ export async function expiryOf(domain: string, ask = whois): Promise<Found | str
 export function judge(domain: string, { expires, source }: Found, now = new Date()): Outcome {
   const days = Math.floor((expires.getTime() - now.getTime()) / DAY)
   const date = expires.toISOString().slice(0, 10)
+  // registries register for ten years at most (ICANN's limit, and ccTLDs keep to it): a later date is not a registry's
+  if (days > MAX_DAYS) return { state: 'error', evidence: `${domain}: ${source} states an expiry of ${date}, more than ten years out, which no registry gives` }
   if (days < MIN_DAYS) {
     const when = days < 0 ? `expired ${-days} days ago` : `expires in ${days} days`
     return { state: 'fail', evidence: `${domain} ${when} (${date}, ${source}), under ${MIN_DAYS}: renew it or turn on auto-renewal` }
@@ -148,7 +167,11 @@ export default async function domainExpiry({ asset }: Context, now = new Date(),
   const host = new URL(asset.url).hostname
   if (host === 'localhost' || /^[\d.]+$|:/.test(host)) return { state: 'error', evidence: `${host} is not a registered domain` }
   const name = registrable(host)
-  if ('platform' in name) return { state: 'pass', evidence: `${host} is a subdomain of ${name.platform}, which the platform renews` }
+  if ('platform' in name)
+    return {
+      state: 'na',
+      evidence: `${host} is a subdomain of ${name.platform}: the platform's domain, not one the business registers; give the site its own domain to have it checked`,
+    }
   const found = await expiryOf(name.domain, ask)
   if (typeof found === 'string') return { state: 'error', evidence: `the expiry of ${name.domain} could not be read: ${found}` }
   return judge(name.domain, found, now)
