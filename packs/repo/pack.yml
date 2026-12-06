@@ -1,5 +1,5 @@
 id: repo
-version: 3
+version: 4
 title: Repo
 description: >-
   What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code,
@@ -15,6 +15,9 @@ items:
   - { id: agents-md, since: 3 }
   - { id: env-example, since: 3 }
 changelog:
+  - version: 4
+    date: 2026-12-06
+    notes: "homepage v2 holds only public repos: a private repo passes, since its github.com link answers 404 to anyone signed out (github checks take `public_only`)."
   - version: 3
     date: 2026-12-06
     notes: "Split from the house style: banner and topics, and the repo-standard skill, moved to packs-justanarthur/repo-standard. agents-md and env-example moved here from ai-ready. Recipes no longer depend on the skill; license follows the business context."

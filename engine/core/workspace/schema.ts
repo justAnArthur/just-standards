@@ -167,7 +167,12 @@ export const Check = z.discriminatedUnion('kind', [
     lab: z.object({ performance: z.number().min(0).max(1).optional() }).optional(),
   }),
   z.object({ kind: z.literal('repo'), expect: z.array(RepoExpect).min(1) }),
-  z.object({ kind: z.literal('github'), expect: z.array(GithubExpect).min(1) }),
+  z.object({
+    kind: z.literal('github'),
+    expect: z.array(GithubExpect).min(1),
+    /** Only public repos are held to it: a private repo passes, saying so (a homepage nobody outside can open). */
+    public_only: z.boolean().default(false),
+  }),
   z.object({ kind: z.literal('script'), file: z.string().default('check.ts') }),
   z.object({
     kind: z.literal('ai'),
