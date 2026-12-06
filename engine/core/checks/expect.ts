@@ -1,6 +1,5 @@
 import type { Follow, ValueAssertion } from '../workspace/index.ts'
-import { imageSize, KIND_OF, sniff, videoInfo } from './web/media.ts'
-import { shownOn } from './web/text.ts'
+import { imageSize, KIND_OF, shownOn, sniff, videoInfo } from './web/index.ts'
 import { env } from '../env/index.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'

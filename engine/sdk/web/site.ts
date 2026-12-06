@@ -1,6 +1,6 @@
 // What checks of a website share: its home page, the links and images of a page, and short evidence.
-import { type Context, decode, get, hostOf } from '../core/checks/index.ts'
-import type { Outcome } from '../core/workspace/index.ts'
+import { type Context, decode, get, hostOf } from '../../core/checks/index.ts'
+import type { Outcome } from '../../core/workspace/index.ts'
 import { challenged } from './firewall.ts'
 
 /**

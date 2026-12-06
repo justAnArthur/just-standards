@@ -1,7 +1,7 @@
 // What browser probes share before they read the page: the cookie banner out of the way, lazy content loaded.
 import type { Page } from 'playwright-core'
-import { dismissConsent } from '../core/checks/index.ts'
-import type { DomDocument } from './dom.ts'
+import { dismissConsent } from '../../core/checks/index.ts'
+import type { DomDocument } from '../dom.ts'
 
 declare const document: DomDocument, innerHeight: number, scrollTo: (x: number, y: number) => void
 

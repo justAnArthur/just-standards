@@ -1,8 +1,18 @@
 import { assertValue, get, isPreview } from '../expect.ts'
-import { resolve, select } from '../web/index.ts'
-import { sameForUa, Unverifiable } from '../web/cloaking.ts'
-import { jsonLdNodes, NESTED, nodesOfType, normalize, propertyText, shownOn, visibleText } from '../web/text.ts'
-import { decode } from '../web/html.ts'
+import {
+  decode,
+  jsonLdNodes,
+  NESTED,
+  nodesOfType,
+  normalize,
+  propertyText,
+  resolve,
+  sameForUa,
+  select,
+  shownOn,
+  Unverifiable,
+  visibleText,
+} from '../web/index.ts'
 import type { Check, HttpExpect, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 
