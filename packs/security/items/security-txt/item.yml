@@ -1,13 +1,13 @@
 id: security-txt
-version: 1
-title: security.txt with a contact and a future expiry
+version: 2
+title: security.txt with a working contact, a near expiry and its own canonical
 label: security.txt
-why: someone who finds a vulnerability knows where to report it (RFC 9116); an expired file tells them nobody reads it
+why: someone who finds a vulnerability knows where to report it (RFC 9116); an expired file tells them nobody reads it, one that expires in 2099 or names a contact that is no address was written once and forgotten, and one whose Canonical names another site was copied
 applies_to: [website, webapp]
 group: disclosure
 tags: [security]
 severity: should
-strength: format
+strength: substance
 scope: home
 aliases: [eu-consumer/security-txt]
 owner_role: engineering

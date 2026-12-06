@@ -1,13 +1,16 @@
 id: email-auth
-version: 1
-title: SPF and an enforcing DMARC on the domain
+version: 2
+title: A strict SPF and an enforcing DMARC on the domain
 label: SPF + DMARC
-why: booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them
+why: >-
+  booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject
+  bulk mail without them. An SPF of ?all or +all, one over 10 DNS lookups, or a DMARC that applies to part of the mail
+  or reports to nobody protects nothing
 applies_to: [website, webapp]
 group: email
 tags: [security]
 severity: must
-strength: format
+strength: substance
 scope: dns
 layer: infra
 aliases: [eu-consumer/email-auth]
@@ -21,14 +24,4 @@ sources:
   - title: 'Yahoo Sender Hub: Sender best practices (requirements for bulk senders)'
     url: 'https://senders.yahooinc.com/best-practices/'
 check:
-  kind: dns
-  records:
-    - type: TXT
-      expect:
-        matches: '^v=spf1\b'
-        # +all lets anyone send as the domain
-        not_matches: '[+]all\b'
-    - name: _dmarc
-      type: TXT
-      expect:
-        matches: '^v=DMARC1;(.*;)?\s*p=(quarantine|reject)\b'
+  kind: script
