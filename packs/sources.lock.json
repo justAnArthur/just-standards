@@ -3,83 +3,83 @@
     "sha256": "ac56f9c96914746f12884175d30cccda6f6c65378f40226dcb880bbaaacdfe1a",
     "checked_at": "2026-11-21T12:08:16.141Z",
     "items": [
-      "repo/env-example",
-      "repo/no-env"
+      "code-quality/no-env",
+      "repo/env-example"
     ]
   },
   "https://about.validator.nu/": {
     "sha256": "f36a788d27f6cb3247b30acdc7a4ae44fb53ad24a8fe5d111037c9f413f178c1",
     "checked_at": "2026-11-21T12:16:46.913Z",
     "items": [
-      "scanners/html-valid"
+      "content/html-valid"
     ]
   },
   "https://agents.md/": {
-    "sha256": "110baaa0229c5b9bf7a0f64acfc86671216599c6719f7f0d16746275b4c119cc",
-    "checked_at": "2026-11-21T12:08:15.876Z",
+    "sha256": "ed487907a4ecbbd6b2e32082cb7c53bc06a87b0a28285001594d807370485bde",
+    "checked_at": "2026-12-06T22:26:32.453Z",
     "items": [
-      "repo/agents-md"
+      "code-quality/agents-md"
     ]
   },
   "https://biomejs.dev/reference/cli/#biome-check": {
-    "sha256": "e4d4038318f4ace570310475bb862b5b634f101c8bbe9312be0e0845a3c0d3d9",
-    "checked_at": "2026-11-21T12:16:48.979Z",
+    "sha256": "ad703064e2d4eb2bdfac7713221e72baab6a52e1784a1cc3028acedb60239908",
+    "checked_at": "2026-12-06T22:26:30.316Z",
     "items": [
-      "scanners/lint-clean"
+      "code-quality/lint"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html": {
-    "sha256": "6fe623af3a5d724aa0c17340aaa7d35895c23f06de0d751677c0075ae2615873",
-    "checked_at": "2026-11-21T12:08:03.969Z",
+    "sha256": "5dd597b6401df18a8b612b03ac1d36c9c5bf8d881a57852d23d9f20e2fa49f99",
+    "checked_at": "2026-12-06T22:26:04.392Z",
     "items": [
-      "security/frame-protection"
+      "security/headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html": {
-    "sha256": "a85dd66e54df8c26ae71315df5bc048691e2984b61049fc2393c5a0e634df334",
-    "checked_at": "2026-11-21T12:08:03.867Z",
+    "sha256": "3e75e79f11261534619d59bb8d932a9e9b0f03f869879e79a01e88d71385b0d0",
+    "checked_at": "2026-12-06T22:26:03.894Z",
     "items": [
       "security/csp"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy": {
-    "sha256": "bd7bf500ae1bcb6f4b69c1b934c7aeeeec5601ea4f65ad9de64ce79ae3377ecb",
-    "checked_at": "2026-11-21T12:16:31.994Z",
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.467Z",
     "items": [
-      "security/permissions-policy"
+      "security/headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy": {
-    "sha256": "bd7bf500ae1bcb6f4b69c1b934c7aeeeec5601ea4f65ad9de64ce79ae3377ecb",
-    "checked_at": "2026-11-21T12:16:31.821Z",
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.428Z",
     "items": [
-      "security/referrer-policy"
+      "security/headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server": {
-    "sha256": "bd7bf500ae1bcb6f4b69c1b934c7aeeeec5601ea4f65ad9de64ce79ae3377ecb",
-    "checked_at": "2026-11-21T12:16:32.056Z",
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.467Z",
     "items": [
-      "security/server-leak"
+      "security/headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts": {
-    "sha256": "bd7bf500ae1bcb6f4b69c1b934c7aeeeec5601ea4f65ad9de64ce79ae3377ecb",
-    "checked_at": "2026-11-21T12:16:37.247Z",
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.158Z",
     "items": [
-      "website/security-headers"
+      "security/headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html": {
-    "sha256": "c78aac61dc9b47849d385b51879b6671d68d27706c1c4c01e5c0489542761b19",
-    "checked_at": "2026-11-21T12:08:37.778Z",
+    "sha256": "0592d76f38963bf4b2dceef112c9848dbd2ad407e67424c5976cad176667fb2b",
+    "checked_at": "2026-12-06T22:26:33.075Z",
     "items": [
-      "repo/no-env"
+      "code-quality/no-env"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies": {
-    "sha256": "243ec69ef173aefee16ec6ad5c86d24350eb99ba65e721f142dcb7ee23793af0",
-    "checked_at": "2026-11-21T12:08:04.128Z",
+    "sha256": "85bd8c2f7464031701f2cd4de0f8662e7e2345f70879d93cb993f05c2ba417b2",
+    "checked_at": "2026-12-06T22:26:01.624Z",
     "items": [
       "security/cookie-flags"
     ]
@@ -92,24 +92,24 @@
     ]
   },
   "https://code.claude.com/docs/en/memory": {
-    "sha256": "b647454341f633d343ecebb087a028ac05ba7d74924e42853818faac52a944a7",
-    "checked_at": "2026-11-21T12:16:43.825Z",
+    "sha256": "b6d102daff0339dbe5a3abe248e24fe1d1635198b406196c1dd15cbae6c1280d",
+    "checked_at": "2026-12-06T22:26:32.577Z",
     "items": [
-      "repo/agents-md"
+      "code-quality/agents-md"
     ]
   },
   "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html": {
     "sha256": "98b0c7ce29dfb3ed6acc7f8b3f26789ea1a8c7cd66bf11c19ebc38f25d988bfa",
     "checked_at": "2026-11-21T12:08:06.907Z",
     "items": [
-      "website/icons"
+      "brand/icons"
     ]
   },
   "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console": {
     "sha256": "0fb18e28e7f9d92fc9587ed98a7e0e66c271231d9aae5ca9ec00c73cef35a736",
     "checked_at": "2026-11-21T12:08:29.419Z",
     "items": [
-      "performance/no-console-errors"
+      "ops/no-console-errors"
     ]
   },
   "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring": {
@@ -162,317 +162,327 @@
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion": {
-    "sha256": "b4704237a5d4c7b78b280fd610d13757d7064a84b0d0dd975f20c28f8ec40619",
-    "checked_at": "2026-11-21T12:08:36.853Z",
+    "sha256": "d026563f14c5fcb6a620663a40c3778e6c3a0a6b0c365f160491fbcacccb72f2",
+    "checked_at": "2026-12-06T22:26:51.523Z",
     "items": [
       "accessibility/reduced-motion"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/theme-color": {
-    "sha256": "c6dd919744a79f6241da7d471b803c1fe85248b36ea037f9aeeffb9d0385dc06",
-    "checked_at": "2026-11-21T12:08:14.432Z",
+    "sha256": "5c35ed7ea340e66598aa0e43f2a1ca5393bdae3495f38b92302f434acd864fa8",
+    "checked_at": "2026-12-06T22:26:06.068Z",
     "items": [
-      "website/theme-color"
+      "brand/manifest"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport": {
-    "sha256": "cb8044333be69acf6e3471d87374502bc7bdf6a72f5d9cb5d1f40deffb7546d6",
-    "checked_at": "2026-11-21T12:08:12.349Z",
+    "sha256": "28e7a554909787b94a5a475b8809dd52bf5836727971699ee12291fea9151dbe",
+    "checked_at": "2026-12-06T22:26:51.036Z",
     "items": [
-      "website/viewport"
+      "accessibility/viewport"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset": {
-    "sha256": "17a877b1d647973d935eae0b12d15159253907f90b1e90b71033ac3dc340d591",
-    "checked_at": "2026-11-21T12:08:13.233Z",
+    "sha256": "0ce2abeba53ee5ab0a07b5e00f480fcd751fe64a5af9c63668b4d2d59c770dbf",
+    "checked_at": "2026-12-06T22:26:09.620Z",
     "items": [
-      "website/charset"
+      "content/charset"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang": {
-    "sha256": "8da38c9caff53b569b91a9a3c4203b47c3935e6da7990f5682ca13cf6b6cbee1",
-    "checked_at": "2026-11-21T12:08:12.328Z",
+    "sha256": "60087d0a28b8ee3370d1d0ae084b58e71016a387d5526b8811ab36d4517e03f2",
+    "checked_at": "2026-12-06T22:26:51.017Z",
     "items": [
-      "website/html-lang"
+      "accessibility/html-lang"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP": {
-    "sha256": "ead32c67b081cdbbd6bc5d7e8d342db7ad511fe56e2fd2682f6e52d470c887b4",
-    "checked_at": "2026-11-21T12:16:30.713Z",
+    "sha256": "4d21349a27dbcd7284401538c94b19338ba9ad6690ea03dd1328486243bf066c",
+    "checked_at": "2026-12-06T22:26:03.451Z",
     "items": [
       "security/csp"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors": {
-    "sha256": "150933c7c3b7fa98ced498be5e08749ae0c3225b456b9afbf2875cbae0c2ab38",
-    "checked_at": "2026-11-21T12:08:03.892Z",
+    "sha256": "2fe33f0e1884045f12a3e10a28b3b7eb0a43c13a74caac3277a5daa5041f724c",
+    "checked_at": "2026-12-06T22:26:04.197Z",
     "items": [
-      "security/frame-protection"
+      "security/headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy": {
-    "sha256": "08373cf76bf4202c727e838b6daad4e62e2932014c1a7f3913e4f7f4a4a75db1",
-    "checked_at": "2026-11-21T12:08:04.150Z",
+    "sha256": "66a8c7693d9d41836b93aa0665013d7291ab66d35a20e7e8ee4d8e57eed0cd4e",
+    "checked_at": "2026-12-06T22:26:04.467Z",
     "items": [
-      "security/permissions-policy"
+      "security/headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy": {
-    "sha256": "3b80071bee832bfa1fe7f5db275db7507538187c303aa0c968b5fc2a611257db",
-    "checked_at": "2026-11-21T12:08:03.989Z",
+    "sha256": "826e8b9bd59b19b466b22215b094495de0ddc2b91aa876548006380add92132a",
+    "checked_at": "2026-12-06T22:26:04.428Z",
     "items": [
-      "security/referrer-policy"
+      "security/headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie": {
-    "sha256": "c0563cf2839b6460515cb04644aecc40065dca447fc4b1121db4c0c0efa63f1c",
-    "checked_at": "2026-11-21T12:16:31.845Z",
+    "sha256": "071a8abef5005fdf3284ca79be97c8b3deb6060bbe2b223410ab69acd691472c",
+    "checked_at": "2026-12-06T22:26:01.422Z",
     "items": [
       "security/cookie-flags"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security": {
-    "sha256": "e1fb50c8f9eb39e7faffc69d9d49bdf14d3b7f11b908e353f4e35d03dc4aa624",
-    "checked_at": "2026-11-21T12:16:37.172Z",
+    "sha256": "b1b25c4cc4eef8fcf70098d45e8d708d397f1c7041bc25b20d81988aee43551a",
+    "checked_at": "2026-12-06T22:26:03.935Z",
     "items": [
-      "website/security-headers"
+      "security/headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options": {
-    "sha256": "a7407d0aeb5dfd95c6636b3cb9d901ca762ad4d9a4ccca9229023dd276d02fed",
-    "checked_at": "2026-11-21T12:08:09.244Z",
+    "sha256": "a670ce968ce3fd37dbdf8dc8ce581159ff2a4dd05d1c75f83f3ef3270f9bf7d7",
+    "checked_at": "2026-12-06T22:26:03.973Z",
     "items": [
-      "website/security-headers"
+      "security/headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options": {
-    "sha256": "cd769816abfed66fc026d411c623ee96418a46cf647ed813601bd080122a761e",
-    "checked_at": "2026-11-21T12:08:03.915Z",
+    "sha256": "095f1ad4adcc390a26625d8abbeaab84972d003d84bd74e2d943151d91215f17",
+    "checked_at": "2026-12-06T22:26:04.234Z",
     "items": [
-      "security/frame-protection"
+      "security/headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest": {
-    "sha256": "ed2b9f294661646185fb98fc8e65114e515a2d1e229d7ffbfe51e1e6b11473a9",
-    "checked_at": "2026-11-21T12:08:13.249Z",
+    "sha256": "178b4364a043b4018f1b4077c9fd83df91a702e8dd3d0e425b6fb2813c2cbac0",
+    "checked_at": "2026-12-06T22:26:05.664Z",
     "items": [
-      "website/manifest"
+      "brand/manifest"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content": {
-    "sha256": "9b32bf36abc7b36be207e507a5c8b7c7a3aba46e826952c073960b67ff69dec1",
-    "checked_at": "2026-11-21T12:08:11.727Z",
+    "sha256": "68ccdcb107521fc58503aa713deddf18443688ec26b6fdf010b84293d6dc1ccf",
+    "checked_at": "2026-12-06T22:26:04.682Z",
     "items": [
-      "website/tls"
+      "security/tls"
     ]
   },
   "https://developer.mozilla.org/en-US/observatory": {
-    "sha256": "98e11a7ed85aa16838c2914903c35e6f26900db1b0c73705d7240a94635690dd",
-    "checked_at": "2026-11-21T12:16:45.265Z",
+    "sha256": "ccdeccec3187d32331d1ebd3e080be18196d518c534b323ebe9c72385e22ecc0",
+    "checked_at": "2026-12-06T22:26:02.756Z",
     "items": [
-      "scanners/observatory"
+      "security/observatory"
     ]
   },
   "https://developer.mozilla.org/en-US/observatory/docs/tests_and_scoring": {
-    "sha256": "eab4676b8d9f9c9c6b389fc66b955a989bc54d24306a6689a4a809d2cbe591a3",
-    "checked_at": "2026-11-21T12:16:45.852Z",
+    "sha256": "5b0b54905c5e6e97277d483e293d658d23d76cdceff44599cea589f5a1ff8633",
+    "checked_at": "2026-12-06T22:26:03.408Z",
     "items": [
-      "scanners/observatory"
+      "security/observatory"
+    ]
+  },
+  "https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image": {
+    "sha256": "ea5c8888f41a15627c0c47ee39da90f75c4dd7f0de97e50fa45623d360497cf3",
+    "checked_at": "2026-12-06T22:25:57.719Z",
+    "items": [
+      "sharing/og-tags"
     ]
   },
   "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec": {
-    "sha256": "b14b3b3a0c0dabcfe0db316ddce78b0f6e6d06a4c9032f0e50a285b17f6faf25",
-    "checked_at": "2026-11-21T12:08:07.455Z",
+    "sha256": "e7d0b9a25e446e6be56123241f65a70ce65e229e3ecc3cf4fa8144974957162e",
+    "checked_at": "2026-12-06T22:26:43.897Z",
     "items": [
-      "website/robots-sitemap"
+      "seo/robots"
     ]
   },
   "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
-    "sha256": "fe0851d578fce74d34eb05fd3ada0999d166f9367d313195f323ad7bb82966ad",
-    "checked_at": "2026-11-21T12:08:11.462Z",
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-06T22:26:08.500Z",
     "items": [
-      "website/not-found",
+      "content/not-found",
       "i18n/unknown-locale"
     ]
   },
   "https://developers.google.com/maps/documentation/urls/get-started": {
-    "sha256": "82fcd41070224e860303957725fda452c3cd71e7dea6bc760bf2224c17ee63be",
-    "checked_at": "2026-11-21T12:16:45.198Z",
+    "sha256": "0107153d40aae7203002d1644fc75413382a0d3690856df64e0f171c3a1a4fc6",
+    "checked_at": "2026-12-06T22:26:21.436Z",
     "items": [
       "local-business/map-link"
     ]
   },
   "https://developers.google.com/search/docs/appearance/ai-features": {
-    "sha256": "85dafc414ce497dba9e78f918b317f656cb5d831d9ec71e03fa60aeaa6edb1ac",
-    "checked_at": "2026-11-21T12:08:03.252Z",
+    "sha256": "3234ffc3f5c1655ce5f37789a7db6330318fd04447621be4dac2583586759678",
+    "checked_at": "2026-12-06T22:26:01.338Z",
     "items": [
       "ai-visibility/answers"
     ]
   },
   "https://developers.google.com/search/docs/appearance/core-web-vitals": {
-    "sha256": "d6e4bf38459d2dadbf5960589c393429ada43abff9d127a288afbc654de9bb39",
-    "checked_at": "2026-11-21T12:08:25.533Z",
+    "sha256": "34467ae6d0119dd36f67d4ce0fdc02e7c656d4d1222c04ea5240374402cf6385",
+    "checked_at": "2026-12-06T22:26:37.580Z",
     "items": [
-      "performance/cwv-field"
+      "performance/cwv"
     ]
   },
   "https://developers.google.com/search/docs/appearance/favicon-in-search": {
-    "sha256": "697c7bb6d8b6a3fbde864cf8dbec8bec5ff9e0382016ad5b0ef15d3462513b8a",
-    "checked_at": "2026-11-21T12:08:06.758Z",
+    "sha256": "fd19f2037f7e8712bf222b82d8c517d803a8d64a71977b368908c7afb588a07d",
+    "checked_at": "2026-12-06T22:26:05.372Z",
     "items": [
-      "website/icons"
+      "brand/icons"
     ]
   },
   "https://developers.google.com/search/docs/appearance/google-images": {
-    "sha256": "e1f909b184f4e0d1e53f4f03dc5515d5f03b1e0847f937a2b8bdf1eb5062fc23",
-    "checked_at": "2026-11-21T12:08:33.574Z",
+    "sha256": "f1b4c71fb8b568c311886ed92daa5b5c0dc6e7f7f1239d99d98a7f79aa55ab67",
+    "checked_at": "2026-12-06T22:26:50.849Z",
     "items": [
-      "seo/image-alt"
+      "accessibility/alt-text"
     ]
   },
   "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions": {
-    "sha256": "c4e557dc2a99bb286c80bee7073cc2189b362fde9ec26f83532cce6b8c7c5ab5",
-    "checked_at": "2026-11-21T12:08:05.537Z",
+    "sha256": "a1fd5757f8d53e88943578c1b9aca9ee1b99a056349eb11590b9eaad1f569e1b",
+    "checked_at": "2026-12-06T22:26:45.759Z",
     "items": [
-      "website/meta-basics",
       "seo/descriptions"
     ]
   },
   "https://developers.google.com/search/docs/appearance/structured-data/breadcrumb": {
-    "sha256": "7f6e4e7bf7793de6ad6168bca16c286da2698007a24b6cdbededb8c10789b5c4",
-    "checked_at": "2026-11-21T12:08:35.268Z",
+    "sha256": "1384b9d5abed87faa6e5fe5e53e96c92810d285eb7803c50e3b55069cb5a69a5",
+    "checked_at": "2026-12-06T22:26:47.046Z",
     "items": [
       "seo/breadcrumbs"
     ]
   },
-  "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data": {
-    "sha256": "555af0ccc1b2ba95e5d36e54a9b24f807f6e6cf784c967216d9d545ee9e11115",
-    "checked_at": "2026-11-21T12:08:09.096Z",
+  "https://developers.google.com/search/docs/appearance/structured-data/faqpage": {
+    "sha256": "f6a11382e9138c9d402ca2648fbc4f67ff65599816cdc157ffb7eff604af3f38",
+    "checked_at": "2026-12-06T22:26:49.693Z",
     "items": [
-      "website/structured-data"
+      "seo/faq"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data": {
+    "sha256": "c70cc316755aec6da759a638b8213678d711a3c31cab7f609cf5e0a6ea995852",
+    "checked_at": "2026-12-06T22:26:48.416Z",
+    "items": [
+      "seo/organization"
     ]
   },
   "https://developers.google.com/search/docs/appearance/structured-data/local-business": {
-    "sha256": "1654481f3636279371d582369d09e2005e56a8ec2ddd991b40a18e010908281e",
-    "checked_at": "2026-11-21T12:16:27.825Z",
+    "sha256": "fec42fda6c769f9b1a55e251607d2812bae13fbf205c23382f30fdbe0b17bc46",
+    "checked_at": "2026-12-06T22:26:09.137Z",
     "items": [
-      "ai-visibility/entity-facts",
-      "local-business/location-pages",
-      "local-business/hours-current"
+      "content/facts",
+      "local-business/hours-current",
+      "local-business/location-pages"
     ]
   },
   "https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions": {
-    "sha256": "1654481f3636279371d582369d09e2005e56a8ec2ddd991b40a18e010908281e",
-    "checked_at": "2026-11-21T12:16:44.382Z",
+    "sha256": "fec42fda6c769f9b1a55e251607d2812bae13fbf205c23382f30fdbe0b17bc46",
+    "checked_at": "2026-12-06T22:26:20.679Z",
     "items": [
       "local-business/locations-schema"
     ]
   },
   "https://developers.google.com/search/docs/appearance/structured-data/organization": {
-    "sha256": "9a86374b40745ba8bb158b19d2625cb05c80b7bfeb5b7009211dbf7f556361b5",
-    "checked_at": "2026-11-21T12:16:36.444Z",
+    "sha256": "2d40661d87264d4d5d40c889bee3e9d88186f302996ea5730f2b5874172b2df4",
+    "checked_at": "2026-12-06T22:26:47.843Z",
     "items": [
-      "website/structured-data"
+      "seo/organization"
     ]
   },
   "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
-    "sha256": "6014fde502c53383a43ea841ef707cc87ae61dc93ca480707079a6c699bab5f8",
-    "checked_at": "2026-11-21T12:08:01.170Z",
+    "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
+    "checked_at": "2026-12-06T22:26:09.584Z",
     "items": [
-      "ai-visibility/entity-facts",
-      "local-business/nap-consistent"
+      "content/facts"
     ]
   },
   "https://developers.google.com/search/docs/appearance/title-link": {
-    "sha256": "447b653842767a3f7327db439c06f5985ff89de93a6444f8984c1e645dd5e043",
-    "checked_at": "2026-11-21T12:08:04.844Z",
+    "sha256": "a792617118767c5cab3103580787195f7875ce5adeafc85a96c9de1fefd8d475",
+    "checked_at": "2026-12-06T22:26:46.157Z",
     "items": [
-      "website/meta-basics",
-      "seo/titles",
-      "seo/one-h1"
+      "seo/one-h1",
+      "seo/titles"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/301-redirects": {
-    "sha256": "5b2db6ec52ab835988d75e855821591818a782ea71eba96d8e3429182c516431",
-    "checked_at": "2026-11-21T12:08:10.941Z",
+    "sha256": "018ec26199c67d6e00803c8a3d5d9a22daf09b785a8932c9c488086ef3caf521",
+    "checked_at": "2026-12-06T22:26:08.200Z",
     "items": [
-      "website/canonical-host",
+      "payload/redirects",
+      "seo/canonical-host",
       "seo/internal-links"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/block-indexing": {
-    "sha256": "99f58b6d53565f68511ffc3ae9f8067c87335d66ce0e13e2aba926f473501ee3",
-    "checked_at": "2026-11-21T12:08:34.766Z",
+    "sha256": "2e9c3c551fad6c79153c4a00a9e744857747e5ef8c6e9427b194e2f35c43586f",
+    "checked_at": "2026-12-06T22:26:42.276Z",
     "items": [
       "seo/indexable"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls": {
-    "sha256": "c65b49f3c659c86e57b96a088e0934a7f10e286b9888d27f97d6a3dd3e5453da",
-    "checked_at": "2026-11-21T12:08:05.964Z",
+    "sha256": "554c8396f0a0382724d81c444fb9ba9c8bee9710c1fe8a8b38ef4c6747620ed6",
+    "checked_at": "2026-12-06T22:26:40.940Z",
     "items": [
-      "website/meta-basics",
-      "website/canonical-host",
-      "seo/canonical-self",
-      "seo/url-hygiene"
+      "seo/canonical-host",
+      "seo/canonical-self"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics": {
-    "sha256": "19ece7ffc7c68b70ad45953d14151aea06d79f6ae7e65735213be0d2dcc9c3e0",
-    "checked_at": "2026-11-21T12:07:58.738Z",
+    "sha256": "e6c2c66caae04ee52e6021348875f11691ecc8b58f6411c0319734060986f6fc",
+    "checked_at": "2026-12-06T22:25:59.572Z",
     "items": [
       "ai-visibility/server-rendered"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/links-crawlable": {
-    "sha256": "fdd5b10012f5272a84a0ad9e6a9bf19e35a26d96932ea6b11031ec43dcf33141",
-    "checked_at": "2026-11-21T12:08:33.142Z",
+    "sha256": "db11f5bfda541dc5f517fa333c7c1db8ac19f9842132bce451f7bc0147a1ddb0",
+    "checked_at": "2026-12-06T22:26:42.972Z",
     "items": [
       "seo/internal-links"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag": {
-    "sha256": "e60de5b81bbbeac44173dc702dce0c6d2823a220437ef31b30d27bbb997cdf5a",
-    "checked_at": "2026-11-21T12:08:33.966Z",
+    "sha256": "7c08d7ce2e0f46c7ddaf47464b08869a9004cca31c637653df3d229b690fc62e",
+    "checked_at": "2026-12-06T22:26:41.918Z",
     "items": [
       "seo/indexable"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap": {
-    "sha256": "9457ce76371f5dfdf3df06d317179db1e6dd060c0e8f734f60dafa56ffca7db4",
-    "checked_at": "2026-11-21T12:08:09.731Z",
+    "sha256": "81ccafd8d3444680c5046df4e534daccaf526b1ace73068b35882a98dad3e15f",
+    "checked_at": "2026-12-06T22:26:45.009Z",
     "items": [
-      "website/sitemap-health"
+      "seo/sitemap"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/url-structure": {
-    "sha256": "898bcfe8e76b925d8aee64b002f3dcd6cc1c5412d571d17db9cc833d3f317e42",
-    "checked_at": "2026-11-21T12:17:08.737Z",
+    "sha256": "7cc89442fc0469ed4e710db52fb934180c47e70b36a8c12dc449ea0e2df0bda9",
+    "checked_at": "2026-12-06T22:26:45.371Z",
     "items": [
-      "seo/url-hygiene"
+      "seo/sitemap"
     ]
   },
   "https://developers.google.com/search/docs/fundamentals/creating-helpful-content": {
-    "sha256": "4d9cc9717185593abc2969675359293ba601856c4d183d661415f36be0ab10f6",
-    "checked_at": "2026-11-21T12:08:02.488Z",
+    "sha256": "2191454ebedb2f1e533de796644718a7719d44ce26117a45ac8a6c941323fb67",
+    "checked_at": "2026-12-06T22:26:00.463Z",
     "items": [
       "ai-visibility/answers"
     ]
   },
   "https://developers.google.com/search/docs/specialty/international/localized-versions": {
-    "sha256": "fc99c2b32819372f716cf4497ec72ba0ea7136512cc42836c2f4e3a4306225aa",
-    "checked_at": "2026-11-21T12:08:32.279Z",
+    "sha256": "cc966f1214955720442a0224980d132a6581cda2d1d7a5b10330b5a87e327ae7",
+    "checked_at": "2026-12-06T22:26:40.474Z",
     "items": [
-      "i18n/locales-reachable",
-      "seo/hreflang"
+      "i18n/hreflang",
+      "i18n/locales-reachable"
     ]
   },
   "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites": {
-    "sha256": "6ffddccd44fa9ca6f6094209d9bbb581976d37f9555ad4795254e9a6b1e343cd",
-    "checked_at": "2026-11-21T12:08:32.692Z",
+    "sha256": "8b28e199f3efe09b987041cc0c78b3769f34d4fdb90bc1fb6117a1902adf87de",
+    "checked_at": "2026-12-06T22:26:39.829Z",
     "items": [
       "i18n/copy-language",
-      "i18n/switcher-keeps-page"
+      "i18n/switcher"
     ]
   },
   "https://developers.google.com/speed/docs/insights/v5/about": {
@@ -486,36 +496,37 @@
     "sha256": "139b25d37dc5c986958249d2bd46007bb013aca95f39feb22e9d57b16a4acb2c",
     "checked_at": "2026-11-21T12:08:24.224Z",
     "items": [
-      "eu-consumer/consent-mode"
+      "legal-eu/consent-mode"
     ]
   },
   "https://developers.google.com/tag-platform/security/guides/consent": {
     "sha256": "cc92f25bbc2fc20ece7f065ff179c808f7c3a41422b1da5797bde6960b0dd560",
     "checked_at": "2026-11-21T12:08:23.852Z",
     "items": [
-      "eu-consumer/consent-mode"
+      "legal-eu/consent-mode",
+      "ops/analytics"
     ]
   },
   "https://developers.openai.com/api/docs/bots": {
-    "sha256": "d1190f6bbc68bc44be5328daf3a1508c30bf6d16861e7e064305b03f31d4a711",
-    "checked_at": "2026-11-21T12:07:57.799Z",
+    "sha256": "707443205a048cc39ce007e398d1c436f6616b755e6da17e608b387a02625e16",
+    "checked_at": "2026-12-06T22:25:57.872Z",
     "items": [
       "ai-visibility/ai-crawlers"
     ]
   },
   "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository": {
-    "sha256": "e1f09f3905167ef368c24f471f5dcb36c1027acc0148b08e8d4163dbc15d5f0b",
-    "checked_at": "2026-11-21T12:08:37.695Z",
+    "sha256": "f0843e8fe6354b60d9d063277f9e0dc289d7c53950f1b616af9bf8e885150bb1",
+    "checked_at": "2026-12-06T22:26:33.012Z",
     "items": [
-      "scanners/secrets-history",
-      "repo/no-env"
+      "code-quality/no-env",
+      "code-quality/secrets-history"
     ]
   },
   "https://docs.github.com/en/get-started/git-basics/ignoring-files": {
-    "sha256": "094de32199b44cb561aec26f1eb996d5064f6708f22c291f4ac9a1950cbc0291",
-    "checked_at": "2026-11-21T12:08:37.545Z",
+    "sha256": "35b22a8f0edf5595cae71bc6dc5dc08ca781afb92f7c3f6c438af1c97657f915",
+    "checked_at": "2026-12-06T22:26:32.896Z",
     "items": [
-      "repo/gitignore"
+      "code-quality/gitignore"
     ]
   },
   "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes": {
@@ -523,13 +534,6 @@
     "checked_at": "2026-11-21T12:08:37.360Z",
     "items": [
       "repo/readme"
-    ]
-  },
-  "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics": {
-    "sha256": "32693b15771948bd477dc94b196dec597c3c061325a2fc5fddcde4c20e43dbd3",
-    "checked_at": "2026-11-21T12:08:37.377Z",
-    "items": [
-      "repo-standard/topics"
     ]
   },
   "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository": {
@@ -543,12 +547,12 @@
     "sha256": "e09f0b56a55b5b5b7bab6c53ea91ffadaa7326f7a2ed534d139903a834eb305f",
     "checked_at": "2026-11-21T12:16:48.470Z",
     "items": [
-      "scanners/lint-clean"
+      "code-quality/lint"
     ]
   },
   "https://docs.perplexity.ai/docs/resources/perplexity-crawlers": {
-    "sha256": "2a86fda0aefee7c3fe725a358d5ffdea803186bfee275b154bb421d72404d467",
-    "checked_at": "2026-11-21T12:07:58.343Z",
+    "sha256": "cfc071f66da458634583e55ce7f3560a7f573dbf3e500fddcc754a5aaf6de505",
+    "checked_at": "2026-12-06T22:25:58.936Z",
     "items": [
       "ai-visibility/ai-crawlers"
     ]
@@ -557,14 +561,14 @@
     "sha256": "1b225c3ba5b7c6775c1c1e6c43bfe34967fa379655504ccad8186a28f6de66a9",
     "checked_at": "2026-11-21T12:16:54.028Z",
     "items": [
-      "eu-consumer/privacy-policy"
+      "legal-eu/privacy"
     ]
   },
   "https://eslint.org/docs/latest/use/command-line-interface": {
-    "sha256": "b413c1c8abdf6baab04dae5d350c8586cde88267880cad30fa7ae7bfd9da99f1",
-    "checked_at": "2026-11-21T12:16:48.604Z",
+    "sha256": "1fbc7961da55b75d883dfb23fee8876702d1a3e5beb17b26b74cb925aae65145",
+    "checked_at": "2026-12-06T22:26:29.910Z",
     "items": [
-      "scanners/lint-clean"
+      "code-quality/lint"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217": {
@@ -572,15 +576,15 @@
     "checked_at": "2026-11-21T12:08:15.536Z",
     "items": [
       "content/contact-reachable",
-      "eu-consumer/terms",
-      "eu-consumer/company-identity"
+      "legal-eu/company",
+      "legal-eu/terms"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5": {
     "sha256": "82ec515ca024e3d8957be8fef1ff496463afa486cdcce67e7c3f855812e2fb41",
     "checked_at": "2026-11-21T12:08:22.634Z",
     "items": [
-      "eu-consumer/cookie-consent"
+      "legal-eu/cookie-consent"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6": {
@@ -594,290 +598,284 @@
     "sha256": "4dc3c2eb59457458b57924e1643f5fdf88d1cbe1ae1b8b9834b2f01e11b29b1a",
     "checked_at": "2026-11-21T12:07:56.741Z",
     "items": [
-      "eu-consumer/terms"
+      "legal-eu/terms"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13": {
-    "sha256": "817739358ce7f555013cb4949e26ae8d9dc408fd4b4417131694056979cbc843",
-    "checked_at": "2026-11-21T12:08:21.382Z",
+    "sha256": "0eb33f614abf9736ef64cb0bfb963c4d1e18f30da8f7c1e170492209ffe1724e",
+    "checked_at": "2026-12-06T22:26:15.657Z",
     "items": [
-      "eu-consumer/adr-info"
+      "legal-eu/adr"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12": {
-    "sha256": "1e167c810f6c552262b89360241c240eb25c9dc375488fada493f4acf18470fd",
-    "checked_at": "2026-11-21T12:08:18.347Z",
+    "sha256": "a3ce3493b48da08362ade8fc0f4f1503f4e78a410008d005dbf205a98d4ab307",
+    "checked_at": "2026-12-06T22:26:16.262Z",
     "items": [
-      "eu-consumer/privacy-policy"
+      "legal-eu/privacy"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13": {
-    "sha256": "1e167c810f6c552262b89360241c240eb25c9dc375488fada493f4acf18470fd",
-    "checked_at": "2026-11-21T12:08:18.722Z",
+    "sha256": "a3ce3493b48da08362ade8fc0f4f1503f4e78a410008d005dbf205a98d4ab307",
+    "checked_at": "2026-12-06T22:26:16.262Z",
     "items": [
-      "eu-consumer/privacy-policy"
+      "legal-eu/privacy"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I": {
-    "sha256": "4c4a81a00b60cada21f33037a7b50e6a383f70a2fe727d3424521a7d4d4ba597",
-    "checked_at": "2026-11-21T12:08:36.557Z",
+    "sha256": "7cb15dfe7c5d9cbbadf4eeae23b7e51d298c988d83fff58a6266839c759ee061",
+    "checked_at": "2026-12-06T22:26:50.058Z",
     "items": [
       "accessibility/axe"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V": {
-    "sha256": "4c4a81a00b60cada21f33037a7b50e6a383f70a2fe727d3424521a7d4d4ba597",
-    "checked_at": "2026-11-21T12:08:37.176Z",
+    "sha256": "7cb15dfe7c5d9cbbadf4eeae23b7e51d298c988d83fff58a6266839c759ee061",
+    "checked_at": "2026-12-06T22:26:14.840Z",
     "items": [
-      "accessibility/accessibility-statement"
+      "legal-eu/accessibility-statement"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228": {
-    "sha256": "afebf132210b55d072efeedf02c6ad2c4e861ad04264f77ba25c379b7a915ca7",
-    "checked_at": "2026-11-21T12:08:21.652Z",
+    "sha256": "f64790e5d097f16a2da8a7c76e983bc34c5081a2019adf7ce3350aa34ac679c7",
+    "checked_at": "2026-12-06T22:26:15.853Z",
     "items": [
-      "eu-consumer/adr-info"
+      "legal-eu/adr"
     ]
   },
   "https://git-scm.com/docs/gitignore": {
     "sha256": "ee96188becd8f75bd958a93ea13f0cac54a3b1ff543cc3727155046b8472f568",
     "checked_at": "2026-11-21T12:08:37.529Z",
     "items": [
-      "repo/gitignore"
+      "code-quality/gitignore"
     ]
   },
   "https://github.com/gitleaks/gitleaks": {
-    "sha256": "65232ffb0dc119cd606c02b53f18832edc1669d0c30ac741d894b98ca5f9bdb3",
-    "checked_at": "2026-11-21T12:16:48.020Z",
+    "sha256": "27c5be18dc62c3839d63ba754281e6fd0afb94529e1bc3c927e05953f7c24fa5",
+    "checked_at": "2026-12-06T22:26:33.715Z",
     "items": [
-      "scanners/secrets-history"
+      "code-quality/secrets-history"
+    ]
+  },
+  "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md": {
+    "sha256": "2ec7b0d98427a8d9c89519e083f5107ae9859b4bb28761e30f4f3553a2fdcee4",
+    "checked_at": "2026-12-06T22:26:20.464Z",
+    "items": [
+      "architecture/module-layout",
+      "architecture/module-seams"
+    ]
+  },
+  "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md": {
+    "sha256": "49400fb0a48c5f42881c6fa14344ede00b530058b20bddcda64803185f7638a0",
+    "checked_at": "2026-12-06T22:26:19.309Z",
+    "items": [
+      "architecture/domain-glossary"
+    ]
+  },
+  "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md": {
+    "sha256": "922479a82bde87c81b71550d04f097a5c629b1080300ceba133b7528d446c4c3",
+    "checked_at": "2026-12-06T22:26:20.086Z",
+    "items": [
+      "architecture/module-layout",
+      "architecture/module-seams"
     ]
   },
   "https://github.com/mdn/mdn-http-observatory": {
-    "sha256": "85df55524cf2098a62d45987d55a7da31ce721a6a76043a4d77b56f4974c8587",
-    "checked_at": "2026-11-21T12:16:45.837Z",
+    "sha256": "172e4bcd6fe3af358f0ac2bc30f0c88d772808539522e8477a11287f83053738",
+    "checked_at": "2026-12-06T22:26:03.392Z",
     "items": [
-      "scanners/observatory"
+      "security/observatory"
     ]
   },
   "https://github.com/validator/validator/wiki/Output-%C2%BB-JSON": {
-    "sha256": "32137236fd3279d206cffb294cfbaef6ac54673b4498453e21c73721d004dcc7",
-    "checked_at": "2026-11-21T12:16:46.785Z",
+    "sha256": "f833d85a79a286c9355ba7df8527e653249031bf98d43c55a6be7e930c72ed53",
+    "checked_at": "2026-12-06T22:26:10.762Z",
     "items": [
-      "scanners/html-valid"
+      "content/html-valid"
     ]
   },
   "https://github.com/validator/validator/wiki/Service-%C2%BB-Input-%C2%BB-POST-body": {
-    "sha256": "16b7ea85a0d1545bc3361d7858e5cade4def5f40b6a4089e213912b36082ba56",
-    "checked_at": "2026-11-21T12:16:46.410Z",
+    "sha256": "4d413aeecde9d0e52ef891a4ef0c18e27891511772066116dea5b7f366ccb5ff",
+    "checked_at": "2026-12-06T22:26:10.237Z",
     "items": [
-      "scanners/html-valid"
+      "content/html-valid"
     ]
   },
   "https://google.github.io/osv.dev/get-v1-vulns/": {
     "sha256": "f5c1d82aed18b3e5e823c6ec2fc92166753e0039acfc4fc86a1a6bc4b289143f",
     "checked_at": "2026-11-21T12:16:47.263Z",
     "items": [
-      "scanners/dependency-vulns"
+      "code-quality/vulns"
     ]
   },
   "https://google.github.io/osv.dev/post-v1-querybatch/": {
     "sha256": "ba7de7eb905afde918ab15d84146f091f2b127584e5eb2e2d0ebaafe2d204169",
     "checked_at": "2026-11-21T12:16:47.113Z",
     "items": [
-      "scanners/dependency-vulns"
+      "code-quality/vulns"
     ]
   },
   "https://hstspreload.org/": {
     "sha256": "ce385cb401594773ca4bc6724223df795b779bc419cd9057ff0f4ace025b5ba7",
     "checked_at": "2026-11-21T12:16:38.986Z",
     "items": [
-      "website/canonical-host"
+      "seo/canonical-host"
     ]
   },
   "https://html.spec.whatwg.org/multipage/semantics.html#charset": {
-    "sha256": "c88936c7b0af51b90604aa632a2e26f1e6e8029e557429e69c836a35c6cfd2e0",
-    "checked_at": "2026-11-21T12:08:13.218Z",
+    "sha256": "7f203b0a68a3400a73dc66ca07400f9747928a232e001d3ed29ddf8a9150bd2a",
+    "checked_at": "2026-12-06T22:26:09.584Z",
     "items": [
-      "website/charset"
+      "content/charset"
     ]
   },
   "https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color": {
-    "sha256": "c88936c7b0af51b90604aa632a2e26f1e6e8029e557429e69c836a35c6cfd2e0",
-    "checked_at": "2026-11-21T12:08:14.783Z",
+    "sha256": "7f203b0a68a3400a73dc66ca07400f9747928a232e001d3ed29ddf8a9150bd2a",
+    "checked_at": "2026-12-06T22:26:06.874Z",
     "items": [
-      "website/theme-color"
+      "brand/manifest"
     ]
   },
   "https://llmstxt.org/": {
-    "sha256": "09e85e96032c594646a817d91befa2c4fcf5ebe759b5d6fdb9c463ad494116db",
-    "checked_at": "2026-11-21T12:16:37.148Z",
+    "sha256": "9cb025a6a085f25502d55eb3547ce2428d1afd1701d0d8b07442cdcccf2cb802",
+    "checked_at": "2026-12-06T22:25:59.084Z",
     "items": [
-      "website/llms-txt"
+      "ai-visibility/llms-txt"
+    ]
+  },
+  "https://martinfowler.com/bliki/UbiquitousLanguage.html": {
+    "sha256": "3fa89bcc23ccfb00b4aeeeff437b7e47338b2194f5b4993f616918c5ea75af76",
+    "checked_at": "2026-12-06T22:26:19.704Z",
+    "items": [
+      "architecture/domain-glossary"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/components/font": {
-    "sha256": "5c3f19cf51351058c71157e15f5d0cfed1ac5d8cb3932f764621d3ee4fc02cde",
-    "checked_at": "2026-11-21T12:16:49.779Z",
+    "sha256": "473c9e8214f79ae6b6697dbdf193aff63e6b90dcf062b9bce7d99dbff67df061",
+    "checked_at": "2026-12-06T22:26:27.141Z",
     "items": [
       "nextjs/next-font"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/components/image": {
-    "sha256": "cfd62724a9c6dd52cc45f68b740107aa72ad50a046ac1c57d7a250b115f4533e",
-    "checked_at": "2026-11-21T12:16:49.634Z",
+    "sha256": "81e4ac9da4a93a2ccef43464c1fcb89ca4e73993c0c4f276c32ec17c0e02a15a",
+    "checked_at": "2026-12-06T22:26:22.798Z",
     "items": [
-      "nextjs/next-image",
-      "nextjs/deprecated-apis",
-      "nextjs/image-config"
-    ]
-  },
-  "https://nextjs.org/docs/app/api-reference/config/eslint": {
-    "sha256": "8c6849656c5f89f5e9d9b3a35816924707cfd8badd9c99c0ac272b6ea771354d",
-    "checked_at": "2026-11-21T12:16:51.372Z",
-    "items": [
-      "nextjs/lint"
+      "nextjs/apis-current",
+      "nextjs/image-config",
+      "nextjs/next-image"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents": {
-    "sha256": "26c1bdd13b77046df519b4254f30aadb3a3af5fed7f0b03ead8aae3167d970af",
-    "checked_at": "2026-11-21T12:16:49.452Z",
+    "sha256": "2d304c434005529a0dc6572c802443978252735a1f365c3957f3210f2b8bc765",
+    "checked_at": "2026-12-06T22:26:23.195Z",
     "items": [
-      "nextjs/no-segment-config",
-      "nextjs/use-cache-scope"
+      "nextjs/cache-components"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/directives/use-cache": {
-    "sha256": "fb7162ba4fa447aa03979c94767f9a9094346e11163e8b7a91af0d79a4d10019",
-    "checked_at": "2026-11-21T12:16:50.358Z",
+    "sha256": "b5fdad893bbf84a11fd97e721a3acfc5f4fb5c6f00267b822bff33626706d243",
+    "checked_at": "2026-12-06T22:26:23.785Z",
     "items": [
-      "nextjs/use-cache-scope"
-    ]
-  },
-  "https://nextjs.org/docs/app/api-reference/file-conventions/error": {
-    "sha256": "bed26d2991d3305f17f0622a8f01dfee21ab95e836e01ad025a15f0cdbdf23f8",
-    "checked_at": "2026-11-21T12:16:51.155Z",
-    "items": [
-      "nextjs/error-pages"
-    ]
-  },
-  "https://nextjs.org/docs/app/api-reference/file-conventions/not-found": {
-    "sha256": "98dc692e34f5386b62430c5e243b76d9bb3793bd7543aeea8520a083abc6a9bd",
-    "checked_at": "2026-11-21T12:16:51.217Z",
-    "items": [
-      "nextjs/error-pages"
+      "nextjs/cache-components"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/file-conventions/proxy": {
-    "sha256": "9b215d1f2aba7c9f0c710f68c295b635daa2abf1257b2bb23700da26af11d872",
-    "checked_at": "2026-11-21T12:16:51.028Z",
+    "sha256": "9d83ec0aa12b6031b4b27ee69689f86df023e002397b985f92effd2bdfe0673b",
+    "checked_at": "2026-12-06T22:26:25.830Z",
     "items": [
       "nextjs/proxy"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config": {
-    "sha256": "6770aed2783e6a2f2b4182b072cb654a0e44e59260ff9ea91c2258e86c806918",
-    "checked_at": "2026-11-21T12:16:49.391Z",
+    "sha256": "1c07f836527570e113c145fde4228b258030171a48fb483f6a4e98ee80b26906",
+    "checked_at": "2026-12-06T22:26:23.124Z",
     "items": [
-      "nextjs/no-segment-config",
-      "nextjs/deprecated-apis"
+      "nextjs/apis-current",
+      "nextjs/cache-components"
     ]
   },
   "https://nextjs.org/docs/app/api-reference/functions/generate-metadata": {
-    "sha256": "8d5f20d744b4e785c8c81b375f725de9b7ccc27146ea102ec9b63536d682ef5f",
-    "checked_at": "2026-11-21T12:16:49.954Z",
+    "sha256": "c6603a55369a11cd89058ab0991d4ad3fb6553e6e47162cf6a340a7f2a11ed21",
+    "checked_at": "2026-12-06T22:26:26.811Z",
     "items": [
       "nextjs/metadata-api"
     ]
   },
-  "https://nextjs.org/docs/app/getting-started/error-handling": {
-    "sha256": "fd17af041fc6444f0684bd2a207c0a28d625bacdfce3fd15797f9e3f1dd728a3",
-    "checked_at": "2026-11-21T12:16:51.093Z",
-    "items": [
-      "nextjs/error-pages"
-    ]
-  },
   "https://nextjs.org/docs/app/getting-started/metadata-and-og-images": {
-    "sha256": "0c3d0c60f0e31254ba5cda8006e61dc87554eb981b3c4268aa0e50149eb1f30f",
-    "checked_at": "2026-11-21T12:16:49.855Z",
+    "sha256": "0ec52357d44e4dc5a3d26611e86caf2c0d69ec8f04a161e082749524c5c306b1",
+    "checked_at": "2026-12-06T22:26:26.411Z",
     "items": [
       "nextjs/metadata-api"
     ]
   },
   "https://nextjs.org/docs/app/getting-started/server-and-client-components": {
-    "sha256": "f63d5e60ce20d516ad2c7d78b08002bd93824f0250ba9452f366110c529a29ca",
-    "checked_at": "2026-11-21T12:16:50.605Z",
+    "sha256": "29ef7ac1cf6f24160ac3a0e08d044825c2e820ee5676b50fba3a2a066eec888c",
+    "checked_at": "2026-12-06T22:26:25.113Z",
     "items": [
       "nextjs/env-vars"
     ]
   },
   "https://nextjs.org/docs/app/guides/data-security": {
-    "sha256": "5843914bb8d7563625c1d3981a18ad4c95ad5e148f392670807b6675db81bac9",
-    "checked_at": "2026-11-21T12:16:50.732Z",
+    "sha256": "5f18a11ca42a9b97edeb374a6fb5367d7d845ce2882f71b84ad7c55162512746",
+    "checked_at": "2026-12-06T22:26:25.426Z",
     "items": [
       "nextjs/env-vars"
     ]
   },
   "https://nextjs.org/docs/app/guides/environment-variables": {
-    "sha256": "e2b5a83323951bb87542a4306a30a0056fd5a1731ba1a8978ca8f6a7c6ba9b90",
-    "checked_at": "2026-11-21T12:16:50.508Z",
+    "sha256": "2fff89c32e915cc5b16890fbca1085da983d98e4255774b02b640eab50016d1b",
+    "checked_at": "2026-12-06T22:26:24.659Z",
     "items": [
       "nextjs/env-vars"
     ]
   },
   "https://nextjs.org/docs/app/guides/migrating-to-cache-components": {
-    "sha256": "cdf211055d2cbe8429e9ed0a8b201191296ce5fb86ea141b01fe73b98fbe0758",
-    "checked_at": "2026-11-21T12:16:49.540Z",
+    "sha256": "bd13df14960e9be6ae9ac9cd32b3cde4a476687a080ea58b705b24b93d0a2000",
+    "checked_at": "2026-12-06T22:26:23.261Z",
     "items": [
-      "nextjs/no-segment-config"
+      "nextjs/cache-components"
     ]
   },
   "https://nextjs.org/docs/app/guides/production-checklist": {
-    "sha256": "acc93a784ee974bf843c473f89d61acb02209fdde2c96911ed3c0a94c1bbc30d",
-    "checked_at": "2026-11-21T12:16:49.690Z",
+    "sha256": "c1787e078ac9e9de310f405f2d7f6764434168df1e7bfe8cf78d1185d6251908",
+    "checked_at": "2026-12-06T22:26:24.107Z",
     "items": [
-      "nextjs/next-image",
-      "nextjs/next-font",
-      "nextjs/metadata-api",
       "nextjs/env-vars",
-      "nextjs/error-pages",
-      "nextjs/next-script",
-      "nextjs/lint"
+      "nextjs/metadata-api",
+      "nextjs/next-font",
+      "nextjs/next-image",
+      "nextjs/next-script"
     ]
   },
   "https://nextjs.org/docs/app/guides/scripts": {
-    "sha256": "6638d08f5cb0c6a4063158f24cdfde54f91d3ab393e654de7078727df5ce96d6",
-    "checked_at": "2026-11-21T12:16:51.301Z",
+    "sha256": "616f0e776646097ccc9694651363ecc424d3bf611281c112d2aba00f1efdd3bc",
+    "checked_at": "2026-12-06T22:26:27.576Z",
     "items": [
       "nextjs/next-script"
     ]
   },
   "https://nextjs.org/docs/app/guides/upgrading": {
-    "sha256": "e15b5dd54b707d3b4019a9ffb3e8ae7e000ef154b39daa36616600f398e0ba25",
-    "checked_at": "2026-11-21T12:16:50.069Z",
+    "sha256": "ed1d2c9318fd522a4bf012c589100239708094494a33392ddd9525838c0d08be",
+    "checked_at": "2026-12-06T22:26:26.106Z",
     "items": [
       "nextjs/framework-current"
     ]
   },
   "https://nextjs.org/docs/app/guides/upgrading/version-15": {
-    "sha256": "2f17f4f0f70cd9d22b09a4359ed5daf679dada446905647c5c1e4f4daf8d24aa",
-    "checked_at": "2026-11-21T12:16:50.253Z",
+    "sha256": "62038f9656652f1f6f5a0634f798127a05bd350b524aa423d636ba29fc0c25da",
+    "checked_at": "2026-12-06T22:26:22.196Z",
     "items": [
-      "nextjs/async-request-apis",
-      "nextjs/removed-apis",
-      "nextjs/deprecated-apis"
+      "nextjs/apis-current"
     ]
   },
   "https://nextjs.org/docs/app/guides/upgrading/version-16": {
-    "sha256": "60d5db7958ba874a813dfe7b116927e3d708e9d4e95b095ec0c5b6ca8dc3f45c",
-    "checked_at": "2026-11-21T12:16:50.189Z",
+    "sha256": "88c2c0db4cfb25e7a98fb65ed3bb29cf80dc4a499c7fd5d931dc5b0cb6a70771",
+    "checked_at": "2026-12-06T22:26:21.874Z",
     "items": [
-      "nextjs/async-request-apis",
-      "nextjs/removed-apis",
-      "nextjs/deprecated-apis",
-      "nextjs/proxy",
+      "nextjs/apis-current",
       "nextjs/image-config",
-      "nextjs/lint"
+      "nextjs/proxy"
     ]
   },
   "https://nextjs.org/support-policy": {
@@ -891,23 +889,57 @@
     "sha256": "0c5617576bf0d1cfc36ba6dc1b4480ccc8cb284886b4c4b53d9a074924a79025",
     "checked_at": "2026-11-21T12:16:25.001Z",
     "items": [
-      "sharing/og-complete",
-      "website/og-image"
+      "sharing/og-image",
+      "sharing/og-tags"
     ]
   },
   "https://ogp.me/#structured": {
     "sha256": "0c5617576bf0d1cfc36ba6dc1b4480ccc8cb284886b4c4b53d9a074924a79025",
     "checked_at": "2026-11-21T12:16:25.018Z",
     "items": [
-      "sharing/og-image-size",
-      "brand-media/og-video"
+      "sharing/og-image"
     ]
   },
   "https://ossf.github.io/osv-schema/": {
-    "sha256": "f665ae140a7a6c000acf55c2cc728d6f1b2fcf08f99a7428a8db9bda4949faf7",
-    "checked_at": "2026-11-21T12:16:47.477Z",
+    "sha256": "7c6ed435ffdd9d71228e83cd91405b22ed041a78c735ab3ff28529a0c6881a99",
+    "checked_at": "2026-12-06T22:26:31.358Z",
     "items": [
-      "scanners/dependency-vulns"
+      "code-quality/vulns"
+    ]
+  },
+  "https://payloadcms.com/docs/database/migrations": {
+    "sha256": "142ef7394a19ae003a50abbf496df4a81fdb50d033fc270fee55ce25f2723b22",
+    "checked_at": "2026-12-06T22:26:07.494Z",
+    "items": [
+      "payload/migrations"
+    ]
+  },
+  "https://payloadcms.com/docs/database/postgres": {
+    "sha256": "4c9bec075eba25fb2e8928ac0d99449b01e9d7b460829c596524d0abafab4919",
+    "checked_at": "2026-12-06T22:26:07.568Z",
+    "items": [
+      "payload/migrations"
+    ]
+  },
+  "https://payloadcms.com/docs/live-preview/overview": {
+    "sha256": "2d907545b8fdc48487e73c002f748aacd6fb5c8e37e0302e39da8604f9942868",
+    "checked_at": "2026-12-06T22:26:07.065Z",
+    "items": [
+      "payload/live-preview"
+    ]
+  },
+  "https://payloadcms.com/docs/plugins/redirects": {
+    "sha256": "f185632cb8211511c5b429656c0b8713ce335d30f7359c4ca56842ae5d9d9033",
+    "checked_at": "2026-12-06T22:26:07.823Z",
+    "items": [
+      "payload/redirects"
+    ]
+  },
+  "https://payloadcms.com/docs/upload/storage-adapters": {
+    "sha256": "d3cf1be1bf18e9a56c725de9ac97f209f8d9a4cd86df7861ca378c199d81480f",
+    "checked_at": "2026-12-06T22:26:07.132Z",
+    "items": [
+      "payload/media-storage"
     ]
   },
   "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md": {
@@ -931,6 +963,13 @@
       "seo/breadcrumbs"
     ]
   },
+  "https://schema.org/FAQPage": {
+    "sha256": "db77b0e62f7942e5eef644e5b0882811726864cb48c6f7a406e05eb67b92eb6d",
+    "checked_at": "2026-12-06T22:26:49.745Z",
+    "items": [
+      "seo/faq"
+    ]
+  },
   "https://schema.org/LocalBusiness": {
     "sha256": "2fd66c9d73d1ae04588bb55b9a44d6138fe1575abab6f192d542acbb67febf35",
     "checked_at": "2026-11-21T12:16:44.734Z",
@@ -942,7 +981,7 @@
     "sha256": "565f156fddb66cbee46c51fbe7fa1de64c971ac249c3e95fec187a5e58f72bb6",
     "checked_at": "2026-11-21T12:16:36.940Z",
     "items": [
-      "website/structured-data"
+      "seo/organization"
     ]
   },
   "https://schema.org/specialOpeningHoursSpecification": {
@@ -956,7 +995,7 @@
     "sha256": "4b1300578420814b2fb304ee14e195bc5daef4e644c8b4fa374c6ffc0899a406",
     "checked_at": "2026-11-21T12:08:22.406Z",
     "items": [
-      "eu-consumer/email-auth"
+      "security/email-auth"
     ]
   },
   "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4": {
@@ -964,14 +1003,14 @@
     "checked_at": "2026-11-21T12:08:15.596Z",
     "items": [
       "content/contact-reachable",
-      "eu-consumer/company-identity"
+      "legal-eu/company"
     ]
   },
   "https://static.slov-lex.sk/static/SK/ZZ/2022/351/20260530.html#paragraf-6": {
     "sha256": "59d5a54799886c3edd5e23a247d2cdd1e419fa0ac4438db8d2960ad300c79243",
     "checked_at": "2026-11-21T12:08:37.237Z",
     "items": [
-      "accessibility/accessibility-statement"
+      "legal-eu/accessibility-statement"
     ]
   },
   "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10": {
@@ -985,29 +1024,43 @@
     "sha256": "c6e31304e50cd8e8e8c3ded95e74a10eaf34cac8c8e5aad5af644dbebdc9fbef",
     "checked_at": "2026-11-21T12:07:57.344Z",
     "items": [
-      "eu-consumer/terms",
-      "eu-consumer/adr-info"
+      "legal-eu/adr",
+      "legal-eu/terms"
     ]
   },
   "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler": {
-    "sha256": "a0357d0a17938e1c2f1fd38482fa37f7cc7ed2eba4952f2660689ab23b02dec5",
-    "checked_at": "2026-11-21T12:16:26.135Z",
+    "sha256": "8b66816860a372c90ae2c74e91a6c90ad9f653c7f71c2d3a112324cac51629de",
+    "checked_at": "2026-12-06T22:25:58.772Z",
     "items": [
       "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://support.google.com/analytics/answer/9304153": {
+    "sha256": "47bf288f9c4eb32f7d01c04434a5096b6dbb24488aa2ffe293663b1909a8c793",
+    "checked_at": "2026-12-06T22:26:28.948Z",
+    "items": [
+      "ops/analytics"
     ]
   },
   "https://validator.github.io/validator/": {
     "sha256": "a0bee80310a5cbfacf44d60b2e1f1e43426b2202406bb9353d4e26e3a3922153",
     "checked_at": "2026-11-21T12:16:46.038Z",
     "items": [
-      "scanners/html-valid"
+      "content/html-valid"
+    ]
+  },
+  "https://vercel.com/docs/functions/limitations": {
+    "sha256": "e2b8f0b6098d9f938be64707a7409e7335642d51345d73d7f864dcd54cca8ec1",
+    "checked_at": "2026-12-06T22:26:07.423Z",
+    "items": [
+      "payload/media-storage"
     ]
   },
   "https://web.dev/articles/add-manifest": {
     "sha256": "e5df5311dd51aa8ac5d595a2a1f9710b6d320ade638cd57a43930123816af619",
     "checked_at": "2026-11-21T12:08:13.725Z",
     "items": [
-      "website/manifest"
+      "brand/manifest"
     ]
   },
   "https://web.dev/articles/choose-the-right-image-format": {
@@ -1060,66 +1113,66 @@
     ]
   },
   "https://web.dev/articles/vitals": {
-    "sha256": "a02bf47907d6fc068f32a2a6e2cd0b13e968a0f687fa392d7982924b3e7639bd",
-    "checked_at": "2026-11-21T12:08:24.767Z",
+    "sha256": "feab421882e2ef79ab109cf6e8609db8aae239b1f3f524b95ce7ad162369bdbf",
+    "checked_at": "2026-12-06T22:26:37.222Z",
     "items": [
-      "performance/cwv-field"
+      "performance/cwv"
     ]
   },
   "https://web.dev/articles/what-is-mixed-content": {
     "sha256": "d69b74239444ca1c223302ea2c46ba17b75277448e3fd470e9c1fd0c729410ee",
     "checked_at": "2026-11-21T12:08:12.137Z",
     "items": [
-      "website/tls"
+      "security/tls"
     ]
   },
   "https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/": {
-    "sha256": "0bbcbd72676857ed9cb1e7032d1d9f81d545222dfc4208fc920d23bb20e73bad",
-    "checked_at": "2026-11-21T12:16:32.154Z",
+    "sha256": "7a394e53a69ac3d6d8f79895d05f77936ccfbae14782008f92fecbd2c7930d6e",
+    "checked_at": "2026-12-06T22:26:04.645Z",
     "items": [
-      "security/server-leak"
+      "security/headers"
     ]
   },
   "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/": {
-    "sha256": "73eb747b245b6fdc5a304021f0a556f9b85ecdbe5d1f9890ed9a649ccbef0372",
-    "checked_at": "2026-11-21T12:08:04.439Z",
+    "sha256": "467dc10a08d478728a16adc703f2e853b7968ce58077120e5823677f40748aea",
+    "checked_at": "2026-12-06T22:26:02.739Z",
     "items": [
       "security/exposed-files"
     ]
   },
   "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en": {
-    "sha256": "2e854012ad9078c1b2753022dbe7ef508efe6995348e97dcf9f6cdff8b92113e",
-    "checked_at": "2026-11-21T12:08:22.778Z",
+    "sha256": "1b7ec984d649f357afa6cfaaf5f91026f96ba699418401e9ffc12a2c6ab1ea99",
+    "checked_at": "2026-12-06T22:26:14.553Z",
     "items": [
-      "eu-consumer/cookie-consent"
+      "legal-eu/cookie-consent"
     ]
   },
   "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en": {
-    "sha256": "754f15a05a9ee4c434e58dc25b73e06c7646a70a68f87f8431636fb420bb6409",
-    "checked_at": "2026-11-21T12:08:22.755Z",
+    "sha256": "8e95249272b8db945ff195d7caf4d5757b4a3965138cf695a95d01a88a89723a",
+    "checked_at": "2026-12-06T22:26:14.531Z",
     "items": [
-      "eu-consumer/cookie-consent"
+      "legal-eu/cookie-consent"
     ]
   },
   "https://www.first.org/cvss/v3-1/specification-document": {
-    "sha256": "e3de6df433a81a65a239b59dcd4477d95ea021e4e21018dbd095d958bb44ec4f",
-    "checked_at": "2026-11-21T12:16:47.525Z",
+    "sha256": "70c23409ca88c11127842deb223cb8dba5c546b924905465d27a690c1b8ff46b",
+    "checked_at": "2026-12-06T22:26:32.180Z",
     "items": [
-      "scanners/dependency-vulns"
+      "code-quality/vulns"
     ]
   },
   "https://www.google.com/about/company/user-consent-policy/": {
     "sha256": "a53cb53ad4175088ca12dfbca98f0488679b2a92f32b1000255197192fa1f4ce",
     "checked_at": "2026-11-21T12:08:24.396Z",
     "items": [
-      "eu-consumer/consent-mode"
+      "legal-eu/consent-mode"
     ]
   },
   "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en": {
     "sha256": "25cdcf5b7c9aee9da77e897e4b08e437323c03c7156af073416a9539faeb2368",
     "checked_at": "2026-11-21T12:16:42.692Z",
     "items": [
-      "website/domain-expiry"
+      "ops/domain-expiry"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc3966.html": {
@@ -1133,21 +1186,21 @@
     "sha256": "a6508c2eb2f4641a37eab75fb34818278ed0f2ba427691a7db2e655905ea609b",
     "checked_at": "2026-11-21T12:16:54.662Z",
     "items": [
-      "eu-consumer/email-auth"
+      "security/email-auth"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc7489.html": {
     "sha256": "ca81f9ed7e5d11b23d9d3a97f38329a3b8146bd5ee0160381ad4bc317316dc26",
     "checked_at": "2026-11-21T12:16:54.950Z",
     "items": [
-      "eu-consumer/email-auth"
+      "security/email-auth"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc9110.html#status.404": {
     "sha256": "a154d47bd964c40995d96629b8bf50059f9fe459e139723a244b09d6e69da4fb",
     "checked_at": "2026-11-21T12:16:39.729Z",
     "items": [
-      "website/not-found",
+      "content/not-found",
       "i18n/unknown-locale"
     ]
   },
@@ -1155,50 +1208,50 @@
     "sha256": "aca3021a81b4c8e834e6df1730418dfacfb5fb4c696b306587a579e68dacdc9c",
     "checked_at": "2026-11-21T12:08:21.826Z",
     "items": [
-      "eu-consumer/security-txt"
+      "security/security-txt"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc9309.html": {
     "sha256": "b1f30c7caa61895cd9a19007a829fb91f4e6d2f3caa7a825da93e10c4cea900a",
     "checked_at": "2026-11-21T12:08:07.117Z",
     "items": [
-      "website/robots-sitemap"
+      "seo/robots"
     ]
   },
   "https://www.sitemaps.org/protocol.html#location": {
     "sha256": "803e80d58813e6aa1c551c58df33f215ea140e5fd1b08fa450f4c66dd203f537",
     "checked_at": "2026-11-21T12:08:10.356Z",
     "items": [
-      "website/sitemap-health"
+      "seo/sitemap"
     ]
   },
   "https://www.sitemaps.org/protocol.html#submit_robots": {
     "sha256": "803e80d58813e6aa1c551c58df33f215ea140e5fd1b08fa450f4c66dd203f537",
     "checked_at": "2026-11-21T12:08:08.168Z",
     "items": [
-      "website/robots-sitemap"
+      "seo/robots"
     ]
   },
   "https://www.typescriptlang.org/docs/handbook/compiler-options.html": {
-    "sha256": "6c0402dccf5482d0c20fe84e48d20d143892759d03ea4831e610e90db4f12ef0",
-    "checked_at": "2026-11-21T12:16:49.187Z",
+    "sha256": "acf5ce0053df8f967a2c7ec0d843a1d14a099cc026700993701eebbaac2c6f16",
+    "checked_at": "2026-12-06T22:26:30.551Z",
     "items": [
-      "scanners/typecheck-clean"
+      "code-quality/typecheck"
     ]
   },
   "https://www.typescriptlang.org/tsconfig/": {
     "sha256": "eb288fed644777183a3d89c8ce603fb3a337e6174790d47c4e92a49b7982904f",
     "checked_at": "2026-11-21T12:16:49.237Z",
     "items": [
-      "scanners/typecheck-clean"
+      "code-quality/typecheck"
     ]
   },
   "https://www.w3.org/International/questions/qa-html-language-declarations": {
     "sha256": "437aee0db91fc48bb9518d54e9b017eab9503e7205b5bad324b5a945e674a9c2",
     "checked_at": "2026-11-21T12:08:12.307Z",
     "items": [
-      "website/html-lang",
-      "i18n/copy-language"
+      "i18n/copy-language",
+      "accessibility/html-lang"
     ]
   },
   "https://www.w3.org/TR/WCAG22/": {
@@ -1212,7 +1265,7 @@
     "sha256": "0e0ff27fe7ca9573d4a472509f751811c75f807785c6d748490b53acff69cc21",
     "checked_at": "2026-11-21T12:08:37.261Z",
     "items": [
-      "accessibility/accessibility-statement"
+      "legal-eu/accessibility-statement"
     ]
   },
   "https://www.w3.org/WAI/tutorials/page-structure/headings/": {
@@ -1230,66 +1283,66 @@
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html": {
-    "sha256": "0d6761a57f92ae4ef9d8e796c97be44c927e18959854652e148b94910c20dbd1",
-    "checked_at": "2026-11-21T12:08:36.809Z",
+    "sha256": "5d1f7c3e5f2cf4c8de7caa54c522602c7db38618c407423cc640c2b63db13f64",
+    "checked_at": "2026-12-06T22:26:51.479Z",
     "items": [
       "accessibility/reduced-motion"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html": {
-    "sha256": "585130164b0064170e34740b01b2036e031712f1b1f8619bb81d3edcc6a2e8e3",
-    "checked_at": "2026-11-21T12:08:36.652Z",
+    "sha256": "6c194cb769b1638eb8d35594884ae79f8e8be37c0ca954c3f2d15a39d4f3f70e",
+    "checked_at": "2026-12-06T22:26:51.662Z",
     "items": [
       "accessibility/skip-link"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html": {
-    "sha256": "3983757e65328b349dde4bb5e21d8f8723207532977cf4416c0f2dfe7cf44d09",
-    "checked_at": "2026-11-21T12:08:36.622Z",
+    "sha256": "9b6726db9779e86e000c0e62808ac3b592825b7cb6897b264de0524bdae725a1",
+    "checked_at": "2026-12-06T22:26:51.452Z",
     "items": [
-      "accessibility/keyboard-nav"
+      "accessibility/keyboard"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html": {
-    "sha256": "e114493ff75b71100f7b0399b2a581b88aac891c4d56bf2197e3692881ff4f22",
-    "checked_at": "2026-11-21T12:08:36.583Z",
+    "sha256": "63f5d57e0084369c0056850c04788f35ec4b7c0267b950d127fbf17816b9a453",
+    "checked_at": "2026-12-06T22:26:51.302Z",
     "items": [
-      "accessibility/keyboard-nav"
+      "accessibility/keyboard"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html": {
-    "sha256": "666f4ef6c85f78bc898783a4638bca8944ccc90a7d12fa1cce0ae76db951444f",
-    "checked_at": "2026-11-21T12:08:12.179Z",
+    "sha256": "0a49d4810f6a228a6ded3425e78e553d057fc1ff3533a605ba0de7a350a647d7",
+    "checked_at": "2026-12-06T22:26:50.979Z",
     "items": [
-      "website/html-lang"
+      "accessibility/html-lang"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html": {
-    "sha256": "3864764cd8b0d9e3417652c40fe0ad8fa209418b99e286e50d850c763d608a49",
-    "checked_at": "2026-11-21T12:08:36.602Z",
+    "sha256": "ab66445ac4c871588a8dbe9ffd1e429113ed32cf2de380ea4a6527e87e1c5557",
+    "checked_at": "2026-12-06T22:26:51.425Z",
     "items": [
-      "accessibility/keyboard-nav"
+      "accessibility/keyboard"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html": {
-    "sha256": "64d8239a2e7e3da4580e2bc0daac926b96d606a60be16b94843c261439c3afc5",
-    "checked_at": "2026-11-21T12:08:33.170Z",
+    "sha256": "19d35bd351c088b1c2391ac5bc5cda797b46152a10ebff6dc9f7934f29f5d843",
+    "checked_at": "2026-12-06T22:26:50.204Z",
     "items": [
-      "seo/image-alt"
+      "accessibility/alt-text"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html": {
-    "sha256": "4641424480223dbbc8c26bec6504c36ece070ffeb9c5f9b568667cc742fa4ff8",
-    "checked_at": "2026-11-21T12:08:36.830Z",
+    "sha256": "145f858e7f7a9ce751464907860cc7068f1747bc8f3e1d45b94cac5eed65c511",
+    "checked_at": "2026-12-06T22:26:51.505Z",
     "items": [
       "accessibility/reduced-motion"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html": {
-    "sha256": "6998596aac92e69db8a28af4498989392b6fbaa1127c893a60d838341a1b84e5",
-    "checked_at": "2026-11-21T12:08:12.375Z",
+    "sha256": "43de0c1125a135ff2d327e1c56d5233120a7786ddcf655f2fecac03f945ce17f",
+    "checked_at": "2026-12-06T22:26:51.169Z",
     "items": [
-      "website/viewport"
+      "accessibility/viewport"
     ]
   }
 }
