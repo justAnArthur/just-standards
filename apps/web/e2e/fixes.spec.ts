@@ -122,17 +122,36 @@ for (const viewport of [
 
     // It ends: reviewed, with a PR and the worker's note.
     const pr = { url: `https://github.com/${org}/${org}-www/pull/7`, number: 7, state: 'open' }
+    // The commit the review accepted is the PR's head on the GitHub stand-in.
+    const review = {
+      attempt: 1,
+      verdict: 'accept',
+      model: 'claude-opus-5-5',
+      sha: 'feedface'.repeat(5),
+      reasons: [{ rule: 'titles', why: 'The title is set on every page.' }],
+    }
     await report([
-      line('review', { type: 'review', review: { attempt: 1, verdict: 'accept', model: 'claude-opus-5-5', reasons: ['The title is set on every page.'] } }),
+      line('review', { type: 'review', review: review }),
       line('run', {
         type: 'run',
         event: 'finished',
-        run: { id: 'r1', state: 'done', outcome: 'accepted', pr, summary: 'Set a **title** in the root layout.', cost_usd: 0.42, review_cost_usd: 0.1 },
+        run: {
+          id: 'r1',
+          state: 'done',
+          outcome: 'accepted',
+          pr,
+          reviews: [review],
+          branch: 'standards/fix',
+          summary: 'Set a **title** in the root layout.',
+          cost_usd: 0.42,
+          review_cost_usd: 0.1,
+        },
       }),
     ])
     const ended = pane.getByRole('region', { name: 'How it ended' })
     await expect(ended).toContainText('Accepted', { timeout: 10_000 })
-    await expect(ended.getByRole('link', { name: 'Pull request #7' })).toHaveAttribute('href', pr.url)
+    // Its pull request, as GitHub has it now.
+    await expect(pane.getByRole('region', { name: 'Pull request' }).getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute('href', pr.url)
     await expect(ended).toContainText('The title is set on every page.')
     await expect(ended).toContainText('Cost $0.52')
     await expectAccessible(page)
@@ -140,9 +159,21 @@ for (const viewport of [
     // A report after the end is refused: the runner stops.
     expect((await report([])).status()).toBe(409)
 
-    // Back to the cell: its timeline has the run, and the grid shows its open PR.
+    // Merge: the person's approval of the head the review accepted, merged by the GitHub App.
+    const pull = pane.getByRole('region', { name: 'Pull request' })
+    await expect(pull).toContainText('Merging is your approval of this exact commit')
+    await expect(pull.getByText('build')).toBeVisible()
+    await expectAccessible(page)
+    await shoot(page, 'fixes-3-pr')
+    await pull.getByRole('button', { name: 'Squash and merge' }).click()
+    await expect(pull.getByText(/^Merged\./)).toBeVisible({ timeout: 10_000 })
+    await expect(pull.getByRole('list', { name: 'Approvals' })).toContainText(`${org}-owner approved feedfac: merged`)
+    await shoot(page, 'fixes-4-merged')
+
+    // Back to the cell, from the run.
     await pane.getByRole('link', { name: 'Back to the cell' }).click()
     await expect(page.getByRole('dialog', { name: new RegExp(`^${title} on `) })).toBeVisible()
+    // Merged, not yet deployed and checked: the cell stays failing until its next check.
     await page.goto(business)
-    await expect(page.getByRole('button', { name: new RegExp(`^${title}: `) }).first()).not.toHaveAccessibleName(`${title}: Fail`)
+    await expect(page.getByRole('button', { name: `${title}: Fail` }).first()).toBeVisible()
   })

@@ -163,10 +163,11 @@ test('a run’s lines fold into the transcript, its verdicts and its cost', () =
     {
       seq: 4,
       kind: 'review' as const,
-      line: JSON.stringify({ type: 'review', review: { attempt: 1, verdict: 'accept', reasons: ['the title is set per page'] } }),
+      line: JSON.stringify({ type: 'review', review: { attempt: 1, verdict: 'accept', reasons: [{ rule: 'titles', why: 'the title is set per page' }] } }),
     },
     { seq: 5, kind: 'claude' as const, line: JSON.stringify({ type: 'result', total_cost_usd: 0.42 }) },
     { seq: 6, kind: 'claude' as const, line: 'not json' },
+    { seq: 7, kind: 'proposal' as const, line: '# Proposal\n\nPick a host.' },
   ]
   const half = foldLines(lines.slice(0, 3))
   const folded = foldLines(lines.slice(3), half)
@@ -175,9 +176,10 @@ test('a run’s lines fold into the transcript, its verdicts and its cost', () =
     { kind: 'text', id: '2-0', text: 'Reading the layout.' },
     { kind: 'tool', id: 't1', name: 'Read', input: { file_path: 'app/layout.tsx' }, result: 'export default…', is_error: false },
   ])
-  expect(folded.reviews).toEqual([{ attempt: 1, verdict: 'accept', reasons: ['the title is set per page'] }])
+  expect(folded.reviews).toEqual([{ attempt: 1, verdict: 'accept', reasons: [{ rule: 'titles', why: 'the title is set per page' }] }])
   expect(folded.notes).toEqual(['seo/title on www: fail'])
   expect(folded.costUsd).toBe(0.42)
+  expect(folded.proposal).toBe('# Proposal\n\nPick a host.')
 })
 
 test('a fix takes standards of the asset, from built-in packs or a trusted source; an unanswered question is denied in time', async () => {

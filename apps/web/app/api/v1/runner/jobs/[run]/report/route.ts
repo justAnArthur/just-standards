@@ -10,7 +10,7 @@ const BODY_MAX = 4 * 1024 * 1024
 
 const Report = z.object({
   lines: z
-    .array(z.object({ kind: z.enum(['claude', 'reviewer', 'review', 'run', 'check', 'runner']), line: z.string() }))
+    .array(z.object({ kind: z.enum(['claude', 'reviewer', 'review', 'run', 'check', 'runner', 'proposal']), line: z.string() }))
     .max(REPORT_LINES)
     .default([]),
   /** The run's line number of the first line: lines the app already has (a resend) are dropped. */

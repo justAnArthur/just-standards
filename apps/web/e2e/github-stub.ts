@@ -64,10 +64,54 @@ function source(url: URL): Response | undefined {
   return undefined
 }
 
+/** Fix runs' pull requests: open at PR_HEAD until merged with that head. */
+const PR_HEAD = 'feedface'.repeat(5)
+const pulls = new Map<string, { head: string; merged: boolean; created: string }>()
+async function pullRequests(request: Request, url: URL): Promise<Response | undefined> {
+  const m = url.pathname.match(/^\/repos\/([\w.-]+\/[\w.-]+)\/pulls\/(\d+)(\/files|\/merge)?$/)
+  const runs = url.pathname.match(/^\/repos\/[\w.-]+\/[\w.-]+\/commits\/[0-9a-f]+\/check-runs$/)
+  if (runs) return Response.json({ total_count: 1, check_runs: [{ name: 'build', status: 'completed', conclusion: 'success' }] })
+  if (request.method === 'DELETE' && /^\/repos\/[\w.-]+\/[\w.-]+\/git\/refs\/heads\//.test(url.pathname)) return new Response(null, { status: 204 })
+  const repoOnly = url.pathname.match(/^\/repos\/([\w.-]+\/[\w.-]+)$/)
+  if (repoOnly && repoOnly[1]!.toLowerCase() !== SOURCE.toLowerCase())
+    return Response.json({ id: 1000, full_name: repoOnly[1], private: true, default_branch: 'main' })
+  if (!m) return undefined
+  const key = `${m[1]}#${m[2]}`
+  // Opened when first asked about: during the run that reports it.
+  const pr = pulls.get(key) ?? { head: PR_HEAD, merged: false, created: new Date().toISOString() }
+  pulls.set(key, pr)
+  if (m[3] === '/files') return Response.json([{ filename: 'app/layout.tsx', additions: 3, deletions: 1 }])
+  if (m[3] === '/merge') {
+    const { sha } = (await request.json()) as { sha?: string }
+    if (sha !== pr.head) return Response.json({ message: 'Head branch was modified. Review and try the merge again.' }, { status: 409 })
+    pr.merged = true
+    return Response.json({ merged: true, sha: 'decade'.repeat(6) + 'beef', message: 'Pull Request successfully merged' })
+  }
+  return Response.json({
+    number: Number(m[2]),
+    html_url: `https://github.com/${m[1]}/pull/${m[2]}`,
+    title: 'fix(seo): a title on every page',
+    body: 'Sets the title in the root layout.',
+    state: pr.merged ? 'closed' : 'open',
+    draft: false,
+    merged: pr.merged,
+    mergeable: true,
+    mergeable_state: 'clean',
+    head: { sha: pr.head, ref: 'standards/fix', repo: { full_name: m[1] } },
+    base: { ref: 'main' },
+    additions: 3,
+    deletions: 1,
+    changed_files: 1,
+    created_at: pr.created,
+  })
+}
+
 Bun.serve({
   port,
-  fetch(request) {
+  async fetch(request) {
     const url = new URL(request.url)
+    const pull = await pullRequests(request, url)
+    if (pull) return pull
     const fromSource = source(url)
     if (fromSource) return fromSource
     const user = url.pathname.match(/^\/users\/([A-Za-z0-9-]+)$/)

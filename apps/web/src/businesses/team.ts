@@ -14,6 +14,8 @@ export interface Member {
   githubId: number | null
   role: Role
   source: 'github' | 'invite'
+  /** Items whose fixes they may approve and merge (`pack/item`, `pack/*`, `*`); an owner may approve any. */
+  canApprove: string[]
 }
 
 export interface PendingInvite {
@@ -27,7 +29,15 @@ export interface PendingInvite {
 /** The business's members by name, with their GitHub logins, and the invites not taken up yet. */
 export async function teamOf(db: Db, businessId: string): Promise<{ members: Member[]; invites: PendingInvite[] }> {
   const members = await db
-    .select({ userId: user.id, name: user.name, login: githubUser.login, githubId: githubUser.id, role: membership.role, source: membership.source })
+    .select({
+      userId: user.id,
+      name: user.name,
+      login: githubUser.login,
+      githubId: githubUser.id,
+      role: membership.role,
+      source: membership.source,
+      canApprove: membership.canApprove,
+    })
     .from(membership)
     .innerJoin(user, eq(user.id, membership.userId))
     .leftJoin(account, and(eq(account.userId, user.id), eq(account.providerId, 'github')))
@@ -145,4 +155,21 @@ export async function setAssetOwner(db: Db, userId: string, slug: string, assetI
     if (!member) throw new Error('an asset’s owner is a member of the business')
   }
   await db.update(asset).set({ ownerId }).where(eq(asset.id, row.id))
+}
+
+const APPROVE_PATTERN = /^(\*|[a-z0-9][a-z0-9-]*\/(\*|[a-z0-9][a-z0-9-]*))$/
+
+/** Which items' fixes a member may approve and merge: `pack/item`, `pack/*`, or `*`. Only an owner sets it. */
+export async function setCanApprove(db: Db, userId: string, slug: string, memberId: string, patterns: string[]): Promise<void> {
+  const owned = await ownerOf(db, userId, slug)
+  const clean = [...new Set(patterns.map(p => p.trim()).filter(Boolean))]
+  if (clean.length > 50) throw new Error('at most 50 patterns')
+  const wrong = clean.find(p => !APPROVE_PATTERN.test(p))
+  if (wrong) throw new Error(`${wrong} isn’t pack/item, pack/* or *`)
+  const [row] = await db
+    .update(membership)
+    .set({ canApprove: clean })
+    .where(and(eq(membership.businessId, owned.id), eq(membership.userId, memberId)))
+    .returning({ id: membership.userId })
+  if (!row) throw new Error('no such member')
 }

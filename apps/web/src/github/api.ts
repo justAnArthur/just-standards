@@ -68,6 +68,7 @@ export class GithubApi {
       },
     })
     if (!response.ok) throw new GithubError(response.status, `GitHub ${init.method ?? 'GET'} ${path}: ${response.status} ${await response.text()}`)
+    if (response.status === 204) return undefined as T
     return (await response.json()) as T
   }
 
@@ -159,4 +160,69 @@ export class GithubApi {
       throw error
     }
   }
+
+  /** A pull request: its state, head commit and how mergeable GitHub finds it. */
+  pull(repo: string, number: number, token: string): Promise<GithubPull> {
+    return this.request(`/repos/${repo}/pulls/${number}`, token)
+  }
+
+  /** The files a pull request changes (the first 100). */
+  pullFiles(repo: string, number: number, token: string): Promise<{ filename: string; additions: number; deletions: number }[]> {
+    return this.request(`/repos/${repo}/pulls/${number}/files?per_page=100`, token)
+  }
+
+  /** The check runs on a commit; none when the App may not read checks. */
+  async checkRuns(repo: string, sha: string, token: string): Promise<{ name: string; status: string; conclusion: string | null }[]> {
+    try {
+      return (
+        await this.request<{ check_runs: { name: string; status: string; conclusion: string | null }[] }>(
+          `/repos/${repo}/commits/${sha}/check-runs?per_page=100`,
+          token,
+        )
+      ).check_runs
+    } catch (error) {
+      if (error instanceof GithubError && (error.status === 403 || error.status === 404)) return []
+      throw error
+    }
+  }
+
+  /**
+   * Merges a pull request, only while its head is still `sha`: GitHub refuses (409) once a commit was pushed after it.
+   * Needs the App's `contents: write` and `pull_requests: write`.
+   */
+  mergePull(
+    repo: string,
+    number: number,
+    sha: string,
+    method: 'merge' | 'squash' | 'rebase',
+    token: string,
+  ): Promise<{ merged: boolean; sha: string; message: string }> {
+    return this.request(`/repos/${repo}/pulls/${number}/merge`, token, { method: 'PUT', body: JSON.stringify({ sha, merge_method: method }) })
+  }
+
+  /** Deletes a branch (a merged fix's), as `git push --delete` would. */
+  async deleteBranch(repo: string, branch: string, token: string): Promise<void> {
+    await this.request(`/repos/${repo}/git/refs/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token, { method: 'DELETE' })
+  }
+}
+
+/** A pull request as GitHub's REST API returns it: the fields the app reads. */
+export interface GithubPull {
+  number: number
+  html_url: string
+  title: string
+  body: string | null
+  state: 'open' | 'closed'
+  draft: boolean
+  merged: boolean
+  /** null while GitHub is still working it out. */
+  mergeable: boolean | null
+  /** `clean`, `blocked`, `behind`, `dirty`, `unstable`, `draft`, `has_hooks`, `unknown`. */
+  mergeable_state: string
+  head: { sha: string; ref: string; repo: { full_name: string } | null }
+  base: { ref: string }
+  additions: number
+  deletions: number
+  changed_files: number
+  created_at: string
 }

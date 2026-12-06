@@ -2,7 +2,8 @@ import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { adoptionOf, assetsOf, businessFor, defaultWorkerOf, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
-import { fixOverlay, fixRunsOf, fixRunView, fixTargets, overlayFixes, repoOfAsset } from '../../../src/fixes/index.ts'
+import { approvalsOf, fixOverlay, fixPullRequest, fixRunsOf, fixRunView, fixTargets, mayApprove, overlayFixes, repoOfAsset } from '../../../src/fixes/index.ts'
+import { github } from '../../../src/github/index.ts'
 import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
 import { machinesOf } from '../../../src/machines/index.ts'
@@ -14,7 +15,16 @@ import { detailsCookie, setupProgress, setupStates } from '../../_ui/setup-state
 import { Shell } from '../../_ui/shell.tsx'
 import { Step, Steps } from '../../_ui/steps.tsx'
 import { Submit } from '../../_ui/submit.tsx'
-import { answerFixAction, leaveDetailsAction, liftWaiverAction, runChecksAction, startFixAction, stopFixAction, waiveAction } from '../../actions.ts'
+import {
+  answerFixAction,
+  leaveDetailsAction,
+  mergeFixAction,
+  liftWaiverAction,
+  runChecksAction,
+  startFixAction,
+  stopFixAction,
+  waiveAction,
+} from '../../actions.ts'
 import { FixPane } from './fix-pane.tsx'
 import { businessForms } from './business-forms.tsx'
 import { LiveGrid } from './live-grid.tsx'
@@ -157,6 +167,27 @@ export default async function BusinessPage({
     }
   } else if (query.run) {
     const view = await fixRunView(database, business.id, query.run)
+    const record = (view?.record ?? {}) as { pr?: { url: string }; outcome?: string }
+    let pr: Awaited<ReturnType<typeof fixPullRequest>> | undefined
+    let prError: string | undefined
+    if (view && record.pr)
+      pr = await fixPullRequest(database, github(), business.id, view.id).catch(error => {
+        prError = error instanceof Error ? error.message : String(error)
+        return undefined
+      })
+    const allowed = view ? await mayApprove(database, user.id, business.id, view.items, view.startedBy) : false
+    // Why Merge here would be refused, said before anyone presses it.
+    const mergeNote =
+      record.outcome === 'proposal'
+        ? 'A proposal: there is nothing to merge.'
+        : record.outcome !== 'accepted'
+          ? 'Only a change an independent review accepted merges from here; review it on the machine, or merge it on GitHub yourself.'
+          : !allowed
+            ? view?.startedBy === user.id
+              ? 'You started this fix: another member allowed to approve it, or an owner, merges it.'
+              : 'You may not approve fixes of these items: an owner can allow you in the team settings.'
+            : 'Merging is your approval of this exact commit: the GitHub App merges it only while no commit was pushed after it.'
+    const mergeable = record.outcome === 'accepted' && allowed
     if (view)
       detail = (
         <FixPane
@@ -165,6 +196,16 @@ export default async function BusinessPage({
           initial={{ ...view, mine: view.startedBy === user.id }}
           answer={answerFixAction.bind(null, slug, view.id)}
           stop={stopFixAction.bind(null, slug, view.id)}
+          {...(pr ? { pr } : {})}
+          {...(prError ? { prError } : {})}
+          {...(mergeable ? { merge: mergeFixAction.bind(null, slug, view.id) } : {})}
+          mergeNote={mergeNote}
+          approvals={(await approvalsOf(database, view.id)).map(a => ({
+            headSha: a.headSha,
+            approvedBy: a.approvedBy,
+            at: a.at.toISOString(),
+            result: a.result,
+          }))}
           {...(view.items.length === 1 ? { back: `?cell=${encodeURIComponent(`${view.asset}:${view.items[0]}`)}` } : {})}
         />
       )

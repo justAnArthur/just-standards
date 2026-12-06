@@ -46,7 +46,10 @@ export interface MemberView {
   login: string | null
   role: 'owner' | 'member'
   source: 'github' | 'invite'
+  canApprove: string[]
   remove?: () => Promise<FormResult>
+  /** Sets which items' fixes they may approve: for an owner looking at a member. */
+  setApprove?: FormAction
 }
 
 export interface InviteView {
@@ -75,6 +78,15 @@ export function TeamPanel({ members, invites, invite }: { members: MemberView[];
             <Badge variant="outline" size="compact">
               {member.role === 'owner' ? 'Owner' : 'Member'}
             </Badge>
+            {member.role === 'owner' ? (
+              <span className="basis-full text-caption text-muted-foreground">Approves and merges any fix.</span>
+            ) : member.setApprove ? (
+              <ApproveForm name={member.name} patterns={member.canApprove} action={member.setApprove} />
+            ) : (
+              <span className="basis-full text-caption text-muted-foreground">
+                {member.canApprove.length ? `Approves fixes of ${member.canApprove.join(', ')}.` : 'Approves no fixes.'}
+              </span>
+            )}
             {member.remove && (
               <Button
                 type="button"
@@ -278,5 +290,26 @@ export function DefaultWorker({
       </Field>
       <Refusal error={error} />
     </div>
+  )
+}
+
+/** Which items' fixes a member may approve and merge, for an owner to set: `pack/item`, `pack/*` or `*`. */
+function ApproveForm({ name, patterns, action }: { name: string; patterns: string[]; action: FormAction }) {
+  const { result, pending, onSubmit, touched } = useAction(action)
+  return (
+    <form onSubmit={onSubmit} onChange={touched} className="flex basis-full flex-wrap items-end gap-2">
+      <Field invalid={Boolean(result.error)} className="min-w-48 flex-1">
+        <Field.Label>{`Fixes ${name} may approve`}</Field.Label>
+        <Input variant="bordered" size="compact" name="patterns" defaultValue={patterns.join(', ')} placeholder="seo/*, website/icons" autoComplete="off" />
+      </Field>
+      <Submit variant="secondary" size="compact" pending={pending}>
+        Save
+      </Submit>
+      {result.error && (
+        <p role="alert" className="m-0 basis-full text-caption text-destructive-strong">
+          {result.error}
+        </p>
+      )}
+    </form>
   )
 }

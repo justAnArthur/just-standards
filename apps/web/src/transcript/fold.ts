@@ -5,17 +5,22 @@ import type { TranscriptItem } from '@justanarthur/modo-ui-standards'
 /** One line a run printed, as the app stores it. */
 export interface FixLine {
   seq: number
-  kind: 'claude' | 'reviewer' | 'review' | 'run' | 'check' | 'runner'
+  kind: 'claude' | 'reviewer' | 'review' | 'run' | 'check' | 'runner' | 'proposal'
   line: string
 }
 
 /** An independent review's verdict, as the engine records it. */
 export interface Review {
   attempt?: number
-  verdict: 'accept' | 'reject'
-  reasons?: string[] | string
+  /** `error`: the reviewer gave no verdict. */
+  verdict: 'accept' | 'reject' | 'error'
+  /** The rules it found broken, and where. */
+  reasons?: { rule?: string; file?: string; line?: number; why: string }[]
   model?: string
+  /** The head commit it reviewed. */
+  sha?: string
   cost_usd?: number
+  error?: string
 }
 
 /** What a run's lines add up to. */
@@ -24,6 +29,8 @@ export interface Folded {
   reviews: Review[]
   /** What the runner itself said: the check before the fix, a missing program. */
   notes: string[]
+  /** A proposal run's `proposal.md`, for a person to decide on. */
+  proposal?: string
   costUsd?: number
 }
 
@@ -58,8 +65,13 @@ export function foldLines(lines: FixLine[], into: Folded = { transcript: [], rev
   const reviews = [...into.reviews]
   const notes = [...into.notes]
   let costUsd = into.costUsd
+  let proposal = into.proposal
   const tools = new Map(transcript.flatMap((item, index) => (item.kind === 'tool' ? [[item.id, index] as const] : [])))
   for (const { kind, line, seq } of lines) {
+    if (kind === 'proposal') {
+      proposal = withoutImages(line)
+      continue
+    }
     if (kind === 'runner' || kind === 'check') {
       notes.push(line)
       continue
@@ -101,7 +113,7 @@ export function foldLines(lines: FixLine[], into: Folded = { transcript: [], rev
       costUsd = value.total_cost_usd
     }
   }
-  return { transcript, reviews, notes, ...(costUsd === undefined ? {} : { costUsd }) }
+  return { transcript, reviews, notes, ...(proposal === undefined ? {} : { proposal }), ...(costUsd === undefined ? {} : { costUsd }) }
 }
 
 /** A permission question in a `claude` line: Claude Code asking to use a tool (`--permission-prompt-tool stdio`). */
@@ -111,3 +123,6 @@ export function questionIn(line: string): { requestId: string; tool: string; inp
   if (value?.type !== 'control_request' || typeof value.request_id !== 'string' || request?.subtype !== 'can_use_tool') return undefined
   return { requestId: value.request_id, tool: String(request.tool_name ?? 'tool'), input: isObj(request.input) ? request.input : {} }
 }
+
+/** Markdown with its images left out: text from a member's machine or a PR shouldn't make viewers fetch URLs. */
+export const withoutImages = (markdown: string) => markdown.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<img\b[^>]*>/gi, '')

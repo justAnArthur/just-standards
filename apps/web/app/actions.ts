@@ -22,6 +22,7 @@ import {
   removeWebsite,
   renameBusiness,
   setAssetOwner,
+  setCanApprove,
   setAssetStandards,
   setContext,
   setDefaultWorker,
@@ -34,7 +35,7 @@ import {
 import { github } from '../src/github/index.ts'
 import { CodeMismatch, decidePairing, PairingError, removeWorker, revokeMachine, saveWorker } from '../src/machines/index.ts'
 import { db } from '../src/db/index.ts'
-import { answerQuestion, startFix, stopFix } from '../src/fixes/index.ts'
+import { answerQuestion, approveAndMerge, startFix, stopFix } from '../src/fixes/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
 import { checkRunWorkflow, executorKind, failRun, RunInProgress, startCheckRun } from '../src/execution/index.ts'
@@ -451,4 +452,30 @@ export async function stopFixAction(slug: string, runId: string): Promise<FormRe
   } catch (error) {
     return refusal(error)
   }
+}
+
+/** Merge: the person's one-time approval of a fix's PR at its head commit, merged by the GitHub App. */
+export async function mergeFixAction(slug: string, runId: string, method: 'merge' | 'squash' | 'rebase'): Promise<FormResult> {
+  const user = await signedIn()
+  const database = await db()
+  try {
+    const owned = await businessFor(database, user.id, slug)
+    await approveAndMerge(database, github(), user.id, owned.id, runId, method)
+    revalidatePath(`/b/${slug}`)
+    return { saved: true }
+  } catch (error) {
+    return refusal(error)
+  }
+}
+
+/** Settings: which items' fixes a member may approve and merge, comma-separated. */
+export async function setCanApproveAction(slug: string, memberId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setCanApprove(await db(), user.id, slug, memberId, String(form.get('patterns') ?? '').split(','))
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}/settings`)
+  return { saved: true }
 }
