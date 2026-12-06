@@ -1,44 +1,34 @@
 import { decode, select } from './html.ts'
 
-/** Elements whose content a visitor never reads as the page's text. */
-const UNSEEN = /<(script|style|noscript|template|svg|head)\b[\s\S]*?<\/\1\s*>/gi
-/** Elements hidden from everyone, as served: `hidden`, `aria-hidden="true"`, inline `display:none` or `visibility:hidden`. */
-const HIDDEN_OPEN =
-  /<([a-z][\w-]*)\b[^>]*?(\shidden(\s|=|>|\/)|aria-hidden\s*=\s*["']?true|style\s*=\s*["'][^"']*(display\s*:\s*none|visibility\s*:\s*hidden))[^>]*>/gi
-
-/** Drops each hidden element with its content, matching nested tags of the same name. */
-function dropHidden(html: string) {
-  let out = html
-  for (let guard = 0; guard < 500; guard++) {
-    HIDDEN_OPEN.lastIndex = 0
-    const match = HIDDEN_OPEN.exec(out)
-    if (!match) break
-    const tag = (match[1] as string).toLowerCase()
-    const start = match.index
-    if (match[0].endsWith('/>') || /^(img|input|br|hr|meta|link|source)$/.test(tag)) {
-      out = out.slice(0, start) + out.slice(start + match[0].length)
-      continue
-    }
-    const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi')
-    re.lastIndex = start + match[0].length
-    let depth = 1
-    let end = out.length
-    for (let next = re.exec(out); next; next = re.exec(out)) {
-      depth += next[1] ? -1 : 1
-      if (depth === 0) {
-        end = next.index + next[0].length
-        break
-      }
-    }
-    out = out.slice(0, start) + out.slice(end)
-  }
-  return out
-}
+/** Elements whose content a visitor never reads as the page's text, and elements hidden from everyone as served. */
+const UNSEEN =
+  'script, style, noscript, template, svg, head, [hidden], [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i]'
 
 /** The text a visitor reads on a served page: no scripts, styles, head or hidden elements; entities decoded, spaces collapsed. */
-export function visibleText(html: string) {
-  const body = dropHidden(html.replace(/<!--[\s\S]*?-->/g, ' ').replace(UNSEEN, ' '))
-  return decode(body.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '))
+export async function visibleText(html: string) {
+  const parts: string[] = []
+  let hidden = 0
+  const rewriter = new HTMLRewriter()
+    .on(UNSEEN, {
+      element(element) {
+        hidden++
+        // a void or self-closing element has no end tag to wait for
+        if (element.selfClosing || !element.canHaveContent) hidden--
+        else element.onEndTag(() => void hidden--)
+      },
+    })
+    .on('br, p, div, li, h1, h2, h3, h4, h5, h6, td, th, tr, section, article, footer, header, nav, address', {
+      element() {
+        if (!hidden) parts.push(' ')
+      },
+    })
+    .onDocument({
+      text(chunk) {
+        if (!hidden) parts.push(chunk.text)
+      },
+    })
+  await rewriter.transform(new Response(html)).text()
+  return decode(parts.join(''))
     .replace(/[\s\u00a0]+/g, ' ')
     .trim()
 }
@@ -64,19 +54,22 @@ export function shownOn(value: string, text: string) {
 
 export type JsonLdNode = Record<string, unknown> & { '@type'?: string | string[] }
 
+/** Nodes that are only another node's property (an Article's publisher), as opposed to a block's or `@graph`'s own. */
+export const NESTED = Symbol('nested')
+
 const typesOf = (node: JsonLdNode) => (Array.isArray(node['@type']) ? node['@type'] : node['@type'] ? [node['@type']] : []).map(String)
 
-function flatten(value: unknown, into: JsonLdNode[]) {
+function flatten(value: unknown, into: JsonLdNode[], nested = false) {
   if (Array.isArray(value)) {
-    for (const entry of value) flatten(entry, into)
+    for (const entry of value) flatten(entry, into, nested)
     return
   }
   if (!value || typeof value !== 'object') return
   const node = value as JsonLdNode
-  if (node['@type']) into.push(node)
-  if (Array.isArray(node['@graph'])) flatten(node['@graph'], into)
+  if (node['@type']) into.push(nested ? Object.assign(node, { [NESTED]: true }) : node)
+  if (Array.isArray(node['@graph'])) flatten(node['@graph'], into, nested)
   // nested nodes: an Organization's address, a BreadcrumbList's items, a FAQ's answers
-  for (const [key, child] of Object.entries(node)) if (key !== '@graph' && child && typeof child === 'object') flatten(child, into)
+  for (const [key, child] of Object.entries(node)) if (key !== '@graph' && child && typeof child === 'object') flatten(child, into, true)
 }
 
 /** Every JSON-LD node with a `@type` on the page, `@graph` and nested ones included; blocks that don't parse are listed apart. */

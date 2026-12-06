@@ -34,7 +34,9 @@ export function isHome(url: string, base: string) {
   if (!/^https?:$/.test(target.protocol) || hostOf(target.href) !== hostOf(base)) return false
   const root = new URL(base).pathname.replace(/\/?$/, '/')
   const path = target.pathname.replace(/\/?$/, '/')
-  return path.startsWith(root) && /^([a-z]{2}([-_][a-z]{2,4})?\/)?$/i.test(path.slice(root.length))
+  // a site under a subpath (`/modo/`): the host's root is its home too
+  if (!path.startsWith(root)) return path === '/'
+  return /^([a-z]{2}([-_][a-z]{2,4})?\/)?$/i.test(path.slice(root.length))
 }
 
 export interface Anchor {

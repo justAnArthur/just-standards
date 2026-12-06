@@ -136,9 +136,10 @@ export function mp4Info(bytes: Uint8Array): VideoInfo | undefined {
       } else if (size === 0) size = end - at
       if (size < header || at + size > end) return
       const body = at + header
+      const boxEnd = at + size
       if (type === 'moov') sawMoov = true
       if (CONTAINERS.has(type)) walk(body, at + size)
-      else if (type === 'mvhd') {
+      else if (type === 'mvhd' && body + (bytes[body] === 1 ? 32 : 20) <= boxEnd) {
         const version = bytes[body]
         const scale = view.getUint32(body + (version === 1 ? 20 : 12))
         const duration = version === 1 ? Number(view.getBigUint64(body + 24)) : view.getUint32(body + 16)
@@ -151,13 +152,15 @@ export function mp4Info(bytes: Uint8Array): VideoInfo | undefined {
           const height = view.getUint32(offset + 4) / 65536
           if (width > 0 && height > 0) Object.assign(info, { width, height })
         }
-      } else if (type === 'stsd') {
+      } else if (type === 'stsd' && body + 8 <= boxEnd) {
         // version/flags (4), entry count (4), then sample entries: size (4) and the codec's fourcc (4)
         const count = view.getUint32(body + 4)
         let entry = body + 8
-        for (let i = 0; i < count && entry + 8 <= at + size; i++) {
+        for (let i = 0; i < count && entry + 8 <= boxEnd; i++) {
+          const length = view.getUint32(entry)
           info.codecs.push(ascii(bytes, entry + 4, 4))
-          entry += view.getUint32(entry)
+          if (length < 8) break
+          entry += length
         }
       }
       at += size
@@ -192,7 +195,15 @@ export async function ffprobe(bytes: Uint8Array): Promise<Omit<VideoInfo, 'conta
 /** What a video file holds: parsed for MP4, through ffprobe for WebM. */
 export async function videoInfo(bytes: Uint8Array): Promise<VideoInfo | undefined> {
   const kind = sniff(bytes)
-  if (kind === 'mp4') return mp4Info(bytes) ?? { container: 'mp4', ...((await ffprobe(bytes)) ?? { codecs: [] }) }
+  if (kind === 'mp4') {
+    let parsed: VideoInfo | undefined
+    try {
+      parsed = mp4Info(bytes)
+    } catch {
+      // a truncated or malformed box: ffprobe may still read it
+    }
+    return parsed ?? { container: 'mp4', ...((await ffprobe(bytes)) ?? { codecs: [] }) }
+  }
   if (kind === 'webm') {
     const probed = await ffprobe(bytes)
     return probed && { container: 'webm', ...probed }

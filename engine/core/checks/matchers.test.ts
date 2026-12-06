@@ -68,6 +68,8 @@ const server = Bun.serve({
             ? pageOf('<title>Best vans cheap vans</title>', 'vans '.repeat(50))
             : pageOf('<title>Acme</title>', 'Rent a van in Bratislava from our depot near the airport today.'),
         ),
+      '/botwall': () => (bots.test(ua) ? new Response('denied', { status: 403 }) : html(pageOf('<title>Acme</title>', 'Rent a van.'))),
+      '/wall': () => new Response('denied', { status: 403 }),
       '/same': () => html(pageOf('<title>Acme</title>', 'Rent a van in Bratislava from our depot near the airport today.')),
       '/video.mp4': () => new Response(mp4(12), { headers: { 'content-type': 'video/mp4' } }),
       '/long.mp4': () => new Response(mp4(120), { headers: { 'content-type': 'video/mp4' } }),
@@ -217,6 +219,12 @@ describe('same_for_ua', () => {
     expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('gives googlebot another title') })
   })
 
+  test("a crawler a firewall refuses can't be compared and is skipped; a refused browser is an error", async () => {
+    expect((await run({ kind: 'http', requests: [{ path: '/botwall', expect: [{ same_for_ua: ['googlebot'] }] }] })).state).toBe('pass')
+    const wall = await run({ kind: 'http', requests: [{ path: '/wall', expect: [{ same_for_ua: ['googlebot'] }] }] })
+    expect(wall).toMatchObject({ state: 'error', evidence: expect.stringContaining('turned the checker away') })
+  })
+
   test('the same page for everyone passes', async () => {
     expect((await run({ kind: 'http', requests: [{ path: '/same', expect: [{ same_for_ua: ['googlebot', 'gptbot'] }] }] })).state).toBe('pass')
   })
@@ -233,16 +241,63 @@ describe('crawl', () => {
     expect(outcome.evidence).not.toContain('/about:')
     expect(outcome.evidence).not.toContain('/hidden:')
     expect(outcome.evidence).not.toContain('brochure')
-    expect(outcome.evidence).toContain('5 pages (the home page, 0 from the sitemap, 4 found by links)')
+    // /about (noindex) and /hidden (a canonical elsewhere) are left out of the sample, not only of the sitemap's duty
+    expect(outcome.evidence).toContain('3 pages (the home page, 0 from the sitemap, 2 found by links)')
   })
 })
 
-test('visible text leaves out scripts, styles and hidden elements', () => {
-  const text = visibleText(
+test('visible text leaves out scripts, styles and hidden elements, not a class named hidden', async () => {
+  const text = await visibleText(
     pageOf(
       '<title>T</title><style>p{}</style>',
       '<p>One</p><div hidden><p>Two <span>deep</span></p></div><script>three()</script><p aria-hidden="true">four</p><p>Five</p>',
     ),
   )
   expect(text).toBe('One Five')
+  // Tailwind's `hidden md:flex` is a class, not the attribute; an unclosed hidden element ends with its parent
+  expect(await visibleText(pageOf('', '<div class="items-center hidden md:flex">Call +421 900</div>'))).toBe('Call +421 900')
+  expect(await visibleText(pageOf('', '<ul><li hidden>x<li>y</ul><p>Address</p>'))).toBe('Address')
+})
+
+describe('from the review', () => {
+  test('a crawl dedupes a page reached under another spelling, and skips broken links without a sitemap', async () => {
+    const local = Bun.serve({
+      port: 0,
+      fetch(request) {
+        const { pathname } = new URL(request.url)
+        const html = (body: string) => new Response(body, { headers: { 'content-type': 'text/html' } })
+        if (pathname === '/') return html(pageOf('<title>Acme home</title>', '<a href="/home">Home</a> <a href="/gone">x</a> <a href="/vans">Vans</a>'))
+        if (pathname === '/home') return Response.redirect(new URL('/', request.url), 301)
+        if (pathname === '/vans') return html(pageOf('<title>Vans</title>', ''))
+        return new Response('no', { status: 404 })
+      },
+    })
+    const outcome = await run({ kind: 'crawl', pages: 5, expect: [{ select: 'head > title', unique: true }] }, `http://localhost:${local.port}`)
+    local.stop(true)
+    expect(outcome).toMatchObject({ state: 'pass', evidence: '2 pages (the home page, 0 from the sitemap, 1 found by links)' })
+  })
+
+  test('a nested node needs not be complete when a block of its own is; FAQ markup is read as text', async () => {
+    const ld = `<script type="application/ld+json">${JSON.stringify([
+      { '@type': 'Organization', name: 'Acme', url: 'https://acme.test' },
+      { '@type': 'Article', publisher: { '@type': 'Organization', name: 'Acme' } },
+      {
+        '@type': 'FAQPage',
+        mainEntity: [{ '@type': 'Question', name: 'Open on Sunday?', acceptedAnswer: { '@type': 'Answer', text: '<p>No, <b>closed</b>.</p>' } }],
+      },
+    ])}</script>`
+    const body = '<p>Acme</p><h3>Open on Sunday?</h3><p>No, closed.</p>'
+    expect((await http(pageOf(ld, body), [{ jsonld: { type: 'Organization', required: ['name', 'url'] } }])).state).toBe('pass')
+    expect((await http(pageOf(ld, body), [{ jsonld: { type: 'Answer', visible: ['text'] } }])).state).toBe('pass')
+  })
+
+  test('a malformed MP4 box does not throw or hang', () => {
+    const bad = mp4(5)
+    // an stsd entry of size 0 with a huge count
+    const at = bad.findIndex((_, i) => String.fromCharCode(...bad.subarray(i, i + 4)) === 'stsd')
+    new DataView(bad.buffer).setUint32(at + 8, 0xffffffff)
+    new DataView(bad.buffer).setUint32(at + 12, 0)
+    expect(() => mp4Info(bad)).not.toThrow()
+    expect(() => mp4Info(bad.subarray(0, 60))).not.toThrow()
+  })
 })

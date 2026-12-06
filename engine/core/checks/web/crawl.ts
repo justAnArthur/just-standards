@@ -53,18 +53,20 @@ export interface Page {
   /** Empty for a page that isn't HTML. */
   html: string
   error?: string
-  /** The sitemap lists it; false for a page found only by following links, undefined when the site has no sitemap. */
+  /** How the crawl came to it: the home page, the sitemap, or a link on another page. */
+  via?: 'home' | 'sitemap' | 'link'
+  /** The sitemap lists it; undefined when the site has no sitemap. */
   listed?: boolean
 }
 
-async function fetchPage(url: string): Promise<Page> {
+async function fetchPage(url: string, via: Page['via']): Promise<Page> {
   try {
     const response = await get(url)
     const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
     if (!html) await response.body?.cancel()
-    return { url, final: response.url || url, status: response.status, headers: response.headers, html }
+    return { url, final: response.url || url, status: response.status, headers: response.headers, html, via }
   } catch (error) {
-    return { url, final: url, status: 0, headers: new Headers(), html: '', error: (error as Error).message }
+    return { url, final: url, status: 0, headers: new Headers(), html: '', error: (error as Error).message, via }
   }
 }
 
@@ -72,26 +74,34 @@ async function fetchPage(url: string): Promise<Page> {
 const NOT_A_PAGE =
   /\.(pdf|jpe?g|png|gif|webp|avif|svg|ico|mp4|webm|mov|mp3|zip|gz|xml|txt|json|js|css|woff2?|ttf|csv|docx?|xlsx?)$|\/(api|_next|cdn-cgi|wp-json|__)\//i
 
-/** A page URL without fragment and query, its trailing slash as written: the key a crawl dedupes by. */
+/** One key for every spelling of a page: host without `www.`, path without a trailing slash; no scheme, query or fragment. */
 const keyOf = (url: string) => {
-  const parsed = new URL(url)
-  return `${parsed.origin}${parsed.pathname.replace(/\/$/, '')}`
+  const parsed = new URL(local(url))
+  return `${parsed.hostname.replace(/^www\./, '')}${parsed.pathname.replace(/\/$/, '')}`
 }
 
-/** The site's own page links on a page, resolved against the URL it was asked for, without query and fragment. */
-async function pageLinks(page: Page, host: string) {
+/**
+ * The site's own page links on a page, without query and fragment. Relative links resolve against where the page ended
+ * up; on a preview, links to the preview's origin are spelled as the production URL the crawl asked for, and absolute
+ * production links count as the site's.
+ */
+async function pageLinks(page: Page, base: string) {
   if (!page.html) return []
+  const host = hostOf(local(base))
+  const asked = new URL(page.url)
+  const landed = new URL(page.final)
   const links: string[] = []
   for (const anchor of await select(page.html, 'a[href]')) {
     const href = anchor.attrs.href?.trim()
     if (!href || /^(#|mailto:|tel:|javascript:|data:)/i.test(href)) continue
     let url: URL
     try {
-      url = new URL(href, page.url)
+      url = new URL(href, page.final)
     } catch {
       continue
     }
-    if (!/^https?:$/.test(url.protocol) || hostOf(url.href) !== host || NOT_A_PAGE.test(url.pathname)) continue
+    if (!/^https?:$/.test(url.protocol) || hostOf(local(url.href)) !== host || NOT_A_PAGE.test(url.pathname)) continue
+    if (url.origin === landed.origin && landed.origin !== asked.origin) url = new URL(`${url.pathname}`, asked.origin)
     url.hash = ''
     url.search = ''
     links.push(url.href)
@@ -99,11 +109,11 @@ async function pageLinks(page: Page, host: string) {
   return links
 }
 
-async function fetchAll(urls: string[]) {
+async function fetchAll(urls: string[], via: Page['via']) {
   const pages = new Map<string, Page>()
   const queue = [...urls]
   const worker = async () => {
-    for (let url = queue.shift(); url; url = queue.shift()) pages.set(url, await fetchPage(url))
+    for (let url = queue.shift(); url; url = queue.shift()) pages.set(url, await fetchPage(url, via))
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
   return urls.map(url => pages.get(url) as Page)
@@ -120,48 +130,131 @@ async function crawlFresh(base: string, count: number) {
   // On a preview, the sitemap lists production URLs: they are read from the preview.
   const own = [...new Set((sitemap ?? []).map(local).filter(url => hostOf(url) === host))].filter(url => !sameUrl(url, home) && !sameUrl(url, base))
   const seen = new Set([keyOf(home)])
-  const [homePage] = await fetchAll([home])
+  const [homePage] = await fetchAll([home], 'home')
   const pages: Page[] = [homePage as Page]
+  seen.add(keyOf((homePage as Page).final))
+  // A page that redirects to one already in the sample is the same page: it is left out.
+  const add = (fetched: Page[]) => {
+    const kept = fetched.filter(page => {
+      if (page.final === page.url) return true
+      const key = keyOf(page.final)
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    pages.push(...kept)
+    return kept
+  }
 
   // Half the sample from the sitemap, spread over it; the rest from links, so a sitemap that lists one URL can't shrink
   // the sample, and pages it leaves out are found. Whatever one side lacks, the other fills.
   const budget = count - 1
   const fromSitemap = spread(own, Math.min(own.length, budget - Math.floor(budget / 2)))
   for (const url of fromSitemap) seen.add(keyOf(url))
-  pages.push(...(await fetchAll(fromSitemap)))
+  add(await fetchAll(fromSitemap, 'sitemap'))
 
   let frontier = [homePage as Page]
   for (let depth = 0; depth < DEPTH && pages.length < count && frontier.length; depth++) {
     const found: string[] = []
     for (const page of frontier) {
-      for (const link of await pageLinks(page, host)) {
+      for (const link of await pageLinks(page, base)) {
         if (seen.has(keyOf(link)) || found.length >= count - pages.length) continue
         seen.add(keyOf(link))
         found.push(link)
       }
     }
-    frontier = await fetchAll(found)
-    pages.push(...frontier)
+    frontier = add(await fetchAll(found, 'link'))
   }
   // Too few links: more of the sitemap.
   if (pages.length < count) {
     const rest = own.filter(url => !seen.has(keyOf(url)))
-    pages.push(...(await fetchAll(spread(rest, count - pages.length))))
+    add(await fetchAll(spread(rest, count - pages.length), 'sitemap'))
   }
   if (sitemap) {
-    const listed = new Set(sitemap.map(url => keyOf(local(url))))
-    for (const page of pages) page.listed = listed.has(keyOf(page.url)) || (page.url === home && listed.has(keyOf(base)))
+    const listed = new Set(sitemap.map(keyOf))
+    for (const page of pages) page.listed = listed.has(keyOf(page.url)) || listed.has(keyOf(page.final))
   }
   return pages
 }
 
+/** The `Disallow` paths robots.txt gives every crawler (`User-agent: *`). */
+export function disallowedForAll(robots: string) {
+  const paths: string[] = []
+  let all = false
+  let inRules = false
+  for (const raw of robots.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim()
+    const [field, ...rest] = line.split(':')
+    const value = rest.join(':').trim()
+    const name = field?.trim().toLowerCase()
+    if (name === 'user-agent') {
+      // a new group starts after rules; consecutive user-agent lines share one
+      if (inRules) all = false
+      inRules = false
+      all ||= value === '*'
+    } else if (name === 'disallow' || name === 'allow') {
+      inRules = true
+      if (all && name === 'disallow' && value) paths.push(value)
+    }
+  }
+  return paths
+}
+
+const robotsFiles = new Map<string, Promise<string>>()
+/** The site's robots.txt, once per process; empty when there is none. */
+export function robotsOf(base: string) {
+  let robots = robotsFiles.get(base)
+  if (!robots) {
+    robots = text(resolve('/robots.txt', base)).then(body => body ?? '')
+    robotsFiles.set(base, robots)
+  }
+  return robots
+}
+
+/**
+ * The pages of a crawl that items hold to page standards: those that answered with HTML, except pages found only by a
+ * link that the site keeps out of search (noindex, a canonical elsewhere): a login or a filtered list isn't a page of
+ * the site's content. Pages from the sitemap and the home page always count.
+ */
+export async function sampled(pages: Page[]) {
+  const kept: Page[] = []
+  for (const page of pages) {
+    if (!page.html || page.status === 0 || page.status >= 400) continue
+    if (page.via === 'link' && (await outOfIndex(page))) continue
+    kept.push(page)
+  }
+  return kept
+}
+
+/** The page asks to stay out of the index, or names another page as the one to index. */
+export async function outOfIndex(page: Page) {
+  const [robots] = await select(page.html, 'meta[name="robots" i]')
+  if (/noindex|\bnone\b/i.test(`${robots?.attrs.content ?? ''} ${page.headers.get('x-robots-tag') ?? ''}`)) return true
+  const [canonical] = await select(page.html, 'link[rel="canonical"]')
+  const href = canonical?.attrs.href?.trim()
+  if (!href) return false
+  try {
+    return !sameUrl(new URL(href, page.final).href, page.final)
+  } catch {
+    return false
+  }
+}
+
 const sitemaps = new Map<string, Promise<string[] | undefined>>()
 
-/** Every page URL the site's sitemap lists (an index followed into its first children), once per process; undefined when there is none. */
+/**
+ * Every page URL the site's sitemaps list (each `Sitemap:` line of robots.txt, an index followed into up to 50
+ * children), once per process; undefined when there is none.
+ */
 export function sitemapUrls(base: string) {
   let urls = sitemaps.get(base)
   if (!urls) {
-    urls = sitemapOf(base).then(sitemap => sitemapPages(sitemap, ALL_CHILD_SITEMAPS))
+    urls = (async () => {
+      const named = [...(await robotsOf(base)).matchAll(/^sitemap:\s*(\S+)/gim)].map(match => match[1] as string)
+      const roots = named.length ? named : [await sitemapOf(base)]
+      const lists = await Promise.all(roots.map(root => sitemapPages(root, ALL_CHILD_SITEMAPS)))
+      return lists.some(Boolean) ? lists.flatMap(list => list ?? []) : undefined
+    })()
     sitemaps.set(base, urls)
   }
   return urls
@@ -171,8 +264,8 @@ const cache = new Map<string, Promise<Page[]>>()
 
 /**
  * The home page first, then up to `count - 1` pages on the base URL's host: half sampled across the sitemap, half found
- * by following links from the home page (up to three levels down), each marked `listed` when the sitemap has it. One
- * process crawls each site once: every crawl item of a check run reads the same pages.
+ * by following links from the home page (up to three levels down), each marked with how it was found and whether the
+ * sitemap lists it. One process crawls each site once: every crawl item of a check run reads the same pages.
  */
 export function crawl(base: string, count = 20) {
   const key = `${base} ${count}`

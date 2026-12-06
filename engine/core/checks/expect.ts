@@ -117,13 +117,20 @@ const trimmed = (value: string | string[] | undefined) => {
 const READ_LIMIT = 20_000_000
 
 /** The response's bytes, up to `limit`; `over` when the body is longer (chunked responses included). */
-async function readUpTo(response: Response, limit: number) {
+async function readUpTo(response: Response, limit: number): Promise<{ bytes: Uint8Array; over: boolean; error?: string }> {
   const reader = response.body?.getReader()
   if (!reader) return { bytes: new Uint8Array(), over: false }
   const chunks: Uint8Array[] = []
   let length = 0
   for (;;) {
-    const { done, value } = await reader.read()
+    let next: Awaited<ReturnType<typeof reader.read>>
+    try {
+      next = await reader.read()
+    } catch (error) {
+      await reader.cancel().catch(() => {})
+      return { bytes: concat(chunks, length), over: false, error: (error as Error).message }
+    }
+    const { done, value } = next
     if (done) break
     chunks.push(value)
     length += value.length
@@ -169,7 +176,8 @@ async function follow(url: string, expect: Follow) {
     return undefined
   }
   const limit = expect.max_bytes ?? READ_LIMIT
-  const { bytes, over } = await readUpTo(response, limit)
+  const { bytes, over, error } = await readUpTo(response, limit)
+  if (error) return `${url} stopped after ${bytes.length} bytes (${error})`
   if (over) return expect.max_bytes ? `${url} is over ${expect.max_bytes} bytes` : `${url} is over ${READ_LIMIT} bytes: too big to inspect`
   if (expect.min_bytes !== undefined && bytes.length < expect.min_bytes) return `${url} is ${bytes.length} bytes, under ${expect.min_bytes}`
   const format = sniff(bytes)
