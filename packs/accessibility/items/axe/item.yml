@@ -6,8 +6,11 @@ why: >-
   the EAA asks for WCAG 2.1 AA (through EN 301 549); axe-core's serious and critical findings (contrast, missing labels,
   unnamed buttons and links, images without alt) are the barriers that stop a screen-reader or low-vision visitor from booking
 applies_to: [website, webapp]
-category: accessibility
+group: page
+tags: [accessibility]
 severity: must
+strength: external
+scope: crawl
 owner_role: engineering
 sources:
   - title: 'W3C: Web Content Accessibility Guidelines (WCAG) 2.2'

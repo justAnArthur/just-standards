@@ -1,14 +1,19 @@
 id: local-business
-version: 1
+version: 2
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
+kind: vertical
 items:
-  - locations-schema
-  - location-pages
-  - nap-consistent
-  - map-link
+  # locations
   - hours-current
+  - location-pages
+  - locations-schema
+  - map-link
+  - nap-consistent
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (locations); each item has tags, strength, scope, fix and layer."
   - version: 1
     date: 2026-11-21
     notes: "First version (tap-to-call links are content/contact-reachable, for every site): LocalBusiness JSON-LD per location, a page per location, name/address/phone the same in text and JSON-LD, a map on each location page, current hours (AI)."

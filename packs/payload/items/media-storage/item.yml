@@ -5,8 +5,12 @@ label: Media storage
 why: >-
   a deployment's disk is thrown away on the next deploy (on Vercel it is read-only), so media uploaded by editors vanish or fail; a storage adapter keeps them in object storage and serves them from there
 applies_to: [repo]
-category: ops
-severity: must
+group: cms
+tags: [ops]
+severity: should  # must again once rewritten to check substance (a presence item can't be must)
+strength: presence
+scope: repo
+fix: propose
 sources:
   - title: Payload docs, Storage Adapters
     url: https://payloadcms.com/docs/upload/storage-adapters

@@ -66,23 +66,23 @@ describe.skipIf(!available)('axe', () => {
 
 describe.skipIf(!available)('keyboard-nav', () => {
   test('passes a page with native controls and default focus rings', async () => {
-    expect(await checkItem('accessibility/keyboard-nav', site.url('/clean/'))).toMatchObject({
+    expect(await checkItem('accessibility/keyboard', site.url('/clean/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('Tab reaches all 5 header and form controls'),
     })
   })
   test('fails a link Tab skips and focus that shows nothing', async () => {
-    const outcome = await checkItem('accessibility/keyboard-nav', site.url('/keys-bad/'))
+    const outcome = await checkItem('accessibility/keyboard', site.url('/keys-bad/'))
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('never reach "Locations" (a)')
     expect(outcome.evidence).toContain('no visible focus on "Fleet" (a)')
   })
   test('fails a control that holds focus', async () => {
-    const outcome = await checkItem('accessibility/keyboard-nav', site.url('/keys-trap/'))
+    const outcome = await checkItem('accessibility/keyboard', site.url('/keys-trap/'))
     expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('focus stays on "Stuck" (input)') })
   })
   test('closes a cookie dialog that holds focus first', async () => {
-    expect(await checkItem('accessibility/keyboard-nav', site.url('/keys-banner/'))).toMatchObject({
+    expect(await checkItem('accessibility/keyboard', site.url('/keys-banner/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('after closing the cookie banner ("Reject all")'),
     })
@@ -122,17 +122,17 @@ describe.skipIf(!available)('reduced-motion', () => {
 
 describe('accessibility-statement', () => {
   test('passes a linked statement that names its standard', async () => {
-    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-good/'))).toEqual({
+    expect(await checkItem('legal-eu/accessibility-statement', site.url('/a11y-good/'))).toEqual({
       state: 'pass',
       evidence: '"vyhlásenie o prístupnosti" → /a11y-good/pristupnost, which names WCAG',
     })
   })
   test('fails a statement without a standard, and a site without one', async () => {
-    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-vague/'))).toMatchObject({
+    expect(await checkItem('legal-eu/accessibility-statement', site.url('/a11y-vague/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('/a11y-vague/accessibility names no standard'),
     })
-    expect(await checkItem('accessibility/accessibility-statement', site.url('/a11y-none/'))).toMatchObject({
+    expect(await checkItem('legal-eu/accessibility-statement', site.url('/a11y-none/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('links no accessibility statement'),
     })

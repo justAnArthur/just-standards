@@ -1,4 +1,4 @@
-export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, statusOf } from './cells.ts'
+export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, resultOf, statusOf } from './cells.ts'
 export type { Cell, CellStatus } from './cells.ts'
 export type { Context } from './context.ts'
 export { installDeps, managerOf } from './deps.ts'
@@ -55,3 +55,6 @@ export type {
   DomVideo,
   StyleSheetConstructor,
 } from './web/index.ts'
+export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
+export type { Locale, Site } from './web/index.ts'
+export { featureOf, notApplicable } from './features.ts'

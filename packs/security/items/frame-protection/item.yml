@@ -4,8 +4,11 @@ title: Other sites can't frame the pages
 label: framing
 why: a page another site can load in an invisible frame can be clickjacked, so a visitor who thinks they click the other site confirms a booking or a change on this one
 applies_to: [website, webapp]
-category: security
+group: headers
+tags: [security]
 severity: should
+strength: format
+scope: home
 owner_role: engineering
 sources:
   - title: 'MDN: Content-Security-Policy frame-ancestors'

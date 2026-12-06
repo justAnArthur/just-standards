@@ -6,7 +6,7 @@ Google sets no length limit and cuts the title link to fit the device; the 70 ch
 - **Static pages** (contact, about, fleet): write the title from the page's own `h1` and first paragraph.
 - **Collections** (cars, branches, posts): one template per collection from the document's own fields (`<model> rental`, `<branch city> branch`, the post's headline), plus the brand suffix. A CMS SEO title, when set, wins over the template.
 - **Too long:** rewrite to the subject, don't cut. A 160-character blog headline becomes its topic in a few words; keep the headline in the `h1`.
-- **Duplicates:** two pages with one title are usually a template that ignores the document (every post titled after the blog) or two URLs of one page. Fix the template; for two URLs of one page, see `seo/canonical-self` and `website/sitemap-health`.
+- **Duplicates:** two pages with one title are usually a template that ignores the document (every post titled after the blog) or two URLs of one page. Fix the template; for two URLs of one page, see `seo/canonical-self` and `seo/sitemap`.
 
 ## Stacks
 - **Next.js:** `title: { template: '%s · Brand', default: 'Brand · what it is' }` in the root layout's `metadata`, and `title` from `generateMetadata` on every dynamic route. The title must be in the HTML as served, in `<head>`: if it shows up in `<body>` instead (metadata streamed after the shell), resolve it without suspending, or set `htmlLimitedBots` in `next.config` so crawlers get it up front.

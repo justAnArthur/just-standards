@@ -2,7 +2,7 @@
 The check passes on the PR's preview, and a link on X shows a full-width picture with the title: the home page has `<meta name="twitter:card" content="summary_large_image">`. X takes the title, description and image from Open Graph when `twitter:title`, `twitter:description` and `twitter:image` are absent.
 
 ## Make what is missing
-Nothing to make: the card uses the `og:image` (see `website/og-image` and `sharing/og-image-size`). Add `twitter:site` only when the site links to its own X account.
+Nothing to make: the card uses the `og:image` (see `sharing/og-image` and `sharing/og-image-size`). Add `twitter:site` only when the site links to its own X account.
 
 ## Stacks
 - **Next.js:** `metadata.twitter = { card: 'summary_large_image' }` in the root layout; a page that sets its own `twitter` object repeats `card`.

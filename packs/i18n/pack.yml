@@ -1,13 +1,19 @@
 id: i18n
-version: 1
+version: 2
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A single-language site passes each item with "one language". hreflang itself is seo/hreflang.
+kind: vertical
 items:
-  - locales-reachable
-  - unknown-locale
+  # locales
   - copy-language
-  - switcher-keeps-page
+  - { id: hreflang, since: 2 }
+  - locales-reachable
+  - switcher
+  - unknown-locale
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (locales); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: seo/hreflang → i18n/hreflang; i18n/switcher-keeps-page → i18n/switcher."
   - version: 1
     date: 2026-11-21
     notes: "First version: locales-reachable (must); unknown-locale, copy-language (ai) (should); switcher-keeps-page (nice)."

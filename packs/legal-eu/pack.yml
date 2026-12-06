@@ -1,0 +1,26 @@
+id: legal-eu
+version: 3
+title: EU consumer law
+description: "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking."
+kind: outcome
+items:
+  # consent
+  - { id: consent-mode, since: 2 }
+  - { id: cookie-consent, since: 2 }
+  # identity
+  - company
+  # policies
+  - { id: accessibility-statement, since: 3 }
+  - adr
+  - privacy
+  - terms
+changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Renamed from eu-consumer. Items in groups (consent, identity, policies); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: eu-consumer/consent-mode → legal-eu/consent-mode; eu-consumer/cookie-consent → legal-eu/cookie-consent; eu-consumer/company-identity → legal-eu/company; accessibility/accessibility-statement → legal-eu/accessibility-statement; eu-consumer/adr-info → legal-eu/adr; eu-consumer/privacy-policy → legal-eu/privacy; eu-consumer/terms → legal-eu/terms."
+  - version: 1
+    date: 2026-11-21
+    notes: "First version: privacy policy on every sampled page, terms from the home page, company identity and ADR information (AI), security.txt, SPF and DMARC."
+  - version: 2
+    date: 2026-11-21
+    notes: "cookie-consent (must) and consent-mode (should), checked in a real browser: nothing tracks before a choice, reject is on the first layer and works, Google tags start with Consent Mode v2 denied."

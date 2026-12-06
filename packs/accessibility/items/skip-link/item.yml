@@ -4,8 +4,11 @@ title: The first Tab offers a skip link to the content
 label: skip link
 why: without one, a keyboard or screen-reader visitor tabs through the whole header and menu on every page before reaching the content (WCAG 2.4.1)
 applies_to: [website, webapp]
-category: accessibility
+group: interaction
+tags: [accessibility]
 severity: should
+strength: substance
+scope: home
 owner_role: engineering
 sources:
   - title: 'W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks'

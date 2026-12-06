@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { blockersOf, cellsOf, cleanEnv, installDeps, managerOf, readResults } from '../checks/index.ts'
 import { ghBin, lines, run, RunError } from '../shell/index.ts'
-import { type Business, expandHome, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
+import { type Business, expandHome, resolveKey, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { type Finish, finishFile } from './mcp.ts'
 import { fixPrompt } from './prompt.ts'
 import { labelPr } from './labels.ts'
@@ -144,7 +144,8 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
 }
 
 /** Runs a worker on failing items of one asset, in a fresh worktree, until it opens a PR. Resolves with the final record. */
-export async function fix(ws: Workspace, business: Business, assetId: string, items: string[], options: FixOptions) {
+export async function fix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions) {
+  const items = keys.map(key => resolveKey(ws, key))
   const { worker, path, tools: needed } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
