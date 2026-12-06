@@ -33,11 +33,14 @@ export const Env = z.object({
   GITHUB_APP_SLUG: z.string().optional(),
   GITHUB_APP_WEBHOOK_SECRET: z.string().optional(),
   GITHUB_APP_PRIVATE_KEY: z.string().optional(),
+  /** GitHub's API and site; a stub in end-to-end tests. */
+  GITHUB_API_URL: z.url().default('https://api.github.com'),
+  GITHUB_URL: z.url().default('https://github.com'),
   /** Shared by production and previews: production takes GitHub's callback and hands the profile to the preview. */
   OAUTH_PROXY_SECRET: secret.optional(),
 
-  /** Who may sign in with GitHub: comma-separated logins, `*` for anyone. */
-  ALLOWED_GITHUB_LOGINS: z.string().default('justAnArthur'),
+  /** Who may sign in: comma-separated GitHub user ids (survive renames) or logins, `*` for anyone. justAnArthur's id. */
+  ALLOWED_GITHUB_USERS: z.string().default('88618060'),
 
   /** Turns on the test-only sign-in (Playwright). Ignored in production. */
   TEST_SIGN_IN_SECRET: secret.optional(),

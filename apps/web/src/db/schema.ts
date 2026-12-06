@@ -1,5 +1,5 @@
-// Better Auth's tables, as its Drizzle adapter expects them, plus the GitHub login on the user.
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+// The app's tables. First Better Auth's, as its Drizzle adapter expects them, plus the GitHub login on the user.
+import { bigint, boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 
 const created = () => timestamp('created_at').defaultNow().notNull()
 const updated = () =>
@@ -14,8 +14,6 @@ export const user = pgTable('user', {
   email: text('email').notNull().unique(),
   emailVerified: boolean('email_verified').default(false).notNull(),
   image: text('image'),
-  /** The GitHub login, without the @. */
-  login: text('login'),
   createdAt: created(),
   updatedAt: updated(),
 })
@@ -58,6 +56,16 @@ export const account = pgTable(
   },
   table => [index('account_user_id_idx').on(table.userId)],
 )
+
+/**
+ * GitHub identities as GitHub last reported them at sign-in, by GitHub's numeric user id (the GitHub account's
+ * `account_id`). Logins can be renamed; the id can't.
+ */
+export const githubUser = pgTable('github_user', {
+  id: bigint('id', { mode: 'number' }).primaryKey(),
+  login: text('login').notNull(),
+  updatedAt: updated(),
+})
 
 export const verification = pgTable(
   'verification',

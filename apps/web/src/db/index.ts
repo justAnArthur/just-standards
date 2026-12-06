@@ -33,7 +33,12 @@ export async function migrate(db: Db, url: string, folder = migrations()): Promi
 /** Kept on globalThis: Next bundles route handlers and pages apart, and they must share one (PGlite) database. */
 const shared = globalThis as { justStandardsDb?: Promise<Db> }
 /** This process's database, opened once. A local PGlite one is migrated on open (Next runs from apps/web). */
-export const db = (): Promise<Db> => (shared.justStandardsDb ??= open(env().DATABASE_URL))
+export const db = (): Promise<Db> =>
+  (shared.justStandardsDb ??= open(env().DATABASE_URL).catch(error => {
+    // A failed open (Neon down for a moment) is retried on the next call, not kept for the process's life.
+    shared.justStandardsDb = undefined
+    throw error
+  }))
 
 async function open(url: string): Promise<Db> {
   const database = await connect(url)

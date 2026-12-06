@@ -4,14 +4,17 @@
 // GitHub, you click "Create GitHub App", GitHub sends you back here, and the App's credentials are written to
 // apps/web/.env.local (gitignored), never printed. Push them to Vercel with the commands it prints.
 import { parseArgs } from 'node:util'
-import { appendFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { appendFile, chmod } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const { values } = parseArgs({ options: { url: { type: 'string' }, org: { type: 'string' }, name: { type: 'string', default: 'just-standards' } } })
 if (!values.url) throw new Error('give --url, the production origin, e.g. --url https://just-standards.vercel.app')
 const origin = new URL(values.url).origin
 const port = 3999
-const local = `http://localhost:${port}`
+const local = `http://127.0.0.1:${port}`
+/** Ties GitHub's redirect to this run: a code arriving without it is refused. */
+const state = randomBytes(16).toString('hex')
 
 /** What the App may do. Phases 1–3 only read; contents and pull requests write are for fix runs' merges (phase 7). */
 export const manifest = {
@@ -42,7 +45,7 @@ export const manifest = {
 const target = values.org ? `https://github.com/organizations/${values.org}/settings/apps/new` : 'https://github.com/settings/apps/new'
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 const page = `<!doctype html><meta charset="utf-8"><title>Register the GitHub App</title>
-<form method="post" action="${target}?state=just-standards"><input type="hidden" name="manifest" value="${escape(JSON.stringify(manifest))}">
+<form method="post" action="${target}?state=${state}"><input type="hidden" name="manifest" value="${escape(JSON.stringify(manifest))}">
 <p>Registers <b>${escape(manifest.name)}</b> for ${escape(origin)}${values.org ? ` on ${escape(values.org)}` : ''}.</p><button>Continue to GitHub</button></form>`
 
 interface Conversion {
@@ -57,10 +60,12 @@ interface Conversion {
 
 const server = Bun.serve({
   port,
+  hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url)
     if (url.pathname === '/') return new Response(page, { headers: { 'content-type': 'text/html' } })
     if (url.pathname !== '/done') return new Response('not found', { status: 404 })
+    if (url.searchParams.get('state') !== state) return new Response('this redirect is not from this run', { status: 400 })
     const code = url.searchParams.get('code')
     if (!code) return new Response('GitHub sent no code', { status: 400 })
     const response = await fetch(`https://api.github.com/app-manifests/${code}/conversions`, {
@@ -80,7 +85,8 @@ const server = Bun.serve({
       '',
     ]
     const file = join(import.meta.dir, '..', '.env.local')
-    await appendFile(file, lines.join('\n'))
+    await appendFile(file, lines.join('\n'), { mode: 0o600 })
+    await chmod(file, 0o600)
     console.log(`Registered ${app.html_url}; its credentials are in ${file}.`)
     console.log('Push them to Vercel (all environments): bun scripts/vercel-env.ts')
     setTimeout(() => server.stop(), 500)

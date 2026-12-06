@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { memoryDb } from '../db/index.ts'
+import { memoryDb, schema } from '../db/index.ts'
 import { type Env, env } from '../env/index.ts'
 import { allows, createAuth, TEST_SECRET_HEADER } from './index.ts'
 import { testSignInFor } from './test-sign-in.ts'
@@ -28,7 +28,7 @@ describe('test sign-in', () => {
     const response = await signIn(auth, 'octocat')
     expect(response.status).toBe(200)
     const session = await auth.api.getSession({ headers: new Headers({ cookie: cookieOf(response) }) })
-    expect((session?.user as { login?: string }).login).toBe('octocat')
+    expect(session?.user.email).toBe('octocat@test-sign-in.invalid')
   })
 
   test('signing in twice is the same user', async () => {
@@ -58,12 +58,38 @@ describe('test sign-in', () => {
 })
 
 describe('invite list', () => {
-  test('matches logins case-insensitively', () => {
-    expect(allows('justAnArthur, someone', 'JUSTANARTHUR')).toBe(true)
-    expect(allows('justAnArthur', 'stranger')).toBe(false)
-    expect(allows('justAnArthur', undefined)).toBe(false)
-    expect(allows('*', 'stranger')).toBe(true)
+  const arthur = { id: 88618060, login: 'justAnArthur' }
+
+  test('matches GitHub ids, and logins case-insensitively', () => {
+    expect(allows('88618060', arthur)).toBe(true)
+    expect(allows('JUSTANARTHUR, someone', arthur)).toBe(true)
+    expect(allows('88618060', { id: 1, login: 'justAnArthur-renamed' })).toBe(false)
+    expect(allows('88618060', undefined)).toBe(false)
+    expect(allows('*', { id: 1, login: 'stranger' })).toBe(true)
   })
+
+  const gate = (auth: ReturnType<typeof createAuth>, profile: Record<string, unknown>) =>
+    (auth.options.user.validateUserInfo as (data: unknown, ctx: unknown) => Promise<unknown>)(
+      { user: {}, source: { action: 'sign-in', method: 'oauth', oauth: { providerId: 'github', profile } } },
+      {},
+    )
+
+  test('GitHub sign-in: an invited id passes and its login is remembered; anyone else is refused', async () => {
+    const database = await memoryDb()
+    const auth = createAuth(database, env({ ...base, ALLOWED_GITHUB_USERS: '88618060' }))
+    expect(await gate(auth, arthur)).toBeUndefined()
+    expect(await database.select().from(schema.githubUser)).toEqual([expect.objectContaining(arthur)])
+    expect(await gate(auth, { id: 2, login: 'stranger' })).toMatchObject({ error: 'forbidden' })
+    expect(await gate(auth, { login: 'no-id' })).toMatchObject({ error: 'forbidden' })
+  })
+})
+
+test('production refuses the OAuth proxy receiver', async () => {
+  const auth = createAuth(
+    await memoryDb(),
+    env({ ...base, VERCEL_ENV: 'production', VERCEL_PROJECT_PRODUCTION_URL: 'prod.app', OAUTH_PROXY_SECRET: 'p'.repeat(40) }),
+  )
+  expect(auth.options.disabledPaths).toEqual(['/callback/github/oauth-proxy', '/oauth-proxy-callback'])
 })
 
 test('production refuses to start without BETTER_AUTH_SECRET', async () => {
