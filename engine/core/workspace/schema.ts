@@ -81,7 +81,7 @@ const Impact = z.enum(['minor', 'moderate', 'serious', 'critical'])
  * - `console`: no `console.error` or uncaught exception, except messages matching `ignore`;
  * - `transfer`: bytes over the wire (compressed, headers included) of everything the page loaded, and of its scripts;
  * - `trackers`: before any interaction, no request to a known tracker and no tracker or third-party cookie
- *   (`src/core/checks/web/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
+ *   (`engine/core/checks/web/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
  */
 const BrowserExpect = z.union([
   z.object({ axe: z.object({ impact: z.array(Impact).min(1).default(['serious', 'critical']) }) }).strict(),

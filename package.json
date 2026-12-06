@@ -4,12 +4,12 @@
   "description": "Standards as packs of checks and fixes, with Claude Code as the fixer. Packs can live in any repo and import the SDK.",
   "type": "module",
   "bin": {
-    "standards": "./src/cli/standards.ts"
+    "standards": "./engine/cli/standards.ts"
   },
   "scripts": {
     "check": "tsc -p . --noEmit",
-    "test": "bun test ./src ./packs",
-    "standards": "bun src/cli/standards.ts"
+    "test": "bun test ./engine ./packs",
+    "standards": "bun engine/cli/standards.ts"
   },
   "dependencies": {
     "axe-core": "^4.14.1",
@@ -21,7 +21,7 @@
     "typescript": "^5.9.0"
   },
   "exports": {
-    "./sdk": "./src/sdk/index.ts",
-    "./sdk/*": "./src/sdk/*.ts"
+    "./sdk": "./engine/sdk/index.ts",
+    "./sdk/*": "./engine/sdk/*.ts"
   }
 }
