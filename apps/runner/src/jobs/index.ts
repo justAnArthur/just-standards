@@ -2,7 +2,7 @@
 // --interactive`, whose lines go to the web app in batches; the app's answers to Claude Code's permission questions
 // come back and go to the run's stdin. Only the public CLI is used: nothing of the engine is imported.
 import { allow, deny } from '@justanarthur/kit-claude-code/protocol'
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { type Api, ApiError, type Checkout, Disconnected, type Job, type LineKind, RunEnded } from '../api/index.ts'
 import { expandHome } from '../env/index.ts'
@@ -97,6 +97,19 @@ export function lineOf(text: string): { kind: LineKind; line: string } | undefin
   if ((value.type === 'claude' || value.type === 'reviewer') && typeof value.line === 'string') return { kind: value.type, line: value.line }
   if (value.type === 'run' || value.type === 'review') return { kind: value.type, line: text }
   return { kind: 'runner', line: text }
+}
+
+/** A proposal run's `proposal.md`, from the run's folder in the workspace; undefined for any other run. */
+export async function proposalOf(ws: string, runLine: string): Promise<string | undefined> {
+  try {
+    const { run } = JSON.parse(runLine) as { run?: { id?: unknown; outcome?: unknown; proposal?: { file?: unknown } } }
+    if (run?.outcome !== 'proposal' || typeof run.id !== 'string' || !/^[\w.-]+$/.test(run.id)) return undefined
+    // The file is the run's own, never a path out of its folder.
+    const file = typeof run.proposal?.file === 'string' && /^[\w.-]+\.md$/.test(run.proposal.file) ? run.proposal.file : 'proposal.md'
+    return await readFile(join(ws, '.state', 'runs', run.id, file), 'utf8')
+  } catch {
+    return undefined
+  }
 }
 
 /** A result line of `standards check --json`, as one line for the runner's log. */
@@ -259,7 +272,12 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     for await (const text of proc.lines) {
       const line = lineOf(text)
       if (!line) continue
-      if (line.kind === 'run' && /"event"\s*:\s*"finished"/.test(line.line)) recorded = true
+      if (line.kind === 'run' && /"event"\s*:\s*"finished"/.test(line.line)) {
+        recorded = true
+        // A proposal goes ahead of the record that ends the run: the app takes nothing after that.
+        const proposal = await proposalOf(ws, line.line)
+        if (proposal) push('proposal', proposal)
+      }
       push(line.kind, line.line)
     }
     const code = await proc.exited
