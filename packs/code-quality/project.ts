@@ -6,6 +6,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { env } from 'just-standards/sdk'
+import { withTools } from 'just-standards/sdk/testing/repo'
 
 /** This repo's node_modules/.bin: the nearest one up from here that has tsc. */
 const bin = (() => {
@@ -14,7 +15,8 @@ const bin = (() => {
 })()
 if (bin && !env().PATH.split(':').includes(bin)) Object.assign(process.env, { PATH: `${bin}:${env().PATH}` })
 
-export const hasTools = !!Bun.which('eslint', { PATH: env().PATH }) && !!Bun.which('tsc', { PATH: env().PATH })
+/** `test` for a test that runs eslint and tsc: skipped locally without them, failed on CI. */
+export const toolTest = withTools('eslint', 'tsc')
 
 const ESLINT_JS = Bun.resolveSync('@eslint/js', import.meta.dir)
 const TS_ESLINT = Bun.resolveSync('typescript-eslint', import.meta.dir)

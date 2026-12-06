@@ -1,10 +1,32 @@
+import { test } from 'bun:test'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '../../core/checks/index.ts'
 import type { Asset, Business, LoadedItem } from '../../core/workspace/index.ts'
 
+import { env } from '../../core/env/index.ts'
+
 export { setEnv } from '../../core/env/index.ts'
+
+/**
+ * `test` for a test that runs `tools` (eslint, tsc, gitleaks): where one is missing it is skipped locally, with bun's
+ * notice, and fails on CI (CI set), so a CI without the tools never passes on skipped tests.
+ */
+export function withTools(...tools: string[]): (name: string, fn: () => Promise<void> | void, timeout?: number) => void {
+  const missing = tools.filter(tool => !Bun.which(tool, { PATH: env().PATH }))
+  if (missing.length === 0) return (name, fn, timeout) => test(name, fn, timeout)
+  if (env().CI)
+    return (name, _fn, timeout) =>
+      test(
+        name,
+        () => {
+          throw new Error(`${missing.join(', ')} not installed on CI: this test can't run`)
+        },
+        timeout,
+      )
+  return (name, fn, timeout) => test.skip(name, fn, timeout)
+}
 
 /** A git repo in a temp dir with these files tracked. */
 export async function gitRepo(files: Record<string, string | Uint8Array>) {

@@ -37,6 +37,9 @@ export const Env = z.object({
   STANDARDS_PER_ORIGIN: z.coerce.number().int().positive().default(4),
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
 
+  /** Set on CI: a test that needs a tool fails there when the tool is missing, instead of skipping. */
+  CI: z.string().optional(),
+
   /**
    * What a checked repo's tools (its eslint config, tsc, an install) get besides PATH: a home, a temp folder, a locale
    * and where bun, pnpm, corepack and Java live. Never the host's tokens: `toolEnv` passes only these.

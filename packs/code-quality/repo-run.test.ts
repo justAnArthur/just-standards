@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { contextOf } from 'just-standards/sdk/testing/repo'
 import { firstErrors } from './errors.ts'
 import typecheck from './items/typecheck/check.ts'
-import { cleanUp, git, hasTools, project } from './project.ts'
+import { cleanUp, git, toolTest, project } from './project.ts'
 import { missingWorkspaceModules } from './repo-run.ts'
 
 const dirs: string[] = []
@@ -18,7 +18,7 @@ const worktrees = (dir: string) =>
     .split('\n')
     .filter(line => line.startsWith('worktree ')).length
 
-test.skipIf(!hasTools)(
+toolTest(
   'only committed code is checked, in a temporary worktree that is gone afterwards',
   async () => {
     const dir = await project({})
@@ -30,7 +30,7 @@ test.skipIf(!hasTools)(
   LONG,
 )
 
-test.skipIf(!hasTools)(
+toolTest(
   "a run's own worktree is checked in place, without another worktree",
   async () => {
     const dir = await project({ 'src/index.ts': "export const n: number = 'one'\n" })

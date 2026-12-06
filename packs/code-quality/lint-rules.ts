@@ -3,9 +3,9 @@
 
 import { join, relative } from 'node:path'
 import type { Outcome } from 'just-standards/sdk'
-import { exec, listed } from 'just-standards/sdk/exec'
+import { listed } from 'just-standards/sdk/exec'
 import { biomeConfig, eslintRules, type Linted, lintersOf, sampleFiles } from './linters.ts'
-import { binary, level, TS } from './sources.ts'
+import { level, TS } from './sources.ts'
 import type { Project } from './tsc.ts'
 
 const SHOWN = 5
@@ -63,16 +63,10 @@ export function disables(text: string) {
 }
 
 /** tsc's effective options say `any` may be implicit: neither strict nor noImplicitAny, or noImplicitAny false. */
-async function implicitAny(tsc: string, project: Project, work: string) {
-  const shown = await exec([tsc, '--showConfig', '-p', project.config], { cwd: work, timeoutMs: 120_000 })
-  if (shown.code !== 0) return undefined
-  try {
-    const options = ((JSON.parse(shown.stdout) as { compilerOptions?: Record<string, unknown> }).compilerOptions ?? {}) as Record<string, unknown>
-    if (options.noImplicitAny === false) return `${project.config} sets noImplicitAny: false`
-    if (options.strict !== true && options.noImplicitAny !== true) return `${project.config} has neither strict nor noImplicitAny`
-  } catch {
-    return undefined
-  }
+export function implicitAny(project: Project) {
+  const options = project.options
+  if (options.noImplicitAny === false) return `${project.config} sets noImplicitAny: false`
+  if (options.strict !== true && options.noImplicitAny !== true) return `${project.config} has neither strict nor noImplicitAny`
 }
 
 export async function lintRules(work: string, top: string, sources: string[], linted: Linted, projects: Project[], where: string): Promise<Outcome> {
@@ -101,14 +95,7 @@ export async function lintRules(work: string, top: string, sources: string[], li
     }
   }
 
-  if (typescript && projects.length) {
-    const tsc = binary('tsc', work, top)
-    if (tsc)
-      for (const project of projects) {
-        const gap = await implicitAny(tsc, project, work)
-        if (gap) gaps.push(gap)
-      }
-  }
+  if (typescript) for (const gap of projects.map(implicitAny)) if (gap) gaps.push(gap)
 
   const comments: string[] = []
   for (const path of sources) {

@@ -1,19 +1,18 @@
 // build/lint, build/typecheck and build/lint-rules: the repo's linter and tsc, run directly (never its own scripts,
-// which may be `true`) on a fresh worktree of the committed code with the locked dependencies installed.
+// which may be `true`) on a fresh worktree of the committed code with the locked dependencies installed, its install
+// scripts off.
 
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { type Context, expandHome, installDeps, managerOf, type Outcome, run } from 'just-standards/sdk'
-import { exec, listed } from 'just-standards/sdk/exec'
+import { listed } from 'just-standards/sdk/exec'
 import { firstErrors } from './errors.ts'
 import { lintRules } from './lint-rules.ts'
 import { lint } from './linters.ts'
 import { isOwnSource, trackedIn } from './sources.ts'
 import { typecheck } from './tsc.ts'
 
-const TIMEOUT_MS = 10 * 60_000
-const SHOWN = 5
 /** The run's own worktree (core/fix.ts names them `std-<asset>-<item>`), or one of ours: checked in place. */
 const OWN_WORKTREE = /\/\.worktrees\/std-[^/]+(\/|$)/
 
@@ -21,15 +20,6 @@ export interface RepoRun {
   lint: Outcome
   typecheck: Outcome
   rules: Outcome
-}
-
-/** The package manager that runs scripts in a checkout whose lockfile is in `dir`. */
-export const runnerOf = (dir: string) => {
-  const lock = managerOf(dir)?.lock
-  if (lock?.startsWith('bun')) return 'bun'
-  if (lock === 'pnpm-lock.yaml') return 'pnpm'
-  if (lock === 'yarn.lock') return 'yarn'
-  return 'npm'
 }
 
 /** The repo's own workspace packages that tsc could not find (TS2307), by name. */
@@ -77,7 +67,6 @@ async function fresh(dir: string): Promise<RepoRun> {
     const where = `${inPlace ? 'in the run’s worktree' : 'in a fresh worktree'} ${at}`
     if (!(await Bun.file(join(work, 'package.json')).exists()))
       return all({ state: 'error', evidence: `${prefix || 'the repo root'} has no package.json ${at}` })
-    const scripts = ((await Bun.file(join(work, 'package.json')).json()) as { scripts?: Record<string, string> }).scripts ?? {}
 
     // The nearest lockfile up from the asset's folder: a workspace package installs from its monorepo's root.
     let installAt = work
@@ -94,30 +83,19 @@ async function fresh(dir: string): Promise<RepoRun> {
     const [linted, firstTyped] = await Promise.all([lint(work, worktree, sources, tracked, where), typecheck(work, worktree, sources, tracked, where)])
     let typed = firstTyped
     // A monorepo whose packages are typed from their builds (`exports` → `dist/*.d.ts`) typechecks only after its
-    // build, as its CI runs it: build once and typecheck again.
-    if (typed.outcome.state === 'fail' && typed.output && scripts.build) {
+    // build. The build is the repo's own script, which this check never runs: that typecheck can't be concluded here.
+    // Project references are built (tsc -b) by the typecheck itself, so they need no script.
+    if (typed.outcome.state === 'fail' && typed.output) {
       const missing = await missingWorkspaceModules(typed.output, worktree)
-      if (missing.length) {
-        const pm = runnerOf(installAt)
-        const built = await exec([pm, 'run', 'build'], { cwd: work, timeoutMs: TIMEOUT_MS, env: { CI: '1', FORCE_COLOR: '0' } })
-        if (built.code !== 0 || built.timedOut) {
-          const why = built.timedOut
-            ? `didn't finish within ${TIMEOUT_MS / 60_000} minutes`
-            : `exited ${built.code}: ${listed(firstErrors(`${built.stdout}\n${built.stderr}`, worktree), SHOWN)}`
-          typed = {
-            ...typed,
-            outcome: { state: 'fail', evidence: `the typecheck needs the build of ${listed(missing, 3, ', ')}, and \`${pm} run build\` ${why}, ${where}` },
-          }
-        } else {
-          typed = await typecheck(
-            work,
-            worktree,
-            sources,
-            tracked,
-            `${where}, after \`${pm} run build\` (${listed(missing, 3, ', ')} are typed from their builds)`,
-          )
+      const other = typed.output.split('\n').some(line => /error TS\d+/.test(line) && !/TS2307/.test(line))
+      if (missing.length && !other)
+        typed = {
+          ...typed,
+          outcome: {
+            state: 'error',
+            evidence: `tsc can't find the workspace packages ${listed(missing, 3, ', ')} ${where}: they are typed from their builds, and this check runs none of the repo's scripts; type them from source (\`exports\` → src, or tsconfig project references, which it builds with tsc -b)`,
+          },
         }
-      }
     }
     const rules = await lintRules(work, worktree, sources, linted, typed.projects, where)
     return { lint: linted.outcome, typecheck: typed.outcome, rules }
