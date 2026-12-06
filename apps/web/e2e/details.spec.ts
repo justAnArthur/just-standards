@@ -68,6 +68,18 @@ for (const viewport of [
     for (let i = 0; i < 30; i++) await page.keyboard.press('Tab')
     expect(await cellPane.evaluate(pane => pane.contains(document.activeElement))).toBe(true)
 
+    // Shift+Tab from the title wraps inside the pane too.
+    await cellPane.getByRole('heading', { name: 'Favicon and touch icon', level: 2 }).focus()
+    await page.keyboard.press('Shift+Tab')
+    expect(await cellPane.evaluate(pane => pane.contains(document.activeElement))).toBe(true)
+
+    // Re-check runs that one item, not the whole business.
+    await cellPane.getByRole('button', { name: 'Re-check' }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('section[aria-labelledby=runs]').getByRole('link').first()).toContainText('website/icons', { timeout: 30_000 })
+    await page.getByRole('button', { name: /^Favicon and touch icon: / }).click()
+    await expect(page.getByRole('dialog').getByText('2 checks')).toBeVisible({ timeout: 30_000 })
+
     // A deep link opens the same pane.
     const url = page.url()
     await page.goto(url)

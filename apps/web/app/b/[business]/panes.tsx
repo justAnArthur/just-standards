@@ -37,7 +37,9 @@ export function PaneFrame({ label, children }: { label: string; children: ReactN
     first?.setAttribute('tabindex', '-1')
     first?.focus()
     return () => {
+      // On a phone the pane replaced the page and its opener: the page's main region takes focus instead.
       if (opener?.isConnected) opener.focus()
+      else document.getElementById('main')?.focus()
     }
   }, [])
   return (
@@ -45,6 +47,7 @@ export function PaneFrame({ label, children }: { label: string; children: ReactN
     <div
       ref={root}
       role="dialog"
+      aria-modal="true"
       aria-label={label}
       className="flex min-h-0 flex-1 flex-col overflow-y-auto select-text"
       onKeyDown={event => {
@@ -55,10 +58,12 @@ export function PaneFrame({ label, children }: { label: string; children: ReactN
         if (event.key !== 'Tab' || !root.current) return
         const stops = [...root.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null)
         const [first, last] = [stops[0], stops.at(-1)]
-        if (event.shiftKey && document.activeElement === first) {
+        // The title, focused on open, isn't a tab stop: from it (or from outside the stops) Tab wraps too.
+        const outside = !stops.includes(document.activeElement as HTMLElement)
+        if (event.shiftKey && (document.activeElement === first || outside)) {
           event.preventDefault()
           last?.focus()
-        } else if (!event.shiftKey && document.activeElement === last) {
+        } else if (!event.shiftKey && (document.activeElement === last || (outside && document.activeElement !== root.current?.querySelector('h2, h1')))) {
           event.preventDefault()
           first?.focus()
         }
@@ -132,9 +137,11 @@ export interface CellPaneProps {
   runId?: string
   recipe?: string
   recheck: () => Promise<void>
+  /** The time "12m ago" counts from, taken once on the server so both renders agree. */
+  now: number
 }
 
-export function CellPane({ slug, cell, item, pack, asset, business, history, failingSince, runId, recipe, recheck }: CellPaneProps) {
+export function CellPane({ slug, cell, item, pack, asset, business, history, failingSince, runId, recipe, recheck, now }: CellPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
   return (
@@ -147,6 +154,7 @@ export function CellPane({ slug, cell, item, pack, asset, business, history, fai
         business={business}
         workers={[]}
         history={history}
+        now={now}
         fixDisabled
         fixDisabledReason="Fix runs start from your machine, once it is connected (a later phase)."
         waiveDisabled
@@ -192,9 +200,10 @@ export interface ItemPaneProps {
   business: Business
   cells: CellStatus[]
   recipe?: string
+  now: number
 }
 
-export function ItemPane({ item, pack, business, cells, recipe }: ItemPaneProps) {
+export function ItemPane({ item, pack, business, cells, recipe, now }: ItemPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
   return (
@@ -204,6 +213,7 @@ export function ItemPane({ item, pack, business, cells, recipe }: ItemPaneProps)
         pack={pack}
         businesses={[business]}
         status={{ [business.id]: cells }}
+        now={now}
         onOpenCell={cell => router.push(href('cell', `${cell.asset}:${cell.item}`), { scroll: false })}
         onClose={() => router.push(href(null), { scroll: false })}
         className="shrink-0 overflow-visible"

@@ -232,6 +232,7 @@ export default async function BusinessPage({
           {...(history[0] ? { runId: history[0].checkRunId } : {})}
           recipe={await recipeOf(database, business.id, key)}
           recheck={runChecksAction.bind(null, slug, [key])}
+          now={Date.now()}
         />
       )
     }
@@ -245,6 +246,7 @@ export default async function BusinessPage({
           business={grid.business}
           cells={grid.cells.filter(cell => cell.item === found.item.key)}
           recipe={await recipeOf(database, business.id, found.item.key)}
+          now={Date.now()}
         />
       )
   }
@@ -269,7 +271,7 @@ export default async function BusinessPage({
         </LinkButton>
       )
     return (
-      <Shell login={user.login} businesses={nav} crumbs={crumbs} pane={detail} paneLabel="Details" paneClose={paneClose}>
+      <Shell login={user.login} businesses={nav} crumbs={crumbs} pane={detail} paneLabel="Details" paneClose={paneClose} paneModal>
         <Steps
           title={`Set up ${business.name}`}
           lead={`${progress.done} of ${progress.of} steps done. Next, the grid: every asset against every item of its standards.`}
@@ -417,6 +419,7 @@ export default async function BusinessPage({
       }
       pane={pane || undefined}
       paneLabel={detail ? 'Details' : `Edit ${business.name}`}
+      paneModal={Boolean(detail)}
       paneClose={paneClose}
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-6">

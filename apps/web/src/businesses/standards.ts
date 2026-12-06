@@ -237,6 +237,9 @@ export async function recipeOf(db: Db, businessId: string, key: string): Promise
   const builtin = builtinRecipe(key)
   if (builtin) return builtin
   for (const source of await sourcesOf(db, businessId))
-    for (const pack of source.packs as CliPack[]) for (const item of pack.items) if (item.key === key) return item.recipe
+    for (const pack of source.packs as CliPack[])
+      for (const item of pack.items)
+        // A third party's images would load from their server when the pane opens: their alt text stays instead.
+        if (item.key === key) return item.recipe?.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
   return undefined
 }
