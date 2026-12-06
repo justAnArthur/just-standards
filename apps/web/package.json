@@ -1,0 +1,43 @@
+{
+  "name": "just-standards-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The just-standards web app: sign in with GitHub, pick repos and standards, and watch the grid of assets × items.",
+  "properties": {
+    "gitCommitScopeRelatedNames": "web,standards-web"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "vercel-build": "bun src/db/migrate.ts && next build",
+    "start": "next start",
+    "check": "tsc -p . --noEmit",
+    "test": "bun test ./src",
+    "e2e": "playwright test",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun src/db/migrate.ts"
+  },
+  "dependencies": {
+    "@justanarthur/modo-ui": "2.10.1",
+    "@justanarthur/modo-ui-standards": "0.5.0",
+    "better-auth": "1.7.29",
+    "drizzle-orm": "0.45.4",
+    "next": "16.5.0",
+    "postgres": "^4.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@playwright/test": "1.65.2",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@unocss/postcss": "66.13.1",
+    "drizzle-kit": "0.31.11",
+    "typescript": "^5.9.0",
+    "unocss": "66.13.1"
+  }
+}

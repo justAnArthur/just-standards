@@ -1,0 +1,61 @@
+// The one reader of the web app's environment: every variable it reads, with its default.
+import { z } from 'zod'
+
+const secret = z.string().min(32, 'at least 32 characters')
+
+export const Env = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /** Set by Vercel: which kind of deployment this is. Unset locally. */
+  VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
+  /** Set by Vercel: this deployment's host, its branch's host, and the production host. */
+  VERCEL_URL: z.string().optional(),
+  VERCEL_BRANCH_URL: z.string().optional(),
+  VERCEL_PROJECT_PRODUCTION_URL: z.string().optional(),
+
+  /**
+   * Postgres (Neon through the Vercel Marketplace sets it, a branch per preview). `pglite://<dir>` keeps an
+   * in-process Postgres in that folder, for local development without a server.
+   */
+  DATABASE_URL: z.string().default('pglite://.pglite'),
+  /** Neon's direct (unpooled) connection, for migrations. */
+  DATABASE_URL_UNPOOLED: z.string().optional(),
+
+  /** Signs sessions and encrypts what Better Auth stores. */
+  BETTER_AUTH_SECRET: secret.optional(),
+  /** This app's own origin; derived from Vercel's variables when unset. */
+  BETTER_AUTH_URL: z.url().optional(),
+
+  /** The GitHub App's user OAuth: its Client ID and a client secret. Sign-in is off until both are set. */
+  GITHUB_APP_CLIENT_ID: z.string().optional(),
+  GITHUB_APP_CLIENT_SECRET: z.string().optional(),
+  /** The GitHub App itself (installations, webhooks; phase 2). Written by scripts/github-app.ts. */
+  GITHUB_APP_ID: z.string().optional(),
+  GITHUB_APP_SLUG: z.string().optional(),
+  GITHUB_APP_WEBHOOK_SECRET: z.string().optional(),
+  GITHUB_APP_PRIVATE_KEY: z.string().optional(),
+  /** Shared by production and previews: production takes GitHub's callback and hands the profile to the preview. */
+  OAUTH_PROXY_SECRET: secret.optional(),
+
+  /** Who may sign in with GitHub: comma-separated logins, `*` for anyone. */
+  ALLOWED_GITHUB_LOGINS: z.string().default('justAnArthur'),
+
+  /** Turns on the test-only sign-in (Playwright). Ignored in production. */
+  TEST_SIGN_IN_SECRET: secret.optional(),
+})
+export type Env = z.infer<typeof Env>
+
+/** The environment, parsed on each call (tests change it); a wrong value fails here with the variable's name. */
+export const env = (source: Record<string, string | undefined> = process.env): Env => Env.parse(source)
+
+/** Production is Vercel's production deployment, or a production build run anywhere else. */
+export const isProduction = (e: Env) => e.VERCEL_ENV === 'production' || (e.VERCEL_ENV === undefined && e.NODE_ENV === 'production')
+
+/** This deployment's origin: the configured one, else the one Vercel gives this kind of deployment. */
+export function appUrl(e: Env): string {
+  if (e.BETTER_AUTH_URL) return e.BETTER_AUTH_URL
+  const host = e.VERCEL_ENV === 'production' ? e.VERCEL_PROJECT_PRODUCTION_URL : (e.VERCEL_BRANCH_URL ?? e.VERCEL_URL)
+  return host ? `https://${host}` : 'http://localhost:3000'
+}
+
+/** Where production lives, for the OAuth proxy; undefined off Vercel. */
+export const productionUrl = (e: Env) => (e.VERCEL_PROJECT_PRODUCTION_URL ? `https://${e.VERCEL_PROJECT_PRODUCTION_URL}` : undefined)
