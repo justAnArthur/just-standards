@@ -78,3 +78,51 @@ test('junk: a DIČ that is not the IČ DPH, and JSON-LD with a fabricated VAT ID
     'DIČ 2020317079 and IČ DPH SK2020317068 differ (IČ DPH is SK and the DIČ)',
   ])
 })
+
+const factsFor = (footer: string) => factsOf('Acme', [{ url: 'https://acme.example/', html: page(footer) }])
+
+test('a price line with "VAT" is not a VAT number, and UK and Swiss numbers are read in their format', async () => {
+  const prices = await factsFor(`${FOOTER} ALL PRICES EXCL. VAT AND SHIPPING. Prices incl. VAT at 20 %.`)
+  expect(prices.vat).toEqual(['SK2020317068'])
+  expect(factGaps(prices)).toEqual([])
+
+  const uk = await factsFor('Acme Trading Ltd, 1 High Street, London EC1A 1BB. Company number 01234567. VAT No. GB123456789. hello@acme.co.uk')
+  expect(uk.vat).toEqual(['GB123456789'])
+  expect(factGaps(uk)).toEqual([])
+  const swiss = await factsFor('Acme AG, Bahnhofstrasse 1, 8001 Zürich. HRB 12345. UID: CHE-123.456.789 MWST. info@acme.ch')
+  expect(swiss.vat).toEqual(['CHE123456789'])
+  expect(factGaps(swiss)).toEqual([])
+})
+
+test('legal forms across the EU, the register labels KvK, RCS, Org.nr, CVR-nr. and HRB, and a Polish postcode', async () => {
+  const facts = await factsFor(
+    `Acme AB, Org.nr 556123-4567. Acme Oy. Acme d.o.o. Muster GmbH & Co. KG, Amtsgericht München HRB 12345. Acme S.L. Acme B.V., KvK-nummer: 12345678.
+     Acme SAS, RCS Paris B 123 456 789. Acme ApS, CVR-nr. 10150817. Acme sp. z o.o., ul. Prosta 1, 00-950 Warszawa. biuro@acme.pl`,
+  )
+  expect(facts.names).toEqual(
+    expect.arrayContaining(['Acme AB', 'Acme Oy', 'Acme d.o.o.', 'Muster GmbH & Co. KG', 'Acme S.L.', 'Acme B.V.', 'Acme SAS', 'Acme ApS', 'Acme sp. z o.o.']),
+  )
+  expect(facts.ids).toEqual(['Org.nr 556123-4567', 'HRB 12345', 'KvK 12345678', 'RCS 123 456 789', 'CVR 10150817'])
+  expect(facts.addresses.some(address => address.includes('00-950 Warszawa'))).toBe(true)
+  expect(factGaps(facts)).toEqual([])
+})
+
+test('a sole trader and a municipality named next to a valid IČO are an operator; the web agency a credit names is not', async () => {
+  const trader = await factsFor('Ján Novák - NOVASTAV, IČO 35763469, Hlavná 5, 900 01 Modra. novak@novastav.sk')
+  expect(trader).toMatchObject({ names: [], holders: ['Ján Novák - NOVASTAV'] })
+  expect(factGaps(trader)).toEqual([])
+  const town = await factsFor('Mesto Senec, Mierové námestie 8, 903 01 Senec, IČO: 00305065. podatelna@senec.sk')
+  expect(town.holders).toEqual(['Mesto Senec'])
+  expect(factGaps(town)).toEqual([])
+
+  expect((await factsFor(`${FOOTER} Web vytvorilo Studio Pixel s.r.o.`)).names).toEqual(['Acme Rent s.r.o.'])
+})
+
+test("junk: a person's name next to a made-up IČO is no operator", async () => {
+  const facts = await factsFor('Ján Novák, IČO 12345678, Hlavná 5, 900 01 Modra. novak@example.sk')
+  expect(facts.holders).toEqual([])
+  expect(factGaps(facts)).toEqual([
+    'no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)',
+    'IČO 12345678 is not a valid IČO (8 digits with a check digit)',
+  ])
+})

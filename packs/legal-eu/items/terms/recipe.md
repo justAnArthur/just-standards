@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: the home page links, in its language, to the terms (Slovak: "Všeobecné obchodné podmienky", "Podmienky prenájmu", "Reklamačný poriadok"; English: "Terms and conditions", "Rental conditions"; German: "AGB"; Faroese: "Leigutreytir"), each linked page is an HTML page in that language of at least 250 words, and together they say what the price is and how it is paid, how a consumer withdraws or cancels, and how complaints and liability are handled.
+The check passes on the PR's preview: the home page links, in its language, to the terms (Slovak: "Všeobecné obchodné podmienky", "Podmienky prenájmu", "Reklamačný poriadok"; English: "Terms and conditions", "Rental conditions"; German: "AGB"; Faroese: "Leigutreytir"), each linked page is an HTML page in that language of at least 250 words, and, when the site sells (prices, a cart, checkout or booking, Product/Offer data), together they say what the price is and how it is paid, how a consumer withdraws or cancels, and how complaints and liability are handled.
 
 ## Make what is missing
 - **The link:** add it to the shared footer, labelled from the locale's translations, and to the booking flow's last step before payment.
