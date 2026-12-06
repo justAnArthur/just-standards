@@ -42,9 +42,10 @@ export const DETECTABLE = Object.keys(STOPWORDS)
 
 /**
  * The language of `text`, or undefined when it can't be told: too few common words, or two languages too close. With
- * `among`, only those languages are compared (a site's own), which makes close pairs reliable.
+ * `among`, only those languages are compared (a site's own), which makes close pairs reliable; `margin` is how many times
+ * the next language's hits the winner must count.
  */
-export function detectLanguage(text: string, among: string[] = DETECTABLE): Detected | undefined {
+export function detectLanguage(text: string, among: string[] = DETECTABLE, margin = MARGIN): Detected | undefined {
   const words = text.toLowerCase().match(/\p{L}+/gu) ?? []
   const counts = new Map<string, number>()
   for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
@@ -54,6 +55,15 @@ export function detectLanguage(text: string, among: string[] = DETECTABLE): Dete
     .sort((a, b) => b.hits - a.hits)
   const [best, next] = scored
   if (!best || best.hits < MIN_HITS) return undefined
-  if (next && best.hits < MARGIN * next.hits) return undefined
+  if (next && best.hits < margin * next.hits) return undefined
   return { language: best.language, hits: best.hits, ...(next ? { runnerUp: next } : {}) }
 }
+
+/** Languages close enough that a short text of one reads as another: Norwegian, Danish and Swedish; Czech and Slovak. */
+const CLOSE = [
+  ['nb', 'nn', 'no', 'da', 'sv'],
+  ['cs', 'sk'],
+]
+
+/** Whether `a` and `b` (ISO 639-1) are the same language, or close enough that this detector can't be trusted between them. */
+export const compatibleLanguages = (a: string, b: string) => a === b || CLOSE.some(group => group.includes(a) && group.includes(b))
