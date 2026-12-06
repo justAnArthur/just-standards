@@ -1,7 +1,7 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { perApp, rangeOf } from 'just-standards/sdk/next'
 
-const registry = () => process.env.STANDARDS_NPM_REGISTRY ?? 'https://registry.npmjs.org'
+const registry = () => env().STANDARDS_NPM_REGISTRY
 
 let latest: Promise<string> | undefined
 

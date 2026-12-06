@@ -2,8 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
 import { dependencyVersion } from './deps.ts'
-import { expandHome, type LoadedItem, type Workspace } from '../workspace/index.ts'
-import type { Asset, Business, Result } from '../workspace/index.ts'
+import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
 const CONCURRENCY = 6

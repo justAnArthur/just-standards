@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Context, crawl, get, type Outcome, type Page, pathOf } from 'just-standards/sdk'
+import { type Context, crawl, env, get, type Outcome, type Page, pathOf } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { exec, listed, spaced } from '../../shared.ts'
 
@@ -10,10 +10,10 @@ const PAGES = 3
 const SHOWN = 5
 const USER_AGENT = 'just-standards/0.1 html-valid (+https://github.com/justAnArthur/just-standards; one page a second at most)'
 const LOCAL_TIMEOUT_MS = 120_000
-const nuUrl = () => process.env.STANDARDS_NU_URL ?? 'https://validator.w3.org/nu/'
+const nuUrl = () => env().STANDARDS_NU_URL
 /** The public checker asks for no excessive load: one request a second at most, from the whole process. */
-const gapMs = () => Number(process.env.STANDARDS_NU_GAP_MS ?? 1_000)
-const RETRY_MS = () => Number(process.env.STANDARDS_NU_RETRY_MS ?? 5_000)
+const gapMs = () => env().STANDARDS_NU_GAP_MS
+const RETRY_MS = () => env().STANDARDS_NU_RETRY_MS
 
 /** One message of the checker's JSON output (`out=json`). */
 export interface Message {
@@ -33,7 +33,7 @@ export interface Message {
 export function localChecker(): string[] | undefined {
   const vnu = Bun.which('vnu')
   if (vnu) return [vnu]
-  const jar = process.env.STANDARDS_VNU_JAR
+  const jar = env().STANDARDS_VNU_JAR
   if (jar && Bun.which('java')) return ['java', '-jar', jar]
 }
 

@@ -25,7 +25,9 @@ export async function exec(cmd: string[], { cwd, timeoutMs, env }: { cwd?: strin
   const stop = (signal: NodeJS.Signals) => {
     try {
       process.kill(-proc.pid, signal)
-    } catch {}
+    } catch {
+      // the group already exited
+    }
   }
   const timer = setTimeout(() => {
     timedOut = true
@@ -47,6 +49,7 @@ export async function exec(cmd: string[], { cwd, timeoutMs, env }: { cwd?: strin
 }
 
 /** Text without terminal colors, for evidence. */
+// eslint-disable-next-line no-control-regex -- ANSI colour codes start with ESC (\x1b): matching it is the point
 export const plain = (text: string) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
 
 const last = new Map<string, number>()

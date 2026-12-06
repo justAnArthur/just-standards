@@ -10,7 +10,6 @@ const run = async (files: Record<string, string>) => {
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
-const many = (dir: string, count: number, ext = 'ts') => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${dir}/file${i}.${ext}`, `export const x${i} = ${i}\n`]))
 
 test('an import past a module entry fails, naming the module whose seam it crosses', async () => {
   const outcome = await run({

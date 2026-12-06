@@ -109,7 +109,9 @@ export async function missingWorkspaceModules(output: string, root: string) {
     try {
       const name = ((await Bun.file(join(root, path)).json()) as { name?: string }).name
       if (name) names.add(name)
-    } catch {}
+    } catch {
+      // not a readable manifest: it names no package
+    }
   }
   const packageOf = (spec: string) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/')
   return [...new Set([...wanted].map(packageOf).filter(name => names.has(name)))]

@@ -1,15 +1,16 @@
 import type { Page } from 'playwright-core'
 import { type Context, local, type Outcome, siteOf, type Visit } from 'just-standards/sdk'
 
-declare const performance: any
+/** The Resource Timing entries in-page code reads (no DOM lib: see just-standards/sdk/dom). */
+declare const performance: { getEntriesByType(type: 'resource'): { name: string; initiatorType: string; renderBlockingStatus?: string }[] }
 
 /** In the page: the resources Chromium reports as render-blocking (Resource Timing's `renderBlockingStatus`). */
 const blocking = (page: Page) =>
   page.evaluate(() =>
     performance
       .getEntriesByType('resource')
-      .filter((entry: any) => entry.renderBlockingStatus === 'blocking')
-      .map((entry: any) => ({ url: String(entry.name), type: String(entry.initiatorType) })),
+      .filter(entry => entry.renderBlockingStatus === 'blocking')
+      .map(entry => ({ url: String(entry.name), type: String(entry.initiatorType) })),
   ) as Promise<{ url: string; type: string }[]>
 
 export const probe = blocking

@@ -1,7 +1,6 @@
 import { tmpdir } from 'node:os'
 import { get } from '../expect.ts'
-import { expandHome } from '../../workspace/index.ts'
-import type { Check, Outcome } from '../../workspace/index.ts'
+import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { resolve } from '../web/index.ts'
 

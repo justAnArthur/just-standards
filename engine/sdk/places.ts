@@ -1,11 +1,7 @@
 // What the local-business items share: a page's visible text and links, its JSON-LD, phone numbers and addresses compared
 // loosely, the locations the business context lists, and one survey per site of the pages where locations are told.
 import { join } from 'node:path'
-import type { Context } from '../core/checks/index.ts'
-import { resolve } from '../core/checks/index.ts'
-import { sitemapOf, sitemapPages } from '../core/checks/index.ts'
-import { get, isPreview, local } from '../core/checks/index.ts'
-import { decode, select } from '../core/checks/index.ts'
+import { type Context, decode, get, isPreview, local, resolve, select, sitemapOf, sitemapPages } from '../core/checks/index.ts'
 import { CONTACT, hostOf, linksOf, pathOf, pick, type Link } from './links.ts'
 
 export { pathOf } from './links.ts'
@@ -327,9 +323,9 @@ export function samePhone(a: string, b: string) {
 }
 
 // one separator at most between digits, and a `(0)` after the country code: "+421 900 200 200 (0,60 €/min)" ends at 200
-const INTERNATIONAL = /(?<![\w+])\+[1-9]\d{0,3}(?:\s?\(0\))?(?:[ \u00a0.\/-]?\d){5,13}(?!\d)/g
+const INTERNATIONAL = /(?<![\w+])\+[1-9]\d{0,3}(?:\s?\(0\))?(?:[ \u00a0./-]?\d){5,13}(?!\d)/g
 const LABELED =
-  /(?:\btel\b\.?|telef[oó]n\w*|phone|mobil\w*|\bmob\b\.?|\bgsm\b|call us|volajte|zavolajte|infolinka|hotline|s[ií]mi|telefon)\s*[:.]?\s*((?:\+|00)?\d(?:[ \u00a0.\/-]?\d){6,14})(?!\d)/gi
+  /(?:\btel\b\.?|telef[oó]n\w*|phone|mobil\w*|\bmob\b\.?|\bgsm\b|call us|volajte|zavolajte|infolinka|hotline|s[ií]mi|telefon)\s*[:.]?\s*((?:\+|00)?\d(?:[ \u00a0./-]?\d){6,14})(?!\d)/gi
 
 /** The phone numbers written in a text: international ones (`+421 …`) anywhere, national ones after a label (`Tel.: 02/…`). */
 export function phonesIn(text: string) {

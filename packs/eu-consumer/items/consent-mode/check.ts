@@ -1,7 +1,13 @@
 import type { Page } from 'playwright-core'
 import type { Context, Outcome, Visit } from 'just-standards/sdk'
 
-declare const window: any
+/** What Google's tags leave on window; all of it is the page's, so read as unknown and narrowed. */
+declare const window: {
+  dataLayer?: unknown
+  google_tag_data?: { ics?: { entries?: Record<string, { default?: boolean; update?: boolean } | undefined> } }
+  gtag?: unknown
+  google_tag_manager?: unknown
+}
 
 /** The four signals of Consent Mode v2; the last two are what v2 added. */
 const SIGNALS = ['ad_storage', 'analytics_storage', 'ad_user_data', 'ad_personalization'] as const
@@ -21,9 +27,9 @@ interface Probe {
 function read(): Probe {
   const dl = window.dataLayer
   const dataLayer = Array.isArray(dl)
-    ? dl.map((entry: any) => {
+    ? dl.map((entry: unknown) => {
         try {
-          if (Object.prototype.toString.call(entry) === '[object Arguments]') return { args: JSON.parse(JSON.stringify(Array.from(entry))) }
+          if (Object.prototype.toString.call(entry) === '[object Arguments]') return { args: JSON.parse(JSON.stringify(Array.from(entry as ArrayLike<unknown>))) }
           return { push: JSON.parse(JSON.stringify(entry)) }
         } catch {
           return { unreadable: true as const }
@@ -32,7 +38,7 @@ function read(): Probe {
     : null
   const entries = window.google_tag_data?.ics?.entries
   const ics = entries
-    ? Object.fromEntries(Object.entries(entries).map(([key, value]: [string, any]) => [key, { default: value?.default, update: value?.update }]))
+    ? Object.fromEntries(Object.entries(entries).map(([key, value]) => [key, { default: value?.default, update: value?.update }]))
     : null
   return { dataLayer, ics, gtag: typeof window.gtag === 'function', gtm: !!window.google_tag_manager }
 }

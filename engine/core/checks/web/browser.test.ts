@@ -2,8 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize } from '../expect.ts'
-import type { LoadedItem } from '../../workspace/index.ts'
-import { type Asset, type Business, Check } from '../../workspace/index.ts'
+import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
 // a real browser: loading a page, letting it settle and probing it takes seconds

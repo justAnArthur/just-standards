@@ -10,7 +10,6 @@ const run = async (files: Record<string, string>) => {
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
-const many = (dir: string, count: number, ext = 'ts') => Object.fromEntries(Array.from({ length: count }, (_, i) => [`${dir}/file${i}.${ext}`, `export const x${i} = ${i}\n`]))
 
 const glossary = (terms: string[]) => `# Standards\n\nWhat a business holds its assets to.\n\n## Language\n\n${terms.map(t => `**${t}**:\nA thing.\n_Avoid_: stuff\n`).join('\n')}`
 const code = {

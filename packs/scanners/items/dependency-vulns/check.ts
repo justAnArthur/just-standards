@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { exec, listed } from '../../shared.ts'
 import { LOCKFILES, type Locked, parseLockfile } from './lockfiles.ts'
@@ -10,7 +10,7 @@ const BATCH = 1000
 const MAX_PAGES = 10
 const SHOWN = 8
 const FAILING = new Set<Severity>(['critical', 'high'])
-const osv = () => (process.env.STANDARDS_OSV_URL ?? 'https://api.osv.dev').replace(/\/$/, '')
+const osv = () => env().STANDARDS_OSV_URL.replace(/\/$/, '')
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown'
 const ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'unknown']

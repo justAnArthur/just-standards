@@ -1,7 +1,8 @@
 import type { Page } from 'playwright-core'
 import { type Context, dismissConsent, type Focus, type Outcome, type Visit } from 'just-standards/sdk'
+import type { DomDocument, DomField } from 'just-standards/sdk/dom'
 
-declare const document: any, innerHeight: number, scrollY: number
+declare const document: DomDocument, innerHeight: number, scrollY: number
 
 const TARGETS = 20
 const SHOWN = 4
@@ -16,16 +17,16 @@ interface Probe {
 
 /** In the page: marks what Tab must reach, the visible header links and buttons and the form controls of the first two screens. */
 function markTargets(max: number) {
-  const shown = (el: any) =>
-    !el.closest('[inert],[aria-hidden=true]') && !el.disabled && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
+  const shown = (el: DomField) =>
+    !el.closest('[inert],[aria-hidden=true]') && !el.disabled && el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) &&
     el.getBoundingClientRect().width > 1
   const header = [...document.querySelectorAll('header a[href], nav a[href], header button, [role=banner] a[href], [role=banner] button')]
   const forms = [...document.querySelectorAll('main input:not([type=hidden]), main select, main textarea, main button, form input:not([type=hidden]), form select, form textarea')].filter(
-    (el: any) => el.getBoundingClientRect().top + scrollY < innerHeight * 2,
+    el => el.getBoundingClientRect().top + scrollY < innerHeight * 2,
   )
   const seen = new Set()
   const targets: { id: string; tag: string; text: string }[] = []
-  for (const el of [...header, ...forms] as any[]) {
+  for (const el of [...header, ...forms] as DomField[]) {
     if (seen.has(el) || targets.length >= max || !shown(el)) continue
     seen.add(el)
     const id = String(targets.length)
@@ -34,7 +35,7 @@ function markTargets(max: number) {
     targets.push({ id, tag: el.tagName.toLowerCase(), text: String(label).replace(/\s+/g, ' ').trim().slice(0, 40) })
   }
   const tabbable = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, [tabindex], summary, iframe')].filter(
-    (el: any) => el.tabIndex >= 0 && shown(el),
+    el => el.tabIndex >= 0 && shown(el),
   ).length
   return { targets, tabbable }
 }

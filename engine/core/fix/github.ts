@@ -1,5 +1,4 @@
-import { run } from '../shell/index.ts'
-import { ghBin, RunError } from '../shell/index.ts'
+import { ghBin, run, RunError } from '../shell/index.ts'
 
 interface Account {
   state: string
@@ -25,7 +24,9 @@ export async function githubStatus(): Promise<GithubStatus> {
   let hosts: Record<string, Account[]> = {}
   try {
     hosts = JSON.parse(status.stdout).hosts ?? {}
-  } catch {}
+  } catch {
+    // gh printed no JSON: treated as signed in nowhere
+  }
   const account = hosts['github.com']?.find(a => a.active && a.state === 'success')
   return account ? { loggedIn: true, user: account.login, protocol: account.gitProtocol } : { loggedIn: false }
 }

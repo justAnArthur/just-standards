@@ -17,6 +17,14 @@ bun run check
 ```
 
 ```bash
+bun run lint
+```
+
+```bash
+bun run format
+```
+
+```bash
 bun test ./engine ./packs
 ```
 
@@ -41,6 +49,8 @@ app/src/                the desktop app: ui/, hooks/, domain/, native/
 
 - A module is entered through its `index.ts`. Import `engine/core/checks/index.ts`, not `engine/core/checks/kinds/http.ts`, from outside `engine/core/checks`. Dependencies point one way: `fix` and `catalog` use `checks`, `checks` uses `workspace`, all may use `shell`.
 - Design notes and plans stay out of git (`docs/` is ignored); what the code needs explained lives next to it.
+- The environment is read only through `env()` (`engine/core/env`, `just-standards/sdk` for packs): one zod schema with every variable and its default.
+- In-page code (functions handed to `page.evaluate`) is typed with the DOM facade in `engine/core/checks/web/dom.ts` (`just-standards/sdk/dom`), never `any`: the DOM lib would clash with Bun's types.
 - A pack imports only `just-standards/sdk` and its own files; `standards validate` fails anything else.
 - The `architecture` pack checks this repo too (`module-layout`, `module-seams`, `domain-glossary`): keep them passing.
 - Commits are Conventional Commits with a scope (`feat(packs):`, `fix(core):`), see `.github/AGENTS.md`; the release workflow reads them.
