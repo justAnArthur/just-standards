@@ -54,9 +54,14 @@ export const PRIVACY: Words = {
   fr: /confidentialit|données personnelles|rgpd/,
   es: /privacidad|protección de datos/,
   it: /privacy|protezione dei dati|trattamento dei dati/,
+  nl: /privacy|persoonsgegevens|gegevensbescherming/,
+  sv: /integritet|personuppgift|dataskydd/,
+  fi: /tietosuoja|yksityisyy|henkilötie/,
+  pt: /privacidade|proteção de dados|dados pessoais/,
+  ro: /confiden[țţt]ialitate|protec[țţt]ia datelor|date(?:le)? personale|date cu caracter personal/,
   '*': /\bgdpr\b/,
 }
-export const PRIVACY_HREF = /privacy|gdpr|osobn\w*-udaj|datenschutz|privatliv|persons?upplysing|datuvernd/
+export const PRIVACY_HREF = /privacy|gdpr|osobn\w*-udaj|datenschutz|privatliv|persons?upplysing|datuvernd|integritet|tietosuoja|privacidade/
 
 export const TERMS: Words = {
   sk: /obchodn\S* podmien|\bvop\b|podmien\S* prenájm|nájomn\S* zmluv|zmluvn\S* podmien|reklamačn\S* poriad/,
@@ -71,8 +76,13 @@ export const TERMS: Words = {
   fr: /conditions|\bcgv\b|\bcgu\b/,
   es: /condiciones|términos/,
   it: /condizioni|termini/,
+  nl: /voorwaarden/,
+  sv: /villkor/,
+  fi: /ehdot|käyttöehdot/,
+  pt: /termos|condições/,
+  ro: /termeni|condi[țţt]ii/,
 }
-export const TERMS_HREF = /terms|conditions|podmienk|\bvop\b|agb|treytir|vilkar|reklamac/
+export const TERMS_HREF = /terms|conditions|podmienk|\bvop\b|agb|treytir|vilkar|reklamac|voorwaarden|villkor|ehdot|termos|termeni/
 /** The complaints procedure, which the terms often hold; reported, not required. */
 export const COMPLAINTS = /reklamačn\S* (poriad|podmien)|reklamační řád|complaints|beschwerde|reklamation|klagu|kæru/
 

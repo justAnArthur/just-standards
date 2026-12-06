@@ -405,6 +405,11 @@
    {
     "version": 3,
     "date": "2026-12-06",
+    "notes": "keyboard takes one target per radio group (its checked radio, else the first) and skips a spam honeypot out of the Tab order or off the page; html-lang judges only a declared language the detector knows, by a clear margin, and never between Norwegian, Danish and Swedish or Czech and Slovak, so a short lang=\"nb\" page no longer fails as Danish."
+   },
+   {
+    "version": 3,
+    "date": "2026-12-06",
     "notes": "Strict: a pass means a real fix. alt-text catches junk alt (file names, placeholders, one alt pasted on every image); html-lang reads the crawl and fails a lang that isn't the copy's language; viewport reads the crawl and fails initial-scale under 1; axe reads five pages; keyboard fails a transparent focus ring; skip-link reads three pages and presses Enter on the link; reduced-motion scrolls the page. Each item has a junk fixture, an owning layer and forbidden shortcuts; must items a verify.md."
    },
    {
@@ -2275,7 +2280,7 @@
  },
  {
   "id": "legal-eu",
-  "version": 4,
+  "version": 5,
   "title": "EU consumer law",
   "description": "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking.",
   "kind": "outcome",
@@ -2604,8 +2609,8 @@
    },
    {
     "id": "terms",
-    "version": 2,
-    "title": "The home page links the terms, and they cover the price, cancellation and complaints",
+    "version": 3,
+    "title": "The home page links the terms, and a selling site's terms cover the price, cancellation and complaints",
     "label": "terms",
     "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; Slovak and EU consumer law make them binding only when they were available",
     "applies_to": [
@@ -2655,6 +2660,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-06",
+    "notes": "terms (v3): the price, withdrawal and complaints are asked only of a site that sells (a price, a cart, checkout or booking link, Product/Offer JSON-LD); terms of use elsewhere need only be a page to read; word edges read accented letters (Hungarian ár). privacy: Dutch, Swedish, Finnish, Portuguese and Romanian word lists; in a language without one, only the length, language and controller are judged and the evidence says so; the controller may be any company or valid ID the policy names, and a footer credit (Web vytvorilo, Made by) is never the operator. company: words after a VAT label are judged only when they are a VAT number with a known prefix (UK GB, Swiss CHE and Norwegian numbers too); more legal forms (AB, Oy, d.o.o., S.L., SIA, OÜ…); a sole trader's or municipality's name before a valid IČO counts; KvK, RCS, Org.nr and CVR-nr. labels; UK and Polish postcodes. The SDK's legal-page link words read nl, sv, fi, pt and ro."
+   },
    {
     "version": 4,
     "date": "2026-12-06",
@@ -2898,7 +2908,7 @@
  },
  {
   "id": "nextjs",
-  "version": 4,
+  "version": 5,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -2965,7 +2975,7 @@
    },
    {
     "id": "cache-components",
-    "version": 3,
+    "version": 4,
     "title": "With cacheComponents: no segment config, and 'use cache' scopes async and free of request data",
     "label": "cache components",
     "why": "with cacheComponents on, `export const dynamic` and its siblings, and a generateStaticParams that returns no params, fail `next build`; a 'use cache' function that reads cookies() or headers(), even through a helper, fails with next-request-in-use-cache at request time, after the build passed; a cached function that isn't async fails the build",
@@ -3416,6 +3426,11 @@
   ],
   "changelog": [
    {
+    "version": 5,
+    "date": "2026-12-06",
+    "notes": "cache-components v4: segment config counts only in route segment files (page, layout, route, template, default), not in a helper module under app/ that exports `revalidate`; a guard `if (!posts) return []` before generateStaticParams's real return is no longer an empty generateStaticParams."
+   },
+   {
     "version": 4,
     "date": "2026-12-06",
     "notes": "Strict: every item has a junk fixture, a recipe naming the owning layer and the forbidden shortcuts, and every must a verify.md. apis-current merges async-request-apis, deprecated-apis and removed-apis (their keys are its aliases), and also finds request APIs read through a local wrapper, and APIs re-exported through a wrapper file or read off a namespace. cache-components merges no-segment-config and use-cache-scope: not applicable without cacheComponents (it used to pass), segment config in an export list counts, and so do cookies()/headers() read through a helper, in the file or imported. metadata-api v2: every root layout's metadata needs a real title and description (an empty `metadata = {}` fails), and head tags in components outside app/ count. next-font v2: font CSS or files from any other host (a <link>, @import or @font-face), not only four CDNs. proxy v2: not applicable without a middleware or proxy file; a proxy.ts must export a function; an edge runtime only counts in the middleware's config. env-vars v2: a secret's value or a secret variable behind an innocent NEXT_PUBLIC_ name, and secrets inlined by next.config `env`. image-config v2: wildcards over a TLD, any label or a shared host fail. next-image v2: the lint marker needs a reason, and file-wide disables and createElement('img') count. next-script v2: hand-written script loaders count. framework-current v2: reads the installed or locked version; a dist-tag without a lockfile fails. Removed: error-pages (now the Next.js section of content/not-found's recipe) and lint (merged into code-quality/lint)."
@@ -3604,6 +3619,11 @@
    {
     "version": 2,
     "date": "2026-12-06",
+    "notes": "analytics reads request bodies (a GA4 page_view batched in a POST), knows Mixpanel, Segment and Pirsch besides the ten tools, and counts a request only on a tool's own collector or a first-party proxy speaking its protocol (GA4 v=2&tid=G-…&en=page_view, Plausible {\"n\":\"pageview\"}…); a site's own /api/event answering 200 is no pageview."
+   },
+   {
+    "version": 2,
+    "date": "2026-12-06",
     "notes": "Strict. analytics (must again) is checked in a browser: the home page sends a pageview, after accepting the cookie banner where there is one, under a real ID; an ID in the HTML that sends nothing fails. no-console-errors reads five pages, scrolled to the end. Junk fixtures, owning layer and forbidden shortcuts; verify.md for analytics. domain-expiry (v2): a site on a platform subdomain (vercel.app, github.io…) is not applicable instead of passing; WHOIS reads the registry's expiry field before a registrar's, and an expiry more than ten years out is an error, not a pass."
    },
    {
@@ -3617,7 +3637,7 @@
  },
  {
   "id": "payload",
-  "version": 3,
+  "version": 4,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
@@ -3667,7 +3687,7 @@
    },
    {
     "id": "media-storage",
-    "version": 2,
+    "version": 3,
     "title": "Uploads go to object storage, not the server's disk",
     "label": "Media storage",
     "why": "a deployment's disk is thrown away on the next deploy (on Vercel it is read-only), so media uploaded by editors vanish or fail; a storage adapter keeps them in object storage and serves them from there",
@@ -3808,6 +3828,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-06",
+    "notes": "media-storage v3: the upload collections are the object literals with their own `upload:` key, so a payload.config.ts with users and pages no longer asks the adapter to store them; nested options (`media: { prefix }`) no longer hide the next key, `[Media.slug]` resolves to the collection, and two adapters for two collections pass together."
+   },
    {
     "version": 3,
     "date": "2026-12-06",
@@ -4487,7 +4512,7 @@
  },
  {
   "id": "security",
-  "version": 4,
+  "version": 5,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -4583,7 +4608,7 @@
    },
    {
     "id": "email-auth",
-    "version": 2,
+    "version": 3,
     "title": "A strict SPF and an enforcing DMARC on the domain",
     "label": "SPF + DMARC",
     "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, one over 10 DNS lookups, or a DMARC that applies to part of the mail or reports to nobody protects nothing",
@@ -4867,7 +4892,7 @@
    },
    {
     "id": "tls",
-    "version": 2,
+    "version": 3,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -4915,6 +4940,11 @@
   ],
   "changelog": [
    {
+    "version": 5,
+    "date": "2026-12-06",
+    "notes": "email-auth v3: an SPF include shared by two others is no loop (the walk tracks the include path; the lookups still all count, as RFC 7208 counts them); a subdomain without SPF of its own (app.acme.com, which sends no mail) is judged by its organizational domain's SPF when the DMARC it inherits enforces (sp, else p), and still fails under sp=none. tls v3: the certificate needs 21 days or a third of its lifetime left, whichever is less, so Let's Encrypt's 6-day certificates pass while they are renewed on time."
+   },
+   {
     "version": 4,
     "date": "2026-12-06",
     "notes": "Strict: a pass means a real solution, and every item has a junk fixture. headers v3 absorbs frame-protection, referrer-policy, permissions-policy and server-leak (their keys are its aliases) and reads every response of the crawl sample and a not-found path: HSTS a year with includeSubDomains, nosniff, frame protection, a referrer policy, camera/microphone/geolocation restricted, no version banner (generator meta included). csp v3 reads the crawl sample and asks for object-src 'none', a base-uri and a fresh nonce per response. cookie-flags v2 reads the redirect hops and the login pages too, judges by role (a token value makes a session cookie), and no longer waits for the cookies feature. email-auth v2 fails ?all and +all, ~all without an enforcing DMARC, SPF over 10 lookups, DMARC pct under 100 or without rua. observatory v2 is nice, with B+ as a floor the environment may only raise. tls v2 looks for mixed content (and http:// form targets) on the crawl sample. exposed-files v2 probes .env copies, .git/index and logs, other VCS folders, keys and backups (named after the host too). security-txt v2 wants a mailto: or https: contact, an Expires within a year and a matching Canonical."
@@ -4940,7 +4970,7 @@
  },
  {
   "id": "seo",
-  "version": 3,
+  "version": 4,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -5151,7 +5181,7 @@
    },
    {
     "id": "robots",
-    "version": 3,
+    "version": 4,
     "title": "robots.txt lets search crawlers in and names a working sitemap",
     "label": "robots + sitemap",
     "why": "crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search",
@@ -5630,6 +5660,11 @@
   ],
   "changelog": [
    {
+    "version": 4,
+    "date": "2026-12-06",
+    "notes": "robots v4: a gzipped sitemap (sitemap.xml.gz) and a text sitemap of one URL per line are sitemaps; the crawl reads them too."
+   },
+   {
     "version": 3,
     "date": "2026-12-06",
     "notes": "Strict: a pass means a real solution, each item has a junk fixture, recipes name the owning layer and forbidden shortcuts, must items have a verify.md. Rewritten: robots (read per user-agent group, every Sitemap: line fetched, no sitemap URL disallowed; must again), breadcrumbs (the trail follows the URL path and the visible crumbs; a site with no inner page is n/a), organization (Organization and WebSite JSON-LD with name and url, the name written on the page). Stricter: titles and descriptions (not the site name or the title, no placeholders), indexable (served the same to Googlebot and Bingbot), canonical-self (the canonical doesn't echo the request URL), canonical-host (deep links keep their path and query), internal-links (a catch-all answering 200 fails; no links is n/a), one-h1 (visible text; nice). Merged: seo/url-hygiene into seo/sitemap, which also wants every page the site links to listed (old key kept as an alias). New: seo/faq (FAQPage questions and answers written on the page; it moves from the rental pack's faq-schema, which lives in another repo, so no alias). Dropped: seo/meta-basics (website/meta-basics), covered by seo/titles, seo/descriptions, seo/canonical-self and accessibility/html-lang."
@@ -5650,17 +5685,17 @@
  },
  {
   "id": "sharing",
-  "version": 3,
+  "version": 4,
   "title": "Sharing",
   "description": "What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.",
   "kind": "outcome",
   "items": [
    {
     "id": "og-image",
-    "version": 2,
+    "version": 3,
     "title": "Every page shares a 1200×630 image of its own",
     "label": "og:image",
-    "why": "a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and one picture for every page makes every share look the same",
+    "why": "a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and posts or products that all share the home page's picture look the same in every share",
     "applies_to": [
      "website",
      "webapp"
@@ -5707,10 +5742,10 @@
    },
    {
     "id": "og-tags",
-    "version": 2,
+    "version": 3,
     "title": "Every page's share card names that page",
     "label": "og tags",
-    "why": "a share card takes its title, text, link, site name and language from Open Graph, and X its card type; a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page",
+    "why": "a share card takes its title, text, link and image from Open Graph; a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page. The site name, locale and X's large card make it better and are reported, not required",
     "applies_to": [
      "website",
      "webapp"
@@ -5745,67 +5780,8 @@
     "tools": [],
     "owner_role": "seo",
     "check": {
-     "kind": "crawl",
-     "pages": 20,
-     "expect": [
-      {
-       "select": "meta[property=\"og:title\"]",
-       "attr": "content",
-       "unique": true,
-       "differs_from": [
-        {
-         "select": "meta[property=\"og:site_name\"]",
-         "attr": "content"
-        }
-       ],
-       "min_length": 10,
-       "max_length": 95
-      },
-      {
-       "select": "meta[property=\"og:description\"]",
-       "attr": "content",
-       "unique": true,
-       "differs_from": [
-        {
-         "select": "meta[property=\"og:title\"]",
-         "attr": "content"
-        }
-       ],
-       "min_length": 30,
-       "max_length": 300
-      },
-      {
-       "select": "meta[property=\"og:url\"]",
-       "attr": "content",
-       "absolute_url": true,
-       "self": true
-      },
-      {
-       "select": "meta[property=\"og:type\"]",
-       "attr": "content",
-       "matches": "^(website|article|profile|book|product|place|business\\.business|video\\.(movie|episode|tv_show|other)|music\\.(song|album|playlist|radio_station))$"
-      },
-      {
-       "select": "meta[property=\"og:site_name\"]",
-       "attr": "content"
-      },
-      {
-       "select": "meta[property=\"og:locale\"]",
-       "attr": "content",
-       "matches": "^[a-z]{2,3}_[a-z]{2}$"
-      },
-      {
-       "select": "meta[name=\"twitter:card\"]",
-       "attr": "content",
-       "equals": "summary_large_image"
-      },
-      {
-       "select": "meta[property=\"og:image\"], meta[name=\"twitter:image\"]",
-       "attr": "content",
-       "any": true,
-       "absolute_url": true
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "sharing",
     "fix": "auto",
@@ -5815,6 +5791,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-06",
+    "notes": "og-tags v3 (a script): og:title needs 3 letters or digits (\"Contact\", \"FAQ\"), not 10, and may be the site name on the home page only; og:site_name, og:locale and twitter:card = summary_large_image are reported under \"to improve\", not failed: must stays on title, description, url, type and an image. og-image v3: a PNG is decoded and fails when one colour covers 99.5% of it (a flat card of a few kilobytes passes; a JPEG, WebP or GIF still only fails under 5 KB, the documented limit); images are compared by their bytes, so og.png?p=2 is the same picture; and one site-wide card no longer fails a small site: it fails when the same picture is the card of pages of different og:types and 5 or more titles (posts or products sharing the home page's card), else the evidence notes it."
+   },
    {
     "version": 3,
     "date": "2026-12-06",

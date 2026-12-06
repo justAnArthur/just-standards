@@ -45,8 +45,52 @@ test('junk: an adapter turned off, storing another collection, or with a key in 
   const off = await run({ ...media, 'src/plugins.ts': configured.replace('collections:', 'enabled: false,\n  collections:') }, s3)
   expect(off.evidence).toContain('turned off')
   const other = await run({ ...media, 'src/plugins.ts': configured.replace('media: true', 'files: true') }, s3)
-  expect(other.evidence).toContain("it doesn't store media")
+  expect(other.evidence).toContain('no working storage adapter stores media')
   const literal = await run({ ...media, 'src/plugins.ts': configured.replace('process.env.S3_SECRET_ACCESS_KEY', "'abc123secret'") }, s3)
   expect(literal.evidence).toContain('secretAccessKey is written in the code')
   expect(literal.evidence).not.toContain('abc123secret')
+})
+
+const env = (name: string) => `bucket: process.env.${name}_BUCKET, config: { credentials: { secretAccessKey: process.env.${name}_SECRET } }`
+
+test('one payload.config.ts with users, pages and media: only media is an upload collection', async () => {
+  const config = `export default buildConfig({
+  collections: [
+    { slug: 'users', auth: true, fields: [{ name: 'avatar', type: 'upload', relationTo: 'media' }] },
+    { slug: 'pages', fields: [] },
+    { slug: 'media', upload: { mimeTypes: ['image/*'] } },
+  ],
+  plugins: [s3Storage({ collections: { media: true }, ${env('S3')} })],
+})`
+  expect(await run({ 'src/payload.config.ts': config }, s3)).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining('uploads (media) go through'),
+  })
+})
+
+test('nested options keep the next key, and [Media.slug] resolves to the collection it names', async () => {
+  const docs = { 'src/collections/Docs.ts': 'export const Docs: CollectionConfig = { slug: "docs", upload: true }' }
+  const nested = await run({ ...media, ...docs, 'src/plugins.ts': `s3Storage({ collections: { media: { prefix: 'm' }, docs: true }, ${env('S3')} })` }, s3)
+  expect(nested.state).toBe('pass')
+  const computed = await run(
+    { ...media, ...docs, 'src/plugins.ts': `s3Storage({ collections: { [Media.slug]: true, [Docs.slug]: { prefix: 'd' } }, ${env('S3')} })` },
+    s3,
+  )
+  expect(computed).toEqual({ state: 'pass', evidence: expect.stringMatching(/uploads \((media, docs|docs, media)\)/) })
+})
+
+test('two adapters for two collections pass together', async () => {
+  const docs = { 'src/collections/Docs.ts': 'export const Docs = { slug: "docs", upload: true }' }
+  const plugins = `[s3Storage({ collections: { media: true }, ${env('S3')} }), vercelBlobStorage({ collections: { docs: true }, token: process.env.BLOB_READ_WRITE_TOKEN })]`
+  const outcome = await run({ ...media, ...docs, 'src/plugins.ts': plugins }, { ...s3, '@payloadcms/storage-vercel-blob': '3.94.0' })
+  expect(outcome.state).toBe('pass')
+})
+
+test('junk: two adapters, one storing media and one broken for docs, fail', async () => {
+  const docs = { 'src/collections/Docs.ts': 'export const Docs = { slug: "docs", upload: true }' }
+  const plugins = `[s3Storage({ collections: { media: true }, ${env('S3')} }), vercelBlobStorage({ collections: { docs: true }, token: '' })]`
+  const outcome = await run({ ...media, ...docs, 'src/plugins.ts': plugins }, { ...s3, '@payloadcms/storage-vercel-blob': '3.94.0' })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('token is empty')
+  expect(outcome.evidence).toContain('no working storage adapter stores docs')
 })

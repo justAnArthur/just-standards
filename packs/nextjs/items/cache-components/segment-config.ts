@@ -7,8 +7,15 @@ const SEGMENT = new RegExp(`^\\s*export\\s+(?:const|let|var)\\s+(${NAMES})\\b`)
 const LISTED = new RegExp(`\\bexport\\s*\\{([^}]*)\\}`, 'g')
 const EXPORTED_AS = new RegExp(`(?:^|,)\\s*(?:\\w+\\s+as\\s+)?(${NAMES})\\s*(?:,|$)`)
 const STATIC_PARAMS = /\bgenerateStaticParams\b/g
+/** The files of a route segment, the only ones whose segment config Next.js reads. */
+const SEGMENT_FILE = /(^|\/)(page|layout|route|template|default)\.(ts|tsx|js|jsx|mjs)$/
+const EMPTY = /return\s*\[\s*\]|=>\s*\[\s*\]/g
+const RETURN = /\breturn\b/g
 
-/** `generateStaticParams` returning `[]`: with cacheComponents it must return at least one param. */
+/**
+ * `generateStaticParams` that can only return `[]`: with cacheComponents it must return at least one param. A guard
+ * (`if (!posts) return []`) before a real return is no hit: the build fails only when the data is missing.
+ */
 function emptyStaticParams(code: string) {
   const hits: number[] = []
   for (const match of code.matchAll(STATIC_PARAMS)) {
@@ -18,8 +25,10 @@ function emptyStaticParams(code: string) {
       .split('\n')
       .slice(span[0] - 1, span[1])
       .join('\n')
-    const empty = body.match(/return\s*\[\s*\]|=>\s*\[\s*\]/)
-    if (empty?.index !== undefined) hits.push(span[0] + lineAt(body, empty.index) - 1)
+    const empty = [...body.matchAll(EMPTY)]
+    const returns = body.match(RETURN)?.length ?? 0
+    const emptyReturns = empty.filter(match => match[0].startsWith('return')).length
+    if (empty[0]?.index !== undefined && returns === emptyReturns) hits.push(span[0] + lineAt(body, empty[0].index) - 1)
   }
   return hits
 }
@@ -31,13 +40,18 @@ function listedExports(code: string) {
   return hits
 }
 
-/** Route segment config in `app/` and an empty `generateStaticParams`: both fail `next build` under cacheComponents. */
+/**
+ * Route segment config in a route segment file of `app/` (page, layout, route, template, default: a helper module
+ * exporting `revalidate` is no segment config) and an empty `generateStaticParams`: both fail `next build` under
+ * cacheComponents.
+ */
 export async function segmentHits(app: NextApp, co: Checkout) {
   const hits: string[] = []
   for (const path of source(app.appFiles, /\.(ts|tsx|js|jsx|mjs)$/)) {
     const text = (await co.read(path)) ?? ''
     const code = withoutComments(text)
-    for (const line of [...lines(text, SEGMENT), ...listedExports(code)].sort((a, b) => a - b)) hits.push(`${path}:${line} (route segment config)`)
+    const config = SEGMENT_FILE.test(path) ? [...lines(text, SEGMENT), ...listedExports(code)] : []
+    for (const line of config.sort((a, b) => a - b)) hits.push(`${path}:${line} (route segment config)`)
     for (const line of emptyStaticParams(code)) hits.push(`${path}:${line} (generateStaticParams returns [])`)
   }
   return hits

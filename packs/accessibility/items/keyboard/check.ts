@@ -3,7 +3,12 @@ import type { Context, Focus, Outcome, Visit } from 'just-standards/sdk'
 import { closeBanner } from 'just-standards/sdk/probe'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from 'just-standards/sdk/dom'
 
-declare const document: DomDocument, innerHeight: number, scrollY: number, getComputedStyle: ComputedStyleOf, CSSStyleSheet: StyleSheetConstructor
+declare const document: DomDocument,
+  innerHeight: number,
+  innerWidth: number,
+  scrollY: number,
+  getComputedStyle: ComputedStyleOf,
+  CSSStyleSheet: StyleSheetConstructor
 declare const window: { __stdLook?: { el: DomElement; raw: string; seen: string }; __stdInvisible?: string[]; scrollTo(x: number, y: number): void }
 
 const TARGETS = 20
@@ -26,15 +31,28 @@ function markTargets(max: number) {
     !el.disabled &&
     el.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) &&
     el.getBoundingClientRect().width > 1
+  // a form's spam honeypot sits out of the Tab order or off the page (left:-9999px) on purpose: not a control to reach.
+  // A header link out of the Tab order stays a target: that is the failure.
+  const honeypot = (el: DomElement) => {
+    const box = el.getBoundingClientRect()
+    return el.tabIndex < 0 || box.right <= 0 || box.left >= innerWidth || box.bottom + scrollY <= 0
+  }
   const header = [...document.querySelectorAll('header a[href], nav a[href], header button, [role=banner] a[href], [role=banner] button')]
   const forms = [
     ...document.querySelectorAll(
       'main input:not([type=hidden]), main select, main textarea, main button, form input:not([type=hidden]), form select, form textarea',
     ),
-  ].filter(el => el.getBoundingClientRect().top + scrollY < innerHeight * 2)
+  ].filter(el => el.getBoundingClientRect().top + scrollY < innerHeight * 2 && !honeypot(el))
+  // Tab stops once in a radio group: on its checked radio, or on the first when none is checked
+  const radios = [...document.querySelectorAll('input[type=radio][name]')] as DomField[]
+  const stopOf = (radio: DomField) => {
+    const group = radios.filter(other => other.name === radio.name && other.closest('form') === radio.closest('form') && shown(other))
+    return group.find(other => other.matches(':checked')) ?? group[0] ?? radio
+  }
   const seen = new Set()
   const targets: { id: string; tag: string; text: string }[] = []
-  for (const el of [...header, ...forms] as DomField[]) {
+  for (const control of [...header, ...forms] as DomField[]) {
+    const el = control.matches('input[type=radio][name]') ? stopOf(control) : control
     if (seen.has(el) || targets.length >= max || !shown(el)) continue
     seen.add(el)
     const id = String(targets.length)

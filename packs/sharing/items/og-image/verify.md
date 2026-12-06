@@ -3,7 +3,7 @@
 - [ ] A2 reuses `ImageResponse` / the framework's image convention, the media collection's image sizes and the repo's brand assets (logo, fonts, colors) if they exist
 - [ ] A3 each card's text and photo come from the page's own content (document title, cover image) and the brand from the design system, not literals
 ## Reject if
-- [ ] R1 the same image URL on every page
+- [ ] R1 the same image (under any URL) on pages of different kinds: posts or products sharing the home page card
 - [ ] R2 a blank, one-colour or placeholder image, or the logo alone on a background
 - [ ] R3 a small image upscaled or padded to 1200×630, or a file whose bytes are another format than its name
 - [ ] R4 an image that answers only for the checker or only on the sampled pages
