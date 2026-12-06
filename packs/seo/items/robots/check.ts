@@ -1,4 +1,4 @@
-import { type Context, get, hostOf, type Outcome, pathOf, resolve, sitemapUrls } from 'just-standards/sdk'
+import { type Context, get, hostOf, type Outcome, pathOf, resolve, sitemapLocs, sitemapText, sitemapUrls } from 'just-standards/sdk'
 import { some } from 'just-standards/sdk/site'
 import { allowed, parseRobots, ruleFor, rulesFor, SEARCH_CRAWLERS } from '../../robots.ts'
 
@@ -14,14 +14,26 @@ async function fetchText(url: string) {
   }
 }
 
-/** Why a sitemap named in robots.txt isn't one, or undefined when it answers 200 with a urlset or an index listing URLs. */
+/**
+ * Why a sitemap named in robots.txt isn't one, or undefined when it answers 200 with a urlset or an index listing URLs,
+ * or with a text sitemap of one URL per line; gzipped (`sitemap.xml.gz`) or not.
+ */
 async function sitemapProblem(url: string) {
   if (!/^https?:\/\//i.test(url)) return `Sitemap: ${url} is not an absolute URL`
-  const { status, body, error } = await fetchText(url)
-  if (status !== 200) return `the sitemap ${url} answered ${status || `nothing (${error})`}`
-  if (!/<(urlset|sitemapindex)\b/.test(body))
-    return `the sitemap ${url} is ${HTML.test(body) ? 'an HTML page' : 'not a sitemap'}: no <urlset> or <sitemapindex>`
-  if (!/<loc>\s*\S/.test(body)) return `the sitemap ${url} lists no URLs`
+  let response: Response
+  try {
+    response = await get(url)
+  } catch (error) {
+    return `the sitemap ${url} answered nothing (${(error as Error).message})`
+  }
+  if (response.status !== 200) {
+    await response.body?.cancel()
+    return `the sitemap ${url} answered ${response.status}`
+  }
+  const body = await sitemapText(response)
+  const xml = /<(urlset|sitemapindex)\b/.test(body)
+  if (!xml && /^\s*</.test(body)) return `the sitemap ${url} is ${HTML.test(body) ? 'an HTML page' : 'not a sitemap'}: no <urlset> or <sitemapindex>`
+  if (sitemapLocs(body).length === 0) return xml ? `the sitemap ${url} lists no URLs` : `the sitemap ${url} is not a sitemap: no <urlset>, nor one URL per line`
 }
 
 const who = (token: string) => (token === '*' ? 'every crawler (User-agent: *)' : token)
