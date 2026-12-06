@@ -36,8 +36,8 @@ export async function reviewedStatus(ws: Workspace, business: Business): Promise
       const merged = run.pr?.state === 'merged'
       return merged && run.outcome !== 'accepted' ? { ...withRun, state: 'pass-unreviewed' } : cell
     }
-    // a cell that failed, erred or went stale since: its open run says what is happening to it
-    if (!['fail', 'error', 'stale'].includes(cell.state)) return cell
+    // a cell that doesn't pass: its latest run says what is happening to it
+    if (!['fail', 'error', 'stale', 'unchecked'].includes(cell.state)) return cell
     if (run.outcome === 'proposal' && run.state === 'done') return { ...withRun, state: 'proposal' }
     if (run.outcome === 'rejected') return { ...withRun, state: 'rejected' }
     return cell
