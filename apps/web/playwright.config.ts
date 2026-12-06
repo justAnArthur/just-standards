@@ -20,6 +20,8 @@ const appKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.ex
 
 export default defineConfig({
   testDir: 'e2e',
+  // One browser at a time locally: parallel headless Chrome can freeze a laptop. CI keeps Playwright's default.
+  workers: process.env.CI ? undefined : 1,
   // Server actions against `next start` under several workers can take a few seconds.
   expect: { timeout: 10_000 },
   use: {
