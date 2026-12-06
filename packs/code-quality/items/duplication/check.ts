@@ -21,10 +21,13 @@ interface Report {
   statistics: { total: { percentage: number; duplicatedLines: number; lines: number; clones: number; sources: number } }
 }
 
-/** How jscpd runs here: the checkout's own, one on PATH, else through bunx (which may fetch it). */
+/** The jscpd bunx runs when neither the checkout nor PATH has one: pinned, so a fetch is always the same code. */
+export const JSCPD = 'jscpd@5.4.3'
+
+/** How jscpd runs here: the checkout's own, one on PATH, else the pinned version through bunx (which may fetch it). */
 export const jscpdCommand = (dir: string) => {
   const bin = binary('jscpd', dir, dir)
-  return bin ? [bin] : ['bunx', 'jscpd']
+  return bin ? [bin] : ['bunx', JSCPD]
 }
 
 /** `src/a.ts:10-34 ≈ src/b.ts:3-27 (24 lines)` */
