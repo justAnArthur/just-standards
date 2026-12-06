@@ -951,17 +951,17 @@
  },
  {
   "id": "code-quality",
-  "version": 1,
+  "version": 2,
   "title": "Code quality",
-  "description": "How a repo's code is kept healthy, checked in the repo: lint and typecheck pass, no secrets committed, dependencies without known vulnerabilities, and agent docs whose commands run.",
+  "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
   "items": [
    {
     "id": "lint",
-    "version": 1,
-    "title": "The repo's lint script passes on a fresh checkout",
+    "version": 2,
+    "title": "The repo's linter lints the code clean on a fresh checkout",
     "label": "lint clean",
-    "why": "A linter that only passes on someone's machine (or is never run) lets the bugs it exists to catch through, and makes every PR's lint output noise. The threshold is the repo's own `lint` script exiting 0 on a fresh worktree of the committed code with the locked dependencies installed; warnings don't count, and the rules are the repo's own.",
+    "why": "A linter that only passes on someone's machine, is never run, or is configured to check nothing lets the bugs it exists to catch through. The check runs the linter itself, never the repo's `lint` script (which may be `true`): ESLint with the repo's config (flat, or `.eslintrc`) or Biome, on a fresh worktree of the committed code with the locked dependencies installed. A pass needs no error; at least 9 of 10 tracked source files linted (ignores and file patterns that leave the code out fail); at least 10 rules at error in the effective config (a config with every rule off fails); and, in a Next.js app, Next's own rules on (eslint-config-next). Warnings don't count.",
     "applies_to": [
      "repo"
     ],
@@ -970,25 +970,35 @@
      "code"
     ],
     "severity": "should",
-    "strength": "external",
+    "strength": "substance",
     "scope": "repo",
     "implies": [],
+    "fix": "auto",
     "layer": "site",
     "aliases": [
-     "scanners/lint-clean"
+     "scanners/lint-clean",
+     "nextjs/lint"
     ],
     "sources": [
-     {
-      "title": "npm: scripts",
-      "url": "https://docs.npmjs.com/cli/v11/using-npm/scripts"
-     },
      {
       "title": "ESLint: command line interface",
       "url": "https://eslint.org/docs/latest/use/command-line-interface"
      },
      {
-      "title": "Biome: biome check",
-      "url": "https://biomejs.dev/reference/cli/#biome-check"
+      "title": "ESLint: configuration files (flat config)",
+      "url": "https://eslint.org/docs/latest/use/configure/configuration-files"
+     },
+     {
+      "title": "Biome: biome lint",
+      "url": "https://biomejs.dev/reference/cli/#biome-lint"
+     },
+     {
+      "title": "Next.js docs, ESLint Plugin",
+      "url": "https://nextjs.org/docs/app/api-reference/config/eslint"
+     },
+     {
+      "title": "Next.js docs, upgrading to version 16 (next lint removed)",
+      "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
      }
     ],
     "requires": [],
@@ -1001,17 +1011,16 @@
      "file": "check.ts"
     },
     "category": "code",
-    "fix": "auto",
     "pack": "code-quality",
     "key": "code-quality/lint",
     "since": 1
    },
    {
     "id": "typecheck",
-    "version": 1,
-    "title": "The repo typechecks on a fresh checkout",
+    "version": 2,
+    "title": "tsc passes on the repo's tsconfigs on a fresh checkout",
     "label": "typecheck clean",
-    "why": "Type errors that `next build` or a bundler skips (or that only show without a stale `.tsbuildinfo`) are bugs waiting for production, and they bury the new errors a change introduces. The threshold is the repo's typecheck exiting 0 on a fresh worktree of the committed code with the locked dependencies installed: its `typecheck` script (or a `check` that runs tsc), else `tsc --noEmit` on its tsconfig.json.",
+    "why": "Type errors that `next build` or a bundler skips (or that only show without a stale `.tsbuildinfo`) are bugs waiting for production, and they bury the new errors a change introduces. The check runs `tsc --noEmit -p <tsconfig>` itself on the repo's tsconfigs (the root one, solution-style references followed, and each workspace package's), never the repo's `typecheck` script (which may be `true`), on a fresh worktree of the committed code with the locked dependencies installed. A pass needs exit 0 on every project, and the projects to check at least 9 of 10 tracked TypeScript files: a tsconfig that checks no file (`files: []`, `include: []`) or narrows the code away fails. `strict` is `build/lint-rules`'s.",
     "applies_to": [
      "repo"
     ],
@@ -1020,20 +1029,21 @@
      "code"
     ],
     "severity": "should",
-    "strength": "external",
+    "strength": "substance",
     "scope": "repo",
     "implies": [],
+    "fix": "auto",
     "layer": "site",
     "aliases": [
      "scanners/typecheck-clean"
     ],
     "sources": [
      {
-      "title": "TypeScript: tsc CLI options (noEmit)",
+      "title": "TypeScript: tsc CLI options (noEmit, listFilesOnly)",
       "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html"
      },
      {
-      "title": "TypeScript: tsconfig reference",
+      "title": "TypeScript: tsconfig reference (files, include, references)",
       "url": "https://www.typescriptlang.org/tsconfig/"
      }
     ],
@@ -1050,17 +1060,72 @@
      "file": "check.ts"
     },
     "category": "code",
-    "fix": "auto",
     "pack": "code-quality",
     "key": "code-quality/typecheck",
     "since": 1
    },
    {
-    "id": "vulns",
+    "id": "lint-rules",
     "version": 1,
+    "title": "The linter forbids `any` and empty catch blocks",
+    "label": "lint rules",
+    "why": "An `any` switches the type checker off wherever it flows, and an empty `catch` swallows the error that would have said what broke: both hide bugs until production. The threshold is the repo's own linter enforcing both at error, as its effective config resolves for real source files (`eslint --print-config`, or Biome's config): `@typescript-eslint/no-explicit-any` (Biome `suspicious/noExplicitAny`) and `no-empty` without `allowEmptyCatch` (Biome `suspicious/noEmptyBlockStatements`); tsc with `strict` or `noImplicitAny`; and no file turning them off (a file-wide `eslint-disable`, a line disable without a `-- reason`, `biome-ignore-all`, `@ts-nocheck`).",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "build",
+    "tags": [
+     "code"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "typescript-eslint: no-explicit-any",
+      "url": "https://typescript-eslint.io/rules/no-explicit-any/"
+     },
+     {
+      "title": "ESLint: no-empty (allowEmptyCatch)",
+      "url": "https://eslint.org/docs/latest/rules/no-empty"
+     },
+     {
+      "title": "ESLint: disabling rules with inline comments (descriptions)",
+      "url": "https://eslint.org/docs/latest/use/configure/rules#disabling-rules"
+     },
+     {
+      "title": "Biome: noExplicitAny",
+      "url": "https://biomejs.dev/linter/rules/no-explicit-any/"
+     },
+     {
+      "title": "TypeScript: noImplicitAny",
+      "url": "https://www.typescriptlang.org/tsconfig/#noImplicitAny"
+     }
+    ],
+    "requires": [],
+    "intrusive": false,
+    "preview": true,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "pack": "code-quality",
+    "key": "code-quality/lint-rules",
+    "since": 2
+   },
+   {
+    "id": "vulns",
+    "version": 2,
     "title": "No known critical or high vulnerability in the locked dependencies",
     "label": "dependency vulns",
-    "why": "A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release) is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical); medium and low are counted in the evidence but don't fail. The versions are read from the committed lockfile, not from package.json's ranges.",
+    "why": "A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release) is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical), fixed or not, in the versions every committed lockfile pins (bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock; a monorepo's root one and each app's own), never package.json's ranges. Moderate advisories in production dependencies are named as should-fix in the evidence; the rest are counted. A repo without npm dependencies is n/a; dependencies without a committed lockfile fail.",
     "applies_to": [
      "repo"
     ],
@@ -1072,6 +1137,7 @@
     "strength": "external",
     "scope": "repo",
     "implies": [],
+    "fix": "auto",
     "layer": "site",
     "aliases": [
      "scanners/dependency-vulns"
@@ -1104,17 +1170,65 @@
      "file": "check.ts"
     },
     "category": "security",
-    "fix": "auto",
     "pack": "code-quality",
     "key": "code-quality/vulns",
     "since": 1
    },
    {
-    "id": "agents-md",
+    "id": "deps-current",
     "version": 1,
-    "title": "AGENTS.md says how to install, run, build, test and lint",
+    "title": "Direct dependencies within one major of the latest",
+    "label": "deps current",
+    "why": "A dependency two majors behind stops getting security fixes, and every later upgrade becomes a rewrite: the gap only grows. The threshold is every direct dependency (dependencies, devDependencies and optionalDependencies of the repo's package.json files, workspace packages and git or path dependencies aside) at most one major behind the npm registry's `latest` (for 0.x, one minor), comparing the version the lockfile pins, not the range; a dependency no lockfile pins is read from its range's floor. A range that pins nothing (`latest`, `*`, a dist-tag) fails.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "deps",
+    "tags": [
+     "code",
+     "security"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "npm docs: package.json dependencies (version ranges)",
+      "url": "https://docs.npmjs.com/cli/v11/configuring-npm/package-json#dependencies"
+     },
+     {
+      "title": "npm registry API: a package's dist-tags",
+      "url": "https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md"
+     },
+     {
+      "title": "Semantic Versioning 2.0.0",
+      "url": "https://semver.org/"
+     }
+    ],
+    "requires": [],
+    "intrusive": false,
+    "preview": true,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "pack": "code-quality",
+    "key": "code-quality/deps-current",
+    "since": 2
+   },
+   {
+    "id": "agents-md",
+    "version": 2,
+    "title": "AGENTS.md says how to install, run, build, test and lint, with commands that exist",
     "label": "AGENTS.md",
-    "why": "an agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested",
+    "why": "An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one that follows a stale doc runs scripts that no longer exist. The threshold is a root AGENTS.md or CLAUDE.md (with the files it imports) showing, as commands in code, how to install and how to run each of run, build, test and lint that package.json has a script for; and every command the root docs name resolving in the repo, without running any: a package manager's script in a package.json, the package manager the lockfile says, a program that is a dependency, a tracked file, a Makefile target, or a common system tool.",
     "applies_to": [
      "repo"
     ],
@@ -1124,9 +1238,10 @@
      "ai"
     ],
     "severity": "must",
-    "strength": "format",
+    "strength": "substance",
     "scope": "repo",
     "implies": [],
+    "fix": "auto",
     "layer": "site",
     "aliases": [
      "repo/agents-md"
@@ -1151,17 +1266,16 @@
      "file": "check.ts"
     },
     "category": "docs",
-    "fix": "auto",
     "pack": "code-quality",
     "key": "code-quality/agents-md",
     "since": 1
    },
    {
     "id": "gitignore",
-    "version": 1,
-    "title": ".gitignore",
+    "version": 2,
+    "title": ".gitignore keeps env files, dependencies and build output out",
     "label": ".gitignore",
-    "why": "keeps build output, IDE files and local secrets out of the repo",
+    "why": "Without the right ignores, the next `git add .` commits a `.env.local` with live keys, a `node_modules` of thousands of files, or a build that drifts from its source. The threshold is the repo's `.gitignore` files (as git reads them, without the developer's global excludes) ignoring, at the root and in every folder with a package.json, `.env`, `.env.local` and `.env.production`, `node_modules/`, and the build output (`.next/` for a Next.js app, else one of `dist/`, `build/`, `out/` where there is a build script); and no file of `node_modules/` or `.next/` tracked. An empty `.gitignore` fails.",
     "applies_to": [
      "repo"
     ],
@@ -1171,9 +1285,10 @@
      "security"
     ],
     "severity": "should",
-    "strength": "presence",
+    "strength": "substance",
     "scope": "repo",
     "implies": [],
+    "fix": "auto",
     "layer": "site",
     "aliases": [
      "repo/gitignore"
@@ -1182,6 +1297,10 @@
      {
       "title": "Git documentation: gitignore",
       "url": "https://git-scm.com/docs/gitignore"
+     },
+     {
+      "title": "Git documentation: check-ignore",
+      "url": "https://git-scm.com/docs/git-check-ignore"
      },
      {
       "title": "GitHub Docs: Ignoring files",
@@ -1194,15 +1313,10 @@
     "tools": [],
     "owner_role": "engineering",
     "check": {
-     "kind": "repo",
-     "expect": [
-      {
-       "file": ".gitignore"
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "code",
-    "fix": "auto",
     "pack": "code-quality",
     "key": "code-quality/gitignore",
     "since": 1
@@ -1224,6 +1338,7 @@
     "strength": "substance",
     "scope": "repo",
     "implies": [],
+    "fix": "auto",
     "layer": "site",
     "aliases": [
      "repo/no-env"
@@ -1265,17 +1380,64 @@
      ]
     },
     "category": "security",
-    "fix": "auto",
     "pack": "code-quality",
     "key": "code-quality/no-env",
     "since": 1
    },
    {
-    "id": "secrets-history",
+    "id": "tracked-secrets",
     "version": 1,
+    "title": "No secret in any tracked file",
+    "label": "tracked secrets",
+    "why": "A key committed under another name than `.env` (in `.env.example`, `config.json`, `.envrc`, a source file) leaks to everyone who can read the repo just the same, and `secrets/no-env` doesn't see it. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, and no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI). A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, never the value.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "secrets",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "OWASP Secrets Management Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+     },
+     {
+      "title": "GitHub Docs: Supported secret scanning patterns",
+      "url": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns"
+     },
+     {
+      "title": "Gitleaks (rules and gitleaks:allow)",
+      "url": "https://github.com/gitleaks/gitleaks"
+     }
+    ],
+    "requires": [],
+    "intrusive": false,
+    "preview": true,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "pack": "code-quality",
+    "key": "code-quality/tracked-secrets",
+    "since": 2
+   },
+   {
+    "id": "secrets-history",
+    "version": 2,
     "title": "No secret in the repo's git history",
     "label": "secrets in history",
-    "why": "A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit; a finding that was rotated or is a false positive is listed in `.gitleaksignore`, which gitleaks reads itself.",
+    "why": "A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit of every branch and tag (not only HEAD); a finding that was rotated or is a false positive is listed in `.gitleaksignore`, which gitleaks reads itself.",
     "applies_to": [
      "repo"
     ],
@@ -1317,16 +1479,113 @@
     "pack": "code-quality",
     "key": "code-quality/secrets-history",
     "since": 1
+   },
+   {
+    "id": "duplication",
+    "version": 1,
+    "title": "Little duplicated code",
+    "label": "duplication",
+    "why": "Copied code is fixed in one copy and forgotten in the others: the same bug ships twice, and every change costs double. The threshold is at most 5% of the lines of the tracked JavaScript and TypeScript in src/, app/, apps/, packages/, lib/ and components/ (the whole repo when it has none of these) in clones of 10 lines and 70 tokens or more, by jscpd; build output, generated code and fixtures don't count. The evidence names the largest clones.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "structure",
+    "tags": [
+     "code",
+     "structure"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "jscpd: copy/paste detector",
+      "url": "https://github.com/kucherenko/jscpd"
+     },
+     {
+      "title": "The Pragmatic Programmer: DRY",
+      "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
+     }
+    ],
+    "requires": [],
+    "intrusive": false,
+    "preview": true,
+    "tools": [
+     "jscpd"
+    ],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "pack": "code-quality",
+    "key": "code-quality/duplication",
+    "since": 2
+   },
+   {
+    "id": "shared-code",
+    "version": 1,
+    "title": "Shared code lives in a shared package, not across apps",
+    "label": "shared code",
+    "why": "An app that imports another app's files by relative path (`../../apps/b/src/...`) couples two deployables through their internals: a refactor in one breaks the other's build, and neither declares the dependency. A helper copied whole into each app drifts. In a monorepo (two or more workspace packages), the threshold is no relative import that leaves its own package, and no source file of 15 lines or more identical (comments and whitespace aside) in two packages; shared code lives in a `packages/*` workspace (or a lib folder that is one) imported by name. A repo with one package is n/a.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "structure",
+    "tags": [
+     "code",
+     "structure"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "npm docs: workspaces",
+      "url": "https://docs.npmjs.com/cli/v11/using-npm/workspaces"
+     },
+     {
+      "title": "Turborepo: structuring a repository (internal packages)",
+      "url": "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository"
+     }
+    ],
+    "requires": [],
+    "intrusive": false,
+    "preview": true,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "pack": "code-quality",
+    "key": "code-quality/shared-code",
+    "since": 2
    }
   ],
   "changelog": [
+   {
+    "version": 2,
+    "date": "2026-12-06",
+    "notes": "Strict: every item has a junk fixture, an owning layer and forbidden shortcuts, and must items a verify.md. lint and typecheck run ESLint/Biome and tsc directly, never the repo's own scripts (`\"lint\": \"true\"` fails), and fail a config that lints or checks (nearly) nothing; lint absorbs nextjs/lint (Next's rules must run; alias kept). vulns reads every lockfile, is n/a without npm dependencies, fails dependencies without a lockfile, and names moderate advisories in production dependencies as should-fix. agents-md resolves every command it names against the repo's scripts, lockfile, dependencies, files and Makefile. gitignore checks what the ignore rules cover (env files, node_modules, build output) instead of the file's presence. secrets-history scans every branch and tag. New: lint-rules (no `any`, no empty catch, enforced by the repo's linter and tsc), deps-current (direct dependencies within one major of npm latest, as locked), tracked-secrets (credentials in any tracked file, .env.example and config.json included), duplication (jscpd, propose) and shared-code (no cross-package relative imports or copied helpers in a monorepo, propose)."
+   },
    {
     "version": 1,
     "date": "2026-12-06",
     "notes": "Items in groups (build, deps, docs, secrets); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: scanners/lint-clean → code-quality/lint; scanners/typecheck-clean → code-quality/typecheck; scanners/dependency-vulns → code-quality/vulns; repo/agents-md → code-quality/agents-md; repo/gitignore → code-quality/gitignore; repo/no-env → code-quality/no-env; scanners/secrets-history → code-quality/secrets-history."
    }
   ],
-  "strict": false,
+  "strict": true,
   "source": "built-in"
  },
  {

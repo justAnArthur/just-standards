@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
 import dependencyVulns, { byPackage, cvss3, fixedIn, severityOf, type Vuln } from './check.ts'
-import { parseLockfile } from './lockfiles.ts'
+import { markDev, parseLockfile } from '../../lockfiles.ts'
 
 describe('lockfiles', () => {
   test('package-lock.json v3, with an alias, a nested copy, a workspace link and dev flags', () => {
@@ -19,11 +19,29 @@ describe('lockfiles', () => {
       },
     }
     expect(parseLockfile('package-lock.json', JSON.stringify(lock))).toEqual([
-      { name: 'next', version: '15.1.0', dev: undefined },
+      { name: 'next', version: '15.1.0', dev: false },
       { name: '@scope/a', version: '1.0.0', dev: true },
       { name: 'semver', version: '5.7.1', dev: true },
-      { name: 'real', version: '2.0.0', dev: undefined },
+      { name: 'real', version: '2.0.0', dev: false },
     ])
+  })
+  test('production told from development by walking a lockfile that lists dependencies (bun, pnpm, yarn)', () => {
+    const bun = `{
+  "lockfileVersion": 1,
+  "packages": {
+    "next": ["next@16.4.6", "", { "dependencies": { "styled-jsx": "5.1.6", }, }, "sha512-x"],
+    "styled-jsx": ["styled-jsx@5.1.6", "", {}, "sha512-y"],
+    "vitest": ["vitest@3.0.0", "", { "dependencies": { "chai": "5.0.0" } }, "sha512-z"],
+    "chai": ["chai@5.0.0", "", {}, "sha512-w"],
+  },
+}`
+    const dev = (packages: { name: string; dev?: boolean }[]) => packages.filter(p => p.dev).map(p => p.name)
+    expect(dev(markDev(parseLockfile('bun.lock', bun), ['next']))).toEqual(['vitest', 'chai'])
+    const pnpm =
+      "lockfileVersion: '9.0'\npackages:\n  next@16.2.6:\n    resolution: {integrity: sha512-y}\n  react@19.0.0:\n    resolution: {integrity: sha512-r}\n  vitest@3.0.0:\n    resolution: {integrity: sha512-v}\nsnapshots:\n  next@16.2.6(react@19.0.0):\n    dependencies:\n      react: 19.0.0\n  react@19.0.0: {}\n  vitest@3.0.0: {}\n"
+    expect(dev(markDev(parseLockfile('pnpm-lock.yaml', pnpm), ['next']))).toEqual(['vitest'])
+    const yarn = `# yarn lockfile v1\n\nnext@^16.0.0:\n  version "16.2.6"\n  dependencies:\n    "@next/env" "16.2.6"\n\n"@next/env@16.2.6":\n  version "16.2.6"\n\nvitest@^3:\n  version "3.0.0"\n`
+    expect(dev(markDev(parseLockfile('yarn.lock', yarn), ['next']))).toEqual(['vitest'])
   })
   test('package-lock.json v1, nested dependencies and an npm: alias', () => {
     const lock = {
@@ -152,8 +170,9 @@ const lockOf = (packages: Record<string, string>) =>
     lockfileVersion: 3,
     packages: { '': { name: 'app' }, ...Object.fromEntries(Object.entries(packages).map(([name, version]) => [`node_modules/${name}`, { version }])) },
   })
+const DEPS = JSON.stringify({ dependencies: { react: '^19.0.0' } })
 
-test('a high advisory fails, with its fixed version; the alias is not counted twice; moderate is only counted', async () => {
+test('a high advisory fails, with its fixed version; the alias is not counted twice; moderate in production is a should', async () => {
   const outcome = await check({
     'package.json': '{}',
     'package-lock.json': lockOf({ next: '15.1.0', lodash: '4.17.20', 'left-pad': '1.3.0', react: '19.0.0' }),
@@ -161,7 +180,34 @@ test('a high advisory fails, with its fixed version; the alias is not counted tw
   expect(outcome).toEqual({
     state: 'fail',
     evidence:
-      '1 critical or high advisories on 1 of 4 package versions in package-lock.json: next@15.1.0 → GHSA-next-high high, fixed in 15.2.3; also 1 medium',
+      '1 critical or high advisories on 1 of 4 package versions in package-lock.json: next@15.1.0 → GHSA-next-high high, fixed in 15.2.3; should fix 1 moderate in production dependencies: lodash@4.17.20 → GHSA-lodash-mod medium, no fixed version yet',
+  })
+})
+
+test('junk: a vulnerable app lockfile beside a clean root lockfile still fails: every lockfile is read', async () => {
+  const outcome = await check({
+    'package.json': DEPS,
+    'package-lock.json': lockOf({ react: '19.0.0' }),
+    'apps/web/package.json': JSON.stringify({ dependencies: { next: '15.1.0' } }),
+    'apps/web/package-lock.json': lockOf({ next: '15.1.0' }),
+  })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('in apps/web/package-lock.json, package-lock.json: next@15.1.0 → GHSA-next-high high')
+})
+
+test('junk: no lockfile is not a pass: n/a without dependencies, a fail with them', async () => {
+  expect(await check({ 'package.json': '{}' })).toEqual({ state: 'na', evidence: expect.stringContaining('declare no dependencies') })
+  expect((await check({ 'README.md': '# hi' })).state).toBe('na')
+  expect((await check({ 'package.json': DEPS })).evidence).toEndWith(
+    "declare dependencies but no lockfile is committed, so the installed versions can't be known (or audited)",
+  )
+})
+
+test('a moderate advisory only in development dependencies is counted, not a should', async () => {
+  const lock = JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'app' }, 'node_modules/lodash': { version: '4.17.20', dev: true } } })
+  expect(await check({ 'package.json': DEPS, 'package-lock.json': lock })).toEqual({
+    state: 'pass',
+    evidence: 'no critical or high advisories in 1 package versions in package-lock.json (OSV); also 1 medium (dev)',
   })
 })
 
@@ -176,16 +222,14 @@ test('several advisories on one package are one line, with the version that fixe
 test('no advisories pass; batches stay within OSV’s 1000 queries', async () => {
   batches.length = 0
   const many = Object.fromEntries(Array.from({ length: 1500 }, (_, i) => [`pkg-${i}`, '1.0.0']))
-  const outcome = await check({ 'package.json': '{}', 'package-lock.json': lockOf(many) })
+  const outcome = await check({ 'package.json': DEPS, 'package-lock.json': lockOf(many) })
   expect(outcome).toEqual({ state: 'pass', evidence: 'no critical or high advisories in 1500 package versions in package-lock.json (OSV)' })
   expect(batches).toEqual([1000, 500])
 })
 
-test('no lockfile fails when there is a package.json, passes without one; OSV down is an error', async () => {
-  expect((await check({ 'package.json': '{}' })).state).toBe('fail')
-  expect((await check({ 'README.md': '# hi' })).state).toBe('pass')
+test('OSV down is an error', async () => {
   process.env.STANDARDS_OSV_URL = 'http://127.0.0.1:1'
-  const down = await check({ 'package.json': '{}', 'package-lock.json': lockOf({ react: '19.0.1' }) })
+  const down = await check({ 'package.json': DEPS, 'package-lock.json': lockOf({ react: '19.0.1' }) })
   expect(down.state).toBe('error')
   expect(down.evidence).toEndWith('nothing was audited')
   process.env.STANDARDS_OSV_URL = osv.url.origin

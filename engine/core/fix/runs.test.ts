@@ -277,6 +277,8 @@ describe('standards fix', () => {
       FAKE_FINISH: JSON.stringify(finish),
       FAKE_GH_SHA: 'def5678abc',
       FAKE_FIX: '.gitignore',
+      // code-quality/gitignore reads what git tracks
+      FAKE_COMMIT: '1',
     }).finish()
     expect(code).toBe(0)
     const run = finished(seen)

@@ -35,10 +35,10 @@ async function hashOnly(leak: Leak, root: string) {
 export const describe = (leak: Leak, prefix = '') =>
   `${leak.RuleID} in ${leak.File.slice(prefix.length)}:${leak.StartLine}${leak.Commit ? ` (commit ${leak.Commit.slice(0, 7)})` : ''}`
 
-/** The subcommand that scans history: `git` from gitleaks 8.19, `detect` before it. */
+/** The subcommand that scans history (`git` from gitleaks 8.19, `detect` before it), over every branch and tag, not only HEAD. */
 export function scanArgs(version: string, root: string) {
   const [major = 0, minor = 0] = version.replace(/^v/, '').split('.').map(Number)
-  return major > 8 || (major === 8 && minor >= 19) ? ['git', root] : ['detect', '--source', root]
+  return [...(major > 8 || (major === 8 && minor >= 19) ? ['git', root] : ['detect', '--source', root]), '--log-opts=--all']
 }
 
 /** No secret in any commit of the repo's history, by gitleaks. */

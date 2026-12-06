@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's branch: `AGENTS.md` (or `CLAUDE.md`) at the root shows, as commands in code, how to install, run, build, test and lint, one for each script `package.json` has, and each command works as written.
+The check passes on the PR's branch: `AGENTS.md` (or `CLAUDE.md`) at the root shows, as commands in code, how to install, run, build, test and lint, one for each script `package.json` has, with the package manager the lockfile says; every command it names is a script, dependency, file, Makefile target or system tool of the repo, and each works as written.
 
 ## Make what is missing
 Write it from the repo, not from memory:
@@ -15,6 +15,15 @@ Write it from the repo, not from memory:
 
 ## Hand off only when
 Never: everything needed is in the repo.
+
+## Owning layer
+The site's repo: the root `AGENTS.md` (with `CLAUDE.md` importing it), written from its `package.json`, lockfile, Makefile and workflows. Not a toolkit-owned `.github/AGENTS.md`, which its toolkit overwrites; and not the `package.json` scripts, which this item doesn't ask to change (except a missing script the doc rightly names, added with what it runs).
+
+## Forbidden shortcuts
+- Commands copied from a template that the repo doesn't have (`npm run test` with no test script, `npm` in a bun repo).
+- Adding empty scripts (`"test": "true"`, `"e2e": "echo ok"`) to package.json so the doc's commands resolve.
+- Listing commands only in prose or in a non-shell block to dodge the check.
+- Moving the commands into an imported file only so they aren't resolved.
 
 ## Don't
 - Don't list a command you didn't see in the repo or didn't run.

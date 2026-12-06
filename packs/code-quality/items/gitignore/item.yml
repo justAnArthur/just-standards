@@ -1,22 +1,30 @@
 id: gitignore
-version: 1
-title: .gitignore
+version: 2
+title: .gitignore keeps env files, dependencies and build output out
 label: ".gitignore"
-why: keeps build output, IDE files and local secrets out of the repo
+why: >-
+  Without the right ignores, the next `git add .` commits a `.env.local` with live keys, a `node_modules` of
+  thousands of files, or a build that drifts from its source. The threshold is the repo's `.gitignore` files (as git
+  reads them, without the developer's global excludes) ignoring, at the root and in every folder with a package.json,
+  `.env`, `.env.local` and `.env.production`, `node_modules/`, and the build output (`.next/` for a Next.js app, else
+  one of `dist/`, `build/`, `out/` where there is a build script); and no file of `node_modules/` or `.next/` tracked.
+  An empty `.gitignore` fails.
 applies_to: [repo]
 group: secrets
 tags: [code, security]
 severity: should
-strength: presence
+strength: substance
 scope: repo
+fix: auto
+layer: site
 aliases: [repo/gitignore]
 owner_role: engineering
 sources:
   - title: 'Git documentation: gitignore'
     url: 'https://git-scm.com/docs/gitignore'
+  - title: 'Git documentation: check-ignore'
+    url: 'https://git-scm.com/docs/git-check-ignore'
   - title: 'GitHub Docs: Ignoring files'
     url: 'https://docs.github.com/en/get-started/git-basics/ignoring-files'
 check:
-  kind: repo
-  expect:
-    - file: .gitignore
+  kind: script

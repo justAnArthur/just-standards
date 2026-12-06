@@ -1,25 +1,30 @@
 id: typecheck
-version: 1
-title: The repo typechecks on a fresh checkout
+version: 2
+title: tsc passes on the repo's tsconfigs on a fresh checkout
 label: typecheck clean
 why: >-
   Type errors that `next build` or a bundler skips (or that only show without a stale `.tsbuildinfo`) are bugs waiting
-  for production, and they bury the new errors a change introduces. The threshold is the repo's typecheck exiting 0 on
-  a fresh worktree of the committed code with the locked dependencies installed: its `typecheck` script (or a `check`
-  that runs tsc), else `tsc --noEmit` on its tsconfig.json.
+  for production, and they bury the new errors a change introduces. The check runs `tsc --noEmit -p <tsconfig>` itself
+  on the repo's tsconfigs (the root one, solution-style references followed, and each workspace package's), never the
+  repo's `typecheck` script (which may be `true`), on a fresh worktree of the committed code with the locked
+  dependencies installed. A pass needs exit 0 on every project, and the projects to check at least 9 of 10 tracked
+  TypeScript files: a tsconfig that checks no file (`files: []`, `include: []`) or narrows the code away fails.
+  `strict` is `build/lint-rules`'s.
 applies_to: [repo]
 applies_when: { dependency: typescript }
 group: build
 tags: [code]
 severity: should
-strength: external
+strength: substance
 scope: repo
+fix: auto
+layer: site
 aliases: [scanners/typecheck-clean]
-# A PR is checked on the run's own worktree, in place (docs/m8c.md).
+# A PR is checked on the run's own worktree, in place.
 preview: true
 sources:
-  - { title: "TypeScript: tsc CLI options (noEmit)", url: "https://www.typescriptlang.org/docs/handbook/compiler-options.html" }
-  - { title: "TypeScript: tsconfig reference", url: "https://www.typescriptlang.org/tsconfig/" }
+  - { title: "TypeScript: tsc CLI options (noEmit, listFilesOnly)", url: "https://www.typescriptlang.org/docs/handbook/compiler-options.html" }
+  - { title: "TypeScript: tsconfig reference (files, include, references)", url: "https://www.typescriptlang.org/tsconfig/" }
 owner_role: engineering
 check:
   kind: script

@@ -8,6 +8,9 @@ export const Env = z.object({
   /** Where the CLI finds its workspace; the current directory when unset. */
   STANDARDS_WORKSPACE: z.string().optional(),
 
+  /** Where programs are looked up: checks that run a repo's tools (eslint, tsc) search it. */
+  PATH: z.string().default(''),
+
   /** Programs, when they aren't on PATH under their usual name. */
   STANDARDS_GH_BIN: z.string().default('gh'),
   STANDARDS_CLAUDE_BIN: z.string().default('claude'),

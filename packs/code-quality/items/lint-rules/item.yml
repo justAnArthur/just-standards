@@ -1,0 +1,30 @@
+id: lint-rules
+version: 1
+title: The linter forbids `any` and empty catch blocks
+label: lint rules
+why: >-
+  An `any` switches the type checker off wherever it flows, and an empty `catch` swallows the error that would have
+  said what broke: both hide bugs until production. The threshold is the repo's own linter enforcing both at error, as
+  its effective config resolves for real source files (`eslint --print-config`, or Biome's config):
+  `@typescript-eslint/no-explicit-any` (Biome `suspicious/noExplicitAny`) and `no-empty` without `allowEmptyCatch`
+  (Biome `suspicious/noEmptyBlockStatements`); tsc with `strict` or `noImplicitAny`; and no file turning them off
+  (a file-wide `eslint-disable`, a line disable without a `-- reason`, `biome-ignore-all`, `@ts-nocheck`).
+applies_to: [repo]
+group: build
+tags: [code]
+severity: should
+strength: substance
+scope: repo
+fix: auto
+layer: site
+# A PR is checked on the run's own worktree, in place.
+preview: true
+sources:
+  - { title: "typescript-eslint: no-explicit-any", url: "https://typescript-eslint.io/rules/no-explicit-any/" }
+  - { title: "ESLint: no-empty (allowEmptyCatch)", url: "https://eslint.org/docs/latest/rules/no-empty" }
+  - { title: "ESLint: disabling rules with inline comments (descriptions)", url: "https://eslint.org/docs/latest/use/configure/rules#disabling-rules" }
+  - { title: "Biome: noExplicitAny", url: "https://biomejs.dev/linter/rules/no-explicit-any/" }
+  - { title: "TypeScript: noImplicitAny", url: "https://www.typescriptlang.org/tsconfig/#noImplicitAny" }
+owner_role: engineering
+check:
+  kind: script

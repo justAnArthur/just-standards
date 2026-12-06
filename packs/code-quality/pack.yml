@@ -1,21 +1,31 @@
 id: code-quality
-version: 1
+version: 2
 title: Code quality
-description: 'How a repo''s code is kept healthy, checked in the repo: lint and typecheck pass, no secrets committed, dependencies without known vulnerabilities, and agent docs whose commands run.'
+description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
+strict: true
 items:
   # build
   - lint
   - typecheck
+  - { id: lint-rules, since: 2 }
   # deps
   - vulns
+  - { id: deps-current, since: 2 }
   # docs
   - agents-md
   # secrets
   - gitignore
   - no-env
+  - { id: tracked-secrets, since: 2 }
   - secrets-history
+  # structure
+  - { id: duplication, since: 2 }
+  - { id: shared-code, since: 2 }
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture, an owning layer and forbidden shortcuts, and must items a verify.md. lint and typecheck run ESLint/Biome and tsc directly, never the repo's own scripts (`\"lint\": \"true\"` fails), and fail a config that lints or checks (nearly) nothing; lint absorbs nextjs/lint (Next's rules must run; alias kept). vulns reads every lockfile, is n/a without npm dependencies, fails dependencies without a lockfile, and names moderate advisories in production dependencies as should-fix. agents-md resolves every command it names against the repo's scripts, lockfile, dependencies, files and Makefile. gitignore checks what the ignore rules cover (env files, node_modules, build output) instead of the file's presence. secrets-history scans every branch and tag. New: lint-rules (no `any`, no empty catch, enforced by the repo's linter and tsc), deps-current (direct dependencies within one major of npm latest, as locked), tracked-secrets (credentials in any tracked file, .env.example and config.json included), duplication (jscpd, propose) and shared-code (no cross-package relative imports or copied helpers in a monorepo, propose)."
   - version: 1
     date: 2026-12-06
     notes: "Items in groups (build, deps, docs, secrets); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: scanners/lint-clean → code-quality/lint; scanners/typecheck-clean → code-quality/typecheck; scanners/dependency-vulns → code-quality/vulns; repo/agents-md → code-quality/agents-md; repo/gitignore → code-quality/gitignore; repo/no-env → code-quality/no-env; scanners/secrets-history → code-quality/secrets-history."

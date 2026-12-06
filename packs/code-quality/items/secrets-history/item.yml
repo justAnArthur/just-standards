@@ -1,10 +1,11 @@
 id: secrets-history
-version: 1
+version: 2
 title: No secret in the repo's git history
 label: secrets in history
 why: >-
   A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public
-  repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit; a finding
+  repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit of every
+  branch and tag (not only HEAD); a finding
   that was rotated or is a false positive is listed in `.gitleaksignore`, which gitleaks reads itself.
 applies_to: [repo]
 group: secrets

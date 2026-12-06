@@ -1,0 +1,24 @@
+id: duplication
+version: 1
+title: Little duplicated code
+label: duplication
+why: >-
+  Copied code is fixed in one copy and forgotten in the others: the same bug ships twice, and every change costs
+  double. The threshold is at most 5% of the lines of the tracked JavaScript and TypeScript in src/, app/, apps/,
+  packages/, lib/ and components/ (the whole repo when it has none of these) in clones of 10 lines and 70 tokens or
+  more, by jscpd; build output, generated code and fixtures don't count. The evidence names the largest clones.
+applies_to: [repo]
+group: structure
+tags: [code, structure]
+severity: should
+strength: substance
+scope: repo
+fix: propose
+layer: site
+tools: [jscpd]
+sources:
+  - { title: "jscpd: copy/paste detector", url: "https://github.com/kucherenko/jscpd" }
+  - { title: "The Pragmatic Programmer: DRY", url: "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/" }
+owner_role: engineering
+check:
+  kind: script
