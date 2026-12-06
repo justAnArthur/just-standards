@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from 'just-standards/sdk'
-import tls, { judgePeer, mixedContent, peer } from './check.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
+import tls, { judgePeer, mixedContent, mixedOnSample, mixedProblem, peer } from './check.ts'
 
 const HOME = `<html><head>
   <link rel="stylesheet" href="http://cdn.example.com/site.css">
@@ -94,6 +95,27 @@ describe.skipIf(!hasOpenssl)('peer and the check, against a local HTTPS server',
     const outcome = await tls({ asset: { id: 'site', kind: 'website', url: `https://localhost:${ports.long}/` } } as Context)
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toStartWith('the certificate of localhost is not trusted')
+  })
+})
+
+describe('mixed content on the crawl sample', () => {
+  const clean = html('<title>Acme</title>', '<a href="/fleet">Fleet</a><img src="https://cdn.example.com/a.jpg">')
+  const inner = site({ '/': clean, '/fleet': html('<title>Fleet</title>', '<img src="http://cdn.example.com/suv.jpg">') })
+  const form = site({ '/': clean, '/fleet': html('<title>Fleet</title>', '<form action="http://crm.example.com/lead"><input name="email"></form>') })
+  const good = site({ '/': clean, '/fleet': html('<title>Fleet</title>', '<img src="/suv.jpg">') })
+  afterAll(() => [inner, form, good].forEach(s => s.server.stop(true)))
+  const problem = async (ctx: Context) => mixedProblem((await mixedOnSample(ctx)) as [string, string[]][])
+
+  test('a sample without http:// subresources has nothing to say', async () => {
+    expect(await problem(good.ctx())).toBeUndefined()
+  })
+
+  test('junk: a clean home page while an inner template loads an http:// image fails', async () => {
+    expect(await problem(inner.ctx())).toBe('1 http:// subresource on /fleet: http://cdn.example.com/suv.jpg')
+  })
+
+  test('junk: a form that posts to http:// fails', async () => {
+    expect(await problem(form.ctx())).toContain('http://crm.example.com/lead')
   })
 })
 
