@@ -107,8 +107,6 @@ for (const viewport of [
     await expect(page.getByTestId('run-status')).toContainText('Checked', { timeout: 30_000 })
     await page.getByRole('navigation', { name: 'Business' }).getByRole('link', { name: 'Packs' }).click()
     await expect(page).toHaveURL(new RegExp(`/b/${org}/packs$`))
-    // A fresh load before the screenshot: right after the client-side step from the grid, Chrome's screenshot hangs.
-    await page.reload()
     await expect(row(page, 'Website')).toContainText('By default')
     await expect(row(page, 'Website').getByRole('meter', { name: 'Website coverage' })).toBeVisible()
     await expect(row(page, 'Website')).toContainText(/\d+%/)
