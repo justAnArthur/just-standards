@@ -33,7 +33,7 @@ import {
   syncRuns,
   transcriptOf,
 } from '../core/fix/index.ts'
-import { checkSources, importProblems, recipeProblems } from '../core/catalog/index.ts'
+import { checkSources, importProblems, recipeProblems, strictProblems } from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
 import { env } from '../core/env/index.ts'
 
@@ -57,7 +57,8 @@ const USAGE = `standards <command> [options]
   pr view <run>                      the run's pull request: state, checks, files, body
   pr merge <run>                     merge it, then sync the run
         --method merge|squash|rebase (default merge)
-  validate                           load the workspace and every pack
+  validate                           load the workspace and every pack, and hold strict packs to the strict rules
+        --warnings                   list the strict-rule findings of packs that aren't strict yet
   packs                              every loaded pack: id, version, items, and where it came from
   packs sync                         clone or update the git pack sources listed in the workspace's packs.yml
   workspace                          the whole model as one JSON object: businesses, packs and their items, workers
@@ -92,6 +93,7 @@ const { values: flags, positionals } = parseArgs({
     severity: { type: 'string' },
     category: { type: 'string' },
     update: { type: 'boolean' },
+    warnings: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -215,9 +217,25 @@ async function main() {
     const recipes = await recipeProblems(ws)
     // A pack that imports another pack's files, or the engine's, can't live in its own repo (packs/README.md).
     const imports = await importProblems(ws)
-    if (recipes.length + imports.length === 0) return console.log(`${counts}: valid`)
+    // A pass means a real solution only if junk fails: strict packs must hold to these, the rest are warned (packs/README.md).
+    const findings = await strictProblems(ws)
+    const strict = findings.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
+    const warned = findings.filter(finding => !finding.strict)
     const report = (title: string, problems: string[]) => (problems.length ? [`${problems.length} ${title}:`, ...problems.map(p => `  ${p}`)] : [])
-    console.error([counts, ...report("recipes don't follow packs/RECIPE.md", recipes), ...report('imports reach outside their pack', imports)].join('\n'))
+    if (warned.length) {
+      const items = new Set(warned.map(finding => finding.item)).size
+      console.error(`warning: ${warned.length} strict-rule findings on ${items} items of packs not yet strict (standards validate --warnings lists them)`)
+      if (flags.warnings) console.error(warned.map(finding => `  ${finding.item}: ${finding.problem}`).join('\n'))
+    }
+    if (recipes.length + imports.length + strict.length === 0) return console.log(`${counts}: valid`)
+    console.error(
+      [
+        counts,
+        ...report("recipes don't follow packs/RECIPE.md", recipes),
+        ...report('imports reach outside their pack', imports),
+        ...report('items break the strict rules of their pack', strict),
+      ].join('\n'),
+    )
     process.exit(1)
   }
   if (command === 'workspace') return console.log(JSON.stringify(await model(ws)))

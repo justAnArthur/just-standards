@@ -3,11 +3,44 @@ import { z } from 'zod'
 export const AssetKind = z.enum(['website', 'webapp', 'mobile', 'repo', 'social', 'newsletter', 'api'])
 export type AssetKind = z.infer<typeof AssetKind>
 
-const Follow = z.object({
-  status: z.number().default(200),
-  content_type: z.string().optional(),
-  max_bytes: z.number().optional(),
-})
+/**
+ * Fetches the value as a URL and holds the response to this. The body is read (up to `max_bytes`, or 20 MB), so sizes
+ * are real bytes, not the Content-Length header, and `sniff`, `image` and `video` look at what the file is, not what the
+ * server says it is.
+ */
+const Follow = z
+  .object({
+    status: z.number().default(200),
+    content_type: z.string().optional(),
+    max_bytes: z.number().int().positive().optional(),
+    /** under this many bytes is a placeholder, not the file: a 1×1 GIF, an empty video */
+    min_bytes: z.number().int().nonnegative().optional(),
+    /** what the bytes are, by their magic numbers */
+    sniff: z.enum(['image', 'video', 'pdf', 'html', 'json', 'text']).optional(),
+    /** decoded pixel size: exact `width`/`height`, or at least `min_*` */
+    image: z
+      .object({
+        width: z.number().int().positive().optional(),
+        height: z.number().int().positive().optional(),
+        min_width: z.number().int().positive().optional(),
+        min_height: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+    /** duration, codecs and size from the file (MP4 parsed; WebM through ffprobe) */
+    video: z
+      .object({
+        min_s: z.number().nonnegative().optional(),
+        max_s: z.number().positive().optional(),
+        /** fourcc or codec names, any of: avc1, h264, hvc1, av01, vp09 */
+        codecs: z.array(z.string()).optional(),
+        min_width: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+export type Follow = z.infer<typeof Follow>
 
 /** Assertions on one value: a header, an attribute, a file, a field. A bare assertion means "exists". */
 const value = {
@@ -25,12 +58,39 @@ const value = {
   optional: z.boolean().optional(),
   /** the value, resolved against the page, is the page's own URL (a self-referencing canonical) */
   self: z.boolean().optional(),
+  /** the value is written in the page's visible text (a JSON-LD phone, an FAQ answer, a price), not only in markup */
+  visible_text: z.boolean().optional(),
 }
 export const ValueAssertion = z.object(value)
 export type ValueAssertion = z.infer<typeof ValueAssertion>
 
+/** Another field of the same page a value must not copy: a description that is the title, an og:title that is the site name. */
+const Field = z.object({ select: z.string(), attr: z.string().optional() }).strict()
+
+/**
+ * The page's JSON-LD nodes of `type` (`@graph` and nested nodes included): at least one, each with every `required`
+ * property non-empty, and each `visible` property's value written in the page's visible text.
+ */
+const JsonLd = z
+  .object({
+    type: z.union([z.string(), z.array(z.string()).min(1)]),
+    required: z.array(z.string()).default([]),
+    visible: z.array(z.string()).default([]),
+    /** no node of the type passes: for pages that need not have one */
+    optional: z.boolean().optional(),
+  })
+  .strict()
+export type JsonLd = z.infer<typeof JsonLd>
+
+/** Crawlers whose user agent `same_for_ua` sends; each must get the page a browser gets. */
+export const Crawler = z.enum(['googlebot', 'bingbot', 'gptbot', 'oai-searchbot', 'claudebot', 'perplexitybot', 'ccbot', 'applebot'])
+export type Crawler = z.infer<typeof Crawler>
+
 const HttpExpect = z.union([
   z.object({ status: z.number() }).strict(),
+  z.object({ jsonld: JsonLd }).strict(),
+  /** fetched again as each crawler: the status, robots directives, canonical, title and text must match the browser's */
+  z.object({ same_for_ua: z.array(Crawler).min(1) }).strict(),
   z.object({ header: z.string(), ...value }).strict(),
   z.object({ body: z.literal(true), ...value }).strict(),
   z
@@ -42,11 +102,21 @@ const HttpExpect = z.union([
       max_count: z.number().int().nonnegative().optional(),
       /** in a crawl: no two pages share the value (titles, descriptions) */
       unique: z.boolean().optional(),
+      /**
+       * Every matching element must hold the assertions: a clean tag doesn't hide a junk one. `any: true` asks for one of
+       * them only, for selectors that match unrelated elements (several JSON-LD blocks).
+       */
+      any: z.boolean().optional(),
+      /** the value isn't a copy of these fields of the same page (compared trimmed, case and punctuation aside) */
+      differs_from: z.array(Field).optional(),
       ...value,
     })
     .strict(),
 ])
 export type HttpExpect = z.infer<typeof HttpExpect>
+
+const CrawlExpect = z.union([HttpExpect, z.object({ in_sitemap: z.literal(true) }).strict()])
+export type CrawlExpect = z.infer<typeof CrawlExpect>
 
 const RepoExpect = z.union([
   z.object({ file: z.string(), ...value }).strict(),
@@ -142,8 +212,16 @@ export const Check = z.discriminatedUnion('kind', [
       )
       .min(1),
   }),
-  /** The home page and a sample of the sitemap's pages on the asset's host, each held to `expect`. One crawl serves every item. */
-  z.object({ kind: z.literal('crawl'), pages: z.number().int().positive().max(100).default(20), expect: z.array(HttpExpect).min(1) }),
+  /**
+   * The home page, a sample of the sitemap's pages and pages found by following internal links (so a sitemap that lists
+   * one URL can't shrink the sample), on the asset's host, each held to `expect`. One crawl serves every item.
+   * `in_sitemap` fails pages the crawl found that the sitemap doesn't list.
+   */
+  z.object({
+    kind: z.literal('crawl'),
+    pages: z.number().int().positive().max(100).default(20),
+    expect: z.array(CrawlExpect).min(1),
+  }),
   /** DNS records of the asset's domain (its URL's host without `www.`), read over DNS-over-HTTPS; one matching record is enough. */
   z.object({
     kind: z.literal('dns'),
@@ -246,6 +324,11 @@ export const Pack = z.object({
   /** in order; `since` is the pack version that added the item */
   items: z.array(z.union([z.string(), z.object({ id: z.string(), since: z.number().int().positive() })])),
   changelog: z.array(z.object({ version: z.number(), date: z.string(), notes: z.string() })).default([]),
+  /**
+   * Held to the strict rules (`standards validate`): every item has a junk-fixture test, a check as wide as its claim,
+   * and a recipe that names the owning layer and the forbidden shortcuts. Without it they are warnings.
+   */
+  strict: z.boolean().default(false),
 })
 export type Pack = z.infer<typeof Pack>
 

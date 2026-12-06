@@ -30,7 +30,7 @@ const broken = site(
 afterAll(() => [ok, broken].forEach(s => s.server.stop(true)))
 
 test('same-host links that answer, through at most one redirect, pass', async () => {
-  expect(await internalLinks(ok.ctx())).toEqual({ state: 'pass', evidence: 'no 4xx/5xx, no redirect chains (4 of 4 internal links on 2 pages checked)' })
+  expect(await internalLinks(ok.ctx())).toEqual({ state: 'pass', evidence: 'no 4xx/5xx, no redirect chains (4 of 4 internal links on 4 pages checked)' })
 })
 
 test('names 404s, 500s, redirect chains and loops, with the page that links them', async () => {
@@ -40,5 +40,5 @@ test('names 404s, 500s, redirect chains and loops, with the page that links them
   expect(outcome.evidence).toContain('/error → 500 (on /)')
   expect(outcome.evidence).toContain('/chain → /chain-2 → /a: 2 redirects (on /)')
   expect(outcome.evidence).toContain('/loop redirects in a loop (on /)')
-  expect(outcome.evidence).toContain('(6 of 6 internal links on 2 pages checked)')
+  expect(outcome.evidence).toContain('(6 of 6 internal links on 3 pages checked)')
 })

@@ -30,6 +30,29 @@ my-standards/
 4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry, and give new items `since:`. Businesses can pin `pack@version`.
 5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`. When you move one, say so in both changelogs.
 
+## Strict checks
+
+A pass must mean a real solution, not the cheapest value that turns the cell green. A pack with `strict: true` in `pack.yml` is held to these by `standards validate`; for other packs they are warnings (`--warnings` lists them).
+
+1. **Junk fails.** Each item's folder has a test named `junk: …` that serves the cheapest hack known to pass a weak check (an og:video that is an HTML page, `"lint": "true"`, a title of spaces) and asserts the check fails.
+2. **The check is as wide as the claim.** An item whose `why` or recipe says "every page" or "every response" crawls (`kind: crawl`, a browser `sample`), never the home page alone.
+3. **The recipe says who owns the fix and what it may not do:** `## Owning layer` and `## Forbidden shortcuts` (see [RECIPE.md](RECIPE.md)).
+
+The declarative matchers that make substance checks possible without code:
+
+| Matcher | Does |
+|---|---|
+| `select` | every matching element must hold the assertions; `any: true` asks for one of them (several JSON-LD blocks) |
+| values | trimmed; blank counts as missing, so `content=" "` is no description |
+| `follow: { sniff, image, video, min_bytes, max_bytes }` | fetches the URL and reads its bytes: the real format by magic numbers, an image's decoded size, a video's duration, codecs and width (MP4 parsed, WebM through ffprobe); sizes are bytes read, chunked bodies included |
+| `differs_from: [{ select, attr }]` | the value isn't a copy of another field of the page (a description that is the title) |
+| `visible_text: true` | the value is written in the page's visible text, not only in markup or a hidden element |
+| `jsonld: { type, required, visible }` | JSON-LD nodes of the type (`@graph` and nested included), each with the required properties, and the `visible` ones written on the page |
+| `same_for_ua: [googlebot, gptbot]` | the page each crawler gets has the browser's status, robots directives, canonical, title and text |
+| `in_sitemap: true` (crawl) | pages the crawl found by following links are in the sitemap |
+
+A crawl is the home page, half its sample spread over the sitemap and half found by following internal links three levels down, so a sitemap that lists one URL can't shrink it. `just-standards/sdk/image` and `just-standards/sdk/text` give script checks the same tools: `sniff`, `imageSize`, `videoInfo`, `visibleText`, `jsonLdNodes`, `shownOn`.
+
 ## The SDK
 
 Everything a check needs, behind one stable name. When a source loads, the engine links `<source>/node_modules/just-standards` to itself, unless the source installed its own copy. So a check always runs against the SDK of the engine running it. `standards.yml` `sdk:` says which major the checks need; an engine that serves an older one refuses the source.
