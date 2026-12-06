@@ -6,6 +6,7 @@ import pkg from '../package.json' with { type: 'json' }
 import { api, ApiError, Disconnected, type Fetch, type Platform } from './api/index.ts'
 import { clearConfig, configPath, logPath, readConfig, readState, writeConfig, writeState } from './config/index.ts'
 import { env, settings, tildify, type Settings } from './env/index.ts'
+import { bunGit, bunSpawn, type Git, runJob, type Spawn } from './jobs/index.ts'
 import { checkouts, profiles } from './machine/index.ts'
 import { install, runCommand, service, status as serviceStatus, uninstall, unsupported, type RunCommand, type Service } from './service/index.ts'
 
@@ -26,6 +27,9 @@ export interface Deps {
   /** The program and script a service runs. */
   bunPath: string
   cliPath: string
+  /** How fix runs start `standards` and git. */
+  spawn: Spawn
+  git: Git
 }
 
 const defaults = (): Deps => ({
@@ -41,13 +45,15 @@ const defaults = (): Deps => ({
   uid: process.getuid?.() ?? 0,
   bunPath: process.execPath,
   cliPath: import.meta.path,
+  spawn: bunSpawn,
+  git: bunGit,
 })
 
 const help = `just-standards-runner ${version}: connects this machine to the just-standards web app.
 
 Usage:
   just-standards-runner connect [--name <name>]   pair this machine with your account (opens a code to approve)
-  just-standards-runner start                     keep this machine online, in this terminal
+  just-standards-runner start                     keep this machine online and run the fixes started for it, in this terminal
   just-standards-runner status                    the connection, the last heartbeat and the service
   just-standards-runner service install           run \`start\` in the background at login (launchd or systemd)
   just-standards-runner service uninstall         stop and remove the background service
@@ -57,7 +63,9 @@ Usage:
 Environment:
   JUST_STANDARDS_URL   the web app (default https://just-standards.vercel.app)
   RUNNER_CONFIG_DIR    the runner's config, state and log (default ~/.config/just-standards-runner)
-  RUNNER_SCAN_ROOTS    comma-separated folders searched for git checkouts (default ~/Projects)`
+  RUNNER_SCAN_ROOTS    comma-separated folders searched for git checkouts (default ~/Projects)
+  RUNNER_DATA_DIR      fix runs' workspaces and records (default ~/.local/share/just-standards-runner)
+  STANDARDS_BIN        the just-standards CLI fix runs use (default \`standards\` on PATH)`
 
 /** Runs one command; resolves to the exit code: 0 done, 1 failed, 2 wrong usage. */
 export async function main(argv: string[], overrides: Partial<Deps> = {}): Promise<number> {
@@ -174,6 +182,8 @@ async function connect(s: Settings, deps: Deps, nameOption: string | undefined):
 }
 
 const minPollSeconds = 5
+/** Between heartbeats, how often the runner asks for a fix run to do. */
+const claimSeconds = 5
 const maxBackoffSeconds = 300
 
 /** The heartbeat loop: one log line per change. Returns 0 when the web app disconnected this machine. */
@@ -193,6 +203,50 @@ async function start(s: Settings, deps: Deps): Promise<number> {
   let presets: string | undefined
   let lastError: string | undefined
   let failures = 0
+  /** Until when the runner doesn't ask for fix runs: an app without them answered 404. */
+  let jobsOffUntil = 0
+  let claimError: string | undefined
+  /** Until the next heartbeat: asks for fix runs every few seconds and runs each to its end. */
+  const idle = async (seconds: number, found: Awaited<ReturnType<typeof checkouts>>) => {
+    const until = deps.now().getTime() + seconds * 1000
+    while (deps.now().getTime() < until) {
+      if (deps.now().getTime() >= jobsOffUntil) {
+        try {
+          const job = await client.claim(config.token)
+          claimError = undefined
+          if (job) {
+            log(`fix run ${job.id.slice(0, 8)}: ${job.items.join(', ')} on ${job.business.id}/${job.asset}`)
+            await runJob(job, {
+              client,
+              token: config.token,
+              home: s.home,
+              dataDir: s.dataDir,
+              standardsBin: s.standardsBin,
+              checkouts: found,
+              spawn: deps.spawn,
+              git: deps.git,
+              log,
+              sleep: deps.sleep,
+            })
+            // A long run may outlast the heartbeat: beat now, then carry on.
+            return
+          }
+        } catch (error) {
+          if (error instanceof Disconnected) throw error
+          // An app without fix runs answers 404: ask again in 10 minutes (it may be deploying them).
+          if (error instanceof ApiError && error.status === 404) {
+            if (!jobsOffUntil) log('this app takes no fix runs from machines yet; heartbeats only, asking again every 10 minutes')
+            jobsOffUntil = deps.now().getTime() + 10 * 60_000
+          } else {
+            const message = error instanceof Error ? error.message : String(error)
+            if (message !== claimError) log(`asking for fix runs failed: ${message}`)
+            claimError = message
+          }
+        }
+      }
+      await deps.sleep(Math.min(claimSeconds * 1000, until - deps.now().getTime()))
+    }
+  }
   for (;;) {
     const at = deps.now().toISOString()
     const body = {
@@ -222,7 +276,7 @@ async function start(s: Settings, deps: Deps): Promise<number> {
       }
       presets = next
       await writeState(s.configDir, { at, ok: true, message: `online, ${count(beat.workers.length, 'worker preset')}` })
-      await deps.sleep(pollAfter * 1000)
+      await idle(pollAfter, body.checkouts)
     } catch (error) {
       if (error instanceof Disconnected) {
         log(`stopped: ${error.message}`)
