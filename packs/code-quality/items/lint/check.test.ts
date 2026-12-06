@@ -1,6 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { contextOf } from 'just-standards/sdk/testing/repo'
-import { biomeOff } from '../../linters.ts'
+import { biomeConfig, biomeOff, biomeProcessed, eslintArgs } from '../../linters.ts'
 import { cleanUp, eslintConfig, toolTest, project, rulesOff } from '../../project.ts'
 import lint from './check.ts'
 
@@ -67,9 +70,54 @@ toolTest(
   LONG,
 )
 
-test('a Biome config with its linter or every rule off lints nothing', () => {
+test('a Biome config with its linter, every rule or every group off lints nothing', () => {
   expect(biomeOff({ linter: { enabled: false } })).toBe("turns Biome's linter off")
   expect(biomeOff({ linter: { rules: { recommended: false } } })).toBe('turns off the recommended rules and turns no rule on')
   expect(biomeOff({ linter: { rules: { recommended: false, suspicious: { noExplicitAny: 'error' } } } })).toBeUndefined()
   expect(biomeOff({})).toBeUndefined()
+  const groups = ['a11y', 'complexity', 'correctness', 'performance', 'security', 'style', 'suspicious']
+  expect(biomeOff({ linter: { rules: Object.fromEntries(groups.map(group => [group, 'off'])) } })).toBe('turns every rule group off')
+  expect(biomeOff({ linter: { rules: Object.fromEntries(groups.map(group => [group, { recommended: false }])) } })).toBe('turns every rule group off')
+  expect(biomeOff({ linter: { rules: { ...Object.fromEntries(groups.map(group => [group, 'off'])), correctness: 'error' } } })).toBeUndefined()
+})
+
+test("Biome counts only the source it lints: its verbose list of processed files, JSON and CSS left out", () => {
+  const output = `src/a.ts:1:1 lint/x ━━━\n\n VERBOSE ━━━\n\n  i Files processed:\n  \n  - biome.json\n  - data.json\n  - s.css\n  - src/a.ts\n  - src/b.tsx\n  \n\n VERBOSE ━━━\n\n  i Files fixed:\n\n  ! The list is empty.\n\nChecked 5 files in 1ms.`
+  expect(biomeProcessed(output)).toEqual(['biome.json', 'data.json', 's.css', 'src/a.ts', 'src/b.tsx'])
+  expect(biomeProcessed('Checked 0 files in 1ms.')).toEqual([])
+})
+
+test("Biome's extends: a nested config's `//` is the root config, a path is read beside it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-biome-'))
+  try {
+    await Bun.write(join(dir, 'biome.json'), JSON.stringify({ linter: { rules: { suspicious: { noExplicitAny: 'error' } } } }))
+    await Bun.write(join(dir, 'base.json'), JSON.stringify({ linter: { rules: { suspicious: { noEmptyBlockStatements: 'error' } } } }))
+    await Bun.write(join(dir, 'apps/web/biome.json'), JSON.stringify({ root: false, extends: ['//', '../../base.json'] }))
+    expect((await biomeConfig(join(dir, 'apps/web/biome.json'), dir))?.linter?.rules).toEqual({
+      suspicious: { noExplicitAny: 'error', noEmptyBlockStatements: 'error' },
+    })
+    await Bun.write(join(dir, 'apps/api/biome.jsonc'), '// off here\n{ "root": false, "extends": "//", "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } } }')
+    expect((await biomeConfig(join(dir, 'apps/api/biome.jsonc'), dir))?.linter?.rules).toEqual({ suspicious: { noExplicitAny: 'off' } })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('ESLint writes its report to a file; a legacy config lints every JavaScript and TypeScript extension, not only .js', () => {
+  expect(eslintArgs({ kind: 'eslint', config: '/r/eslint.config.mjs', legacy: false }, '/t/r.json')).toEqual([
+    '--format',
+    'json',
+    '--output-file',
+    '/t/r.json',
+    '.',
+  ])
+  expect(eslintArgs({ kind: 'eslint', config: '/r/.eslintrc.json', legacy: true }, '/t/r.json')).toEqual([
+    '--format',
+    'json',
+    '--output-file',
+    '/t/r.json',
+    '--ext',
+    '.js,.jsx,.ts,.tsx,.mjs,.cjs',
+    '.',
+  ])
 })

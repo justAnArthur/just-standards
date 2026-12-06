@@ -41,25 +41,38 @@ export function biomeGaps(config: Awaited<ReturnType<typeof biomeConfig>>) {
   return gaps
 }
 
-/** Comments that switch the rules off: file-wide disables (blanket or naming them), and line disables without a reason. */
+/** The line (1-based) of offset `at` in `text`. */
+const lineAt = (text: string, at: number) => text.slice(0, at).split('\n').length
+
+/**
+ * Comments that switch the rules off: file-wide disables (blanket or naming them, on one line or several), line
+ * disables naming no rule (every rule, for that line), line disables of these rules without a reason, @ts-nocheck,
+ * and @ts-ignore or @ts-expect-error without a reason.
+ */
 export function disables(text: string) {
-  const found: string[] = []
-  for (const [i, line] of text.split('\n').entries()) {
-    const at = `:${i + 1}`
-    const block = line.match(/\/\*\s*eslint-disable(?![-\w])([^*]*)\*\//)
-    if (block) {
-      const rules = (block[1] ?? '').split('--')[0]!.trim()
-      if (!rules) found.push(`${at} disables every ESLint rule for the file`)
-      else if (RULES.some(rule => rules.includes(rule))) found.push(`${at} disables ${rules} for the file`)
-    }
-    const inline = line.match(/eslint-disable(?:-next)?-line\s+([^\n*]*)/)
-    if (inline && RULES.some(rule => (inline[1] ?? '').includes(rule)) && !(inline[1] ?? '').includes('--'))
-      found.push(`${at} disables ${inline[1]!.trim()} without a reason`)
-    if (/biome-ignore-all\b/.test(line) && RULES.some(rule => line.includes(rule)))
-      found.push(`${at} turns ${line.match(/lint\/\w+\/\w+/)?.[0] ?? 'a rule'} off for the file`)
-    if (/^\s*\/\/\s*@ts-nocheck\b/.test(line)) found.push(`${at} turns type checking off (@ts-nocheck)`)
+  const found: { line: number; what: string }[] = []
+  for (const block of text.matchAll(/\/\*\s*eslint-disable(?![-\w])([\s\S]*?)\*\//g)) {
+    const rules = (block[1] ?? '').split('--')[0]!.replace(/\s+/g, ' ').trim()
+    const line = lineAt(text, block.index)
+    if (!rules) found.push({ line, what: 'disables every ESLint rule for the file' })
+    else if (RULES.some(rule => rules.includes(rule))) found.push({ line, what: `disables ${rules} for the file` })
   }
-  return found
+  for (const [i, line] of text.split('\n').entries()) {
+    const inline = line.match(/eslint-disable(?:-next)?-line(?![-\w])(.*)$/)
+    if (inline) {
+      const [rules = '', reason] = (inline[1] ?? '').replace(/\*\/.*$/, '').split('--')
+      const named = rules.trim()
+      if (!named) found.push({ line: i + 1, what: 'disables every ESLint rule on a line' })
+      else if (RULES.some(rule => named.includes(rule)) && !reason?.trim()) found.push({ line: i + 1, what: `disables ${named} without a reason` })
+    }
+    if (/biome-ignore-all\b/.test(line) && RULES.some(rule => line.includes(rule)))
+      found.push({ line: i + 1, what: `turns ${line.match(/lint\/\w+\/\w+/)?.[0] ?? 'a rule'} off for the file` })
+    if (/^\s*\/\/\s*@ts-nocheck\b/.test(line)) found.push({ line: i + 1, what: 'turns type checking off (@ts-nocheck)' })
+    const suppressed = line.match(/^\s*(?:\/\/|\/\*+|\*)\s*@(ts-ignore|ts-expect-error)\b(.*)$/)
+    if (suppressed && !suppressed[2]!.replace(/\*\/.*$/, '').replace(/^[\s:-]+/, '').trim())
+      found.push({ line: i + 1, what: `silences a type error (@${suppressed[1]}) without a reason` })
+  }
+  return found.sort((a, b) => a.line - b.line).map(({ line, what }) => `:${line} ${what}`)
 }
 
 /** tsc's effective options say `any` may be implicit: neither strict nor noImplicitAny, or noImplicitAny false. */
@@ -79,7 +92,7 @@ export async function lintRules(work: string, top: string, sources: string[], li
   for (const linter of linters) {
     const config = relative(top, linter.config)
     if (linter.kind === 'biome') {
-      gaps.push(...biomeGaps(await biomeConfig(linter.config)).map(gap => `${config}: ${gap}`))
+      gaps.push(...biomeGaps(await biomeConfig(linter.config, top)).map(gap => `${config}: ${gap}`))
       continue
     }
     const run = linted.eslint
@@ -100,7 +113,7 @@ export async function lintRules(work: string, top: string, sources: string[], li
   const comments: string[] = []
   for (const path of sources) {
     const text = await Bun.file(join(work, path)).text()
-    if (!/eslint-disable|biome-ignore|@ts-nocheck/.test(text)) continue
+    if (!/eslint-disable|biome-ignore|@ts-nocheck|@ts-ignore|@ts-expect-error/.test(text)) continue
     comments.push(...disables(text).map(found => `${path}${found}`))
   }
   gaps.push(...comments)

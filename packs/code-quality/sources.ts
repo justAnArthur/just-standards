@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { env } from 'just-standards/sdk'
 
-const SOURCE = /\.[cm]?[jt]sx?$/
+export const SOURCE = /\.[cm]?[jt]sx?$/
 export const TS = /\.[cm]?tsx?$/
 /** Build output, vendored and generated code, and fixtures: not the repo's own code. */
 export const GENERATED =
