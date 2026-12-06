@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { hitOf, PAGEVIEWS } from './check.ts'
 
 setDefaultTimeout(60_000)
 const available = await browserAvailable('ops/analytics')
@@ -19,8 +20,17 @@ const site = serve({
   // waits for consent, then sends a pageview
   '/consented/': html(`<main><h1>Hi</h1></main>${banner(hit('G-Q7RX2PL9KD'))}`),
   // a cookieless tool that counts at once
-  '/umami/': html("<main><h1>Hi</h1></main><script>fetch('/api/send', { method: 'POST', body: '{}' })</script>"),
+  '/umami/': html(
+    `<main><h1>Hi</h1></main><script>fetch('/api/send', { method: 'POST', body: JSON.stringify({ type: 'event', payload: { website: '4fb7d3a2-91c0-4b1e-8d6f-2a9e5c7b1f03', hostname: location.hostname, url: location.pathname } }) })</script>`,
+  ),
   '/api/send': () => new Response('{}', { headers: { 'content-type': 'application/json' } }),
+  // gtag's batch: the shared parameters in the URL, the page_view in the POST body
+  '/batched/': html(
+    "<main><h1>Hi</h1></main><script>fetch('/g/collect?v=2&tid=G-Q7RX2PL9KD&gtm=45je4&_p=1', { method: 'POST', body: 'en=page_view&dl=' + encodeURIComponent(location.href) + '\\r\\nen=scroll&epn.percent_scrolled=90' })</script>",
+  ),
+  // the site's own event endpoint, answering 200: no analytics tool's protocol
+  '/own-event/': html("<main><h1>Hi</h1></main><script>fetch('/api/event', { method: 'POST', body: JSON.stringify({ name: 'visit' }) })</script>"),
+  '/api/event': () => new Response('ok'),
 })
 afterAll(async () => {
   site.stop()
@@ -48,5 +58,42 @@ describe.skipIf(!available)('analytics', () => {
   })
   test('a cookieless tool counting at once passes', async () => {
     expect(await checkItem('ops/analytics', site.url('/umami/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('pageview sent to Umami') })
+  })
+  test('a GA4 page_view batched in the POST body passes', async () => {
+    expect(await checkItem('ops/analytics', site.url('/batched/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('pageview sent to Google Analytics 4'),
+    })
+  })
+  test("junk: the site's own /api/event answering 200 is not a pageview", async () => {
+    expect(await checkItem('ops/analytics', site.url('/own-event/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('sent no analytics pageview'),
+    })
+  })
+})
+
+describe('pageview protocols', () => {
+  const tool = (url: string, body?: string) => {
+    const hit = hitOf(url, body)
+    return hit && PAGEVIEWS.find(candidate => candidate.pageview(hit))?.name
+  }
+  test("each tool's collector, and a first-party proxy speaking its protocol", () => {
+    expect(tool('https://region1.google-analytics.com/g/collect?v=2&tid=G-Q7RX2PL9KD&en=page_view')).toBe('Google Analytics 4')
+    expect(tool('https://plausible.io/api/event', '{"n":"pageview","u":"https://acme.sk/","d":"acme.sk","r":null}')).toBe('Plausible')
+    expect(tool('https://acme.sk/stats/api/event', '{"n":"pageview","u":"https://acme.sk/","d":"acme.sk"}')).toBe('Plausible')
+    expect(tool('https://api-js.mixpanel.com/track/?verbose=1&ip=1', 'data=%7B%22event%22%3A%22%24mp_web_page_view%22%7D')).toBe('Mixpanel')
+    expect(tool('https://api.segment.io/v1/p', '{"type":"page","writeKey":"abc"}')).toBe('Segment')
+    expect(tool('https://acme.sk/seg/v1/p', '{"type":"page","writeKey":"abc","properties":{}}')).toBe('Segment')
+    expect(tool('https://api.pirsch.io/api/v1/hit', '{"identification_code":"abc","url":"https://acme.sk/"}')).toBe('Pirsch')
+    expect(tool('https://acme.matomo.cloud/matomo.php?idsite=1&rec=1&action_name=Home')).toBe('Matomo')
+    expect(tool('https://cdn.usefathom.com/?h=https%3A%2F%2Facme.sk&p=%2F&sid=ABCDEFGH')).toBe('Fathom')
+    expect(tool('https://queue.simpleanalyticscdn.com/events')).toBe('Simple Analytics')
+    expect(tool('https://eu.i.posthog.com/e/?ip=1&_=1700000000&ver=1.200.0')).toBe('PostHog')
+  })
+  test('junk: a path that only looks like a collector is not a pageview', () => {
+    expect(tool('https://acme.sk/api/event', '{"name":"signup"}')).toBeUndefined()
+    expect(tool('https://acme.sk/api/send', '{}')).toBeUndefined()
+    expect(tool('https://acme.sk/e/?id=4')).toBeUndefined()
   })
 })
