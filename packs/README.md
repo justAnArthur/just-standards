@@ -1,0 +1,69 @@
+# Writing packs
+
+A pack is a folder of standards. The packs in `packs/` ship with just-standards and are generic: what any site or repo should meet. Anyone can write their own packs in their own repo and load them into a workspace as a **pack source**, next to the built-in ones. [standards-justanarthur](https://github.com/justAnArthur/standards-justanarthur) is one.
+
+## A pack source
+
+```text
+my-standards/
+  standards.yml                    sdk: 1, the SDK major its checks are written against
+  package.json                     devDependencies: just-standards (types and tests), typescript, @types/bun
+  packs/
+    <pack>/
+      pack.yml                     id, version, title, description, items, changelog
+      notes.md                     what a fixer should know about code this pack applies to (optional)
+      <helper>.ts                  code shared by this pack's items (optional)
+      items/<item>/
+        item.yml                   the standard: why, severity, applies_to, applies_when, requires, check
+        recipe.md                  how a worker fixes it (packs/RECIPE.md)
+        check.ts                   for `kind: script` or a browser `script`
+        check.test.ts              tests, with a fixture the check must fail
+```
+
+`pack.yml` and `item.yml` have the same format as the built-in packs (`src/core/workspace/schema.ts`). Copy a built-in pack to start.
+
+## Rules
+
+1. **A pack is self-contained.** Its code imports `just-standards/sdk` (and its subpaths), npm packages, and files inside its own folder. It never imports the engine's files (`../../core/…`) or another pack's (`../../seo/shared.ts`). `standards validate` fails any import that reaches outside the pack. If two packs need the same helper, it belongs in the SDK: open a PR to just-standards.
+2. **Pack ids are unique across sources.** A source can't reuse the id of a built-in pack or another source's pack; the workspace refuses to load it. Prefix house packs if in doubt (`acme-seo`).
+3. **`requires` goes by key.** An item may require `pack/item` from any loaded pack (`brand-media/og-video` requires `ai-ready/brand-assets`). `validate` fails a key that no loaded pack has. Requiring another source's pack means that source must be in the workspace too: say so in your README.
+4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry, and give new items `since:`. Businesses can pin `pack@version`.
+5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`. When you move one, say so in both changelogs.
+
+## The SDK
+
+Everything a check needs, behind one stable name. When a source loads, the engine links `<source>/node_modules/just-standards` to itself, unless the source installed its own copy. So a check always runs against the SDK of the engine running it. `standards.yml` `sdk:` says which major the checks need; an engine that serves an older one refuses the source.
+
+| Import | What it gives |
+|---|---|
+| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
+| `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub |
+| `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
+| `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
+| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `PRIVACY`, `TERMS`… |
+| `just-standards/sdk/places` | Places and JSON-LD: `jsonLd`, `isLocalBusiness`, `placeOf`, `samePlace`, `textOf`, `footerOf`… |
+| `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
+| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages`, `isHome` |
+| `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
+| `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
+| `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |
+| `just-standards/sdk/testing/browser` | `serve`, `checkItem`, `browserAvailable`: browser checks against a local page |
+| `just-standards/sdk/testing/next` | `gitRepo`, `contextOf`: a checkout fixture for code checks |
+| `just-standards/sdk/testing/repo` | the same, for repo checks |
+| `just-standards/sdk/testing/places` | JSON-LD and place fixtures |
+
+Anything not listed is the engine's internals and may change without notice.
+
+## Loading a source
+
+In the workspace, `packs.yml`:
+
+```yaml
+- id: acme
+  git: https://github.com/acme/standards.git   # cloned into .state/pack-sources/acme by `standards packs sync`
+  ref: v1.2.0                                    # a tag, branch or commit; the default branch if left out
+- id: mine
+  path: ~/Projects/my-standards                  # a local checkout, used as it is (for developing a source)
+```
+
+`standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments.
