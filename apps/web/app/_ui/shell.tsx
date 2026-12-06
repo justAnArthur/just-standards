@@ -1,0 +1,164 @@
+'use client'
+// The signed-in window, as the desktop app drew it: modo-ui's DesktopShell with the inset Sidebar on the left (the
+// businesses, then setup), the title as a breadcrumb, the page's controls at its end, and a side pane on the right.
+import Button from '@justanarthur/modo-ui/components/actions/button'
+import Sidebar from '@justanarthur/modo-ui/components/navigation/sidebar'
+import DesktopShell from '@justanarthur/modo-ui/blocks/desktop-shell'
+import { useIcon } from '@justanarthur/modo-ui/lib/icon-context'
+import Link from 'next/link'
+import { usePathname, useRouter } from 'next/navigation'
+import { type ReactNode, useEffect, useState } from 'react'
+import { signOut } from '../actions.ts'
+
+/** Under this width the sidebar starts folded and folds again after each move: the page gets the screen. */
+const NARROW = '(max-width: 767px)'
+
+export interface ShellBusiness {
+  slug: string
+  name: string
+  /** A line on its row: assets, or how far its setup is. */
+  badge?: string
+}
+
+export interface Crumb {
+  label: string
+  href?: string
+}
+
+interface ShellProps {
+  login: string
+  businesses: ShellBusiness[]
+  /** The breadcrumb in the title bar; the last one is this page. */
+  crumbs: Crumb[]
+  /** The page's own controls, at the title bar's end. */
+  trailing?: ReactNode
+  /** The side pane's content; the pane is open while there is some. */
+  pane?: ReactNode
+  paneLabel?: string
+  /** Where closing the side pane goes: the page without it. */
+  paneClose?: string
+  children: ReactNode
+}
+
+function Title({ crumbs }: { crumbs: Crumb[] }) {
+  return (
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol className="m-0 flex min-w-0 list-none items-center gap-1.5 p-0 text-body weight-medium text-muted-foreground">
+        {crumbs.map((crumb, index) => {
+          const last = index === crumbs.length - 1
+          return (
+            <li key={crumb.label} className="flex min-w-0 items-center gap-1.5">
+              {index > 0 && <span aria-hidden>›</span>}
+              {crumb.href && !last ? (
+                <Link
+                  href={crumb.href}
+                  className="shrink-0 rounded-glyph outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-focus-ring"
+                >
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span aria-current={last ? 'page' : undefined} className="truncate text-foreground">
+                  {crumb.label}
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
+}
+
+function Nav({ login, businesses, route }: { login: string; businesses: ShellBusiness[]; route: string }) {
+  const Folder = useIcon('folder')
+  const Home = useIcon('home')
+  const Plus = useIcon('plus')
+  const User = useIcon('user')
+  const active = route.startsWith('/b/') ? `/b/${route.split('/')[2]}` : route
+  return (
+    <Sidebar variant="inset" value={active}>
+      <Sidebar.Content>
+        <Sidebar.Group>
+          <Sidebar.Menu>
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton icon={Home} value="/dashboard" render={<Link href="/dashboard" />}>
+                Businesses
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          </Sidebar.Menu>
+        </Sidebar.Group>
+        {businesses.length > 0 && (
+          <Sidebar.Group>
+            <Sidebar.GroupLabel className="text-muted-foreground">Your businesses</Sidebar.GroupLabel>
+            <Sidebar.Menu>
+              {businesses.map(business => (
+                <Sidebar.MenuItem key={business.slug}>
+                  <Sidebar.MenuButton icon={Folder} value={`/b/${business.slug}`} render={<Link href={`/b/${business.slug}`} />}>
+                    {business.name}
+                  </Sidebar.MenuButton>
+                  {business.badge && <Sidebar.MenuBadge>{business.badge}</Sidebar.MenuBadge>}
+                </Sidebar.MenuItem>
+              ))}
+            </Sidebar.Menu>
+          </Sidebar.Group>
+        )}
+        <Sidebar.Group>
+          <Sidebar.GroupLabel className="text-muted-foreground">GitHub</Sidebar.GroupLabel>
+          <Sidebar.Menu>
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton icon={Plus} value="/onboarding/repos" render={<Link href="/onboarding/repos" />}>
+                Repos and accounts
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+          </Sidebar.Menu>
+        </Sidebar.Group>
+      </Sidebar.Content>
+      <Sidebar.Footer>
+        <div className="flex items-center gap-2 px-2 pb-1">
+          <User size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 truncate text-body text-foreground">@{login}</span>
+          <form action={signOut}>
+            <Button type="submit" variant="ghost" size="compact">
+              Sign out
+            </Button>
+          </form>
+        </div>
+      </Sidebar.Footer>
+    </Sidebar>
+  )
+}
+
+export function Shell({ login, businesses, crumbs, trailing, pane, paneLabel = 'Side pane', paneClose, children }: ShellProps) {
+  const route = usePathname()
+  const router = useRouter()
+  const [leftOpen, setLeftOpen] = useState(true)
+  // A phone gets the page: the sidebar starts folded there, and folds again once a row is picked.
+  useEffect(() => {
+    if (window.matchMedia(NARROW).matches) setLeftOpen(false)
+  }, [route])
+  return (
+    <div className="h-dvh">
+      <DesktopShell
+        platform="linux"
+        titleBar="card"
+        title={<Title crumbs={crumbs} />}
+        trailing={trailing}
+        left={<Nav login={login} businesses={businesses} route={route} />}
+        leftOpen={leftOpen}
+        onLeftOpenChange={setLeftOpen}
+        leftLabel="Sidebar"
+        main={
+          <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+            {children}
+          </main>
+        }
+        right={pane ?? undefined}
+        rightOpen={Boolean(pane)}
+        onRightOpenChange={open => !open && paneClose && router.push(paneClose)}
+        rightLabel={paneLabel}
+        defaultPaneSize={42}
+        minPaneSize={30}
+      />
+    </div>
+  )
+}

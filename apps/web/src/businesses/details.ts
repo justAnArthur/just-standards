@@ -12,6 +12,23 @@ export async function packsOf(db: Db, businessId: string): Promise<string[]> {
   return rows.length ? rows.map(row => row.pack).sort() : defaultPacks()
 }
 
+/** Whether the business has picked its packs yet, rather than following the defaults. */
+export async function packsPicked(db: Db, businessId: string): Promise<boolean> {
+  const [row] = await db.select({ pack: adoption.pack }).from(adoption).where(eq(adoption.businessId, businessId)).limit(1)
+  return Boolean(row)
+}
+
+/** The longest business context kept: a page of markdown, not a document store. */
+export const CONTEXT_MAX = 20_000
+
+/** Sets the business context: markdown that checks and Fix runs read about the business. */
+export async function setContext(db: Db, userId: string, slug: string, text: string): Promise<void> {
+  const trimmed = text.trim()
+  if (trimmed.length > CONTEXT_MAX) throw new Error(`the business context is at most ${CONTEXT_MAX} characters`)
+  const owned = await businessFor(db, userId, slug)
+  await db.update(schema.business).set({ contextMd: trimmed }).where(eq(schema.business.id, owned.id))
+}
+
 /** Adopts exactly these packs (unknown ids are ignored); at least one stays. */
 export async function setPacks(db: Db, userId: string, slug: string, packs: string[]): Promise<void> {
   const owned = await businessFor(db, userId, slug)

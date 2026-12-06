@@ -9,10 +9,14 @@ import {
   businessFor,
   firstDelivery,
   NotAllowed,
+  packsOf,
+  packsPicked,
   pickRepos,
   renameBusiness,
   reposOf,
   roleIn,
+  setContext,
+  setPacks,
   syncInstallation,
   syncMemberships,
   upsertInstallation,
@@ -248,5 +252,24 @@ describe('the installer owns the business from the webhook', () => {
     const github = new FakeGithub({ 7: [] })
     await applyWebhook(db, github, { event: 'installation', action: 'created', installation: uteg, sender: { id: 2, login: 'teammate' } })
     expect((await businessesOf(db, 'teammate'))[0]?.role).toBe('owner')
+  })
+})
+
+describe('setting a business up', () => {
+  test('packs follow the defaults until picked', async () => {
+    await setUp()
+    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    expect(await packsPicked(db, id)).toBe(false)
+    await setPacks(db, 'arthur', 'utegsk', ['website'])
+    expect(await packsPicked(db, id)).toBe(true)
+    expect(await packsOf(db, id)).toEqual(['website'])
+  })
+
+  test('the business context is trimmed, bounded, and only a member sets it', async () => {
+    await setUp()
+    await setContext(db, 'arthur', 'utegsk', '  A Slovak trade school.  ')
+    expect((await businessFor(db, 'arthur', 'utegsk')).contextMd).toBe('A Slovak trade school.')
+    await expect(setContext(db, 'arthur', 'utegsk', 'x'.repeat(20_001))).rejects.toThrow()
+    await expect(setContext(db, 'stranger', 'utegsk', 'mine now')).rejects.toBeInstanceOf(NotAllowed)
   })
 })
