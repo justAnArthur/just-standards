@@ -1,0 +1,58 @@
+import { afterAll, expect, test } from 'bun:test'
+import { rm } from 'node:fs/promises'
+import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
+import trackedSecrets, { entropy, secretsIn } from './check.ts'
+
+const dirs: string[] = []
+afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
+const check = async (files: Record<string, string>) => {
+  const dir = await gitRepo(files)
+  dirs.push(dir)
+  return trackedSecrets(contextOf({ path: dir }))
+}
+// Secrets made up at run time, so no test file holds one.
+const random = (n: number, alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789') =>
+  Array.from(crypto.getRandomValues(new Uint8Array(n)), byte => alphabet[byte % alphabet.length]).join('')
+const hex = () => random(48, '0123456789abcdef')
+
+test('junk: a real-looking secret in .env.example (not a .env file) fails', async () => {
+  const outcome = await check({
+    '.env.example': `DATABASE_URL=postgres://user:pass@localhost:5432/app\nPAYLOAD_SECRET=${hex()}\nNEXT_PUBLIC_SITE_URL=https://example.com\n`,
+  })
+  expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('1 secrets in 1 tracked files') })
+  expect(outcome.evidence).toContain('high-entropy-value in .env.example:2')
+})
+
+// a placeholder in a Stripe key's shape, built here so the repo itself holds no key-shaped string
+const PLACEHOLDER_STRIPE = ['sk', 'test', 'x'.repeat(24)].join('_')
+
+test('junk: a provider key in config.json, and a token in source, fail, by rule and line only', async () => {
+  const aws = `AKIA${random(16, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567')}`
+  const github = `ghp_${random(36)}`
+  const outcome = await check({ 'config.json': `{\n  "region": "eu",\n  "key": "${aws}"\n}\n`, 'src/client.ts': `export const token = '${github}'\n` })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('aws-access-key in config.json:3')
+  expect(outcome.evidence).toContain('github-token in src/client.ts:1')
+  expect(outcome.evidence).not.toContain(aws)
+  expect(outcome.evidence).not.toContain(github)
+})
+
+test('junk: a production database URL with its password fails; a local one does not', async () => {
+  expect(secretsIn(`DATABASE_URL=postgres://app:${random(24)}@db.eu-west.example.net:5432/app`, true)).toEqual(['database-url-password'])
+  expect(secretsIn('DATABASE_URL=postgres://postgres:postgres@localhost:5432/app', true)).toEqual([])
+})
+
+test('placeholders, empty values, public values and allowed lines pass', async () => {
+  const outcome = await check({
+    '.env.example': `PAYLOAD_SECRET=\nRESEND_API_KEY=re_your_key_here\nSTRIPE_SECRET_KEY=${PLACEHOLDER_STRIPE}\nAPI_TOKEN=<token>\n`,
+    'src/a.ts': `export const fixture = '${hex()}' // gitleaks:allow\nexport const sha = '${hex()}'\n`,
+    'package.json': JSON.stringify({ name: 'app', version: '1.0.0' }),
+  })
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toStartWith('no secret in 3 tracked files')
+})
+
+test('entropy', () => {
+  expect(entropy('aaaaaaaaaaaaaaaaaaaa')).toBe(0)
+  expect(entropy(hex())).toBeGreaterThan(3.5)
+})

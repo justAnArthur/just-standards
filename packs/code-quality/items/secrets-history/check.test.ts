@@ -1,9 +1,9 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { contextOf } from 'just-standards/sdk/testing/repo'
-import secretsHistory, { describe, scanArgs } from './check.ts'
+import secretsHistory, { describe as describeLeak, scanArgs } from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -35,24 +35,39 @@ const token = () => `ghp_${Array.from(crypto.getRandomValues(new Uint8Array(36))
 const hasGitleaks = !!Bun.which('gitleaks')
 
 test('the subcommand follows the installed version', () => {
-  expect(scanArgs('8.30.1', '/r')).toEqual(['git', '/r'])
-  expect(scanArgs('v8.18.4', '/r')).toEqual(['detect', '--source', '/r'])
-  expect(describe({ RuleID: 'github-pat', File: 'app/config.ts', StartLine: 3, Commit: '0123456789abcdef' }, 'app/')).toBe(
+  expect(scanArgs('8.30.1', '/r')).toEqual(['git', '/r', '--log-opts=--all'])
+  expect(scanArgs('v8.18.4', '/r')).toEqual(['detect', '--source', '/r', '--log-opts=--all'])
+  expect(describeLeak({ RuleID: 'github-pat', File: 'app/config.ts', StartLine: 3, Commit: '0123456789abcdef' }, 'app/')).toBe(
     'github-pat in config.ts:3 (commit 0123456)',
   )
 })
 
-test.skipIf(!hasGitleaks)('a secret removed from the tree is still found in history, by rule, file, line and commit, never by value', async () => {
-  const secret = token()
-  const dir = await repo([{ 'README.md': '# app\n' }, { 'src/config.ts': `export const token = '${secret}'\n` }, { 'src/config.ts': null }])
-  const leaked = git(dir, 'rev-list', '--all').split('\n')[1]!.slice(0, 7)
-  const outcome = await secretsHistory(contextOf({ path: dir }))
-  expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain(
-    `found 1 secrets in 3 commits of ${await Bun.$`git -C ${dir} rev-parse --show-toplevel`.text().then(t => t.trim())}: github-pat in src/config.ts:1 (commit ${leaked})`,
-  )
-  expect(outcome.evidence).not.toContain(secret)
-  expect(outcome.evidence).not.toContain(secret.slice(4, 14))
+// Skipped, with bun's notice, only where gitleaks isn't installed.
+describe('junk: the cheapest hacks fail', () => {
+  test.skipIf(!hasGitleaks)('a secret removed from the tree is still found in history, by rule, file, line and commit, never by value', async () => {
+    const secret = token()
+    const dir = await repo([{ 'README.md': '# app\n' }, { 'src/config.ts': `export const token = '${secret}'\n` }, { 'src/config.ts': null }])
+    const leaked = git(dir, 'rev-list', '--all').split('\n')[1]!.slice(0, 7)
+    const outcome = await secretsHistory(contextOf({ path: dir }))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain(
+      `found 1 secrets in 3 commits of ${await Bun.$`git -C ${dir} rev-parse --show-toplevel`.text().then(t => t.trim())}: github-pat in src/config.ts:1 (commit ${leaked})`,
+    )
+    expect(outcome.evidence).not.toContain(secret)
+    expect(outcome.evidence).not.toContain(secret.slice(4, 14))
+  })
+
+  test.skipIf(!hasGitleaks)('a secret only on another branch is found: every ref is scanned, not only HEAD', async () => {
+    const dir = await repo([{ 'README.md': '# app\n' }])
+    git(dir, 'checkout', '-q', '-b', 'feature')
+    await Bun.write(join(dir, 'src/key.ts'), `export const key = '${token()}'\n`)
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-q', '-m', 'on a branch')
+    git(dir, 'checkout', '-q', '-')
+    const outcome = await secretsHistory(contextOf({ path: dir }))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('github-pat in src/key.ts:1')
+  })
 })
 
 test.skipIf(!hasGitleaks)('a clean history passes; a finding listed in .gitleaksignore passes', async () => {

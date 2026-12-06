@@ -146,7 +146,7 @@ for (let message = await next(); message; message = await next()) {
   say({ type: 'assistant', session_id, heard: text, message: { role: 'assistant', content: [{ type: 'text', text: `Again: ${text.split('\n')[0]}` }] } })
   if (process.env.FAKE_FIX) {
     // each turn a little different, so a commit always has something in it
-    await Bun.write(process.env.FAKE_FIX, `node_modules/\n${'# again\n'.repeat(turn)}`)
+    await Bun.write(process.env.FAKE_FIX, `.env*\nnode_modules/\ndist/\n${'# again\n'.repeat(turn)}`)
     if (process.env.FAKE_COMMIT) {
       Bun.spawnSync(['git', 'add', '-A'])
       Bun.spawnSync(['git', '-c', 'user.name=fake', '-c', 'user.email=fake@example.com', 'commit', '-qm', `fix: turn ${turn}`])
