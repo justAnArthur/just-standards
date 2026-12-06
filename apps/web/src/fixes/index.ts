@@ -1,5 +1,5 @@
 // Fix runs on a member's machine: started from a cell, claimed and reported by its runner, answered in the app.
-export { type FixLine, type Folded, foldLines, questionIn, type Review } from './fold.ts'
+export { type FixLine, type Folded, foldLines, questionIn, type Review } from '../transcript/index.ts'
 export {
   answerQuestion,
   CLAIM_MS,

@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
 import type { FixRunView } from '../../../src/fixes/index.ts'
-import { type Folded, foldLines } from '../../../src/fixes/fold.ts'
+import { type Folded, foldLines } from '../../../src/transcript/index.ts'
 import type { FormResult } from '../../actions.ts'
 import { PaneFrame, usePaneHref } from './panes.tsx'
 

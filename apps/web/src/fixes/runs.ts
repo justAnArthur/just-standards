@@ -6,7 +6,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { adoptionOf } from '../businesses/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { type Machine, ONLINE_MS, workersOf } from '../machines/index.ts'
-import { type FixLine, questionIn } from './fold.ts'
+import { type FixLine, questionIn } from '../transcript/index.ts'
 
 const { fixRun, fixEvent, fixQuestion, machine, asset, business, membership } = schema
 
