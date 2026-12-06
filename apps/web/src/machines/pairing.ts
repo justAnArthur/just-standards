@@ -1,7 +1,7 @@
 // Pairing a machine, as a device-code flow (RFC 8628): the runner asks for a code, a signed-in person approves it in
 // the app, and the runner's next poll gets the machine's token, once. Only hashes of the codes and the token are kept.
 import { createHash, randomBytes, randomInt } from 'node:crypto'
-import { and, eq, lt } from 'drizzle-orm'
+import { and, count, eq, lt } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 
 const { machine, pairing } = schema
@@ -33,24 +33,43 @@ export type Platform = (typeof PLATFORMS)[number]
 
 export class PairingError extends Error {}
 
+/** How many codes one address may ask for while they wait. */
+export const CODES_PER_ADDRESS = 10
+
+/** Too many codes asked for from one address: it waits until some expire. */
+export class TooManyCodes extends PairingError {}
+
 /** Starts a pairing: the device code is the runner's secret, the user code is for the person. */
-export async function startPairing(db: Db, input: { name: unknown; platform: unknown }, now = new Date()) {
+export async function startPairing(db: Db, input: { name: unknown; platform: unknown; address?: string }, now = new Date()) {
   const name = typeof input.name === 'string' ? input.name.trim() : ''
   if (!name || name.length > 60) throw new PairingError('a machine name is 1 to 60 characters')
   if (!PLATFORMS.includes(input.platform as Platform)) throw new PairingError('the platform is darwin, linux or win32')
   // Old codes go: nothing waits on them.
   await db.delete(pairing).where(lt(pairing.expiresAt, now))
+  const ipHash = input.address ? sha256(input.address) : null
+  if (ipHash) {
+    const [{ n } = { n: 0 }] = await db.select({ n: count() }).from(pairing).where(eq(pairing.ipHash, ipHash))
+    if (n >= CODES_PER_ADDRESS) throw new TooManyCodes('too many codes asked for from here; try again in a few minutes')
+  }
   const deviceCode = randomBytes(32).toString('base64url')
-  const code = userCode()
-  await db.insert(pairing).values({
-    id: crypto.randomUUID(),
-    deviceCodeHash: sha256(deviceCode),
-    userCode: code,
-    name,
-    platform: input.platform as Platform,
-    expiresAt: new Date(now.getTime() + PAIRING_TTL_MS),
-  })
-  return { deviceCode, userCode: code, interval: POLL_INTERVAL_S, expiresIn: PAIRING_TTL_MS / 1000 }
+  // A user code already in use (rare) is drawn again.
+  for (let attempt = 0; ; attempt++) {
+    const code = userCode()
+    try {
+      await db.insert(pairing).values({
+        id: crypto.randomUUID(),
+        deviceCodeHash: sha256(deviceCode),
+        userCode: code,
+        name,
+        platform: input.platform as Platform,
+        ipHash,
+        expiresAt: new Date(now.getTime() + PAIRING_TTL_MS),
+      })
+      return { deviceCode, userCode: code, interval: POLL_INTERVAL_S, expiresIn: PAIRING_TTL_MS / 1000 }
+    } catch (error) {
+      if (attempt >= 3) throw error
+    }
+  }
 }
 
 /** The pairing a person is about to approve, by its code, while it still waits. */
@@ -61,15 +80,25 @@ export async function pendingPairing(db: Db, input: string, now = new Date()) {
   return row && row.state === 'pending' && row.expiresAt > now ? row : undefined
 }
 
-/** A signed-in person approves (or denies) a waiting code: an approved one becomes their machine at the next poll. */
-export async function decidePairing(db: Db, userId: string, input: string, approve: boolean, now = new Date()): Promise<void> {
+/**
+ * A signed-in person approves (or denies) a waiting code: an approved one becomes their machine at the next poll. To
+ * approve, they type the code their terminal shows (`typed`): a link someone else sent them can't pair a machine
+ * with one click.
+ */
+export async function decidePairing(db: Db, userId: string, input: string, approve: boolean, now = new Date(), typed?: string): Promise<void> {
   const row = await pendingPairing(db, input, now)
   if (!row) throw new PairingError('that code isn’t waiting: it may have expired; run connect again for a new one')
-  await db
+  if (approve && normalizeCode(typed ?? '') !== row.userCode) throw new CodeMismatch('type the code your own terminal shows to connect')
+  const [won] = await db
     .update(pairing)
     .set({ state: approve ? 'approved' : 'denied', userId })
     .where(and(eq(pairing.id, row.id), eq(pairing.state, 'pending')))
+    .returning({ id: pairing.id })
+  if (!won) throw new PairingError('that code was answered already')
 }
+
+/** The code typed to approve isn't the one asked about. */
+export class CodeMismatch extends PairingError {}
 
 export type PollResult =
   | { status: 'pending' }

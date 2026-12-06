@@ -26,7 +26,7 @@ const at = (seconds: number) => new Date(Date.UTC(2026, 11, 6, 12, 0, seconds))
 /** A machine of `me`, paired the way a runner does it. */
 async function paired(name = 'laptop') {
   const started = await startPairing(db, { name, platform: 'darwin' }, at(0))
-  await decidePairing(db, 'me', started.userCode, true, at(1))
+  await decidePairing(db, 'me', started.userCode, true, at(1), started.userCode)
   const result = await pollPairing(db, started.deviceCode, at(10))
   if (result.status !== 'approved') throw new Error(result.status)
   return result
@@ -37,7 +37,11 @@ test('a runner pairs: pending until approved, then its token once, and the code 
   expect(started.userCode).toMatch(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/)
   expect(await pollPairing(db, started.deviceCode, at(5))).toEqual({ status: 'pending' })
   expect(await pollPairing(db, started.deviceCode, at(6))).toEqual({ status: 'slow_down' })
-  await decidePairing(db, 'me', started.userCode.toLowerCase().replace('-', ' '), true, at(7))
+  // A link can't connect it alone: the code is typed, as the terminal shows it.
+  await expect(decidePairing(db, 'me', started.userCode, true, at(7))).rejects.toThrow(/type the code/)
+  await expect(decidePairing(db, 'me', started.userCode, true, at(7), 'WXYZ-2345')).rejects.toThrow(/type the code/)
+  await decidePairing(db, 'me', started.userCode, true, at(7), started.userCode.toLowerCase().replace('-', ' '))
+  await expect(decidePairing(db, 'other', started.userCode, false, at(8))).rejects.toThrow(/isn’t waiting/)
   const approved = await pollPairing(db, started.deviceCode, at(12))
   expect(approved).toMatchObject({ status: 'approved', userId: 'me' })
   if (approved.status !== 'approved') return
@@ -54,7 +58,7 @@ test('a denied or expired code gives no token; bad input is refused', async () =
   await decidePairing(db, 'me', denied.userCode, false, at(1))
   expect(await pollPairing(db, denied.deviceCode, at(10))).toEqual({ status: 'denied' })
   const late = await startPairing(db, { name: 'y', platform: 'linux' }, at(0))
-  expect(decidePairing(db, 'me', late.userCode, true, new Date(at(0).getTime() + PAIRING_TTL_MS + 1))).rejects.toThrow(/isn’t waiting/)
+  expect(decidePairing(db, 'me', late.userCode, true, new Date(at(0).getTime() + PAIRING_TTL_MS + 1), late.userCode)).rejects.toThrow(/isn’t waiting/)
   expect(await pollPairing(db, late.deviceCode, new Date(at(0).getTime() + PAIRING_TTL_MS + 1))).toEqual({ status: 'expired' })
   expect(startPairing(db, { name: '', platform: 'darwin' })).rejects.toThrow(/name/)
   expect(startPairing(db, { name: 'z', platform: 'beos' })).rejects.toThrow(/platform/)
@@ -87,8 +91,16 @@ test('a heartbeat records what the machine has and answers with its presets: a f
 
 test('presets: only on your own machine, never bypassing permissions; a revoked machine’s token stops working', async () => {
   const { machineId, token } = await paired()
+  await heartbeat(db, (await machineByToken(db, `Bearer ${token}`))!, { profiles: [{ configDir: '~/.claude', label: 'default', signedIn: true }] })
+  await removeWorker(db, 'me', machineId, 'default')
   const preset = { id: 'careful', label: 'Careful', profile: '~/.claude', model: 'opus', effort: 'high', permissionMode: 'manual', allow: ['Bash(bun test:*)'] }
   await saveWorker(db, 'me', machineId, preset)
+  await expect(saveWorker(db, 'me', machineId, { ...preset, profile: '~/.claude-elsewhere' })).rejects.toThrow(/reported/)
+  await expect(saveWorker(db, 'me', machineId, { ...preset, allow: ['Bash'] })).rejects.toThrow()
+  await expect(saveWorker(db, 'me', machineId, { ...preset, allow: ['Bash(*)'] })).rejects.toThrow()
+  // Removing every preset sticks: the next heartbeat brings no default back.
+  await heartbeat(db, (await machineByToken(db, `Bearer ${token}`))!, { profiles: [{ configDir: '~/.claude', label: 'default', signedIn: true }] })
+  expect((await workersOf(db, machineId)).map(w => w.id)).toEqual(['careful'])
   expect((await workersOf(db, machineId)).map(w => w.id)).toEqual(['careful'])
   await expect(saveWorker(db, 'me', machineId, { ...preset, permissionMode: 'bypassPermissions' })).rejects.toThrow()
   await expect(saveWorker(db, 'me', machineId, { ...preset, id: 'Bad Id' })).rejects.toThrow()
@@ -100,4 +112,10 @@ test('presets: only on your own machine, never bypassing permissions; a revoked 
   await revokeMachine(db, 'me', machineId)
   expect(await machineByToken(db, `Bearer ${token}`)).toBeUndefined()
   expect(await machinesOf(db, 'me')).toEqual([])
+})
+
+test('one address asks for a handful of codes at a time', async () => {
+  for (let i = 0; i < 10; i++) await startPairing(db, { name: `m${i}`, platform: 'linux', address: '203.0.113.9' }, at(0))
+  await expect(startPairing(db, { name: 'one more', platform: 'linux', address: '203.0.113.9' }, at(1))).rejects.toThrow(/too many/)
+  expect((await startPairing(db, { name: 'elsewhere', platform: 'linux', address: '198.51.100.1' }, at(1))).userCode).toBeString()
 })

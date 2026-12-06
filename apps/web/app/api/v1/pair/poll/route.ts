@@ -17,5 +17,6 @@ export async function POST(request: Request) {
     .from(schema.account)
     .innerJoin(schema.githubUser, eq(schema.githubUser.id, sql<number>`cast(${schema.account.accountId} as bigint)`))
     .where(and(eq(schema.account.userId, result.userId), eq(schema.account.providerId, 'github')))
-  return Response.json({ status: 'approved', token: result.token, machineId: result.machineId, owner: owner?.login ?? null })
+  const [person] = owner ? [] : await database.select({ name: schema.user.name }).from(schema.user).where(eq(schema.user.id, result.userId))
+  return Response.json({ status: 'approved', token: result.token, machineId: result.machineId, owner: owner?.login ?? person?.name ?? 'you' })
 }

@@ -12,6 +12,8 @@ export {
   revokeMachine,
 } from './machines.ts'
 export {
+  CODES_PER_ADDRESS,
+  CodeMismatch,
   decidePairing,
   normalizeCode,
   PAIRING_TTL_MS,
@@ -21,6 +23,7 @@ export {
   POLL_INTERVAL_S,
   pollPairing,
   startPairing,
+  TooManyCodes,
   userCode,
 } from './pairing.ts'
 export { DEFAULT_WORKER, removeWorker, saveWorker, WorkerInput, type WorkerRow, workersOf } from './workers.ts'

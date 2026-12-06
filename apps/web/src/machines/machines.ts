@@ -1,5 +1,5 @@
 // A person's machines: found by the runner's token, kept current by its heartbeat, revoked from the app.
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, asc, eq, isNull, like } from 'drizzle-orm'
 import { z } from 'zod'
 import { type Db, schema } from '../db/index.ts'
 import { sha256 } from './pairing.ts'
@@ -26,7 +26,13 @@ export async function machineByToken(db: Db, authorization: string | null): Prom
 }
 
 const Profile = z.object({ configDir: z.string().max(300), label: z.string().max(100), signedIn: z.boolean(), account: z.string().max(200).optional() })
-const Checkout = z.object({ repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), path: z.string().max(500) })
+const Checkout = z.object({
+  repo: z
+    .string()
+    .max(140)
+    .regex(/^[\w.-]+\/[\w.-]+$/),
+  path: z.string().max(500),
+})
 export const HeartbeatBody = z.object({
   version: z.string().max(40).optional(),
   platform: z.string().max(20).optional(),
@@ -42,7 +48,8 @@ export async function heartbeat(db: Db, row: Machine, body: unknown, now = new D
     .set({ lastSeenAt: now, version: parsed.version ?? row.version, profiles: parsed.profiles, checkouts: parsed.checkouts })
     .where(eq(machine.id, row.id))
   let workers = await workersOf(db, row.id)
-  if (!workers.length) {
+  // Only a machine's first heartbeat gets the default: removing every preset later sticks.
+  if (!workers.length && !row.lastSeenAt) {
     const profile = parsed.profiles.find(p => p.signedIn)?.configDir ?? parsed.profiles[0]?.configDir ?? '~/.claude'
     await db
       .insert(worker)
@@ -96,8 +103,15 @@ export async function machineOf(db: Db, userId: string, machineId: string): Prom
 
 /** Disconnects a machine: its token stops working at once. */
 export async function revokeMachine(db: Db, userId: string, machineId: string, now = new Date()): Promise<void> {
-  await db
+  const [gone] = await db
     .update(machine)
     .set({ revokedAt: now })
     .where(and(eq(machine.id, machineId), eq(machine.userId, userId)))
+    .returning({ id: machine.id })
+  // Its presets can't be anyone's default any more.
+  if (gone)
+    await db
+      .update(schema.membership)
+      .set({ defaultWorker: null })
+      .where(and(eq(schema.membership.userId, userId), like(schema.membership.defaultWorker, `${machineId}:%`)))
 }

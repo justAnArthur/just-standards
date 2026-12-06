@@ -37,6 +37,11 @@ for (const viewport of [
     await expect(page.getByRole('heading', { name: `Connect “studio-${viewport.name}” to @${org}-owner?` })).toBeVisible()
     await expectAccessible(page)
     await shoot(page, 'machines-2-approve')
+    // A link alone doesn't connect: the code is typed, as the terminal shows it.
+    await page.getByLabel('Type the code your terminal shows').fill('ZZZZ-ZZZZ')
+    await page.getByRole('button', { name: 'Connect' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'isn’t the code' })).toBeVisible()
+    await page.getByLabel('Type the code your terminal shows').fill(userCode)
     await page.getByRole('button', { name: 'Connect' }).click()
     await expect(page.getByRole('status')).toContainText('Connected')
 

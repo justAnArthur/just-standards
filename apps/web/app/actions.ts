@@ -32,7 +32,7 @@ import {
   type SourceToken,
 } from '../src/businesses/index.ts'
 import { github } from '../src/github/index.ts'
-import { decidePairing, PairingError, removeWorker, revokeMachine, saveWorker } from '../src/machines/index.ts'
+import { CodeMismatch, decidePairing, PairingError, removeWorker, revokeMachine, saveWorker } from '../src/machines/index.ts'
 import { db } from '../src/db/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
@@ -339,12 +339,13 @@ export async function revokeMachineAction(machineId: string): Promise<FormResult
   return { saved: true }
 }
 
-/** Connects (or denies) the machine waiting on this code, then shows the outcome. */
-export async function decidePairingAction(code: string, approve: boolean) {
+/** Connects (or denies) the machine waiting on this code, then shows the outcome. Connecting needs the code typed. */
+export async function decidePairingAction(code: string, approve: boolean, form?: FormData) {
   const user = await signedIn()
   try {
-    await decidePairing(await db(), user.id, code, approve)
+    await decidePairing(await db(), user.id, code, approve, new Date(), String(form?.get('typed') ?? ''))
   } catch (error) {
+    if (error instanceof CodeMismatch) redirect(`/machines/pair?code=${encodeURIComponent(code)}&error=mismatch`)
     if (error instanceof PairingError) redirect(`/machines/pair?code=${encodeURIComponent(code)}&error=gone`)
     throw error
   }

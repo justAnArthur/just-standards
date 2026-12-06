@@ -18,6 +18,7 @@ CREATE TABLE "pairing" (
 	"user_code" text NOT NULL,
 	"name" text NOT NULL,
 	"platform" text NOT NULL,
+	"ip_hash" text,
 	"state" text DEFAULT 'pending' NOT NULL,
 	"user_id" text,
 	"machine_id" text,
@@ -39,7 +40,7 @@ CREATE TABLE "worker" (
 	CONSTRAINT "worker_machine_id_id_pk" PRIMARY KEY("machine_id","id")
 );
 --> statement-breakpoint
-ALTER TABLE "business" ADD COLUMN "default_worker" text;--> statement-breakpoint
+ALTER TABLE "membership" ADD COLUMN "default_worker" text;--> statement-breakpoint
 ALTER TABLE "machine" ADD CONSTRAINT "machine_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pairing" ADD CONSTRAINT "pairing_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "pairing" ADD CONSTRAINT "pairing_machine_id_machine_id_fk" FOREIGN KEY ("machine_id") REFERENCES "public"."machine"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

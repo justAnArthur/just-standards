@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, sourcesOf, teamOf, today } from '../../../../src/businesses/index.ts'
+import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, defaultWorkerOf, NotAllowed, sourcesOf, teamOf, today } from '../../../../src/businesses/index.ts'
 import { failStale } from '../../../../src/execution/index.ts'
 import { machinesOf, workersOf } from '../../../../src/machines/index.ts'
 import { gridOf } from '../../../../src/results/index.ts'
@@ -108,8 +108,16 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
           <Section id="nightly" title="Nightly checks">
             <NightlySwitch on={business.nightly} set={setNightlyAction.bind(null, slug)} />
           </Section>
-          <Section id="worker" title="Default worker" lead="The Claude Code preset that fixes a failing cell when you don't pick one.">
-            <DefaultWorker value={business.defaultWorker ?? ''} options={workers} set={setDefaultWorkerAction.bind(null, slug)} />
+          <Section
+            id="worker"
+            title="Your default worker"
+            lead="The preset, on one of your machines, that fixes a failing cell when you don't pick one. Each member picks their own."
+          >
+            <DefaultWorker
+              value={(await defaultWorkerOf(database, user.id, business.id)) ?? ''}
+              options={workers}
+              set={setDefaultWorkerAction.bind(null, slug)}
+            />
           </Section>
           <Section id="standards" title="Standards" lead="Pack sources, and the packs every asset follows unless it says otherwise.">
             {forms.standards()}

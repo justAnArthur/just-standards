@@ -2,9 +2,8 @@ import Button from '@justanarthur/modo-ui/components/actions/button'
 import { pendingPairing } from '../../../src/machines/index.ts'
 import { signedInPage } from '../../_ui/session.ts'
 import { Shell } from '../../_ui/shell.tsx'
-import { Submit } from '../../_ui/submit.tsx'
 import { decidePairingAction } from '../../actions.ts'
-import { CodeForm } from '../approve.tsx'
+import { CodeForm, ConnectForm } from '../approve.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,14 +35,16 @@ export default async function PairPage({ searchParams }: { searchParams: Promise
               Connect “{waiting.name}” to @{user.login}?
             </h2>
             <p className="m-0 text-body text-muted-foreground">
-              A {PLATFORM[waiting.platform] ?? waiting.platform} machine asked with the code{' '}
-              <span className="font-mono text-foreground">{waiting.userCode}</span>. Connect it only if you started that pairing yourself: it will be able to
-              pick up fix runs you start, on your machine.
+              A {PLATFORM[waiting.platform] ?? waiting.platform} machine asked {Math.max(1, Math.round((Date.now() - waiting.createdAt.getTime()) / 60_000))}{' '}
+              min ago. Connect it only if you started that pairing yourself, on your own computer: it will pick up the fix runs you start.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <form action={decidePairingAction.bind(null, waiting.userCode, true)}>
-                <Submit>Connect</Submit>
-              </form>
+            {error === 'mismatch' && (
+              <p role="alert" className="m-0 rounded-box bg-destructive-wash px-3 py-2 text-body text-destructive-strong">
+                That isn’t the code. Type the one your own terminal shows.
+              </p>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <ConnectForm action={decidePairingAction.bind(null, waiting.userCode, true)} />
               <form action={decidePairingAction.bind(null, waiting.userCode, false)}>
                 <Button type="submit" variant="ghost">
                   Deny
@@ -53,7 +54,7 @@ export default async function PairPage({ searchParams }: { searchParams: Promise
           </section>
         ) : (
           <div className="flex flex-col gap-3">
-            {(code || error) && (
+            {(code || error === 'gone') && (
               <p role="alert" className="m-0 rounded-box bg-destructive-wash px-3 py-2 text-body text-destructive-strong">
                 That code isn’t waiting for an answer: it may have expired after 10 minutes, or been used. Run connect again for a new one.
               </p>

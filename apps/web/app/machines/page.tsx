@@ -58,8 +58,8 @@ export default async function MachinesPage() {
             </li>
           </ol>
           <p className="m-0 text-caption text-muted-foreground">
-            The runner sends its Claude Code profiles (names and whether they are signed in), and the GitHub repos it finds under ~/Projects with their paths.
-            It never sends tokens or files. It only talks to this site, over HTTPS; nothing listens on your computer.
+            The runner sends its Claude Code profiles (their folders, whether they are signed in, and the account’s email), and the GitHub repos it finds under
+            ~/Projects with their paths. It never sends tokens or files. It only talks to this site, over HTTPS; nothing listens on your computer.
           </p>
         </Section>
 

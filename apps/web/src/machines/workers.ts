@@ -18,7 +18,15 @@ export const WorkerInput = z.object({
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
   // Never bypassPermissions: a fix started from the web doesn't run unchecked on someone's machine.
   permissionMode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan']),
-  allow: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+  allow: z
+    .array(z.string().trim().min(1).max(200))
+    .max(100)
+    .default([])
+    // A rule that lets every command through would make the permission mode moot: ask in the app instead.
+    .refine(
+      rules => !rules.some(rule => /^(\*|Bash|Bash\((\*|:\*|\*:\*)?\))$/.test(rule)),
+      'an allow rule names commands; Bash or * alone would allow anything',
+    ),
 })
 export type WorkerInput = z.infer<typeof WorkerInput>
 
@@ -38,8 +46,11 @@ export const workersOf = (db: Db, machineId: string) => db.select().from(worker)
 
 /** Adds or replaces one of the person's machine's presets. */
 export async function saveWorker(db: Db, userId: string, machineId: string, input: unknown): Promise<WorkerInput> {
-  if (!(await machineOf(db, userId, machineId))) throw new Error('no such machine of yours')
+  const owned = await machineOf(db, userId, machineId)
+  if (!owned) throw new Error('no such machine of yours')
   const preset = WorkerInput.parse(input)
+  const profiles = (owned.profiles as { configDir: string }[]).map(p => p.configDir)
+  if (profiles.length && !profiles.includes(preset.profile)) throw new Error(`the profile is one this machine reported: ${profiles.join(', ')}`)
   await db
     .insert(worker)
     .values({ machineId, ...preset })
@@ -50,4 +61,8 @@ export async function saveWorker(db: Db, userId: string, machineId: string, inpu
 export async function removeWorker(db: Db, userId: string, machineId: string, workerId: string): Promise<void> {
   if (!(await machineOf(db, userId, machineId))) throw new Error('no such machine of yours')
   await db.delete(worker).where(and(eq(worker.machineId, machineId), eq(worker.id, workerId)))
+  await db
+    .update(schema.membership)
+    .set({ defaultWorker: null })
+    .where(and(eq(schema.membership.userId, userId), eq(schema.membership.defaultWorker, `${machineId}:${workerId}`)))
 }

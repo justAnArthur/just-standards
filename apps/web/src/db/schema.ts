@@ -138,8 +138,6 @@ export const business = pgTable('business', {
   contextMd: text('context_md').default('').notNull(),
   /** Check the repos that changed since the last run, every night. */
   nightly: boolean('nightly').default(true).notNull(),
-  /** The worker that fixes for the business when none is picked: `<machine id>:<worker id>`. */
-  defaultWorker: text('default_worker'),
   createdAt: created(),
   updatedAt: updated(),
 })
@@ -158,6 +156,8 @@ export const membership = pgTable(
     source: text('source', { enum: ['github', 'invite'] })
       .default('github')
       .notNull(),
+    /** The member's own worker that fixes for the business when they pick none: `<machine id>:<worker id>`. */
+    defaultWorker: text('default_worker'),
     /** Items (`pack/item`, `pack/*`, `*`) whose fixes this member may approve. */
     canApprove: text('can_approve').array().default([]).notNull(),
     createdAt: created(),
@@ -408,6 +408,8 @@ export const pairing = pgTable(
     userCode: text('user_code').notNull(),
     name: text('name').notNull(),
     platform: text('platform').notNull(),
+    /** sha256 of the address that asked, for limiting how many codes one address asks for. */
+    ipHash: text('ip_hash'),
     state: text('state', { enum: ['pending', 'approved', 'denied', 'claimed'] })
       .default('pending')
       .notNull(),
