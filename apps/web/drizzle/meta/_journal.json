@@ -54,8 +54,15 @@
     {
       "idx": 7,
       "version": "7",
-      "when": 1796597445719,
+      "when": 1796596764371,
       "tag": "0007_machines",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796598889380,
+      "tag": "0008_machines_review",
       "breakpoints": true
     }
   ]
