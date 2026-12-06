@@ -81,3 +81,23 @@ test('results are kept; the cell holds the latest and when it started failing; t
   const after = await gridOf(db, { id: 'b', slug: 'acme', name: 'Acme' }, { packs: builtinPacks().filter(pack => pack.id === 'brand'), waivers: [] })
   expect(after.cells.find(c => c.item === 'brand/icons')).toMatchObject({ state: 'waived', waiver: { reason: 'Not applicable here: na' } })
 })
+
+test('a result named by an old key lands under the item’s new key', async () => {
+  const db = await memoryDb()
+  await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
+  await db.insert(schema.business).values({ id: 'b', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.asset).values({ id: 'a', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com' })
+  await db.insert(schema.checkRun).values({ id: 'r', businessId: 'b', executor: 'fake', state: 'running' })
+  const old = JSON.stringify({
+    type: 'result',
+    asset: 'acme-site',
+    item: 'website/icons',
+    item_version: 1,
+    state: 'pass',
+    evidence: '',
+    checked_at: t(1).toISOString(),
+    ms: 1,
+  })
+  expect(await ingestLine(db, 'r', new Map([['acme-site', 'a']]), old)).toBe(true)
+  expect((await db.select().from(schema.cell))[0]?.item).toBe('brand/icons')
+})

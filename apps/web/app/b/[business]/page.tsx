@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 import { adoptionOf, assetsOf, businessFor, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
 import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
-import { failingSinceOf, gridOf, historyOf } from '../../../src/results/index.ts'
+import { failingSinceOf, gridOf, historyOf, NOT_APPLICABLE } from '../../../src/results/index.ts'
 import { STEP, TITLE } from '../../_ui/journey.tsx'
 import { LinkButton } from '../../_ui/link-button.tsx'
 import { plural, signedInPage } from '../../_ui/session.ts'
@@ -86,7 +86,7 @@ export default async function BusinessPage({
     const found = lookup(key)
     const gridAsset = grid.business.assets.find(asset => asset.id === assetSlug)
     if (row && found && gridAsset) {
-      const history = await historyOf(database, row.id, key)
+      const history = await historyOf(database, row.id, key, 50, { applicableOnly: true })
       const cell = grid.cells.find(c => c.asset === assetSlug && c.item === key) ?? {
         asset: assetSlug,
         item: key,
@@ -124,9 +124,11 @@ export default async function BusinessPage({
           lift={liftWaiverAction.bind(null, slug, row.id, key)}
           {...(cell.waiver?.reason === OFF_HERE
             ? { waiveOff: 'Switched off in this asset’s standards: switch it back on there.' }
-            : cell.waiver && !cell.waiver.asset
-              ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
-              : {})}
+            : cell.waiver?.reason.startsWith(NOT_APPLICABLE)
+              ? { waiveOff: 'The check found the item doesn’t apply here; nothing to waive.' }
+              : cell.waiver && !cell.waiver.asset
+                ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
+                : {})}
           now={Date.now()}
         />
       )

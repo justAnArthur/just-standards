@@ -49,9 +49,10 @@ export interface Flip {
   runId: string
 }
 
-const point = (runId: string, at: Date, { na: _, ...counts }: { pass: number; fail: number; error: number; na: number }): RunPoint => {
+/** A run's point, or none when nothing in it applied (every result `na`): no rate to draw. */
+const point = (runId: string, at: Date, { na: _, ...counts }: { pass: number; fail: number; error: number; na: number }): RunPoint[] => {
   const total = counts.pass + counts.fail + counts.error
-  return { runId, at, ...counts, rate: total ? counts.pass / total : 0 }
+  return total ? [{ runId, at, ...counts, rate: counts.pass / total }] : []
 }
 
 /** The last `limit` finished runs that checked every item on every asset, oldest first. */
@@ -90,7 +91,7 @@ export async function passRateByRun(db: Db, businessId: string, limit = 30): Pro
       ),
     )
     .groupBy(result.checkRunId, result.state)
-  return runs.map(run => {
+  return runs.flatMap(run => {
     const counts = { pass: 0, fail: 0, error: 0, na: 0 }
     for (const row of rows) if (row.run === run.id) counts[row.state] = row.n
     return point(run.id, run.at, counts)
@@ -123,7 +124,7 @@ export async function trendsByAsset(db: Db, businessId: string, limit = 30): Pro
       if (!mine.length) return []
       const counts = { pass: 0, fail: 0, error: 0, na: 0 }
       for (const r of mine) counts[r.state] = r.n
-      return [point(run.id, run.at, counts)]
+      return point(run.id, run.at, counts)
     }),
   }))
 }
@@ -179,7 +180,8 @@ export async function flips(db: Db, businessId: string, waivers: Waived = [], si
     })
     .from(result)
     .innerJoin(asset, eq(asset.id, result.assetId))
-    .where(and(eq(asset.businessId, businessId), ne(result.state, 'error')))
+    // Errors and not-applicable say nothing about the standard either way.
+    .where(and(eq(asset.businessId, businessId), ne(result.state, 'error'), ne(result.state, 'na')))
     .as('ordered')
   const rows = await db
     .select({

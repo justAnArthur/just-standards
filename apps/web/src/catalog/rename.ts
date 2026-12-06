@@ -12,6 +12,9 @@ export type Renamed = Record<'adoption' | 'assetStandard' | 'waiver' | 'cell' | 
 
 const packOf = (key: string) => key.split('/')[0]!
 
+/** An item's key now: an old key that moved resolves to its new one. */
+export const resolveItem = (key: string): string => (aliases as Aliases).items[key] ?? key
+
 /**
  * Rewrites old keys to new ones. `known`: the packs that exist now (built-in); an adopted pack that is gone becomes
  * the packs its items moved to, and an asset's switch of a gone pack becomes the same switch of those items.
@@ -48,7 +51,15 @@ export async function applyAliases(db: Db, known: string[], { items, packs }: Al
     for (const [from, to] of Object.entries(items)) {
       renamed.waiver += (await tx.update(waiver).set({ item: to }).where(eq(waiver.item, from)).returning({ id: waiver.id })).length
       renamed.result += (await tx.update(result).set({ item: to }).where(eq(result.item, from)).returning({ id: result.id })).length
-      // A cell already kept under the new key wins; the old one goes.
+      // Both keys hold a cell: the one checked last stays.
+      await tx
+        .delete(cell)
+        .where(
+          and(
+            eq(cell.item, to),
+            sql`exists (select 1 from ${cell} c2 where c2.asset_id = ${cell.assetId} and c2.item = ${from} and c2.checked_at > ${cell.checkedAt})`,
+          ),
+        )
       await tx.delete(cell).where(and(eq(cell.item, from), sql`exists (select 1 from ${cell} c2 where c2.asset_id = ${cell.assetId} and c2.item = ${to})`))
       renamed.cell += (await tx.update(cell).set({ item: to }).where(eq(cell.item, from)).returning({ a: cell.assetId })).length
       renamed.checkRun += (

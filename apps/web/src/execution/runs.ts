@@ -2,6 +2,7 @@
 // ingested as they arrive, then done or failed.
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { adoptionOf, businessFor, siteUrl } from '../businesses/index.ts'
+import { resolveItem } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
@@ -163,7 +164,7 @@ export async function executeCheckRun(
     const expected = new Set((request.expected ?? []).map(cell => `${cell.asset}:${cell.item}`))
     const ours = (line: string) => {
       const value = parseLine(line) as { type?: string; asset?: string; item?: string } | undefined
-      return value?.type !== 'result' || expected.has(`${value.asset}:${value.item}`)
+      return value?.type !== 'result' || expected.has(`${value.asset}:${resolveItem(String(value.item))}`)
     }
     const { exitCode, stderr } = await executor.run(
       { ...request, ...(githubToken ? { githubToken } : {}) },

@@ -37,5 +37,5 @@ export {
   standardsOf,
 } from './adoption.ts'
 export { type Aliases, generate, generateWithRecipes } from './generate.ts'
-export { applyAliases, type Renamed } from './rename.ts'
+export { applyAliases, type Renamed, resolveItem } from './rename.ts'
 export { clashes, type ReadSource, readSource, sourceRepo } from './sources.ts'

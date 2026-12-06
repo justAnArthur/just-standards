@@ -1,10 +1,13 @@
 // The grid as the app draws it: the business with its assets and adopted packs, and a cell for every asset × item
 // that applies to it.
 import type { Business, CellStatus, LoadedPack } from '@justanarthur/modo-ui-standards'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 
 const { asset, cell, checkRun, result } = schema
+
+/** The reason a not-applicable cell shows with: the grid sets it aside like a waiver. */
+export const NOT_APPLICABLE = 'Not applicable here: '
 
 export interface Grid {
   business: Business
@@ -74,7 +77,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
             item: item.key,
             title: item.title,
             state: 'waived',
-            waiver: { item: item.key, asset: row.slug, reason: `Not applicable here: ${found.result.evidence}` },
+            waiver: { item: item.key, asset: row.slug, reason: `${NOT_APPLICABLE}${found.result.evidence}` },
           })
           continue
         }
@@ -111,11 +114,11 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
 }
 
 /** The results of one cell, newest first: its history (the last `limit`). */
-export const historyOf = (db: Db, assetId: string, item: string, limit = 50) =>
+export const historyOf = (db: Db, assetId: string, item: string, limit = 50, { applicableOnly = false } = {}) =>
   db
     .select()
     .from(result)
-    .where(and(eq(result.assetId, assetId), eq(result.item, item)))
+    .where(and(eq(result.assetId, assetId), eq(result.item, item), applicableOnly ? ne(result.state, 'na') : undefined))
     .orderBy(desc(result.checkedAt))
     .limit(limit)
 
