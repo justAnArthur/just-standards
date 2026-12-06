@@ -1,16 +1,19 @@
-id: no-segment-config
-version: 2
-title: Nothing cacheComponents rejects in app/
-label: segment config
+id: cache-components
+version: 3
+title: "With cacheComponents: no segment config, and 'use cache' scopes async and free of request data"
+label: cache components
 why: >-
   with cacheComponents on, `export const dynamic` and its siblings, and a generateStaticParams that returns no params,
-  fail `next build`, and the deploy with it
+  fail `next build`; a 'use cache' function that reads cookies() or headers(), even through a helper, fails with
+  next-request-in-use-cache at request time, after the build passed; a cached function that isn't async fails the build
 applies_to: [repo]
 group: cache
 tags: [code]
 severity: must
 strength: substance
 scope: repo
+layer: site
+aliases: [nextjs/no-segment-config, nextjs/use-cache-scope]
 sources:
   - title: Next.js docs, Route Segment Config
     url: https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config
@@ -18,6 +21,8 @@ sources:
     url: https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents
   - title: Next.js docs, Migrating to Cache Components
     url: https://nextjs.org/docs/app/guides/migrating-to-cache-components
+  - title: Next.js docs, use cache
+    url: https://nextjs.org/docs/app/api-reference/directives/use-cache
 applies_when: { dependency: next }
 owner_role: engineering
 check:
