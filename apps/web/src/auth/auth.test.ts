@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { memoryDb, schema } from '../db/index.ts'
 import { type Env, env } from '../env/index.ts'
-import { allows, createAuth, TEST_SECRET_HEADER } from './index.ts'
+import { setTokenUtil } from 'better-auth/oauth2'
+import { allows, createAuth, githubTokenOf, TEST_SECRET_HEADER } from './index.ts'
 import { testSignInFor } from './test-sign-in.ts'
 
 const SECRET = 'test-secret-test-secret-test-secret-123'
@@ -95,4 +96,23 @@ test('production refuses the OAuth proxy receiver', async () => {
 test('production refuses to start without BETTER_AUTH_SECRET', async () => {
   const database = await memoryDb()
   expect(() => createAuth(database, env({ VERCEL_ENV: 'production' }))).toThrow('BETTER_AUTH_SECRET')
+})
+
+test("a GitHub user's token comes back decrypted (Better Auth selects the account by its row id)", async () => {
+  const database = await memoryDb()
+  const auth = createAuth(database, env({ ...base, GITHUB_APP_CLIENT_ID: 'Iv23li-test', GITHUB_APP_CLIENT_SECRET: 'client-secret' }))
+  const ctx = await auth.$context
+  const user = { id: 'u-arthur' }
+  await database.insert(schema.user).values({ id: user.id, email: 'arthur@example.com', name: 'Arthur', emailVerified: true })
+  await database.insert(schema.account).values({
+    id: 'acc-row-1',
+    userId: user.id,
+    providerId: 'github',
+    accountId: '88618060',
+    accessToken: await setTokenUtil('ghu_user_token', ctx as never),
+    accessTokenExpiresAt: new Date(Date.now() + 8 * 3_600_000),
+  })
+  const [stored] = await database.select().from(schema.account)
+  expect(stored?.accessToken).not.toBe('ghu_user_token')
+  expect(await githubTokenOf(auth, database, user.id)).toBe('ghu_user_token')
 })
