@@ -1,5 +1,5 @@
 id: locales-reachable
-version: 1
+version: 2
 title: Every language the site offers has a working home page
 label: locales reachable
 why: a language in the switcher or the hreflang alternates whose home is a 404, an error or a page in another language sends visitors and search engines to a dead end
@@ -8,8 +8,9 @@ applies_when: { feature: multilingual }
 group: locales
 tags: [i18n]
 severity: must
-strength: format
+strength: substance
 scope: home
+layer: site
 owner_role: engineering
 sources:
   - title: 'Google Search Central: Tell Google about localized versions of your page'
