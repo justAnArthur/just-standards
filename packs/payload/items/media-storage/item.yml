@@ -1,5 +1,5 @@
 id: media-storage
-version: 2
+version: 3
 title: Uploads go to object storage, not the server's disk
 label: Media storage
 why: >-

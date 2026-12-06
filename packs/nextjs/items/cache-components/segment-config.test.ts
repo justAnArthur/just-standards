@@ -59,10 +59,7 @@ test('rejects dynamicParams and an empty generateStaticParams, allows preferredR
   const dynamicParams = await check(await repo({ ...config, 'app/[slug]/page.tsx': 'export const dynamicParams = false\n' }))
   expect(dynamicParams).toEqual({ state: 'fail', evidence: expect.stringContaining('app/[slug]/page.tsx:1') })
   const empty = await check(
-    await repo({
-      ...config,
-      'app/[slug]/page.tsx': 'export async function generateStaticParams() {\n  const slugs = await list()\n  if (!slugs) return []\n  return slugs\n}\n',
-    }),
+    await repo({ ...config, 'app/[slug]/page.tsx': 'export async function generateStaticParams() {\n  await list()\n  return []\n}\n' }),
   )
   expect(empty).toEqual({ state: 'fail', evidence: expect.stringContaining('app/[slug]/page.tsx:3 (generateStaticParams returns [])') })
   const arrow = await check(await repo({ ...config, 'app/[slug]/page.tsx': 'export const generateStaticParams = async () => []\n' }))
@@ -75,4 +72,22 @@ test('a repo without Next.js is an error, not a pass', async () => {
   const dir = await gitRepo({ 'package.json': '{"dependencies":{"vite":"6"}}' })
   dirs.push(dir)
   expect(await check(contextOf({ path: dir }))).toEqual({ state: 'error', evidence: expect.stringContaining('not a Next.js repo') })
+})
+
+test('a guard returning [] before the real return, and revalidate in a module that is no route segment file, pass', async () => {
+  const outcome = await check(
+    await repo({
+      'next.config.ts': 'export default { cacheComponents: true }\n',
+      'app/[slug]/page.tsx':
+        'export async function generateStaticParams() {\n  const slugs = await list()\n  if (!slugs) return []\n  return slugs.map(slug => ({ slug }))\n}\n',
+      'app/lib/feed.ts': 'export const revalidate = 60\nexport const runtime = "nodejs"\n',
+    }),
+  )
+  expect(outcome.state).toBe('pass')
+})
+
+test('junk: segment config in a layout, route handler or template still fails', async () => {
+  const config = { 'next.config.ts': 'export default { cacheComponents: true }\n' }
+  for (const file of ['app/layout.tsx', 'app/api/route.ts', 'app/template.jsx', 'app/@modal/default.tsx'])
+    expect(await check(await repo({ ...config, [file]: PAGE }))).toEqual({ state: 'fail', evidence: expect.stringContaining(`${file}:1`) })
 })
