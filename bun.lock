@@ -17,6 +17,16 @@
         "typescript-eslint": "^8.74.0",
       },
     },
+    "apps/runner": {
+      "name": "just-standards-runner",
+      "version": "0.1.0",
+      "bin": {
+        "just-standards-runner": "./src/cli.ts",
+      },
+      "dependencies": {
+        "zod": "^4.1.0",
+      },
+    },
     "apps/web": {
       "name": "just-standards-web",
       "version": "0.4.1",
@@ -830,6 +840,8 @@
     "jsonfile": ["jsonfile@6.2.1", "", { "dependencies": { "universalify": "^2.0.0" }, "optionalDependencies": { "graceful-fs": "^4.1.6" } }, "sha512-zwOTdL3rFQ/lRdBnntKVOX6k5cKJwEc1HdilT71BWEu7J41gXIB2MRp+vxduPSwZJPWBxEzv4yH1wYLJGUHX4Q=="],
 
     "jsonlines": ["jsonlines@0.1.1", "", {}, "sha512-ekDrAGso79Cvf+dtm+mL8OBI2bmAOt3gssYs833De/C9NmIpWDWyUO4zPgB5x2/OhY366dkhgfPMYfwZF7yOZA=="],
+
+    "just-standards-runner": ["just-standards-runner@workspace:apps/runner"],
 
     "just-standards-web": ["just-standards-web@workspace:apps/web"],
 

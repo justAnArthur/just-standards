@@ -1,0 +1,193 @@
+// The opt-in background service: a launchd LaunchAgent on macOS, a systemd user unit on Linux. Commands go through an
+// injectable runner so tests check them without touching the real launchd or systemd.
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+
+export const label = 'dev.justanarthur.standards-runner'
+export const unitName = 'just-standards-runner.service'
+
+export interface CommandResult {
+  code: number
+  stdout: string
+  stderr: string
+}
+export type RunCommand = (argv: string[]) => Promise<CommandResult>
+
+export interface ServiceOptions {
+  platform: NodeJS.Platform
+  home: string
+  /** The user id launchd's `gui/<uid>` domain needs. */
+  uid: number
+  configDir: string
+  logFile: string
+  /** The program and script the service runs, with `start`. */
+  bunPath: string
+  cliPath: string
+  /** Variables the service is started with, so it finds the same config and checkouts as this shell. */
+  environment: Record<string, string>
+}
+
+export interface Service {
+  kind: 'launchd' | 'systemd'
+  /** The file install writes. */
+  path: string
+  contents: string
+  install: string[][]
+  uninstall: string[][]
+  status: string[]
+}
+
+/** The service for this platform; undefined where there is none (Windows). */
+export function service(o: ServiceOptions): Service | undefined {
+  if (o.platform === 'darwin') {
+    const path = join(o.home, 'Library', 'LaunchAgents', `${label}.plist`)
+    const domain = `gui/${o.uid}`
+    return {
+      kind: 'launchd',
+      path,
+      contents: plist(o),
+      // bootout first so a re-install replaces a loaded agent; its failure (nothing loaded) is ignored.
+      install: [
+        ['launchctl', 'bootout', domain, path],
+        ['launchctl', 'bootstrap', domain, path],
+      ],
+      uninstall: [['launchctl', 'bootout', domain, path]],
+      status: ['launchctl', 'print', `${domain}/${label}`],
+    }
+  }
+  if (o.platform === 'linux') {
+    return {
+      kind: 'systemd',
+      path: join(o.home, '.config', 'systemd', 'user', unitName),
+      contents: unit(o),
+      install: [
+        ['systemctl', '--user', 'daemon-reload'],
+        ['systemctl', '--user', 'enable', '--now', unitName],
+      ],
+      uninstall: [['systemctl', '--user', 'disable', '--now', unitName]],
+      status: ['systemctl', '--user', 'is-active', unitName],
+    }
+  }
+  return undefined
+}
+
+export const unsupported = (platform: string) =>
+  `a background service isn't supported on ${platform}; keep \`just-standards-runner start\` running in a terminal instead`
+
+/** Writes the service file and starts it; throws with the command's output when the last command fails. */
+export async function install(s: Service, run: RunCommand): Promise<void> {
+  await mkdir(dirname(s.path), { recursive: true })
+  await writeFile(s.path, s.contents, { mode: 0o644 })
+  for (const [i, argv] of s.install.entries()) {
+    const result = await run(argv)
+    const optional = s.kind === 'launchd' && i === 0
+    if (result.code !== 0 && !optional) throw new Error(`\`${argv.join(' ')}\` failed (${result.code}): ${(result.stderr || result.stdout).trim()}`)
+  }
+}
+
+/** Stops the service and removes its file; false when it wasn't installed. */
+export async function uninstall(s: Service, run: RunCommand): Promise<boolean> {
+  if (!(await exists(s.path))) return false
+  for (const argv of s.uninstall) await run(argv) // already stopped is fine
+  await rm(s.path, { force: true })
+  if (s.kind === 'systemd') await run(['systemctl', '--user', 'daemon-reload'])
+  return true
+}
+
+export interface ServiceStatus {
+  installed: boolean
+  running: boolean
+  path: string
+}
+
+export async function status(s: Service, run: RunCommand): Promise<ServiceStatus> {
+  const installed = await exists(s.path)
+  const running = installed && (await run(s.status)).code === 0
+  return { installed, running, path: s.path }
+}
+
+/** Runs a program, capturing its output; a missing program is exit code 127. */
+export const runCommand: RunCommand = async argv => {
+  try {
+    const child = Bun.spawn(argv, { stdout: 'pipe', stderr: 'pipe' })
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+    return { code, stdout, stderr }
+  } catch (error) {
+    return { code: 127, stdout: '', stderr: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+function plist(o: ServiceOptions): string {
+  const string = (value: string) => `<string>${xml(value)}</string>`
+  const env = Object.entries(o.environment)
+    .map(([key, value]) => `      <key>${xml(key)}</key>\n      ${string(value)}`)
+    .join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    ${string(label)}
+    <key>ProgramArguments</key>
+    <array>
+      ${string(o.bunPath)}
+      ${string(o.cliPath)}
+      <string>start</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+${env}
+    </dict>
+    <key>WorkingDirectory</key>
+    ${string(o.configDir)}
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+      <!-- restarted after a crash, not after it stops because the machine was disconnected (exit 0) -->
+      <key>SuccessfulExit</key>
+      <false/>
+    </dict>
+    <key>ThrottleInterval</key>
+    <integer>30</integer>
+    <key>StandardOutPath</key>
+    ${string(o.logFile)}
+    <key>StandardErrorPath</key>
+    ${string(o.logFile)}
+  </dict>
+</plist>
+`
+}
+
+function unit(o: ServiceOptions): string {
+  const env = Object.entries(o.environment)
+    .map(([key, value]) => `Environment=${quote(`${key}=${value}`)}`)
+    .join('\n')
+  return `[Unit]
+Description=just-standards runner: keeps this machine connected to the just-standards web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=${quote(o.bunPath)} ${quote(o.cliPath)} start
+${env}
+WorkingDirectory=${quote(o.configDir)}
+Restart=on-failure
+RestartSec=30
+StandardOutput=append:${o.logFile}
+StandardError=append:${o.logFile}
+
+[Install]
+WantedBy=default.target
+`
+}
+
+const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// systemd expands `%` specifiers even inside quotes.
+const quote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
+
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  )
