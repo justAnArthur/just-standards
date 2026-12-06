@@ -2,8 +2,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { runCheck } from './kinds/index.ts'
 import { assertValue } from './expect.ts'
-import { mp4Info, sniff } from './web/media.ts'
-import { visibleText } from './web/text.ts'
+import { mp4Info, sniff, visibleText } from './web/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../workspace/index.ts'
 
 const box = (type: string, ...parts: Uint8Array[]) => {

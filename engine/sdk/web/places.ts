@@ -1,7 +1,7 @@
 // What the local-business items share: a page's visible text and links, its JSON-LD, phone numbers and addresses compared
 // loosely, the locations the business context lists, and one survey per site of the pages where locations are told.
 import { join } from 'node:path'
-import { type Context, decode, get, isPreview, local, resolve, select, sitemapOf, sitemapPages } from '../core/checks/index.ts'
+import { type Context, decode, get, isPreview, local, resolve, select, sitemapOf, sitemapPages } from '../../core/checks/index.ts'
 import { CONTACT, hostOf, linksOf, pathOf, pick, type Link } from './links.ts'
 
 export { pathOf } from './links.ts'
