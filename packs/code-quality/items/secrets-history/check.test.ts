@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contextOf } from 'just-standards/sdk/testing/repo'
+import { contextOf, withTools } from 'just-standards/sdk/testing/repo'
 import secretsHistory, { describe as describeLeak, scanArgs } from './check.ts'
 
 const dirs: string[] = []
@@ -32,7 +32,7 @@ async function repo(commits: Record<string, string | null>[]) {
 // A token of GitHub's shape, made up at run time so no test file holds one.
 const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 const token = () => `ghp_${Array.from(crypto.getRandomValues(new Uint8Array(36)), byte => ALNUM[byte % ALNUM.length]).join('')}`
-const hasGitleaks = !!Bun.which('gitleaks')
+const gitleaksTest = withTools('gitleaks')
 
 test('the subcommand follows the installed version', () => {
   expect(scanArgs('8.30.1', '/r')).toEqual(['git', '/r', '--log-opts=--all'])
@@ -42,9 +42,9 @@ test('the subcommand follows the installed version', () => {
   )
 })
 
-// Skipped, with bun's notice, only where gitleaks isn't installed.
+// Skipped, with bun's notice, where gitleaks isn't installed; failed there on CI.
 describe('junk: the cheapest hacks fail', () => {
-  test.skipIf(!hasGitleaks)('a secret removed from the tree is still found in history, by rule, file, line and commit, never by value', async () => {
+  gitleaksTest('a secret removed from the tree is still found in history, by rule, file, line and commit, never by value', async () => {
     const secret = token()
     const dir = await repo([{ 'README.md': '# app\n' }, { 'src/config.ts': `export const token = '${secret}'\n` }, { 'src/config.ts': null }])
     const leaked = git(dir, 'rev-list', '--all').split('\n')[1]!.slice(0, 7)
@@ -57,7 +57,7 @@ describe('junk: the cheapest hacks fail', () => {
     expect(outcome.evidence).not.toContain(secret.slice(4, 14))
   })
 
-  test.skipIf(!hasGitleaks)('a secret only on another branch is found: every ref is scanned, not only HEAD', async () => {
+  gitleaksTest('a secret only on another branch is found: every ref is scanned, not only HEAD', async () => {
     const dir = await repo([{ 'README.md': '# app\n' }])
     git(dir, 'checkout', '-q', '-b', 'feature')
     await Bun.write(join(dir, 'src/key.ts'), `export const key = '${token()}'\n`)
@@ -70,7 +70,7 @@ describe('junk: the cheapest hacks fail', () => {
   })
 })
 
-test.skipIf(!hasGitleaks)('a clean history passes; a finding listed in .gitleaksignore passes', async () => {
+gitleaksTest('a clean history passes; a finding listed in .gitleaksignore passes', async () => {
   expect((await secretsHistory(contextOf({ path: await repo([{ 'a.ts': 'export const a = 1\n' }]) }))).state).toBe('pass')
   const secret = token()
   const dir = await repo([{ 'k.ts': `const k = '${secret}'\n` }])
@@ -81,7 +81,7 @@ test.skipIf(!hasGitleaks)('a clean history passes; a finding listed in .gitleaks
   expect(await secretsHistory(contextOf({ path: dir }))).toMatchObject({ state: 'pass' })
 })
 
-test.skipIf(!hasGitleaks)('a commit hash that the sourcegraph rule matches is not counted as a secret', async () => {
+gitleaksTest('a commit hash that the sourcegraph rule matches is not counted as a secret', async () => {
   const sha = Array.from(crypto.getRandomValues(new Uint8Array(20)), byte => byte.toString(16).padStart(2, '0')).join('')
   const dir = await repo([{ 'src/a.ts': `// the filter follows sourcegraph's popover.tsx @ ${sha} (MIT)\nexport const a = 1\n` }])
   const outcome = await secretsHistory(contextOf({ path: dir }))

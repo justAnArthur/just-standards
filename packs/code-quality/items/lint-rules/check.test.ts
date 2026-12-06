@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { contextOf } from 'just-standards/sdk/testing/repo'
 import { biomeGaps, disables, eslintGaps } from '../../lint-rules.ts'
-import { cleanUp, eslintConfig, hasTools, project, tsconfig } from '../../project.ts'
+import { cleanUp, eslintConfig, toolTest, project, tsconfig } from '../../project.ts'
 import lintRules from './check.ts'
 
 afterAll(cleanUp)
@@ -10,9 +10,9 @@ const LONG = 120_000
 // Built at run time, so this file holds no disable comment the repo's own check would read.
 const disable = (rules = '') => `/* ${['eslint', 'disable'].join('-')}${rules ? ` ${rules}` : ''} */`
 
-// Skipped, with bun's notice, only where eslint or tsc can't be found.
+// Skipped, with bun's notice, where eslint or tsc can't be found; failed there on CI.
 describe('junk: the cheapest hacks fail', () => {
-  test.skipIf(!hasTools)(
+  toolTest(
     'junk: the presets on, with no-explicit-any turned off and empty catch allowed, fail',
     async () => {
       const outcome = await run({
@@ -24,7 +24,7 @@ describe('junk: the cheapest hacks fail', () => {
     LONG,
   )
 
-  test.skipIf(!hasTools)(
+  toolTest(
     'junk: the rules on, then switched off for the source folder, or for a file by comment',
     async () => {
       const override = await run({ 'eslint.config.mjs': eslintConfig({}, `{ files: ['src/**'], rules: { '@typescript-eslint/no-explicit-any': 'warn' } }`) })
@@ -36,7 +36,7 @@ describe('junk: the cheapest hacks fail', () => {
     LONG,
   )
 
-  test.skipIf(!hasTools)(
+  toolTest(
     'junk: strict off in the tsconfig allows implicit any',
     async () => {
       const outcome = await run({ 'tsconfig.json': tsconfig({}, { strict: false }) })
@@ -47,7 +47,7 @@ describe('junk: the cheapest hacks fail', () => {
   )
 })
 
-test.skipIf(!hasTools)(
+toolTest(
   'both rules at error, strict on, no opt-out: passes',
   async () => {
     const outcome = await run({})

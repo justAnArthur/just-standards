@@ -1,16 +1,16 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { contextOf } from 'just-standards/sdk/testing/repo'
 import { biomeOff } from '../../linters.ts'
-import { cleanUp, eslintConfig, hasTools, project, rulesOff } from '../../project.ts'
+import { cleanUp, eslintConfig, toolTest, project, rulesOff } from '../../project.ts'
 import lint from './check.ts'
 
 afterAll(cleanUp)
 const run = async (files: Record<string, string | null>) => lint(contextOf({ path: await project(files) }))
 const LONG = 120_000
 
-// Skipped, with bun's notice, only where eslint or tsc can't be found.
+// Skipped, with bun's notice, where eslint or tsc can't be found; failed there on CI.
 describe('junk: the cheapest hacks fail', () => {
-  test.skipIf(!hasTools)(
+  toolTest(
     'junk: `"lint": "true"` is not run; ESLint itself finds the error',
     async () => {
       const outcome = await run({ 'src/index.ts': 'var x = 1\nexport { x }\n' })
@@ -22,7 +22,7 @@ describe('junk: the cheapest hacks fail', () => {
     LONG,
   )
 
-  test.skipIf(!hasTools)(
+  toolTest(
     'junk: a config that turns every rule off fails',
     async () => {
       const outcome = await run({ 'eslint.config.mjs': rulesOff })
@@ -32,7 +32,7 @@ describe('junk: the cheapest hacks fail', () => {
     LONG,
   )
 
-  test.skipIf(!hasTools)(
+  toolTest(
     'junk: a config that ignores the source fails',
     async () => {
       const outcome = await run({ 'eslint.config.mjs': eslintConfig({}, "{ ignores: ['src/**'] }"), 'src/a.ts': 'export const a = 1\n' })
@@ -43,7 +43,7 @@ describe('junk: the cheapest hacks fail', () => {
     LONG,
   )
 
-  test.skipIf(!hasTools)(
+  toolTest(
     "junk: a Next app linted without Next's rules fails (absorbs nextjs/lint)",
     async () => {
       const outcome = await run({ 'apps/web/package.json': JSON.stringify({ dependencies: { next: '16.0.0' } }), 'apps/web/page.ts': 'export const p = 1\n' })
@@ -54,7 +54,7 @@ describe('junk: the cheapest hacks fail', () => {
   )
 })
 
-test.skipIf(!hasTools)(
+toolTest(
   'clean code under a real config passes; no config fails',
   async () => {
     const outcome = await run({})
