@@ -12,7 +12,7 @@ export const TITLE = {
   install: 'Install the GitHub App',
   repos: 'Name the business and pick its repos',
   standards: 'Pick standards',
-  details: 'Websites and business context',
+  details: 'Assets: websites and standards',
   machine: 'Connect your machine',
   run: 'First run',
 } as const

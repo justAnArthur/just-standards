@@ -24,15 +24,18 @@ export async function expectAccessible(page: Page) {
   const violations = await page.evaluate(async () => {
     const run = (
       window as unknown as {
-        axe: { run: (context: unknown, options: unknown) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[] }[] }[] }> }
+        axe: {
+          run: (context: unknown, options: unknown) => Promise<{ violations: { id: string; impact: string; nodes: { target: string[]; html: string }[] }[] }>
+        }
       }
     ).axe
     const result = await run.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })
-    const upstream = (id: string, target: string) =>
-      (id === 'list' && target.includes('data-sidebar')) || (id === 'nested-interactive' && /^div\[aria-label=/.test(target))
+    const upstream = (id: string, node: { target: string[]; html: string }) =>
+      (id === 'list' && node.target.join(' ').includes('data-sidebar')) ||
+      (id === 'nested-interactive' && node.html.startsWith('<div') && node.html.includes('role="checkbox"'))
     return result.violations
       .filter(v => v.impact === 'serious' || v.impact === 'critical')
-      .map(v => ({ ...v, nodes: v.nodes.filter(n => !upstream(v.id, n.target.join(' '))) }))
+      .map(v => ({ ...v, nodes: v.nodes.filter(n => !upstream(v.id, n)) }))
       .filter(v => v.nodes.length > 0)
       .map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(', ')}`)
   })

@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import { syncMemberships, upsertInstallation } from '../businesses/index.ts'
+import { adoptionOf, setAssetStandards, syncMemberships, upsertInstallation } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
 import { gridOf } from '../results/index.ts'
-import { executeCheckRun, executorFor, executorKind, FakeExecutor, fakeState, RunInProgress, startCheckRun } from './index.ts'
+import type { CheckRequest } from './executor.ts'
+import { executeCheckRun, executorFor, executorKind, FakeExecutor, fakeState, RunInProgress, requestFor, startCheckRun } from './index.ts'
 
 const setUp = async () => {
   const db = await memoryDb()
@@ -21,7 +22,7 @@ test('a run with the fake executor fills every website cell, the same way every 
   const runId = await startCheckRun(db, 'u', 'acme', 'fake')
   expect(startCheckRun(db, 'u', 'acme', 'fake')).rejects.toBeInstanceOf(RunInProgress)
   await executeCheckRun(db, runId, new FakeExecutor())
-  const grid = await gridOf(db, business, ['website'])
+  const grid = await gridOf(db, business, (await adoptionOf(db, business.id)).grid)
   expect(grid.run?.state).toBe('done')
   expect(grid.cells.length).toBeGreaterThan(10)
   for (const cell of grid.cells) {
@@ -38,7 +39,7 @@ test('an executor that throws fails the run with its message', async () => {
   const broken = { run: async () => Promise.reject(new Error('sandbox quota exceeded')) }
   expect(executeCheckRun(db, runId, broken)).rejects.toThrow('sandbox quota')
   await Bun.sleep(10)
-  expect((await gridOf(db, business, ['website'])).run).toMatchObject({ state: 'failed', error: 'sandbox quota exceeded' })
+  expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).run).toMatchObject({ state: 'failed', error: 'sandbox quota exceeded' })
 })
 
 test('production never makes results up', () => {
@@ -70,5 +71,68 @@ test('a removed asset drops its late results instead of failing the run', async 
     },
   }
   await executeCheckRun(db, runId, removing)
-  expect((await gridOf(db, business, ['website'])).run?.state).toBe('done')
+  expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).run?.state).toBe('done')
+})
+
+test('an item switched off for an asset is waived: not checked, and shown as such', async () => {
+  const { db, business } = await setUp()
+  await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'website/icons', on: false }])
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  const { request } = await requestFor(db, runId)
+  expect(request.business.waivers).toEqual([{ item: 'website/icons', asset: 'acme-site', reason: 'Switched off for this asset' }])
+  expect(request.expected?.some(cell => cell.item === 'website/icons')).toBe(false)
+  await executeCheckRun(db, runId, new FakeExecutor())
+  const grid = await gridOf(db, business, (await adoptionOf(db, business.id)).grid)
+  expect(grid.cells.find(cell => cell.item === 'website/icons')).toMatchObject({ state: 'waived' })
+  expect(grid.cells.filter(cell => cell.state === 'unchecked')).toEqual([])
+})
+
+test('a pack source’s packs run from its commit; an untrusted one takes the repo token away', async () => {
+  const { db, business } = await setUp()
+  await db.insert(schema.installationRepo).values([
+    { id: 50, installationId: 1, fullName: 'acme/standards', private: true },
+    { id: 51, installationId: 1, fullName: 'acme/www', private: true },
+  ])
+  await db.insert(schema.asset).values({ id: 'r', businessId: business.id, slug: 'www', kind: 'repo', name: 'www', repoId: 51, repo: 'acme/www' })
+  const item = {
+    id: 'prices',
+    pack: 'uteg-rental',
+    key: 'uteg-rental/prices',
+    version: 3,
+    since: 1,
+    title: 'Prices',
+    why: 'w',
+    applies_to: ['website'],
+    category: 'legal',
+    severity: 'must',
+    check: { kind: 'http' },
+  }
+  await db.insert(schema.packSource).values({
+    id: 's',
+    businessId: business.id,
+    repo: 'acme/standards',
+    sha: 'abc123',
+    private: true,
+    packs: [{ id: 'uteg-rental', version: 1, title: 'Rental', changelog: [], items: [item] }],
+    readAt: new Date(),
+  })
+  await db.insert(schema.adoption).values({ businessId: business.id, pack: 'uteg-rental' })
+  const tokens: number[][] = []
+  const token = async (_: number, repos: number[]) => {
+    tokens.push(repos)
+    return `ghs_${repos.join('-')}`
+  }
+  let seen: CheckRequest | undefined
+  const spy = { run: async (request: CheckRequest) => ((seen = request), { exitCode: 0, stderr: '' }) }
+
+  await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
+  expect(seen?.business.packs).toEqual(['website', 'uteg-rental'])
+  expect(seen?.sources).toEqual([{ id: 'acme-standards', repo: 'acme/standards', sha: 'abc123', token: 'ghs_50' }])
+  expect(seen?.expected).toContainEqual({ asset: 'acme-site', item: 'uteg-rental/prices', version: 3 })
+  expect(seen?.githubToken).toBeUndefined()
+  expect(tokens).toEqual([[50]])
+
+  await db.update(schema.packSource).set({ trusted: true })
+  await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
+  expect(seen?.githubToken).toBe('ghs_51')
 })

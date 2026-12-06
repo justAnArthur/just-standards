@@ -3,6 +3,9 @@ import { eq } from 'drizzle-orm'
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { GithubApi, type Installation, type Repo } from '../github/index.ts'
 import {
+  addPackSource,
+  addWebsite,
+  adoptionOf,
   applyWebhook,
   assetsOf,
   businessesOf,
@@ -15,8 +18,11 @@ import {
   renameBusiness,
   reposOf,
   roleIn,
+  removePackSource,
+  setAssetStandards,
   setContext,
   setPacks,
+  setSourceTrusted,
   syncInstallation,
   syncMemberships,
   upsertInstallation,
@@ -271,5 +277,89 @@ describe('setting a business up', () => {
     expect((await businessFor(db, 'arthur', 'utegsk')).contextMd).toBe('A Slovak trade school.')
     await expect(setContext(db, 'arthur', 'utegsk', 'x'.repeat(20_001))).rejects.toThrow()
     await expect(setContext(db, 'stranger', 'utegsk', 'mine now')).rejects.toBeInstanceOf(NotAllowed)
+  })
+})
+
+describe('websites per repo', () => {
+  test('a website is the site of one of the business’s repos; the same URL twice is refused', async () => {
+    await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    const [repoAsset] = await assetsOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)
+    await addWebsite(db, 'arthur', 'utegsk', 'uteg.sk', repoAsset!.id)
+    const site = (await assetsOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)).find(row => row.kind === 'website')
+    expect(site).toMatchObject({ url: 'https://uteg.sk', parentId: repoAsset!.id })
+    await expect(addWebsite(db, 'arthur', 'utegsk', 'https://uteg.sk')).rejects.toThrow(/already/)
+    await expect(addWebsite(db, 'arthur', 'utegsk', 'shop.uteg.sk', site!.id)).rejects.toThrow(/repos/)
+    // Removing the repo removes its site.
+    await pickRepos(db, 'arthur', 'utegsk', [])
+    expect(await assetsOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)).toEqual([])
+  })
+})
+
+/** GitHub serving one pack source repo. */
+class SourceGithub extends FakeGithub {
+  override repo = async (repo: string, token?: string) => ({ id: 9, full_name: repo, private: Boolean(token), default_branch: 'main' })
+  override commitSha = async () => 'abc123'
+  override files = async () => [
+    { path: 'packs/uteg-web/pack.yml', sha: 'p' },
+    { path: 'packs/uteg-web/items/admissions/item.yml', sha: 'i' },
+  ]
+  override blob = async (_: string, sha: string): Promise<string> =>
+    sha === 'p'
+      ? 'id: uteg-web\nversion: 1\ntitle: UTEG web\nitems: [admissions]\n'
+      : 'id: admissions\nversion: 1\ntitle: Admissions page\nwhy: w\napplies_to: [website]\ncategory: content\ncheck: { kind: ai }\n'
+}
+
+describe('pack sources and per-asset standards', () => {
+  test('a source is read, pinned and untrusted; private ones through the installation', async () => {
+    await setUp()
+    await db.insert(schema.installationRepo).values({ id: 77, installationId: 7, fullName: 'utegsk/standards-uteg', private: true })
+    const tokens: number[] = []
+    const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'https://github.com/utegsk/standards-uteg', async (_, repo) => {
+      tokens.push(repo)
+      return 'ghs_x'
+    })
+    expect(source).toMatchObject({ repo: 'utegsk/standards-uteg', sha: 'abc123', private: true, trusted: false })
+    expect(tokens).toEqual([77])
+    await expect(addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')).rejects.toThrow(/already/)
+    await expect(addPackSource(db, new SourceGithub({}), 'stranger', 'utegsk', 'a/b')).rejects.toBeInstanceOf(NotAllowed)
+    await setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)
+    const { catalog } = await adoptionOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)
+    expect(catalog.find(entry => entry.pack.id === 'uteg-web')?.source).toMatchObject({ repo: 'utegsk/standards-uteg', trusted: true })
+  })
+
+  test('a source whose pack the business has already is refused', async () => {
+    await setUp()
+    class Clash extends SourceGithub {
+      override blob = async (_: string, sha: string): Promise<string> =>
+        sha === 'p' ? 'id: website\nversion: 1\ntitle: Mine\nitems: [admissions]\n' : await new SourceGithub({}).blob('', 'i')
+      override files = async () => [
+        { path: 'packs/website/pack.yml', sha: 'p' },
+        { path: 'packs/website/items/admissions/item.yml', sha: 'i' },
+      ]
+    }
+    await expect(addPackSource(db, new Clash({}), 'arthur', 'utegsk', 'o/r')).rejects.toThrow(/website is also in the built-in packs/)
+  })
+
+  test('an asset switches a source pack on, and removing the source forgets it', async () => {
+    await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    const id = (await businessFor(db, 'arthur', 'utegsk')).id
+    const [repoAsset] = await assetsOf(db, id)
+    await addWebsite(db, 'arthur', 'utegsk', 'uteg.sk', repoAsset!.id)
+    const site = (await assetsOf(db, id)).find(row => row.kind === 'website')!
+    const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
+    await setAssetStandards(db, 'arthur', 'utegsk', site.id, [
+      { key: 'uteg-web', on: true },
+      { key: 'website/icons', on: false },
+      { key: 'nope', on: true },
+    ])
+    let { engine, overrides } = await adoptionOf(db, id)
+    expect(overrides.map(o => o.key).sort()).toEqual(['uteg-web', 'website/icons'])
+    expect(engine.packs).toContain('uteg-web')
+    await removePackSource(db, 'arthur', 'utegsk', source.id)
+    ;({ engine, overrides } = await adoptionOf(db, id))
+    expect(overrides.map(o => o.key)).toEqual(['website/icons'])
+    expect(engine.packs).not.toContain('uteg-web')
   })
 })

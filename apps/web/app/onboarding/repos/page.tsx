@@ -78,8 +78,7 @@ export default async function PickRepos({ searchParams }: { searchParams: Promis
   if (businesses.length === 0 || waiting || requested)
     return (
       <Shell login={user.login} businesses={nav} crumbs={crumbs}>
-        <Steps title="Install the GitHub App" lead="Each account or organization it's installed on becomes a business.">
-          {alerts}
+        <Steps title="Install the GitHub App" lead="Each account or organization it's installed on becomes a business." alerts={alerts}>
           {waiting || requested ? (
             <>
               <Step number={STEP.signIn} title={TITLE.signIn} state="done" summary={`Signed in as @${user.login}`} />

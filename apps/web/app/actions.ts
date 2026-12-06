@@ -4,7 +4,24 @@ import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { start } from 'workflow/api'
 import { auth, currentUser } from '../src/auth/index.ts'
-import { addWebsite, pickRepos, removeWebsite, renameBusiness, setContext, setPacks, setWebsiteUrl } from '../src/businesses/index.ts'
+import { z } from 'zod'
+import {
+  addPackSource,
+  addWebsite,
+  businessFor,
+  pickRepos,
+  refreshPackSource,
+  removePackSource,
+  removeWebsite,
+  renameBusiness,
+  setAssetStandards,
+  setContext,
+  setPacks,
+  setSourceTrusted,
+  setWebsiteUrl,
+  type SourceToken,
+} from '../src/businesses/index.ts'
+import { github } from '../src/github/index.ts'
 import { db } from '../src/db/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
@@ -75,10 +92,11 @@ export async function setPacksAction(slug: string, _previous: FormResult, form: 
   return { saved: true }
 }
 
-export async function addWebsiteAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+/** A website for the business, as the site of the repo asset `parentId` when given. */
+export async function addWebsiteAction(slug: string, parentId: string | undefined, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await addWebsite(await db(), user.id, slug, String(form.get('url') ?? ''))
+    await addWebsite(await db(), user.id, slug, String(form.get('url') ?? ''), parentId)
   } catch (error) {
     return refusal(error)
   }
@@ -116,10 +134,72 @@ export async function setContextAction(slug: string, _previous: FormResult, form
 
 /** Leaves setup's optional websites-and-context step, done or put off: the business's first run comes next. */
 export async function leaveDetailsAction(slug: string, choice: DetailsChoice) {
-  await signedIn()
-  ;(await cookies()).set(detailsCookie(slug), choice, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true })
+  const user = await signedIn()
+  if (choice !== 'done' && choice !== 'skipped') return
+  const owned = await businessFor(await db(), user.id, slug)
+  ;(await cookies()).set(detailsCookie(owned.id), choice, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true })
   revalidatePath(`/b/${slug}`)
   redirect(`/b/${slug}`)
+}
+
+const Wanted = z.array(z.object({ key: z.string().max(200), on: z.boolean() })).max(5000)
+
+/** One asset's standards: the packs and items it switches on or off of the business's. */
+export async function setAssetStandardsAction(slug: string, assetId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  let raw: unknown
+  try {
+    raw = JSON.parse(String(form.get('standards') ?? '[]'))
+  } catch {
+    raw = undefined
+  }
+  const wanted = Wanted.safeParse(raw)
+  if (!wanted.success) return { error: 'Those standards could not be read; reload and try again.' }
+  try {
+    await setAssetStandards(await db(), user.id, slug, assetId, wanted.data)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`)
+  return { saved: true }
+}
+
+/** Reads a private source through the business's installation, for that repo only. */
+const sourceToken: SourceToken = (installationId, repoId) =>
+  github().installationToken(installationId, { repositoryIds: [repoId], permissions: { contents: 'read', metadata: 'read' } })
+
+export async function addPackSourceAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await addPackSource(await db(), github(), user.id, slug, String(form.get('repo') ?? ''), sourceToken)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`)
+  return { saved: true }
+}
+
+export async function refreshPackSourceAction(slug: string, sourceId: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await refreshPackSource(await db(), github(), user.id, slug, sourceId, sourceToken)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`)
+  return { saved: true }
+}
+
+export async function removePackSourceAction(slug: string, sourceId: string) {
+  const user = await signedIn()
+  await removePackSource(await db(), user.id, slug, sourceId)
+  revalidatePath(`/b/${slug}`)
+}
+
+export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean) {
+  const user = await signedIn()
+  await setSourceTrusted(await db(), user.id, slug, sourceId, trusted)
+  revalidatePath(`/b/${slug}`)
 }
 
 /** Press Run: records a check run and starts its workflow; the grid polls until it ends. */

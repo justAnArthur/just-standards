@@ -79,7 +79,20 @@ export function Step({ number, title, state, summary, action, children, open }: 
 }
 
 /** The page the steps sit on: the title, its lead, the steps and a footer line. */
-export function Steps({ title, lead, children, footer }: { title: ReactNode; lead?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+export function Steps({
+  title,
+  lead,
+  alerts,
+  children,
+  footer,
+}: {
+  title: ReactNode
+  lead?: ReactNode
+  /** Messages above the steps (outside their list). */
+  alerts?: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+}) {
   return (
     <div className="flex w-full justify-center px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex w-full max-w-xl flex-col gap-6">
@@ -87,6 +100,7 @@ export function Steps({ title, lead, children, footer }: { title: ReactNode; lea
           <h1 className="text-display text-foreground">{title}</h1>
           {lead && <p className="text-body text-muted-foreground">{lead}</p>}
         </header>
+        {alerts}
         <ol className="m-0 flex list-none flex-col gap-3 p-0">{children}</ol>
         {footer}
       </div>

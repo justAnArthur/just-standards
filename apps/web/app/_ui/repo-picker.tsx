@@ -111,7 +111,7 @@ export function RepoPicker({ slug, name, account, repos, manage, action }: RepoP
                     checked={picked.has(repo.id)}
                     onCheckedChange={on => toggle(repo.id, on)}
                     size="compact"
-                    className="min-w-0 flex-1"
+                    className="h-auto min-h-7 min-w-0 flex-1 py-1"
                   />
                   {repo.private && (
                     <Badge variant="outline" size="compact">

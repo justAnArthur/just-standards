@@ -1,8 +1,8 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { assetsOf, businessFor, CONTEXT_MAX, NotAllowed, packsOf, packsPicked } from '../../../src/businesses/index.ts'
-import { builtinPacks } from '../../../src/catalog/index.ts'
+import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, NotAllowed, packsPicked, sourcesOf } from '../../../src/businesses/index.ts'
+import type { CliPack } from '../../../src/grid/index.ts'
 import { failStale } from '../../../src/execution/index.ts'
 import { gridOf } from '../../../src/results/index.ts'
 import { STEP, TITLE } from '../../_ui/journey.tsx'
@@ -13,16 +13,23 @@ import { Shell } from '../../_ui/shell.tsx'
 import { Step, Steps } from '../../_ui/steps.tsx'
 import { Submit } from '../../_ui/submit.tsx'
 import {
+  addPackSourceAction,
   addWebsiteAction,
   leaveDetailsAction,
+  refreshPackSourceAction,
+  removePackSourceAction,
   removeWebsiteAction,
   renameAction,
   runChecksAction,
+  setAssetStandardsAction,
   setContextAction,
   setPacksAction,
+  setSourceTrustedAction,
   setWebsiteUrlAction,
 } from '../../actions.ts'
-import { ContextForm, PackSourcesSoon, PacksForm, RenameForm, WebsitesForm } from './forms.tsx'
+import { AddWebsite, ContextForm, RenameForm, WebsiteRow } from './forms.tsx'
+import { AssetStandards, DefaultsForm, SourcesPanel } from './standards.tsx'
+import { groupsFor, packGroups } from './standards-view.ts'
 import { LiveGrid } from './live-grid.tsx'
 
 export const dynamic = 'force-dynamic'
@@ -49,14 +56,19 @@ export default async function BusinessPage({
     throw error
   })
   await failStale(database, business.id)
-  const [assets, adopted, picked] = await Promise.all([assetsOf(database, business.id), packsOf(database, business.id), packsPicked(database, business.id)])
-  const grid = await gridOf(database, business, adopted)
+  const [assets, picked, sources, standards] = await Promise.all([
+    assetsOf(database, business.id),
+    packsPicked(database, business.id),
+    sourcesOf(database, business.id),
+    adoptionOf(database, business.id),
+  ])
+  const { catalog, defaults: adopted, overrides } = standards
+  const grid = await gridOf(database, business, standards.grid)
   const repos = assets.filter(asset => asset.kind === 'repo')
   const websites = assets.filter(asset => asset.kind === 'website')
   const sites = new Set(websites.map(asset => asset.url))
-  const suggested = [...new Set(repos.flatMap(asset => (asset.url && !sites.has(asset.url) ? [asset.url] : [])))]
   const running = grid.run?.state === 'queued' || grid.run?.state === 'running'
-  const choice = (await cookies()).get(detailsCookie(slug))?.value
+  const choice = (await cookies()).get(detailsCookie(business.id))?.value
   const states = setupStates({
     repos: repos.length,
     packsPicked: picked,
@@ -69,24 +81,103 @@ export default async function BusinessPage({
   const account = businesses.find(row => row.slug === slug)?.account ?? slug
   const crumbs = [{ label: 'Businesses', href: '/dashboard' }, { label: business.name }]
 
-  const packs = builtinPacks().map(pack => ({ id: pack.id, title: pack.title, description: pack.description, items: pack.entries.length }))
-  const items = builtinPacks()
-    .filter(pack => adopted.includes(pack.id))
-    .reduce((sum, pack) => sum + pack.entries.length, 0)
-  const forms = {
-    packs: (submitLabel?: string) => <PacksForm packs={packs} adopted={adopted} action={setPacksAction.bind(null, slug)} submitLabel={submitLabel} />,
-    websites: (
-      <WebsitesForm
-        sites={websites.map(site => ({
+  const groups = packGroups(catalog)
+  const items = catalog.filter(({ pack }) => adopted.includes(pack.id)).reduce((sum, { pack }) => sum + pack.entries.length, 0)
+  const builtin = catalog.filter(entry => !entry.source)
+  const switchesBy = new Map<string, Record<string, boolean>>()
+  for (const row of overrides) switchesBy.set(row.assetId, { ...switchesBy.get(row.assetId), [row.key]: row.on })
+  const cellsBy = new Map<string, Record<string, string>>()
+  for (const cell of grid.cells)
+    if (cell.state !== 'unchecked' && cell.state !== 'waived') cellsBy.set(cell.asset, { ...cellsBy.get(cell.asset), [cell.item]: cell.state })
+  const changedAssets = new Set(overrides.map(row => row.assetId)).size
+
+  const standardsFor = (asset: (typeof assets)[number]) => (
+    <AssetStandards
+      name={asset.name}
+      groups={groupsFor(groups, asset.kind)}
+      defaults={adopted}
+      overrides={switchesBy.get(asset.id) ?? {}}
+      cells={cellsBy.get(asset.slug) ?? {}}
+      action={setAssetStandardsAction.bind(null, slug, asset.id)}
+    />
+  )
+  const siteRow = (site: (typeof assets)[number]) => (
+    <li key={site.id} className="flex flex-col gap-2">
+      <WebsiteRow
+        site={{
           id: site.id,
           url: site.url ?? '',
           name: site.name,
           save: setWebsiteUrlAction.bind(null, slug, site.id),
           remove: removeWebsiteAction.bind(null, slug, site.id),
-        }))}
-        suggested={suggested}
-        add={addWebsiteAction.bind(null, slug)}
+        }}
       />
+      {standardsFor(site)}
+    </li>
+  )
+  const orphans = websites.filter(site => !repos.some(repo => repo.id === site.parentId))
+  const forms = {
+    standards: (submitLabel?: string) => (
+      <div className="flex flex-col gap-4">
+        <SourcesPanel
+          builtin={{ packs: builtin.length, items: builtin.reduce((sum, { pack }) => sum + pack.entries.length, 0) }}
+          sources={sources.map(source => ({
+            id: source.id,
+            repo: source.repo,
+            sha: source.sha,
+            private: source.private,
+            trusted: source.trusted,
+            packs: (source.packs as CliPack[]).length,
+            items: (source.packs as CliPack[]).reduce((sum, pack) => sum + pack.items.length, 0),
+            readAt: source.readAt.toISOString(),
+            refresh: refreshPackSourceAction.bind(null, slug, source.id),
+            remove: removePackSourceAction.bind(null, slug, source.id),
+            trust: setSourceTrustedAction.bind(null, slug, source.id),
+          }))}
+          add={addPackSourceAction.bind(null, slug)}
+        />
+        <div className="flex flex-col gap-1">
+          <h3 className="m-0 text-body weight-medium text-foreground">The business’s packs</h3>
+          <p className="m-0 text-caption text-muted-foreground">Every asset follows these; switch a pack or an item for one asset in the next step.</p>
+        </div>
+        <DefaultsForm groups={groups} defaults={adopted} action={setPacksAction.bind(null, slug)} submitLabel={submitLabel} />
+      </div>
+    ),
+    assets: (
+      <div className="flex flex-col gap-4">
+        {repos.map(repo => {
+          const homepage = repo.url && !sites.has(repo.url) ? [repo.url] : []
+          const own = websites.filter(site => site.parentId === repo.id)
+          return (
+            <section key={repo.id} aria-label={repo.name} className="flex flex-col gap-3 rounded-xl border border-border p-3">
+              <header className="flex flex-wrap items-baseline gap-2">
+                <h3 className="m-0 text-subtitle text-foreground">{repo.name}</h3>
+                <span className="text-caption text-muted-foreground">{repo.repo}</span>
+              </header>
+              {standardsFor(repo)}
+              <div className="flex flex-col gap-2 border-border border-l-2 pl-3">
+                <h4 className="m-0 text-caption weight-medium text-muted-foreground">Websites of {repo.name}</h4>
+                {own.length > 0 && (
+                  <ul aria-label={`Websites of ${repo.name}`} className="m-0 flex list-none flex-col gap-3 p-0">
+                    {own.map(siteRow)}
+                  </ul>
+                )}
+                <AddWebsite
+                  add={addWebsiteAction.bind(null, slug, repo.id)}
+                  suggested={homepage}
+                  label={own.length ? `Another website of ${repo.name}` : `Website of ${repo.name}`}
+                />
+              </div>
+            </section>
+          )
+        })}
+        {orphans.length > 0 && (
+          <section aria-label="Other websites" className="flex flex-col gap-3 rounded-xl border border-border p-3">
+            <h3 className="m-0 text-subtitle text-foreground">Other websites</h3>
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">{orphans.map(siteRow)}</ul>
+          </section>
+        )}
+      </div>
     ),
     context: <ContextForm context={business.contextMd} max={CONTEXT_MAX} action={setContextAction.bind(null, slug)} />,
   }
@@ -142,23 +233,24 @@ export default async function BusinessPage({
             title={TITLE.standards}
             state={states.standards}
             open={change === 'standards'}
-            summary={`${plural(adopted.length, 'pack')} · ${items} items`}
+            summary={`${plural(adopted.length, 'pack')} · ${items} items${sources.length ? ` · ${plural(sources.length, 'pack source')}` : ''}`}
             action={states.standards === 'done' && changeLink('standards')}
           >
             <p className="text-body text-muted-foreground">
-              The built-in packs are on. Turn off what doesn't apply to {business.name}; a pack can come back any time.
+              The built-in packs are on. Add your own registry of standards as a pack source, and turn off what doesn't apply to {business.name}.
             </p>
-            {forms.packs(states.standards === 'done' ? 'Save standards' : 'Save and continue')}
-            <PackSourcesSoon />
+            {forms.standards(states.standards === 'done' ? 'Save standards' : 'Save and continue')}
           </Step>
           <Step
             number={STEP.details}
             title={TITLE.details}
             state={states.details}
             open={change === 'details'}
-            summary={[websites.length ? websites.map(site => site.name).join(', ') : 'No websites', business.contextMd ? 'context written' : 'no context'].join(
-              ' · ',
-            )}
+            summary={[
+              websites.length ? websites.map(site => site.name).join(', ') : 'No websites',
+              changedAssets ? `${plural(changedAssets, 'asset')} with standards of its own` : 'every asset on the business’s packs',
+              business.contextMd ? 'context written' : 'no context',
+            ].join(' · ')}
             action={
               states.details === 'current' ? (
                 <form action={leaveDetailsAction.bind(null, slug, 'skipped')}>
@@ -176,13 +268,12 @@ export default async function BusinessPage({
             }
           >
             <p className="text-body text-muted-foreground">
-              The websites checks visit, and a few lines about the business for the checks that judge content. Both can wait.
+              Each repo’s websites, and the standards each asset follows: the business’s packs unless you switch a pack or an item here. Then a few lines about
+              the business. All of it can wait.
             </p>
-            {forms.websites}
+            {forms.assets}
             {forms.context}
-            <p className="text-caption text-muted-foreground">
-              A preview's bypass secret, for protected preview deployments, comes with pack sources in the next release.
-            </p>
+            <p className="text-caption text-muted-foreground">A preview's bypass secret, for protected preview deployments, comes in a later release.</p>
             {states.details !== 'done' && (
               <form action={leaveDetailsAction.bind(null, slug, 'done')} className="flex justify-end">
                 <Submit size="compact">Continue</Submit>
@@ -214,16 +305,16 @@ export default async function BusinessPage({
       <RenameForm name={business.name} action={renameAction.bind(null, slug)} />
       <section aria-labelledby="pane-websites" className="flex flex-col gap-3">
         <h3 id="pane-websites" className="text-subtitle text-foreground">
-          Websites and context
+          Assets and context
         </h3>
-        {forms.websites}
+        {forms.assets}
         {forms.context}
       </section>
       <section aria-labelledby="pane-standards" className="flex flex-col gap-3">
         <h3 id="pane-standards" className="text-subtitle text-foreground">
           Standards
         </h3>
-        {forms.packs()}
+        {forms.standards()}
       </section>
       <section aria-labelledby="pane-repos" className="flex flex-col gap-2">
         <h3 id="pane-repos" className="text-subtitle text-foreground">
@@ -262,7 +353,8 @@ export default async function BusinessPage({
         <header className="flex flex-col gap-1">
           <h1 className="text-display text-foreground">{business.name}</h1>
           <p className="text-body text-muted-foreground">
-            {plural(assets.length, 'asset')} · {plural(adopted.length, 'pack')} · {items} items
+            {plural(assets.length, 'asset')} · {plural(standards.grid.packs.length, 'pack')} ·{' '}
+            {plural(grid.cells.filter(cell => cell.state !== 'waived').length, 'check')}
           </p>
         </header>
         <LiveGrid slug={slug} initial={grid} />

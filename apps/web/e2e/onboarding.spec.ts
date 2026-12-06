@@ -14,6 +14,7 @@ const step = (page: Page, title: string | RegExp) => page.getByRole('listitem').
 
 for (const viewport of VIEWPORTS)
   test(`the whole onboarding, on ${viewport.name}`, async ({ page, baseURL }, info) => {
+    test.setTimeout(90_000)
     const org = `${viewport.name}sk`
     await page.setViewportSize(viewport)
 
@@ -58,36 +59,65 @@ for (const viewport of VIEWPORTS)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Set up Business ${viewport.name}`)
     await expect(step(page, /Name the business/)).toContainText(`${org}-www`)
 
-    // 4. Standards: all built-in packs on; keep one to keep the grid small.
+    // 4. Standards: a pack source by its repo, then the business's packs, grouped; keep one to keep the grid small.
     const standards = step(page, /Pick standards/)
     await expect(standards).toHaveAttribute('aria-current', 'step')
-    await expect(standards.getByRole('checkbox', { name: 'All built-in packs' })).toHaveAttribute('aria-checked', 'true')
+    const sources = standards.getByRole('region', { name: 'Pack sources' })
+    await sources.getByLabel('Add a pack source').fill('https://gitlab.com/nope/nope')
+    await sources.getByRole('button', { name: 'Add source' }).click()
+    await expect(sources.getByText('A pack source is a GitHub repo')).toBeVisible()
+    await sources.getByLabel('Add a pack source').fill('https://github.com/stubpacks/standards-stub')
+    await sources.getByRole('button', { name: 'Add source' }).click()
+    await expect(sources.getByRole('link', { name: 'stubpacks/standards-stub' })).toBeVisible()
+    await expect(sources).toContainText('1 pack · 2 items')
+    await expect(sources).toContainText('@5ca1ab1')
+    await expect(sources.getByRole('switch', { name: 'Trusted' })).not.toBeChecked()
+    await expect(standards.getByRole('checkbox', { name: 'Every pack' })).toHaveAttribute('aria-checked', 'mixed')
     await expectAccessible(page)
     await shoot(page, '4-standards')
-    await standards.getByRole('checkbox', { name: 'All built-in packs' }).click()
+    await standards.getByRole('checkbox', { name: 'Every pack' }).click()
+    await standards.getByRole('checkbox', { name: 'Every pack' }).click()
     await expect(standards.getByRole('alert')).toHaveText('Pick at least one pack.')
     await expect(standards.getByRole('button', { name: 'Save and continue' })).toBeDisabled()
-    await standards.getByRole('checkbox', { name: 'Website' }).click()
+    await standards.getByRole('checkbox', { name: 'Website', exact: true }).click()
     await standards.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(standards).toContainText('1 pack')
+    await expect(standards).toContainText('1 pack · 18 items · 1 pack source')
 
-    // 5. Websites and context: a refusal says why; the repo's homepage is offered.
-    const details = step(page, /Websites and business context/)
+    // 5. Assets: each repo with its websites and its own standards.
+    const details = step(page, /Assets: websites and standards/)
     await expect(details).toHaveAttribute('aria-current', 'step')
-    await details.getByLabel('Website URL').fill('http://localhost:3000')
-    await details.getByRole('button', { name: 'Add website' }).click()
-    await expect(details.getByText('A website URL is a public host.')).toBeVisible()
+    const repo = details.getByRole('region', { name: `${org}-www` })
+    await repo.getByLabel(`Website of ${org}-www`).fill('http://localhost:3000')
+    await repo.getByRole('button', { name: 'Add website' }).click()
+    await expect(repo.getByText('A website URL is a public host.')).toBeVisible()
     await shoot(page, '5-details-error')
-    await details.getByRole('button', { name: `${org}.sk` }).click()
-    await details.getByRole('button', { name: 'Add website' }).click()
-    await expect(details.getByRole('list', { name: 'Websites' })).toBeVisible()
+    await repo.getByRole('button', { name: `${org}.sk` }).click()
+    await repo.getByRole('button', { name: 'Add website' }).click()
+    await expect(repo.getByRole('list', { name: `Websites of ${org}-www` })).toBeVisible()
+
+    // The site inherits the business's packs; here it also follows the source's pack, and skips one item.
+    await repo.getByRole('button', { name: new RegExp(`Standards for ${org}\\.sk`) }).click()
+    const siteStandards = repo
+      .getByRole('list', { name: `Websites of ${org}-www` })
+      .getByRole('listitem')
+      .first()
+    await siteStandards.getByRole('checkbox', { name: 'Stub web' }).click()
+    await expect(siteStandards.getByText('On here')).toBeVisible()
+    await siteStandards.getByRole('button', { name: /items of Website/ }).click()
+    await siteStandards.getByRole('checkbox', { name: 'Favicon and touch icon' }).click()
+    await expect(siteStandards.getByText('Off here')).toBeVisible()
+    await expect(siteStandards.getByRole('button', { name: /17 of 18 items of Website/ })).toBeVisible()
+    await siteStandards.getByRole('button', { name: 'Save standards' }).click()
+    await expect(siteStandards.getByRole('status')).toHaveText('Saved.')
+    await expect(repo.getByRole('button', { name: new RegExp(`Standards for ${org}\\.sk`) })).toContainText('2 changed here')
+
     await details.getByLabel('Business context').fill('A Slovak trade school: admissions, courses, news.')
     await details.getByRole('button', { name: 'Save context' }).click()
-    await expect(details.getByRole('status')).toHaveText('Saved.')
+    await expect(details.getByText('Saved.').last()).toBeVisible()
     await expectAccessible(page)
     await shoot(page, '5-details')
     await details.getByRole('button', { name: 'Continue' }).click()
-    await expect(details).toContainText('context written')
+    await expect(details).toContainText('1 asset with standards of its own')
 
     // 6 is later; 7. The first run: the grid fills, then says how it went.
     await expect(step(page, /Connect your machine/)).toContainText('later release')
@@ -100,14 +130,18 @@ for (const viewport of VIEWPORTS)
     await expect(status).toContainText('Checked', { timeout: 30_000 })
     const [, checked, total] = (await status.textContent())!.match(/(\d+) of (\d+) cells/)!
     expect(Number(checked)).toBe(Number(total))
+    // The site's 17 Website items and the source's 2; the icon item switched off isn't checked.
+    expect(Number(total)).toBe(19)
+    await expect(page.getByText('Stub web')).toBeVisible()
     await expectAccessible(page)
     await shoot(page, '8-grid')
 
     // The Edit pane: rename, and the same forms as setup.
     await page.goto(`/b/${org}?edit=1`)
+    await page.getByLabel('Business name').fill('')
     await page.getByLabel('Business name').fill(`Renamed ${viewport.name}`)
     await page.getByRole('button', { name: 'Rename' }).click()
-    await expect(page.getByText('Saved.')).toBeVisible()
+    await expect(page.getByText('Saved.').first()).toBeVisible()
     await shoot(page, '9-edit')
 
     await page.goto('/dashboard')
@@ -128,7 +162,7 @@ test('the details step can be put off, and taken up again', async ({ page, baseU
   await step(page, /Pick standards/)
     .getByRole('button', { name: 'Save and continue' })
     .click()
-  const details = step(page, /Websites and business context/)
+  const details = step(page, /Assets: websites and standards/)
   await details.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(details).toContainText('Skipped')
   await expect(step(page, /First run/)).toHaveAttribute('aria-current', 'step')

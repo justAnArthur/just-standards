@@ -11,7 +11,7 @@ const GIVE_UP_MS = 45_000
 
 export function WaitingForGithub({ install }: { install?: string }) {
   const router = useRouter()
-  const [since] = useState(() => Date.now())
+  const [since, setSince] = useState(() => Date.now())
   const [timedOut, setTimedOut] = useState(false)
   useEffect(() => {
     if (timedOut) return
@@ -33,6 +33,7 @@ export function WaitingForGithub({ install }: { install?: string }) {
           <Button
             size="compact"
             onClick={() => {
+              setSince(Date.now())
               setTimedOut(false)
               router.refresh()
             }}

@@ -7,7 +7,7 @@ import DesktopShell from '@justanarthur/modo-ui/blocks/desktop-shell'
 import { useIcon } from '@justanarthur/modo-ui/lib/icon-context'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useLayoutEffect, useState } from 'react'
 import { signOut } from '../actions.ts'
 
 /** Under this width the sidebar starts folded and folds again after each move: the page gets the screen. */
@@ -132,8 +132,8 @@ export function Shell({ login, businesses, crumbs, trailing, pane, paneLabel = '
   const route = usePathname()
   const router = useRouter()
   const [leftOpen, setLeftOpen] = useState(true)
-  // A phone gets the page: the sidebar starts folded there, and folds again once a row is picked.
-  useEffect(() => {
+  // A phone gets the page: the sidebar folds there before the first paint, and again once a row is picked.
+  useLayoutEffect(() => {
     if (window.matchMedia(NARROW).matches) setLeftOpen(false)
   }, [route])
   return (

@@ -1,4 +1,4 @@
 // Results: append-only check results, the cell each one moves, and the grid they make.
 export { type CellNow, nextCell, parseResult, type ResultLine, type ResultState } from './cells.ts'
-export { type Grid, gridOf, historyOf } from './grid.ts'
+export { type Grid, type GridStandards, gridOf, historyOf } from './grid.ts'
 export { ingestLine } from './ingest.ts'

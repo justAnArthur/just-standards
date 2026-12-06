@@ -1,22 +1,9 @@
-// A business's standards and website assets: what it adopted, and the sites its checks visit.
+// A business's websites and context: the sites its checks visit, and what it is about.
 import { and, eq } from 'drizzle-orm'
-import { builtinPacks, defaultPacks } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { businessFor } from './businesses.ts'
 
-const { adoption, asset } = schema
-
-/** The packs a business adopted; every built-in one until it picks. */
-export async function packsOf(db: Db, businessId: string): Promise<string[]> {
-  const rows = await db.select({ pack: adoption.pack }).from(adoption).where(eq(adoption.businessId, businessId))
-  return rows.length ? rows.map(row => row.pack).sort() : defaultPacks()
-}
-
-/** Whether the business has picked its packs yet, rather than following the defaults. */
-export async function packsPicked(db: Db, businessId: string): Promise<boolean> {
-  const [row] = await db.select({ pack: adoption.pack }).from(adoption).where(eq(adoption.businessId, businessId)).limit(1)
-  return Boolean(row)
-}
+const { asset } = schema
 
 /** The longest business context kept: a page of markdown, not a document store. */
 export const CONTEXT_MAX = 20_000
@@ -27,18 +14,6 @@ export async function setContext(db: Db, userId: string, slug: string, text: str
   if (trimmed.length > CONTEXT_MAX) throw new Error(`the business context is at most ${CONTEXT_MAX} characters`)
   const owned = await businessFor(db, userId, slug)
   await db.update(schema.business).set({ contextMd: trimmed }).where(eq(schema.business.id, owned.id))
-}
-
-/** Adopts exactly these packs (unknown ids are ignored); at least one stays. */
-export async function setPacks(db: Db, userId: string, slug: string, packs: string[]): Promise<void> {
-  const owned = await businessFor(db, userId, slug)
-  const known = new Set(builtinPacks().map(pack => pack.id))
-  const picked = [...new Set(packs.filter(pack => known.has(pack)))]
-  if (!picked.length) throw new Error('adopt at least one pack')
-  await db.transaction(async tx => {
-    await tx.delete(adoption).where(eq(adoption.businessId, owned.id))
-    await tx.insert(adoption).values(picked.map(pack => ({ businessId: owned.id, pack })))
-  })
 }
 
 const PRIVATE_HOST =
@@ -62,18 +37,24 @@ const slugOf = (host: string) =>
     .replace(/[^a-z0-9-]+/g, '-')
     .replace(/^-|-$/g, '')
 
-/** Adds a website asset for `url`, named after its host; the same URL twice is one asset. */
-export async function addWebsite(db: Db, userId: string, slug: string, input: string): Promise<void> {
+/**
+ * Adds a website asset for `url`, named after its host, as the site of the repo asset `parentId` when given; the same
+ * URL twice is one asset.
+ */
+export async function addWebsite(db: Db, userId: string, slug: string, input: string, parentId?: string): Promise<void> {
   const owned = await businessFor(db, userId, slug)
   const url = siteUrl(input)
   const host = new URL(url).host
   const rows = await db.select().from(asset).where(eq(asset.businessId, owned.id))
-  if (rows.some(row => row.kind === 'website' && row.url === url)) return
+  if (parentId && !rows.some(row => row.id === parentId && row.kind === 'repo')) throw new Error('a website belongs to one of this business’s repos')
+  if (rows.some(row => row.kind === 'website' && row.url === url)) throw new Error(`${host} is already one of this business’s websites`)
   const taken = new Set(rows.map(row => row.slug))
   const base = `${slugOf(host)}-site`
   let assetSlug = base
   for (let n = 2; taken.has(assetSlug); n++) assetSlug = `${base}-${n}`
-  await db.insert(asset).values({ id: crypto.randomUUID(), businessId: owned.id, slug: assetSlug, kind: 'website', name: host, url })
+  await db
+    .insert(asset)
+    .values({ id: crypto.randomUUID(), businessId: owned.id, slug: assetSlug, kind: 'website', name: host, url, parentId: parentId ?? null })
 }
 
 /** Changes a website asset's URL. */

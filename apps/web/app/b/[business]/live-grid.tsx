@@ -14,8 +14,9 @@ const when = (iso: string) => new Date(iso).toLocaleString('en', { dateStyle: 'm
 
 /** Where the last run stands, over the grid: a bar while it fills, its outcome after, a way to try again if it failed. */
 function RunStatus({ slug, grid }: { slug: string; grid: Grid }) {
-  const total = grid.cells.length
-  const checked = grid.cells.filter(cell => cell.state !== 'unchecked').length
+  const counted = grid.cells.filter(cell => cell.state !== 'waived')
+  const total = counted.length
+  const checked = counted.filter(cell => cell.state !== 'unchecked').length
   const failing = grid.cells.filter(cell => cell.state === 'fail').length
   const { run } = grid
   if (run && live(grid))
@@ -45,7 +46,18 @@ function RunStatus({ slug, grid }: { slug: string; grid: Grid }) {
     )
   return (
     <p role="status" data-testid="run-status" className="m-0 text-caption text-muted-foreground">
-      {run ? `Checked ${when(run.createdAt)} · ${checked} of ${total} cells` : 'Not checked yet'}
+      {/* The time is the reader's own: the server's rendering of it may differ. */}
+      {run ? (
+        <>
+          Checked{' '}
+          <time dateTime={run.createdAt} suppressHydrationWarning>
+            {when(run.createdAt)}
+          </time>{' '}
+          · {checked} of {total} cells
+        </>
+      ) : (
+        'Not checked yet'
+      )}
       {run && failing > 0 && ` · ${failing} failing`}
     </p>
   )
