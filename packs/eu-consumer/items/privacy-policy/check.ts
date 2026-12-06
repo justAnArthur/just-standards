@@ -1,4 +1,4 @@
-import { type Context, crawl, type Outcome, pathOf } from 'just-standards/sdk'
+import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { langOf, legalLinks, linksOf, PRIVACY, PRIVACY_HREF, statusOf } from 'just-standards/sdk/links'
 
 const SHOWN = 4
@@ -15,6 +15,7 @@ export default async function privacyPolicy({ asset }: Context): Promise<Outcome
   const failures: string[] = []
   const policies = new Map<string, string[]>()
   const read = pages.filter(page => page.status === 200 && page.html)
+  const unlinked: { page: (typeof read)[number]; lang?: string; also: { text: string }[] }[] = []
   for (const page of read) {
     const lang = langOf(page.html)
     const { named, also } = legalLinks(await linksOf(page.html, page.final), PRIVACY, PRIVACY_HREF, lang)
@@ -22,6 +23,11 @@ export default async function privacyPolicy({ asset }: Context): Promise<Outcome
       for (const link of named) policies.set(link.href, [...(policies.get(link.href) ?? []), page.url])
       continue
     }
+    unlinked.push({ page, lang, also })
+  }
+  for (const { page, lang, also } of unlinked) {
+    // the crawl follows links, so it reads the policy itself, which needn't link itself
+    if ([...policies.keys()].some(url => sameUrl(url, page.url) || sameUrl(url, page.final))) continue
     const elsewhere = also[0] ? `; it links "${also[0].text}", not in ${lang}` : ''
     failures.push(`${pathOf(page.url)} links no privacy policy${lang ? ` in its language (${lang})` : ''}${elsewhere}`)
   }

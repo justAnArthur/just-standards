@@ -6,6 +6,10 @@ export { Category, Check, Item, Severity } from './schema.ts'
 export type {
   Asset,
   BrowserExpect,
+  Crawler,
+  CrawlExpect,
+  Follow,
+  JsonLd,
   Business,
   GithubField,
   HttpExpect,

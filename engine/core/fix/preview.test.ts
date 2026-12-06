@@ -103,8 +103,8 @@ test("a preview stands in for production: its production URLs are read from it, 
   const preview = await checkPreview(ws, { business: 'alias', asset: 'site', items, worktree: '/nowhere' } as RunRecord, 'abc1234')
   expect(preview).toMatchObject({ url: aliased.url.origin, skipped: ['website/tls'] })
   expect(preview.results.map(r => [r.item, r.state, r.evidence])).toEqual([
-    ['seo/canonical-self', 'pass', '2 pages (the home page and a sample of the sitemap)'],
-    ['seo/indexable', 'pass', '2 pages (the home page and a sample of the sitemap)'],
+    ['seo/canonical-self', 'pass', '2 pages (the home page, 1 from the sitemap)'],
+    ['seo/indexable', 'pass', '2 pages (the home page, 1 from the sitemap)'],
   ])
 })
 

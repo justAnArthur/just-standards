@@ -21,9 +21,19 @@ item lists in `tools`. "A person must add it" is not an answer here.
 A closed list, usually: a secret, a paid account, or a legal fact found neither on the site nor in the business
 context. Anything else, make.
 
+## Owning layer
+Which layer owns the fix, per stack (the site, a shared toolkit, the UI library, CMS content, infrastructure, a
+person), and what not to touch in the others.
+
+## Forbidden shortcuts
+A checkable list of the hacks that would turn the check green without solving it: "the same video URL on every page",
+"a poster image renamed .mp4", "a third-party embed URL". The reviewer's rubric starts from it.
+
 ## Don't
 The traps: what breaks the build, what fakes the check, what changes other sites in the same repo.
 ```
+
+`## Owning layer` and `## Forbidden shortcuts` are required in a strict pack (`strict: true` in `pack.yml`).
 
 Rules for writing one:
 

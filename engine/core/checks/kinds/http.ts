@@ -1,5 +1,7 @@
 import { assertValue, get, isPreview } from '../expect.ts'
 import { resolve, select } from '../web/index.ts'
+import { sameForUa } from '../web/cloaking.ts'
+import { jsonLdNodes, nodesOfType, normalize, propertyText, shownOn, visibleText } from '../web/text.ts'
 import type { Check, HttpExpect, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 
@@ -7,18 +9,34 @@ type HttpCheck = Extract<Check, { kind: 'http' }>
 
 /** Paths are relative to the asset's URL, so a site served under a subpath (`/modo/`) is checked there. */
 
-const VALUE_KEYS = ['equals', 'matches', 'not_matches', 'min_length', 'max_length', 'absolute_url', 'json', 'follow', 'self'] as const
+const VALUE_KEYS = ['equals', 'matches', 'not_matches', 'min_length', 'max_length', 'absolute_url', 'json', 'follow', 'self', 'visible_text'] as const
 
-/** The first way one page misses one expectation, or undefined. `response` needs only its status and headers. */
-export async function expectOne(expect: HttpExpect, response: Pick<Response, 'status' | 'headers'>, body: string, url: string) {
-  if ('status' in expect) {
-    return response.status === expect.status ? undefined : `${url} answered ${response.status}, expected ${expect.status}`
+/** Visible text by page body: a crawl asks for it once per expectation. */
+const texts = new Map<string, string>()
+function textOf(html: string) {
+  let text = texts.get(html)
+  if (text === undefined) {
+    text = visibleText(html)
+    if (texts.size > 64) texts.delete(texts.keys().next().value as string)
+    texts.set(html, text)
   }
-  // A preview's own noindex says nothing about the site.
-  if ('header' in expect && expect.header.toLowerCase() === 'x-robots-tag' && isPreview(url)) return undefined
-  if ('header' in expect) return assertValue(`header ${expect.header}`, response.headers.get(expect.header) ?? undefined, expect, url)
-  if ('body' in expect) return assertValue(`body of ${url}`, body, expect, url)
+  return text
+}
 
+type Select = Extract<HttpExpect, { select: string }>
+
+/** The values of other fields of the page, which `differs_from` says the value must not copy. */
+async function copied(value: string, fields: NonNullable<Select['differs_from']>, html: string) {
+  for (const field of fields) {
+    const elements = await select(html, field.select)
+    for (const element of elements) {
+      const other = (field.attr ? element.attrs[field.attr] : element.text)?.trim()
+      if (other && normalize(other) === normalize(value)) return field.attr ? `${field.select} @${field.attr}` : field.select
+    }
+  }
+}
+
+async function selectOne(expect: Select, body: string, url: string) {
   const elements = await select(body, expect.select)
   const label = expect.attr ? `${expect.select} @${expect.attr}` : expect.select
   const counted = expect.min_count !== undefined || expect.max_count !== undefined
@@ -30,10 +48,67 @@ export async function expectOne(expect: HttpExpect, response: Pick<Response, 'st
   }
   if (elements.length === 0) return expect.optional || counted ? undefined : `${expect.select} not found on ${url}`
   // A count alone says nothing about the elements' values.
-  if (counted && !expect.attr && !VALUE_KEYS.some(key => expect[key] !== undefined)) return undefined
-  const failures = await Promise.all(elements.map(element => assertValue(label, expect.attr ? element.attrs[expect.attr] : element.text.trim(), expect, url)))
-  // one matching element is enough: pages often carry several JSON-LD blocks or icons
-  return failures.includes(undefined) ? undefined : failures[0]
+  if (counted && !expect.attr && !expect.differs_from && !VALUE_KEYS.some(key => expect[key] !== undefined)) return undefined
+  const page = expect.visible_text ? { text: textOf(body) } : undefined
+  const failures = await Promise.all(
+    elements.map(async element => {
+      const value = expect.attr ? element.attrs[expect.attr] : element.text
+      const failure = await assertValue(label, value, expect, url, page)
+      if (failure || !expect.differs_from || !value?.trim()) return failure
+      const field = await copied(value, expect.differs_from, body)
+      return field && `${label} "${value.trim().slice(0, 60)}" is a copy of ${field}`
+    }),
+  )
+  // Every element must hold, so a clean tag doesn't hide a junk one; `any` asks for one only (several JSON-LD blocks).
+  if (expect.any) return failures.includes(undefined) ? undefined : failures[0]
+  return failures.find(failure => failure !== undefined)
+}
+
+const list = (value: string | string[]) => (Array.isArray(value) ? value : [value])
+
+/** A JSON-LD property's text values, each to be found on the page: an address by its street, town and postcode. */
+function leaves(value: unknown): string[] {
+  if (value === undefined || value === null) return []
+  if (Array.isArray(value)) return value.flatMap(leaves)
+  if (typeof value === 'object') {
+    const node = value as Record<string, unknown>
+    const parts = ['streetAddress', 'addressLocality', 'postalCode'].flatMap(key => leaves(node[key]))
+    return parts.length ? parts : leaves(node.name ?? node.text)
+  }
+  const text = String(value).trim()
+  return text ? [text] : []
+}
+
+async function jsonldOne({ jsonld: spec }: Extract<HttpExpect, { jsonld: unknown }>, body: string, url: string) {
+  const { nodes, invalid } = await jsonLdNodes(body)
+  if (invalid.length) return `JSON-LD block ${invalid.join(', ')} on ${url} doesn't parse`
+  const types = list(spec.type)
+  const found = nodesOfType(nodes, types)
+  if (found.length === 0) return spec.optional ? undefined : `no ${types.join(' or ')} JSON-LD on ${url}`
+  const text = spec.visible.length ? textOf(body) : ''
+  for (const node of found) {
+    const type = list(node['@type'] ?? '').join('/')
+    const missing = spec.required.filter(property => !propertyText(node[property]))
+    if (missing.length) return `${type} JSON-LD on ${url} has no ${missing.join(', ')}`
+    for (const property of spec.visible) {
+      const hidden = leaves(node[property]).find(value => !shownOn(value, text))
+      if (hidden) return `${type} ${property} "${hidden.slice(0, 60)}" on ${url} isn't written in the page's visible text`
+    }
+  }
+}
+
+/** The first way one page misses one expectation, or undefined. `response` needs only its status and headers. */
+export async function expectOne(expect: HttpExpect, response: Pick<Response, 'status' | 'headers'>, body: string, url: string) {
+  if ('status' in expect) {
+    return response.status === expect.status ? undefined : `${url} answered ${response.status}, expected ${expect.status}`
+  }
+  // A preview's own noindex says nothing about the site.
+  if ('header' in expect && expect.header.toLowerCase() === 'x-robots-tag' && isPreview(url)) return undefined
+  if ('header' in expect) return assertValue(`header ${expect.header}`, response.headers.get(expect.header) ?? undefined, expect, url)
+  if ('body' in expect) return assertValue(`body of ${url}`, body, expect, url, expect.visible_text ? { text: textOf(body) } : undefined)
+  if ('jsonld' in expect) return jsonldOne(expect, body, url)
+  if ('same_for_ua' in expect) return sameForUa(expect.same_for_ua, url)
+  return selectOne(expect, body, url)
 }
 
 export async function http(check: HttpCheck, { asset }: Context): Promise<Outcome> {
