@@ -1,6 +1,6 @@
 id: ttfb
-version: 1
-title: Home page answers within 800 ms
+version: 2
+title: Home page answers within 800 ms, cached and uncached
 label: TTFB
 why: nothing renders before the first byte; a slow server or an uncached page delays every other metric
 applies_to: [website, webapp]
@@ -9,6 +9,7 @@ tags: [performance]
 severity: should
 strength: external
 scope: home
+layer: infra
 preview: false
 owner_role: engineering
 sources:

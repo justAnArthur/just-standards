@@ -1,5 +1,5 @@
 ## Done when
-The check passes on production: the home page's first byte arrives in under 800 ms (the median of three requests, redirects included), and the page is as fresh as the business needs.
+The check passes on production: the home page's first byte arrives in under 800 ms (the median of three requests, redirects included), and the page is as fresh as the business needs. The home page answers within 800 ms both as the CDN caches it and for a request it hasn't seen (a cache-busting query), the origin's own speed.
 
 ## Make what is missing
 Find where the time goes: compare the time with `curl -w '%{time_starttransfer}\n' -o /dev/null -s <url>` against a static file on the same host. Static fast and HTML slow means the server renders on every request.
@@ -15,6 +15,16 @@ Find where the time goes: compare the time with `curl -w '%{time_starttransfer}\
 
 ## Hand off only when
 The time is spent in a backend this repo doesn't own (a booking API, a hosted CMS on a slow plan): show the timing in the PR.
+
+## Owning layer
+- **infra:** the hosting region, the CDN and its caching of HTML, the database's region.
+- **site:** what the page does before its first byte: data fetching, rendering mode (static or ISR where the content allows), middleware.
+- Don't remove content or data the page needs.
+
+## Forbidden shortcuts
+- Caching the home page at the CDN while the origin stays slow for every miss and every other page.
+- Answering the checker's requests from a special fast path.
+- Redirecting the home page to a lighter static page.
 
 ## Don't
 - Don't cache pages that show per-visitor data (session, cart) for everyone.

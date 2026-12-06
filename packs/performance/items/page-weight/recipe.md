@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: on a phone (390×844), the home page transfers under 1.5 MB in all (compressed, until the network is quiet) and under 400 KB of JavaScript. The evidence names the heaviest files: start there.
+The check passes on the PR's preview: on a phone (390×844), the home page transfers under 1.5 MB in all (compressed, until the network is quiet) and under 400 KB of JavaScript. The evidence names the heaviest files: start there. The weight counts what loads as the page is scrolled to the end, lazy images included.
 
 ## Make what is missing
 - **JavaScript:** find what is in the bundles (`next build` output, `@next/bundle-analyzer`, `npx vite-bundle-visualizer`). Move client components that don't need state back to server components; lazy-load what is below the fold or behind a click (`next/dynamic`, `import()`): maps, galleries, date pickers, chat widgets. Replace heavy libraries used for little (moment → `Intl`/date-fns, lodash → native).
@@ -15,6 +15,17 @@ The check passes on the PR's preview: on a phone (390×844), the home page trans
 
 ## Hand off only when
 The weight is a third party's that the business requires (a booking engine's script): name it and its size in the PR, and cut everything else.
+
+## Owning layer
+- **site:** the bundle (code splitting, dropping unused libraries), image sizes and formats, fonts.
+- **ui:** heavy shared components and their dependencies.
+- **infra:** compression of what is sent.
+- Don't remove content a visitor needs.
+
+## Forbidden shortcuts
+- Lazy-loading everything below the fold so it loads only on scroll: the check scrolls.
+- Injecting scripts after the load event or on a timer to keep them out of the count.
+- Serving a lighter page to the checker's user agent.
 
 ## Don't
 - Don't defer loading until after the check's quiet period (a timer that loads everything later) to game it.
