@@ -1,5 +1,5 @@
 // A business's websites and context: the sites its checks visit, and what it is about.
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import { businessFor } from './businesses.ts'
 
@@ -11,6 +11,31 @@ export async function setNightly(db: Db, userId: string, slug: string, on: boole
   // It spends sandbox time every night: an owner's call.
   if (owned.role !== 'owner') throw new Error('only an owner of the business turns the nightly check on or off')
   await db.update(schema.business).set({ nightly: on }).where(eq(schema.business.id, owned.id))
+}
+
+/**
+ * The worker that fixes for the business when none is picked (`<machine id>:<worker id>`, or null). It is one of the
+ * person's own machines' presets: a machine is a person's, so each member picks their own.
+ */
+export async function setDefaultWorker(db: Db, userId: string, slug: string, value: string | null): Promise<void> {
+  const owned = await businessFor(db, userId, slug)
+  if (value) {
+    const [machineId, workerId] = value.split(':')
+    const [row] = await db
+      .select({ id: schema.worker.id })
+      .from(schema.worker)
+      .innerJoin(schema.machine, eq(schema.machine.id, schema.worker.machineId))
+      .where(
+        and(
+          eq(schema.worker.machineId, machineId ?? ''),
+          eq(schema.worker.id, workerId ?? ''),
+          eq(schema.machine.userId, userId),
+          isNull(schema.machine.revokedAt),
+        ),
+      )
+    if (!row) throw new Error('that worker isn’t on one of your machines')
+  }
+  await db.update(schema.business).set({ defaultWorker: value }).where(eq(schema.business.id, owned.id))
 }
 
 /** The longest business context kept: a page of markdown, not a document store. */

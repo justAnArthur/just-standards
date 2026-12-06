@@ -238,3 +238,45 @@ export function NightlySwitch({ on, set }: { on: boolean; set: (on: boolean) => 
     </div>
   )
 }
+
+/** The preset that fixes for the business when none is picked: one on your own machines. */
+export function DefaultWorker({
+  value,
+  options,
+  set,
+}: {
+  value: string
+  options: { value: string; label: string }[]
+  set: (value: string) => Promise<FormResult>
+}) {
+  const { error, run } = useRun()
+  if (!options.length)
+    return (
+      <p className="m-0 rounded-box bg-muted px-3 py-2 text-body text-foreground">
+        No worker presets yet: connect a machine on the{' '}
+        <a href="/machines" className="underline underline-offset-4">
+          Machines
+        </a>{' '}
+        page, and its presets show here to pick from.
+      </p>
+    )
+  return (
+    <div className="flex flex-col gap-1">
+      <Field className="w-full max-w-sm">
+        <Field.Label>Default worker</Field.Label>
+        <Select size="compact" value={value} onValueChange={next => run('worker', () => set(next))}>
+          <Select.Trigger variant="bordered" aria-label="Default worker" />
+          <Select.Content>
+            <Select.Item value="">None: pick one each time</Select.Item>
+            {options.map(option => (
+              <Select.Item key={option.value} value={option.value}>
+                {option.label}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      </Field>
+      <Refusal error={error} />
+    </div>
+  )
+}

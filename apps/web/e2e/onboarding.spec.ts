@@ -120,7 +120,7 @@ for (const viewport of VIEWPORTS)
     await expect(details).toContainText('1 asset with standards of its own')
 
     // 6 is later; 7. The first run: the grid fills, then says how it went.
-    await expect(step(page, /Connect your machine/)).toContainText('later release')
+    await expect(step(page, /Connect your machine/)).toContainText('Optional')
     const run = step(page, /First run/)
     await expect(run).toHaveAttribute('aria-current', 'step')
     await shoot(page, '7-first-run')

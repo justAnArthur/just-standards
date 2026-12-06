@@ -1,0 +1,53 @@
+// Worker presets: per machine, the Claude Code profile and settings a fix runs with there. The app keeps them; the
+// runner gets them with each heartbeat.
+import { and, asc, eq } from 'drizzle-orm'
+import { z } from 'zod'
+import { type Db, schema } from '../db/index.ts'
+import { machineOf } from './machines.ts'
+
+const { worker } = schema
+
+export const WorkerInput = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,40}$/, 'an id is lower-case letters, digits and hyphens'),
+  label: z.string().trim().min(1, 'a label is 1 to 60 characters').max(60, 'a label is 1 to 60 characters'),
+  profile: z.string().trim().min(1, 'pick a Claude Code profile').max(300),
+  model: z
+    .string()
+    .trim()
+    .regex(/^[\w.:-]{1,80}$/, 'a model is like sonnet, opus or claude-opus-5-5'),
+  effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
+  // Never bypassPermissions: a fix started from the web doesn't run unchecked on someone's machine.
+  permissionMode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan']),
+  allow: z.array(z.string().trim().min(1).max(200)).max(100).default([]),
+})
+export type WorkerInput = z.infer<typeof WorkerInput>
+
+/** The preset a machine gets at its first heartbeat, on its signed-in profile. */
+export const DEFAULT_WORKER: Omit<WorkerInput, 'profile'> = {
+  id: 'default',
+  label: 'Default',
+  model: 'sonnet',
+  effort: 'medium',
+  permissionMode: 'acceptEdits',
+  allow: [],
+}
+
+export type WorkerRow = typeof worker.$inferSelect
+
+export const workersOf = (db: Db, machineId: string) => db.select().from(worker).where(eq(worker.machineId, machineId)).orderBy(asc(worker.label))
+
+/** Adds or replaces one of the person's machine's presets. */
+export async function saveWorker(db: Db, userId: string, machineId: string, input: unknown): Promise<WorkerInput> {
+  if (!(await machineOf(db, userId, machineId))) throw new Error('no such machine of yours')
+  const preset = WorkerInput.parse(input)
+  await db
+    .insert(worker)
+    .values({ machineId, ...preset })
+    .onConflictDoUpdate({ target: [worker.machineId, worker.id], set: { ...preset } })
+  return preset
+}
+
+export async function removeWorker(db: Db, userId: string, machineId: string, workerId: string): Promise<void> {
+  if (!(await machineOf(db, userId, machineId))) throw new Error('no such machine of yours')
+  await db.delete(worker).where(and(eq(worker.machineId, machineId), eq(worker.id, workerId)))
+}

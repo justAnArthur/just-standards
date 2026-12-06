@@ -82,7 +82,8 @@ function Nav({ login, businesses, route }: { login: string; businesses: ShellBus
   const Home = useIcon('home')
   const Plus = useIcon('plus')
   const User = useIcon('user')
-  const active = route.startsWith('/b/') ? `/b/${route.split('/')[2]}` : route
+  const Monitor = useIcon('monitor')
+  const active = route.startsWith('/b/') ? `/b/${route.split('/')[2]}` : route.startsWith('/machines') ? '/machines' : route
   return (
     <Sidebar variant="inset" value={active}>
       <Sidebar.Content>
@@ -116,6 +117,11 @@ function Nav({ login, businesses, route }: { login: string; businesses: ShellBus
             <Sidebar.MenuItem>
               <Sidebar.MenuButton icon={Plus} value="/onboarding/repos" render={<Link href="/onboarding/repos" />}>
                 Repos and accounts
+              </Sidebar.MenuButton>
+            </Sidebar.MenuItem>
+            <Sidebar.MenuItem>
+              <Sidebar.MenuButton icon={Monitor} value="/machines" render={<Link href="/machines" />}>
+                Machines
               </Sidebar.MenuButton>
             </Sidebar.MenuItem>
           </Sidebar.Menu>

@@ -76,7 +76,7 @@ export function BusinessStepsAhead({ from = STEP.repos }: { from?: number }) {
     { key: 'repos' },
     { key: 'standards' },
     { key: 'details' },
-    { key: 'machine', summary: 'Comes in a later release' },
+    { key: 'machine', summary: 'Optional: for Fix runs on your own computer' },
     { key: 'run' },
   ]
   return ahead
