@@ -1,5 +1,5 @@
 id: robots
-version: 3
+version: 4
 title: robots.txt lets search crawlers in and names a working sitemap
 label: robots + sitemap
 why: crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search

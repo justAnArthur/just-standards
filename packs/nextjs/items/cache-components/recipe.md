@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's branch, `next build` succeeds and the cached pages render on the preview with the per-visitor parts still per visitor: no file under `app/` exports `dynamic`, `dynamicParams`, `revalidate`, `fetchCache` or `runtime` (in any form), every `generateStaticParams` returns at least one param, and every function, component or file marked `'use cache'` is async and reads no `cookies()` or `headers()`, directly or through a helper. An app without `cacheComponents` is not applicable.
+The check passes on the PR's branch, `next build` succeeds and the cached pages render on the preview with the per-visitor parts still per visitor: no route segment file under `app/` (page, layout, route, template, default) exports `dynamic`, `dynamicParams`, `revalidate`, `fetchCache` or `runtime` (in any form), every `generateStaticParams` returns at least one param, and every function, component or file marked `'use cache'` is async and reads no `cookies()` or `headers()`, directly or through a helper. An app without `cacheComponents` is not applicable.
 
 ## Make what is missing
 **Route segment config**, said the cacheComponents way:

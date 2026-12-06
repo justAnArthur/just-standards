@@ -1,8 +1,8 @@
 id: og-tags
-version: 2
+version: 3
 title: Every page's share card names that page
 label: og tags
-why: a share card takes its title, text, link, site name and language from Open Graph, and X its card type; a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page
+why: a share card takes its title, text, link and image from Open Graph; a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page. The site name, locale and X's large card make it better and are reported, not required
 applies_to: [website, webapp]
 group: tags
 tags: [sharing, seo]
@@ -17,42 +17,4 @@ sources:
   - title: 'X Developer Platform: Summary card with large image'
     url: 'https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image'
 check:
-  kind: crawl
-  expect:
-    # the page's own title, not the site name, and no other page's
-    - select: meta[property="og:title"]
-      attr: content
-      min_length: 10
-      max_length: 95
-      unique: true
-      differs_from:
-        - { select: 'meta[property="og:site_name"]', attr: content }
-    - select: meta[property="og:description"]
-      attr: content
-      min_length: 30
-      max_length: 300
-      unique: true
-      differs_from:
-        - { select: 'meta[property="og:title"]', attr: content }
-    # absolute, and the page's own URL (what its canonical names), so shares of every spelling count for one page
-    - select: meta[property="og:url"]
-      attr: content
-      absolute_url: true
-      self: true
-    - select: meta[property="og:type"]
-      attr: content
-      matches: '^(website|article|profile|book|product|place|business\.business|video\.(movie|episode|tv_show|other)|music\.(song|album|playlist|radio_station))$'
-    - select: meta[property="og:site_name"]
-      attr: content
-    # language_TERRITORY, as Open Graph spells it: sk_SK, en_GB
-    - select: meta[property="og:locale"]
-      attr: content
-      matches: '^[a-z]{2,3}_[a-z]{2}$'
-    # X's large card, and a picture for it: twitter:image, or the og:image X falls back to
-    - select: meta[name="twitter:card"]
-      attr: content
-      equals: summary_large_image
-    - select: meta[property="og:image"], meta[name="twitter:image"]
-      attr: content
-      any: true
-      absolute_url: true
+  kind: script

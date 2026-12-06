@@ -71,14 +71,20 @@ describe('mixedContent', () => {
 
 describe('judgePeer', () => {
   const now = new Date('2026-11-21T00:00:00Z')
-  const valid = { authorized: true, validTo: new Date('2027-01-21T00:00:00Z'), protocol: 'TLSv1.3' }
+  const valid = { authorized: true, validFrom: new Date('2026-10-23T00:00:00Z'), validTo: new Date('2027-01-21T00:00:00Z'), protocol: 'TLSv1.3' }
   test('holds the certificate to trust, 21 more days and TLS 1.2', () => {
     expect(judgePeer('a.sk', valid, now)).toBeUndefined()
-    expect(judgePeer('a.sk', { ...valid, validTo: new Date('2026-12-01T00:00:00Z') }, now)).toBe(
+    expect(judgePeer('a.sk', { ...valid, validFrom: new Date('2026-09-02T00:00:00Z'), validTo: new Date('2026-12-01T00:00:00Z') }, now)).toBe(
       'the certificate of a.sk expires in 10 days (2026-12-01), under 21',
     )
     expect(judgePeer('a.sk', { ...valid, authorized: false, error: 'CERT_HAS_EXPIRED' }, now)).toContain('not trusted (CERT_HAS_EXPIRED)')
     expect(judgePeer('a.sk', { ...valid, protocol: 'TLSv1.1' }, now)).toContain('older than TLS 1.2')
+  })
+
+  test("a short-lived certificate (Let's Encrypt, 6 days) needs a third of its lifetime left, not 21 days", () => {
+    const short = { ...valid, validFrom: new Date('2026-11-19T00:00:00Z'), validTo: new Date('2026-11-25T00:00:00Z') }
+    expect(judgePeer('a.sk', short, now)).toBeUndefined()
+    expect(judgePeer('a.sk', short, new Date('2026-11-24T00:00:00Z'))).toBe('the certificate of a.sk expires in 1 days (2026-11-25), under 2')
   })
 })
 
@@ -87,7 +93,10 @@ describe.skipIf(!hasOpenssl)('peer and the check, against a local HTTPS server',
     const trusted = await peer('localhost', ports.long, certs.long)
     expect(trusted.authorized).toBe(true)
     expect(judgePeer('localhost', trusted)).toBeUndefined()
-    expect(judgePeer('localhost', await peer('localhost', ports.short, certs.short))).toContain('expires in 9 days')
+    // issued for 10 days, so a third of that is enough
+    const short = await peer('localhost', ports.short, certs.short)
+    expect(judgePeer('localhost', short)).toBeUndefined()
+    expect(judgePeer('localhost', short, new Date(short.validTo.getTime() - 2 * 86_400_000))).toContain('expires in 2 days')
     expect((await peer('localhost', ports.long)).authorized).toBe(false)
   })
 
