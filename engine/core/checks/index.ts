@@ -17,6 +17,8 @@ export {
   sameForUa,
   shownOn,
   sitemapUrls,
+  sampled,
+  outOfIndex,
   sniff,
   videoInfo,
   visibleText,

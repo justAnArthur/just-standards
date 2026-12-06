@@ -19,6 +19,12 @@ export const CRAWLER_UA: Record<Crawler, string> = {
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)',
 }
 
+/** Answers a firewall gives a client it won't serve. */
+const REFUSED = new Set([401, 403, 429])
+
+/** The check can't say either way: its outcome is an error, not a pass or a fail. */
+export class Unverifiable extends Error {}
+
 /** Under this share of shared words, two copies of a page are different pages. */
 const SAME_TEXT = 0.7
 
@@ -53,7 +59,7 @@ async function snapshot(url: string, userAgent: string): Promise<Snapshot | stri
     canonical: await first('link[rel="canonical"]', 'href'),
     title: await first('head > title'),
     words: new Set(
-      normalize(visibleText(html))
+      normalize(await visibleText(html))
         .split(' ')
         .filter(word => word.length > 2),
     ),
@@ -77,10 +83,14 @@ const overlap = (a: Set<string>, b: Set<string>) => {
 export async function sameForUa(crawlers: Crawler[], url: string) {
   const browser = await snapshot(url, BROWSER_UA)
   if (typeof browser === 'string') return `${url} ${browser}`
+  // A firewall that turns the checker's browser away leaves nothing to compare with.
+  if (browser.challenged || REFUSED.has(browser.status))
+    throw new Unverifiable(`${url} answered a browser ${browser.status}: the host's firewall turned the checker away`)
   for (const crawler of crawlers) {
     const bot = await snapshot(url, CRAWLER_UA[crawler])
     if (typeof bot === 'string') return `${url} ${bot} for ${crawler}`
-    if (bot.challenged) continue
+    // A crawler's name from the checker's address is a fake crawler to a firewall that checks addresses: real ones pass it.
+    if (bot.challenged || REFUSED.has(bot.status)) continue
     if (bot.status !== browser.status) return `${url} answers ${crawler} ${bot.status}, a browser ${browser.status}`
     if (bot.robots !== browser.robots)
       return `${url} tells ${crawler} "${bot.robots || 'nothing'}" in its robots directives, a browser "${browser.robots || 'nothing'}"`

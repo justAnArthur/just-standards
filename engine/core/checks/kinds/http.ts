@@ -1,7 +1,8 @@
 import { assertValue, get, isPreview } from '../expect.ts'
 import { resolve, select } from '../web/index.ts'
-import { sameForUa } from '../web/cloaking.ts'
-import { jsonLdNodes, nodesOfType, normalize, propertyText, shownOn, visibleText } from '../web/text.ts'
+import { sameForUa, Unverifiable } from '../web/cloaking.ts'
+import { jsonLdNodes, NESTED, nodesOfType, normalize, propertyText, shownOn, visibleText } from '../web/text.ts'
+import { decode } from '../web/html.ts'
 import type { Check, HttpExpect, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 
@@ -12,7 +13,7 @@ type HttpCheck = Extract<Check, { kind: 'http' }>
 const VALUE_KEYS = ['equals', 'matches', 'not_matches', 'min_length', 'max_length', 'absolute_url', 'json', 'follow', 'self', 'visible_text'] as const
 
 /** Visible text by page body: a crawl asks for it once per expectation. */
-const texts = new Map<string, string>()
+const texts = new Map<string, Promise<string>>()
 function textOf(html: string) {
   let text = texts.get(html)
   if (text === undefined) {
@@ -31,7 +32,8 @@ async function copied(value: string, fields: NonNullable<Select['differs_from']>
     const elements = await select(html, field.select)
     for (const element of elements) {
       const other = (field.attr ? element.attrs[field.attr] : element.text)?.trim()
-      if (other && normalize(other) === normalize(value)) return field.attr ? `${field.select} @${field.attr}` : field.select
+      // punctuation alone ("—", "!!!") normalizes to nothing: nothing to copy
+      if (other && normalize(value) && normalize(other) === normalize(value)) return field.attr ? `${field.select} @${field.attr}` : field.select
     }
   }
 }
@@ -49,7 +51,7 @@ async function selectOne(expect: Select, body: string, url: string) {
   if (elements.length === 0) return expect.optional || counted ? undefined : `${expect.select} not found on ${url}`
   // A count alone says nothing about the elements' values.
   if (counted && !expect.attr && !expect.differs_from && !VALUE_KEYS.some(key => expect[key] !== undefined)) return undefined
-  const page = expect.visible_text ? { text: textOf(body) } : undefined
+  const page = expect.visible_text ? { text: await textOf(body) } : undefined
   const failures = await Promise.all(
     elements.map(async element => {
       const value = expect.attr ? element.attrs[expect.attr] : element.text
@@ -66,6 +68,12 @@ async function selectOne(expect: Select, body: string, url: string) {
 
 const list = (value: string | string[]) => (Array.isArray(value) ? value : [value])
 
+/** A JSON-LD text as a visitor reads it: an FAQ answer's markup removed, entities decoded. */
+const plain = (text: string) =>
+  decode(text.replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim()
+
 /** A JSON-LD property's text values, each to be found on the page: an address by its street, town and postcode. */
 function leaves(value: unknown): string[] {
   if (value === undefined || value === null) return []
@@ -75,7 +83,7 @@ function leaves(value: unknown): string[] {
     const parts = ['streetAddress', 'addressLocality', 'postalCode'].flatMap(key => leaves(node[key]))
     return parts.length ? parts : leaves(node.name ?? node.text)
   }
-  const text = String(value).trim()
+  const text = plain(String(value))
   return text ? [text] : []
 }
 
@@ -83,9 +91,12 @@ async function jsonldOne({ jsonld: spec }: Extract<HttpExpect, { jsonld: unknown
   const { nodes, invalid } = await jsonLdNodes(body)
   if (invalid.length) return `JSON-LD block ${invalid.join(', ')} on ${url} doesn't parse`
   const types = list(spec.type)
-  const found = nodesOfType(nodes, types)
-  if (found.length === 0) return spec.optional ? undefined : `no ${types.join(' or ')} JSON-LD on ${url}`
-  const text = spec.visible.length ? textOf(body) : ''
+  const all = nodesOfType(nodes, types)
+  if (all.length === 0) return spec.optional ? undefined : `no ${types.join(' or ')} JSON-LD on ${url}`
+  // A node that is only another's property (an Article's publisher) needn't be complete when a block of its own is.
+  const own = all.filter(node => !(NESTED in node))
+  const found = own.length ? own : all
+  const text = spec.visible.length ? await textOf(body) : ''
   for (const node of found) {
     const type = list(node['@type'] ?? '').join('/')
     const missing = spec.required.filter(property => !propertyText(node[property]))
@@ -105,7 +116,7 @@ export async function expectOne(expect: HttpExpect, response: Pick<Response, 'st
   // A preview's own noindex says nothing about the site.
   if ('header' in expect && expect.header.toLowerCase() === 'x-robots-tag' && isPreview(url)) return undefined
   if ('header' in expect) return assertValue(`header ${expect.header}`, response.headers.get(expect.header) ?? undefined, expect, url)
-  if ('body' in expect) return assertValue(`body of ${url}`, body, expect, url, expect.visible_text ? { text: textOf(body) } : undefined)
+  if ('body' in expect) return assertValue(`body of ${url}`, body, expect, url, expect.visible_text ? { text: await textOf(body) } : undefined)
   if ('jsonld' in expect) return jsonldOne(expect, body, url)
   if ('same_for_ua' in expect) return sameForUa(expect.same_for_ua, url)
   return selectOne(expect, body, url)
@@ -129,7 +140,13 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     if (mitigated) return { state: 'error', evidence: `${url} answered ${response.status}: the host's firewall challenged the checker (${mitigated})` }
     const body = await response.text()
     for (const expect of request.expect) {
-      const failure = await expectOne(expect, response, body, url)
+      let failure: string | undefined
+      try {
+        failure = await expectOne(expect, response, body, url)
+      } catch (error) {
+        if (error instanceof Unverifiable) return { state: 'error', evidence: error.message }
+        throw error
+      }
       if (failure) failures.push(failure)
     }
   }
