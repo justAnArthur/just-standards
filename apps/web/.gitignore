@@ -6,3 +6,6 @@ test-results/
 playwright-report/
 .env*.local
 .vercel
+.env
+.env.*
+!.env.example

@@ -16,7 +16,11 @@ const local = `http://127.0.0.1:${port}`
 /** Ties GitHub's redirect to this run: a code arriving without it is refused. */
 const state = randomBytes(16).toString('hex')
 
-/** What the App may do. Phases 1–3 only read; contents and pull requests write are for fix runs' merges (phase 7). */
+/**
+ * What the App may do. Phases 1–3 only read; contents and pull requests become write in phase 7, when fix runs merge
+ * (each installation re-approves then). No account permissions such as email addresses: GitHub's manifest refuses
+ * them, and sign-in falls back to the noreply email.
+ */
 export const manifest = {
   name: values.name,
   url: origin,
@@ -30,14 +34,13 @@ export const manifest = {
   hook_attributes: { url: `${origin}/api/github/webhook`, active: true },
   default_permissions: {
     metadata: 'read',
-    contents: 'write',
-    pull_requests: 'write',
+    contents: 'read',
+    pull_requests: 'read',
     checks: 'read',
     actions: 'read',
     deployments: 'read',
     statuses: 'read',
     members: 'read',
-    email_addresses: 'read',
   },
   default_events: ['push', 'pull_request', 'repository', 'deployment_status'],
 }

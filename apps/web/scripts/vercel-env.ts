@@ -32,21 +32,47 @@ const values: [string, () => string, string[]][] = [
   ['TEST_SIGN_IN_SECRET', fresh, ['preview']],
 ]
 
+/** The names set in one environment, from `vercel env ls` (names only; values stay hidden). */
 async function existing(target: string): Promise<Set<string>> {
-  const list = Bun.spawn(['vercel', 'env', 'ls', target], { stdout: 'pipe', stderr: 'ignore' })
-  const out = await new Response(list.stdout).text()
+  const list = Bun.spawn(['vercel', 'env', 'ls', '--environment', target, '--non-interactive'], { stdout: 'pipe', stderr: 'pipe' })
+  const [out, code] = await Promise.all([new Response(list.stdout).text(), list.exited])
+  if (code !== 0) throw new Error(`vercel env ls --environment ${target} failed: ${await new Response(list.stderr).text()}`)
   return new Set([...out.matchAll(/^\s*([A-Z][A-Z0-9_]+)\s/gm)].map(match => match[1]!))
 }
 
+/**
+ * Adds one variable without prompts. Every flag matters: piped into a bare `vercel env add NAME preview`, the value
+ * was taken as the answer to "Git branch?" and nothing was stored. `--value` puts it on this machine's command line
+ * for the moment the CLI runs; it is never printed.
+ */
+async function add(name: string, value: string, target: string): Promise<string | undefined> {
+  const cli = Bun.spawn(['vercel', 'env', 'add', name, '--environment', target, '--value', value, '--force', '--yes', '--non-interactive'], {
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'pipe',
+  })
+  return (await cli.exited) === 0 ? undefined : await new Response(cli.stderr).text()
+}
+
 const present = Object.fromEntries(await Promise.all(BOTH.map(async target => [target, await existing(target)] as const)))
+const wanted: [string, string][] = []
 for (const [name, value, targets] of values) {
   for (const target of targets) {
+    wanted.push([name, target])
     if (present[target]?.has(name) && !flags.rotate && !APP.includes(name)) {
       console.log(`kept ${name} (${target})`)
       continue
     }
-    const add = Bun.spawn(['vercel', 'env', 'add', name, target, '--force'], { stdin: new Blob([value()]), stdout: 'ignore', stderr: 'pipe' })
-    const code = await add.exited
-    console.log(code === 0 ? `set ${name} (${target})` : `failed ${name} (${target}): ${await new Response(add.stderr).text()}`)
+    const error = await add(name, value(), target)
+    console.log(error ? `failed ${name} (${target}): ${error.trim()}` : `sent ${name} (${target})`)
   }
 }
+
+// A zero exit code isn't proof: read the names back and fail loudly on any that isn't there.
+const after = Object.fromEntries(await Promise.all(BOTH.map(async target => [target, await existing(target)] as const)))
+const missing = wanted.filter(([name, target]) => !after[target]?.has(name))
+if (missing.length) {
+  console.error(`NOT SET in Vercel: ${missing.map(([name, target]) => `${name} (${target})`).join(', ')}`)
+  process.exit(1)
+}
+console.log(`verified: all ${wanted.length} variables are set`)
