@@ -115,9 +115,9 @@ describe.skipIf(!available)('consent-mode', () => {
     expect(outcome.evidence).toContain('no consent default is set before any choice')
     expect(outcome.evidence).toContain('carries no consent state (no gcs)')
   })
-  test('a page without Google tags passes', async () => {
+  test('a page without Google tags is not applicable, not a pass', async () => {
     expect(await checkItem('legal-eu/consent-mode', site.url('/plain/'))).toMatchObject({
-      state: 'pass',
+      state: 'na',
       evidence: expect.stringContaining('no Google tags on the page'),
     })
   })
