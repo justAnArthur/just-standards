@@ -154,7 +154,7 @@ async function status(ws: Workspace, ids: string[]) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
     }
-    const counted = cells.filter(cell => cell.state !== 'waived')
+    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na')
     const passing = counted.filter(cell => cell.state === 'pass').length
     console.log(`\n${business.name} · ${passing}/${counted.length} passing`)
     for (const cell of cells) {
@@ -230,7 +230,7 @@ async function main() {
     // A pass means a real solution only if junk fails: strict packs must hold to these, the rest are warned (packs/README.md).
     const findings = await strictProblems(ws)
     const taxonomy = taxonomyProblems(ws)
-    for (const warning of adoptionWarnings(ws)) console.error(`warning: ${warning}`)
+    for (const warning of [...adoptionWarnings(ws), ...(ws.shadowed ?? [])]) console.error(`warning: ${warning}`)
     const strict = findings.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
     const warned = findings.filter(finding => !finding.strict)
     const report = (title: string, problems: string[]) => (problems.length ? [`${problems.length} ${title}:`, ...problems.map(p => `  ${p}`)] : [])

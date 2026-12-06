@@ -36,6 +36,8 @@ export interface Workspace {
    * a business adopting it keeps those items until it adopts their new packs.
    */
   packAliases: Map<string, string[]>
+  /** Aliases a loaded item's key overrides, for `validate` to report. */
+  shadowed?: string[]
 }
 
 /** The key an item has now, for a key it had before it moved or merged; any other key as it is. */
@@ -49,9 +51,14 @@ export function aliasesOf(packs: Map<string, LoadedPack>) {
   const keys = new Set([...packs.values()].flatMap(pack => pack.entries.map(item => item.key)))
   const aliases = new Map<string, string>()
   const packAliases = new Map<string, string[]>()
+  const shadowed: string[] = []
   for (const item of [...packs.values()].flatMap(pack => pack.entries)) {
     for (const alias of item.aliases) {
-      if (keys.has(alias)) throw new ConfigError(`${item.dir}/item.yml: alias ${alias} is the key of a loaded item`)
+      // A loaded item with that key wins (a workspace pack that kept the old id): the alias is ignored, and validate says so.
+      if (keys.has(alias)) {
+        shadowed.push(`${item.key}: alias ${alias} is the key of a loaded item, so it is ignored`)
+        continue
+      }
       const other = aliases.get(alias)
       if (other && other !== item.key) throw new ConfigError(`${item.dir}/item.yml: alias ${alias} is also an alias of ${other}`)
       aliases.set(alias, item.key)
@@ -59,7 +66,7 @@ export function aliasesOf(packs: Map<string, LoadedPack>) {
       if (pack !== item.pack) packAliases.set(pack, [...new Set([...(packAliases.get(pack) ?? []), item.key])])
     }
   }
-  return { aliases, packAliases }
+  return { aliases, packAliases, shadowed }
 }
 
 export class ConfigError extends Error {}
@@ -174,12 +181,8 @@ export async function loadWorkspace(dir: string, bundled = BUNDLED_PACKS): Promi
   // The workspace's own packs/ may still replace any pack: that's the owner's choice, made in their own folder.
   const packs = await loadPacks([...roots, { dir: join(root, 'packs'), source: 'workspace' }])
 
-  const { aliases, packAliases } = aliasesOf(packs)
+  const { aliases, packAliases, shadowed } = aliasesOf(packs)
   checkRequires(packs, aliases)
-  for (const business of businesses) {
-    checkRefs(business, packs, workers, packAliases)
-    // A waiver written for an item's old key keeps waiving it.
-    for (const waiver of business.waivers) waiver.item = aliases.get(waiver.item) ?? waiver.item
-  }
-  return { dir: root, businesses, workers, packs, aliases, packAliases }
+  for (const business of businesses) checkRefs(business, packs, workers, packAliases)
+  return { dir: root, businesses, workers, packs, aliases, packAliases, shadowed }
 }

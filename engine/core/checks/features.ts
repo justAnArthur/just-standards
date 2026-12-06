@@ -13,9 +13,18 @@ export interface FeatureFound {
   evidence: string
 }
 
-/** Scripts that load a tracker: a tag manager or a pixel. A site that loads one tracks once consent allows it. */
+/**
+ * A tracker in the served HTML: a tag manager, an analytics or pixel loader, in a script's src or an inline snippet. A
+ * home page can't show every tracker (a bundle may load one), so the items that need trackers to apply say so only
+ * where missing one would merely leave them out; consent items check in a browser instead.
+ */
 const TRACKER_LOADERS: { name: string; match: RegExp }[] = [
-  { name: 'Google Tag Manager', match: /googletagmanager\.com\/(gtm\.js|gtag\/js)/ },
+  { name: 'Google Tag Manager', match: /googletagmanager\.com\/(gtm\.js|gtag\/js)|\/gtm\.js\?id=GTM-/ },
+  { name: 'Google Analytics', match: /google-analytics\.com\/(analytics|ga)\.js|googletagmanager\.com\/gtag/ },
+  { name: 'Segment', match: /cdn\.segment\.com\/analytics/ },
+  { name: 'Yandex Metrica', match: /mc\.yandex\.(ru|com)\/metrika/ },
+  { name: 'Mixpanel', match: /cdn\.mxpnl\.com|mixpanel\.init/ },
+  { name: 'Heap', match: /heapanalytics\.com/ },
   { name: 'Meta Pixel', match: /connect\.facebook\.net\/[^/]+\/fbevents\.js/ },
   { name: 'Hotjar', match: /static\.hotjar\.com\// },
   { name: 'Microsoft Clarity', match: /clarity\.ms\/tag\// },
@@ -34,9 +43,31 @@ const PLACE =
 const LOGIN = /\b(log ?in|sign ?in|prihl[aá]s|anmelden|connexion|my account|m[oô]j [uú][cč]et)\b/i
 
 interface Home {
+  /** the URL asked for: the site's root, against which language homes are read */
+  asked: string
+  /** where it ended up */
   url: string
   html: string
+  /** cookies set on the way, redirect hops included */
   cookies: string[]
+}
+
+/** The home page, following redirects by hand so the cookies each hop sets are kept. */
+async function fetchHome(url: string): Promise<Home | undefined> {
+  const cookies: string[] = []
+  let current = url
+  for (let hop = 0; hop < 6; hop++) {
+    const response = await get(current, { redirect: 'manual' })
+    cookies.push(...response.headers.getSetCookie())
+    const location = response.headers.get('location')
+    if (response.status >= 300 && response.status < 400 && location) {
+      await response.body?.cancel()
+      current = new URL(location, current).href
+      continue
+    }
+    if (!response.ok) return undefined
+    return { asked: url, url: current, html: await response.text(), cookies }
+  }
 }
 
 const homes = new Map<string, Promise<Home | undefined>>()
@@ -44,10 +75,7 @@ const homes = new Map<string, Promise<Home | undefined>>()
 function homeOf(url: string) {
   let home = homes.get(url)
   if (!home) {
-    home = get(url).then(
-      async response => (response.ok ? { url: response.url || url, html: await response.text(), cookies: response.headers.getSetCookie() } : undefined),
-      () => undefined,
-    )
+    home = fetchHome(url).catch(() => undefined)
     homes.set(url, home)
   }
   return home
@@ -56,7 +84,8 @@ function homeOf(url: string) {
 async function detect(feature: Feature, home: Home): Promise<FeatureFound> {
   switch (feature) {
     case 'multilingual': {
-      const locales = await localesOf(home.url, home.html)
+      // a root that redirects to /sk still has /en beside it: language homes are read against the root asked for
+      const locales = await localesOf(home.url, home.html, home.asked)
       const codes = locales.map(locale => locale.code)
       return locales.length > 1
         ? { present: true, evidence: `languages ${codes.join(', ')}` }
@@ -73,7 +102,7 @@ async function detect(feature: Feature, home: Home): Promise<FeatureFound> {
         : { present: false, evidence: 'no LocalBusiness (or other place) JSON-LD on the home page' }
     }
     case 'trackers': {
-      const scripts = await select(home.html, 'script')
+      const scripts = await select(home.html, 'script, iframe')
       const sources = scripts.map(script => `${script.attrs.src ?? ''} ${script.text}`)
       const loader = TRACKER_LOADERS.find(candidate => sources.some(source => candidate.match.test(source)))
       const direct = scripts.map(script => (script.attrs.src ? trackerOf(script.attrs.src) : undefined)).find(Boolean)
