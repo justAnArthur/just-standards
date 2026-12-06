@@ -2,10 +2,7 @@
 // the feature a cell is not applicable (`na`): visible in the grid, never a pass.
 import type { Asset, Feature, LoadedItem, Outcome } from '../workspace/index.ts'
 import { get } from './expect.ts'
-import { select } from './web/html.ts'
-import { localesOf } from './web/locales.ts'
-import { jsonLdNodes } from './web/text.ts'
-import { trackerOf } from './web/trackers.ts'
+import { jsonLdNodes, localesOf, select, trackerOf } from './web/index.ts'
 
 export interface FeatureFound {
   present: boolean
