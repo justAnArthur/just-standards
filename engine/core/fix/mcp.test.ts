@@ -122,3 +122,28 @@ test('context writes the note the hook waits for; propose writes the proposal; a
   reviewer.proc.stdin.end()
   await reviewer.proc.exited
 })
+
+test('the hook reads through options and redirections, and holds a worker to its own note', async () => {
+  const { requireContext } = await import('./mcp.ts')
+  const run = '20261206-130000-acme-x'
+  const bash = (command: string) => JSON.stringify({ tool_name: 'Bash', tool_input: { command } })
+  for (const command of [
+    'git -C . commit -m x',
+    'git -c user.name=x commit',
+    'gh pr -R a/b create',
+    'cat > src/a.ts',
+    'echo x >> .env',
+    'sed -i s/a/b/ f',
+    'git apply p.diff',
+  ]) {
+    expect([command, (await requireContext(dir, run, bash(command))).code]).toEqual([command, 2])
+  }
+  for (const command of ['git log --oneline', 'rg -n csp src 2>&1', 'bun test > /dev/null', 'ls -la']) {
+    expect([command, (await requireContext(dir, run, bash(command))).code]).toEqual([command, 0])
+  }
+  await Bun.write(join(dir, `.state/runs/${run}/context.json`), JSON.stringify({ this_repo: false, owning_layer: 'toolkit' }))
+  expect(await requireContext(dir, run, JSON.stringify({ tool_name: 'Edit' }))).toMatchObject({
+    code: 2,
+    message: expect.stringContaining('call mcp__standards__propose'),
+  })
+})

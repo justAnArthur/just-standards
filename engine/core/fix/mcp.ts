@@ -200,19 +200,38 @@ export const toolName = (name: string) => `mcp__standards__${name}`
 
 /**
  * The PreToolUse hook a fixer's session runs: an edit, a commit, a push or a PR is refused until the run's context
- * note exists. Reads Claude Code's hook input; exit code 2 blocks the tool and shows the reason to the worker.
+ * note exists, and for good when the note says another layer owns the fix. Reads Claude Code's hook input; exit code 2
+ * blocks the tool and shows the reason to the worker.
  */
 export async function requireContext(wsDir: string, runId: string, hookInput: string): Promise<{ code: 0 | 2; message?: string }> {
-  if (await Bun.file(contextFile(wsDir, runId)).exists()) return { code: 0 }
   let input: { tool_name?: string; tool_input?: { command?: string } } = {}
   try {
     input = JSON.parse(hookInput)
   } catch {
-    // no input: judge by nothing, and refuse
+    // no input: judge by nothing, and refuse below
   }
-  if (input.tool_name === 'Bash' && !/\b(git\s+(commit|push)|gh\s+pr\s+create)\b/.test(input.tool_input?.command ?? '')) return { code: 0 }
-  return {
-    code: 2,
-    message: `Write your context note first: call ${toolName('context')} with the failing evidence, the owning layer, the files you will touch, the helpers you reuse and the plan. No edits, commits or pull requests before it.`,
+  const command = input.tool_input?.command ?? ''
+  // Reading is free; what changes files or history waits for the note: editors, commits, pushes, patches, PRs, and
+  // shell redirections into files.
+  const changes = input.tool_name !== 'Bash' || WRITES.test(command)
+  if (!changes) return { code: 0 }
+  const note = (await Bun.file(join(runDir({ dir: wsDir }, runId), 'context.json'))
+    .json()
+    .catch(() => undefined)) as Context | undefined
+  if (!note) {
+    return {
+      code: 2,
+      message: `Write your context note first: call ${toolName('context')} with the failing evidence, the owning layer, the files you will touch, the helpers you reuse and the plan. No edits, commits or pull requests before it.`,
+    }
   }
+  if (!note.this_repo)
+    return {
+      code: 2,
+      message: `Your context note says this repo doesn't own the fix (${note.owning_layer}): call ${toolName('propose')} instead of changing it.`,
+    }
+  return { code: 0 }
 }
+
+/** Shell commands that change files or history: git's commit, push, apply, am, merge, rebase, reset, checkout of files (whatever options come first), gh's pr create, and output redirected into a file. */
+const WRITES =
+  /\bgit\b(\s+(-[cC]\s+\S+|--?[\w-]+(=\S+)?))*\s+(commit|push|apply|am|merge|rebase|reset|cherry-pick|revert|restore|rm|mv)\b|\bgh\b[^|;&]*\bpr\b[^|;&]*\b(create|merge)\b|(^|[^0-9&>])>{1,2}\s*(?!\/dev\/null\b|&)[^\s>]|\btee\b|\bsed\s+-i\b/
