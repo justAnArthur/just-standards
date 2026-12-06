@@ -53,10 +53,21 @@ test('no .gitignore fails; tracked dependencies fail', async () => {
   expect(tracked.evidence).toContain('1 files of node_modules/ or .next/ are tracked (node_modules/left-pad/index.js)')
 })
 
-test("a JavaScript GitHub Action commits its dist/; a build that only delegates has no output of its own", async () => {
-  const action = await check({ '.gitignore': GOOD, 'action.yml': 'runs:\n  using: node20\n  main: dist/index.js\n', 'package.json': JSON.stringify({ scripts: { build: 'ncc build src/index.ts' } }) })
+test('a JavaScript GitHub Action commits its dist/; a build that only delegates has no output of its own', async () => {
+  const action = await check({
+    '.gitignore': GOOD,
+    'action.yml': 'runs:\n  using: node20\n  main: dist/index.js\n',
+    'package.json': JSON.stringify({ scripts: { build: 'ncc build src/index.ts' } }),
+  })
   expect(action.state).toBe('pass')
-  for (const build of ['turbo build', 'turbo run build', 'bun --filter "*" build', 'bun run --filter "./packages/*" build', 'pnpm -r build', 'nx run-many -t build'])
+  for (const build of [
+    'turbo build',
+    'turbo run build',
+    'bun --filter "*" build',
+    'bun run --filter "./packages/*" build',
+    'pnpm -r build',
+    'nx run-many -t build',
+  ])
     expect((await check({ '.gitignore': GOOD, 'package.json': JSON.stringify({ scripts: { build } }) })).state).toBe('pass')
 })
 

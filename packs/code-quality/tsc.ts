@@ -86,8 +86,7 @@ export function scopeOf(patterns: string[], base: string): Scope[] {
   })
 }
 
-export const inScope = (path: string, scope: Scope[]) =>
-  scope.some(s => (s.file ? path === s.path : s.path === '' || path.startsWith(`${s.path}/`)))
+export const inScope = (path: string, scope: Scope[]) => scope.some(s => (s.file ? path === s.path : s.path === '' || path.startsWith(`${s.path}/`)))
 
 const tsconfigText = async (path: string) => {
   try {
@@ -143,11 +142,7 @@ function projectsOf(tsc: string, work: string) {
     if (typeof files !== 'string' && files.length > 0) {
       const shown = await shownConfig(tsc, config, work)
       const base = dirname(config)
-      const scope = shown?.include?.length
-        ? scopeOf(shown.include, base)
-        : raw?.files?.length
-          ? scopeOf(raw.files, base)
-          : [{ path: base === '.' ? '' : base }]
+      const scope = shown?.include?.length ? scopeOf(shown.include, base) : raw?.files?.length ? scopeOf(raw.files, base) : [{ path: base === '.' ? '' : base }]
       projects.push({ config, files, options: shown?.compilerOptions ?? {}, scope, references })
       return
     }
@@ -178,7 +173,14 @@ export async function typecheck(work: string, top: string, sources: string[], tr
 
   const off = projects.filter(project => project.options.noCheck === true)
   if (off.length)
-    return fail(`${listed(off.map(p => p.config), 3, ', ')} set${off.length > 1 ? '' : 's'} noCheck: tsc reports no type error at all ${where}`, projects)
+    return fail(
+      `${listed(
+        off.map(p => p.config),
+        3,
+        ', ',
+      )} set${off.length > 1 ? '' : 's'} noCheck: tsc reports no type error at all ${where}`,
+      projects,
+    )
 
   const checked = new Set(projects.flatMap(project => project.files))
   // The TypeScript some tsconfig claims (its include's folders): a script or a test outside every include isn't counted.

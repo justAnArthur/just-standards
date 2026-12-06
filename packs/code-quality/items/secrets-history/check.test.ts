@@ -70,7 +70,7 @@ describe('junk: the cheapest hacks fail', () => {
   })
 })
 
-gitleaksTest("a clean history passes; a finding listed in .gitleaksignore passes, named in the evidence as one to confirm rotated", async () => {
+gitleaksTest('a clean history passes; a finding listed in .gitleaksignore passes, named in the evidence as one to confirm rotated', async () => {
   expect((await secretsHistory(contextOf({ path: await repo([{ 'a.ts': 'export const a = 1\n' }]) }))).state).toBe('pass')
   const secret = token()
   const dir = await repo([{ 'k.ts': `const k = '${secret}'\n` }])
@@ -80,11 +80,13 @@ gitleaksTest("a clean history passes; a finding listed in .gitleaksignore passes
   git(dir, 'commit', '-q', '-m', 'ignore the rotated token')
   const outcome = await secretsHistory(contextOf({ path: dir }))
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toEndWith(`should confirm rotated: 1 findings the repo's .gitleaksignore lists (github-pat in k.ts:1 (commit ${commit.slice(0, 7)}))`)
+  expect(outcome.evidence).toEndWith(
+    `should confirm rotated: 1 findings the repo's .gitleaksignore lists (github-pat in k.ts:1 (commit ${commit.slice(0, 7)}))`,
+  )
 })
 
-describe('junk: the repo can\'t silence its own scan', () => {
-  gitleaksTest('an allowlist in the repo\'s .gitleaks.toml is not applied: the token fails', async () => {
+describe("junk: the repo can't silence its own scan", () => {
+  gitleaksTest("an allowlist in the repo's .gitleaks.toml is not applied: the token fails", async () => {
     const dir = await repo([{ 'k.ts': `const k = '${token()}'\n`, '.gitleaks.toml': '[allowlist]\npaths = [".*"]\n' }])
     const outcome = await secretsHistory(contextOf({ path: dir }))
     expect(outcome.state).toBe('fail')

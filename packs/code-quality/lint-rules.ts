@@ -69,7 +69,13 @@ export function disables(text: string) {
       found.push({ line: i + 1, what: `turns ${line.match(/lint\/\w+\/\w+/)?.[0] ?? 'a rule'} off for the file` })
     if (/^\s*\/\/\s*@ts-nocheck\b/.test(line)) found.push({ line: i + 1, what: 'turns type checking off (@ts-nocheck)' })
     const suppressed = line.match(/^\s*(?:\/\/|\/\*+|\*)\s*@(ts-ignore|ts-expect-error)\b(.*)$/)
-    if (suppressed && !suppressed[2]!.replace(/\*\/.*$/, '').replace(/^[\s:-]+/, '').trim())
+    if (
+      suppressed &&
+      !suppressed[2]!
+        .replace(/\*\/.*$/, '')
+        .replace(/^[\s:-]+/, '')
+        .trim()
+    )
       found.push({ line: i + 1, what: `silences a type error (@${suppressed[1]}) without a reason` })
   }
   return found.sort((a, b) => a.line - b.line).map(({ line, what }) => `:${line} ${what}`)
