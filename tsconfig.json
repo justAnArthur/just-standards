@@ -12,5 +12,5 @@
     "lib": ["ES2023"],
     "types": ["bun"]
   },
-  "include": ["core", "cli", "packs/**/*.ts"]
+  "include": ["core", "cli", "sdk", "packs/**/*.ts"]
 }

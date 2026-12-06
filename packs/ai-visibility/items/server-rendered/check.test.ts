@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import serverRendered, { MIN_WORDS, served } from './check.ts'
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `slovo${i}`).join(' ')

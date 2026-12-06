@@ -1,8 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlPages, isHome, some } from '../../shared.ts'
+import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { htmlPages, isHome, some } from 'just-standards/sdk/seo'
 
 type Node = Record<string, unknown>
 

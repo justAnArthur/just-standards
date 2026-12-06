@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { answering, askAbout, htmlOf, legalPages, pathOf } from '../../links.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { answering, askAbout, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 
 /** A link to the EU ODR platform, which closed on 20 July 2025 (Regulation (EU) 2024/3228 repealed Regulation 524/2013). */
 export const ODR = /(?:webgate\.)?ec\.europa\.eu\/(?:consumers\/)?odr\b/i

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, site } from '../../fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import imageAlt from './check.ts'
 
 const ok = site({

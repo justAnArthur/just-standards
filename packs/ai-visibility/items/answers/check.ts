@@ -1,7 +1,6 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { statusOf } from '../../../eu-consumer/links.ts'
-import { askAbout, findPages } from '../../pages.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { statusOf } from 'just-standards/sdk/links'
+import { askAbout, findPages } from 'just-standards/sdk/pages'
 
 /** Where a site answers its customers' questions: the home page, the FAQ, the (rental) terms and the pricing page. */
 export async function pagesFor(url: string) {

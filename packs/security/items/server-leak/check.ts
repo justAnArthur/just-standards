@@ -1,5 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
 import { home, isOutcome } from '../../headers.ts'
 
 /** Headers that name the software behind the site whatever their value. */

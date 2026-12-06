@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { readable } from '../../../../core/checks/ai.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlOf, linksOf, pathOf } from '../../../eu-consumer/links.ts'
+import { type Context, type Outcome, readable } from 'just-standards/sdk'
+import { htmlOf, linksOf, pathOf } from 'just-standards/sdk/links'
 
 /** What the link to the statement says, by text or by its path. */
 const LINK = /accessib|a11y|prístupnos|pristupnos|přístupnost|barrierefrei|aðgengi|tilgængelighed|tilgaengelighed|accessibilit|accesibilidad|accessibilità|dostępnoś|akadálymentes|wcag/i

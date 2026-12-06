@@ -1,6 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 const LIMIT_MS = 800
 const RUNS = 3

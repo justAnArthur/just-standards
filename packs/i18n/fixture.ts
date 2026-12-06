@@ -1,4 +1,4 @@
-import { site } from '../seo/fixture.ts'
+import { site } from 'just-standards/sdk/testing/web'
 
 const page = (lang: string, head: string, body: string) => `<!doctype html><html lang="${lang}"><head>${head}</head><body>${body}</body></html>`
 const alt = (origin: string, sk: string, en: string) =>

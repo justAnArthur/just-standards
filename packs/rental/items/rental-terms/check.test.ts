@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, site } from '../../../local-business/fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/places'
 import { pagesFor } from './check.ts'
 import { pagesFor as pricePages } from '../prices-shown/check.ts'
 

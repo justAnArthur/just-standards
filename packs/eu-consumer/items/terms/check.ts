@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { COMPLAINTS, htmlOf, langOf, legalLinks, linksOf, pathOf, PRIVACY, statusOf, TERMS, TERMS_HREF } from '../../links.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { COMPLAINTS, htmlOf, langOf, legalLinks, linksOf, pathOf, PRIVACY, statusOf, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 
 const NOT_TERMS = new RegExp(`${Object.values(PRIVACY).map(pattern => pattern.source).join('|')}|cookie`)
 

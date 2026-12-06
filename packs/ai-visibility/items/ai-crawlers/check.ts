@@ -1,6 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 /** The AI crawlers a site lets in, with the user agent each sends. Google-Extended is a robots.txt token only: Google fetches as Googlebot. */
 export const BOTS: { token: string; ua?: string }[] = [

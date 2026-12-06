@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { closing, hasDirective, importsFrom, lineAt, listed, perApp, source, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { closing, hasDirective, importsFrom, lineAt, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** `'use cache'` and `'use cache: remote'`; `'use cache: private'` may read cookies and headers. */
 const DIRECTIVE = /^use cache(: ?remote)?$/

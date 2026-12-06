@@ -1,7 +1,6 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { askAbout, hostOf, pathOf } from '../../../eu-consumer/links.ts'
-import { allLocations, brandOf, locationPage, survey, unreachable } from '../../shared.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { askAbout, hostOf, pathOf } from 'just-standards/sdk/links'
+import { allLocations, brandOf, locationPage, survey, unreachable } from 'just-standards/sdk/places'
 
 /** Links that announce hours: opening hours, holidays, Christmas, Easter, summer or winter hours. */
 export const NOTICE =

@@ -1,6 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 /** Words of visible text the main content needs as served: a short landing page has a few hundred, an empty app shell a handful. */
 export const MIN_WORDS = 120

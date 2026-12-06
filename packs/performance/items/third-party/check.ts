@@ -1,9 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Visit } from '../../../../core/browser.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { local } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { siteOf } from '../../../../core/trackers.ts'
+import { type Context, local, type Outcome, siteOf, type Visit } from 'just-standards/sdk'
 
 declare const performance: any
 

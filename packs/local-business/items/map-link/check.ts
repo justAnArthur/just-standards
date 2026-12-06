@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { allLocations, brandOf, describe, locationPage, type Page, pathOf, some, survey, unreachable } from '../../shared.ts'
+import { type Context, type Outcome, select } from 'just-standards/sdk'
+import { allLocations, brandOf, describe, locationPage, type Page, pathOf, some, survey, unreachable } from 'just-standards/sdk/places'
 
 /** Google Maps, Apple Maps, OpenStreetMap, Mapy.cz, Waze, Bing and HERE, linked or embedded. */
 export const MAP =

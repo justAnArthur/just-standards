@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { html, site } from '../../../seo/fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import noPlaceholder, { leftovers } from './check.ts'
 
 describe('leftovers', () => {

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import notFound, { isHome } from './check.ts'
 
 // What the server answers for an unknown path.

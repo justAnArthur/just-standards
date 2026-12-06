@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { CONTEXT, html, kept, site, withContext } from '../../fixture.ts'
+import { CONTEXT, html, kept, site, withContext } from 'just-standards/sdk/testing/places'
 import { pagesFor } from './check.ts'
 
 // The AI's answer is not tested here (it needs `claude`); what it reads is.

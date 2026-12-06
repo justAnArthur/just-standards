@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { crawl, pathOf } from '../../../../core/crawl.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { langOf, legalLinks, linksOf, PRIVACY, PRIVACY_HREF, statusOf } from '../../links.ts'
+import { type Context, crawl, type Outcome, pathOf } from 'just-standards/sdk'
+import { langOf, legalLinks, linksOf, PRIVACY, PRIVACY_HREF, statusOf } from 'just-standards/sdk/links'
 
 const SHOWN = 4
 

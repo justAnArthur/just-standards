@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { crawl, pathOf } from '../../../../core/crawl.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, crawl, type Outcome, pathOf } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 /** The crawl the seo and content items read too, so the pages are fetched once. */
 const PAGES = 20

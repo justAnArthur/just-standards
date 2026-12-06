@@ -1,6 +1,6 @@
 import { dirname } from 'node:path'
-import type { Context } from '../../../../core/checks/context.ts'
-import { perApp, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { perApp, withoutComments } from 'just-standards/sdk/next'
 
 const ESLINT = /(^|\/)(eslint\.config\.(js|mjs|cjs|ts|mts|cts)|\.eslintrc(\.(js|cjs|json|yml|yaml))?)$/
 const BIOME = /(^|\/)biome\.jsonc?$/

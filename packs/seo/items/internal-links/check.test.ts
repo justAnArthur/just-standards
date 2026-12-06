@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, site } from '../../fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import internalLinks from './check.ts'
 
 const links = (...hrefs: string[]) => hrefs.map(href => `<a href="${href}">x</a>`).join('')

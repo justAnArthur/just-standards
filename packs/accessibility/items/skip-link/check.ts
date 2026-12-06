@@ -1,8 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Visit } from '../../../../core/browser.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { dismissConsent } from '../../../../core/consent.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, dismissConsent, type Outcome, type Visit } from 'just-standards/sdk'
 
 /** What skip links say, in the site languages: "skip to content", "preskočiť na obsah", "zum Inhalt", "beint til innihald"… */
 const SKIP = /skip|jump to|main content|to content|preskoč|prejsť na|na obsah|hlavn\S* obsah|přeskoč|zum inhalt|inhalt springen|zum hauptinhalt|beint til|til innihald|hop til|aller au contenu|ir al contenido|vai al contenuto|przejdź do|ugrás/i

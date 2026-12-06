@@ -1,5 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
 import { isRepoRun, repoRun } from '../../repo-run.ts'
 
 /** The repo's own lint script passes on a fresh worktree of its committed code. */

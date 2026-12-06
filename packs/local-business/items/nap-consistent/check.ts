@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { brandOf, footerOf, fold, hasAddress, isLocalBusiness, jsonLd, locationPage, pathOf, phonesIn, samePhone, some, survey, textOf, typesOf, unreachable } from '../../shared.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { brandOf, fold, footerOf, hasAddress, isLocalBusiness, jsonLd, locationPage, pathOf, phonesIn, samePhone, some, survey, textOf, typesOf, unreachable } from 'just-standards/sdk/places'
 
 const ORGANIZATIONS = /^(Organization|Corporation|LocalBusiness)$/
 

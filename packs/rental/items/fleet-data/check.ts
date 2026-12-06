@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { jsonLd, page, pathOf, some, textOf, type Node, typesOf, unreachable } from '../../../local-business/shared.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { jsonLd, type Node, page, pathOf, some, textOf, typesOf, unreachable } from 'just-standards/sdk/places'
 import { fleetPages, homeOf } from '../../shared.ts'
 
 /** The facts a renter compares, as a page's visible text states them. */

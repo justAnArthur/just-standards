@@ -1,8 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Visit } from '../../../../core/browser.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
 
 declare const document: any, innerHeight: number, scrollTo: (x: number, y: number) => void
 

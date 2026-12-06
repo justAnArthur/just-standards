@@ -1,10 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '../../../../core/checks/context.ts'
-import { run } from '../../../../core/checks/github.ts'
-import { expandHome } from '../../../../core/load.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, expandHome, type Outcome, run } from 'just-standards/sdk'
 import { exec, listed } from '../../shared.ts'
 
 const TIMEOUT_MS = 10 * 60_000

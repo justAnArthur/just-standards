@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
-import { contextOf, gitRepo } from '../../fixture.ts'
+import { contextOf, gitRepo } from 'just-standards/sdk/testing/next'
 import check from './check.ts'
 
 const dirs: string[] = []

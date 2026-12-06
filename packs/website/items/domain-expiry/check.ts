@@ -1,7 +1,5 @@
 import { connect } from 'node:net'
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 const MIN_DAYS = 60
 const DAY = 86_400_000

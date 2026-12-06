@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { brandOf, describe, page, pathOf, type Node, type Place, samePlace, some, survey, typesOf, unreachable } from '../../shared.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { brandOf, describe, type Node, page, pathOf, type Place, samePlace, some, survey, typesOf, unreachable } from 'just-standards/sdk/places'
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '')
 const filled = (value: unknown) => (Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== '')

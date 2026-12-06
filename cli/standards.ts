@@ -6,10 +6,12 @@ import { closeBrowser } from '../core/checks/browser.ts'
 import { allowWorker, clone, initWorkspace, removeBusiness, removeWorker, setBusiness, setWorker } from '../core/config.ts'
 import { fix } from '../core/fix.ts'
 import { githubLogin, githubStatus } from '../core/github.ts'
-import { ConfigError, loadWorkspace, type Workspace } from '../core/load.ts'
+import { ConfigError, expandHome, loadWorkspace, type Workspace } from '../core/load.ts'
+import { readSources, syncSources } from '../core/pack-sources.ts'
 import { serveMcp } from '../core/mcp.ts'
 import { fixPrompt, PromptError, specOf } from '../core/prompt.ts'
 import { recheckLabeled } from '../core/labels.ts'
+import { importProblems } from '../core/imports.ts'
 import { recipeProblems } from '../core/recipes.ts'
 import { checkSources } from '../core/sources.ts'
 import { lines, listRuns, mergePr, prView, RunError, syncRuns, transcriptOf } from '../core/runs.ts'
@@ -36,6 +38,8 @@ const USAGE = `standards <command> [options]
   pr merge <run>                     merge it, then sync the run
         --method merge|squash|rebase (default merge)
   validate                           load the workspace and every pack
+  packs                              every loaded pack: id, version, items, and where it came from
+  packs sync                         clone or update the git pack sources listed in the workspace's packs.yml
   workspace                          the whole model as one JSON object: businesses, packs and their items, workers
   workspace init <dir>               make a workspace: businesses/, workers.yml with the presets, .gitignore
   worker set --json '<Worker>'       add a worker to workers.yml, or replace the one with its id
@@ -168,17 +172,32 @@ async function main() {
     return line({ dir: await initWorkspace(rest[1]) })
   }
 
+  // Before loading: a git source that was never cloned can't be loaded yet.
+  if (command === 'packs' && rest[0] === 'sync') {
+    const root = expandHome(dir)
+    for (const synced of await syncSources(root, await readSources(root))) line(synced)
+    return
+  }
+
   const ws = await loadWorkspace(dir)
+
+  if (command === 'packs') {
+    for (const pack of ws.packs.values()) line({ id: pack.id, version: pack.version, source: pack.source, items: pack.entries.length, dir: pack.dir })
+    return
+  }
 
   if (command === 'check') return check(ws, rest)
   if (command === 'status') return status(ws, rest)
   if (command === 'validate') {
     const items = [...ws.packs.values()].reduce((sum, pack) => sum + pack.entries.length, 0)
-    const problems = await recipeProblems(ws)
     const counts = `${ws.businesses.length} businesses, ${ws.workers.length} workers, ${ws.packs.size} packs, ${items} items`
-    if (problems.length === 0) return console.log(`${counts}: valid`)
     // A recipe that doesn't say when it is done, or when to hand off, sends a worker off to guess (packs/RECIPE.md).
-    console.error(`${counts}; ${problems.length} recipes don't follow packs/RECIPE.md:\n${problems.map(p => `  ${p}`).join("\n")}`)
+    const recipes = await recipeProblems(ws)
+    // A pack that imports another pack's files, or the engine's, can't live in its own repo (docs/packs.md).
+    const imports = await importProblems(ws)
+    if (recipes.length + imports.length === 0) return console.log(`${counts}: valid`)
+    const report = (title: string, problems: string[]) => (problems.length ? [`${problems.length} ${title}:`, ...problems.map(p => `  ${p}`)] : [])
+    console.error([counts, ...report("recipes don't follow packs/RECIPE.md", recipes), ...report('imports reach outside their pack', imports)].join('\n'))
     process.exit(1)
   }
   if (command === 'workspace') return console.log(JSON.stringify(await model(ws)))

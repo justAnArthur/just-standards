@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import ogImageSize, { imageSize } from './check.ts'
 
 const hex = (text: string) => Uint8Array.from(Buffer.from(text, 'hex'))

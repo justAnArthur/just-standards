@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { elements, listed, perApp, source, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { elements, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** Script types that are data, not code: JSON-LD, import maps, speculation rules. */
 const DATA = /\btype\s*=\s*\{?\s*['"](application\/(ld\+)?json|importmap|speculationrules)['"]/

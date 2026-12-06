@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { closing, codeLines, configText, hasDirective, lineAt, listed, perApp, source, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { closing, codeLines, configText, hasDirective, lineAt, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** A NEXT_PUBLIC_ name that says secret. Publishable keys, Mapbox's public tokens and site keys are public by design. */
 const SECRET_NAME = /\bNEXT_PUBLIC_(?![A-Z0-9_]*(PUBLISHABLE|MAPBOX|PUBLIC_TOKEN|SITE_KEY))[A-Z0-9_]*(SECRET|PASSWORD|PASSWD|PRIVATE|SERVICE_ROLE|TOKEN)[A-Z0-9_]*\b/

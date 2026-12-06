@@ -3,11 +3,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { Context } from '../../core/checks/context.ts'
-import { run } from '../../core/checks/github.ts'
-import { installDeps, managerOf } from '../../core/deps.ts'
-import { expandHome } from '../../core/load.ts'
-import type { Outcome } from '../../core/schema.ts'
+import { type Context, expandHome, installDeps, managerOf, type Outcome, run } from 'just-standards/sdk'
 import { exec, listed, plain, type Ran } from './shared.ts'
 
 const TIMEOUT_MS = 10 * 60_000

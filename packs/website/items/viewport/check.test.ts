@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
-import { http } from '../../../../core/checks/http.ts'
-import type { Check } from '../../../../core/schema.ts'
-import { html, site } from '../../../seo/fixture.ts'
+import { type Check, http } from 'just-standards/sdk'
+import { html, site } from 'just-standards/sdk/testing/web'
 
 // The item is an `http` check: its regexes, run through the engine.
 const { check } = Bun.YAML.parse(await Bun.file(`${import.meta.dir}/item.yml`).text()) as { check: Extract<Check, { kind: 'http' }> }

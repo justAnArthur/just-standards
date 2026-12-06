@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { closing, configFiles, lineAt, listed, perApp, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { closing, configFiles, lineAt, listed, perApp, withoutComments } from 'just-standards/sdk/next'
 
 /** Each `images: {…}` object in a config file, with where it starts. */
 function imageBlocks(text: string) {

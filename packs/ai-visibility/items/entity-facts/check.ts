@@ -1,7 +1,6 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlOf } from '../../../eu-consumer/links.ts'
-import { askAbout, findPages, jsonLdSection } from '../../pages.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { htmlOf } from 'just-standards/sdk/links'
+import { askAbout, findPages, jsonLdSection } from 'just-standards/sdk/pages'
 
 /** The home page and the contact page it links, if any. */
 export async function pagesFor(url: string) {

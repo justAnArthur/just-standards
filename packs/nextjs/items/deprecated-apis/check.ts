@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { atLeast, closing, codeLines, configFiles, elements, importsFrom, lineAt, listed, perApp, source, versionOf, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { atLeast, closing, codeLines, configFiles, elements, importsFrom, lineAt, listed, perApp, source, versionOf, withoutComments } from 'just-standards/sdk/next'
 
 type Where = 'config' | 'source' | 'app'
 

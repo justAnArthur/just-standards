@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { codeLines, configFiles, listed, perApp } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { codeLines, configFiles, listed, perApp } from 'just-standards/sdk/next'
 
 const FILE = /^(src\/)?(middleware|proxy)\.(ts|js|mjs|tsx|jsx)$/
 /** The middleware stays when it keeps the edge runtime on purpose: proxy is Node.js only. */

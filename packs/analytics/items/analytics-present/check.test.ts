@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import analyticsPresent, { toolsIn } from './check.ts'
 
 describe('toolsIn', () => {

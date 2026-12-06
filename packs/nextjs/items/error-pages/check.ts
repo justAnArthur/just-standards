@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { hasDirective, perApp, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { hasDirective, perApp, withoutComments } from 'just-standards/sdk/next'
 
 const EXT = '(tsx|jsx|ts|js)'
 const BOUNDARY = new RegExp(`(^|/)(error|global-error)\\.${EXT}$`)

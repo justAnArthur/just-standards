@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import observatory, { atLeast, failedTests } from './check.ts'
 
 // A fake Observatory: each host answers what `scans` holds for it.

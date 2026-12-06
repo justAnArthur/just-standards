@@ -1,7 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { hostOf, sitemapOf, sitemapPages, spread } from '../../../../core/crawl.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, hostOf, type Outcome, sitemapOf, sitemapPages, spread } from 'just-standards/sdk'
 
 const SAMPLE = 20
 

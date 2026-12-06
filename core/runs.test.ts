@@ -278,7 +278,7 @@ describe('standards fix', () => {
   })
 
   test('SIGTERM kills the whole process tree and records stopped', async () => {
-    const run = standards(['fix', 'acme', 'widgets', 'repo/topics', '--worker', 'fake'], { FAKE_CLAUDE: 'hang' })
+    const run = standards(['fix', 'acme', 'widgets', 'repo/description', '--worker', 'fake'], { FAKE_CLAUDE: 'hang' })
     let child = 0
     for (let l = await run.next(); l; l = await run.next()) {
       if (l.type !== 'claude' || JSON.parse(l.line).subtype !== 'fake_child') continue

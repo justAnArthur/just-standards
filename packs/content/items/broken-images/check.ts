@@ -1,9 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { get } from '../../../../core/expect.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, get, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 import { htmlPages, pool, some } from '../../shared.ts'
 
 /** Distinct image URLs fetched across the sampled pages. */

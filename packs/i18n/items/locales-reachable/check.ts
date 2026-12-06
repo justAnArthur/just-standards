@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 import { isOutcome, langOf, type Locale, oneLanguage, primary, siteOf } from '../../locales.ts'
 
 /** What's wrong with a locale's home, or undefined when it answers 200 in its own language; `blocked` when the firewall answered. */

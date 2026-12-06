@@ -1,10 +1,5 @@
-import { ai } from '../../../../core/checks/ai.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { get, sameUrl } from '../../../../core/expect.ts'
-import { decode, select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { ai, type Context, decode, get, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 /** Offer pages read besides the home page: the model reads every page whole, so few. */
 const OFFERS = 3

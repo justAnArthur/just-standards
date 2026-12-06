@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { site } from '../../fixture.ts'
+import { site } from 'just-standards/sdk/testing/web'
 import urlHygiene from './check.ts'
 
 const clean = site({}, ['/', '/fleet', '/fleet/van', '/po%C5%BEi%C4%8Dov%C5%88a', '/terms.pdf'])

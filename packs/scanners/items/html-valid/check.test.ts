@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import { spaced } from '../../shared.ts'
 import htmlValid, { localChecker } from './check.ts'
 

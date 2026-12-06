@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { atLeast, codeLines, configFiles, importsFrom, listed, perApp, scriptsOf, source, versionOf } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { atLeast, codeLines, configFiles, importsFrom, listed, perApp, scriptsOf, source, versionOf } from 'just-standards/sdk/next'
 
 /** Where a rule looks: the Next config, any source file, files under app/, or package.json scripts. */
 type Where = 'config' | 'source' | 'app' | 'scripts'

@@ -1,9 +1,7 @@
 // What the rental items share: the home page and its links, read once, and the fleet pages found from them and the sitemap.
-import type { Context } from '../../core/checks/context.ts'
-import { sitemapOf, sitemapPages, spread } from '../../core/crawl.ts'
-import { local } from '../../core/expect.ts'
-import { hostOf, linksOf, pathOf, type Link } from '../eu-consumer/links.ts'
-import { page, type Page } from '../local-business/shared.ts'
+import { type Context, local, sitemapOf, sitemapPages, spread } from 'just-standards/sdk'
+import { hostOf, type Link, linksOf, pathOf } from 'just-standards/sdk/links'
+import { page, type Page } from 'just-standards/sdk/places'
 
 export interface Home {
   page: Page

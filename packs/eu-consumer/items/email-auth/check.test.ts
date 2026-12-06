@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { join } from 'node:path'
-import { runCheck } from '../../../../core/checks/index.ts'
-import type { LoadedItem } from '../../../../core/load.ts'
-import { type Business, Item } from '../../../../core/schema.ts'
+import { type Business, Item, type LoadedItem, runCheck } from 'just-standards/sdk'
 
 // DNS over HTTPS answers per domain
 const zones: Record<string, Record<string, string[]>> = {

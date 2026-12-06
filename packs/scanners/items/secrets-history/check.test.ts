@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contextOf } from '../../../ai-ready/fixture.ts'
+import { contextOf } from 'just-standards/sdk/testing/repo'
 import secretsHistory, { describe, scanArgs } from './check.ts'
 
 const dirs: string[] = []

@@ -1,17 +1,23 @@
 id: repo
-version: 2
+version: 3
 title: Repo
-description: Every GitHub repo I keep reads well from the outside. The fixer for all of it is the repo-standard skill in this folder (SKILL.md).
+description: >-
+  What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code,
+  a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and
+  an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.
 items:
   - readme
-  - banner
   - description
-  - topics
   - homepage
   - license
   - gitignore
   - no-env
+  - { id: agents-md, since: 3 }
+  - { id: env-example, since: 3 }
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Split from the house style: banner and topics, and the repo-standard skill, moved to packs-justanarthur/repo-standard. agents-md and env-example moved here from ai-ready. Recipes no longer depend on the skill; license follows the business context."
   - version: 2
     date: 2026-11-21
     notes: "no-env v2 fails any tracked .env file in the repo (packages/web/.env, .env_site, .env.local), not only the root one; .env.example and friends are fine. Recipes follow packs/RECIPE.md."

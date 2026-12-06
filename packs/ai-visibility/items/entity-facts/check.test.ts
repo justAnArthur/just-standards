@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { pagesFor as answerPages } from '../answers/check.ts'
 import { pagesFor } from './check.ts'
-import { jsonLdSection } from '../../pages.ts'
+import { jsonLdSection } from 'just-standards/sdk/pages'
 
 // The AI's answer is not tested here (it needs `claude`); what it reads is.
 const html = (body: string) => new Response(`<html lang="en"><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } })

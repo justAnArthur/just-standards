@@ -50,7 +50,8 @@ const cell = (key: string) => cellsOf(business('latest'), ws).find(c => c.item.k
 
 describe('pack versions', () => {
   test('a pinned business keeps the items of its version; an unpinned one follows the latest', () => {
-    expect(cellsOf(business('pinned'), ws)).toHaveLength(8)
+    // website@1 had 8 items; og-video moved to the brand-media pack of the justanarthur source
+    expect(cellsOf(business('pinned'), ws)).toHaveLength(7)
     expect(cellsOf(business('latest'), ws).map(c => c.item.key)).toContain('website/sitemap-health')
   })
 })

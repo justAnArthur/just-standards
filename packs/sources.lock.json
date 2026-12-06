@@ -3,7 +3,7 @@
     "sha256": "ac56f9c96914746f12884175d30cccda6f6c65378f40226dcb880bbaaacdfe1a",
     "checked_at": "2026-11-21T12:08:16.141Z",
     "items": [
-      "ai-ready/env-example",
+      "repo/env-example",
       "repo/no-env"
     ]
   },
@@ -18,7 +18,7 @@
     "sha256": "110baaa0229c5b9bf7a0f64acfc86671216599c6719f7f0d16746275b4c119cc",
     "checked_at": "2026-11-21T12:08:15.876Z",
     "items": [
-      "ai-ready/agents-md"
+      "repo/agents-md"
     ]
   },
   "https://biomejs.dev/reference/cli/#biome-check": {
@@ -95,7 +95,7 @@
     "sha256": "b647454341f633d343ecebb087a028ac05ba7d74924e42853818faac52a944a7",
     "checked_at": "2026-11-21T12:16:43.825Z",
     "items": [
-      "ai-ready/agents-md"
+      "repo/agents-md"
     ]
   },
   "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html": {
@@ -536,7 +536,7 @@
     "sha256": "32693b15771948bd477dc94b196dec597c3c061325a2fc5fddcde4c20e43dbd3",
     "checked_at": "2026-11-21T12:08:37.377Z",
     "items": [
-      "repo/topics"
+      "repo-standard/topics"
     ]
   },
   "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository": {
@@ -923,7 +923,7 @@
     "checked_at": "2026-11-21T12:16:25.018Z",
     "items": [
       "sharing/og-image-size",
-      "website/og-video"
+      "brand-media/og-video"
     ]
   },
   "https://ossf.github.io/osv-schema/": {

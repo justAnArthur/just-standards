@@ -2,8 +2,10 @@ import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { z } from 'zod'
+import { prepareSource, readSources } from './pack-sources.ts'
 import { Business, Item, Pack, Worker } from './schema.ts'
 
+/** The packs this repo ships: generic standards any site or repo should meet. Other packs come from pack sources. */
 export const BUNDLED_PACKS = join(import.meta.dir, '../packs')
 
 export interface LoadedItem extends Item {
@@ -17,6 +19,8 @@ export interface LoadedItem extends Item {
 
 export interface LoadedPack extends Pack {
   dir: string
+  /** where it came from: `built-in`, a pack source's id, or `workspace` */
+  source: string
   entries: LoadedItem[]
 }
 
@@ -55,7 +59,7 @@ async function subdirs(dir: string) {
   return entries.filter(entry => entry.isDirectory()).map(entry => entry.name)
 }
 
-async function loadPack(dir: string): Promise<LoadedPack> {
+async function loadPack(dir: string, source: string): Promise<LoadedPack> {
   const pack = await readYaml(join(dir, 'pack.yml'), Pack)
   const entries = await Promise.all(
     pack.items.map(async ref => {
@@ -66,20 +70,40 @@ async function loadPack(dir: string): Promise<LoadedPack> {
       return { ...item, pack: pack.id, key: `${pack.id}/${id}`, since, dir: itemDir }
     }),
   )
-  return { ...pack, dir, entries }
+  return { ...pack, dir, source, entries }
 }
 
+export interface PackRoot {
+  dir: string
+  source: string
+}
+
+const rootOf = (root: string | PackRoot): PackRoot => (typeof root === 'string' ? { dir: root, source: 'built-in' } : root)
+
 /** Later directories override earlier ones pack by pack, so a workspace can replace a bundled pack. */
-export async function loadPacks(dirs: string[]) {
+export async function loadPacks(roots: (string | PackRoot)[]) {
   const packs = new Map<string, LoadedPack>()
-  for (const dir of dirs) {
+  for (const { dir, source } of roots.map(rootOf)) {
     for (const name of await subdirs(dir)) {
       if (!(await Bun.file(join(dir, name, 'pack.yml')).exists())) continue
-      const pack = await loadPack(join(dir, name))
+      const pack = await loadPack(join(dir, name), source)
       packs.set(pack.id, pack)
     }
   }
   return packs
+}
+
+/** The built-in packs and the pack sources never share a pack id: a source can't silently replace someone else's pack. */
+export async function checkDistinct(roots: PackRoot[]) {
+  const seen = new Map<string, string>()
+  for (const { dir, source } of roots) {
+    for (const name of await subdirs(dir)) {
+      if (!(await Bun.file(join(dir, name, 'pack.yml')).exists())) continue
+      const other = seen.get(name)
+      if (other) throw new ConfigError(`pack ${name} is in both ${other} and ${source}: rename one of them`)
+      seen.set(name, source)
+    }
+  }
 }
 
 /** Every `requires` names a loaded item. */
@@ -109,7 +133,12 @@ export async function loadWorkspace(dir: string, bundled = BUNDLED_PACKS): Promi
   const businesses = await Promise.all(files.map(file => readYaml(join(businessDir, file), Business)))
   const workersFile = join(root, 'workers.yml')
   const workers = (await Bun.file(workersFile).exists()) ? await readYaml(workersFile, Worker.array()) : []
-  const packs = await loadPacks([bundled, join(root, 'packs')])
+  const sources = await readSources(root)
+  const roots: PackRoot[] = [{ dir: bundled, source: 'built-in' }]
+  for (const source of sources) roots.push({ dir: await prepareSource(root, source), source: source.id })
+  await checkDistinct(roots)
+  // The workspace's own packs/ may still replace any pack: that's the owner's choice, made in their own folder.
+  const packs = await loadPacks([...roots, { dir: join(root, 'packs'), source: 'workspace' }])
 
   checkRequires(packs)
   for (const business of businesses) checkRefs(business, packs, workers)

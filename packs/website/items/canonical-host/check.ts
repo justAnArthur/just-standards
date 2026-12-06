@@ -1,7 +1,5 @@
 import { lookup } from 'node:dns/promises'
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 /** Permanent redirects: 308 is what Vercel and Next send, and a crawler reads it like a 301. */
 const PERMANENT = [301, 308]
