@@ -4,21 +4,22 @@
 
 Standards, written as packs. Each standard in a pack is a check that measures it and a recipe that fixes it. A business adopts packs. Every asset it owns (a website, a web app, a repo) is checked against them, and a failing cell goes to Claude Code, which comes back with a pull request.
 
-**Status:** the CLI, two packs (`website`, `repo`) and the desktop app's grid work; the app is a [just-apps](https://github.com/justAnArthur/just-apps) app in `app/`. Turning a failing cell into a Claude Code run and a pull request is next; see the [MVP spec](docs/mvp-spec.md).
+**Status:** the CLI, two packs (`website`, `repo`) and the desktop app's grid work; the app is a [just-apps](https://github.com/justAnArthur/just-apps) app in `app/`. A failing cell goes to a Claude Code fix run that ends in a pull request.
 
 ![The desktop app: one business, its assets × pack items, with failing, passing and in-flight cells](.github/screenshot.png)
 
 ```text
-cli/                  the `standards` CLI
-core/workspace/       the model: schema, loading a workspace, its packs and pack sources (`packs.yml`), writing config
-core/checks/          running checks: context, expectations, cells and status; kinds/ (http, crawl, dns, psi, browser, repo, github, script, ai), web/ (browser, crawl, HTML, consent, trackers)
-core/catalog/         validating and watching packs: recipes, self-contained imports, cited sources
-core/fix/             fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
-core/shell/           running programs
-sdk/                  the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
+src/cli/              the `standards` CLI
+src/core/workspace/   the model: schema, loading a workspace, its packs and pack sources (`packs.yml`), writing config
+src/core/checks/      running checks: context, expectations, cells and status; kinds/ (http, crawl, dns, psi, browser, repo, github, script, ai), web/ (browser, crawl, HTML, consent, trackers)
+src/core/catalog/     validating and watching packs: recipes, self-contained imports, cited sources
+src/core/fix/         fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+src/core/shell/       running programs
+src/sdk/              the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
 app/                  the desktop app (just-apps: mounted at apps/standards there, builds only inside just-apps)
-stacks/               what fix runs learned about a stack (next, payload-next), added to prompts
+packs/README.md       how to write a pack or a pack source, and the SDK
 packs/RECIPE.md       the recipe template every item follows
+packs/<pack>/notes.md what fix runs learned about the code a pack applies to, added to fix prompts
 packs/website/        og tags, icons, robots + sitemap, sitemap health, JSON-LD, llms.txt, security headers, hero, canonical host, 404, TLS, lang, viewport, charset, manifest, domain expiry, theme-color
 packs/sharing/        the full Open Graph set, a 1200×630 share image, the X large-image card
 packs/seo/            titles, descriptions, self canonicals, one h1, hreflang, internal links, alt text, indexable, breadcrumbs, URL hygiene
@@ -37,13 +38,12 @@ packs/nextjs/         no segment config under cacheComponents, next/image, next/
 packs/payload/        Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview
 packs/repo/           README from the code, description, homepage, license, .gitignore, no .env, AGENTS.md, .env.example
 packs/architecture/   code grouped into modules, imports through module interfaces with no cycles, a domain glossary (from mattpocock/skills)
-docs/                 the MVP spec, the milestones, pack authoring, the rework plan
-assets/               brand masters (logo, app icon, lockups) and social images
+.github/assets/       brand masters (logo, app icon, lockups) and social images
 ```
 
 ## CLI
 
-Needs [Bun](https://bun.sh), for the repo pack `gh`, and for browser items a Chromium that playwright-core can start (`bunx playwright-core install chromium-headless-shell`; an older Playwright's build, Google Chrome or `STANDARDS_CHROMIUM` also do). A workspace is a folder with `businesses/*.yml` and `workers.yml` (format in the [spec](docs/mvp-spec.md#3-files)).
+Needs [Bun](https://bun.sh), for the repo pack `gh`, and for browser items a Chromium that playwright-core can start (`bunx playwright-core install chromium-headless-shell`; an older Playwright's build, Google Chrome or `STANDARDS_CHROMIUM` also do). A workspace is a folder with `businesses/<id>.yml` (assets, adopted packs, waivers), `businesses/<id>.context.md` (what a worker should know about the business), `workers.yml` (Claude Code presets) and optionally `packs.yml` (pack sources); `standards workspace init` makes one, and `src/core/workspace/schema.ts` is the format.
 
 ```bash
 bun install
@@ -54,34 +54,34 @@ export STANDARDS_WORKSPACE=~/Projects/standards-workspace
 ```
 
 ```text
-bun cli/standards.ts check [business…]                 run the checks and save the results
-bun cli/standards.ts status [business…]                the saved state of every cell
-bun cli/standards.ts prompt <business> <asset> <item>  the fix instructions for a worker
-bun cli/standards.ts spec <business> <asset>           every adopted standard by category, with recipes: a definition of done
-bun cli/standards.ts validate                          load the workspace and every pack
-bun cli/standards.ts packs                             every loaded pack and its source (built-in, a pack source, the workspace)
-bun cli/standards.ts packs sync                        clone or update the git pack sources in the workspace's packs.yml
-bun cli/standards.ts fix <business> <asset> <item…> --worker <id> [--interactive]
+bun src/cli/standards.ts check [business…]                 run the checks and save the results
+bun src/cli/standards.ts status [business…]                the saved state of every cell
+bun src/cli/standards.ts prompt <business> <asset> <item>  the fix instructions for a worker
+bun src/cli/standards.ts spec <business> <asset>           every adopted standard by category, with recipes: a definition of done
+bun src/cli/standards.ts validate                          load the workspace and every pack
+bun src/cli/standards.ts packs                             every loaded pack and its source (built-in, a pack source, the workspace)
+bun src/cli/standards.ts packs sync                        clone or update the git pack sources in the workspace's packs.yml
+bun src/cli/standards.ts fix <business> <asset> <item…> --worker <id> [--interactive]
                                                        a worker fixes the items in a new worktree and opens a PR
-bun cli/standards.ts runs [business…]                  the fix runs, newest first
-bun cli/standards.ts runs transcript <id>              everything Claude Code printed in a run
-bun cli/standards.ts runs sync [run…]                  read open PRs and check their previews; clean up after merged and closed ones
-bun cli/standards.ts pr view <run>                     the run's pull request: state, checks, files, body
-bun cli/standards.ts pr merge <run> [--method merge|squash|rebase]
+bun src/cli/standards.ts runs [business…]                  the fix runs, newest first
+bun src/cli/standards.ts runs transcript <id>              everything Claude Code printed in a run
+bun src/cli/standards.ts runs sync [run…]                  read open PRs and check their previews; clean up after merged and closed ones
+bun src/cli/standards.ts pr view <run>                     the run's pull request: state, checks, files, body
+bun src/cli/standards.ts pr merge <run> [--method merge|squash|rebase]
                                                        merge it, then clean up like runs sync
-bun cli/standards.ts workspace init <dir>              businesses/, workers.yml with the presets, .gitignore
-bun cli/standards.ts worker set --json '<Worker>'      add or replace a worker in workers.yml
-bun cli/standards.ts worker remove <id>
-bun cli/standards.ts worker allow <id> <rule>          add a rule such as 'Bash(python3 -)' to its allow list
-bun cli/standards.ts business set --json '<Business>'  write businesses/<id>.yml
-bun cli/standards.ts business remove <id>
-bun cli/standards.ts clone <business> <asset> [--into <dir>]
+bun src/cli/standards.ts workspace init <dir>              businesses/, workers.yml with the presets, .gitignore
+bun src/cli/standards.ts worker set --json '<Worker>'      add or replace a worker in workers.yml
+bun src/cli/standards.ts worker remove <id>
+bun src/cli/standards.ts worker allow <id> <rule>          add a rule such as 'Bash(python3 -)' to its allow list
+bun src/cli/standards.ts business set --json '<Business>'  write businesses/<id>.yml
+bun src/cli/standards.ts business remove <id>
+bun src/cli/standards.ts clone <business> <asset> [--into <dir>]
                                                        clone the asset's repo into ~/Projects/<owner>/<name> and set its path
-bun cli/standards.ts github status                     who gh is signed in as
-bun cli/standards.ts github login                      sign gh in through the browser
+bun src/cli/standards.ts github status                     who gh is signed in as
+bun src/cli/standards.ts github login                      sign gh in through the browser
 ```
 
-Output is a table in a terminal and one JSON object per line when piped (or with `--json`). `fix` and `runs` always print NDJSON. A fix run works in `<path>/.worktrees/std-<item>`, records itself in `<workspace>/.state/runs/<id>/`, and exits 0 only when it ends with a PR; the worker reports the PR, a summary and what is still missing through the `finish` tool of `standards mcp`. Before the worker starts, the run installs dependencies from the lockfile. The worker waits for the PR's CI and fixes what fails, and a run that needs something from a person leaves a draft. The run's items are then checked on the PR's preview deployment; a protected Vercel preview needs `vercel_bypass` on the asset and the secret in the workspace's git-ignored `secrets.yml`. Each item has a category and a severity, may require other items (a cell waits, blocked, until they pass), and may name the tools its fix needs. A run labels its PR `std:<item>`; once a labeled PR is merged and deployed, `runs sync` checks those items again on every site of that repo. `businesses/<id>.context.md` and `stacks/<stack>.md` go into the worker's prompt, and `spec` prints every standard of an asset as one brief. The protocol is in [docs/fix-runs.md](docs/fix-runs.md), [docs/m6.md](docs/m6.md), [docs/m7.md](docs/m7.md), [docs/m8a.md](docs/m8a.md), [docs/m8b.md](docs/m8b.md), [docs/m8c.md](docs/m8c.md) and [docs/m9.md](docs/m9.md) (the full catalog, third-party sources, the before/after example); the plan for the catalog is [docs/m8-plan.md](docs/m8-plan.md). A run ends only when its items pass on the PR (the preview standing in for production, a repo checked on its worktree); while one fails, the worker is sent back, twice at most.
+Output is a table in a terminal and one JSON object per line when piped (or with `--json`). `fix` and `runs` always print NDJSON. A fix run works in `<path>/.worktrees/std-<item>`, records itself in `<workspace>/.state/runs/<id>/`, and exits 0 only when it ends with a PR; the worker reports the PR, a summary and what is still missing through the `finish` tool of `standards mcp`. Before the worker starts, the run installs dependencies from the lockfile. The worker waits for the PR's CI and fixes what fails, and a run that needs something from a person leaves a draft. The run's items are then checked on the PR's preview deployment; a protected Vercel preview needs `vercel_bypass` on the asset and the secret in the workspace's git-ignored `secrets.yml`. Each item has a category and a severity, may require other items (a cell waits, blocked, until they pass), and may name the tools its fix needs. A run labels its PR `std:<item>`; once a labeled PR is merged and deployed, `runs sync` checks those items again on every site of that repo. `businesses/<id>.context.md` and the `notes.md` of each pack with an item on the asset go into the worker's prompt, and `spec` prints every standard of an asset as one brief. A run ends only when its items pass on the PR (the preview standing in for production, a repo checked on its worktree); while one fails, the worker is sent back, twice at most.
 
 Writes (`worker`, `business`, `clone`) are validated first and rewrite the YAML file whole, so comments in it are lost.
 
@@ -127,7 +127,7 @@ A workspace lists its sources in `packs.yml`:
   ref: v1.2.0
 ```
 
-When a source loads, the engine links `just-standards` inside it to itself, so a source's checks always run against the SDK of the engine running them. A source can't reuse the id of a built-in pack or of another source. `standards packs` lists every loaded pack and where it came from. The SDK and the rules for pack authors are in [docs/packs.md](docs/packs.md).
+When a source loads, the engine links `just-standards` inside it to itself, so a source's checks always run against the SDK of the engine running them. A source can't reuse the id of a built-in pack or of another source. `standards packs` lists every loaded pack and where it came from. The SDK and the rules for pack authors are in [packs/README.md](packs/README.md).
 
 justAnArthur's own standards (the payload-www toolkit, the repo house style and its `repo-standard` skill, the agent conventions, og:video) are such a source: [standards-justanarthur](https://github.com/justAnArthur/standards-justanarthur).
 

@@ -7,7 +7,7 @@ setDefaultTimeout(60_000)
 const available = await browserAvailable('packs/performance (browser items)')
 
 // Images as the formats they claim: only the content type and the decoded size matter to the checks.
-const png = await new Response(Bun.file(`${import.meta.dir}/../../assets/brand/icon-1024.png`)).arrayBuffer().catch(() => undefined)
+const png = await new Response(Bun.file(`${import.meta.dir}/../../.github/assets/brand/icon-1024.png`)).arrayBuffer().catch(() => undefined)
 const image = (type: string) => () => (png ? new Response(png, { headers: { 'content-type': type } }) : new Response('', { status: 404 }))
 const js = (kb: number) => () => new Response(`/*${Array.from({ length: kb * 1024 }, (_, i) => String.fromCharCode(33 + ((i * 7919) % 90))).join('')}*/`, { headers: { 'content-type': 'text/javascript' } })
 
