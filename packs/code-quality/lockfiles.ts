@@ -201,6 +201,7 @@ export interface Manifest {
   devDependencies?: Record<string, string>
   optionalDependencies?: Record<string, string>
   peerDependencies?: Record<string, string>
+  engines?: Record<string, string>
 }
 
 /** The repo's own package.json files, outside fixtures and vendored code. */
