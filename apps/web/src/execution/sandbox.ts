@@ -78,12 +78,15 @@ export function sourceCommands(request: CheckRequest, root = WORKSPACE_DIR): { a
 }
 
 /**
- * The `standards check` invocations for a request: one for every item, or one per item, since the CLI takes a
- * single `--item`.
+ * The `standards check` invocations for a request: one for every item, or one per named item and asset, since the
+ * CLI takes a single `--item` and `--asset`.
  */
 export function checkCommands(request: CheckRequest): string[][] {
   const base = [`${ENGINE_DIR}/engine/cli/standards.ts`, 'check', request.business.id, '--json']
-  return request.items?.length ? request.items.map(item => [...base, '--item', item]) : [base]
+  const items: (string | undefined)[] = request.items?.length ? request.items : [undefined]
+  const assets: (string | undefined)[] = request.onlyAssets?.length ? request.onlyAssets : [undefined]
+  // The CLI takes one --item and one --asset: a run of several is several invocations.
+  return items.flatMap(item => assets.map(asset => [...base, ...(item ? ['--item', item] : []), ...(asset ? ['--asset', asset] : [])]))
 }
 
 /** Splits a stream of text chunks into lines, whatever the chunk boundaries; empty lines are dropped. */

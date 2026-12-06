@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import { adoptionOf, setAssetStandards, syncMemberships, upsertInstallation } from '../businesses/index.ts'
+import { activeWaivers, adoptionOf, liftWaiver, setAssetStandards, setWaiver, syncMemberships, upsertInstallation } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../results/index.ts'
@@ -211,4 +211,40 @@ test('a run’s page: who started it, where, when, its results by state, and the
   expect((await historyOf(db, 'a', 'website/icons')).map(row => row.state)).toEqual(['fail'])
   expect(await failingSinceOf(db, 'a', 'website/icons')).toBeInstanceOf(Date)
   expect(await failingSinceOf(db, 'a', 'website/og-image')).toBeUndefined()
+})
+
+test('a waiver someone sets is the engine’s and the grid’s; expired, it no longer holds', async () => {
+  const { db, business } = await setUp()
+  await setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'website/icons', reason: 'The client has no logo yet', until: '2999-01-01' })
+  await setWaiver(db, 'u', 'acme', { assetId: null, item: 'website/og-image', reason: 'Not ours' })
+  const { request } = await requestFor(db, await startCheckRun(db, 'u', 'acme', 'fake'))
+  expect(request.business.waivers).toEqual([
+    { item: 'website/icons', asset: 'acme-site', reason: 'The client has no logo yet', until: '2999-01-01' },
+    { item: 'website/og-image', reason: 'Not ours' },
+  ])
+  expect(request.expected?.some(cell => cell.item === 'website/icons' || cell.item === 'website/og-image')).toBe(false)
+  const grid = await gridOf(db, business, (await adoptionOf(db, business.id)).grid)
+  expect(grid.cells.find(cell => cell.item === 'website/icons')).toMatchObject({ state: 'waived', waiver: { reason: 'The client has no logo yet' } })
+  expect(grid.cells.find(cell => cell.item === 'website/og-image')?.state).toBe('waived')
+
+  await expect(setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'website/icons', reason: ' ' })).rejects.toThrow(/says why/)
+  await expect(setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'website/icons', reason: 'x', until: '2001-01-01' })).rejects.toThrow(/today or later/)
+  await expect(setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'nope/nope', reason: 'x' })).rejects.toThrow(/no such item/)
+  await liftWaiver(db, 'u', 'acme', { assetId: 'a', item: 'website/icons' })
+  const after = await adoptionOf(db, business.id)
+  expect(after.engine.waivers.map(w => w.item)).toEqual(['website/og-image'])
+  expect(activeWaivers([{ ...after.waivers[0]!, until: '2001-01-01' }])).toEqual([])
+})
+
+test('a re-check of one cell checks that asset and item only', async () => {
+  const { db, business } = await setUp()
+  await db
+    .insert(schema.asset)
+    .values({ id: 'b', businessId: business.id, slug: 'shop-site', kind: 'website', name: 'shop.acme.com', url: 'https://shop.acme.com' })
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake', ['website/icons'], ['acme-site'])
+  const { request } = await requestFor(db, runId)
+  expect(request.onlyAssets).toEqual(['acme-site'])
+  await executeCheckRun(db, runId, new FakeExecutor())
+  const results = await db.select().from(schema.result)
+  expect(results.map(r => [r.assetId, r.item])).toEqual([['a', 'website/icons']])
 })

@@ -8,8 +8,10 @@ import type { Asset, Business, CellStatus, LoadedItem, LoadedPack, Result } from
 import CellDetail from '@justanarthur/modo-ui-standards/blocks/cell-detail'
 import ItemDetail from '@justanarthur/modo-ui-standards/blocks/item-detail'
 import Link from 'next/link'
+import { Submit } from '../../_ui/submit.tsx'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, startTransition, useEffect, useRef, useState } from 'react'
+import type { FormResult } from '../../actions.ts'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 
@@ -136,14 +138,42 @@ export interface CellPaneProps {
   /** The run that made the last result. */
   runId?: string
   recipe?: string
+  /** Re-checks this cell: this item on this asset. */
   recheck: () => Promise<void>
+  waive: (waiver: { reason: string; until?: string }) => Promise<FormResult>
+  lift: () => Promise<FormResult>
+  /** Why the cell can't be waived or its waiver lifted here: the item is switched off in the asset's standards. */
+  waiveOff?: string
   /** The time "12m ago" counts from, taken once on the server so both renders agree. */
   now: number
 }
 
-export function CellPane({ slug, cell, item, pack, asset, business, history, failingSince, runId, recipe, recheck, now }: CellPaneProps) {
+export function CellPane({
+  slug,
+  cell,
+  item,
+  pack,
+  asset,
+  business,
+  history,
+  failingSince,
+  runId,
+  recipe,
+  recheck,
+  waive,
+  lift,
+  waiveOff,
+  now,
+}: CellPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
+  const [error, setError] = useState<string>()
+  const act = (work: () => Promise<FormResult>) =>
+    startTransition(async () => {
+      const result = await work()
+      setError(result.error)
+      if (!result.error) router.refresh()
+    })
   return (
     <PaneFrame label={`${item.title} on ${asset.url ?? asset.repo ?? asset.id}`}>
       <CellDetail
@@ -157,13 +187,20 @@ export function CellPane({ slug, cell, item, pack, asset, business, history, fai
         now={now}
         fixDisabled
         fixDisabledReason="Fix runs start from your machine, once it is connected (a later phase)."
-        waiveDisabled
-        waiveDisabledReason="Switch the item off for this asset in its standards instead."
+        waiveDisabled={Boolean(waiveOff)}
+        {...(waiveOff ? { waiveDisabledReason: waiveOff } : {})}
+        onWaive={waiver => act(() => waive(waiver))}
+        onLiftWaiver={() => act(lift)}
         onRecheck={() => void recheck()}
         onClose={() => router.push(href(null), { scroll: false })}
         className="shrink-0 overflow-visible"
       />
       <div className="flex flex-col gap-2 px-5 pb-6">
+        {error && (
+          <p role="alert" className="m-0 rounded-box bg-destructive-wash px-3 py-2 text-body text-destructive-strong">
+            {error}
+          </p>
+        )}
         {failingSince && (
           <p className="m-0 text-body text-foreground">
             Failing since{' '}
@@ -201,9 +238,11 @@ export interface ItemPaneProps {
   cells: CellStatus[]
   recipe?: string
   now: number
+  /** Re-checks the item on every asset that follows it; none when it can't be (intrusive, or not followed). */
+  recheck?: () => Promise<void>
 }
 
-export function ItemPane({ item, pack, business, cells, recipe, now }: ItemPaneProps) {
+export function ItemPane({ item, pack, business, cells, recipe, now, recheck }: ItemPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
   return (
@@ -218,6 +257,15 @@ export function ItemPane({ item, pack, business, cells, recipe, now }: ItemPaneP
         onClose={() => router.push(href(null), { scroll: false })}
         className="shrink-0 overflow-visible"
       />
+      {recheck && (
+        <div className="px-5 pb-4">
+          <form action={recheck}>
+            <Submit variant="secondary" size="compact">
+              Re-check on every asset
+            </Submit>
+          </form>
+        </div>
+      )}
       <StandardInfo item={item} recipe={recipe} />
     </PaneFrame>
   )

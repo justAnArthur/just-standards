@@ -57,6 +57,7 @@ for (const viewport of [
     // A cell from the grid: its result, history, item and recipe, at its own URL.
     await page.getByRole('button', { name: /^Favicon and touch icon: / }).click()
     await expect(page).toHaveURL(new RegExp(`cell=${org}-sk-site(%3A|:)website(%2F|/)icons`))
+    const cellUrl = page.url()
     const cellPane = page.getByRole('dialog', { name: `Favicon and touch icon on https://${org}.sk` })
     await expect(cellPane.getByRole('heading', { name: 'Evidence' })).toBeVisible()
     await expect(cellPane.getByRole('heading', { name: 'History' })).toBeVisible()
@@ -80,9 +81,32 @@ for (const viewport of [
     await page.getByRole('button', { name: /^Favicon and touch icon: / }).click()
     await expect(page.getByRole('dialog').getByText('2 checks')).toBeVisible({ timeout: 30_000 })
 
+    // Waive a failing cell, with a reason: the cell shows the waiver, and the settings list it.
+    await page.keyboard.press('Escape')
+    const failingCell = page.getByRole('button', { name: /: Fail$/ }).first()
+    const failingName = (await failingCell.getAttribute('aria-label'))!.replace(/: Fail$/, '')
+    await failingCell.click()
+    const failingPane = page.getByRole('dialog')
+    await failingPane.getByRole('button', { name: 'More actions' }).click()
+    await page.getByRole('menuitem', { name: 'Waive…' }).click()
+    await failingPane.getByLabel('Reason').fill('The client has no logo yet')
+    await failingPane.getByRole('button', { name: 'Waive', exact: true }).click()
+    await expect(failingPane.getByRole('heading', { name: 'Waiver' })).toBeVisible()
+    await expect(failingPane).toContainText('The client has no logo yet')
+    await shoot(page, 'details-5-waived')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('button', { name: `${failingName}: Waived` })).toBeVisible()
+    await page.getByRole('link', { name: 'Settings', exact: true }).first().click()
+    const waivers = page.getByRole('list', { name: 'Waivers' })
+    await expect(waivers).toContainText('The client has no logo yet')
+    await expectAccessible(page)
+    await shoot(page, 'details-6-settings')
+    await waivers.getByRole('button', { name: /^Lift the waiver/ }).click()
+    await expect(page.getByText('No waivers.')).toBeVisible()
+    await page.goBack()
+
     // A deep link opens the same pane.
-    const url = page.url()
-    await page.goto(url)
+    await page.goto(cellUrl)
     await expect(page.getByRole('dialog', { name: `Favicon and touch icon on https://${org}.sk` })).toBeVisible()
 
     // The run that checked it.

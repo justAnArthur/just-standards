@@ -17,13 +17,13 @@ export interface Grid {
 /** What the grid shows: the packs some asset follows, and the items assets switched off, as the engine's waivers. */
 export interface GridStandards {
   packs: LoadedPack[]
-  waivers: { item: string; asset: string; reason: string }[]
+  /** Without an asset, the item is waived on every asset. */
+  waivers: { item: string; asset?: string; reason: string; until?: string }[]
 }
 
 export async function gridOf(db: Db, owner: { id: string; slug: string; name: string }, { packs, waivers }: GridStandards): Promise<Grid> {
   const assets = await db.select().from(asset).where(eq(asset.businessId, owner.id)).orderBy(asset.name)
   const packIds = packs.map(pack => pack.id)
-  const waived = new Map(waivers.map(waiver => [`${waiver.asset}:${waiver.item}`, waiver]))
   const business: Business = {
     id: owner.slug,
     name: owner.name,
@@ -53,19 +53,21 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
   const byKey = new Map(stored.map(row => [`${row.cell.assetId}:${row.cell.item}`, row]))
   const live = run && (run.state === 'queued' || run.state === 'running')
   const runItems = new Set(run?.items ?? [])
+  const runAssets = new Set(run?.assets ?? [])
   const cells: CellStatus[] = []
   for (const row of assets)
     for (const pack of packs)
       for (const item of pack.entries) {
         if (!item.applies_to.includes(row.kind)) continue
-        const waiver = waived.get(`${row.slug}:${item.key}`)
+        // The first waiver of the cell, as the engine's waiverOf finds it.
+        const waiver = waivers.find(w => w.item === item.key && (!w.asset || w.asset === row.slug))
         if (waiver) {
           cells.push({ asset: row.slug, item: item.key, title: item.title, state: 'waived', waiver })
           continue
         }
         const found = byKey.get(`${row.id}:${item.key}`)
         const fresh = found && run && found.cell.checkedAt >= (run.startedAt ?? run.createdAt)
-        const checking = live && (runItems.size === 0 || runItems.has(item.key)) && !fresh
+        const checking = live && (runItems.size === 0 || runItems.has(item.key)) && (runAssets.size === 0 || runAssets.has(row.slug)) && !fresh
         cells.push({
           asset: row.slug,
           item: item.key,

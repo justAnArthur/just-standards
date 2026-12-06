@@ -10,8 +10,11 @@ export interface CheckAsset {
 /** An item an asset skips: the engine's waiver, here for items switched off for one asset. */
 export interface CheckWaiver {
   item: string
-  asset: string
+  /** Every asset when absent. */
+  asset?: string
   reason: string
+  /** The last day it holds, an ISO date. */
+  until?: string
 }
 
 /** A pack source the run's packs come from: cloned at its commit before the checks, with its token if private. */
@@ -33,6 +36,8 @@ export interface CheckRequest {
   assets: CheckAsset[]
   /** `pack/item`; all the business's items when absent. */
   items?: string[]
+  /** Asset ids to check; every asset when absent (a re-check of one cell names one). */
+  onlyAssets?: string[]
   /** A read-only installation token for the run's repos; absent when a pack source of the run isn't trusted. */
   githubToken?: string
 }
