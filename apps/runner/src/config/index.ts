@@ -1,5 +1,5 @@
 // The runner's files in its config dir: config.json (the machine's token, mode 600) and state.json (the last heartbeat).
-import { chmod, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 
@@ -80,7 +80,11 @@ function safeJson(text: string): unknown {
 async function writePrivate(path: string, value: unknown): Promise<void> {
   const dir = join(path, '..')
   await mkdir(dir, { recursive: true, mode: 0o700 })
-  await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
-  // writeFile's mode applies only when it creates the file; an existing one keeps its own.
-  await chmod(path, 0o600)
+  // mkdir's mode applies only when it creates the dir; one made earlier (or by hand) is made private too.
+  await chmod(dir, 0o700)
+  // Written beside it, then renamed over it: a crash midway never leaves half a token.
+  const temp = `${path}.${process.pid}.tmp`
+  await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+  await chmod(temp, 0o600)
+  await rename(temp, path)
 }

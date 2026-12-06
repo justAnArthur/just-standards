@@ -107,7 +107,8 @@ export function api(baseUrl: string, fetchFn: Fetch = fetch): Api {
       throw new ApiError(`could not reach ${base}: ${error instanceof Error ? error.message : String(error)}`, 0)
     }
     const json: unknown = await response.json().catch(() => undefined)
-    if (response.status === 401 && opts.token) throw new Disconnected()
+    // Only the app's own refusal ({ error }) disconnects: a proxy's or a deployment protection's 401 is backed off.
+    if (response.status === 401 && opts.token && z.object({ error: z.string() }).safeParse(json).success) throw new Disconnected()
     if (!(opts.accept ?? new Set([200])).has(response.status)) {
       const sentence = z.object({ error: z.string() }).safeParse(json)
       throw new ApiError(sentence.success ? sentence.data.error : `${path} answered ${response.status} ${response.statusText}`.trim(), response.status)

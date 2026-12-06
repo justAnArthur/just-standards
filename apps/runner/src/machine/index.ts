@@ -85,7 +85,8 @@ export function remoteUrl(config: string, name: string): string | undefined {
 /** `owner/name` for a github.com remote (https, ssh or scp-style), undefined for anything else. */
 export function githubRepo(url: string | undefined): string | undefined {
   if (!url) return undefined
-  const match = url.match(/^(?:(?:https?|ssh|git):\/\/(?:[^@/]+@)?github\.com(?::\d+)?\/|[^@/]+@github\.com:)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i)
+  // `github-work` and the like: SSH host aliases for a second GitHub account, set up in ~/.ssh/config.
+  const match = url.match(/^(?:(?:https?|ssh|git):\/\/(?:[^@/]+@)?github\.com(?::\d+)?\/|[^@/]+@github(?:\.com|-[\w.-]+):)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i)
   return match ? `${match[1]}/${match[2]}` : undefined
 }
 

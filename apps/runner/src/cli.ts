@@ -111,7 +111,7 @@ async function connect(s: Settings, deps: Deps, nameOption: string | undefined):
   const pairing = await client.pairStart({ name, platform: apiPlatform(deps.platform) })
   deps.out(
     [
-      `To connect "${name}" to just-standards, open this page signed in and approve the code:`,
+      `To connect "${name}" to just-standards, open this page signed in, and type the code there:`,
       '',
       `    ${pairing.verificationUriComplete}`,
       '',
@@ -150,6 +150,11 @@ async function connect(s: Settings, deps: Deps, nameOption: string | undefined):
         deps.err('The code expired before it was approved; run `just-standards-runner connect` again.')
         return 1
       case 'approved':
+        // Pairing again replaces the old connection in the app too, so it doesn't linger with a live token.
+        if (existing)
+          await api(existing.url, deps.fetch)
+            .disconnect(existing.token)
+            .catch(() => undefined)
         await writeConfig(s.configDir, { url: s.url, machineId: result.machineId, token: result.token, owner: result.owner, name })
         deps.out(
           [
@@ -263,7 +268,13 @@ function serviceFor(s: Settings, deps: Deps): Service | undefined {
     logFile: logPath(s.configDir),
     bunPath: deps.bunPath,
     cliPath: deps.cliPath,
-    environment: { RUNNER_CONFIG_DIR: s.configDir, RUNNER_SCAN_ROOTS: s.scanRoots.join(',') },
+    // A service starts with an empty PATH: the one it was installed from finds claude, git and gh for the fixes.
+    environment: {
+      RUNNER_CONFIG_DIR: s.configDir,
+      RUNNER_SCAN_ROOTS: s.scanRoots.join(','),
+      JUST_STANDARDS_URL: s.url,
+      ...(deps.env.PATH ? { PATH: deps.env.PATH } : {}),
+    },
   })
 }
 

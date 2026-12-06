@@ -5,7 +5,14 @@ import { z } from 'zod'
 
 export const Env = z.object({
   /** The web app this machine connects to. */
-  JUST_STANDARDS_URL: z.url().default('https://just-standards.vercel.app'),
+  JUST_STANDARDS_URL: z
+    .url()
+    .default('https://just-standards.vercel.app')
+    // The token travels with every request: https, except to this machine itself.
+    .refine(
+      url => /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(url),
+      'JUST_STANDARDS_URL must be https (http only for localhost)',
+    ),
   /** Where the runner keeps its config (the machine's token), its last heartbeat and its log. */
   RUNNER_CONFIG_DIR: z.string().min(1).default('~/.config/just-standards-runner'),
   /** Comma-separated folders searched for git checkouts, up to three levels deep. */

@@ -87,6 +87,15 @@ describe('api', () => {
     expect((error as Error).message).toBe('this machine was disconnected; run `just-standards-runner connect` again')
   })
 
+  test('a 401 that isn’t the app’s own (a proxy, deployment protection) is an error to back off from, not a disconnect', async () => {
+    const f: Fetch = async () => new Response('<html>Authentication Required</html>', { status: 401 })
+    const error = await api('https://app.test', f)
+      .heartbeat('jsr_x', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [] })
+      .catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).not.toBeInstanceOf(Disconnected)
+  })
+
   test('an unexpected body is an error, not a crash', async () => {
     const client = api('https://app.test', fakeFetch([200, { hello: 'world' }]))
     await expect(client.pairStart({ name: 'x', platform: 'linux' })).rejects.toThrow(/unexpected body/)
