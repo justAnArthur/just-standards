@@ -1,5 +1,6 @@
-import { type Context, get, hostOf, type Outcome, pathOf, select, spread } from 'just-standards/sdk'
+import { type Context, get, hostOf, type Outcome, pathOf, spread } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
+import { anchorsOf } from 'just-standards/sdk/site'
 
 const CHECKED = 100
 const CONCURRENCY = 6
@@ -44,12 +45,10 @@ async function probe(url: string): Promise<Probe> {
   }
 }
 
-/** Same-host links of a page, absolute and without their fragment. */
-async function linksOf(html: string, base: string, host: string) {
-  const anchors = await select(html, 'a[href]')
-  return anchors.flatMap(anchor => {
-    const href = anchor.attrs.href?.trim() ?? ''
-    if (!href || href.startsWith('#') || /^(mailto|tel|sms|javascript|data):/i.test(href)) return []
+/** Same-host links of a page, absolute and without their fragment; links within the page itself are left out. */
+async function ownLinks(html: string, base: string, host: string) {
+  return (await anchorsOf(html)).flatMap(({ href }) => {
+    if (!href || href.startsWith('#')) return []
     try {
       const url = new URL(href, base)
       url.hash = ''
@@ -70,7 +69,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
 
   const from = new Map<string, string>()
   for (const page of pages) {
-    for (const link of await linksOf(page.html, page.final, host)) if (!from.has(link)) from.set(link, pathOf(page.url))
+    for (const link of await ownLinks(page.html, page.final, host)) if (!from.has(link)) from.set(link, pathOf(page.url))
   }
   if (from.size === 0) return { state: 'pass', evidence: `no internal links on ${pages.length} pages` }
 
