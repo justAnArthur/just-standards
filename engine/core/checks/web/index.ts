@@ -2,7 +2,22 @@ export { canLaunch, closeBrowser, visit } from './browser.ts'
 export type { Focus, Visit } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './consent.ts'
 export type { ConsentButton } from './consent.ts'
-export { crawl, disallowedForAll, hostOf, outOfIndex, pathOf, resolve, robotsOf, sampled, sitemapOf, sitemapPages, sitemapUrls, spread } from './crawl.ts'
+export {
+  crawl,
+  disallowedForAll,
+  hostOf,
+  outOfIndex,
+  pathOf,
+  resolve,
+  robotsOf,
+  sampled,
+  sitemapOf,
+  sitemapLocs,
+  sitemapPages,
+  sitemapText,
+  sitemapUrls,
+  spread,
+} from './crawl.ts'
 export { BROWSER_UA, CRAWLER_UA, sameForUa, Unverifiable } from './cloaking.ts'
 export { ffprobe, imageSize, KIND_OF, mp4Info, sniff, videoInfo } from './media.ts'
 export type { ImageSize, Sniffed, VideoInfo } from './media.ts'
