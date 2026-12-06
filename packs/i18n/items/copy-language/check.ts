@@ -1,8 +1,4 @@
-import { ai } from '../../../../core/checks/ai.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { sameUrl } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { ai, type Context, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { crawled, isOutcome, langOf, type Locale, oneLanguage, primary, siteOf } from '../../locales.ts'
 
 /** Languages read, and pages per language besides its home: the model reads every page whole. */

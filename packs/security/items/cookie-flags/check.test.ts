@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { html, site } from '../../../seo/fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import cookieFlags, { cookieProblems, parseCookie, sessionLike } from './check.ts'
 
 const page = html('<title>Acme</title>')

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { fold, hasAddress, hasHours, parseLocations, phonesIn, runsOf, samePhone, streetOf, textOf } from './shared.ts'
+import { fold, hasAddress, hasHours, parseLocations, phonesIn, runsOf, samePhone, streetOf, textOf } from 'just-standards/sdk/places'
 
 test('one number, however it is written', () => {
   expect(samePhone('+421 2 2086 2620', '02/2086 2620')).toBe(true)

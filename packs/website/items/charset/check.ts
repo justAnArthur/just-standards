@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 /** HTML §13.2.3.2: a browser looks for `<meta charset>` in the first 1024 bytes only. */
 const PRESCAN = 1024

@@ -54,27 +54,26 @@ afterAll(async () => {
 describe('cells', () => {
   test('an adopted pack applies its items to assets of a matching kind only', () => {
     const cells = cellsOf(ws.businesses[0]!, ws)
-    expect(cells).toHaveLength(8)
+    expect(cells).toHaveLength(7)
     expect(cells.every(cell => cell.asset.id === 'site')).toBe(true)
   })
 
   test('checks run, results are saved, and status reads them back', async () => {
     const business = ws.businesses[0]!
-    const wanted = ['website/meta-basics', 'website/og-video', 'website/structured-data', 'website/llms-txt', 'website/security-headers']
+    const wanted = ['website/meta-basics', 'website/structured-data', 'website/llms-txt', 'website/security-headers']
     const cells = cellsOf(business, ws).filter(cell => wanted.includes(cell.item.key))
     const seen: Result[] = []
     await checkBusiness(ws, business, cells, result => seen.push(result))
 
     const by = Object.fromEntries(seen.map(result => [result.item, result]))
-    expect(Object.keys(by)).toHaveLength(4)
+    expect(Object.keys(by)).toHaveLength(3)
     expect(by['website/meta-basics']?.state).toBe('pass')
-    expect(by['website/og-video']?.state).toBe('pass')
     expect(by['website/structured-data']?.state).toBe('pass')
     expect(by['website/llms-txt']?.state).toBe('fail')
     expect(by['website/llms-txt']?.evidence).toContain('answered 404')
 
     const status = Object.fromEntries((await statusOf(ws, business)).map(cell => [cell.item, cell.state]))
-    expect(status['website/og-video']).toBe('pass')
+    expect(status['website/meta-basics']).toBe('pass')
     expect(status['website/security-headers']).toBe('waived')
     expect(status['website/icons']).toBe('unchecked')
   })

@@ -1,5 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
 import { frameAncestors, home, isOutcome, parseCsp } from '../../headers.ts'
 
 /** Other sites can't put the page in a frame: CSP `frame-ancestors` (header only; a <meta> policy can't set it) or X-Frame-Options. */

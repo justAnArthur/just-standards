@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { grep, listed, perApp, source } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { grep, listed, perApp, source } from 'just-standards/sdk/next'
 
 /** A font stylesheet from a font CDN, in a component (`<link href>`) or a stylesheet (`@import`). */
 const REMOTE_FONTS = /(fonts\.googleapis\.com|fonts\.bunny\.net|use\.typekit\.net|api\.fontshare\.com)/

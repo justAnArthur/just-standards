@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import domainExpiry, { judge, rdapExpiry, registrable, whois, whoisExpiry, whoisServer } from './check.ts'
 
 const now = new Date('2026-11-21T00:00:00Z')

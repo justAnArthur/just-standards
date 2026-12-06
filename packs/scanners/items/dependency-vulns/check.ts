@@ -1,8 +1,6 @@
 import { join } from 'node:path'
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { checkout, isOutcome } from '../../../ai-ready/checkout.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { exec, listed } from '../../shared.ts'
 import { LOCKFILES, type Locked, parseLockfile } from './lockfiles.ts'
 

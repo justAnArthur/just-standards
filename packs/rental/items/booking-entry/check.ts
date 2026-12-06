@@ -1,8 +1,6 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { pathOf, statusOf } from '../../../eu-consumer/links.ts'
-import { textOf, unreachable } from '../../../local-business/shared.ts'
+import { type Context, type Outcome, select } from 'just-standards/sdk'
+import { pathOf, statusOf } from 'just-standards/sdk/links'
+import { textOf, unreachable } from 'just-standards/sdk/places'
 import { homeOf } from '../../shared.ts'
 
 /** Words of a booking or search link, by its text. */

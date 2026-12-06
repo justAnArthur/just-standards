@@ -1,9 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Visit } from '../../../../core/browser.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { type ConsentButton, clickConsent, consentButtons } from '../../../../core/consent.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { siteOf, trackingCookie } from '../../../../core/trackers.ts'
+import { clickConsent, type ConsentButton, consentButtons, type Context, type Outcome, siteOf, trackingCookie, type Visit } from 'just-standards/sdk'
 
 const AFTER_REJECT_MS = 2500
 

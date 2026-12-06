@@ -1,8 +1,5 @@
 import { connect } from 'node:tls'
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome, select } from 'just-standards/sdk'
 
 const MIN_DAYS = 21
 const DAY = 86_400_000

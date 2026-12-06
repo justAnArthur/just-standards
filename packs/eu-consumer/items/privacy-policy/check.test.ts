@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import privacyPolicy from './check.ts'
 
 const page = (lang: string, footer: string) => `<html lang="${lang}"><body><main>text</main><footer>${footer}</footer></body></html>`

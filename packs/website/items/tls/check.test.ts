@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import tls, { judgePeer, mixedContent, peer } from './check.ts'
 
 const HOME = `<html><head>

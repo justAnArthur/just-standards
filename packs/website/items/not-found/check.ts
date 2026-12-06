@@ -1,9 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { resolve } from '../../../../core/checks/http.ts'
-import { hostOf } from '../../../../core/crawl.ts'
-import { get } from '../../../../core/expect.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, hostOf, type Outcome, resolve, select } from 'just-standards/sdk'
 
 const trimSlash = (path: string) => path.replace(/\/+$/, '')
 

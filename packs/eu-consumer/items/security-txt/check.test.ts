@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import securityTxt from './check.ts'
 
 const servers = ['valid', 'expired', 'soft404', 'nocontact', 'missing'].map(name =>

@@ -1,6 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 import { listed } from '../../shared.ts'
 
 /** Observatory's grades, best first. */

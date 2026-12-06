@@ -1,6 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 /** RFC 9116 §3: the file lives at the origin, whatever path the site is served under. */
 export const securityTxtUrl = (url: string) => new URL('/.well-known/security.txt', url).href

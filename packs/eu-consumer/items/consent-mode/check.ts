@@ -1,7 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Visit } from '../../../../core/browser.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import type { Context, Outcome, Visit } from 'just-standards/sdk'
 
 declare const window: any
 

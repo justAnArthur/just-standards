@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { closing, functionSpan, importsFrom, lineAt, listed, perApp, source, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { closing, functionSpan, importsFrom, lineAt, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** The files Next passes `params` (and `searchParams`) to as a Promise since 15. */
 const SPECIAL = /(^|\/)(page|layout|route|default|opengraph-image|twitter-image|icon|apple-icon)\.(tsx|jsx|ts|js|mjs)$/

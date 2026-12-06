@@ -1,7 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { htmlPages, quote, some, textNodes } from '../../shared.ts'
 
 interface Rule {

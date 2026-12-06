@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { answering, askAbout, legalPages } from '../../links.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { answering, askAbout, legalPages } from 'just-standards/sdk/links'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {

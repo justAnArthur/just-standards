@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { configText, functionSpan, lineAt, lines, listed, perApp, source, withoutComments } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { configText, functionSpan, lineAt, lines, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** The route segment config cacheComponents removes (`preferredRegion` is only deprecated, `maxDuration` stays). */
 const SEGMENT = /^\s*export\s+const\s+(dynamic|dynamicParams|revalidate|fetchCache|runtime)\b/

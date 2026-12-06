@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
-import { contextOf, gitRepo } from '../../../ai-ready/fixture.ts'
+import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
 import dependencyVulns, { byPackage, cvss3, fixedIn, severityOf, type Vuln } from './check.ts'
 import { parseLockfile } from './lockfiles.ts'
 

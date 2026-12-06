@@ -1,9 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { join } from 'node:path'
-import { runCheck } from '../../core/checks/index.ts'
-import type { LoadedItem } from '../../core/load.ts'
-import { Item } from '../../core/schema.ts'
-import { html, site } from './fixture.ts'
+import { Item, type LoadedItem, runCheck } from 'just-standards/sdk'
+import { html, site } from 'just-standards/sdk/testing/web'
 
 // The crawl items as their item.yml says, on a site where each page breaks one of them.
 const item = async (id: string) => Item.parse(Bun.YAML.parse(await Bun.file(join(import.meta.dir, 'items', id, 'item.yml')).text())) as LoadedItem

@@ -1,8 +1,5 @@
 import type { Page } from 'playwright-core'
-import type { Focus, Visit } from '../../../../core/browser.ts'
-import type { Context } from '../../../../core/checks/context.ts'
-import { dismissConsent } from '../../../../core/consent.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, dismissConsent, type Focus, type Outcome, type Visit } from 'just-standards/sdk'
 
 declare const document: any, innerHeight: number, scrollY: number
 

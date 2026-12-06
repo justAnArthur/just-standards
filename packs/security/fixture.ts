@@ -1,5 +1,4 @@
-import type { Context } from '../../core/checks/context.ts'
-import type { Outcome } from '../../core/schema.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
 
 /** Runs `check` against a one-page local server answering `body` with `headers` on every path. */
 export async function serve(headers: Record<string, string>, check: (ctx: Context) => Promise<Outcome>, body = '<html><body>Acme</body></html>') {

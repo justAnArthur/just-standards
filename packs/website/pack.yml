@@ -1,11 +1,10 @@
 id: website
-version: 4
+version: 5
 title: Website
-description: What every public website I run carries, so it previews well, gets indexed and is readable by AI tools.
+description: What every public website carries, so it previews well, gets indexed and is readable by AI tools.
 items:
   - meta-basics
   - og-image
-  - og-video
   - icons
   - robots-sitemap
   - structured-data
@@ -23,6 +22,9 @@ items:
   - { id: domain-expiry, since: 4 }
   - { id: theme-color, since: 4 }
 changelog:
+  - version: 5
+    date: 2026-12-06
+    notes: "og-video moved to the personal brand-media pack (packs-justanarthur/): a short loop in link previews is a house preference, not a common standard."
   - version: 4
     date: 2026-11-21
     notes: "Added viewport and charset (must), manifest and domain-expiry (should; domain-expiry reads RDAP, else the registry's WHOIS, which is how .sk is read) and theme-color (nice)."

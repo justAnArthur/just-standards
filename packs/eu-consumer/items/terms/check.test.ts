@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import terms from './check.ts'
 
 const home = (lang: string, links: string) => `<html lang="${lang}"><body><footer>${links}</footer></body></html>`

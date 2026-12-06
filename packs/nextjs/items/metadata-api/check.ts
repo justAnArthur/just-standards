@@ -1,5 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { grep, listed, perApp, source } from '../../next.ts'
+import type { Context } from 'just-standards/sdk'
+import { grep, listed, perApp, source } from 'just-standards/sdk/next'
 
 /** Head tags written by hand: `<head>`, `next/head`, `<meta name|property|…>` in JSX (`itemProp` microdata is fine), and `<title>` outside an SVG. */
 const HAND_WRITTEN = /<head(\s|>)|from\s+['"]next\/head['"]|<meta\s+(name|property|httpEquiv|charSet)=/

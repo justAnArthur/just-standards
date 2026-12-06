@@ -1,9 +1,6 @@
 // What the content items share: the crawl, a page's visible text, and short evidence lists.
-import type { Context } from '../../core/checks/context.ts'
-import { crawl, pathOf, type Page } from '../../core/crawl.ts'
-import { decode } from '../../core/html.ts'
-import type { Outcome } from '../../core/schema.ts'
-import { challenged } from '../firewall.ts'
+import { type Context, crawl, decode, type Outcome, type Page, pathOf } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 /** The crawl's page count: the same as the seo items', so the site is crawled once. */
 export const PAGES = 20

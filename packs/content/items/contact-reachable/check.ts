@@ -1,7 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { decode } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, decode, type Outcome, pathOf } from 'just-standards/sdk'
 import { htmlPages, quote, some, textNodes } from '../../shared.ts'
 
 /** What a contact page is called, in the sites' languages, in a link's path or text. */

@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlPages, some } from '../../shared.ts'
+import { type Context, type Outcome, pathOf } from 'just-standards/sdk'
+import { htmlPages, some } from 'just-standards/sdk/seo'
 
 /**
  * What passes:

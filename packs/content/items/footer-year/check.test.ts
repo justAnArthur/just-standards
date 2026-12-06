@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { html, site } from '../../../seo/fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import footerYear, { judge, siteNotice } from './check.ts'
 
 const now = new Date('2026-11-21T10:00:00Z')

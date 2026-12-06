@@ -1,9 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { hostOf, pathOf, spread } from '../../../../core/crawl.ts'
-import { get } from '../../../../core/expect.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlPages, pool, some } from '../../shared.ts'
+import { type Context, get, hostOf, type Outcome, pathOf, select, spread } from 'just-standards/sdk'
+import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 
 const CHECKED = 100
 const CONCURRENCY = 6

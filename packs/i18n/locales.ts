@@ -1,10 +1,6 @@
 // What the i18n items share: the languages a site declares on its home page, and where each one's home is.
-import type { Context } from '../../core/checks/context.ts'
-import { crawl, pathOf, type Page } from '../../core/crawl.ts'
-import { get } from '../../core/expect.ts'
-import { select, type Element } from '../../core/html.ts'
-import type { Outcome } from '../../core/schema.ts'
-import { challenged } from '../firewall.ts'
+import { type Context, crawl, type Element, get, type Outcome, type Page, pathOf, select } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 export interface Locale {
   /** as declared: `sk`, `en-GB` */

@@ -1,8 +1,6 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { decode } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { FAQ } from '../../../ai-visibility/pages.ts'
-import { fold, jsonLd, page, pathOf, some, textOf, type Node, typesOf, unreachable } from '../../../local-business/shared.ts'
+import { type Context, decode, type Outcome } from 'just-standards/sdk'
+import { FAQ } from 'just-standards/sdk/pages'
+import { fold, jsonLd, type Node, page, pathOf, some, textOf, typesOf, unreachable } from 'just-standards/sdk/places'
 import { homeOf } from '../../shared.ts'
 
 const plain = (value: unknown) => fold(decode(typeof value === 'string' ? value : '').replace(/<[^>]+>/g, ' '))

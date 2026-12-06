@@ -1,6 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { allLocations, brandOf, describe, hasAddress, hasHours, indexable, locationPage, pathOf, some, survey, textOf, unreachable } from '../../shared.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { allLocations, brandOf, describe, hasAddress, hasHours, indexable, locationPage, pathOf, some, survey, textOf, unreachable } from 'just-standards/sdk/places'
 
 export default async function locationPages(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }

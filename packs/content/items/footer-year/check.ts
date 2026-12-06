@@ -1,8 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import { decode } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, decode, get, type Outcome } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 import { quote } from '../../shared.ts'
 
 /** Days into January when last year's notice still passes: a deploy over the holidays isn't a forgotten footer. */

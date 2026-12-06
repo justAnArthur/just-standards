@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf, sitemapOf, sitemapPages } from '../../../../core/crawl.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlPages } from '../../shared.ts'
+import { type Context, type Outcome, pathOf, sitemapOf, sitemapPages } from 'just-standards/sdk'
+import { htmlPages } from 'just-standards/sdk/seo'
 
 const SHOWN = 3
 

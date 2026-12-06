@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { CONTEXT, html, kept, neglected, site, withContext } from '../../fixture.ts'
+import { CONTEXT, html, kept, neglected, site, withContext } from 'just-standards/sdk/testing/places'
 import locationPages from './check.ts'
 
 const good = kept()

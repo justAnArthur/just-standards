@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { closeBrowser } from '../../core/browser.ts'
-import { browserAvailable, checkItem, html, serve } from '../../core/fixtures/browser.ts'
+import { closeBrowser } from 'just-standards/sdk'
+import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
 
 // a real browser: loading a page, letting it settle and probing it takes seconds
 setDefaultTimeout(60_000)

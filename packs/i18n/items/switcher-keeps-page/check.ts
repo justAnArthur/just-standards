@@ -1,8 +1,4 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf } from '../../../../core/crawl.ts'
-import { sameUrl } from '../../../../core/expect.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
+import { type Context, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { alternatesOf, crawled, isOutcome, langOf, oneLanguage, primary, siteOf, switchTarget, type Site } from '../../locales.ts'
 
 /** Inner pages whose switcher is read. */

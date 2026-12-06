@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { site } from '../../../seo/fixture.ts'
+import { site } from 'just-standards/sdk/testing/web'
 import charset, { charsetProblem } from './check.ts'
 
 const bytes = (text: string) => new TextEncoder().encode(text)

@@ -1,7 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { perApp, rangeOf } from '../../next.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { perApp, rangeOf } from 'just-standards/sdk/next'
 
 const registry = () => process.env.STANDARDS_NPM_REGISTRY ?? 'https://registry.npmjs.org'
 

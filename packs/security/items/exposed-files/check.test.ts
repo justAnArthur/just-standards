@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, site } from '../../../seo/fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import exposedFiles from './check.ts'
 
 const page = html('<title>Acme</title>', '<h1>Acme</h1>')

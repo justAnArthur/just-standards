@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, ld, site } from '../../../local-business/fixture.ts'
+import { html, ld, site } from 'just-standards/sdk/testing/places'
 import fleetData, { lacksOf } from './check.ts'
 
 const car = (name: string, offers: unknown) => ld({ '@type': 'Product', name, offers })

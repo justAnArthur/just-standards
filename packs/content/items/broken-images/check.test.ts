@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, site } from '../../../seo/fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import brokenImages, { imagesOf, shown } from './check.ts'
 
 const png = () => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } })

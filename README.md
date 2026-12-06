@@ -2,7 +2,7 @@
 
 # just-standards
 
-Standards for everything I run, written as packs. Each standard in a pack is a check that measures it and a recipe that fixes it. A business adopts packs. Every asset it owns (a website, a web app, a repo) is checked against them, and a failing cell goes to Claude Code, which comes back with a pull request.
+Standards, written as packs. Each standard in a pack is a check that measures it and a recipe that fixes it. A business adopts packs. Every asset it owns (a website, a web app, a repo) is checked against them, and a failing cell goes to Claude Code, which comes back with a pull request.
 
 **Status:** the CLI, two packs (`website`, `repo`) and the desktop app's grid work; the app is a [just-apps](https://github.com/justAnArthur/just-apps) app in `app/`. Turning a failing cell into a Claude Code run and a pull request is next; see the [MVP spec](docs/mvp-spec.md).
 
@@ -11,10 +11,11 @@ Standards for everything I run, written as packs. Each standard in a pack is a c
 ```text
 core/           model, pack loader, check runners (http, crawl, dns, psi, browser, repo, github, script, ai), fix prompts
 cli/            the `standards` CLI
+core/pack-sources.ts  pack sources: packs loaded from other repos (`packs.yml` in the workspace)
 app/            the desktop app (just-apps: mounted at apps/standards there, builds only inside just-apps)
 stacks/         what fix runs learned about a stack (next, payload-next), added to prompts
 packs/RECIPE.md the recipe template every item follows
-packs/website/        og tags, og:video, icons, robots + sitemap, sitemap health, JSON-LD, llms.txt, security headers, hero, canonical host, 404, TLS, lang, viewport, charset, manifest, domain expiry, theme-color
+packs/website/        og tags, icons, robots + sitemap, sitemap health, JSON-LD, llms.txt, security headers, hero, canonical host, 404, TLS, lang, viewport, charset, manifest, domain expiry, theme-color
 packs/sharing/        the full Open Graph set, a 1200×630 share image, the X large-image card
 packs/seo/            titles, descriptions, self canonicals, one h1, hreflang, internal links, alt text, indexable, breadcrumbs, URL hygiene
 packs/ai-visibility/  AI crawlers let through, server-rendered content, entity facts, customer answers
@@ -29,9 +30,9 @@ packs/local-business/ LocalBusiness JSON-LD per location, location pages, NAP, m
 packs/rental/         booking entry, fleet data, FAQPage, rental terms, prices with VAT
 packs/scanners/       Mozilla Observatory, W3C Nu checker, OSV for dependencies, gitleaks, the repo's lint and typecheck
 packs/nextjs/         no segment config under cacheComponents, next/image, next/font, the Metadata API, a current Next
-packs/payload-www/    Payload sites built on payload-www: public API, current toolkit, org plugins, S3 media, migrations, import map, redirects, CMS 404, theme tokens
-packs/ai-ready/       AGENTS.md, a design system, brand assets, .env.example, content source, sites map
-packs/repo/           README, banner, description, topics, homepage, license, .gitignore, no .env; its fixer is the repo-standard skill
+packs/payload/        Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview
+packs/repo/           README from the code, description, homepage, license, .gitignore, no .env, AGENTS.md, .env.example
+sdk/            the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
 docs/           the MVP spec, the milestones, the M8 plan
 assets/         brand masters (logo, app icon, lockups) and social images
 ```
@@ -54,6 +55,8 @@ bun cli/standards.ts status [business…]                the saved state of ever
 bun cli/standards.ts prompt <business> <asset> <item>  the fix instructions for a worker
 bun cli/standards.ts spec <business> <asset>           every adopted standard by category, with recipes: a definition of done
 bun cli/standards.ts validate                          load the workspace and every pack
+bun cli/standards.ts packs                             every loaded pack and its source (built-in, a pack source, the workspace)
+bun cli/standards.ts packs sync                        clone or update the git pack sources in the workspace's packs.yml
 bun cli/standards.ts fix <business> <asset> <item…> --worker <id> [--interactive]
                                                        a worker fixes the items in a new worktree and opens a PR
 bun cli/standards.ts runs [business…]                  the fix runs, newest first
@@ -92,106 +95,38 @@ waivers:
   - { item: website/og-video, asset: site, reason: no brand video yet, until: 2027-01-31 }
 ```
 
-## The repo pack
+## Packs from other repos
 
-A [Claude Code](https://claude.com/claude-code) skill that brings a GitHub repo up to one standard: a README written from the code, a banner, Mermaid diagrams where the code has structure, description, topics, homepage, license, `.gitignore`, and archive state. It plans first and changes nothing on GitHub until you add `--apply`.
-
-Built while auditing the 107 repos on this account, and the rules come from that run: coursework kept in its original language under an English summary, no license on code other people wrote, secrets reported and never printed.
-
-### Install
-
-```bash
-git clone https://github.com/justAnArthur/just-standards ~/Projects/just-standards
-```
-
-```bash
-ln -s ~/Projects/just-standards/packs/repo ~/.claude/skills/repo-standard
-```
-
-```bash
-npm install --prefix ~/Projects/just-standards/packs/repo/scripts
-```
-
-Requirements:
-
-- `gh`, logged in with the `repo` scope (`gh auth status`)
-- `git` and Node 18+
-- `rsvg-convert` to preview banners as PNG (`brew install librsvg`)
-- network access for `npx @mermaid-js/mermaid-cli`, which checks that diagrams parse
-- optional: `gitleaks`, for scanning history for secrets
-
-Then make it yours: edit the **Configuration** table at the top of [`packs/repo/SKILL.md`](packs/repo/SKILL.md) (owner, your git author names, licenses, university topic), and the copyright holder in [`packs/repo/assets/licenses/MIT.txt`](packs/repo/assets/licenses/MIT.txt).
-
-### Use
-
-In Claude Code:
+The packs here are generic: what any site or repo should meet. Anyone can keep their own standards in their own repo and load them next to these, as a **pack source**:
 
 ```text
-/repo-standard my-repo                          audit and plan; changes nothing
-/repo-standard my-repo --apply                  write README, banner, metadata, license; push; archive if the tier says so
-/repo-standard my-repo --tier portfolio --apply pick the tier yourself
+my-standards/
+  standards.yml                 sdk: 1      the SDK major its checks are written for
+  packs/<pack>/pack.yml         the same format as packs/ here
+  packs/<pack>/items/<item>/    item.yml, recipe.md, check.ts, check.test.ts
 ```
 
-Plain requests work too: "standardize my-repo", "run the repo standard over all my coursework repos". For many repos, the skill works in batches and finishes one repo for you to check before doing the rest.
+A check imports only the SDK, never a path into this repo or into another pack:
 
-The two scripts also work without Claude:
-
-```bash
-# what's missing in one repo, as JSON
-bash ~/.claude/skills/repo-standard/scripts/audit.sh owner/repo | jq .gaps
-
-# render a banner from a spec (fields documented at the top of banner.mjs)
-node ~/.claude/skills/repo-standard/scripts/banner.mjs references/banner-examples/flagship-modo.json banner.svg
+```ts
+import { type Context, crawl, type Outcome } from 'just-standards/sdk'
+import { perApp } from 'just-standards/sdk/next'
 ```
 
-### Tiers
+A workspace lists its sources in `packs.yml`:
 
-| tier | for | gets |
-|---|---|---|
-| `flagship` | public, maintained | banner, full README with diagrams, description, 3–8 topics, homepage, MIT license, `.gitignore` |
-| `portfolio` | public, finished: coursework, hackathons, thesis, hiring challenges | banner, portfolio README with results, CC BY-NC-ND 4.0 license, then archived |
-| `private` | private, still used | short README, description |
-| `notes` | study notes, vaults | one-paragraph README, description, then archived |
-| `fork` | forks | a description saying what the fork is for; code untouched |
-| `skip` | anything you exclude | nothing |
-
-### How it works
-
-```mermaid
-flowchart LR
-  A[audit.sh: metadata and gaps] --> B[Read the code]
-  B --> C{Tier}
-  C --> D[README from a template]
-  D --> E[Banner and diagrams]
-  E --> F[Description, topics, homepage]
-  F --> G[License and .gitignore]
-  G --> H{Release workflow on push?}
-  H -->|no| I[Push to main]
-  H -->|yes| J[Pull request]
-  I --> K[Archive if the tier says so]
-  J --> K
+```yaml
+- id: justanarthur
+  path: ~/Projects/justanarthur/standards-justanarthur   # a local checkout, used as it is
+- id: acme
+  git: https://github.com/acme/standards.git              # cloned by `standards packs sync`
+  ref: v1.2.0
 ```
 
-Every claim in a README has to come from the code or the existing docs. When the code does something other than what the title promises, the README says what the code does.
+When a source loads, the engine links `just-standards` inside it to itself, so a source's checks always run against the SDK of the engine running them. A source can't reuse the id of a built-in pack or of another source. `standards packs` lists every loaded pack and where it came from. The SDK and the rules for pack authors are in [docs/packs.md](docs/packs.md).
 
-### What it won't do
-
-Without your confirmation for that exact repo, it never deletes a repo, changes visibility, force-pushes, rewrites history, closes or merges PRs, or touches a fork's code. It never prints secret values; it untracks them and tells you what to rotate. It adds no license where other people wrote the code.
-
-### Structure
-
-```text
-packs/repo/SKILL.md                      configuration, tiers, procedure, guardrails
-packs/repo/references/readme.md          README templates per tier
-packs/repo/references/visuals.md         banner, diagram, screenshot and badge rules
-packs/repo/references/topics.md          topic vocabulary and course codes
-packs/repo/references/banner-examples/   two complete banner specs
-packs/repo/scripts/audit.sh              one-repo audit → JSON with gaps
-packs/repo/scripts/banner.mjs            banner renderer: outlined Inter / Geist Mono, light and dark in one SVG
-packs/repo/assets/licenses/              MIT and CC BY-NC-ND 4.0 texts
-packs/repo/assets/fonts/                 Inter and Geist Mono, with their OFL license files
-```
+justAnArthur's own standards (the payload-www toolkit, the repo house style and its `repo-standard` skill, the agent conventions, og:video) are such a source: [standards-justanarthur](https://github.com/justAnArthur/standards-justanarthur).
 
 ## License
 
-[MIT](LICENSE). The fonts in `packs/repo/assets/fonts` are under the SIL Open Font License (license files next to them). `packs/repo/assets/licenses/CC-BY-NC-ND-4.0.txt` is Creative Commons' legal code, shipped for the portfolio tier.
+[MIT](LICENSE).

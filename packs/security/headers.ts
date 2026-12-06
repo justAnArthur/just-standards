@@ -1,8 +1,6 @@
 // What the security items share: the home page's response, and Content-Security-Policy read into directives.
-import type { Context } from '../../core/checks/context.ts'
-import { get } from '../../core/expect.ts'
-import type { Outcome } from '../../core/schema.ts'
-import { challenged } from '../firewall.ts'
+import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 export interface Home {
   url: string

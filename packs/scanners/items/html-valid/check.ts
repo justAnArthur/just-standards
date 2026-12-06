@@ -1,11 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '../../../../core/checks/context.ts'
-import { crawl, type Page, pathOf } from '../../../../core/crawl.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, crawl, get, type Outcome, type Page, pathOf } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 import { exec, listed, spaced } from '../../shared.ts'
 
 /** The home page and two pages sampled from the sitemap. */

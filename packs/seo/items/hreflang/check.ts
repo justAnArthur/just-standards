@@ -1,9 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { pathOf, type Page } from '../../../../core/crawl.ts'
-import { get, sameUrl } from '../../../../core/expect.ts'
-import { select } from '../../../../core/html.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { htmlPages, pool, some } from '../../shared.ts'
+import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 
 /** How many alternate URLs are fetched to check they answer 200 and link back. */
 const FETCHED = 40

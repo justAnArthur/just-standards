@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from '../../../../core/checks/context.ts'
+import type { Context } from 'just-standards/sdk'
 import canonicalHost, { judgeHosts, otherHost } from './check.ts'
 
 // Two names for one server: `localhost` serves the site, `127.0.0.1` is the alias, behaving as `alias` says.

@@ -1,8 +1,5 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import { resolve } from '../../../../core/checks/http.ts'
-import { get } from '../../../../core/expect.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { challenged } from '../../../firewall.ts'
+import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 import { isOutcome, oneLanguage, siteOf } from '../../locales.ts'
 
 /** Locale prefixes no site has: `xx` is no language, `ZZ` no region. */

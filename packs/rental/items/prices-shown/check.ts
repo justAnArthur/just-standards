@@ -1,8 +1,7 @@
-import type { Context } from '../../../../core/checks/context.ts'
-import type { Outcome } from '../../../../core/schema.ts'
-import { PRICING } from '../../../ai-visibility/pages.ts'
-import { askAbout, pick, statusOf } from '../../../eu-consumer/links.ts'
-import { unreachable } from '../../../local-business/shared.ts'
+import type { Context, Outcome } from 'just-standards/sdk'
+import { PRICING } from 'just-standards/sdk/pages'
+import { askAbout, pick, statusOf } from 'just-standards/sdk/links'
+import { unreachable } from 'just-standards/sdk/places'
 import { fleetPages, homeOf } from '../../shared.ts'
 
 const FEES = /poplatk|\bfees\b|charges|extras|gebühren/

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, site } from '../../fixture.ts'
+import { html, site } from 'just-standards/sdk/testing/web'
 import breadcrumbs from './check.ts'
 
 const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`

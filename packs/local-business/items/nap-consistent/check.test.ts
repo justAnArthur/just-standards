@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { html, kept, ld, neglected, site } from '../../fixture.ts'
+import { html, kept, ld, neglected, site } from 'just-standards/sdk/testing/places'
 import napConsistent from './check.ts'
 
 const good = kept()
