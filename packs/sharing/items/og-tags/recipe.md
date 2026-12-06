@@ -1,18 +1,29 @@
 ## Done when
-The check passes on the PR's preview, and a share card for the home page takes everything from the site rather than guessing: `og:title`, `og:description`, `og:url` (absolute, the page's own URL), `og:type` (`website` for the home page, `article` for posts), `og:site_name` and `og:locale` in Open Graph's `language_TERRITORY` form (`sk_SK`, `en_GB`), with `og:locale:alternate` for each other language the site has.
+The check passes on the PR's preview, and every crawled page's share card names that page: `og:title` (10–95 characters, the page's own, not the site name, no other page's), `og:description` (30–300 characters, not the title, no other page's), `og:url` (absolute, the page's own URL, which is what its canonical names), `og:type` (`website` for the home page, `article` for posts), `og:site_name`, `og:locale` in Open Graph's `language_TERRITORY` form (`sk_SK`, `en_GB`), and `twitter:card` = `summary_large_image` with an image for it (`twitter:image`, or the `og:image` X falls back to).
 
 ## Make what is missing
-Everything comes from what the site already has: the title and description from the page's metadata, the site name from the brand, the locale from the page's `lang` and the business context's country. Set them once in the shared layout so every page inherits them, and per page only what differs (title, description, URL, type).
+Everything comes from what each page already has: the title and description from the page's metadata (see `seo/titles` and `seo/descriptions`), the URL from the canonical helper, the site name from the brand, the locale from the page's `lang` and the business context's country. Set the shared tags once in the layout and the per-page ones (title, description, URL, type) from each route, from the same values as its `<title>` and description.
 
 ## Stacks
-- **Next.js:** `metadata.openGraph = { title, description, url: '/', siteName, locale: 'sk_SK', alternateLocale: ['en_GB'], type: 'website' }` in the root layout, with `metadataBase` so `url` comes out absolute. A page's `openGraph` replaces the layout's whole object: a page that sets one repeats `siteName`, `locale` and `type` (spread a shared base object).
+- **Next.js:** `metadata.openGraph = { siteName, locale, alternateLocale, type: 'website' }` and `metadata.twitter = { card: 'summary_large_image' }` in the root layout, with `metadataBase`; each route's `generateMetadata` returns `openGraph: { ...shared, title, description, url: <its path> }`. A page's `openGraph` replaces the layout's whole object: spread a shared base, or `siteName`, `locale` and `type` disappear.
 - **Payload + Next:** the site name and locales from the site-settings global and the Payload localization config, in `generateMetadata`; the page's own SEO fields for title and description.
 - **Astro:** the tags in the shared `<Seo>` component, with `og:url` from `new URL(Astro.url.pathname, Astro.site)`.
 
 ## Hand off only when
 Never: every value is on the site already.
 
+## Owning layer
+- **Next.js / Astro:** the site's metadata: the layout's shared Open Graph base and each route's per-page part.
+- **Payload + Next on the shared toolkit (payload-www):** the toolkit's metadata builder (SEO plugin `generateTitle`/`generateURL`, the Open Graph base) for every site at once; the site name and locales are CMS content in the settings global.
+- Don't touch: the `<title>` and description themselves (that's `seo/titles` and `seo/descriptions`), other sites' brand values in a shared repo.
+
+## Forbidden shortcuts
+- Any non-empty string to fill a tag (`og:title="x"`), or the site name as every page's `og:title`.
+- The home page's `og:url`, title or description on every page.
+- `og:url` built from the request URL (with its query), or from a preview host.
+- `summary_large_image` with no `og:image` or `twitter:image` behind it.
+- `og:description` that repeats `og:title`.
+
 ## Don't
-- Don't set `og:url` to the request's host or a preview URL: build it from the production origin.
 - Don't write `og:locale` as `sk` or `sk-SK`: Open Graph expects `sk_SK`.
-- Don't give every page the home page's `og:url`.
+- Don't use `property="twitter:card"`: X reads `name=`.
