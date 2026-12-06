@@ -1,7 +1,8 @@
 import type { Page } from 'playwright-core'
 import { type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import type { DomDocument } from 'just-standards/sdk/dom'
 
-declare const document: any, innerHeight: number, scrollTo: (x: number, y: number) => void
+declare const document: DomDocument, innerHeight: number, scrollTo: (x: number, y: number) => void
 
 /** Smaller than this (CSS px²) is an icon or a logo, not a content image. */
 const CONTENT_AREA = 100 * 100
@@ -33,8 +34,8 @@ export async function probe(page: Page): Promise<Shown[]> {
   await page.evaluate(() => scrollTo(0, 0))
   return page.evaluate(() =>
     [...document.images]
-      .filter((img: any) => img.complete && img.naturalWidth > 0 && /^https?:/.test(img.currentSrc || img.src))
-      .map((img: any) => {
+      .filter(img => img.complete && img.naturalWidth > 0 && /^https?:/.test(img.currentSrc || img.src))
+      .map(img => {
         const rect = img.getBoundingClientRect()
         return { src: img.currentSrc || img.src, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, width: rect.width, height: rect.height }
       }),

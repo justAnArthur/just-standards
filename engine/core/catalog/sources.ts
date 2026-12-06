@@ -1,6 +1,5 @@
 import { join } from 'node:path'
-import { readable } from '../checks/index.ts'
-import { get } from '../checks/index.ts'
+import { get, readable } from '../checks/index.ts'
 import { BUNDLED_PACKS, type Workspace } from '../workspace/index.ts'
 
 /** What `standards sources` last read of each source URL: its text's hash and when. Committed beside the packs. */

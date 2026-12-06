@@ -1,5 +1,4 @@
-import { crawl, pathOf } from '../web/index.ts'
-import { select } from '../web/index.ts'
+import { crawl, pathOf, select } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { expectOne } from './http.ts'

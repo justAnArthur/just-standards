@@ -1,11 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { cellsOf, checkCell } from '../checks/index.ts'
-import { run } from '../shell/index.ts'
-import { alias, authorize } from '../checks/index.ts'
-import { ConfigError, type Workspace } from '../workspace/index.ts'
-import { ghBin } from '../shell/index.ts'
-import type { Preview, RunRecord } from '../workspace/index.ts'
+import { alias, authorize, cellsOf, checkCell } from '../checks/index.ts'
+import { ghBin, run } from '../shell/index.ts'
+import { ConfigError, type Preview, type RunRecord, type Workspace } from '../workspace/index.ts'
 
 const BYPASS_HEADER = 'x-vercel-protection-bypass'
 

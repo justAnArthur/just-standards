@@ -1,3 +1,4 @@
+import { env } from '../env/index.ts'
 // Running programs: a command's output, the gh binary, and reading a process's output line by line.
 
 export async function run(cmd: string[], cwd?: string) {
@@ -8,7 +9,7 @@ export async function run(cmd: string[], cwd?: string) {
 
 export class RunError extends Error {}
 
-export const ghBin = () => process.env.STANDARDS_GH_BIN ?? 'gh'
+export const ghBin = () => env().STANDARDS_GH_BIN
 
 /** A byte stream as its lines, without the newlines. */
 export async function* lines(stream: ReadableStream<Uint8Array>) {

@@ -1,8 +1,7 @@
 import { assertValue, get, isPreview } from '../expect.ts'
-import { select } from '../web/index.ts'
+import { resolve, select } from '../web/index.ts'
 import type { Check, HttpExpect, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
-import { resolve } from '../web/index.ts'
 
 type HttpCheck = Extract<Check, { kind: 'http' }>
 

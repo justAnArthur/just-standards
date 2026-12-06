@@ -1,9 +1,7 @@
 import { join } from 'node:path'
 import { cellsOf, checkBusiness } from '../checks/index.ts'
-import { run } from '../shell/index.ts'
-import type { Workspace } from '../workspace/index.ts'
-import { ghBin } from '../shell/index.ts'
-import type { Result } from '../workspace/index.ts'
+import { ghBin, run } from '../shell/index.ts'
+import type { Result, Workspace } from '../workspace/index.ts'
 
 /** A PR label naming a standard it touches: `std:website/og-video`. */
 export const LABEL_PREFIX = 'std:'

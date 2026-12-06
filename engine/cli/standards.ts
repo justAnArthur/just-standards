@@ -1,22 +1,12 @@
 #!/usr/bin/env bun
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { type CellStatus, cellsOf, checkBusiness, statusOf } from '../core/checks/index.ts'
-import { closeBrowser } from '../core/checks/index.ts'
-import { allowWorker, clone, initWorkspace, removeBusiness, removeWorker, setBusiness, setWorker } from '../core/workspace/index.ts'
-import { fix } from '../core/fix/index.ts'
-import { githubLogin, githubStatus } from '../core/fix/index.ts'
-import { ConfigError, expandHome, loadWorkspace, type Workspace } from '../core/workspace/index.ts'
-import { readSources, syncSources } from '../core/workspace/index.ts'
-import { serveMcp } from '../core/fix/index.ts'
-import { fixPrompt, PromptError, specOf } from '../core/fix/index.ts'
-import { recheckLabeled } from '../core/fix/index.ts'
-import { importProblems } from '../core/catalog/index.ts'
-import { recipeProblems } from '../core/catalog/index.ts'
-import { checkSources } from '../core/catalog/index.ts'
-import { listRuns, mergePr, prView, syncRuns, transcriptOf } from '../core/fix/index.ts'
+import { cellsOf, type CellStatus, checkBusiness, closeBrowser, statusOf } from '../core/checks/index.ts'
+import { allowWorker, clone, ConfigError, expandHome, initWorkspace, loadWorkspace, readSources, removeBusiness, removeWorker, type Result, setBusiness, setWorker, syncSources, type Workspace } from '../core/workspace/index.ts'
+import { fix, fixPrompt, githubLogin, githubStatus, listRuns, mergePr, PromptError, prView, recheckLabeled, serveMcp, specOf, syncRuns, transcriptOf } from '../core/fix/index.ts'
+import { checkSources, importProblems, recipeProblems } from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
-import type { Result } from '../core/workspace/index.ts'
+import { env } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
 
@@ -160,7 +150,7 @@ async function model(ws: Workspace) {
 async function main() {
   const [command, ...rest] = positionals
   if (flags.help || !command) return console.log(USAGE)
-  const dir = flags.workspace ?? process.env.STANDARDS_WORKSPACE ?? process.cwd()
+  const dir = flags.workspace ?? env().STANDARDS_WORKSPACE ?? process.cwd()
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {

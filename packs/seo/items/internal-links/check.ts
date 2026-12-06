@@ -18,7 +18,9 @@ async function request(url: string) {
   try {
     const head = await get(url, { method: 'HEAD', redirect: 'manual' })
     if (head.status < 400) return head
-  } catch {}
+  } catch {
+    // HEAD failed or isn't allowed: try GET below
+  }
   try {
     const response = await get(url, { redirect: 'manual' })
     await response.body?.cancel()

@@ -1,7 +1,6 @@
 import { join } from 'node:path'
 import { assertValue } from '../expect.ts'
-import { expandHome } from '../../workspace/index.ts'
-import type { Asset, Check, Outcome, RepoExpect } from '../../workspace/index.ts'
+import { type Asset, type Check, expandHome, type Outcome, type RepoExpect } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { remoteFile } from './github.ts'
 import { run } from '../../shell/index.ts'

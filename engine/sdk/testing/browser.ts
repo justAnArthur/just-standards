@@ -1,8 +1,6 @@
 // For tests of browser items: a real Chromium, the bundled packs, and a site served from `Bun.serve`.
-import { canLaunch } from '../../core/checks/index.ts'
-import { runCheck } from '../../core/checks/index.ts'
-import { BUNDLED_PACKS, loadPacks } from '../../core/workspace/index.ts'
-import type { Asset, Business } from '../../core/workspace/index.ts'
+import { canLaunch, runCheck } from '../../core/checks/index.ts'
+import { type Asset, BUNDLED_PACKS, type Business, loadPacks } from '../../core/workspace/index.ts'
 import { loopback } from './loopback.ts'
 
 const launchable = canLaunch()

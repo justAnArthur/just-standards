@@ -1,7 +1,8 @@
 import type { Page } from 'playwright-core'
 import type { Context, Outcome, Visit } from 'just-standards/sdk'
+import type { DomDocument, DomElement } from 'just-standards/sdk/dom'
 
-declare const document: any, innerHeight: number, innerWidth: number
+declare const document: DomDocument, innerHeight: number, innerWidth: number
 
 /** Motion shorter than this is a state change (a hover, a fade), not something that moves on its own. */
 const MAX_MS = 500
@@ -19,12 +20,12 @@ interface Moving {
 
 /** In the page: the visible animations running now that last longer than `max`, and playing videos. */
 function moving(max: number): Moving[] {
-  const describe = (el: any) => {
+  const describe = (el: DomElement | null | undefined) => {
     if (!el?.tagName) return 'an element'
     const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/)[0] : ''
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls ? `.${cls}` : ''}`
   }
-  const onScreen = (el: any) => {
+  const onScreen = (el: DomElement | null | undefined) => {
     if (!el?.getBoundingClientRect || !el.checkVisibility?.({ checkOpacity: false, checkVisibilityCSS: true })) return false
     const r = el.getBoundingClientRect()
     return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth
@@ -32,9 +33,10 @@ function moving(max: number): Moving[] {
   const found: Moving[] = []
   for (const animation of document.getAnimations()) {
     if (animation.playState !== 'running') continue
-    const target = animation.effect?.target
-    if (!onScreen(target)) continue
-    const timing = animation.effect.getComputedTiming()
+    const effect = animation.effect
+    const target = effect?.target
+    if (!effect || !onScreen(target)) continue
+    const timing = effect.getComputedTiming()
     const ms = timing.activeDuration === Infinity ? null : Number(timing.activeDuration)
     if (ms !== null && ms <= max) continue
     const kind = animation.animationName ? 'CSS animation' : animation.transitionProperty ? 'CSS transition' : 'script animation'

@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCheck } from './index.ts'
 import { forgetPsi } from './psi.ts'
-import type { LoadedItem } from '../../workspace/index.ts'
-import { Check, type Asset, type Business } from '../../workspace/index.ts'
+import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 
 // A site: three pages in the sitemap, one with a duplicate title, one without a canonical; a DNS and a PSI endpoint.
 const page = (title: string, canonical?: string, h1s = 1) =>

@@ -3,9 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cellsOf, checkBusiness, statusOf } from './cells.ts'
-import { loadWorkspace, type Workspace } from '../workspace/index.ts'
+import { loadWorkspace, type Result, type Workspace } from '../workspace/index.ts'
 import { fixPrompt } from '../fix/index.ts'
-import type { Result } from '../workspace/index.ts'
 
 const page = (origin: string) => `<!doctype html><html lang="en"><head>
 <title>Widgets for every workshop · Acme</title>

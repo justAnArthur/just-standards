@@ -5,9 +5,8 @@ import { join } from 'node:path'
 import { statusOf } from '../checks/index.ts'
 import { fix } from './fix.ts'
 import { recheckLabeled } from './labels.ts'
-import { ConfigError, loadWorkspace } from '../workspace/index.ts'
+import { ConfigError, loadWorkspace, type Result } from '../workspace/index.ts'
 import { fixPrompt, specOf } from './prompt.ts'
-import type { Result } from '../workspace/index.ts'
 
 const server = Bun.serve({ port: 0, fetch: () => new Response('<html lang="en"></html>') })
 const HOUR = 60 * 60_000

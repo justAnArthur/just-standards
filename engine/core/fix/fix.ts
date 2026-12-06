@@ -1,18 +1,15 @@
 import { mkdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { blockersOf, cellsOf, readResults } from '../checks/index.ts'
-import { cleanEnv } from '../checks/index.ts'
-import { run } from '../shell/index.ts'
-import { installDeps, managerOf } from '../checks/index.ts'
-import { expandHome, type Workspace } from '../workspace/index.ts'
+import { blockersOf, cellsOf, cleanEnv, installDeps, managerOf, readResults } from '../checks/index.ts'
+import { ghBin, lines, run, RunError } from '../shell/index.ts'
+import { type Business, expandHome, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { type Finish, finishFile } from './mcp.ts'
 import { fixPrompt } from './prompt.ts'
 import { labelPr } from './labels.ts'
 import { hasDeployments } from './preview.ts'
 import { createWorktree, previewOf, runsDir, writeRecord } from './runs.ts'
-import { ghBin, lines, RunError } from '../shell/index.ts'
-import type { Business, RunRecord, Worker } from '../workspace/index.ts'
+import { env as settings } from '../env/index.ts'
 
 export type RunEvent = { type: 'run'; event: 'started' | 'finished'; run: RunRecord } | { type: 'claude'; line: string }
 
@@ -41,13 +38,15 @@ const FINISH_TOOL = 'mcp__standards__finish'
 /** What every run needs besides the worker's own rules: reading its PR's checks and their logs. */
 const RUN_TOOLS = [FINISH_TOOL, 'Bash(gh pr checks *)', 'Bash(gh run view *)']
 
-const claudeBin = () => process.env.STANDARDS_CLAUDE_BIN ?? 'claude'
+const claudeBin = () => settings().STANDARDS_CLAUDE_BIN
 const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 
 function killGroup(pid: number, signal: NodeJS.Signals) {
   try {
     process.kill(-pid, signal)
-  } catch {}
+  } catch {
+    // the group already exited
+  }
 }
 
 function parse(line: string) {
@@ -219,7 +218,9 @@ export async function fix(ws: Workspace, business: Business, assetId: string, it
     try {
       proc.stdin.write(`${line}\n`)
       proc.stdin.flush()
-    } catch {}
+    } catch {
+      // Claude Code closed its stdin: the run is ending, and the record says how
+    }
   }
   send(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] }, parent_tool_use_id: null }))
   if (options.interactive && options.input) {
@@ -276,7 +277,9 @@ export async function fix(ws: Workspace, business: Business, assetId: string, it
   open = false
   try {
     proc.stdin.end()
-  } catch {}
+  } catch {
+    // already closed
+  }
   while (!(await output.next()).done);
   await events.end()
   const code = await proc.exited
@@ -297,7 +300,6 @@ export async function fix(ws: Workspace, business: Business, assetId: string, it
 const MAX_ROUNDS = 2
 /** How long to wait for a preview deployment of the PR's head, in a repo that has deployments. */
 const PREVIEW_WAIT_MS = 10 * 60_000
-const PREVIEW_POLL_MS = 20_000
 
 /** The run's items on the preview of its PR's head commit, waiting a while for the deployment. */
 async function verify(ws: Workspace, record: RunRecord, worktree: string, signal?: AbortSignal) {
@@ -314,7 +316,7 @@ async function verify(ws: Workspace, record: RunRecord, worktree: string, signal
   }
 }
 
-const previewPollMs = () => Number(process.env.STANDARDS_PREVIEW_POLL_MS ?? PREVIEW_POLL_MS)
+const previewPollMs = () => settings().STANDARDS_PREVIEW_POLL_MS
 
 /** The message that sends a worker back: what still fails on the preview, and what to do. */
 function sendBack(preview: NonNullable<RunRecord['preview']>, missing: string[] = []) {

@@ -1,11 +1,9 @@
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
-import type { Visit } from '../web/index.ts'
-import { hostOf, pathOf, sitemapOf, sitemapPages, spread } from '../web/index.ts'
+import { hostOf, pathOf, resolve, sitemapOf, sitemapPages, spread, type Visit } from '../web/index.ts'
 import { local, sameUrl } from '../expect.ts'
 import type { BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
-import { resolve } from '../web/index.ts'
 
 type BrowserCheck = Extract<Check, { kind: 'browser' }>
 

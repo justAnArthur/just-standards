@@ -1,11 +1,12 @@
 import { assertValue } from '../expect.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
+import { env } from '../../env/index.ts'
 
 type DnsCheck = Extract<Check, { kind: 'dns' }>
 
 const TYPES: Record<string, number> = { A: 1, CNAME: 5, MX: 15, TXT: 16, AAAA: 28, CAA: 257 }
-const dohUrl = () => process.env.STANDARDS_DOH_URL ?? 'https://cloudflare-dns.com/dns-query'
+const dohUrl = () => env().STANDARDS_DOH_URL
 
 /** The asset's domain: its URL's host without `www.`. */
 export const domainOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')

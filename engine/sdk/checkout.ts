@@ -1,9 +1,7 @@
 import { join } from 'node:path'
-import type { Context } from '../core/checks/index.ts'
-import { remoteFile } from '../core/checks/index.ts'
+import { type Context, remoteFile } from '../core/checks/index.ts'
 import { run } from '../core/shell/index.ts'
-import { expandHome } from '../core/workspace/index.ts'
-import type { Outcome } from '../core/workspace/index.ts'
+import { expandHome, type Outcome } from '../core/workspace/index.ts'
 
 /** The asset's tracked files: its local checkout, else its default branch on GitHub. */
 export interface Checkout {

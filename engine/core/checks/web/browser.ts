@@ -7,13 +7,16 @@ import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
 import { headersFor, local, rewriting } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
+import { env } from '../../env/index.ts'
+import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
 // The functions handed to `page.evaluate` run in the page. The project's lib has no DOM (it would clash with Bun's
 // types), so what they touch is declared here, loosely, for this module only.
-declare const window: any, document: any, getComputedStyle: any, innerHeight: number, innerWidth: number, CSSStyleSheet: any
-type Element = any
-type HTMLElement = any
-type HTMLInputElement = any
+declare const window: { scrollTo(x: number, y: number): void }, document: DomDocument, getComputedStyle: ComputedStyleOf
+declare const innerHeight: number, innerWidth: number, CSSStyleSheet: StyleSheetConstructor
+type Element = DomElement
+type HTMLElement = DomElement
+type HTMLInputElement = DomField
 
 export const VIEWPORTS = {
   mobile: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -39,11 +42,11 @@ const PREVIEW_ONLY = /^https:\/\/vercel\.live\//
 
 /** playwright-core's browser registry: `PLAYWRIGHT_BROWSERS_PATH`, else the platform's cache folder. */
 function registry() {
-  const set = process.env.PLAYWRIGHT_BROWSERS_PATH
+  const set = env().PLAYWRIGHT_BROWSERS_PATH
   if (set && set !== '0') return set
   if (process.platform === 'darwin') return join(homedir(), 'Library/Caches/ms-playwright')
-  if (process.platform === 'win32') return join(process.env.LOCALAPPDATA ?? homedir(), 'ms-playwright')
-  return join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'ms-playwright')
+  if (process.platform === 'win32') return join(env().LOCALAPPDATA ?? homedir(), 'ms-playwright')
+  return join(env().XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'ms-playwright')
 }
 
 const EXECUTABLES = [
@@ -85,8 +88,8 @@ function installed() {
  * 4. Google Chrome itself (`channel: 'chrome'`).
  */
 function candidates(): LaunchOptions[] {
-  const env = process.env.STANDARDS_CHROMIUM
-  return [...(env ? [{ executablePath: env }] : []), {}, ...installed().map(executablePath => ({ executablePath })), { channel: 'chrome' }]
+  const chromium = env().STANDARDS_CHROMIUM
+  return [...(chromium ? [{ executablePath: chromium }] : []), {}, ...installed().map(executablePath => ({ executablePath })), { channel: 'chrome' }]
 }
 
 let launched: Promise<Browser> | undefined

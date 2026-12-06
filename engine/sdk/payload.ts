@@ -25,7 +25,9 @@ export function perPayloadApp(ctx: Context, each: (app: PayloadApp, co: Checkout
       let manifest: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> } = {}
       try {
         manifest = JSON.parse((await co.read(at(app, 'package.json'))) ?? '{}')
-      } catch {}
+      } catch {
+        // an unreadable package.json has no dependencies, so the app is not a Payload app
+      }
       const deps = { ...manifest.devDependencies, ...manifest.dependencies }
       if (!deps.payload) return { pass: 'not a Payload app' }
       const configPath = app.files.find(path => /(^|\/)(src\/)?payload\.config\.(ts|mts|js|mjs)$/.test(path.slice(app.root ? app.root.length + 1 : 0)))

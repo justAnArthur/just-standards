@@ -36,7 +36,9 @@ export function shown(url: string) {
     const parsed = new URL(url)
     const source = parsed.pathname.endsWith('/_next/image') ? parsed.searchParams.get('url') : null
     if (source) text = `${source} (through /_next/image)`
-  } catch {}
+  } catch {
+    // not a URL: the evidence keeps it as written
+  }
   return text.length > 120 ? `${text.slice(0, 119)}…` : text
 }
 

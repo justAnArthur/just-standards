@@ -2,10 +2,11 @@ import { join } from 'node:path'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { resolve } from '../web/index.ts'
+import { env } from '../../env/index.ts'
 
 type PsiCheck = Extract<Check, { kind: 'psi' }>
 
-const psiUrl = () => process.env.STANDARDS_PSI_URL ?? 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
+const psiUrl = () => env().STANDARDS_PSI_URL
 
 interface Experience {
   metrics?: Record<string, { percentile: number }>

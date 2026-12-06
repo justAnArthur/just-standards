@@ -1,4 +1,5 @@
 import type { ValueAssertion } from '../workspace/index.ts'
+import { env } from '../env/index.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
 
@@ -67,7 +68,7 @@ export function local(url: string) {
 }
 
 /** At most this many requests to one origin at a time: a burst reads as an attack to a site's firewall. */
-const PER_ORIGIN = Number(process.env.STANDARDS_PER_ORIGIN ?? 4)
+const PER_ORIGIN = env().STANDARDS_PER_ORIGIN
 const queues = new Map<string, { active: number; waiting: (() => void)[] }>()
 
 async function slot(origin: string) {

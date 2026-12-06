@@ -1,8 +1,6 @@
 import { join } from 'node:path'
-import { type Cell, cellsOf, readResults } from '../checks/index.ts'
-import type { Setup } from '../checks/index.ts'
-import type { Workspace } from '../workspace/index.ts'
-import { Category, type Business, type Result, Severity } from '../workspace/index.ts'
+import { type Cell, cellsOf, readResults, type Setup } from '../checks/index.ts'
+import { type Business, Category, type Result, Severity, type Workspace } from '../workspace/index.ts'
 
 export class PromptError extends Error {}
 

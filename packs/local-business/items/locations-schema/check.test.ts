@@ -43,7 +43,7 @@ test('names what each node lacks, and the context locations without a node', asy
 })
 
 test('Places in a contactPoint are named as the near miss', async () => {
-  const places = site({ '/': o => html(ld({ '@type': 'Organization', contactPoint: { '@type': 'Place', name: 'Acme Letisko', address: 'Ivanská cesta 5285/91, 821 04 Bratislava' } })) })
+  const places = site({ '/': () => html(ld({ '@type': 'Organization', contactPoint: { '@type': 'Place', name: 'Acme Letisko', address: 'Ivanská cesta 5285/91, 821 04 Bratislava' } })) })
   const outcome = await locationsSchema(places.ctx())
   places.server.stop(true)
   expect(outcome).toEqual({

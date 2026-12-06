@@ -1,11 +1,9 @@
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { run } from '../shell/index.ts'
-import type { Workspace } from '../workspace/index.ts'
+import { ghBin, run, RunError } from '../shell/index.ts'
+import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
 import { checkPreview } from './preview.ts'
-import type { Preview, RunRecord } from '../workspace/index.ts'
-import { RunError, ghBin } from '../shell/index.ts'
 
 
 type WithPr = RunRecord & { pr: NonNullable<RunRecord['pr']> }

@@ -55,7 +55,9 @@ export function dialable(href: string) {
   let number = href.replace(/^tel:/i, '')
   try {
     number = decodeURIComponent(number)
-  } catch {}
+  } catch {
+    // malformed percent-encoding: judge the number as written
+  }
   return /^\+?\d{4,15}(;ext=\d+|[,;pPwW]+[\d*#]*)*$/.test(number.replace(/[\s().\-/]/g, ''))
 }
 

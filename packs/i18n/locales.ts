@@ -59,7 +59,9 @@ export function languageNamed(label: string) {
     try {
       const names = [englishNames.of(language), new Intl.DisplayNames([language], { type: 'language', fallback: 'none' }).of(language)]
       if (names.some(name => name?.toLowerCase() === plain)) return language
-    } catch {}
+    } catch {
+      // a code Intl doesn't know names no language
+    }
   }
 }
 

@@ -2,9 +2,8 @@ import { existsSync } from 'node:fs'
 import { appendFile, mkdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { run } from '../shell/index.ts'
+import { ghBin, run, RunError } from '../shell/index.ts'
 import { checkRefs, ConfigError, expandHome, parseWith, type Workspace } from './load.ts'
-import { ghBin, RunError } from '../shell/index.ts'
 import { Business, Worker } from './schema.ts'
 
 const PRESETS = Worker.array().parse([

@@ -1,12 +1,12 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { listed } from '../../shared.ts'
 
 /** Observatory's grades, best first. */
 export const GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'] as const
 const DEFAULT_GRADE = 'B+'
-const api = () => (process.env.STANDARDS_OBSERVATORY_URL ?? 'https://observatory-api.mdn.mozilla.net').replace(/\/$/, '')
+const api = () => env().STANDARDS_OBSERVATORY_URL.replace(/\/$/, '')
 /** A scan the client gave up on keeps running on the server and is cached for a minute: asking again returns it. */
-const RETRY_AFTER_MS = Number(process.env.STANDARDS_OBSERVATORY_RETRY_MS ?? 5_000)
+const RETRY_AFTER_MS = env().STANDARDS_OBSERVATORY_RETRY_MS
 
 /** `POST /api/v2/scan`: the scan of the host, at most a minute old (Observatory's cooldown). */
 export interface Scan {
@@ -34,7 +34,7 @@ export interface Test {
 
 /** The lowest grade that passes: `STANDARDS_OBSERVATORY_GRADE`, else B+. */
 export function minGrade() {
-  const wanted = (process.env.STANDARDS_OBSERVATORY_GRADE ?? DEFAULT_GRADE).toUpperCase()
+  const wanted = (env().STANDARDS_OBSERVATORY_GRADE ?? DEFAULT_GRADE).toUpperCase()
   return (GRADES as readonly string[]).includes(wanted) ? wanted : DEFAULT_GRADE
 }
 

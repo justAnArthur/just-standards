@@ -1,8 +1,9 @@
 // Finding a cookie banner's buttons by what they say, in the page, its open shadow roots and its frames: what a
 // visitor sees on the banner's first layer, before opening any settings.
 import type { Frame, Page } from 'playwright-core'
+import type { ComputedStyleOf, DomDocument, DomElement, DomField, DomRoot } from './dom.ts'
 
-declare const document: any, getComputedStyle: any, innerHeight: number, innerWidth: number
+declare const document: DomDocument, getComputedStyle: ComputedStyleOf, innerHeight: number, innerWidth: number
 
 /** Words on a banner's buttons, by what they do; matched on the lowercased label. Reject is tried first: "allow only necessary" rejects. */
 const WORDS = {
@@ -37,8 +38,8 @@ export interface ConsentButton {
 function inFrame({ words, notice, frame }: { words: typeof WORDS; notice: string; frame: number }) {
   const kinds = (['reject', 'accept', 'settings'] as const).map(kind => [kind, new RegExp(words[kind].join('|'), 'i')] as const)
   const isNotice = new RegExp(notice, 'i')
-  const all: any[] = []
-  const walk = (root: any) => {
+  const all: DomField[] = []
+  const walk = (root: DomRoot) => {
     all.push(...root.querySelectorAll('button, a, [role=button], input[type=button], input[type=submit]'))
     for (const host of root.querySelectorAll('*')) if (host.shadowRoot) walk(host.shadowRoot)
   }
@@ -53,7 +54,7 @@ function inFrame({ words, notice, frame }: { words: typeof WORDS; notice: string
     if (!kind) return
     // A banner is a layer over the page (fixed, sticky, a dialog) whose short text speaks of cookies or consent: a footer's
     // "Cookie policy" link next to a newsletter's "OK" is not one.
-    let node = el
+    let node: DomElement | undefined = el
     let inNotice = false
     let layered = false
     for (let up = 0; node && node !== document.body && up < 25; up++) {
@@ -63,7 +64,7 @@ function inFrame({ words, notice, frame }: { words: typeof WORDS; notice: string
       }
       const position = node.nodeType === 1 ? getComputedStyle(node).position : ''
       if (position === 'fixed' || position === 'sticky' || node.tagName === 'DIALOG' || /dialog/.test(node.getAttribute?.('role') ?? '') || node.getAttribute?.('aria-modal') === 'true') layered = true
-      node = node.parentElement ?? node.getRootNode?.()?.host
+      node = node.parentElement ?? node.getRootNode().host
     }
     // a banner in a frame of its own (a consent manager's iframe) is a layer already
     if (!inNotice || !(layered || frame > 0)) return
