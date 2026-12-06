@@ -31,6 +31,20 @@
   },
   "exports": {
     "./sdk": "./engine/sdk/index.ts",
+    "./sdk/checkout": "./engine/sdk/code/checkout.ts",
+    "./sdk/firewall": "./engine/sdk/web/firewall.ts",
+    "./sdk/image": "./engine/sdk/web/image.ts",
+    "./sdk/links": "./engine/sdk/web/links.ts",
+    "./sdk/modules": "./engine/sdk/code/modules.ts",
+    "./sdk/next": "./engine/sdk/code/next.ts",
+    "./sdk/npm": "./engine/sdk/code/npm.ts",
+    "./sdk/pages": "./engine/sdk/web/pages.ts",
+    "./sdk/payload": "./engine/sdk/code/payload.ts",
+    "./sdk/places": "./engine/sdk/web/places.ts",
+    "./sdk/probe": "./engine/sdk/web/probe.ts",
+    "./sdk/seo": "./engine/sdk/web/seo.ts",
+    "./sdk/site": "./engine/sdk/web/site.ts",
+    "./sdk/text": "./engine/sdk/web/text.ts",
     "./sdk/*": "./engine/sdk/*.ts"
   },
   "packageManager": "bun@1.4.5"

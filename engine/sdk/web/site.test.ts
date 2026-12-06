@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { linksOf, reachable } from './links.ts'
-import { npmLatest } from './npm.ts'
+import { npmLatest } from '../code/npm.ts'
 import { anchorsOf, decoded, homePage, imagesOf, isHome, pool, short, some, tail } from './site.ts'
-import { html, site } from './testing/web.ts'
+import { html, site } from '../testing/web.ts'
 
 const web = site({
   '/': html('<title>Home</title>'),

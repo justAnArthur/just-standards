@@ -1,6 +1,6 @@
 // The npm registry: a package's latest release, from STANDARDS_NPM_REGISTRY (npmjs.org unless set).
-import { get } from '../core/checks/index.ts'
-import { env } from '../core/env/index.ts'
+import { get } from '../../core/checks/index.ts'
+import { env } from '../../core/env/index.ts'
 
 const latest = new Map<string, Promise<string>>()
 
