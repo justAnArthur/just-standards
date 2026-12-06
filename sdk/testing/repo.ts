@@ -1,9 +1,9 @@
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from '../../core/checks/context.ts'
-import type { LoadedItem } from '../../core/load.ts'
-import type { Asset, Business } from '../../core/schema.ts'
+import type { Context } from '../../core/checks/index.ts'
+import type { LoadedItem } from '../../core/workspace/index.ts'
+import type { Asset, Business } from '../../core/workspace/index.ts'
 
 /** A git repo in a temp dir with these files tracked. */
 export async function gitRepo(files: Record<string, string | Uint8Array>) {

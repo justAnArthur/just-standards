@@ -1,9 +1,9 @@
 // What the eu-consumer items share: a page's links, its language, the words legal pages go by in each language, and
 // a way to hand the right pages to an AI check.
-import { ai } from '../core/checks/ai.ts'
-import type { Context } from '../core/checks/context.ts'
-import { get } from '../core/expect.ts'
-import type { Outcome } from '../core/schema.ts'
+import { ai } from '../core/checks/index.ts'
+import type { Context } from '../core/checks/index.ts'
+import { get } from '../core/checks/index.ts'
+import type { Outcome } from '../core/workspace/index.ts'
 
 export interface Link {
   /** absolute, without its fragment */

@@ -1,5 +1,5 @@
-import type { Business, Asset } from '../schema.ts'
-import type { LoadedItem } from '../load.ts'
+import type { Business, Asset } from '../workspace/index.ts'
+import type { LoadedItem } from '../workspace/index.ts'
 
 export interface Context {
   business: Business
