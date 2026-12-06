@@ -1,5 +1,5 @@
 id: module-seams
-version: 1
+version: 2
 title: Modules are entered through their interface, with no cycles between neighbours
 label: module seams
 why: >-

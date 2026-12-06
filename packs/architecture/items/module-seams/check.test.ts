@@ -68,3 +68,7 @@ test('junk: re-exporting the internals from the entry still passes the seam, but
 test('without a local checkout it says what it needs', async () => {
   expect(await check(contextOf({ repo: 'acme/widgets' }))).toMatchObject({ state: 'error' })
 })
+
+test('a repo with no code is not applicable, not a pass', async () => {
+  expect((await run({ 'README.md': '# docs only\n' })).state).toBe('na')
+})

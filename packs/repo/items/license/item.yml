@@ -1,5 +1,5 @@
 id: license
-version: 1
+version: 2
 title: License
 label: license
 why: without a license nobody may legally use the code; with the wrong one the repo says something it shouldn't
@@ -7,7 +7,7 @@ applies_to: [repo]
 group: metadata
 tags: [legal]
 severity: should
-strength: presence
+strength: format
 scope: github
 layer: person
 owner_role: engineering
@@ -20,3 +20,6 @@ check:
   kind: github
   expect:
     - field: license
+      # an SPDX id GitHub recognised: NOASSERTION is a LICENSE file it couldn't read, OTHER one that is no known license
+      matches: '^[A-Za-z0-9][A-Za-z0-9.+-]*$'
+      not_matches: '^(NOASSERTION|NONE|OTHER)$'
