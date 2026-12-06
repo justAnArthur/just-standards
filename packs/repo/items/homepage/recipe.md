@@ -14,7 +14,7 @@ Use the live site, demo or docs URL. A repo with none of them (a library, a tool
 
 ## Forbidden shortcuts
 - `https://example.com` or any other placeholder domain that answers 200.
-- The repo's own github.com URL.
+- The repo's own github.com URL when something is deployed: then the homepage is the live site. (A library or tool with nothing deployed may point at its README.)
 - `localhost` or another local address.
 
 ## Don't

@@ -17,6 +17,7 @@ check:
   expect:
     - field: homepage
       absolute_url: true
-      # the live thing, not a placeholder domain, a local address or the repo itself
-      not_matches: '^https?://([\w-]+\.)*(example\.(com|org|net)|localhost|127\.0\.0\.1|0\.0\.0\.0)([:/]|$)|^https?://(www\.)?github\.com/'
+      # the live thing, not a placeholder domain or a local address; a repo with nothing deployed (a library, a tool)
+      # may point at its own README, as the repo-standard house style does
+      not_matches: '^https?://([\w-]+\.)*(example\.(com|org|net)|localhost|127\.0\.0\.1|0\.0\.0\.0)([:/]|$)'
       follow: { status: 200 }
