@@ -268,8 +268,7 @@ export function biomeOff(config: BiomeConfig): string | undefined {
     }
     return recommended
   }
-  if (!GROUPS.some(groupOn))
-    return recommended ? 'turns every rule group off' : 'turns off the recommended rules and turns no rule on'
+  if (!GROUPS.some(groupOn)) return recommended ? 'turns every rule group off' : 'turns off the recommended rules and turns no rule on'
 }
 
 /** The files Biome's verbose report lists as processed (`i Files processed:` then `  - path`), relative to its cwd. */
@@ -302,7 +301,9 @@ async function biome(linter: Linter, work: string, top: string, sources: string[
   const own = new Set(sources)
   const checked = biomeProcessed(output).filter(path => SOURCE.test(path) && own.has(path)).length
   if (checked === 0)
-    return { outcome: { state: 'fail', evidence: `Biome checked no source file with ${config} ${where}: its includes leave out all ${sources.length} source files` } }
+    return {
+      outcome: { state: 'fail', evidence: `Biome checked no source file with ${config} ${where}: its includes leave out all ${sources.length} source files` },
+    }
   if (checked < sources.length * (1 - MAX_SKIPPED))
     return {
       outcome: {

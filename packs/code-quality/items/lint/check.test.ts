@@ -81,7 +81,7 @@ test('a Biome config with its linter, every rule or every group off lints nothin
   expect(biomeOff({ linter: { rules: { ...Object.fromEntries(groups.map(group => [group, 'off'])), correctness: 'error' } } })).toBeUndefined()
 })
 
-test("Biome counts only the source it lints: its verbose list of processed files, JSON and CSS left out", () => {
+test('Biome counts only the source it lints: its verbose list of processed files, JSON and CSS left out', () => {
   const output = `src/a.ts:1:1 lint/x ━━━\n\n VERBOSE ━━━\n\n  i Files processed:\n  \n  - biome.json\n  - data.json\n  - s.css\n  - src/a.ts\n  - src/b.tsx\n  \n\n VERBOSE ━━━\n\n  i Files fixed:\n\n  ! The list is empty.\n\nChecked 5 files in 1ms.`
   expect(biomeProcessed(output)).toEqual(['biome.json', 'data.json', 's.css', 'src/a.ts', 'src/b.tsx'])
   expect(biomeProcessed('Checked 0 files in 1ms.')).toEqual([])
@@ -96,7 +96,10 @@ test("Biome's extends: a nested config's `//` is the root config, a path is read
     expect((await biomeConfig(join(dir, 'apps/web/biome.json'), dir))?.linter?.rules).toEqual({
       suspicious: { noExplicitAny: 'error', noEmptyBlockStatements: 'error' },
     })
-    await Bun.write(join(dir, 'apps/api/biome.jsonc'), '// off here\n{ "root": false, "extends": "//", "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } } }')
+    await Bun.write(
+      join(dir, 'apps/api/biome.jsonc'),
+      '// off here\n{ "root": false, "extends": "//", "linter": { "rules": { "suspicious": { "noExplicitAny": "off" } } } }',
+    )
     expect((await biomeConfig(join(dir, 'apps/api/biome.jsonc'), dir))?.linter?.rules).toEqual({ suspicious: { noExplicitAny: 'off' } })
   } finally {
     await rm(dir, { recursive: true, force: true })

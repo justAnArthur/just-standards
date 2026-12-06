@@ -90,9 +90,12 @@ test('junk: more than a few failed lookups is an error, not a pass over what was
   expect(outcome.evidence).toStartWith('the npm registry could not be asked about 4 of 5 dependencies')
 })
 
-test("@types/node follows the Node the app runs on, not npm latest", async () => {
+test('@types/node follows the Node the app runs on, not npm latest', async () => {
   const lock = lockOf({ '@types/node': '22.10.0' })
-  const node22 = await check({ 'package.json': JSON.stringify({ engines: { node: '>=22' }, devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
+  const node22 = await check({
+    'package.json': JSON.stringify({ engines: { node: '>=22' }, devDependencies: { '@types/node': '^22.0.0' } }),
+    'package-lock.json': lock,
+  })
   expect(node22).toEqual({ state: 'pass', evidence: 'all 1 direct dependencies are within 1 major of npm latest, as locked' })
   const nvmrc = await check({ '.nvmrc': '20\n', 'package.json': JSON.stringify({ devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
   expect(nvmrc.state).toBe('fail')
