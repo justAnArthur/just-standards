@@ -1,6 +1,5 @@
-import { env } from 'just-standards/sdk'
 // A local stand-in for PageSpeed Insights, for the psi items' tests: it answers each page URL with the JSON a test sets.
-import { type Check, type Context, type LoadedItem, type Outcome, runCheck } from 'just-standards/sdk'
+import { type Check, type Context, env, type LoadedItem, type Outcome, runCheck } from 'just-standards/sdk'
 import { contextOf } from './fixture.ts'
 
 export function psiStub(answers: Record<string, unknown>) {
