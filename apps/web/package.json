@@ -13,7 +13,7 @@
     "vercel-build": "bun src/db/migrate.ts && next build",
     "start": "next start",
     "check": "tsc -p . --noEmit",
-    "test": "bun test ./src",
+    "test": "bun test ./src ./app",
     "e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun src/db/migrate.ts"
@@ -29,6 +29,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "workflow": "5.9.0",
+    "yaml": "2.8.1",
     "zod": "^4.1.0"
   },
   "devDependencies": {

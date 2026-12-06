@@ -1,10 +1,12 @@
 // A check run's life: started by a member (one at a time per business), executed by an Executor, its results
 // ingested as they arrive, then done or failed.
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
-import { businessFor, packsOf, siteUrl } from '../businesses/index.ts'
+import { businessFor, catalogOf, overridesOf, packsOf, siteUrl } from '../businesses/index.ts'
+import { engineAdoption } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
+import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
-import type { CheckRequest, Executor } from './executor.ts'
+import type { CheckRequest, CheckSource, Executor } from './executor.ts'
 
 const { asset, business, checkRun, installationRepo } = schema
 
@@ -47,11 +49,23 @@ export async function startCheckRun(db: Db, userId: string, slug: string, execut
   })
 }
 
-/** What a run checks: the business with its adopted packs and every asset, by the engine's ids. */
+/**
+ * What a run checks: the business with every pack some asset follows and a waiver for each item an asset switched
+ * off, every asset by the engine's ids, and the pack sources those packs come from. A pack source not marked trusted
+ * takes the run's repo token away.
+ */
 export async function requestFor(
   db: Db,
   runId: string,
-): Promise<{ request: CheckRequest; assets: Map<string, string>; repoIds: number[]; installationId: number | null }> {
+): Promise<{
+  request: CheckRequest
+  assets: Map<string, string>
+  repoIds: number[]
+  installationId: number | null
+  trusted: boolean
+  /** Private sources the installation grants, by source id: the repo to make a clone token for. */
+  privateSources: Map<string, number>
+}> {
   const [row] = await db
     .select({ run: checkRun, business })
     .from(checkRun)
@@ -62,15 +76,42 @@ export async function requestFor(
   // Only repos the installation still grants: GitHub refuses a token for the whole list otherwise.
   const granted = row.business.installationId
     ? await db
-        .select({ id: installationRepo.id })
+        .select({ id: installationRepo.id, fullName: installationRepo.fullName })
         .from(installationRepo)
         .where(and(eq(installationRepo.installationId, row.business.installationId), isNull(installationRepo.removedAt)))
     : []
   const grantedIds = new Set(granted.map(repo => repo.id))
+  const catalog = await catalogOf(db, row.business.id)
+  const { packs, waivers } = engineAdoption(
+    assets.map(a => ({ id: a.id, slug: a.slug, kind: a.kind })),
+    catalog.map(entry => entry.pack),
+    await packsOf(db, row.business.id),
+    await overridesOf(db, row.business.id),
+  )
+  const followed = new Set(packs)
+  const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
+  // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
+  const sources: CheckSource[] = [...used.values()].map(source => ({ id: source.id, repo: source.repo, sha: source.sha }))
+  const privateSources = new Map(
+    [...used.values()].flatMap(source => {
+      const repo = source.private && granted.find(g => g.fullName.toLowerCase() === source.repo.toLowerCase())
+      return repo ? [[source.id, repo.id] as const] : []
+    }),
+  )
+  const waived = new Set(waivers.map(w => `${w.asset}:${w.item}`))
+  const expected = assets.flatMap(a =>
+    catalog
+      .filter(({ pack }) => followed.has(pack.id))
+      .flatMap(({ pack }) => pack.entries)
+      .filter(item => (item.applies_to as string[]).includes(a.kind) && !waived.has(`${a.slug}:${item.key}`))
+      .map(item => ({ asset: a.slug, item: item.key, version: item.version })),
+  )
   return {
     request: {
       runId,
-      business: { id: row.business.slug, name: row.business.name, packs: await packsOf(db, row.business.id) },
+      business: { id: row.business.slug, name: row.business.name, packs, ...(waivers.length ? { waivers } : {}) },
+      ...(sources.length ? { sources } : {}),
+      expected,
       assets: assets.map(a => {
         const url = a.url ? validUrl(a.url) : undefined
         return { id: a.slug, kind: a.kind, ...(url ? { url } : {}), ...(a.repo ? { repo: a.repo } : {}) }
@@ -80,6 +121,8 @@ export async function requestFor(
     assets: new Map(assets.map(a => [a.slug, a.id])),
     repoIds: assets.flatMap(a => (a.repoId && grantedIds.has(a.repoId) ? [a.repoId] : [])),
     installationId: row.business.installationId,
+    trusted: [...used.values()].every(source => source.trusted),
+    privateSources,
   }
 }
 
@@ -94,15 +137,27 @@ export async function executeCheckRun(
   token?: (installationId: number, repoIds: number[]) => Promise<string>,
   signal?: AbortSignal,
 ): Promise<void> {
-  const { request, assets, repoIds, installationId } = await requestFor(db, runId)
+  const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, runId)
   await db.update(checkRun).set({ state: 'running', startedAt: new Date() }).where(eq(checkRun.id, runId))
   try {
-    const githubToken = token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
+    // An untrusted pack source's checks run with no token at all.
+    const githubToken = trusted && token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
+    // A private source's clone gets a token of its own, for that repo only.
+    for (const source of request.sources ?? []) {
+      const repoId = privateSources.get(source.id)
+      if (repoId && token && installationId) source.token = await token(installationId, [repoId])
+    }
     let stored = 0
+    // Only the run's own cells: a line about a waived or unrelated cell (check code printing one) is dropped.
+    const expected = new Set((request.expected ?? []).map(cell => `${cell.asset}:${cell.item}`))
+    const ours = (line: string) => {
+      const value = parseLine(line) as { type?: string; asset?: string; item?: string } | undefined
+      return value?.type !== 'result' || expected.has(`${value.asset}:${value.item}`)
+    }
     const { exitCode, stderr } = await executor.run(
       { ...request, ...(githubToken ? { githubToken } : {}) },
       async line => {
-        if (await ingestLine(db, runId, assets, line)) stored++
+        if (ours(line) && (await ingestLine(db, runId, assets, line))) stored++
       },
       signal,
     )

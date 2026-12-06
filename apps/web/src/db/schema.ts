@@ -1,5 +1,5 @@
 // The app's tables. First Better Auth's, as its Drizzle adapter expects them, plus the GitHub login on the user.
-import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { type AnyPgColumn, bigint, bigserial, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 const created = () => timestamp('created_at').defaultNow().notNull()
 const updated = () =>
@@ -174,6 +174,8 @@ export const asset = pgTable(
     /** The site's production URL. */
     url: text('url'),
     stack: text('stack'),
+    /** A website's project: the repo asset it is the site of. Removing the repo removes its sites. */
+    parentId: text('parent_id').references((): AnyPgColumn => asset.id, { onDelete: 'cascade' }),
     createdAt: created(),
     updatedAt: updated(),
   },
@@ -188,13 +190,59 @@ export const adoption = pgTable(
     businessId: text('business_id')
       .notNull()
       .references(() => business.id, { onDelete: 'cascade' }),
-    /** A pack id; built-in packs for now, a pack source's packs from phase 4. */
+    /** A pack id: a built-in pack, or one of the business's pack sources'. Every asset inherits it unless it says otherwise. */
     pack: text('pack').notNull(),
     /** The pack version followed; the latest when null. */
     version: integer('version'),
     createdAt: created(),
   },
   table => [primaryKey({ columns: [table.businessId, table.pack] })],
+)
+
+/**
+ * What one asset changes about the business's standards: a pack (`seo`) or an item (`seo/canonical`) switched on or
+ * off for it. Without a row the asset inherits: the business's packs, every item of them.
+ */
+export const assetStandard = pgTable(
+  'asset_standard',
+  {
+    assetId: text('asset_id')
+      .notNull()
+      .references(() => asset.id, { onDelete: 'cascade' }),
+    /** A pack id, or an item's `pack/item` key. */
+    key: text('key').notNull(),
+    on: boolean('on').notNull(),
+    updatedAt: updated(),
+  },
+  table => [primaryKey({ columns: [table.assetId, table.key] })],
+)
+
+/**
+ * A business's pack source: a git repo of packs, pinned to a commit. Its packs and items were read from that commit's
+ * `pack.yml` and `item.yml` files as data; its check code only ever runs in a sandbox.
+ */
+export const packSource = pgTable(
+  'pack_source',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    /** `owner/name` on GitHub. */
+    repo: text('repo').notNull(),
+    /** The commit its packs were read from, and the run clones. */
+    sha: text('sha').notNull(),
+    /** The ref it was read at: a branch, tag or commit; the default branch when null. */
+    ref: text('ref'),
+    private: boolean('private').notNull(),
+    /** Trusted sources' checks get the run's read-only repo token; a run with an untrusted one gets no token. */
+    trusted: boolean('trusted').default(false).notNull(),
+    /** The packs as read: each with its items (no recipes). */
+    packs: jsonb('packs').notNull(),
+    readAt: timestamp('read_at').notNull(),
+    createdAt: created(),
+  },
+  table => [uniqueIndex('pack_source_business_repo_idx').on(table.businessId, table.repo)],
 )
 
 export const checkRun = pgTable(

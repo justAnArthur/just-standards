@@ -54,10 +54,16 @@ export class GithubApi {
     private readonly app?: AppCredentials,
   ) {}
 
-  private async request<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  /** A call to GitHub; without a token, anonymous (public repos only, at a lower rate limit). */
+  private async request<T>(path: string, token: string | undefined, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
-      headers: { accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28', authorization: `Bearer ${token}`, ...init.headers },
+      headers: {
+        accept: 'application/vnd.github+json',
+        'x-github-api-version': '2022-11-28',
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...init.headers,
+      },
     })
     if (!response.ok) throw new GithubError(response.status, `GitHub ${init.method ?? 'GET'} ${path}: ${response.status} ${await response.text()}`)
     return (await response.json()) as T
@@ -114,5 +120,31 @@ export class GithubApi {
   /** Every repo the installation grants. */
   async installationRepos(id: number): Promise<Repo[]> {
     return this.all<Repo>('/installation/repositories', await this.installationToken(id, { permissions: { metadata: 'read' } }), 'repositories')
+  }
+
+  /** A repo: whether it is private, its default branch. */
+  repo(repo: string, token?: string): Promise<{ id: number; full_name: string; private: boolean; default_branch: string }> {
+    return this.request(`/repos/${repo}`, token)
+  }
+
+  /** The commit a ref (branch, tag or sha) points at. */
+  async commitSha(repo: string, ref: string, token?: string): Promise<string> {
+    return (await this.request<{ sha: string }>(`/repos/${repo}/commits/${encodeURIComponent(ref)}`, token)).sha
+  }
+
+  /** Every file of a commit, with its blob's sha. */
+  async files(repo: string, sha: string, token?: string): Promise<{ path: string; sha: string }[]> {
+    const { tree, truncated } = await this.request<{ tree: { path: string; type: string; sha: string }[]; truncated: boolean }>(
+      `/repos/${repo}/git/trees/${sha}?recursive=1`,
+      token,
+    )
+    if (truncated) throw new Error(`${repo} has too many files to read at once`)
+    return tree.filter(entry => entry.type === 'blob').map(({ path, sha }) => ({ path, sha }))
+  }
+
+  /** A file's text, by its blob's sha. */
+  async blob(repo: string, sha: string, token?: string): Promise<string> {
+    const { content, encoding } = await this.request<{ content: string; encoding: string }>(`/repos/${repo}/git/blobs/${sha}`, token)
+    return encoding === 'base64' ? Buffer.from(content, 'base64').toString('utf8') : content
   }
 }

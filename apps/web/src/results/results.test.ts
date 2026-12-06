@@ -1,3 +1,4 @@
+import { builtinPacks } from '../catalog/index.ts'
 import { describe, expect, test } from 'bun:test'
 import { memoryDb, schema } from '../db/index.ts'
 import { gridOf, historyOf, ingestLine, nextCell, parseResult } from './index.ts'
@@ -57,7 +58,7 @@ test('results are kept; the cell holds the latest and when it started failing; t
   expect(cell).toMatchObject({ state: 'fail', failingSince: t(1), checkedAt: t(3) })
   expect((await historyOf(db, 'a', 'website/icons')).map(r => r.state)).toEqual(['fail', 'pass', 'fail'])
 
-  const grid = await gridOf(db, { id: 'b', slug: 'acme', name: 'Acme' }, ['website'])
+  const grid = await gridOf(db, { id: 'b', slug: 'acme', name: 'Acme' }, { packs: builtinPacks().filter(pack => pack.id === 'website'), waivers: [] })
   const icons = grid.cells.find(c => c.item === 'website/icons')
   expect(icons).toMatchObject({ asset: 'acme-site', state: 'fail', result: { evidence: 'fail' } })
   expect(icons?.checking).toBeUndefined()

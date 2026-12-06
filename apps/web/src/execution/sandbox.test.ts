@@ -3,13 +3,18 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CheckRequest } from './executor.ts'
-import { checkCommands, ENGINE_DIR, lineSplitter, workspaceFiles } from './sandbox.ts'
+import { checkCommands, ENGINE_DIR, lineSplitter, sourceCommands, workspaceFiles } from './sandbox.ts'
 
 const STANDARDS = join(import.meta.dir, '../../../../engine/cli/standards.ts')
 
 const request = (patch: Partial<CheckRequest> = {}): CheckRequest => ({
   runId: 'run-1',
-  business: { id: 'acme', name: 'Acme, Inc.: "the" shop', packs: ['website', 'repo@1'] },
+  business: {
+    id: 'acme',
+    name: 'Acme, Inc.: "the" shop',
+    packs: ['website', 'repo@1'],
+    waivers: [{ item: 'website/icons', asset: 'site', reason: 'Switched off for this asset' }],
+  },
   assets: [
     { id: 'site', kind: 'website', url: 'https://acme.example.com' },
     { id: 'code', kind: 'repo', repo: 'acme/www' },
@@ -30,12 +35,13 @@ describe('workspace files', () => {
       const [out, err, code] = await Promise.all([new Response(cli.stdout).text(), new Response(cli.stderr).text(), cli.exited])
       expect(err).toBe('')
       expect(code).toBe(0)
-      const { businesses } = JSON.parse(out) as { businesses: { id: string; name: string; packs: string[]; assets: unknown[] }[] }
+      const { businesses } = JSON.parse(out) as { businesses: { id: string; name: string; packs: string[]; assets: unknown[]; waivers: unknown[] }[] }
       expect(businesses).toHaveLength(1)
       const [business] = businesses
       expect(business?.id).toBe('acme')
       expect(business?.name).toBe('Acme, Inc.: "the" shop')
       expect(business?.packs).toEqual(['website', 'repo@1'])
+      expect(business?.waivers).toEqual([{ item: 'website/icons', asset: 'site', reason: 'Switched off for this asset' }])
       expect(business?.assets).toEqual([
         { id: 'site', kind: 'website', url: 'https://acme.example.com' },
         { id: 'code', kind: 'repo', repo: 'acme/www' },
@@ -47,6 +53,31 @@ describe('workspace files', () => {
 
   test('one file, under businesses/, named by the business', () => {
     expect(workspaceFiles(request()).map(file => file.path)).toEqual(['businesses/acme.yml'])
+  })
+
+  test('pack sources: packs.yml points at each clone, made at its commit before the checks', () => {
+    const withSources = request({
+      sources: [
+        { id: 'acme-standards', repo: 'acme/standards', sha: 'abc123', token: 'ghs_secret' },
+        { id: 'pub-packs', repo: 'pub/packs', sha: 'def456' },
+      ],
+    })
+    const packsYml = workspaceFiles(withSources).find(file => file.path === 'packs.yml')
+    expect(JSON.parse(packsYml!.content)).toEqual([
+      { id: 'acme-standards', path: '.state/pack-sources/acme-standards' },
+      { id: 'pub-packs', path: '.state/pack-sources/pub-packs' },
+    ])
+    const commands = sourceCommands(withSources, '/ws')
+    expect(commands.map(command => command.args.filter(arg => !arg.startsWith('http.extraHeader')))).toEqual([
+      ['-c', 'clone', '--quiet', '--no-checkout', 'https://github.com/acme/standards.git', '/ws/.state/pack-sources/acme-standards'],
+      ['-C', '/ws/.state/pack-sources/acme-standards', 'checkout', '--quiet', '--detach', 'abc123'],
+      ['clone', '--quiet', '--no-checkout', 'https://github.com/pub/packs.git', '/ws/.state/pack-sources/pub-packs'],
+      ['-C', '/ws/.state/pack-sources/pub-packs', 'checkout', '--quiet', '--detach', 'def456'],
+    ])
+    // The token rides in a header of the clone alone: never in the URL, so never in the clone's config.
+    expect(commands[0]!.args.some(arg => arg.includes(Buffer.from('x-access-token:ghs_secret').toString('base64')))).toBe(true)
+    expect(commands.flatMap(command => command.args).some(arg => arg.includes('ghs_secret'))).toBe(false)
+    expect(commands[0]!.secret).toBe('ghs_secret')
   })
 })
 

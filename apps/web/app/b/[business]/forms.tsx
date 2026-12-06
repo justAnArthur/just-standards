@@ -1,0 +1,199 @@
+'use client'
+// The business's own forms, shared by its setup steps and its Edit pane: name, websites, context. Each submits
+// through useAction: a refusal shows under its field and what was typed stays.
+import Button from '@justanarthur/modo-ui/components/actions/button'
+import Field from '@justanarthur/modo-ui/components/inputs/field'
+import Input from '@justanarthur/modo-ui/components/inputs/input'
+import Textarea from '@justanarthur/modo-ui/components/inputs/textarea'
+import { useIcon } from '@justanarthur/modo-ui/lib/icon-context'
+import { cn } from '@justanarthur/modo-ui/lib/utils'
+import { useState } from 'react'
+import type { FormResult } from '../../actions.ts'
+import { Submit } from '../../_ui/submit.tsx'
+import { type FormAction, useAction } from '../../_ui/use-action.ts'
+
+/** A live region that is always there, so its message is announced when it appears. */
+export function Saved({ result, children = 'Saved.' }: { result: FormResult; children?: string }) {
+  return (
+    <span role="status" className="text-caption text-success-strong">
+      {result.saved ? children : ''}
+    </span>
+  )
+}
+
+export function RenameForm({ name, action }: { name: string; action: FormAction }) {
+  const { result, pending, onSubmit, touched } = useAction(action)
+  const [value, setValue] = useState(name)
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <Field invalid={Boolean(result.error)}>
+        <Field.Label>Business name</Field.Label>
+        <div className="flex gap-2">
+          <Input
+            variant="bordered"
+            name="name"
+            value={value}
+            onValueChange={next => {
+              setValue(next)
+              touched()
+            }}
+            required
+            maxLength={100}
+            className="min-w-0 flex-1"
+          />
+          <Submit variant="secondary" pending={pending}>
+            Rename
+          </Submit>
+        </div>
+        {result.error && <Field.Error>{result.error}</Field.Error>}
+      </Field>
+      <Saved result={result} />
+    </form>
+  )
+}
+
+export interface Website {
+  id: string
+  url: string
+  name: string
+  /** Its own bound server actions: a client component can't be handed a function that makes them. */
+  save: FormAction
+  remove: () => Promise<void>
+}
+
+export function WebsiteRow({ site: { save, remove, ...site } }: { site: Website }) {
+  const { result, pending, onSubmit, touched } = useAction(save)
+  const [url, setUrl] = useState(site.url)
+  const [removing, setRemoving] = useState(false)
+  const X = useIcon('x')
+  return (
+    <form onSubmit={onSubmit} className="flex min-w-0 flex-1 gap-2">
+      <Field invalid={Boolean(result.error)} className="min-w-0 flex-1">
+        <Field.Label visuallyHidden>URL of {site.name}</Field.Label>
+        <Input
+          variant="bordered"
+          size="compact"
+          name="url"
+          value={url}
+          onValueChange={next => {
+            setUrl(next)
+            touched()
+          }}
+          required
+          inputMode="url"
+        />
+        {result.error && <Field.Error>{result.error}</Field.Error>}
+      </Field>
+      {url !== site.url && (
+        <Submit variant="secondary" size="compact" pending={pending}>
+          Save
+        </Submit>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-compact"
+        aria-label={`Remove ${site.name}`}
+        loading={removing}
+        onClick={async () => {
+          setRemoving(true)
+          await remove().finally(() => setRemoving(false))
+        }}
+      >
+        <X />
+      </Button>
+    </form>
+  )
+}
+
+/** A new website: for one repo (its project), or for the business. The repos' homepages are offered. */
+export function AddWebsite({ add, suggested, label = 'Website URL', compact }: { add: FormAction; suggested: string[]; label?: string; compact?: boolean }) {
+  const { result, pending, onSubmit, touched } = useAction(add)
+  const [url, setUrl] = useState('')
+  const [last, setLast] = useState(result)
+  const Plus = useIcon('plus')
+  // An added site joins the list above; the field empties for the next one.
+  if (last !== result) {
+    setLast(result)
+    if (result.saved) setUrl('')
+  }
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <Field invalid={Boolean(result.error)}>
+        <Field.Label className={cn(compact && 'sr-only')}>{label}</Field.Label>
+        <div className="flex gap-2">
+          <Input
+            variant="bordered"
+            size="compact"
+            name="url"
+            required
+            inputMode="url"
+            placeholder="https://example.com"
+            value={url}
+            onValueChange={next => {
+              setUrl(next)
+              touched()
+            }}
+            className="min-w-0 flex-1"
+          />
+          <Submit variant="secondary" size="compact" leadingIcon={Plus} pending={pending}>
+            Add website
+          </Submit>
+        </div>
+        {result.error && <Field.Error>{result.error}</Field.Error>}
+      </Field>
+      {suggested.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-caption text-muted-foreground">Its homepage:</span>
+          {suggested.map(site => (
+            <Button key={site} type="button" variant="tertiary" size="compact" onClick={() => setUrl(site)}>
+              {site.replace(/^https?:\/\//, '')}
+            </Button>
+          ))}
+        </div>
+      )}
+    </form>
+  )
+}
+
+/** The business context: what the business is, in markdown, for checks that judge and for Fix runs. */
+export function ContextForm({ context, max, action }: { context: string; max: number; action: FormAction }) {
+  const { result, pending, onSubmit, touched } = useAction(action)
+  const [text, setText] = useState(context)
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+      <Field invalid={Boolean(result.error)}>
+        <Field.Label>Business context</Field.Label>
+        <Textarea
+          variant="bordered"
+          name="context"
+          value={text}
+          onValueChange={next => {
+            setText(next)
+            touched()
+          }}
+          minRows={3}
+          maxRows={12}
+          maxLength={max}
+          placeholder="Who the business serves, what it sells, its languages and markets. Markdown."
+        />
+        {result.error ? (
+          <Field.Error>{result.error}</Field.Error>
+        ) : (
+          <Field.Description>
+            Read by checks that judge content and by Fix runs.{' '}
+            <span className={cn('tabular-nums', text.length > max * 0.9 && 'text-foreground')}>
+              {text.length.toLocaleString('en')} / {max.toLocaleString('en')}
+            </span>
+          </Field.Description>
+        )}
+      </Field>
+      <div className="flex items-center justify-end gap-3">
+        <Saved result={result} />
+        <Submit variant="secondary" size="compact" disabled={text.trim() === context.trim()} pending={pending}>
+          Save context
+        </Submit>
+      </div>
+    </form>
+  )
+}

@@ -1,9 +1,13 @@
-// The catalog: the packs a business can adopt. For now the built-in ones, on by default; pack sources come in phase 4.
+// The catalog: the packs a business can adopt. The built-in ones, on by default, and the packs of its pack sources;
+// which of them each asset follows (adoption.ts).
 import type { LoadedPack } from '@justanarthur/modo-ui-standards'
 import { type CliPack, toModel } from '../grid/index.ts'
 import builtin from './builtin.json' with { type: 'json' }
 
-const packs: LoadedPack[] = toModel({ dir: '', businesses: [], workers: [], packs: builtin as unknown as CliPack[] }).packs
+/** Packs as the engine prints them (items in place), shaped as the kit takes them (items as entries). */
+export const toPacks = (cli: CliPack[]): LoadedPack[] => toModel({ dir: '', businesses: [], workers: [], packs: cli }).packs
+
+const packs: LoadedPack[] = toPacks(builtin as unknown as CliPack[])
 
 /** Every built-in pack, with its items as entries. */
 export const builtinPacks = (): LoadedPack[] => packs
@@ -12,5 +16,21 @@ export const builtinPacks = (): LoadedPack[] => packs
 export const defaultPacks = (): string[] => packs.map(pack => pack.id)
 
 /** `pack/item` keys of the packs given (by id), at their latest version. */
-export const itemKeys = (ids: string[]): string[] => packs.filter(pack => ids.includes(pack.id)).flatMap(pack => pack.entries.map(item => item.key))
+export const itemKeys = (ids: string[], catalog: LoadedPack[] = packs): string[] =>
+  catalog.filter(pack => ids.includes(pack.id)).flatMap(pack => pack.entries.map(item => item.key))
+export {
+  type AdoptingAsset,
+  engineAdoption,
+  type ItemState,
+  KIND_TITLE,
+  kindOf,
+  normalizeOverrides,
+  OFF_HERE,
+  type Origin,
+  type Override,
+  type PackKind,
+  type PackState,
+  standardsOf,
+} from './adoption.ts'
 export { generate } from './generate.ts'
+export { clashes, type ReadSource, readSource, sourceRepo } from './sources.ts'

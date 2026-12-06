@@ -14,27 +14,38 @@ export class FakeExecutor implements Executor {
   constructor(private readonly delayMs = 0) {}
 
   async run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
-    const packs = builtinPacks().filter(pack => request.business.packs.includes(pack.id))
-    for (const asset of request.assets)
-      for (const item of packs.flatMap(pack => pack.entries)) {
-        if (signal?.aborted) return { exitCode: 130, stderr: 'stopped' }
-        if (!item.applies_to.includes(asset.kind) || (request.items?.length && !request.items.includes(item.key))) continue
-        if (this.delayMs) await sleep(this.delayMs)
-        const state = fakeState(asset.id, item.key)
-        await onLine(
-          JSON.stringify({
-            type: 'result',
-            business: request.business.id,
-            asset: asset.id,
-            item: item.key,
-            item_version: item.version,
-            state,
-            evidence: `fake: ${state} for ${asset.url ?? asset.repo ?? asset.id}`,
-            checked_at: new Date().toISOString(),
-            ms: 1,
-          }),
-        )
-      }
+    // The cells the request expects; without them, every built-in item of its packs that applies.
+    const cells =
+      request.expected ??
+      request.assets.flatMap(asset =>
+        builtinPacks()
+          .filter(pack => request.business.packs.includes(pack.id))
+          .flatMap(pack => pack.entries)
+          .filter(item => item.applies_to.includes(asset.kind))
+          .map(item => ({ asset: asset.id, item: item.key, version: item.version })),
+      )
+    const byId = new Map(request.assets.map(asset => [asset.id, asset]))
+    for (const { asset: assetId, item: key, version } of cells) {
+      const asset = byId.get(assetId)
+      if (!asset) continue
+      if (signal?.aborted) return { exitCode: 130, stderr: 'stopped' }
+      if (request.items?.length && !request.items.includes(key)) continue
+      if (this.delayMs) await sleep(this.delayMs)
+      const state = fakeState(asset.id, key)
+      await onLine(
+        JSON.stringify({
+          type: 'result',
+          business: request.business.id,
+          asset: asset.id,
+          item: key,
+          item_version: version,
+          state,
+          evidence: `fake: ${state} for ${asset.url ?? asset.repo ?? asset.id}`,
+          checked_at: new Date().toISOString(),
+          ms: 1,
+        }),
+      )
+    }
     return { exitCode: 0, stderr: '' }
   }
 }

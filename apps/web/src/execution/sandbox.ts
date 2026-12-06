@@ -30,16 +30,48 @@ export interface SandboxExecutorOptions {
   credentials?: { token: string; teamId: string; projectId: string }
 }
 
-/** The workspace a run writes: one business with the request's assets, as YAML the engine's schema reads (JSON is YAML). */
+/** Where a run clones a pack source, inside the workspace. */
+export const sourcePath = (id: string) => `.state/pack-sources/${id}`
+
+/**
+ * The workspace a run writes, as YAML the engine's schema reads (JSON is YAML): one business with the request's
+ * assets, packs and waivers, and `packs.yml` pointing at the cloned pack sources.
+ */
 export function workspaceFiles(request: CheckRequest): { path: string; content: string }[] {
-  const { business, assets } = request
+  const { business, assets, sources = [] } = request
   const yml = {
     id: business.id,
     name: business.name,
     packs: business.packs,
     assets: assets.map(({ id, kind, url, repo }) => ({ id, kind, ...(url ? { url } : {}), ...(repo ? { repo } : {}) })),
+    ...(business.waivers?.length ? { waivers: business.waivers } : {}),
   }
-  return [{ path: `businesses/${business.id}.yml`, content: `${JSON.stringify(yml, null, 2)}\n` }]
+  const files = [{ path: `businesses/${business.id}.yml`, content: `${JSON.stringify(yml, null, 2)}\n` }]
+  if (sources.length)
+    files.push({
+      path: 'packs.yml',
+      content: `${JSON.stringify(
+        sources.map(({ id }) => ({ id, path: sourcePath(id) })),
+        null,
+        2,
+      )}\n`,
+    })
+  return files
+}
+
+/**
+ * The git commands that put each pack source at its commit, before any check runs. A private source's token goes in
+ * the clone's own header, so it isn't written to the clone's config, where check code could read it.
+ */
+export function sourceCommands(request: CheckRequest, root = WORKSPACE_DIR): { args: string[]; secret?: string }[] {
+  return (request.sources ?? []).flatMap(source => {
+    const dir = `${root}/${sourcePath(source.id)}`
+    const auth = source.token ? ['-c', `http.extraHeader=AUTHORIZATION: basic ${Buffer.from(`x-access-token:${source.token}`).toString('base64')}`] : []
+    return [
+      { args: [...auth, 'clone', '--quiet', '--no-checkout', `https://github.com/${source.repo}.git`, dir], ...(source.token ? { secret: source.token } : {}) },
+      { args: ['-C', dir, 'checkout', '--quiet', '--detach', source.sha] },
+    ]
+  })
 }
 
 /**
@@ -119,6 +151,13 @@ export class SandboxExecutor implements Executor {
 
       let exitCode = 0
       let stderr = ''
+      for (const { args, secret } of sourceCommands(request)) {
+        const done = await sandbox.runCommand({ cmd: 'git', args, cwd: WORKSPACE_DIR, signal })
+        if (done.exitCode !== 0) {
+          const said = (await done.stderr({ signal }).catch(() => '')).replaceAll(secret ?? '\u0000', '…')
+          return { exitCode: done.exitCode, stderr: `couldn't get a pack source: ${said}`.slice(-STDERR_MAX) }
+        }
+      }
       for (const args of checkCommands(request)) {
         const command = await sandbox.runCommand({ cmd: 'bun', args, env, cwd: WORKSPACE_DIR, detached: true, signal })
         const lines = lineSplitter()

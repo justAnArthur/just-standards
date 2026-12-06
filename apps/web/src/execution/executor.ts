@@ -7,13 +7,33 @@ export interface CheckAsset {
   repo?: string
 }
 
+/** An item an asset skips: the engine's waiver, here for items switched off for one asset. */
+export interface CheckWaiver {
+  item: string
+  asset: string
+  reason: string
+}
+
+/** A pack source the run's packs come from: cloned at its commit before the checks, with its token if private. */
+export interface CheckSource {
+  /** The engine's source id: the pack source row's. */
+  id: string
+  repo: string
+  sha: string
+  /** Reads the private repo, for the clone only; never handed to check code. */
+  token?: string
+}
+
 export interface CheckRequest {
   runId: string
-  business: { id: string; name: string; packs: string[] }
+  business: { id: string; name: string; packs: string[]; waivers?: CheckWaiver[] }
+  sources?: CheckSource[]
+  /** The cells the run fills (asset × item, at the item's version), for an executor that doesn't load packs: the fake. */
+  expected?: { asset: string; item: string; version: number }[]
   assets: CheckAsset[]
   /** `pack/item`; all the business's items when absent. */
   items?: string[]
-  /** A read-only installation token for the run's repos; absent for untrusted code. */
+  /** A read-only installation token for the run's repos; absent when a pack source of the run isn't trusted. */
   githubToken?: string
 }
 

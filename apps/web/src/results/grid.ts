@@ -2,7 +2,6 @@
 // that applies to it.
 import type { Business, CellStatus, LoadedPack } from '@justanarthur/modo-ui-standards'
 import { and, desc, eq, inArray } from 'drizzle-orm'
-import { builtinPacks } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 
 const { asset, cell, checkRun, result } = schema
@@ -15,9 +14,16 @@ export interface Grid {
   run?: { id: string; state: 'queued' | 'running' | 'done' | 'failed'; error: string | null; createdAt: string }
 }
 
-export async function gridOf(db: Db, owner: { id: string; slug: string; name: string }, packIds: string[]): Promise<Grid> {
+/** What the grid shows: the packs some asset follows, and the items assets switched off, as the engine's waivers. */
+export interface GridStandards {
+  packs: LoadedPack[]
+  waivers: { item: string; asset: string; reason: string }[]
+}
+
+export async function gridOf(db: Db, owner: { id: string; slug: string; name: string }, { packs, waivers }: GridStandards): Promise<Grid> {
   const assets = await db.select().from(asset).where(eq(asset.businessId, owner.id)).orderBy(asset.name)
-  const packs = builtinPacks().filter(pack => packIds.includes(pack.id))
+  const packIds = packs.map(pack => pack.id)
+  const waived = new Map(waivers.map(waiver => [`${waiver.asset}:${waiver.item}`, waiver]))
   const business: Business = {
     id: owner.slug,
     name: owner.name,
@@ -29,7 +35,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
       ...(row.repo ? { repo: row.repo } : {}),
     })),
     packs: packIds,
-    waivers: [],
+    waivers,
   }
   const [run] = await db.select().from(checkRun).where(eq(checkRun.businessId, owner.id)).orderBy(desc(checkRun.createdAt)).limit(1)
   const stored = assets.length
@@ -52,6 +58,11 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
     for (const pack of packs)
       for (const item of pack.entries) {
         if (!item.applies_to.includes(row.kind)) continue
+        const waiver = waived.get(`${row.slug}:${item.key}`)
+        if (waiver) {
+          cells.push({ asset: row.slug, item: item.key, title: item.title, state: 'waived', waiver })
+          continue
+        }
         const found = byKey.get(`${row.id}:${item.key}`)
         const fresh = found && run && found.cell.checkedAt >= (run.startedAt ?? run.createdAt)
         const checking = live && (runItems.size === 0 || runItems.has(item.key)) && !fresh
