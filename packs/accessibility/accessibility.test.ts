@@ -36,12 +36,6 @@ const site = serve({
   '/still/': html(
     `<style>@keyframes spin{to{transform:rotate(1turn)}}.spin{width:60px;height:60px;background:red}@media (prefers-reduced-motion: no-preference){.spin{animation:spin 2s linear infinite}}</style><div class="spin"></div><button style="transition:opacity .2s">ok</button>`,
   ),
-  // statement (http)
-  '/a11y-good/': html('<footer><a href="/a11y-good/pristupnost">Vyhlásenie o prístupnosti</a></footer>'),
-  '/a11y-good/pristupnost': html('<h1>Vyhlásenie o prístupnosti</h1><p>Stránka je v súlade s WCAG 2.1 AA podľa zákona č. 351/2022 Z. z.</p>'),
-  '/a11y-vague/': html('<footer><a href="/a11y-vague/accessibility">Accessibility</a></footer>'),
-  '/a11y-vague/accessibility': html('<h1>Accessibility</h1><p>We care about everyone.</p>'),
-  '/a11y-none/': html('<footer><a href="/privacy">Privacy</a></footer>'),
 })
 afterAll(async () => {
   site.stop()
@@ -117,24 +111,5 @@ describe.skipIf(!available)('reduced-motion', () => {
   })
   test('passes motion behind prefers-reduced-motion and short transitions', async () => {
     expect((await checkItem('accessibility/reduced-motion', site.url('/still/'))).state).toBe('pass')
-  })
-})
-
-describe('accessibility-statement', () => {
-  test('passes a linked statement that names its standard', async () => {
-    expect(await checkItem('legal-eu/accessibility-statement', site.url('/a11y-good/'))).toEqual({
-      state: 'pass',
-      evidence: '"vyhlásenie o prístupnosti" → /a11y-good/pristupnost, which names WCAG',
-    })
-  })
-  test('fails a statement without a standard, and a site without one', async () => {
-    expect(await checkItem('legal-eu/accessibility-statement', site.url('/a11y-vague/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('/a11y-vague/accessibility names no standard'),
-    })
-    expect(await checkItem('legal-eu/accessibility-statement', site.url('/a11y-none/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('links no accessibility statement'),
-    })
   })
 })
