@@ -1,5 +1,5 @@
 id: cache-components
-version: 3
+version: 4
 title: "With cacheComponents: no segment config, and 'use cache' scopes async and free of request data"
 label: cache components
 why: >-
