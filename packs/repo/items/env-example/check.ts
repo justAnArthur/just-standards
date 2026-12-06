@@ -16,7 +16,7 @@ const WRITES = /\b(?:process\.env|Bun\.env)\.([A-Za-z_]\w*)\s*(?:=(?!=)|\?\?=|\|
 
 /** Set by Node, CI, the host or the bundler, never by the repo's own config. */
 const PROVIDED =
-  /^(NODE_ENV|CI|HOME|PATH|PWD|TMPDIR|SHELL|USER|VERCEL|VERCEL_.*|NEXT_PUBLIC_VERCEL_.*|NEXT_RUNTIME|NEXT_PHASE|NEXT_DEPLOYMENT_ID|__NEXT_.*|GITHUB_.*|RUNNER_.*|npm_.*|NETLIFY|CF_PAGES.*)$/
+  /^(NODE_ENV|CI|HOME|PATH|PWD|TMPDIR|SHELL|USER|USERPROFILE|APPDATA|LOCALAPPDATA|XDG_.*|VERCEL|VERCEL_.*|NEXT_PUBLIC_VERCEL_.*|NEXT_RUNTIME|NEXT_PHASE|NEXT_DEPLOYMENT_ID|__NEXT_.*|GITHUB_.*|RUNNER_.*|npm_.*|NETLIFY|CF_PAGES.*)$/
 /** `import.meta.env`'s own fields in Vite and Astro. */
 const BUNDLER = /^(MODE|DEV|PROD|SSR|BASE_URL|SITE|ASSETS_PREFIX)$/
 
