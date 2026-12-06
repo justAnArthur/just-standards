@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
-import trackedSecrets, { entropy, secretsIn } from './check.ts'
+import trackedSecrets, { entropy, fakePem, secretsIn } from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -55,4 +55,46 @@ test('placeholders, empty values, public values and allowed lines pass', async (
 test('entropy', () => {
   expect(entropy('aaaaaaaaaaaaaaaaaaaa')).toBe(0)
   expect(entropy(hex())).toBeGreaterThan(3.5)
+})
+
+// A PEM header built here, so the repo itself holds none.
+const pem = (body: string) => [`-----BEGIN ${'PRIVATE'} KEY-----`, body, `-----END ${'PRIVATE'} KEY-----`].join('\n')
+const KEY_BODY = () => Array.from({ length: 12 }, () => random(64, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/')).join('\n')
+
+test('locations are not credentials: a URL, a path, or a setting named for one', () => {
+  expect(secretsIn(`AUTH_TOKEN_URL=https://auth.example.net/oauth/${random(24)}`, true)).toEqual([])
+  expect(secretsIn(`JWT_SECRET_PATH=/run/secrets/${random(24)}`, true)).toEqual([])
+  expect(secretsIn(`"secretName": "${random(28)}"`, true)).toEqual([])
+  expect(secretsIn(`API_KEY_FILE=./keys/${random(20)}.json`, true)).toEqual([])
+})
+
+test("a Firebase web config's apiKey is public, named in the evidence; a Google key elsewhere fails", async () => {
+  const key = `AIza${random(35)}`
+  const firebase = await check({
+    'src/firebase.ts': `export const app = initializeApp({\n  apiKey: '${key}',\n  authDomain: 'acme.firebaseapp.com',\n})\n`,
+  })
+  expect(firebase.state).toBe('pass')
+  expect(firebase.evidence).toEndWith('1 Firebase web apiKey not counted (public by design: src/firebase.ts:2)')
+  const maps = await check({ 'src/maps.ts': `export const mapsKey = '${key}'\n` })
+  expect(maps.state).toBe('fail')
+  expect(maps.evidence).toContain('google-api-key in src/maps.ts:1')
+})
+
+test('made-up keys in test fixtures are not counted; a real-looking key is, fixture or not', async () => {
+  const outcome = await check({
+    'test/fixtures/key.pem': pem('MIIBfakefakefake'),
+    'src/sign.test.ts': `const key = \`${pem('...')}\``,
+    'test/fixtures/.env.test': `SESSION_SECRET=${hex()}\n`,
+  })
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('3 made-up values in test fixtures not counted')
+  const real = await check({ 'test/fixtures/key.pem': pem(KEY_BODY()) })
+  expect(real.state).toBe('fail')
+  expect(real.evidence).toContain('private-key in test/fixtures/key.pem:1')
+})
+
+test('junk: a real key outside fixtures still fails, even named like a fixture value', async () => {
+  const outcome = await check({ 'config/key.pem': pem('FAKE') })
+  expect(outcome.state).toBe('fail')
+  expect(fakePem(pem(KEY_BODY()).split('\n'), 0)).toBe(false)
 })
