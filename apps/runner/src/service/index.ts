@@ -171,16 +171,19 @@ Wants=network-online.target
 [Service]
 ExecStart=${quote(o.bunPath)} ${quote(o.cliPath)} start
 ${env}
-WorkingDirectory=${quote(o.configDir)}
+WorkingDirectory=${o.configDir}
 Restart=on-failure
 RestartSec=30
-StandardOutput=append:${o.logFile}
-StandardError=append:${o.logFile}
+StandardOutput=append:${percent(o.logFile)}
+StandardError=append:${percent(o.logFile)}
 
 [Install]
 WantedBy=default.target
 `
 }
+
+/** systemd expands `%` specifiers in these settings: a literal one is doubled. */
+const percent = (value: string) => value.replace(/%/g, '%%')
 
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 // systemd expands `%` specifiers even inside quotes.

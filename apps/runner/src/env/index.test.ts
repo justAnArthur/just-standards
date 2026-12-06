@@ -32,4 +32,9 @@ describe('env', () => {
     expect(tildify('/home/meow/a', '/home/me')).toBe('/home/meow/a')
     expect(expandHome('~', '/home/me')).toBe('/home/me')
   })
+
+  test('the app is reached over https, or http only on this machine', () => {
+    expect(() => env({ JUST_STANDARDS_URL: 'http://evil.example.com' })).toThrow(/https/)
+    expect(env({ JUST_STANDARDS_URL: 'http://localhost:3000' }).JUST_STANDARDS_URL).toBe('http://localhost:3000')
+  })
 })

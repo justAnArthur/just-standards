@@ -98,6 +98,7 @@ describe('remotes', () => {
   test('github.com urls normalize to owner/name; others are skipped', () => {
     expect(githubRepo('https://github.com/acme/site.git')).toBe('acme/site')
     expect(githubRepo('https://github.com/acme/site')).toBe('acme/site')
+    expect(githubRepo('git@github-work:acme/site.git')).toBe('acme/site')
     expect(githubRepo('https://token@github.com/acme/site.git')).toBe('acme/site')
     expect(githubRepo('git@github.com:acme/my.site.git')).toBe('acme/my.site')
     expect(githubRepo('ssh://git@github.com:22/acme/site.git')).toBe('acme/site')
