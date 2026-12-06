@@ -60,6 +60,22 @@ describe('lockfiles', () => {
     const v5 = 'lockfileVersion: 5.4\npackages:\n  /@types/node/18.0.0:\n    dev: true\n  /ws/8.0.0_bufferutil@4.0.0:\n    dev: false\n'
     expect(parseLockfile('pnpm-lock.yaml', v5).map(p => `${p.name}@${p.version}`)).toEqual(['@types/node@18.0.0', 'ws@8.0.0'])
   })
+  test('package-lock.json: a git or tarball-URL dependency is no registry release', () => {
+    const v3 = JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        '': { name: 'app' },
+        'node_modules/left-pad': { version: '1.3.0', resolved: 'git+ssh://git@github.com/o/left-pad.git#abc' },
+        'node_modules/react': { version: '19.0.0', resolved: 'https://registry.npmjs.org/react/-/react-19.0.0.tgz' },
+      },
+    })
+    expect(parseLockfile('package-lock.json', v3).map(p => `${p.name}@${p.version}`)).toEqual(['react@19.0.0'])
+    const v1 = JSON.stringify({
+      lockfileVersion: 1,
+      dependencies: { 'left-pad': { version: 'github:o/left-pad#abc', resolved: 'github:o/left-pad#abc' }, react: { version: '19.0.0' } },
+    })
+    expect(parseLockfile('package-lock.json', v1).map(p => `${p.name}@${p.version}`)).toEqual(['react@19.0.0'])
+  })
   test('bun.lock: trailing commas, workspaces and git dependencies skipped', () => {
     const lock = `{
   "lockfileVersion": 1,
@@ -74,8 +90,10 @@ describe('lockfiles', () => {
     expect(parseLockfile('bun.lock', lock).map(p => `${p.name}@${p.version}`)).toEqual(['next@16.4.6', 'real-name@1.2.3'])
   })
   test('yarn.lock classic and Berry', () => {
-    const classic = `# yarn lockfile v1\n\n"@babel/code-frame@^7.0.0", "@babel/code-frame@^7.10.4":\n  version "7.12.13"\n  resolved "https://registry.yarnpkg.com/x"\n\nalias@npm:lodash@^4:\n  version "4.17.20"\n`
+    const classic = `# yarn lockfile v1\n\n"@babel/code-frame@^7.0.0", "@babel/code-frame@^7.10.4":\n  version "7.12.13"\n  resolved "https://registry.yarnpkg.com/@babel/code-frame/-/code-frame-7.12.13.tgz#abc"\n\nalias@npm:lodash@^4:\n  version "4.17.20"\n`
     expect(parseLockfile('yarn.lock', classic).map(p => `${p.name}@${p.version}`)).toEqual(['@babel/code-frame@7.12.13', 'lodash@4.17.20'])
+    const git = `# yarn lockfile v1\n\n"left-pad@github:o/left-pad#abc":\n  version "1.3.0"\n  resolved "https://codeload.github.com/o/left-pad/tar.gz/abc"\n\n"right-pad@git+https://github.com/o/r.git":\n  version "2.0.0"\n  resolved "git+https://github.com/o/r.git#def"\n\nreact@^19.0.0:\n  version "19.0.0"\n  resolved "https://npm.acme.dev/react/-/react-19.0.0.tgz"\n`
+    expect(parseLockfile('yarn.lock', git).map(p => `${p.name}@${p.version}`)).toEqual(['react@19.0.0'])
     const berry = `__metadata:\n  version: 8\n\n"@babel/code-frame@npm:^7.0.0, @babel/code-frame@npm:^7.10.4":\n  version: 7.12.13\n  resolution: "@babel/code-frame@npm:7.12.13"\n\n"app@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "app@workspace:."\n`
     expect(parseLockfile('yarn.lock', berry).map(p => `${p.name}@${p.version}`)).toEqual(['@babel/code-frame@7.12.13'])
   })

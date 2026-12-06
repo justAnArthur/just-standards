@@ -19,6 +19,12 @@ export const LOCKFILES = ['bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock'
 
 const SEMVER = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/
 
+/**
+ * Whether a lockfile's `resolved` is a registry tarball (`…/-/name-1.2.3.tgz`, npm's or a private registry's): a git,
+ * GitHub, codeload or file source is not, and its version is no registry release. No `resolved` says nothing.
+ */
+export const fromRegistry = (resolved?: string) => resolved === undefined || /\/-\/[^/?#]+\.tgz([?#]|$)/.test(resolved)
+
 const names = (...maps: (Record<string, unknown> | undefined)[]) => maps.flatMap(map => Object.keys(map ?? {}))
 
 /** `@scope/name@1.2.3` → name and version, splitting at the last `@` that isn't the scope's. */
@@ -31,14 +37,14 @@ export function splitSpec(spec: string): { name: string; version: string } | und
 /** package-lock.json v1 (nested `dependencies`) and v2/v3 (flat `packages` keyed by `node_modules/` path). */
 export function packageLock(text: string): Locked[] {
   const lock = JSON.parse(text) as {
-    packages?: Record<string, { name?: string; version?: string; link?: boolean; dev?: boolean }>
+    packages?: Record<string, { name?: string; version?: string; link?: boolean; dev?: boolean; resolved?: string }>
     dependencies?: Record<string, V1>
   }
-  type V1 = { version?: string; dev?: boolean; dependencies?: Record<string, V1> }
+  type V1 = { version?: string; dev?: boolean; resolved?: string; dependencies?: Record<string, V1> }
   const found: Locked[] = []
   if (lock.packages) {
     for (const [path, entry] of Object.entries(lock.packages)) {
-      if (!path.includes('node_modules/') || entry.link || !entry.version) continue
+      if (!path.includes('node_modules/') || entry.link || !entry.version || !fromRegistry(entry.resolved)) continue
       const name = entry.name ?? path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length)
       found.push({ name, version: entry.version, dev: entry.dev ?? false })
     }
@@ -46,7 +52,10 @@ export function packageLock(text: string): Locked[] {
   }
   const walk = (deps: Record<string, V1> = {}) => {
     for (const [name, entry] of Object.entries(deps)) {
-      if (!entry.version) continue
+      if (!entry.version || !fromRegistry(entry.resolved)) {
+        walk(entry.dependencies)
+        continue
+      }
       // an alias: "version": "npm:real-name@1.2.3"
       const alias = entry.version.startsWith('npm:') ? splitSpec(entry.version.slice(4)) : undefined
       found.push({ ...(alias ?? { name, version: entry.version }), dev: entry.dev ?? false })
@@ -101,11 +110,13 @@ export function yarnLock(text: string): Locked[] {
   let header: string | undefined
   let version: string | undefined
   let resolution: string | undefined
+  let resolved: string | undefined
   let deps: string[] = []
   let inDeps = false
   const flush = () => {
     // Berry resolves workspaces, patches and git deps through other protocols: not from the registry
-    if (header && header !== '__metadata' && (!resolution || resolution.includes('@npm:'))) {
+    // classic marks a git or GitHub dependency only by where it was resolved from
+    if (header && header !== '__metadata' && (!resolution || resolution.includes('@npm:')) && fromRegistry(resolved)) {
       const fromResolution = resolution?.includes('@npm:') ? splitSpec(resolution.replace('@npm:', '@')) : undefined
       // the first spec of the entry: `"@babel/core@^7.0.0", "@babel/core@^7.1.0"` → @babel/core; an alias `x@npm:y@^1` → y
       const first = header.split(',')[0]!.trim().replace(/^"|"$/g, '')
@@ -114,7 +125,7 @@ export function yarnLock(text: string): Locked[] {
       const pinned = fromResolution?.version ?? version
       if (name && pinned) found.push({ name, version: pinned, deps })
     }
-    header = version = resolution = undefined
+    header = version = resolution = resolved = undefined
     deps = []
     inDeps = false
   }
@@ -135,9 +146,10 @@ export function yarnLock(text: string): Locked[] {
       continue
     }
     inDeps = false
-    const field = line.match(/^\s+(version|resolution):?\s+"?([^"\s]+)"?\s*$/)
+    const field = line.match(/^\s+(version|resolution|resolved):?\s+"?([^"\s]+)"?\s*$/)
     if (field?.[1] === 'version') version = field[2]
     if (field?.[1] === 'resolution') resolution = field[2]
+    if (field?.[1] === 'resolved') resolved = field[2]
   }
   flush()
   return found
