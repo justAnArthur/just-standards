@@ -33,6 +33,7 @@
     "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "1.65.2",
     "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@unocss/postcss": "66.13.1",
