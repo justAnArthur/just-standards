@@ -9,6 +9,7 @@ test('a pack source is read from what people paste', () => {
   expect(sourceRepo('git@github.com:utegsk/standards-uteg.git')).toEqual({ repo: 'utegsk/standards-uteg' })
   expect(() => sourceRepo('https://gitlab.com/a/b')).toThrow()
   expect(() => sourceRepo('nope')).toThrow()
+  expect(() => sourceRepo('owner/..')).toThrow()
 })
 
 /** GitHub as one repo's files at one commit. */

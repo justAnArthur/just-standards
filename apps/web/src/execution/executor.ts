@@ -16,7 +16,7 @@ export interface CheckWaiver {
 
 /** A pack source the run's packs come from: cloned at its commit before the checks, with its token if private. */
 export interface CheckSource {
-  /** The engine's source id: `owner-name`. */
+  /** The engine's source id: the pack source row's. */
   id: string
   repo: string
   sha: string

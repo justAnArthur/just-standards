@@ -94,10 +94,13 @@ export type SourceToken = (installationId: number, repoId: number) => Promise<st
 
 async function tokenFor(db: Db, installationId: number | null, repo: string, token?: SourceToken): Promise<string | undefined> {
   if (!installationId || !token) return undefined
-  const [granted] = await db
-    .select({ id: installationRepo.id })
-    .from(installationRepo)
-    .where(and(eq(installationRepo.installationId, installationId), eq(installationRepo.fullName, repo), isNull(installationRepo.removedAt)))
+  // GitHub's names are case-insensitive: `Acme/Packs` is `acme/packs`.
+  const granted = (
+    await db
+      .select({ id: installationRepo.id, fullName: installationRepo.fullName })
+      .from(installationRepo)
+      .where(and(eq(installationRepo.installationId, installationId), isNull(installationRepo.removedAt)))
+  ).find(row => row.fullName.toLowerCase() === repo.toLowerCase())
   return granted ? token(installationId, granted.id) : undefined
 }
 
@@ -159,7 +162,12 @@ export async function refreshPackSource(db: Db, api: GithubApi, userId: string, 
   const owned = await businessFor(db, userId, slug)
   const source = await ownSource(db, owned.id, sourceId)
   const { read } = await readChecked(db, owned, source.ref ? `${source.repo}/tree/${source.ref}` : source.repo, api, token, source.id)
-  await db.update(packSource).set({ sha: read.sha, private: read.private, packs: read.packs, readAt: new Date() }).where(eq(packSource.id, source.id))
+  // New code under a trusted source isn't trusted yet: an owner looks again.
+  const moved = read.sha !== source.sha
+  await db
+    .update(packSource)
+    .set({ sha: read.sha, private: read.private, packs: read.packs, readAt: new Date(), ...(moved ? { trusted: false } : {}) })
+    .where(eq(packSource.id, source.id))
 }
 
 /** Trusting a source hands its check code the run's repo token: only a business owner may. */
@@ -176,6 +184,10 @@ export async function removePackSource(db: Db, userId: string, slug: string, sou
   const source = await ownSource(db, owned.id, sourceId)
   const packs = (source.packs as CliPack[]).map(pack => pack.id)
   const assets = (await db.select({ id: asset.id }).from(asset).where(eq(asset.businessId, owned.id))).map(row => row.id)
+  // No adopted packs reads as "every built-in one": a business that follows only this source's packs picks others first.
+  const adopted = (await db.select({ pack: adoption.pack }).from(adoption).where(eq(adoption.businessId, owned.id))).map(row => row.pack)
+  if (adopted.length && adopted.every(pack => packs.includes(pack)))
+    throw new Error(`the business follows only ${source.repo}'s packs: pick another pack first`)
   await db.transaction(async tx => {
     if (packs.length) await tx.delete(adoption).where(and(eq(adoption.businessId, owned.id), inArray(adoption.pack, packs)))
     const switches = assets.length ? await tx.select().from(assetStandard).where(inArray(assetStandard.assetId, assets)) : []

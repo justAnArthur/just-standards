@@ -67,8 +67,8 @@ export function standardsOf(asset: AdoptingAsset, catalog: LoadedPack[], default
 export function engineAdoption(assets: AdoptingAsset[], catalog: LoadedPack[], defaults: string[], overrides: Override[]) {
   const states = assets.map(asset => ({ asset, packs: standardsOf(asset, catalog, defaults, overrides) }))
   const followed = new Set(states.flatMap(({ packs }) => packs.filter(pack => pack.on).map(pack => pack.pack.id)))
-  // A business none of whose assets follow a pack still adopts its defaults, so a new asset has something to check.
-  const packs = followed.size ? catalog.map(pack => pack.id).filter(id => followed.has(id)) : defaults
+  // A business with no assets yet still adopts its defaults; one whose assets follow nothing adopts nothing.
+  const packs = assets.length ? catalog.map(pack => pack.id).filter(id => followed.has(id)) : defaults
   const waivers = states.flatMap(({ asset, packs: theirs }) =>
     theirs
       .filter(state => followed.has(state.pack.id))

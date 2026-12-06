@@ -127,7 +127,7 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
 
   await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
   expect(seen?.business.packs).toEqual(['website', 'uteg-rental'])
-  expect(seen?.sources).toEqual([{ id: 'acme-standards', repo: 'acme/standards', sha: 'abc123', token: 'ghs_50' }])
+  expect(seen?.sources).toEqual([{ id: 's', repo: 'acme/standards', sha: 'abc123', token: 'ghs_50' }])
   expect(seen?.expected).toContainEqual({ asset: 'acme-site', item: 'uteg-rental/prices', version: 3 })
   expect(seen?.githubToken).toBeUndefined()
   expect(tokens).toEqual([[50]])
@@ -135,4 +135,30 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   await db.update(schema.packSource).set({ trusted: true })
   await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
   expect(seen?.githubToken).toBe('ghs_51')
+})
+
+test('a result for a cell the run doesn’t check is dropped', async () => {
+  const { db, business } = await setUp()
+  await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'website/icons', on: false }])
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  const sneaky = {
+    run: async (_: unknown, onLine: (line: string) => Promise<void> | void) => {
+      await onLine(
+        JSON.stringify({
+          type: 'result',
+          asset: 'acme-site',
+          item: 'website/icons',
+          item_version: 1,
+          state: 'pass',
+          evidence: '',
+          checked_at: new Date().toISOString(),
+          ms: 1,
+        }),
+      )
+      return { exitCode: 0, stderr: '' }
+    },
+  }
+  await executeCheckRun(db, runId, sneaky)
+  expect(await db.select().from(schema.result)).toEqual([])
+  expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).cells.find(cell => cell.item === 'website/icons')?.state).toBe('waived')
 })

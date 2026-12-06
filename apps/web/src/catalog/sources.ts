@@ -13,7 +13,7 @@ export function sourceRepo(input: string): { repo: string; ref?: string } {
     text.match(/^(?:https?:\/\/)?(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+?)(?:\/tree\/([\w./-]+))?\/?$/i) ??
     text.match(/^git@github\.com:([\w.-]+)\/([\w.-]+)$/i) ??
     text.match(/^([\w.-]+)\/([\w.-]+)$/)
-  if (!match) throw new Error('a pack source is a GitHub repo: owner/name or its URL')
+  if (!match || [match[1], match[2]].some(part => /^\.+$/.test(part!))) throw new Error('a pack source is a GitHub repo: owner/name or its URL')
   return { repo: `${match[1]}/${match[2]}`, ...(match[3] ? { ref: match[3] } : {}) }
 }
 

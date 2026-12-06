@@ -4,6 +4,7 @@ import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import { businessFor, catalogOf, overridesOf, packsOf, siteUrl } from '../businesses/index.ts'
 import { engineAdoption } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
+import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
 import type { CheckRequest, CheckSource, Executor } from './executor.ts'
 
@@ -48,9 +49,6 @@ export async function startCheckRun(db: Db, userId: string, slug: string, execut
   })
 }
 
-/** The engine's id for a pack source: its repo as `owner-name`. */
-export const sourceId = (repo: string) => repo.toLowerCase().replace(/[^a-z0-9-]+/g, '-')
-
 /**
  * What a run checks: the business with every pack some asset follows and a waiver for each item an asset switched
  * off, every asset by the engine's ids, and the pack sources those packs come from. A pack source not marked trusted
@@ -92,11 +90,12 @@ export async function requestFor(
   )
   const followed = new Set(packs)
   const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
-  const sources: CheckSource[] = [...used.values()].map(source => ({ id: sourceId(source.repo), repo: source.repo, sha: source.sha }))
+  // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
+  const sources: CheckSource[] = [...used.values()].map(source => ({ id: source.id, repo: source.repo, sha: source.sha }))
   const privateSources = new Map(
     [...used.values()].flatMap(source => {
-      const repo = source.private && granted.find(g => g.fullName === source.repo)
-      return repo ? [[sourceId(source.repo), repo.id] as const] : []
+      const repo = source.private && granted.find(g => g.fullName.toLowerCase() === source.repo.toLowerCase())
+      return repo ? [[source.id, repo.id] as const] : []
     }),
   )
   const waived = new Set(waivers.map(w => `${w.asset}:${w.item}`))
@@ -149,10 +148,16 @@ export async function executeCheckRun(
       if (repoId && token && installationId) source.token = await token(installationId, [repoId])
     }
     let stored = 0
+    // Only the run's own cells: a line about a waived or unrelated cell (check code printing one) is dropped.
+    const expected = new Set((request.expected ?? []).map(cell => `${cell.asset}:${cell.item}`))
+    const ours = (line: string) => {
+      const value = parseLine(line) as { type?: string; asset?: string; item?: string } | undefined
+      return value?.type !== 'result' || expected.has(`${value.asset}:${value.item}`)
+    }
     const { exitCode, stderr } = await executor.run(
       { ...request, ...(githubToken ? { githubToken } : {}) },
       async line => {
-        if (await ingestLine(db, runId, assets, line)) stored++
+        if (ours(line) && (await ingestLine(db, runId, assets, line))) stored++
       },
       signal,
     )

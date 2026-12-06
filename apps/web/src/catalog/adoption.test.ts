@@ -89,3 +89,8 @@ test('only real changes are kept as overrides', () => {
 test('packs group by what most of their items are about', () => {
   expect(catalog.map(kindOf)).toEqual(['web', 'code', 'legal'])
 })
+
+test('assets that follow nothing adopt nothing; only a business without assets falls back to its defaults', () => {
+  expect(engineAdoption([site], catalog, ['seo'], [{ assetId: 'a1', key: 'seo', on: false }])).toEqual({ packs: [], waivers: [] })
+  expect(engineAdoption([], catalog, ['seo'], [])).toEqual({ packs: ['seo'], waivers: [] })
+})

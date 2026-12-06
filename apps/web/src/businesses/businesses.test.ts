@@ -18,7 +18,9 @@ import {
   renameBusiness,
   reposOf,
   roleIn,
+  refreshPackSource,
   removePackSource,
+  sourcesOf,
   setAssetStandards,
   setContext,
   setPacks,
@@ -324,6 +326,7 @@ describe('pack sources and per-asset standards', () => {
     await expect(addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')).rejects.toThrow(/already/)
     await expect(addPackSource(db, new SourceGithub({}), 'stranger', 'utegsk', 'a/b')).rejects.toBeInstanceOf(NotAllowed)
     await setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)
+    await expect(setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)).resolves.toBeUndefined()
     const { catalog } = await adoptionOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)
     expect(catalog.find(entry => entry.pack.id === 'uteg-web')?.source).toMatchObject({ repo: 'utegsk/standards-uteg', trusted: true })
   })
@@ -361,5 +364,41 @@ describe('pack sources and per-asset standards', () => {
     ;({ engine, overrides } = await adoptionOf(db, id))
     expect(overrides.map(o => o.key)).toEqual(['website/icons'])
     expect(engine.packs).not.toContain('uteg-web')
+  })
+})
+
+describe('pack source safety', () => {
+  test('reading a trusted source at a new commit takes the trust away; the same commit keeps it', async () => {
+    await setUp()
+    const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
+    await setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)
+    await refreshPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', source.id)
+    expect((await sourcesOf(db, source.businessId))[0]?.trusted).toBe(true)
+    class Moved extends SourceGithub {
+      override commitSha = async () => 'def456'
+    }
+    await refreshPackSource(db, new Moved({}), 'arthur', 'utegsk', source.id)
+    expect((await sourcesOf(db, source.businessId))[0]).toMatchObject({ sha: 'def456', trusted: false })
+  })
+
+  test('a source whose packs are all the business follows can’t be removed: that would mean every built-in pack', async () => {
+    await setUp()
+    const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
+    await setPacks(db, 'arthur', 'utegsk', ['uteg-web'])
+    await expect(removePackSource(db, 'arthur', 'utegsk', source.id)).rejects.toThrow(/pick another pack first/)
+    await setPacks(db, 'arthur', 'utegsk', ['uteg-web', 'website'])
+    await removePackSource(db, 'arthur', 'utegsk', source.id)
+    expect(await packsOf(db, source.businessId)).toEqual(['website'])
+  })
+
+  test('a private source is found in the installation whatever the case typed', async () => {
+    await setUp()
+    await db.insert(schema.installationRepo).values({ id: 78, installationId: 7, fullName: 'utegsk/standards-uteg', private: true })
+    const tokens: number[] = []
+    await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'UTEGSK/Standards-Uteg', async (_, repo) => {
+      tokens.push(repo)
+      return 'ghs_x'
+    })
+    expect(tokens).toEqual([78])
   })
 })
