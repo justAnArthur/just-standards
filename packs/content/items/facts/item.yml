@@ -10,7 +10,7 @@ severity: should
 strength: substance
 scope: pages
 layer: cms-content
-aliases: [ai-visibility/entity-facts]
+aliases: [ai-visibility/entity-facts, local-business/nap-consistent]
 owner_role: content
 sources:
   - title: 'Google Search Central: Local business (LocalBusiness) structured data'

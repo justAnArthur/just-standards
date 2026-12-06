@@ -138,3 +138,11 @@ describe('npmLatest', () => {
     expect(answers).toBe(3)
   })
 })
+
+test('a link that is itself a footer element closes the footer count', async () => {
+  const anchors = await anchorsOf('<footer><a class="footer-link" href="/a">A</a></footer><main><a href="/b">B</a></main>')
+  expect(anchors.map(anchor => [anchor.href, anchor.inFooter])).toEqual([
+    ['/a', true],
+    ['/b', false],
+  ])
+})
