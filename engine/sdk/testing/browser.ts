@@ -3,6 +3,7 @@ import { canLaunch } from '../../core/checks/index.ts'
 import { runCheck } from '../../core/checks/index.ts'
 import { BUNDLED_PACKS, loadPacks } from '../../core/workspace/index.ts'
 import type { Asset, Business } from '../../core/workspace/index.ts'
+import { loopback } from './loopback.ts'
 
 const launchable = canLaunch()
 
@@ -25,8 +26,7 @@ export async function checkItem(key: string, url: string) {
 
 /** A site of HTML pages by path; `/robots.txt` and `/sitemap.xml` list them. A page is HTML, or a Response. */
 export function serve(pages: Record<string, string | ((request: Request) => Response)>) {
-  const server = Bun.serve({
-    port: 0,
+  const server = loopback({
     fetch(request) {
       const { origin, pathname } = new URL(request.url)
       if (pathname === '/robots.txt') return new Response(`Sitemap: ${origin}/sitemap.xml`)
