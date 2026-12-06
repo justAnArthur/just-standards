@@ -2,11 +2,14 @@ import type { Page } from 'playwright-core'
 import type { Context, Outcome, Visit } from 'just-standards/sdk'
 import type { DomDocument, DomElement } from 'just-standards/sdk/dom'
 
-declare const document: DomDocument, innerHeight: number, innerWidth: number
+declare const document: DomDocument, innerHeight: number, innerWidth: number, scrollTo: (x: number, y: number) => void
 
 /** Motion shorter than this is a state change (a hover, a fade), not something that moves on its own. */
 const MAX_MS = 500
 const WATCH_MS = 3000
+/** Screens scrolled through after the first: animations that start when they scroll into view. */
+const SCREENS = 8
+const PER_SCREEN_MS = 600
 const EVERY_MS = 300
 const SHOWN = 4
 
@@ -49,27 +52,42 @@ function moving(max: number): Moving[] {
   return found
 }
 
-/** Watches the first screen for a few seconds after load: carousels and fades start on timers. */
+/**
+ * Watches the first screen for a few seconds after load (carousels and fades start on timers), then scrolls down a screen
+ * at a time: animations that start when they scroll into view count too.
+ */
 export async function probe(page: Page) {
   const seen = new Map<string, Moving>()
-  for (let waited = 0; waited <= WATCH_MS; waited += EVERY_MS) {
-    for (const item of await page.evaluate(moving, MAX_MS)) seen.set(`${item.kind} ${item.what}`, item)
-    await page.waitForTimeout(EVERY_MS)
+  const watch = async (ms: number) => {
+    for (let waited = 0; waited <= ms; waited += EVERY_MS) {
+      for (const item of await page.evaluate(moving, MAX_MS)) seen.set(`${item.kind} ${item.what}`, item)
+      await page.waitForTimeout(EVERY_MS)
+    }
   }
+  await watch(WATCH_MS)
+  for (let screen = 1; screen <= SCREENS; screen++) {
+    const more = await page.evaluate(n => {
+      scrollTo(0, innerHeight * n)
+      return innerHeight * n < document.documentElement.scrollHeight
+    }, screen)
+    if (!more) break
+    await watch(PER_SCREEN_MS)
+  }
+  await page.evaluate(() => scrollTo(0, 0))
   return [...seen.values()]
 }
 
 const length = (item: Moving) => (item.ms === null ? 'looping' : `${(item.ms / 1000).toFixed(1)} s`)
 
-/** With `prefers-reduced-motion: reduce`, nothing on the first screen animates for longer than half a second, and no video plays by itself. */
+/** With `prefers-reduced-motion: reduce`, nothing on the page (as it scrolls into view) animates for longer than half a second, and no video plays by itself. */
 export default async function reducedMotion([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   const found = (visit?.probe ?? []) as Moving[]
   if (found.length === 0)
     return {
       state: 'pass',
-      evidence: `with prefers-reduced-motion: reduce, nothing on the first screen moves for over ${MAX_MS} ms in the ${WATCH_MS / 1000} s after load`,
+      evidence: `with prefers-reduced-motion: reduce, nothing moves for over ${MAX_MS} ms in the ${WATCH_MS / 1000} s after load, nor as the page scrolls into view`,
     }
   const shown = found.slice(0, SHOWN).map(item => `${item.what}: ${item.kind}, ${length(item)}`)
   const more = found.length > SHOWN ? ` and ${found.length - SHOWN} more` : ''
-  return { state: 'fail', evidence: `with prefers-reduced-motion: reduce, still moving after load: ${shown.join('; ')}${more}` }
+  return { state: 'fail', evidence: `with prefers-reduced-motion: reduce, still moving after load or on scroll: ${shown.join('; ')}${more}` }
 }
