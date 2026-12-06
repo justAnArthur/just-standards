@@ -1,5 +1,6 @@
 import { connect } from 'node:tls'
-import { type Context, get, type Outcome, select } from 'just-standards/sdk'
+import { type Context, type Outcome, select } from 'just-standards/sdk'
+import { isOutcome, paths, sample } from '../../headers.ts'
 
 const MIN_DAYS = 21
 const DAY = 86_400_000
@@ -55,9 +56,11 @@ const SUBRESOURCES: [string, string][] = [
   ['iframe[src]', 'src'],
   ['embed[src]', 'src'],
   ['object[data]', 'data'],
+  // not loaded, but a form posting to http:// sends what the visitor typed in the clear, and browsers warn on it
+  ['form[action]', 'action'],
 ]
 
-/** The `http://` subresources of a page: what a browser blocks or flags as mixed content on an HTTPS page. */
+/** The `http://` subresources and form targets of a page: what a browser blocks or flags as mixed content on an HTTPS page. */
 export async function mixedContent(html: string) {
   const found = new Set<string>()
   for (const [selector, attr] of SUBRESOURCES) {
@@ -78,7 +81,36 @@ export function judgePeer(host: string, { authorized, error, validTo, protocol }
   if (!/^TLSv1\.[23]$/.test(protocol)) return `${host} negotiated ${protocol}, older than TLS 1.2`
 }
 
-export default async function tls({ asset }: Context): Promise<Outcome> {
+/**
+ * The pages of the crawl sample with `http://` subresources, as `[path, urls]`; or the outcome to return when the site
+ * can't be read. A template that loads one only on inner pages (a fleet image, a map embed) is found too.
+ */
+export async function mixedOnSample(ctx: Pick<Context, 'asset'>): Promise<[string, string[]][] | Outcome> {
+  const responses = await sample(ctx)
+  if (isOutcome(responses)) return responses
+  const found: [string, string[]][] = []
+  for (const response of responses) {
+    if (!response.html) continue
+    const mixed = await mixedContent(response.html)
+    if (mixed.length) found.push([response.path, mixed])
+  }
+  return found
+}
+
+/** What the mixed content found says, or undefined when there is none. */
+export function mixedProblem(mixed: [string, string[]][]) {
+  if (mixed.length === 0) return undefined
+  const urls = [...new Set(mixed.flatMap(([, list]) => list))]
+  const count = urls.length === 1 ? '1 http:// subresource' : `${urls.length} http:// subresources`
+  return `${count} on ${paths(mixed.map(([path]) => path))}: ${urls.slice(0, SHOWN).join(', ')}${urls.length > SHOWN ? '…' : ''}`
+}
+
+/**
+ * The certificate is trusted, names the host, has 21 days left and is spoken over TLS 1.2 or newer; and no page of the
+ * crawl sample loads a script, style, image or frame, or posts a form, over http://.
+ */
+export default async function tls(ctx: Context): Promise<Outcome> {
+  const { asset } = ctx
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const url = new URL(asset.url)
   if (url.protocol !== 'https:') return { state: 'fail', evidence: `${asset.url} is not served over HTTPS` }
@@ -90,22 +122,15 @@ export default async function tls({ asset }: Context): Promise<Outcome> {
     return { state: 'error', evidence: `no TLS connection to ${url.hostname} (${(error as Error).message})` }
   }
   const problems = [judgePeer(url.hostname, certificate)]
-  let html: string
-  try {
-    html = await (await get(asset.url)).text()
-  } catch (error) {
-    // an untrusted certificate is also why the page can't be fetched
+  const mixed = await mixedOnSample(ctx)
+  if (isOutcome(mixed)) {
+    // an untrusted certificate is also why the pages can't be fetched
     if (problems[0]) return { state: 'fail', evidence: problems[0] }
-    return { state: 'error', evidence: `${asset.url} did not answer (${(error as Error).message})` }
+    return mixed
   }
-
-  const mixed = await mixedContent(html)
-  if (mixed.length > 0) {
-    const count = mixed.length === 1 ? '1 http:// subresource' : `${mixed.length} http:// subresources`
-    problems.push(`${count} on the home page: ${mixed.slice(0, SHOWN).join(', ')}${mixed.length > SHOWN ? '…' : ''}`)
-  }
+  problems.push(mixedProblem(mixed))
   const found = problems.filter(Boolean)
   if (found.length > 0) return { state: 'fail', evidence: found.join('; ') }
   const days = Math.floor((certificate.validTo.getTime() - Date.now()) / DAY)
-  return { state: 'pass', evidence: `${certificate.protocol}, certificate valid ${days} more days, no http:// subresources on the home page` }
+  return { state: 'pass', evidence: `${certificate.protocol}, certificate valid ${days} more days, no http:// subresources on the sampled pages` }
 }
