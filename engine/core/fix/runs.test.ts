@@ -170,7 +170,7 @@ describe('standards fix', () => {
     expect(init.argv).toEqual(
       expect.arrayContaining(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits']),
     )
-    expect(init.argv.slice(-12, -4)).toEqual([
+    expect(init.argv.slice(-14, -6)).toEqual([
       '--allowedTools',
       'Bash(git *)',
       'Bash(gh pr *)',
@@ -181,8 +181,9 @@ describe('standards fix', () => {
       'Bash(gh run view *)',
     ])
     // edits, commits and PRs wait for the context note
-    expect(init.argv.at(-4)).toBe('--settings')
-    const hook = JSON.parse(init.argv.at(-3)).hooks.PreToolUse[0]
+    expect(init.argv.at(-6)).toBe('--settings')
+    expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '10'])
+    const hook = JSON.parse(init.argv.at(-5)).hooks.PreToolUse[0]
     expect(hook.matcher).toBe('Edit|Write|MultiEdit|NotebookEdit|Bash')
     expect(hook.hooks[0].command).toContain("'hook' 'context' '--run'")
     const mcp = JSON.parse(init.argv[init.argv.indexOf('--mcp-config') + 1])

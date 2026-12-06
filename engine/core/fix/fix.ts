@@ -42,8 +42,15 @@ const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
 /** What every run needs besides the worker's own rules: its tools, and reading its PR's checks and their logs. */
 const RUN_TOOLS = [toolName('finish'), toolName('context'), toolName('propose'), 'Bash(gh pr checks *)', 'Bash(gh run view *)']
-/** Refused in a proposal run: it changes nothing. */
-const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']
+/** Refused in a proposal run: it changes nothing, commits nothing and opens no PR. */
+const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash(git commit *)', 'Bash(git push *)', 'Bash(git apply *)', 'Bash(gh pr create *)']
+
+/** A proposal run's worktree and branch, once it is over: nothing in them to keep. */
+async function removeWorktree(checkout: string, worktree: string, branch: string) {
+  await run(['git', 'worktree', 'remove', '--force', worktree], checkout)
+  await run(['git', 'worktree', 'prune'], checkout)
+  await run(['git', 'branch', '-D', branch], checkout)
+}
 
 /**
  * Claude Code settings for a fix run: a PreToolUse hook that refuses edits, commits, pushes and PRs until the run's
@@ -101,6 +108,8 @@ function args(worker: Worker, interactive: boolean, packDirs: string[], mcp: str
     ...['--mcp-config', mcp],
     ...['--allowedTools', ...new Set([...worker.allow, ...RUN_TOOLS, ...tools])],
     ...(mode === 'propose' ? ['--disallowedTools', ...EDIT_TOOLS] : ['--settings', settings]),
+    // Claude Code stops the session itself at the run's cost cap; reviews are counted against it between turns
+    ...['--max-budget-usd', String(worker.max_cost_usd)],
     // a recipe can point at files in its pack (the repo pack's skill), which live outside the worktree
     ...packDirs.flatMap(dir => ['--add-dir', dir]),
   ]
@@ -321,6 +330,8 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     record.cost_usd = result.total_cost_usd ?? record.cost_usd
     record.session_id = result.session_id ?? record.session_id
     if (result.is_error || result.subtype !== 'success') break
+    // A PR given to `finish` wins over one in the text; a run that proposes may still have opened one for another item.
+    if (mode === 'fix') record.pr ??= await findPr(finished?.pr_url ?? result.result ?? '', branch, worktree)
     // A proposal instead of code: asked for (fix: propose), or the worker found another layer owns the fix.
     const proposal = await readProposal()
     if (proposal) {
@@ -328,10 +339,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       record.outcome = 'proposal'
       break
     }
-    if (mode === 'propose') break
-    // A PR given to `finish` wins over one in the text.
-    record.pr ??= await findPr(finished?.pr_url ?? result.result ?? '', branch, worktree)
-    if (!record.pr) break
+    if (mode === 'propose' || !record.pr) break
     // The labels say which standards the PR touches; after it is merged and deployed, only those are checked again.
     if (round === 0 && attempt === 0) await labelPr(record.pr.url, ws, items, worktree)
     record.context = await Bun.file(contextFile(ws.dir, id))
@@ -356,6 +364,15 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       say(sendBack(record.preview!, record.missing))
       result = await nextResult()
       continue
+    }
+    // Nothing was checked (no deployment in time, or only production can show the items): no check passed, so no review.
+    if ((record.preview?.results.length ?? 0) === 0) break
+    // A worker that answered a reject without a new commit is rejected again: a person decides.
+    const head = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim()
+    if (attempt > 0 && record.reviews?.at(-1)?.sha === head) {
+      record.proposal = await proposalFromRejects(ws, record)
+      record.outcome = 'proposal'
+      break
     }
     // The check passes: is it a real solution?
     attempt++
@@ -407,6 +424,14 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   await events.end()
   const code = await proc.exited
 
+  // A rejected change reads as rejected and as a draft however the run ends.
+  const rejected = record.outcome !== 'proposal' && record.reviews?.at(-1)?.verdict === 'reject'
+  if (rejected) {
+    record.outcome = 'rejected'
+    if (record.pr) await markDraft(record.pr, worktree)
+  }
+  // A proposal run leaves no branch to keep: its worktree goes.
+  if (!record.pr && record.outcome === 'proposal') await removeWorktree(path, worktree, branch)
   if (stopped) return finish('stopped', `stopped by ${stopped}`)
   if (!result) return finish('failed', `claude exited ${code} without a result ${(await stderr).trim().slice(-300)}`.trim())
   if (result.is_error || result.subtype !== 'success') return finish('failed', (result.result || result.subtype).slice(0, 300))
@@ -414,6 +439,10 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     // the PR a second reject leaves stays, as a draft, for reference
     if (record.pr) {
       await markDraft(record.pr, worktree)
+      await run(
+        [ghBin(), 'label', 'create', PROPOSAL_LABEL, '--color', 'D93F0B', '--description', 'just-standards: rejected twice, a person decides', '--force'],
+        worktree,
+      )
       await run([ghBin(), 'pr', 'edit', record.pr.url, '--add-label', PROPOSAL_LABEL], worktree)
     }
     return finish('done')
@@ -423,9 +452,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   const checked = (record.preview?.results.length ?? 0) > 0
   if (checked) record.verified = failing.length === 0
   if (failing.length) record.unverified = failing
-  const rejected = record.reviews?.at(-1)?.verdict === 'reject'
-  if (rejected) record.outcome = 'rejected'
-  else if (!record.outcome && failing.length === 0) record.outcome = 'unreviewed'
+  if (!record.outcome && failing.length === 0) record.outcome = 'unreviewed'
   // A PR that still needs a person, still fails on its preview, or was rejected, reads as a draft, whatever the worker opened.
   if (record.missing?.length || failing.length || rejected) await markDraft(record.pr, worktree)
   return finish(record.error ? 'failed' : 'done', record.error)
@@ -503,6 +530,7 @@ function sendBack(preview: NonNullable<RunRecord['preview']>, missing: string[] 
  */
 export async function reviewRun(ws: Workspace, id: string, options: { worker?: string; emit?: (event: RunEvent) => void } = {}) {
   const record = await readRecord(ws, id)
+  if (record.state === 'running') throw new RunError(`run ${id} is still running: it reviews its own change`)
   const business = ws.businesses.find(b => b.id === record.business)
   const asset = business?.assets.find(a => a.id === record.asset)
   if (!business || !asset?.path) throw new RunError(`${record.business}/${record.asset} is gone, or has no checkout`)
