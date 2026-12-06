@@ -14,6 +14,18 @@ The check passes on the PR's preview: on every language version, the visible tex
 ## Hand off only when
 The text is legal wording (terms, privacy) whose translation the business must approve: add it as a draft in the PR and say so.
 
+## Owning layer
+- **cms-content:** the translations of pages, posts and CMS fields (localized fields in Payload): translate them there.
+- **site:** strings in code (the dictionary or message files the layouts and components read), the switcher and the footer.
+- **toolkit (payload-www):** shared components' strings and the shared dictionary; add the missing locale there once.
+- Don't change `<html lang>` to match untranslated copy; don't touch routing.
+
+## Forbidden shortcuts
+- `<html lang>` changed to the language the copy happens to be in, instead of translating it.
+- A machine translation pasted without diacritics (Slovak without háčky and dĺžne).
+- Translating only the home page and the pages the check sampled.
+- Hiding untranslated blocks on one locale instead of translating them.
+
 ## Don't
 - Don't machine-translate brand names, product names or legal entity names.
 - Don't strip diacritics from slugs or IDs in the same change: that breaks links.

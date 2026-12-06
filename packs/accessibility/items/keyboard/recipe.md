@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: at 1366×900, pressing Tab from the top of the home page (after closing the cookie banner) reaches every visible header link and button and every form control of the first two screens, each stop shows a visible focus indicator, and focus never gets stuck. A keyboard-only visitor can open the menu and fill the booking search.
+The check passes on the PR's preview: at 1366×900, pressing Tab from the top of the home page (after closing the cookie banner) reaches every visible header link and button and every form control of the first two screens, each stop shows a visible focus indicator (in a colour that can be seen, not transparent), and focus never gets stuck. A keyboard-only visitor can open the menu and fill the booking search.
 
 ## Make what is missing
 Reproduce: open the page, click the address bar, press Tab repeatedly. The evidence names what Tab never reached, which stops showed no focus, or where it got stuck.
@@ -16,6 +16,19 @@ Reproduce: open the page, click the address bar, press Tab repeatedly. The evide
 
 ## Hand off only when
 The unreachable controls are inside a third party's widget (the booking engine's iframe, a chat): name the vendor in the PR and fix everything else.
+
+## Owning layer
+- **ui:** the design system's focus token and the base components (`Button`, `Link`, `Menu`, form fields, dialogs): one `:focus-visible` rule and native elements, fixed there once.
+- **site:** the site's own header, menu and booking form markup (a `div` with `onClick` → a `<button>`), and the global stylesheet's `outline: none` resets.
+- **toolkit (payload-www):** shared header and block components the site imports; fix them upstream.
+- Don't touch a third party's widget (booking iframe, chat); don't change the header's content to shorten the tab order.
+
+## Forbidden shortcuts
+- An outline or shadow in a transparent colour (`outline: 2px solid transparent`) as the "focus style".
+- Removing links or controls from the header, or hiding them from Tab with `tabindex="-1"`, to have fewer to reach.
+- `tabindex` greater than 0 to force an order.
+- A focus style only on the checked page, or only on `:hover`.
+- Closing the cookie banner by script for the checker only.
 
 ## Don't
 - Don't add `tabindex` greater than 0: it reorders the whole page.

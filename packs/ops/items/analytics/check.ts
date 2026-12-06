@@ -1,53 +1,57 @@
-import type { Context, Outcome } from 'just-standards/sdk'
-import { homePage } from 'just-standards/sdk/site'
+import type { Page } from 'playwright-core'
+import { clickConsent, consentButtons, type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+
+/** After accepting, tags that wait for consent fire: Consent Mode updates, a tag manager's triggers, a deferred loader. */
+const AFTER_ACCEPT_MS = 3000
 
 /**
- * Each tool by what its loader leaves in the HTML: a script URL, its snippet, or (in a Next.js page) the props of its
- * component in the server payload. A `dns-prefetch` to a tool's host alone doesn't count: it loads nothing.
+ * A pageview, by each tool's collect request: the hit itself, not its loader in the HTML. A loader that is there but
+ * never sends (a placeholder ID, a script left `type="text/plain"` forever, a GTM container without a GA tag) collects
+ * nothing.
  */
-export const TOOLS: { name: string; signs: RegExp[] }[] = [
-  { name: 'Google Tag Manager', signs: [/googletagmanager\.com\/gtm\.js/, /\bGTM-[A-Z0-9]{4,}\b/] },
-  { name: 'Google Analytics 4', signs: [/googletagmanager\.com\/gtag\/js/, /gtag\(\s*['"]config['"]\s*,\s*['"]G-[A-Z0-9]+/] },
-  // self-hosted too: `<script src="https://stats.example.com/script.js" data-website-id>`, or next-umami's `websiteId` prop
-  { name: 'Umami', signs: [/<script\b[^>]*\bdata-website-id=/, /umami[^<]{0,300}?website-?id|website-?id[^<]{0,300}?umami/i, /cloud\.umami\.is\/script\.js/] },
-  {
-    name: 'Plausible',
-    signs: [/plausible\.io\/js\//, /\bwindow\.plausible\b/, /data-domain=[^>]*src=["'][^"']*plausible|plausible[^"']*\.js["'][^>]*data-domain/],
-  },
-  { name: 'Matomo', signs: [/\bmatomo\.(js|php)\b/, /\bpiwik\.(js|php)\b/, /\b_paq\.push\(/, /cdn\.matomo\.cloud/] },
-  { name: 'Fathom', signs: [/cdn\.usefathom\.com\/script\.js/] },
-  { name: 'Simple Analytics', signs: [/scripts\.simpleanalyticscdn\.com/] },
-  { name: 'PostHog', signs: [/\bposthog\.init\(/, /[a-z]+\.i\.posthog\.com/, /app\.posthog\.com/] },
-  { name: 'Vercel Analytics', signs: [/\/_vercel\/insights\/script\.js/, /va\.vercel-scripts\.com\/v1\/script/] },
+export const PAGEVIEWS: { name: string; match: RegExp }[] = [
+  { name: 'Google Analytics 4', match: /\/g\/collect\?(?=.*\btid=G-)(?=.*\ben=page_view\b)/ },
+  { name: 'Universal Analytics', match: /google-analytics\.com\/(r\/|j\/)?collect\?(?=.*\bt=pageview\b)/ },
+  { name: 'Plausible', match: /\/api\/event\b/ },
+  { name: 'Umami', match: /\/api\/send\b/ },
+  { name: 'Matomo', match: /\/(matomo|piwik)\.php\?(?=.*\bidsite=)/ },
+  { name: 'Fathom', match: /cdn\.usefathom\.com\/\?/ },
+  { name: 'Simple Analytics', match: /queue\.simpleanalyticscdn\.com\// },
+  { name: 'PostHog', match: /\/(i\/v0\/e|e|capture)\/?\?(?=.*\b(ip|ver|compression)=)/ },
+  { name: 'Vercel Analytics', match: /\/_vercel\/insights\/view\b/ },
+  { name: 'Cloudflare Web Analytics', match: /cloudflareinsights\.com\/cdn-cgi\/rum/ },
 ]
 
-/** A script held back until consent: a consent manager runs it once the visitor allows analytics. */
-const GATED = /<script\b[^>]*\btype=["']text\/plain["'][^>]*>/gi
+/** IDs left from a snippet's example: `G-XXXXXXX`, `GTM-XXXX`, `UA-000000-1`. */
+const PLACEHOLDER_ID = /\b(G-X{4,}|GTM-X{4,}|UA-0+-\d|G-0{6,}|G-TEST\w*|G-1234\w*)\b/i
 
-export interface Found {
-  name: string
-  /** loaded only after the visitor allows it, through a consent manager's placeholder */
-  gated: boolean
+interface Probe {
+  /** the consent banner's accept button, clicked */
+  accepted?: string
 }
 
-/** The analytics tools the page's HTML loads, or holds back for consent. */
-export function toolsIn(html: string): Found[] {
-  // the placeholders, tag and body: `<script type="text/plain" data-category="analytics">…</script>`
-  const gated = [...html.matchAll(GATED)].map(match => html.slice(match.index, html.indexOf('</script>', match.index) + 9))
-  const live = gated.reduce((rest, part) => rest.replace(part, ''), html)
-  return TOOLS.filter(tool => tool.signs.some(sign => sign.test(html))).map(tool => ({
-    name: tool.name,
-    gated: !tool.signs.some(sign => sign.test(live)),
-  }))
+/** Accepts the cookie banner, if there is one, as a visitor who agrees would; the hits that follow are recorded too. */
+export async function probe(page: Page): Promise<Probe> {
+  const accept = (await consentButtons(page)).find(button => button.kind === 'accept')
+  if (!accept || !(await clickConsent(page, accept))) return {}
+  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
+  await page.waitForTimeout(AFTER_ACCEPT_MS)
+  return { accepted: accept.text }
 }
 
-/** The home page loads a known analytics tool, directly or once the visitor consents. */
-export default async function analyticsPresent({ asset }: Context): Promise<Outcome> {
-  const response = await homePage({ asset })
-  if (!(response instanceof Response)) return response
-  const found = toolsIn(await response.text())
-  if (found.length === 0) {
-    return { state: 'fail', evidence: `${asset.url} loads none of ${TOOLS.map(tool => tool.name).join(', ')} in its HTML` }
-  }
-  return { state: 'pass', evidence: found.map(tool => `${tool.name}${tool.gated ? ' (after consent)' : ''}`).join(', ') }
+/** The home page sends a pageview to an analytics tool, at once or after the visitor accepts cookies, under a real ID. */
+export default async function analytics([visit]: Visit[], _ctx: Context): Promise<Outcome> {
+  if (!visit) return { state: 'error', evidence: 'no page was visited' }
+  const { accepted } = (visit.probe ?? {}) as Probe
+  const hits = visit.requests.flatMap(request => {
+    const tool = PAGEVIEWS.find(candidate => candidate.match.test(request.url))
+    return tool && request.status !== 0 && request.status < 400 ? [{ tool: tool.name, url: request.url, interacted: request.interacted }] : []
+  })
+  const consent = accepted ? ` after accepting cookies ("${accepted}")` : ' (no cookie banner to accept)'
+  if (hits.length === 0) return { state: 'fail', evidence: `${pathOf(visit.final)} sent no analytics pageview${consent}` }
+  const fake = hits.find(hit => PLACEHOLDER_ID.test(decodeURIComponent(hit.url)))
+  if (fake)
+    return { state: 'fail', evidence: `the ${fake.tool} pageview goes to a placeholder ID (${decodeURIComponent(fake.url).match(PLACEHOLDER_ID)?.[0]})` }
+  const tools = [...new Set(hits.map(hit => `${hit.tool}${hit.interacted ? ' after consent' : ''}`))]
+  return { state: 'pass', evidence: `pageview sent to ${tools.join(', ')}${accepted ? `; banner accepted with "${accepted}"` : ''}` }
 }

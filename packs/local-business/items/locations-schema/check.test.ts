@@ -21,9 +21,59 @@ const graph = site({
           },
         ],
       }),
+      '<p>Dlhá 248, 905 01 Senica</p>',
     ),
 })
-afterAll(() => [good, bad, graph].forEach(s => s.server.stop(true)))
+// the cheapest node that fills every field: a street of "1", telephone "x", geo 0,0, hours as prose
+const junk = site({
+  '/': o =>
+    html(
+      ld({
+        '@type': 'AutoRental',
+        name: 'Acme',
+        url: `${o}/`,
+        telephone: 'x',
+        address: { '@type': 'PostalAddress', streetAddress: '1', postalCode: 'x', addressLocality: 'Senica', addressCountry: 'SK' },
+        geo: { latitude: 0, longitude: 0 },
+        openingHours: 'always open',
+      }),
+      '<h1>Acme</h1>',
+    ),
+})
+// a complete node, with an address the page never shows
+const unseen = site({
+  '/': o =>
+    html(
+      ld({
+        '@type': 'AutoRental',
+        name: 'Acme',
+        url: `${o}/`,
+        telephone: '+421 34 651 2345',
+        address: { '@type': 'PostalAddress', streetAddress: 'Dlhá 248', postalCode: '905 01', addressLocality: 'Senica', addressCountry: 'SK' },
+        geo: { latitude: 48.68, longitude: 17.36 },
+        openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday'], opens: '08:00', closes: '18:00' }],
+      }),
+      '<h1>Acme</h1><p>Call us.</p>',
+    ),
+})
+afterAll(() => [good, bad, graph, junk, unseen].forEach(s => s.server.stop(true)))
+
+test('junk: filler in every field fails, field by field', async () => {
+  const outcome = await locationsSchema(junk.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('a real address.streetAddress ("1")')
+  expect(outcome.evidence).toContain('a real address.postalCode ("x")')
+  expect(outcome.evidence).toContain('a real telephone ("x")')
+  expect(outcome.evidence).toContain('real geo coordinates (0, 0)')
+  expect(outcome.evidence).toContain("openingHours in schema.org's form")
+})
+
+test('junk: a complete node whose address the page never shows fails', async () => {
+  expect(await locationsSchema(unseen.ctx())).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining("Acme (Dlhá 248): its street isn't written on /"),
+  })
+})
 
 test('every branch an AutoRental with a full address, phone, geo, hours and a url that answers, across home, contact and branch pages', async () => {
   const outcome = await locationsSchema(await withContext(good.ctx(), CONTEXT))
@@ -64,7 +114,7 @@ test('a text address is not a PostalAddress', () => {
       '@type': 'AutoRental',
       name: 'A',
       address: 'Dlhá 248, Senica',
-      telephone: '1',
+      telephone: '+421 34 651 2345',
       geo: { latitude: 1, longitude: 2 },
       openingHours: 'Mo',
       url: 'x',

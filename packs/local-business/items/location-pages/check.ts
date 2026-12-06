@@ -14,6 +14,18 @@ import {
   unreachable,
 } from 'just-standards/sdk/places'
 
+/** A time as a page or JSON-LD writes it, compared without the leading zero and the separator: 08:00, 8.00 and 8:00 are one. */
+const clock = (hours: string, minutes: string) => `${Number(hours)}:${minutes}`
+const timesIn = (text: string) => new Set([...text.matchAll(/(?<!\d)([01]?\d|2[0-4])[:.]([0-5]\d)(?!\d)/g)].map(m => clock(m[1] as string, m[2] as string)))
+
+/** The opening and closing times a place's JSON-LD gives, from openingHoursSpecification or openingHours text. */
+export function jsonLdTimes(node: Record<string, unknown> | undefined) {
+  if (!node) return new Set<string>()
+  const spec = [node.openingHoursSpecification].flat().filter(Boolean) as Record<string, unknown>[]
+  const text = [...spec.flatMap(entry => [entry.opens, entry.closes]), ...[node.openingHours].flat()].filter(Boolean).map(String).join(' ')
+  return timesIn(text)
+}
+
 export default async function locationPages(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const found = await survey(ctx)
@@ -47,10 +59,14 @@ export default async function locationPages(ctx: Context): Promise<Outcome> {
     const path = pathOf(page.final)
     owners.set(path, [...(owners.get(path) ?? []), place.name])
     const text = await textOf(page.html)
+    // the hours a visitor reads are the hours the JSON-LD gives search and maps
+    const declared = jsonLdTimes(place.node)
+    const shown = timesIn(text)
+    const missing = [...declared].filter(time => !shown.has(time))
     const lacks = [
       !(await indexable(page)) && 'is noindex',
       place.street ? !hasAddress(text, place) && `doesn't show the address "${place.street}"` : undefined,
-      !hasHours(text) && 'shows no opening hours',
+      !hasHours(text) ? 'shows no opening hours' : missing.length ? `shows other hours than its JSON-LD (${missing.join(', ')} not on the page)` : undefined,
     ].filter(Boolean)
     if (lacks.length) problems.push(`${describe(place)}: ${path} ${lacks.join(', ')}${note}`)
     else good++

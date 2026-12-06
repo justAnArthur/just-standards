@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: a path with a made-up language prefix (`/xx/`, `/zz-ZZ/`) answers 404 with the site's not-found page, not 200 (a page rendered for a language the site doesn't have) and not 500.
+The check passes on the PR's preview: a path with a made-up language prefix (`/xx/`, `/zz-ZZ/`, a page under one such as `/xx/kontakt`) or a real language the site doesn't offer (`/fi/`) answers 404 with the site's not-found page, not 200 (a page rendered for a language the site doesn't have) and not 500.
 
 ## Make what is missing
 Validate the locale segment against the configured list before rendering, and call the framework's not-found for anything else.
@@ -11,6 +11,17 @@ Validate the locale segment against the configured list before rendering, and ca
 
 ## Hand off only when
 Never.
+
+## Owning layer
+- **site:** the `[locale]` segment validates the locale against the configured list (`generateStaticParams` with `dynamicParams = false`, or `notFound()`), and middleware doesn't rewrite unknown prefixes.
+- **toolkit (payload-www):** shared locale middleware; fix there once.
+- Don't touch the not-found page's design (that is content/not-found).
+
+## Forbidden shortcuts
+- A 404 for `/xx/` and `/zz-ZZ/` by name only (a rule that matches the probed paths).
+- Redirecting any unknown prefix or deep path to the home page.
+- A 200 page that says "not found".
+- Rendering the default language for any real language code the site doesn't offer.
 
 ## Don't
 - Don't redirect unknown locales to the home page: that is a soft 404.

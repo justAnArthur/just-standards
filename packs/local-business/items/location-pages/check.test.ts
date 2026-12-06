@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
-import { CONTEXT, html, kept, neglected, site, withContext } from 'just-standards/sdk/testing/places'
+import { CONTEXT, html, kept, ld, neglected, site, withContext } from 'just-standards/sdk/testing/places'
 import locationPages from './check.ts'
 
 const good = kept()
@@ -48,4 +48,22 @@ test('with no locations anywhere, says so', async () => {
   none.server.stop(true)
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toStartWith('no locations known')
+})
+
+test('junk: hours text on the page that are not the JSON-LD hours fail', async () => {
+  const node = (o: string) => ({
+    '@type': 'AutoRental',
+    name: 'Acme Senica',
+    url: `${o}/pobocky/senica`,
+    address: { '@type': 'PostalAddress', streetAddress: 'Dlhá 248', postalCode: '905 01', addressLocality: 'Senica', addressCountry: 'SK' },
+    openingHoursSpecification: [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday'], opens: '08:00', closes: '18:00' }],
+  })
+  const stale = site({
+    '/': o => html(ld(node(o)), '<a href="/pobocky/senica">Senica</a>'),
+    // any text the hours pattern takes, not the branch's hours
+    '/pobocky/senica': o => html(ld(node(o)), '<h1>Acme Senica</h1><p>Dlhá 248, Senica</p><p>Pondelok – Piatok 9:00 – 17:00</p>'),
+  })
+  const outcome = await locationPages(stale.ctx())
+  stale.server.stop(true)
+  expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('shows other hours than its JSON-LD (8:00, 18:00 not on the page)') })
 })

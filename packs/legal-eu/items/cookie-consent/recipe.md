@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: a first-time visitor on a phone who clicks nothing gets no tracker cookie (`_ga`, `_fbp`, `_gcl_*`, `_hj*`, `_clck`, `_uet*`, `_ttp`, `li_*`… or any third party's) and sends nothing to a tracker (Google Analytics and Ads hits, Meta Pixel, Hotjar, Clarity, TikTok, LinkedIn, Bing UET… the list is in `core/trackers.ts`); the banner shows reject on its first layer, as one click, next to accept; and after reject, nothing tracks.
+The check passes on the PR's preview: a first-time visitor on a phone who clicks nothing gets no tracker cookie (`_ga`, `_fbp`, `_gcl_*`, `_hj*`, `_clck`, `_uet*`, `_ttp`, `li_*`… or any third party's) and sends nothing to a tracker (Google Analytics and Ads hits, Meta Pixel, Hotjar, Clarity, TikTok, LinkedIn, Bing UET… the list is in `core/trackers.ts`); the banner shows reject on its first layer, as one click, next to accept; and after reject, nothing tracks, on the home page and the next page the visitor opens. A site without a banner tracks nothing at all, even after the visitor scrolls.
 
 ## Make what is missing
 - **Trackers before a choice:** every tag waits for consent. With Google tags, set Consent Mode v2 defaults to denied before the tag loads (`legal-eu/consent-mode`); a hit marked `gcs=G100` is Consent Mode's cookieless ping and passes. Meta Pixel, Hotjar, Clarity, TikTok, LinkedIn and UET load only from the consent callback (or GTM triggers on the consent categories), never from a plain `<script>` in the layout.
@@ -14,6 +14,21 @@ The check passes on the PR's preview: a first-time visitor on a phone who clicks
 
 ## Hand off only when
 The consent manager is a paid account whose settings the repo can't change: say exactly which switch (first-layer reject) to turn on.
+
+## Owning layer
+- **site:** the consent manager's setup in the root layout (or the site's own banner component), and the wiring that starts each tag only after accept, on every route.
+- **toolkit (payload-www):** a shared consent component or tag loader; fix it there once.
+- **infra:** a server-side tag manager that sets cookies from the site's domain.
+- **person:** the choice of a consent manager (a paid CMP), and the categories the business uses.
+- Don't touch the privacy policy's text or the analytics tool itself for this item.
+
+## Forbidden shortcuts
+- Removing the banner while tags still fire on scroll, on a timer or on an inner page.
+- A "reject" that only closes the banner while tags keep firing.
+- Honouring the choice on the home page only, while other templates load tags directly.
+- Hiding reject behind a settings layer, or styling it as a faint link beside a bold accept.
+- Blocking only the trackers the check's list knows (by URL), while an unlisted one keeps tracking.
+- Serving the checker's user agent a version without tags.
 
 ## Don't
 - Don't make reject a faint text link while accept is a button, and don't pre-tick categories.
