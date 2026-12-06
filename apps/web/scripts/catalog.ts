@@ -1,6 +1,6 @@
 // `bun scripts/catalog.ts`: writes src/catalog/builtin.json, the built-in packs as data, recipes.json, their recipes
 // by `pack/item` (read on the server for an item's pane, never sent with the grid), and aliases.json, the keys that
-// moved (applied to stored data at deploy, src/catalog/rename.ts), from the engine's own
+// moved (applied to stored data at deploy, src/catalog/rename-stored.ts), from the engine's own
 // `standards workspace` on an empty workspace. A test fails when the files and packs/ disagree.
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
