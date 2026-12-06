@@ -13,7 +13,25 @@ export interface Leak {
   File: string
   StartLine: number
   Commit?: string
+  /** `commit:file:rule:line`, as a .gitleaksignore lists it. */
+  Fingerprint?: string
 }
+
+/** gitleaks' own rules, whatever the repo's .gitleaks.toml says: a repo's allowlist can't silence its own scan. */
+export const DEFAULT_CONFIG = '[extend]\nuseDefault = true\n'
+
+/** The fingerprints a .gitleaksignore lists (`commit:file:rule:line`, or `file:rule:line`), comments and blanks left out. */
+export const ignoredIn = (text: string) =>
+  new Set(
+    text
+      .split('\n')
+      .map(line => line.replace(/#.*$/, '').trim())
+      .filter(Boolean),
+  )
+
+/** Whether the repo's ignore file lists the finding, with its commit or without. */
+export const isIgnored = (leak: Leak, ignored: Set<string>) =>
+  !!leak.Fingerprint && (ignored.has(leak.Fingerprint) || ignored.has(leak.Fingerprint.split(':').slice(1).join(':')))
 
 /**
  * Rules whose bare form is indistinguishable from a git commit hash: gitleaks' `sourcegraph-access-token` also matches
@@ -59,10 +77,22 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
   const out = await mkdtemp(join(tmpdir(), 'standards-gitleaks-'))
   try {
     const report = join(out, 'report.json')
+    // gitleaks reads the scanned folder's .gitleaks.toml and .gitleaksignore itself: it scans a bare mirror (every
+    // ref, no working tree) with its default rules and an empty ignore folder, and the repo's ignores are named below.
+    const mirror = join(out, 'mirror.git')
+    const empty = join(out, 'empty')
+    const cloned = await run(['git', 'clone', '--quiet', '--mirror', root, mirror])
+    if (!cloned.ok) return { state: 'error', evidence: `couldn't mirror ${root} to scan it: ${cloned.stderr.split('\n').at(-1)}` }
+    await Bun.write(join(empty, '.keep'), '')
+    await Bun.write(join(out, 'gitleaks.toml'), DEFAULT_CONFIG)
     const ran = await exec(
       [
         gitleaks,
-        ...scanArgs(version, root),
+        ...scanArgs(version, mirror),
+        '--config',
+        join(out, 'gitleaks.toml'),
+        '--gitleaks-ignore-path',
+        empty,
         '--no-banner',
         '--redact',
         '--log-level',
@@ -74,8 +104,7 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
         '--report-path',
         report,
       ],
-      // gitleaks reads .gitleaksignore from its working directory
-      { cwd: root, timeoutMs: TIMEOUT_MS },
+      { cwd: empty, timeoutMs: TIMEOUT_MS },
     )
     if (ran.timedOut) return { state: 'error', evidence: `gitleaks didn't finish within ${TIMEOUT_MS / 60_000} minutes; nothing was concluded` }
     const file = Bun.file(report)
@@ -87,11 +116,19 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
     // A repo serving several assets is scanned whole; an asset in a subfolder answers for its own files.
     const found = ((await file.json()) as Leak[]).filter(leak => leak.File.startsWith(prefix))
     const hashes = await Promise.all(found.map(leak => hashOnly(leak, root)))
-    const leaks = found.filter((_, i) => !hashes[i])
-    const dismissed = found.length - leaks.length
-    const aside = dismissed
+    const ignoreFile = Bun.file(join(root, '.gitleaksignore'))
+    const ignored = (await ignoreFile.exists()) ? ignoredIn(await ignoreFile.text()) : new Set<string>()
+    const listedIgnored = found.filter((leak, i) => !hashes[i] && isIgnored(leak, ignored))
+    const leaks = found.filter((leak, i) => !hashes[i] && !isIgnored(leak, ignored))
+    const dismissed = hashes.filter(Boolean).length
+    const hashAside = dismissed
       ? `; ${dismissed} matches of ${[...new Set(found.filter((_, i) => hashes[i]).map(leak => leak.RuleID))].join(', ')} on a bare 40-hex value (a commit hash, not a token) not counted`
       : ''
+    // A listed finding stays in history: the repo says it was rotated, which only its owner can confirm.
+    const ignoreAside = listedIgnored.length
+      ? `; should confirm rotated: ${listedIgnored.length} findings the repo's .gitleaksignore lists (${listed([...new Set(listedIgnored.map(leak => describe(leak, prefix)))], 3)})`
+      : ''
+    const aside = `${hashAside}${ignoreAside}`
     const commits = await run(['git', 'rev-list', '--count', '--all'], root)
     const where = `${prefix ? `${prefix} in ` : ''}${commits.ok ? `${commits.stdout.trim()} commits` : 'the history'} of ${root}`
     if (leaks.length === 0) return { state: 'pass', evidence: `gitleaks ${version} found no secrets in ${where}${aside}` }

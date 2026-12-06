@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { contextOf, withTools } from 'just-standards/sdk/testing/repo'
-import secretsHistory, { describe as describeLeak, scanArgs } from './check.ts'
+import secretsHistory, { describe as describeLeak, ignoredIn, isIgnored, scanArgs } from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -70,7 +70,7 @@ describe('junk: the cheapest hacks fail', () => {
   })
 })
 
-gitleaksTest('a clean history passes; a finding listed in .gitleaksignore passes', async () => {
+gitleaksTest("a clean history passes; a finding listed in .gitleaksignore passes, named in the evidence as one to confirm rotated", async () => {
   expect((await secretsHistory(contextOf({ path: await repo([{ 'a.ts': 'export const a = 1\n' }]) }))).state).toBe('pass')
   const secret = token()
   const dir = await repo([{ 'k.ts': `const k = '${secret}'\n` }])
@@ -78,7 +78,32 @@ gitleaksTest('a clean history passes; a finding listed in .gitleaksignore passes
   await Bun.write(join(dir, '.gitleaksignore'), `# rotated on 2026-11-21\n${commit}:k.ts:github-pat:1\n`)
   git(dir, 'add', '-A')
   git(dir, 'commit', '-q', '-m', 'ignore the rotated token')
-  expect(await secretsHistory(contextOf({ path: dir }))).toMatchObject({ state: 'pass' })
+  const outcome = await secretsHistory(contextOf({ path: dir }))
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toEndWith(`should confirm rotated: 1 findings the repo's .gitleaksignore lists (github-pat in k.ts:1 (commit ${commit.slice(0, 7)}))`)
+})
+
+describe('junk: the repo can\'t silence its own scan', () => {
+  gitleaksTest('an allowlist in the repo\'s .gitleaks.toml is not applied: the token fails', async () => {
+    const dir = await repo([{ 'k.ts': `const k = '${token()}'\n`, '.gitleaks.toml': '[allowlist]\npaths = [".*"]\n' }])
+    const outcome = await secretsHistory(contextOf({ path: dir }))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('github-pat in k.ts:1')
+  })
+
+  gitleaksTest('a .gitleaksignore that lists another finding silences nothing else', async () => {
+    const dir = await repo([{ 'k.ts': `const k = '${token()}'\n`, '.gitleaksignore': '0000000000000000000000000000000000000000:k.ts:github-pat:1\n' }])
+    expect((await secretsHistory(contextOf({ path: dir }))).state).toBe('fail')
+  })
+})
+
+test('the ignore file: fingerprints with or without their commit, comments left out', () => {
+  const ignored = ignoredIn('# rotated\nabc:k.ts:github-pat:1\nsrc/a.ts:aws-access-token:3 # test key\n\n')
+  expect([...ignored]).toEqual(['abc:k.ts:github-pat:1', 'src/a.ts:aws-access-token:3'])
+  const leak = (Fingerprint: string) => ({ RuleID: 'r', File: 'f', StartLine: 1, Fingerprint })
+  expect(isIgnored(leak('abc:k.ts:github-pat:1'), ignored)).toBe(true)
+  expect(isIgnored(leak('def:src/a.ts:aws-access-token:3'), ignored)).toBe(true)
+  expect(isIgnored(leak('def:k.ts:github-pat:1'), ignored)).toBe(false)
 })
 
 gitleaksTest('a commit hash that the sourcegraph rule matches is not counted as a secret', async () => {
