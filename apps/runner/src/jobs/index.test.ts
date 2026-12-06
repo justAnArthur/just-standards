@@ -1,9 +1,9 @@
 import { afterEach, expect, test } from 'bun:test'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnded } from '../api/index.ts'
-import { lineOf, type Proc, runJob, type Spawn } from './index.ts'
+import { lineOf, type Proc, proposalOf, runJob, type Spawn } from './index.ts'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -185,4 +185,16 @@ test('the app unreachable: the batch is sent again from the same line; a batch i
   // Left out, the refused lines don't count; the run's own record goes again alone, from the same line.
   expect(h.sent[2]!.from).toBe(0)
   expect(h.reports[2]!.map(l => l.kind)).toEqual(['run'])
+})
+
+test('a proposal run: its proposal.md goes with it, never a file out of its folder', async () => {
+  const ws = await mkdtemp(join(tmpdir(), 'runner-ws-'))
+  dirs.push(ws)
+  await mkdir(join(ws, '.state', 'runs', 'r1'), { recursive: true })
+  await writeFile(join(ws, '.state', 'runs', 'r1', 'proposal.md'), '# Pick a host\n')
+  const line = (run: object) => JSON.stringify({ type: 'run', event: 'finished', run })
+  expect(await proposalOf(ws, line({ id: 'r1', outcome: 'proposal', proposal: { file: 'proposal.md' } }))).toBe('# Pick a host\n')
+  expect(await proposalOf(ws, line({ id: 'r1', outcome: 'accepted' }))).toBeUndefined()
+  expect(await proposalOf(ws, line({ id: '../r1', outcome: 'proposal' }))).toBeUndefined()
+  expect(await proposalOf(ws, line({ id: 'r1', outcome: 'proposal', proposal: { file: '../../secret.md' } }))).toBe('# Pick a host\n')
 })
