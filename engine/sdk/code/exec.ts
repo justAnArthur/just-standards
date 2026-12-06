@@ -1,52 +1,6 @@
 // Running a local tool with a deadline, and spacing requests to a public service: for checks that run scanners.
 
-export interface Ran {
-  code: number
-  stdout: string
-  stderr: string
-  /** It was stopped at the deadline: its output is partial and proves nothing. */
-  timedOut: boolean
-  ms: number
-}
-
-/**
- * Runs `cmd` in `cwd` until it exits or `timeoutMs` passes. It runs in its own process group, so a deadline also stops
- * what it started (a package manager's eslint, tsc), not only the command itself.
- */
-export async function exec(cmd: string[], { cwd, timeoutMs, env }: { cwd?: string; timeoutMs: number; env?: Record<string, string> }): Promise<Ran> {
-  const started = performance.now()
-  let timedOut = false
-  let proc: ReturnType<typeof Bun.spawn>
-  try {
-    proc = Bun.spawn(cmd, { cwd, env: { ...process.env, ...env }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', detached: true })
-  } catch (error) {
-    return { code: 127, stdout: '', stderr: (error as Error).message, timedOut: false, ms: 0 }
-  }
-  const stop = (signal: NodeJS.Signals) => {
-    try {
-      process.kill(-proc.pid, signal)
-    } catch {
-      // the group already exited
-    }
-  }
-  const timer = setTimeout(() => {
-    timedOut = true
-    stop('SIGTERM')
-    setTimeout(() => stop('SIGKILL'), 5_000).unref()
-  }, timeoutMs)
-  try {
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(proc.stdout as ReadableStream).text(),
-      new Response(proc.stderr as ReadableStream).text(),
-      proc.exited,
-    ])
-    return { code, stdout, stderr, timedOut, ms: Math.round(performance.now() - started) }
-  } finally {
-    clearTimeout(timer)
-    // Whatever it left running in the background goes with it.
-    stop('SIGTERM')
-  }
-}
+export { exec, type Ran } from '../../core/shell/index.ts'
 
 /** Text without terminal colors, for evidence. */
 // eslint-disable-next-line no-control-regex -- ANSI colour codes start with ESC (\x1b): matching it is the point
