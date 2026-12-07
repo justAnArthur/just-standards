@@ -29,6 +29,8 @@ export interface JobContext {
   spawn: Spawn
   git: Git
   log: (line: string) => void
+  /** This machine allows presets that bypass permissions (`just-standards-runner bypass on`). */
+  allowBypass?: boolean
   /** How often lines go out while a run is quiet, and at most how long a line waits. */
   flushMs?: number
   sleep: (ms: number) => Promise<void>
@@ -47,6 +49,18 @@ const LINE_MAX = 64_000
 const QUEUE_MAX = 20_000
 /** How many times the last lines are retried, backing off to 15 s. */
 const FINAL_ATTEMPTS = 8
+
+/**
+ * The worker a run uses here: a preset that bypasses permissions keeps doing so only on a machine that allows it;
+ * elsewhere it asks in the app, as Accept edits does. Returns the note to show when it was changed.
+ */
+export function workerHere(worker: Job['worker'], allowBypass: boolean): { worker: Job['worker']; note?: string } {
+  if (worker.permission_mode !== 'bypassPermissions' || allowBypass) return { worker }
+  return {
+    worker: { ...worker, permission_mode: 'acceptEdits' },
+    note: 'this preset bypasses permissions, but this machine doesn’t allow that: it asks in the app instead. To allow it, run `just-standards-runner bypass on` on the machine.',
+  }
+}
 
 /** Where a business's runs keep their workspace. */
 export const workspaceOf = (dataDir: string, business: string) => join(dataDir, 'workspaces', business)
@@ -247,7 +261,12 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
   })()
 
   try {
-    const ws = await writeWorkspace(job, expandHome(checkout.path, ctx.home), ctx)
+    const here = workerHere(job.worker, ctx.allowBypass ?? false)
+    if (here.note) {
+      say(here.note)
+      push('runner', here.note)
+    }
+    const ws = await writeWorkspace({ ...job, worker: here.worker }, expandHome(checkout.path, ctx.home), ctx)
     const base = ['--json', '--workspace', ws]
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
     for (const item of job.items) {

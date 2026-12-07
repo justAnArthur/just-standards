@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnded } from '../api/index.ts'
-import { lineOf, type Proc, proposalOf, runJob, type Spawn } from './index.ts'
+import { lineOf, type Proc, proposalOf, runJob, type Spawn, workerHere } from './index.ts'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -197,4 +197,14 @@ test('a proposal run: its proposal.md goes with it, never a file out of its fold
   expect(await proposalOf(ws, line({ id: 'r1', outcome: 'accepted' }))).toBeUndefined()
   expect(await proposalOf(ws, line({ id: '../r1', outcome: 'proposal' }))).toBeUndefined()
   expect(await proposalOf(ws, line({ id: 'r1', outcome: 'proposal', proposal: { file: '../../secret.md' } }))).toBe('# Pick a host\n')
+})
+
+test('a preset that bypasses permissions does so only where the machine allows it', () => {
+  const worker = { id: 'unchecked', permission_mode: 'bypassPermissions', model: 'sonnet' }
+  expect(workerHere(worker, true)).toEqual({ worker })
+  const here = workerHere(worker, false)
+  expect(here.worker).toEqual({ ...worker, permission_mode: 'acceptEdits' })
+  expect(here.note).toContain('just-standards-runner bypass on')
+  const careful = { id: 'default', permission_mode: 'acceptEdits' }
+  expect(workerHere(careful, false)).toEqual({ worker: careful })
 })

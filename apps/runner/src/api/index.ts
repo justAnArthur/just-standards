@@ -68,7 +68,7 @@ export const Worker = z.object({
   profile: z.string(),
   model: z.string(),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
-  permissionMode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan']),
+  permissionMode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan', 'bypassPermissions']),
   allow: z.array(z.string()),
 })
 export type Worker = z.infer<typeof Worker>
