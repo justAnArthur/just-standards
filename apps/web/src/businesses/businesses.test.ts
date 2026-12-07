@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm'
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { GithubApi, type Installation, type Repo } from '../github/index.ts'
 import {
+  acceptInvites,
   addPackSource,
   addWebsite,
   adoptionOf,
@@ -11,6 +12,7 @@ import {
   businessesOf,
   businessFor,
   firstDelivery,
+  inviteMember,
   NotAllowed,
   packsOf,
   recipeOf,
@@ -20,14 +22,19 @@ import {
   reposOf,
   roleIn,
   refreshPackSource,
+  removeInvite,
+  removeMember,
   removePackSource,
   sourcesOf,
+  setAssetOwner,
+  setNightly,
   setAssetStandards,
   setContext,
   setPacks,
   setSourceTrusted,
   syncInstallation,
   syncMemberships,
+  teamOf,
   upsertInstallation,
 } from './index.ts'
 
@@ -421,4 +428,85 @@ test('a pack source’s recipe is read without its images', async () => {
   })
   expect(await recipeOf(db, id, 'x-web/a')).toBe('See the form here.')
   expect(await recipeOf(db, id, 'website/og-image')).toContain('og:image')
+})
+
+/** GitHub's users by login, for invites. */
+class People extends FakeGithub {
+  constructor(private readonly ids: Record<string, number>) {
+    super({})
+  }
+  override user = async (login: string) => {
+    const id = this.ids[login.toLowerCase()]
+    return id === undefined ? undefined : { id, login }
+  }
+}
+
+describe('the team', () => {
+  /** A user with a GitHub account, as sign-in leaves them. */
+  const withGithub = async (userId: string, githubId: number, login: string) => {
+    await db.insert(schema.githubUser).values({ id: githubId, login })
+    await db.insert(schema.account).values({ id: `acc-${userId}`, accountId: String(githubId), providerId: 'github', userId })
+  }
+  const people = new People({ justanarthur: 1, teammate: 2, later: 3 })
+
+  test('an owner invites a GitHub user by login, held by id; it becomes a membership at sign-in, which GitHub sync leaves alone', async () => {
+    await setUp()
+    await withGithub('arthur', 1, 'justAnArthur')
+    await withGithub('teammate', 2, 'Teammate')
+    await inviteMember(db, people, 'arthur', 'utegsk', '@teammate')
+    await expect(inviteMember(db, people, 'arthur', 'utegsk', 'not a login!')).rejects.toThrow(/GitHub login/)
+    await expect(inviteMember(db, people, 'arthur', 'utegsk', 'nobody-here')).rejects.toThrow(/no GitHub user/)
+    await expect(inviteMember(db, people, 'arthur', 'utegsk', 'justanarthur')).rejects.toThrow(/already a member/)
+    await expect(inviteMember(db, people, 'teammate', 'utegsk', 'later')).rejects.toBeInstanceOf(NotAllowed)
+    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    expect((await teamOf(db, id)).invites.map(i => i.login)).toEqual(['teammate'])
+
+    // Someone who took the login over has another id: the invite isn't theirs.
+    expect(await acceptInvites(db, 'stranger', 99)).toBe(0)
+    expect(await acceptInvites(db, 'teammate', 2)).toBe(1)
+    expect(await acceptInvites(db, 'teammate', 2)).toBe(0)
+    expect(await businessesOf(db, 'teammate')).toEqual([expect.objectContaining({ slug: 'utegsk', role: 'member' })])
+    expect((await teamOf(db, id)).invites).toEqual([])
+    // GitHub says the teammate isn't in the org: the invited membership stays.
+    await syncMemberships(db, 'teammate', new Map())
+    expect(await businessesOf(db, 'teammate')).toHaveLength(1)
+    expect((await teamOf(db, id)).members.map(m => [m.login, m.role, m.source])).toEqual([
+      ['justAnArthur', 'owner', 'github'],
+      ['Teammate', 'member', 'invite'],
+    ])
+  })
+
+  test('an invite taken back gives no membership, even when its acceptance was already under way', async () => {
+    await setUp()
+    await withGithub('arthur', 1, 'justAnArthur')
+    await inviteMember(db, people, 'arthur', 'utegsk', 'teammate')
+    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    const [pending] = (await teamOf(db, id)).invites
+    await removeInvite(db, 'arthur', 'utegsk', pending!.id)
+    expect(await acceptInvites(db, 'teammate', 2)).toBe(0)
+    expect(await businessesOf(db, 'teammate')).toEqual([])
+  })
+
+  test('only an owner removes an invited member, not an org member nor the last owner; owners set asset owners and the nightly check', async () => {
+    await setUp()
+    await withGithub('arthur', 1, 'justAnArthur')
+    await withGithub('teammate', 2, 'teammate')
+    await inviteMember(db, people, 'arthur', 'utegsk', 'teammate')
+    await acceptInvites(db, 'teammate', 2)
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    const [repoAsset] = await assetsOf(db, id)
+    await setAssetOwner(db, 'arthur', 'utegsk', repoAsset!.id, 'teammate')
+    await expect(setAssetOwner(db, 'arthur', 'utegsk', repoAsset!.id, 'stranger')).rejects.toThrow(/member/)
+    await expect(setAssetOwner(db, 'teammate', 'utegsk', repoAsset!.id, null)).rejects.toBeInstanceOf(NotAllowed)
+    await expect(setNightly(db, 'teammate', 'utegsk', false)).rejects.toThrow(/owner/)
+    await setNightly(db, 'arthur', 'utegsk', false)
+    await expect(removeMember(db, 'arthur', 'utegsk', 'arthur')).rejects.toThrow(/GitHub/)
+    await removeMember(db, 'arthur', 'utegsk', 'teammate')
+    expect(await businessesOf(db, 'teammate')).toEqual([])
+    expect((await assetsOf(db, id))[0]?.ownerId).toBeNull()
+    // Invited again after leaving, the invite starts over.
+    await inviteMember(db, people, 'arthur', 'utegsk', 'teammate')
+    expect(await acceptInvites(db, 'teammate', 2)).toBe(1)
+  })
 })

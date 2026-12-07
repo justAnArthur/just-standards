@@ -11,15 +11,20 @@ import {
   adoptionOf,
   assetsOf,
   businessFor,
+  inviteMember,
   liftWaiver,
   setWaiver,
   pickRepos,
   refreshPackSource,
   removePackSource,
+  removeInvite,
+  removeMember,
   removeWebsite,
   renameBusiness,
+  setAssetOwner,
   setAssetStandards,
   setContext,
+  setNightly,
   setPacks,
   setSourceTrusted,
   setWebsiteUrl,
@@ -227,6 +232,63 @@ export async function liftWaiverAction(slug: string, assetId: string | null, ite
   const user = await signedIn()
   try {
     await liftWaiver(await db(), user.id, slug, { assetId: typeof assetId === 'string' && assetId ? assetId : null, item })
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+/** An owner invites a GitHub user, as a member or an owner. */
+export async function inviteAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await inviteMember(await db(), github(), user.id, slug, String(form.get('login') ?? ''), form.get('role') === 'owner' ? 'owner' : 'member')
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+export async function removeInviteAction(slug: string, inviteId: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await removeInvite(await db(), user.id, slug, inviteId)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+export async function removeMemberAction(slug: string, memberId: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await removeMember(await db(), user.id, slug, memberId)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+/** Who answers for an asset; an empty value is nobody. */
+export async function setAssetOwnerAction(slug: string, assetId: string, ownerId: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setAssetOwner(await db(), user.id, slug, assetId, typeof ownerId === 'string' && ownerId ? ownerId : null)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+export async function setNightlyAction(slug: string, on: boolean): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setNightly(await db(), user.id, slug, on === true)
   } catch (error) {
     return refusal(error)
   }

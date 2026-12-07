@@ -9,6 +9,8 @@ export interface CheckRunSummary {
   state: 'queued' | 'running' | 'done' | 'failed'
   executor: 'sandbox' | 'fake' | 'machine'
   target: string
+  /** Why it ran: Run checks, a re-check, or the nightly check. */
+  trigger: 'manual' | 'recheck' | 'nightly'
   /** `pack/item`; every followed item when empty. */
   items: string[]
   /** Who pressed Run checks; null once their account is gone. */
@@ -47,6 +49,7 @@ const columns = {
   state: checkRun.state,
   executor: checkRun.executor,
   target: checkRun.target,
+  trigger: checkRun.trigger,
   items: checkRun.items,
   startedBy: user.name,
   error: checkRun.error,

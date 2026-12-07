@@ -2,3 +2,16 @@
 export { type CellNow, nextCell, parseResult, type ResultLine, type ResultState } from './cells.ts'
 export { failingSinceOf, type Grid, type GridStandards, gridOf, historyOf } from './grid.ts'
 export { ingestLine } from './ingest.ts'
+export {
+  type AssetTrend,
+  daysBetween,
+  type FailingCell,
+  type Flip,
+  failingLongest,
+  flips,
+  latestOf,
+  passRateByRun,
+  type RunPoint,
+  trendsByAsset,
+  type Waived,
+} from './trends.ts'
