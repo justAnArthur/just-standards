@@ -1,0 +1,62 @@
+// The one reader of the runner's environment: every variable it reads, with its default.
+import { homedir } from 'node:os'
+import { isAbsolute, join, relative, resolve } from 'node:path'
+import { z } from 'zod'
+
+export const Env = z.object({
+  /** The web app this machine connects to. */
+  JUST_STANDARDS_URL: z
+    .url()
+    .default('https://just-standards.vercel.app')
+    // The token travels with every request: https, except to this machine itself.
+    .refine(
+      url => /^https:\/\//.test(url) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/.test(url),
+      'JUST_STANDARDS_URL must be https (http only for localhost)',
+    ),
+  /** Where the runner keeps its config (the machine's token), its last heartbeat and its log. */
+  RUNNER_CONFIG_DIR: z.string().min(1).default('~/.config/just-standards-runner'),
+  /** Comma-separated folders searched for git checkouts, up to three levels deep. */
+  RUNNER_SCAN_ROOTS: z.string().default('~/Projects'),
+  /** The home folder `~` stands for; the OS's when unset. */
+  HOME: z.string().min(1).optional(),
+})
+export type Env = z.infer<typeof Env>
+
+/** The environment, parsed on each call (tests change it); a wrong value fails here with the variable's name. */
+export const env = (source: Record<string, string | undefined> = process.env): Env => Env.parse(source)
+
+/** What the rest of the runner uses: the environment with `~` expanded and the URL without a trailing slash. */
+export interface Settings {
+  url: string
+  home: string
+  configDir: string
+  scanRoots: string[]
+}
+
+export function settings(e: Env): Settings {
+  const home = e.HOME ?? homedir()
+  return {
+    url: e.JUST_STANDARDS_URL.replace(/\/+$/, ''),
+    home,
+    configDir: expandHome(e.RUNNER_CONFIG_DIR, home),
+    scanRoots: e.RUNNER_SCAN_ROOTS.split(',')
+      .map(root => root.trim())
+      .filter(Boolean)
+      .map(root => expandHome(root, home)),
+  }
+}
+
+/** `~` and `~/x` to absolute paths under home; other paths resolved as given. */
+export function expandHome(path: string, home: string): string {
+  if (path === '~') return home
+  if (path.startsWith('~/')) return join(home, path.slice(2))
+  return resolve(path)
+}
+
+/** An absolute path under home written with `~`, as the runner reports paths to the web app. */
+export function tildify(path: string, home: string): string {
+  const rel = relative(home, path)
+  if (rel === '') return '~'
+  if (rel.startsWith('..') || isAbsolute(rel)) return path
+  return `~/${rel}`
+}
