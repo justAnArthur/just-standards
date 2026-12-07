@@ -454,6 +454,20 @@ export const Worker = z.object({
   // Claude Code renamed `default` to `manual`; older workers.yml files still say `default`.
   permission_mode: z.preprocess(mode => (mode === 'default' ? 'manual' : mode), PermissionMode.default('acceptEdits')),
   allow: z.array(z.string()).default([]),
+  /** A run stops once the worker and its reviews have cost this much (USD). */
+  max_cost_usd: z.number().positive().default(10),
+  /**
+   * The independent reviewer of a run's diff: a separate Claude Code process on a stronger model, which sees only the
+   * diff, the items' rubrics and a read-only checkout of the base commit.
+   */
+  review: z
+    .object({
+      /** for runs with a `must` item */
+      must_model: z.string().default('claude-opus-5-5'),
+      model: z.string().default('claude-sonnet-5-5'),
+      effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('high'),
+    })
+    .default({ must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high' }),
 })
 export type Worker = z.infer<typeof Worker>
 
@@ -475,8 +489,47 @@ export interface Result extends Outcome {
   ms: number
 }
 
+/** One reviewer's verdict on a run's diff, through its `review` tool. */
+export interface Review {
+  attempt: number
+  model: string
+  /** `error`: the reviewer gave no verdict (it crashed, or never called the tool); the run is left unreviewed. */
+  verdict: 'accept' | 'reject' | 'error'
+  reasons: { rule: string; file?: string; line?: number; why: string }[]
+  /** The head commit it reviewed. */
+  sha: string
+  at: string
+  cost_usd?: number
+  error?: string
+}
+
+/** A proposal for a person instead of code: for `fix: propose` items, a layer this repo doesn't own, or a second reject. */
+export interface ProposalRef {
+  reason: 'propose' | 'layer' | 'rejected'
+  /** `proposal.md` in the run's folder. */
+  file: string
+  summary: string
+}
+
+/**
+ * How a run ended for its items: `accepted` (the check passes and the reviewer accepted the diff), `unreviewed` (it
+ * passed but had no review, or the reviewer gave no verdict), `rejected` (a reject the worker didn't get past), or
+ * `proposal` (a proposal for a person, no code to merge).
+ */
+export type RunOutcome = 'accepted' | 'unreviewed' | 'rejected' | 'proposal'
+
 /** One fix run, as `standards fix` records it in `.state/runs/<id>/run.json`. */
 export interface RunRecord {
+  /** `propose`: the worker investigates and files a proposal, and changes no code. */
+  mode?: 'fix' | 'propose'
+  /** The commit the worktree started from: what the reviewer reads and diffs against. */
+  base_sha?: string
+  /** The worker's context note (`context.md`), written before any edit. */
+  context?: string
+  reviews?: Review[]
+  outcome?: RunOutcome
+  proposal?: ProposalRef
+  review_cost_usd?: number
   id: string
   business: string
   asset: string

@@ -56,6 +56,18 @@ _Avoid_: agent, bot, runner
 A **Worker** fixing failing **Cells** of one **Asset** in its own worktree, ending in a pull request.
 _Avoid_: job, task, fix
 
+**Review**:
+An independent Claude Code process's verdict on a **Fix run**'s diff, against each **Item**'s rubric: accept or reject, with reasons.
+_Avoid_: approval, QA, check
+
+**Proposal**:
+What a **Fix run** files instead of code when the fix is a person's decision: the problem, options with trade-offs, the one recommended.
+_Avoid_: ticket, suggestion
+
+**Context note**:
+What a **Worker** writes before any edit in a **Fix run**: the evidence, the owning layer, the files, the helpers it reuses, the plan.
+_Avoid_: plan, notes
+
 **Pack source**:
 A repo or folder of **Packs** a **Workspace** loads besides the built-in ones.
 _Avoid_: plugin, registry, extension
