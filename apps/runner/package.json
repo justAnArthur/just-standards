@@ -2,6 +2,22 @@
   "name": "just-standards-runner",
   "version": "0.5.0",
   "description": "Connects a machine to the just-standards web app: reports its Claude Code profiles and git checkouts, keeps a heartbeat, and runs the fixes started for it.",
+  "keywords": [
+    "just-standards",
+    "runner",
+    "claude-code",
+    "cli"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/justAnArthur/just-standards/tree/main/apps/runner#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/justAnArthur/just-standards.git",
+    "directory": "apps/runner"
+  },
+  "bugs": {
+    "url": "https://github.com/justAnArthur/just-standards/issues"
+  },
   "properties": {
     "gitCommitScopeRelatedNames": "runner"
   },
@@ -20,6 +36,7 @@
   },
   "dependencies": {
     "@justanarthur/kit-claude-code": "0.2.0-canary.0",
+    "just-standards": "workspace:*",
     "zod": "^4.1.0"
   }
 }
