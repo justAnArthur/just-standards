@@ -67,8 +67,8 @@ export default async function MachinesPage() {
             and answer it here. It never sends tokens. It only talks to this site, over HTTPS; nothing listens on your computer.
           </p>
           <p className="m-0 text-caption text-muted-foreground">
-            Fix runs use the just-standards CLI (<span className="font-mono">standards</span>) and <span className="font-mono">gh</span> on that machine, signed
-            in to GitHub: the fix opens its pull request from there.
+            The runner brings the just-standards CLI that fix runs use, so there is nothing else of ours to install. Fix runs also need Claude Code and{' '}
+            <span className="font-mono">gh</span> on that machine, signed in to GitHub: the fix opens its pull request from there.
           </p>
         </Section>
 
