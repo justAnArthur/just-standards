@@ -1,11 +1,46 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { brandOf, describe, type Node, page, pathOf, type Place, samePlace, some, survey, typesOf, unreachable } from 'just-standards/sdk/places'
+import {
+  brandOf,
+  describe,
+  digits,
+  hasAddress,
+  type Node,
+  page,
+  pathOf,
+  type Place,
+  samePlace,
+  some,
+  survey,
+  textOf,
+  typesOf,
+  unreachable,
+} from 'just-standards/sdk/places'
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '')
-const filled = (value: unknown) => (Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== '')
 const numeric = (value: unknown) => text(value) !== '' && Number.isFinite(Number(text(value)))
 
-/** What a LocalBusiness node lacks of what maps and search read: name, a full PostalAddress, phone, geo, hours, url. */
+const DAY = '(Mo|Tu|We|Th|Fr|Sa|Su)'
+const HHMM = '([01]\\d|2[0-4]):[0-5]\\d'
+/** schema.org's openingHours text: `Mo-Fr 08:00-18:00`, `Sa 09:00-12:00`, `Mo,We 10:00-14:00`, `Mo-Su`. */
+const OPENING_HOURS = new RegExp(`^${DAY}(-${DAY})?(,${DAY}(-${DAY})?)*( ${HHMM}-${HHMM})?$`)
+const TIME = new RegExp(`^${HHMM}(:[0-5]\\d)?$`)
+const WEEKDAY = /^(https?:\/\/schema\.org\/)?(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|PublicHolidays)$/
+
+/** Why the opening hours can't be read as hours, or undefined when they can. */
+function hoursProblem(node: Node) {
+  const spec = [node.openingHoursSpecification].flat().filter(Boolean) as Node[]
+  const text = [node.openingHours].flat().filter(Boolean)
+  if (spec.length === 0 && text.length === 0) return 'openingHoursSpecification'
+  for (const entry of spec) {
+    const days = [entry.dayOfWeek].flat().filter(Boolean)
+    if (days.length === 0 || !days.every(day => WEEKDAY.test(String(day)))) return `openingHoursSpecification.dayOfWeek ("${days.join(', ')}")`
+    if (!TIME.test(String(entry.opens ?? '')) || !TIME.test(String(entry.closes ?? '')))
+      return `openingHoursSpecification opens/closes as HH:MM ("${entry.opens ?? ''}"–"${entry.closes ?? ''}")`
+  }
+  for (const line of text) if (!OPENING_HOURS.test(String(line).trim())) return `openingHours in schema.org's form ("${line}" is not like "Mo-Fr 08:00-18:00")`
+}
+
+/** What a LocalBusiness node lacks of what maps and search read, or holds as filler: name, a full PostalAddress, phone, geo, hours, url. */
 export function missingOf(node: Node) {
   const missing: string[] = []
   if (!text(node.name)) missing.push('name')
@@ -23,12 +58,23 @@ export function missingOf(node: Node) {
     }
     const empty = Object.entries(fields).filter(([, value]) => !value)
     if (empty.length) missing.push(`address.${empty.map(([key]) => key).join('/')}`)
+    else {
+      // filler that fills the field: a street of "1", a postcode of letters, a town of one letter
+      if ((fields.streetAddress.match(/\p{L}/gu) ?? []).length < 3) missing.push(`a real address.streetAddress ("${fields.streetAddress}")`)
+      if (!/\d/.test(fields.postalCode) && !/^[A-Z]{1,2}\d/i.test(fields.postalCode)) missing.push(`a real address.postalCode ("${fields.postalCode}")`)
+      if ((fields.addressLocality.match(/\p{L}/gu) ?? []).length < 2) missing.push(`a real address.addressLocality ("${fields.addressLocality}")`)
+    }
   }
-  if (!text(Array.isArray(node.telephone) ? node.telephone[0] : node.telephone)) missing.push('telephone')
+  const phone = text(Array.isArray(node.telephone) ? node.telephone[0] : node.telephone)
+  if (!phone) missing.push('telephone')
+  else if (!/^[+\d\s()./-]+$/.test(phone) || digits(phone).length < 6) missing.push(`a real telephone ("${phone}")`)
   const geo = (Array.isArray(node.geo) ? node.geo[0] : node.geo) as Node | undefined
   const [lat, lng] = geo && typeof geo === 'object' ? [geo.latitude, geo.longitude] : [node.latitude, node.longitude]
   if (!numeric(lat) || !numeric(lng)) missing.push('geo')
-  if (!filled(node.openingHoursSpecification) && !filled(node.openingHours)) missing.push('openingHoursSpecification')
+  else if (Math.abs(Number(lat)) > 90 || Math.abs(Number(lng)) > 180 || (Number(lat) === 0 && Number(lng) === 0))
+    missing.push(`real geo coordinates (${lat}, ${lng})`)
+  const hours = hoursProblem(node)
+  if (hours) missing.push(hours)
   if (!text(node.url)) missing.push('url')
   return missing
 }
@@ -66,6 +112,14 @@ export default async function locationsSchema(ctx: Context): Promise<Outcome> {
   for (const answer of await Promise.all(urls.map(page))) {
     if (answer.status !== 200) problems.push(`its url ${answer.url} answers ${answer.status || 'nothing'}`)
   }
+  // the address in the markup is one a visitor reads: on the page that carries the node, or on the location's own page
+  for (const place of businesses) {
+    if (!place.street) continue
+    const shown = [found.read.find(p => pathOf(p.final) === place.source), place.url ? await page(place.url) : undefined]
+    const texts = await Promise.all(shown.flatMap(p => (p?.html ? [textOf(p.html)] : [])))
+    if (!texts.some(text => hasAddress(text, place)))
+      problems.push(`${describe(place)}: its street isn't written on ${place.source}${place.url ? ` nor on ${pathOf(place.url)}` : ''}`)
+  }
   const unlisted = found.listed.filter(place => !businesses.some(other => samePlace(place, other, brand)))
   if (unlisted.length) {
     problems.push(
@@ -77,6 +131,6 @@ export default async function locationsSchema(ctx: Context): Promise<Outcome> {
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)}${broken} (${count}; ${read})` }
   return {
     state: 'pass',
-    evidence: `${count}, each with a name, a full PostalAddress, telephone, geo, opening hours and a url that answers${broken} (${read})`,
+    evidence: `${count}, each with a name, a full PostalAddress written on its page, a telephone, geo, opening hours in schema.org's form and a url that answers${broken} (${read})`,
   }
 }

@@ -1,0 +1,22 @@
+id: tls
+version: 3
+title: A valid certificate and no mixed content
+label: TLS
+why: an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure
+applies_to: [website, webapp]
+group: transport
+tags: [security]
+severity: must
+strength: substance
+scope: crawl
+layer: infra
+aliases: [website/tls]
+preview: false
+owner_role: engineering
+sources:
+  - title: 'MDN: Mixed content'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content'
+  - title: 'web.dev: What is mixed content?'
+    url: 'https://web.dev/articles/what-is-mixed-content'
+check:
+  kind: script

@@ -20,7 +20,7 @@ test('a middleware file fails; proxy.ts exporting proxy passes', async () => {
     state: 'pass',
     evidence: 'proxy.ts follows the proxy convention',
   })
-  expect((await run({ 'app/page.tsx': '' })).evidence).toBe('no middleware or proxy')
+  expect(await run({ 'app/page.tsx': '' })).toEqual({ state: 'na', evidence: 'no middleware or proxy file' })
 })
 
 test('proxy.ts still exporting middleware, or setting a runtime, fails; so does the old flag name', async () => {
@@ -36,4 +36,21 @@ test('proxy.ts still exporting middleware, or setting a runtime, fails; so does 
 test('middleware kept on the edge runtime on purpose passes', async () => {
   const outcome = await run({ 'middleware.ts': "export function middleware() {}\nexport const config = { runtime: 'edge' }\n" })
   expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('keeps the edge runtime on purpose') })
+})
+
+test("junk: a `runtime: 'edge'` outside the file's config doesn't keep the middleware", async () => {
+  const outcome = await run({
+    'middleware.ts': "const note = { runtime: 'edge' }\nexport function middleware() {}\nexport const config = { matcher: ['/'] }\n",
+  })
+  expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('middleware.ts (rename to proxy)') })
+})
+
+test('junk: an empty proxy.ts beside the old middleware fails', async () => {
+  const outcome = await run({
+    'proxy.ts': 'export const config = {}\n',
+    'middleware.ts': "export function middleware() {}\nexport const config = { runtime: 'edge' }\n",
+  })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('proxy.ts (exports no proxy function')
+  expect(outcome.evidence).toContain('keep one')
 })

@@ -6,7 +6,7 @@ test.skip(!!process.env.E2E_BASE_URL, 'needs the GitHub stub and the fake execut
 
 const step = (page: Page, title: RegExp) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) })
 
-/** A business with one repo and its site on the Website pack, checked once. */
+/** A business with one repo and its site on the Brand and SEO packs, checked once. */
 async function checkedBusiness(page: Page, org: string) {
   await page.goto('/onboarding/repos')
   const picker = page.getByRole('region', { name: `@${org}` })
@@ -14,7 +14,8 @@ async function checkedBusiness(page: Page, org: string) {
   await picker.getByRole('button', { name: 'Save and continue' }).click()
   const standards = step(page, /Pick standards/)
   await standards.getByRole('checkbox', { name: 'Every pack' }).click()
-  await standards.getByRole('checkbox', { name: 'Website', exact: true }).click()
+  await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
+  await standards.getByRole('checkbox', { name: 'SEO', exact: true }).click()
   await standards.getByRole('button', { name: 'Save and continue' }).click()
   const details = step(page, /Assets: websites and standards/)
   await details.getByRole('button', { name: `${org}.sk` }).click()
@@ -36,12 +37,12 @@ for (const viewport of [
 
     // From the standards picker: an item's own pane, with its recipe; Esc closes it.
     await details.getByRole('button', { name: new RegExp(`Standards for ${org}\\.sk`) }).click()
-    await details.getByRole('button', { name: /items of Website/ }).click()
+    await details.getByRole('button', { name: /items of Brand/ }).click()
     await details.getByRole('link', { name: 'About Favicon and touch icon' }).click()
     const itemPane = page.getByRole('dialog', { name: 'Favicon and touch icon' })
     await expect(itemPane.getByRole('heading', { name: 'Recipe' })).toBeVisible()
     await expect(itemPane.getByRole('heading', { name: 'Favicon and touch icon', level: 2 })).toBeFocused()
-    await expect(page).toHaveURL(/item=website%2Ficons|item=website\/icons/)
+    await expect(page).toHaveURL(/item=brand%2Ficons|item=brand\/icons/)
     await expectAccessible(page)
     await shoot(page, 'details-1-item')
     await page.keyboard.press('Escape')
@@ -56,7 +57,7 @@ for (const viewport of [
 
     // A cell from the grid: its result, history, item and recipe, at its own URL.
     await page.getByRole('button', { name: /^Favicon and touch icon: / }).click()
-    await expect(page).toHaveURL(new RegExp(`cell=${org}-sk-site(%3A|:)website(%2F|/)icons`))
+    await expect(page).toHaveURL(new RegExp(`cell=${org}-sk-site(%3A|:)brand(%2F|/)icons`))
     const cellUrl = page.url()
     const cellPane = page.getByRole('dialog', { name: `Favicon and touch icon on https://${org}.sk` })
     await expect(cellPane.getByRole('heading', { name: 'Evidence' })).toBeVisible()
@@ -77,7 +78,7 @@ for (const viewport of [
     // Re-check runs that one item, not the whole business.
     await cellPane.getByRole('button', { name: 'Re-check' }).click()
     await page.keyboard.press('Escape')
-    await expect(page.locator('section[aria-labelledby=runs]').getByRole('link').first()).toContainText('website/icons', { timeout: 30_000 })
+    await expect(page.locator('section[aria-labelledby=runs]').getByRole('link').first()).toContainText('brand/icons', { timeout: 30_000 })
     await page.getByRole('button', { name: /^Favicon and touch icon: / }).click()
     await expect(page.getByRole('dialog').getByText('2 checks')).toBeVisible({ timeout: 30_000 })
 
@@ -117,8 +118,7 @@ for (const viewport of [
     await expect(page.getByText('Done', { exact: true })).toBeVisible()
     await expect(page.getByRole('term').filter({ hasText: 'Ran on' })).toBeVisible()
     await expect(page.getByText('Made-up results (local development)')).toBeVisible()
-    const passed = Number(await page.getByText('Passed').locator('..').locator('span').first().textContent())
-    expect(passed).toBeGreaterThan(0)
+    await expect(page.getByRole('status')).toContainText(/[1-9]\d* results? stored/)
     await expectAccessible(page)
     await shoot(page, 'details-3-run')
 

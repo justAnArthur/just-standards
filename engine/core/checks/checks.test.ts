@@ -50,23 +50,23 @@ const cell = (key: string) => cellsOf(business('latest'), ws).find(c => c.item.k
 
 describe('pack versions', () => {
   test('a pinned business keeps the items of its version; an unpinned one follows the latest', () => {
-    // website@1 had 8 items; og-video moved to the brand-media pack of the justanarthur source
-    expect(cellsOf(business('pinned'), ws)).toHaveLength(7)
-    expect(cellsOf(business('latest'), ws).map(c => c.item.key)).toContain('website/sitemap-health')
+    // website is gone: a pin can't hold, and its 16 items come from the packs they moved to
+    expect(cellsOf(business('pinned'), ws)).toHaveLength(16)
+    expect(cellsOf(business('latest'), ws).map(c => c.item.key)).toContain('seo/sitemap')
   })
 })
 
-describe('script check: website/sitemap-health', () => {
+describe('script check: seo/sitemap', () => {
   test('passes when every sampled URL answers 200 on the same host', async () => {
     healthy = true
-    const result = await checkCell(business('latest'), cell('website/sitemap-health'))
+    const result = await checkCell(business('latest'), cell('seo/sitemap'))
     expect(result.state).toBe('pass')
     expect(result.evidence).toContain('2 URLs')
   })
 
   test('fails on other hosts, 404s and redirects, following the sitemap index', async () => {
     healthy = false
-    const result = await checkCell(business('latest'), cell('website/sitemap-health'))
+    const result = await checkCell(business('latest'), cell('seo/sitemap'))
     expect(result.state).toBe('fail')
     expect(result.evidence).toContain('1 of 5 URLs on another host')
     expect(result.evidence).toContain('2 of 4 sampled URLs')
@@ -76,10 +76,10 @@ describe('script check: website/sitemap-health', () => {
 })
 
 // Calls the real `claude` CLI with Haiku, so it costs a cent and needs a signed-in Claude Code.
-describe.skipIf(!process.env.STANDARDS_AI_TESTS)('ai check: website/hero', () => {
+describe.skipIf(!process.env.STANDARDS_AI_TESTS)('ai check: content/hero', () => {
   test('returns a verdict with evidence', async () => {
     const real = { ...business('latest'), assets: [{ id: 'site', kind: 'website' as const, url: 'https://example.com' }] }
-    const result = await checkCell(real, { asset: real.assets[0]!, item: cell('website/hero').item })
+    const result = await checkCell(real, { asset: real.assets[0]!, item: cell('content/hero').item })
     expect(['pass', 'fail']).toContain(result.state)
     expect(result.evidence.length).toBeGreaterThan(20)
   }, 120_000)

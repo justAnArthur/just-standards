@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: every location (branch, pick-up point, airport desk) is one JSON-LD node of a LocalBusiness subtype (`AutoRental` for car and van rental) with `name`, `address` as a `PostalAddress` (`streetAddress`, `postalCode`, `addressLocality`, `addressCountry`), `telephone`, `geo` (`latitude`, `longitude`), `openingHoursSpecification` and a `url` that answers 200. Every location the business context lists has its node.
+The check passes on the PR's preview: every location (branch, pick-up point, airport desk) is one JSON-LD node of a LocalBusiness subtype (`AutoRental` for car and van rental) with `name`, `address` as a `PostalAddress` (`streetAddress`, `postalCode`, `addressLocality`, `addressCountry`), `telephone`, `geo` (`latitude`, `longitude`), `openingHoursSpecification` and a `url` that answers 200. Every location the business context lists has its node. The values are real (a street with its name, a phone with its digits, coordinates of the place, hours in schema.org's form), and the address is written on the page that carries the node or on the location's own page.
 
 ## Make what is missing
 - **Where the facts come from:** the business context's "Locations" list, the contact page and the site's own branch data (CMS or config). Never from memory or a map search.
@@ -17,6 +17,19 @@ The check passes on the PR's preview: every location (branch, pick-up point, air
 
 ## Hand off only when
 A location's address, phone, opening hours or coordinates are neither on the site, nor in the business context, nor in the repo's data or CMS.
+
+## Owning layer
+- **site:** the server component of each location page and the contact page that renders the JSON-LD from the branch data.
+- **cms-content:** the branch records (address, phone, coordinates, hours) in the CMS: the one source the page text and the JSON-LD both read.
+- **toolkit (payload-www):** a shared `branches` collection or JSON-LD helper; fix it there once.
+- Don't touch the page's visible design, the business context or other sites' branches.
+
+## Forbidden shortcuts
+- Filler that fills a field: a street of "1", telephone "x", geo 0,0 or rounded to the town's centre, a postcode of letters.
+- Opening hours as prose ("always open") instead of `openingHoursSpecification` or schema.org's `Mo-Fr 08:00-18:00`.
+- An address in the JSON-LD that the page never shows.
+- One node copied to every location page with only the name changed.
+- A `url` that is an internal ID path, or the home page for every branch.
 
 ## Don't
 - Don't invent or round coordinates, or guess hours; copy them.

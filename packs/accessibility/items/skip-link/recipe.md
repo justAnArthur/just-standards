@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: on the home page, the first or second Tab focuses a link such as "Skip to content" (in the page's language) that becomes visible when focused and points at an element that exists, the main content.
+The check passes on the PR's preview: on every page (the home page and pages from the sitemap), the first or second Tab focuses a link such as "Skip to content" (in the page's language) that becomes visible when focused and points at the main content, and Enter on it moves focus there.
 
 ## Make what is missing
 - Add, as the first element of `<body>` in the shared layout: `<a href="#main" class="skip-link">{t('skipToContent')}</a>`, and `id="main"` (with `tabindex="-1"` so focus moves there) on the `<main>` element of every layout.
@@ -13,6 +13,18 @@ The check passes on the PR's preview: on the home page, the first or second Tab 
 
 ## Hand off only when
 Never: the link and its label come from the repo.
+
+## Owning layer
+- **site:** the shared root layout (the link first in `<body>`, `id="main"` on `<main>` of every layout) and its label in the site's translations.
+- **toolkit (payload-www):** when the layout comes from the shared toolkit, add it there once.
+- **ui:** the link's focus style from the design system's button tokens.
+- Don't touch the header's links or the cookie banner's markup for this item.
+
+## Forbidden shortcuts
+- A skip link to an empty anchor (`<div id="main"></div>`) at the top instead of the main content.
+- A skip link on the home page only, while the other layouts lack it.
+- A link hidden with `display: none` or `visibility: hidden` even when focused.
+- A link whose `href` points at an id no page renders.
 
 ## Don't
 - Don't use `display: none` or `visibility: hidden` on the focused state: it must appear.

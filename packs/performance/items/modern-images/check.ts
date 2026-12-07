@@ -1,16 +1,34 @@
 import type { Page } from 'playwright-core'
-import { type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { type Context, get, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { sniff } from 'just-standards/sdk/image'
+import { scrollThrough } from 'just-standards/sdk/probe'
+import { tail } from 'just-standards/sdk/site'
 import type { DomDocument } from 'just-standards/sdk/dom'
 
-declare const document: DomDocument, innerHeight: number, scrollTo: (x: number, y: number) => void
+declare const document: DomDocument
 
 /** Smaller than this (CSS px²) is an icon or a logo, not a content image. */
 const CONTENT_AREA = 100 * 100
 /** Delivered at more than this many times the device pixels it is shown at, in both dimensions. */
 const OVERSIZED = 2
 const LEGACY = /^image\/(jpeg|jpg|png|gif|bmp)$/
-const SCROLL_STEPS = 12
 const SHOWN = 4
+/** Content images whose bytes are read, so a PNG served as `image/webp` is still a PNG. */
+const SNIFFED = 16
+const LEGACY_BYTES = new Set(['png', 'jpeg', 'gif'])
+
+/** What the image really is, by its first bytes; undefined when it can't be read. */
+async function formatOf(url: string) {
+  try {
+    const response = await get(url)
+    const reader = response.body?.getReader()
+    const first = reader ? (await reader.read()).value : undefined
+    await reader?.cancel()
+    return first ? sniff(first) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 interface Shown {
   src: string
@@ -22,16 +40,7 @@ interface Shown {
 
 /** Scrolls through the page so lazy images load, then lists the loaded `<img>`s with their delivered and rendered sizes. */
 export async function probe(page: Page): Promise<Shown[]> {
-  for (let step = 1; step <= SCROLL_STEPS; step++) {
-    const more = await page.evaluate(n => {
-      scrollTo(0, innerHeight * n)
-      return innerHeight * (n + 1) < document.documentElement.scrollHeight
-    }, step)
-    await page.waitForTimeout(200)
-    if (!more) break
-  }
-  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
-  await page.evaluate(() => scrollTo(0, 0))
+  await scrollThrough(page)
   return page.evaluate(() =>
     [...document.images]
       .filter(img => img.complete && img.naturalWidth > 0 && /^https?:/.test(img.currentSrc || img.src))
@@ -42,25 +51,29 @@ export async function probe(page: Page): Promise<Shown[]> {
   )
 }
 
-const short = (url: string) => {
-  const path = pathOf(url)
-  return path.length > 60 ? `…${path.slice(-57)}` : path
-}
+const short = (url: string) => tail(pathOf(url))
 
-/** Every content image is served as AVIF or WebP (or SVG), and none is delivered at more than twice the pixels it fills. */
+/**
+ * Every content image on the visited pages is AVIF or WebP (or SVG), by its bytes and not only its content type, and none
+ * is delivered at more than twice the pixels it fills.
+ */
 export default async function modernImages(visits: Visit[], _ctx: Context): Promise<Outcome> {
   const legacy: string[] = []
   const oversized: string[] = []
   let content = 0
+  let read = 0
+  const seen = new Set<string>()
   for (const visit of visits) {
     const mimes = new Map(visit.requests.map(request => [request.url, request.mime]))
-    const seen = new Set<string>()
     for (const image of (visit.probe ?? []) as Shown[]) {
       if (image.width * image.height < CONTENT_AREA || seen.has(image.src)) continue
       seen.add(image.src)
       content++
       const mime = mimes.get(image.src) ?? ''
-      if (LEGACY.test(mime)) legacy.push(`${short(image.src)} (${mime.slice(6)})`)
+      const bytes = read++ < SNIFFED ? await formatOf(image.src) : undefined
+      if (bytes && LEGACY_BYTES.has(bytes)) {
+        legacy.push(`${short(image.src)} (${bytes}${LEGACY.test(mime) || !mime ? '' : `, served as ${mime}`})`)
+      } else if (!bytes && LEGACY.test(mime)) legacy.push(`${short(image.src)} (${mime.slice(6)})`)
       const needW = image.width * visit.dpr
       const needH = image.height * visit.dpr
       if (image.naturalWidth > OVERSIZED * needW && image.naturalHeight > OVERSIZED * needH) {
@@ -75,5 +88,5 @@ export default async function modernImages(visits: Visit[], _ctx: Context): Prom
     ...(oversized.length ? [`${oversized.length} oversized: ${oversized.slice(0, SHOWN).join(', ')}${oversized.length > SHOWN ? '…' : ''}`] : []),
   ]
   if (failures.length) return { state: 'fail', evidence: failures.join('; ') }
-  return { state: 'pass', evidence: `${content} content images, all AVIF, WebP or SVG and sized to fit` }
+  return { state: 'pass', evidence: `${content} content images on ${visits.length} pages, all AVIF, WebP or SVG and sized to fit` }
 }

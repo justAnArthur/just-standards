@@ -1,0 +1,19 @@
+id: switcher
+version: 2
+title: The language switcher keeps the visitor on the same page
+label: switcher keeps page
+why: a visitor reading the fleet page who switches language and lands on the home page has to find their way back, and often doesn't
+applies_to: [website]
+applies_when: { feature: multilingual }
+group: locales
+tags: [i18n]
+severity: nice
+strength: substance
+scope: crawl
+aliases: [i18n/switcher-keeps-page]
+owner_role: engineering
+sources:
+  - title: 'Google Search Central: Managing multi-regional and multilingual sites'
+    url: 'https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites'
+check:
+  kind: script

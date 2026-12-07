@@ -1,13 +1,17 @@
 id: module-layout
-version: 1
+version: 2
 title: Code is grouped into modules, not kept in flat folders
 label: module layout
 why: >-
   a folder with dozens of files has no shape: a reader, or an agent, must open them one by one to learn which belong
   together, changes spread across files nobody grouped, and the next file lands in the pile too
 applies_to: [repo]
-category: code
+group: structure
+tags: [code]
 severity: should
+strength: substance
+scope: repo
+fix: propose
 owner_role: engineering
 tools: [npx]
 sources:

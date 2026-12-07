@@ -15,7 +15,7 @@ test('a second run from the grid fills it again', async ({ page, baseURL }, info
   // Keep the grid small: one pack.
   const standards = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /Pick standards/ }) })
   await standards.getByRole('checkbox', { name: 'Every pack' }).click()
-  await standards.getByRole('checkbox', { name: 'Website', exact: true }).click()
+  await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
   await standards.getByRole('button', { name: 'Save and continue' }).click()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await page.getByRole('button', { name: 'Run checks' }).click()

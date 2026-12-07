@@ -1,11 +1,14 @@
 id: metadata-api
-version: 1
+version: 2
 title: Metadata through the Metadata API
 label: metadata API
 why: head tags written by hand in the App Router get duplicated or dropped; metadata and generateMetadata merge layouts and pages
 applies_to: [repo]
-category: code
+group: components
+tags: [code, seo]
 severity: should
+strength: format
+scope: repo
 sources:
   - title: Next.js docs, Metadata and OG images
     url: https://nextjs.org/docs/app/getting-started/metadata-and-og-images

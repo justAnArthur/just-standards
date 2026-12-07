@@ -1,16 +1,53 @@
-// What the security items share: the home page's response, and Content-Security-Policy read into directives.
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+// What the security items share: the crawl sample's responses, and Content-Security-Policy read into directives.
+import { type Context, crawl, get, type Outcome, type Page, pathOf, resolve } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 
-export interface Home {
+/** The crawl the seo and content items read too, so the pages are fetched once. */
+export const PAGES = 20
+
+/** One response of the sample: its path for evidence, its headers and, for a page, its HTML. */
+export interface Served {
   url: string
+  path: string
   status: number
   headers: Headers
   html: string
 }
 
+export const isOutcome = (value: unknown): value is Outcome => typeof value === 'object' && value !== null && 'state' in value
+
+const responseOf = (page: Page): Served => ({ url: page.final, path: pathOf(page.url), status: page.status, headers: page.headers, html: page.html })
+
+/**
+ * The home page and the crawl sample (half from the sitemap, half from links), as served; with `notFound`, also the
+ * answer to a path that doesn't exist, since error pages are served by another layer and often lack the headers. The
+ * outcome to return instead when the site can't be read: no url, no answer, the host's firewall, a 5xx home page.
+ */
+export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = false } = {}): Promise<Served[] | Outcome> {
+  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  const pages = await crawl(asset.url, PAGES)
+  const first = pages[0]
+  if (!first || first.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${first?.error ? ` (${first.error})` : ''}` }
+  const blocked = pages.find(page => challenged(page))
+  if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
+  if (first.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${first.status}` }
+  const answered = pages.filter(page => page.status > 0).map(responseOf)
+  if (notFound) {
+    const url = resolve(`/standards-not-found-${Date.now().toString(36)}`, asset.url)
+    try {
+      const response = await get(url)
+      const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
+      if (!html) await response.body?.cancel()
+      if (!challenged(response)) answered.push({ url, path: `${pathOf(url)} (not found)`, status: response.status, headers: response.headers, html })
+    } catch {
+      // the pages are enough to judge; a not-found path that doesn't answer adds nothing
+    }
+  }
+  return answered
+}
+
 /** The home page as served (after redirects), or the outcome to return when it can't be read. */
-export async function home({ asset }: Context): Promise<Home | Outcome> {
+export async function home({ asset }: Pick<Context, 'asset'>): Promise<Served | Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   let response: Response
   try {
@@ -21,10 +58,14 @@ export async function home({ asset }: Context): Promise<Home | Outcome> {
   const blocked = challenged(response)
   if (blocked) return { state: 'error', evidence: blocked }
   if (response.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${response.status}` }
-  return { url: response.url || asset.url, status: response.status, headers: response.headers, html: await response.text() }
+  const url = response.url || asset.url
+  return { url, path: pathOf(url), status: response.status, headers: response.headers, html: await response.text() }
 }
 
-export const isOutcome = (value: unknown): value is Outcome => typeof value === 'object' && value !== null && 'state' in value
+/** `/a, /b, /c and 4 more`: the paths that miss a rule, a few shown. */
+export function paths(list: string[], shown = 3) {
+  return list.length > shown ? `${list.slice(0, shown).join(', ')} and ${list.length - shown} more` : list.join(', ')
+}
 
 /** One policy: directive name → its sources, lowercased (nonces and hashes keep their case). */
 export type Policy = Map<string, string[]>
@@ -72,6 +113,21 @@ export function scriptProblem(policy: Policy): string | undefined {
   if (sources.includes("'unsafe-inline'") && !keyed) return `${name} allows 'unsafe-inline' without a nonce or hash, so any injected inline script runs`
   const open = sources.filter(source => ['*', 'http:', 'https:', 'data:'].includes(source))
   if (open.length > 0 && !(dynamic && keyed)) return `${name} allows ${open.join(' ')}, so a script from anywhere runs`
+}
+
+/**
+ * What's wrong with the policy's other script vectors, or undefined: plugins (`object-src`, falling back to
+ * `default-src`) must be `'none'`, and `base-uri` must be set without a wildcard, or an injected `<base>` points every
+ * relative script at another host. A script-src of `'self'` alone leaves both open.
+ */
+export function vectorProblem(policy: Policy): string | undefined {
+  const objects = policy.get('object-src') ?? policy.get('default-src')
+  if (!objects || objects.length !== 1 || objects[0] !== "'none'")
+    return `object-src is ${objects ? objects.join(' ') || 'empty' : 'not set'}, not 'none', so plugins can run script`
+  const base = policy.get('base-uri')
+  if (!base) return "base-uri is not set, so an injected <base> moves every relative script to another host (base-uri doesn't fall back to default-src)"
+  const open = base.filter(source => ['*', 'http:', 'https:', 'data:'].includes(source))
+  if (open.length > 0) return `base-uri allows ${open.join(' ')}`
 }
 
 /** The frame-ancestors sources across the policies, or undefined when none sets it. */
