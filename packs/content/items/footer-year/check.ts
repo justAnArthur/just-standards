@@ -1,5 +1,5 @@
-import { type Context, decode, get, type Outcome } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { type Context, decode, type Outcome } from 'just-standards/sdk'
+import { homePage } from 'just-standards/sdk/site'
 import { quote } from '../../shared.ts'
 
 /** Days into January when last year's notice still passes: a deploy over the holidays isn't a forgotten footer. */
@@ -72,13 +72,7 @@ export function judge(notice: Notice | undefined, now = new Date()): Outcome {
 
 /** The copyright year on the home page is the current year, or a range ending in it. */
 export default async function footerYear({ asset }: Context, now = new Date()): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  let response: Response
-  try {
-    response = await get(asset.url)
-  } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
-  }
-  if (response.status !== 200) return { state: 'error', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
+  const response = await homePage({ asset })
+  if (!(response instanceof Response)) return response
   return judge(siteNotice(await response.text()), now)
 }

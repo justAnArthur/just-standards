@@ -19,6 +19,8 @@ check:
   requests:
     - path: /
       expect:
+        # a page carries several blocks (a BreadcrumbList beside the Organization): one of them must say who this is
         - select: script[type="application/ld+json"]
+          any: true
           json: true
           matches: '"@type"\s*:\s*"(Organization|WebSite|Person|SoftwareApplication|Product|LocalBusiness)"'

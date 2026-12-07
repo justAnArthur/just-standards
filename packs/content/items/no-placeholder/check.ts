@@ -1,5 +1,6 @@
 import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
-import { htmlPages, quote, some, textNodes } from '../../shared.ts'
+import { some } from 'just-standards/sdk/site'
+import { htmlPages, quote, textNodes } from '../../shared.ts'
 
 interface Rule {
   what: string

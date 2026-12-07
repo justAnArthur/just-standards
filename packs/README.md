@@ -30,6 +30,29 @@ my-standards/
 4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry, and give new items `since:`. Businesses can pin `pack@version`.
 5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`. When you move one, say so in both changelogs.
 
+## Strict checks
+
+A pass must mean a real solution, not the cheapest value that turns the cell green. A pack with `strict: true` in `pack.yml` is held to these by `standards validate`; for other packs they are warnings (`--warnings` lists them).
+
+1. **Junk fails.** Each item's folder has a test named `junk: …` that serves the cheapest hack known to pass a weak check (an og:video that is an HTML page, `"lint": "true"`, a title of spaces) and asserts the check fails.
+2. **The check is as wide as the claim.** An item whose `why` or recipe says "every page" or "every response" crawls (`kind: crawl`, a browser `sample`), never the home page alone.
+3. **The recipe says who owns the fix and what it may not do:** `## Owning layer` and `## Forbidden shortcuts` (see [RECIPE.md](RECIPE.md)).
+
+The declarative matchers that make substance checks possible without code:
+
+| Matcher | Does |
+|---|---|
+| `select` | every matching element must hold the assertions; `any: true` asks for one of them (several JSON-LD blocks) |
+| values | trimmed; blank counts as missing, so `content=" "` is no description |
+| `follow: { sniff, image, video, min_bytes, max_bytes }` | fetches the URL and reads its bytes: the real format by magic numbers, an image's decoded size, a video's duration, codecs and width (MP4 parsed, WebM through ffprobe); sizes are bytes read, chunked bodies included |
+| `differs_from: [{ select, attr }]` | the value isn't a copy of another field of the page (a description that is the title) |
+| `visible_text: true` | the value is written in the page's visible text, not only in markup or a hidden element |
+| `jsonld: { type, required, visible }` | JSON-LD nodes of the type (`@graph` and nested included), each with the required properties, and the `visible` ones written on the page |
+| `same_for_ua: [googlebot, gptbot]` | the page each crawler gets has the browser's status, robots directives, canonical, title and text |
+| `in_sitemap: true` (crawl) | pages the crawl found by following links are in the sitemap |
+
+A crawl is the home page, half its sample spread over the sitemap and half found by following internal links three levels down, so a sitemap that lists one URL can't shrink it. `just-standards/sdk/image` and `just-standards/sdk/text` give script checks the same tools: `sniff`, `imageSize`, `videoInfo`, `visibleText`, `jsonLdNodes`, `shownOn`.
+
 ## The SDK
 
 Everything a check needs, behind one stable name. When a source loads, the engine links `<source>/node_modules/just-standards` to itself, unless the source installed its own copy. So a check always runs against the SDK of the engine running it. `standards.yml` `sdk:` says which major the checks need; an engine that serves an older one refuses the source.
@@ -40,10 +63,13 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
-| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `PRIVACY`, `TERMS`… |
+| `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
+| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
 | `just-standards/sdk/places` | Places and JSON-LD: `jsonLd`, `isLocalBusiness`, `placeOf`, `samePlace`, `textOf`, `footerOf`… |
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
-| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages`, `isHome` |
+| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
+| `just-standards/sdk/probe` | For a browser `probe`: `closeBanner(page)` (the cookie banner out of the way), `scrollThrough(page)` (lazy content loaded) |
+| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
 | `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |

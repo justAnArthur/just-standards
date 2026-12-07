@@ -47,9 +47,9 @@ test('fails a page without the link, a link in another language, and a policy th
   expect(outcome.evidence).toContain('/bad/a links no privacy policy in its language (sk); it links "privacy policy", not in sk')
   expect(outcome.evidence).toContain('/bad/b links no privacy policy in its language (sk)')
   expect(outcome.evidence).toContain('/bad/en: its privacy policy /bad/gone answered 404')
-  expect(outcome.evidence).toContain('(4 pages checked)')
+  expect(outcome.evidence).toContain('(5 pages checked)')
 })
 
 test('passes Slovak, English (an image link) and Faroese pages that each link a policy', async () => {
-  expect(await privacyPolicy(ctx('good'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('3 pages link a privacy policy that answers 200') })
+  expect(await privacyPolicy(ctx('good'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('4 pages link a privacy policy that answers 200') })
 })

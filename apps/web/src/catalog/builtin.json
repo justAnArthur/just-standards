@@ -250,6 +250,7 @@
     "notes": "First version: axe (home and two sitemap pages), keyboard-nav, skip-link, reduced-motion (browser); accessibility-statement (http)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -406,6 +407,7 @@
     "notes": "First version: AI crawlers let in by robots.txt and the CDN, content in the HTML as served, the business's facts in plain text (AI), and the answers its customers look for (AI)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -448,6 +450,7 @@
     "notes": "First version: a known analytics tool (Umami, GA4, GTM, Plausible, Matomo, Fathom, Simple Analytics, PostHog, Vercel Analytics) is in the home page's HTML, loaded directly or held for consent."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -572,6 +575,7 @@
     "notes": "First version, from mattpocock/skills (improve-codebase-architecture, codebase-design, domain-modeling)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -737,6 +741,7 @@
     "notes": "First version: promo-freshness (ai), broken-images, no-placeholder, contact-reachable (must); footer-year (should). A favicon item was left out: website/icons covers it."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -1094,6 +1099,7 @@
     "notes": "cookie-consent (must) and consent-mode (should), checked in a real browser: nothing tracks before a choice, reject is on the first layer and works, Google tags start with Consent Mode v2 denied."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -1238,6 +1244,7 @@
     "notes": "First version: locales-reachable (must); unknown-locale, copy-language (ai) (should); switcher-keeps-page (nice)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -1416,6 +1423,7 @@
     "notes": "First version (tap-to-call links are content/contact-reachable, for every site): LocalBusiness JSON-LD per location, a page per location, name/address/phone the same in text and JSON-LD, a map on each location page, current hours (AI)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -2032,6 +2040,7 @@
     "notes": "Follows the official docs: every item cites its sources and applies only where the checkout uses next (non-Next repos get no cells instead of errors). New: async-request-apis, removed-apis, use-cache-scope, env-vars, deprecated-apis, proxy, error-pages, next-script, image-config, lint. no-segment-config v2 also rejects dynamicParams and an empty generateStaticParams, and no longer preferredRegion (deprecated, not rejected)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -2192,6 +2201,7 @@
     "notes": "Split from payload-www v1, keeping what isn't specific to the org toolkit."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -2544,6 +2554,7 @@
     "notes": "page-weight, no-console-errors, third-party and modern-images (should), checked in a real browser."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -2871,6 +2882,7 @@
     "notes": "The repo-standard skill's checks as a pack."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -3122,6 +3134,7 @@
     "notes": "First version."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -3412,6 +3425,7 @@
     "notes": "First version: exposed-files (must); csp, frame-protection, referrer-policy, cookie-flags (should); permissions-policy, server-leak (nice)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -3807,6 +3821,7 @@
     "notes": "First version: titles, descriptions, canonical-self, one-h1, hreflang, internal-links, image-alt, indexable, breadcrumbs, url-hygiene."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -3955,6 +3970,7 @@
     "notes": "First version: the full Open Graph set (og-complete), a 1200×630 og:image under 5 MB (og-image-size) and a large-image card on X (twitter-card)."
    }
   ],
+  "strict": false,
   "source": "built-in"
  },
  {
@@ -4236,6 +4252,7 @@
        "expect": [
         {
          "select": "script[type=\"application/ld+json\"]",
+         "any": true,
          "matches": "\"@type\"\\s*:\\s*\"(Organization|WebSite|Person|SoftwareApplication|Product|LocalBusiness)\"",
          "json": true
         }
@@ -4786,6 +4803,7 @@
     "notes": "First version."
    }
   ],
+  "strict": false,
   "source": "built-in"
  }
 ]

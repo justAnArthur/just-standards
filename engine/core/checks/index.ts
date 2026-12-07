@@ -6,6 +6,22 @@ export type { Setup } from './deps.ts'
 export { alias, authorize, get, isPreview, local, sameUrl } from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, readable, remoteFile, runCheck } from './kinds/index.ts'
 export {
+  BROWSER_UA,
+  CRAWLER_UA,
+  imageSize,
+  jsonLdNodes,
+  mp4Info,
+  nodesOfType,
+  normalize,
+  propertyText,
+  sameForUa,
+  shownOn,
+  sitemapUrls,
+  sampled,
+  outOfIndex,
+  sniff,
+  videoInfo,
+  visibleText,
   canLaunch,
   clickConsent,
   consentButtons,
@@ -22,7 +38,7 @@ export {
   spread,
   trackingCookie,
 } from './web/index.ts'
-export type { ConsentButton, Element, Focus, Page, Visit } from './web/index.ts'
+export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Sniffed, VideoInfo, Visit } from './web/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
