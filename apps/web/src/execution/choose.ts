@@ -17,7 +17,11 @@ export function executorFor(kind: 'sandbox' | 'fake', e: Env): Executor {
     return new FakeExecutor(e.FAKE_EXECUTOR_DELAY_MS)
   }
   if (!e.SANDBOX_SNAPSHOT_ID) throw new Error('checks run in Vercel Sandbox: set SANDBOX_SNAPSHOT_ID (node scripts/sandbox-snapshot.ts)')
-  return new SandboxExecutor({ snapshotId: e.SANDBOX_SNAPSHOT_ID, ...(e.SANDBOX_CHROMIUM ? { chromium: e.SANDBOX_CHROMIUM } : {}) })
+  return new SandboxExecutor({
+    snapshotId: e.SANDBOX_SNAPSHOT_ID,
+    ...(e.SANDBOX_CHROMIUM ? { chromium: e.SANDBOX_CHROMIUM } : {}),
+    ...(e.VERCEL_GIT_COMMIT_SHA ? { engineRef: e.VERCEL_GIT_COMMIT_SHA } : {}),
+  })
 }
 
 /** A token that can only read the run's repos (contents and metadata), for an hour. */

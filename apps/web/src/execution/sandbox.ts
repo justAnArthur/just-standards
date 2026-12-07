@@ -29,6 +29,11 @@ export interface SandboxExecutorOptions {
   /** STANDARDS_CHROMIUM inside the sandbox: the Chromium binary the snapshot script printed. */
   chromium?: string
   vcpus?: number
+  /**
+   * The engine commit checks run with: this deployment's, so the engine knows every pack the app's catalog shows. The
+   * snapshot's engine is moved to it when they differ.
+   */
+  engineRef?: string
   /** A Vercel token, team and project. Left out on Vercel (OIDC), or when VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID are set. */
   credentials?: { token: string; teamId: string; projectId: string }
 }
@@ -60,6 +65,19 @@ export function workspaceFiles(request: CheckRequest): { path: string; content: 
       )}\n`,
     })
   return files
+}
+
+/**
+ * The script that moves the snapshot's engine to `ref` when it is at another commit: the snapshot is built once, while
+ * the app (and its catalog) follows main. Nothing to do, and nothing fetched, when they match.
+ */
+export function engineSyncScript(ref: string, dir = ENGINE_DIR): string {
+  if (!/^[0-9a-f]{7,40}$/.test(ref)) throw new Error(`not a commit: ${ref}`)
+  return `cd ${dir}
+[ "$(git rev-parse HEAD)" = "${ref}" ] && exit 0
+git fetch --quiet --depth 1 origin ${ref}
+git -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
+rm -rf apps && bun install --production`
 }
 
 /**
@@ -124,7 +142,7 @@ export class SandboxExecutor implements Executor {
 
   async run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    const { snapshotId, timeoutMs = 15 * 60_000, vcpus, credentials, chromium } = this.options
+    const { snapshotId, timeoutMs = 15 * 60_000, vcpus, credentials, chromium, engineRef } = this.options
     const { Sandbox } = await import('@vercel/sandbox')
     const sandbox = await Sandbox.create({
       source: { type: 'snapshot', snapshotId },
@@ -154,6 +172,14 @@ export class SandboxExecutor implements Executor {
       const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR, PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright' }
       if (chromium) env.STANDARDS_CHROMIUM = chromium
       if (request.githubToken) env.GH_TOKEN = request.githubToken
+
+      if (engineRef) {
+        const synced = await sandbox.runCommand({ cmd: 'bash', args: ['-euo', 'pipefail', '-c', engineSyncScript(engineRef)], signal })
+        if (synced.exitCode !== 0) {
+          const said = await synced.stderr({ signal }).catch(() => '')
+          return { exitCode: synced.exitCode, stderr: `couldn't move the engine to ${engineRef.slice(0, 7)}: ${said}`.slice(-STDERR_MAX) }
+        }
+      }
 
       let exitCode = 0
       let stderr = ''
