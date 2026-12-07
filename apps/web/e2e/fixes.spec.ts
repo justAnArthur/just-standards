@@ -6,7 +6,7 @@ test.skip(!!process.env.E2E_BASE_URL, 'needs the GitHub stub and the fake execut
 
 const step = (page: Page, title: RegExp) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) })
 
-/** A business with one repo and its site on the Website pack, checked once. */
+/** A business with one repo and its site on four packs, checked once. */
 async function checkedBusiness(page: Page, org: string) {
   await page.goto('/onboarding/repos')
   const picker = page.getByRole('region', { name: `@${org}` })
@@ -14,7 +14,11 @@ async function checkedBusiness(page: Page, org: string) {
   await picker.getByRole('button', { name: 'Save and continue' }).click()
   const standards = step(page, /Pick standards/)
   await standards.getByRole('checkbox', { name: 'Every pack' }).click()
-  await standards.getByRole('checkbox', { name: 'Website', exact: true }).click()
+  await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
+  await standards.getByRole('checkbox', { name: 'SEO', exact: true }).click()
+  // Enough items that the made-up results fail some, whatever the org's name.
+  await standards.getByRole('checkbox', { name: 'Performance', exact: true }).click()
+  await standards.getByRole('checkbox', { name: 'Content', exact: true }).click()
   await standards.getByRole('button', { name: 'Save and continue' }).click()
   const details = step(page, /Assets: websites and standards/)
   await details.getByRole('button', { name: `${org}.sk` }).click()
