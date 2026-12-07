@@ -220,16 +220,20 @@ async function ownSource(db: Db, businessId: string, sourceId: string): Promise<
 
 /** Everything about a business's standards at once: its catalog, defaults, switches, and what the engine gets. */
 export async function adoptionOf(db: Db, businessId: string) {
-  const [catalog, defaults, overrides, assets] = await Promise.all([
+  const { activeWaivers, waiversOf } = await import('./waivers.ts')
+  const [catalog, defaults, overrides, assets, waivers] = await Promise.all([
     catalogOf(db, businessId),
     packsOf(db, businessId),
     overridesOf(db, businessId),
     db.select({ id: asset.id, slug: asset.slug, kind: asset.kind }).from(asset).where(eq(asset.businessId, businessId)),
+    waiversOf(db, businessId),
   ])
   const packs = catalog.map(entry => entry.pack)
-  const engine = engineAdoption(assets, packs, defaults, overrides)
+  const adopted = engineAdoption(assets, packs, defaults, overrides)
+  // The waivers people set come first: a cell both waived and switched off shows the person's reason.
+  const engine = { packs: adopted.packs, waivers: [...activeWaivers(waivers), ...adopted.waivers] }
   const followed = new Set(engine.packs)
-  return { catalog, defaults, overrides, engine, grid: { packs: packs.filter(pack => followed.has(pack.id)), waivers: engine.waivers } }
+  return { catalog, defaults, overrides, waivers, engine, grid: { packs: packs.filter(pack => followed.has(pack.id)), waivers: engine.waivers } }
 }
 
 /** An item's recipe: built in, or from the pack source that has it. */

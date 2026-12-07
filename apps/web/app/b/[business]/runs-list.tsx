@@ -33,7 +33,7 @@ export function RunsList({ slug, runs }: { slug: string; runs: CheckRunSummary[]
                     {took ? ` · ${took}` : ''}
                   </span>
                   <span className="ml-auto text-caption tabular-nums text-muted-foreground group-hover:text-foreground">
-                    {run.counts.pass} pass · {run.counts.fail} fail · {run.counts.error} error
+                    {run.counts.pass} pass · {run.counts.fail} fail · {run.counts.error} error{run.counts.na ? ` · ${run.counts.na} n/a` : ''}
                   </span>
                 </Link>
               </li>

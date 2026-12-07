@@ -53,6 +53,9 @@ export const Env = z.object({
   /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
   FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
 
+  /** Vercel Cron's bearer token for /api/cron/nightly (the nightly check); the route refuses every call while unset. */
+  CRON_SECRET: z.string().min(16, 'at least 16 characters').optional(),
+
   /** Turns on the test-only sign-in (Playwright). Ignored in production. */
   TEST_SIGN_IN_SECRET: secret.optional(),
 })

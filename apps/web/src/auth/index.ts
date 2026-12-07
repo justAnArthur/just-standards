@@ -8,6 +8,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { type Db, db, schema } from '../db/index.ts'
 import { appUrl, type Env, env, isProduction, productionUrl } from '../env/index.ts'
 import { allows } from './allowed.ts'
+import { isInvited } from './invited.ts'
 import { rememberGithub } from './github-user.ts'
 import { isTestUser, testSignInFor } from './test-sign-in.ts'
 
@@ -54,7 +55,8 @@ export function createAuth(database: Db, e: Env) {
         const profile = source.oauth.profile as { id?: number | string; login?: string } | undefined
         if (!profile?.id || !profile.login) return { error: 'forbidden', errorDescription: 'GitHub sent no user id' }
         const identity = { id: Number(profile.id), login: profile.login }
-        if (!allows(e.ALLOWED_GITHUB_USERS, identity)) return { error: 'forbidden', errorDescription: `@${identity.login} isn't invited` }
+        if (!allows(e.ALLOWED_GITHUB_USERS, identity) && !(await isInvited(database, identity.id)))
+          return { error: 'forbidden', errorDescription: `@${identity.login} isn't invited` }
         await rememberGithub(database, identity)
       },
     },
@@ -107,7 +109,13 @@ export async function currentUser(headers: Headers) {
   const e = env()
   const github = await githubOf(await db(), session.user.id)
   const identity = github?.identity ?? undefined
-  if (!(testSignInFor(e) && isTestUser(session.user.email)) && !allows(e.ALLOWED_GITHUB_USERS, identity)) return undefined
+  const database = await db()
+  if (
+    !(testSignInFor(e) && isTestUser(session.user.email)) &&
+    !allows(e.ALLOWED_GITHUB_USERS, identity) &&
+    !(identity && (await isInvited(database, identity.id)))
+  )
+    return undefined
   return { ...session.user, login: identity?.login ?? session.user.name, githubId: identity?.id }
 }
 
