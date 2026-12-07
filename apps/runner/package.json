@@ -1,7 +1,7 @@
 {
   "name": "just-standards-runner",
   "version": "0.1.0",
-  "description": "Connects a machine to the just-standards web app: reports its Claude Code profiles and git checkouts, and keeps a heartbeat.",
+  "description": "Connects a machine to the just-standards web app: reports its Claude Code profiles and git checkouts, keeps a heartbeat, and runs the fixes started for it.",
   "properties": {
     "gitCommitScopeRelatedNames": "runner"
   },
@@ -19,6 +19,7 @@
     "test": "bun test ./src"
   },
   "dependencies": {
+    "@justanarthur/kit-claude-code": "0.2.0-canary.0",
     "zod": "^4.1.0"
   }
 }
