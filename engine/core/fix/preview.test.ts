@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readable } from '../checks/index.ts'
 import { loadWorkspace, type RunRecord } from '../workspace/index.ts'
-import { checkPreview, previewUrl, secretOf } from './preview.ts'
+import { run } from '../shell/index.ts'
+import { checkPreview, hasPreviews, previewUrl, secretOf } from './preview.ts'
 
 const SECRET = 'not-a-real-bypass'
 let dir = ''
@@ -55,6 +56,8 @@ case "$2" in
   "repos/acme/site/deployments/1/statuses") echo '[{"state":"success","environment_url":"${server.url.origin}"},{"state":"in_progress"}]' ;;
   "repos/acme/alias/deployments?sha=abc1234") echo '[{"id":9}]' ;;
   "repos/acme/alias/deployments/9/statuses") echo '[{"state":"success","environment_url":"${aliased.url.origin}"}]' ;;
+  "repos/acme/site/deployments?per_page=30") echo '[{"id":1,"environment":"Preview","production_environment":false}]' ;;
+  "repos/acme/pages/deployments?per_page=30") echo '[{"id":5,"environment":"github-pages","production_environment":false}]' ;;
   *) echo '[]' ;;
 esac
 `,
@@ -67,6 +70,17 @@ esac
     JSON.stringify({ id: 'acme', name: 'Acme', assets: [{ ...site, vercel_bypass: 'acme-bypass' }], packs: ['website'] }),
   )
   await Bun.write(join(dir, 'businesses/open.yml'), JSON.stringify({ id: 'open', name: 'Open', assets: [site], packs: ['website'] }))
+  // A repo served on GitHub Pages: it deploys production only, never a PR's preview.
+  await run(['git', 'init', '-q', join(dir, 'pages')])
+  await Bun.write(
+    join(dir, 'businesses/pages.yml'),
+    JSON.stringify({
+      id: 'pages',
+      name: 'Pages',
+      assets: [{ id: 'site', kind: 'repo', url: 'https://acme.github.io/pages/', repo: 'acme/pages', path: join(dir, 'pages') }],
+      packs: ['code-quality'],
+    }),
+  )
   await Bun.write(join(dir, 'secrets.yml'), `acme-bypass: ${SECRET}\n`)
   await Bun.write(
     join(dir, 'businesses/alias.yml'),
@@ -115,6 +129,22 @@ test("a preview stands in for production: its production URLs are read from it, 
     ['seo/indexable', 'pass'],
   ])
   expect(preview.results[0]?.evidence).toContain('2 pages')
+})
+
+test('a repo that only deploys production has no preview to wait for', async () => {
+  expect(await hasPreviews('acme/site')).toBe(true)
+  expect(await hasPreviews('acme/pages')).toBe(false)
+})
+
+test('an item that reads the code is checked in the worktree, though the repo is also served and has no preview', async () => {
+  const ws = await loadWorkspace(dir)
+  const preview = await checkPreview(
+    ws,
+    { business: 'pages', asset: 'site', items: ['code-quality/no-env'], worktree: join(dir, 'pages') } as RunRecord,
+    'abc1234',
+  )
+  expect(preview.note).toBeUndefined()
+  expect(preview.results.map(r => [r.item, r.state])).toEqual([['code-quality/no-env', 'pass']])
 })
 
 test('a missing secret names the file', async () => {

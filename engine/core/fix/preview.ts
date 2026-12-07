@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { alias, authorize, cellsOf, checkCell } from '../checks/index.ts'
+import { alias, authorize, type Cell, cellsOf, checkCell } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
 import { ConfigError, type Preview, resolveKey, type RunRecord, type Workspace } from '../workspace/index.ts'
 
@@ -48,9 +48,14 @@ async function isProtected(url: string, headers: Record<string, string>) {
   }
 }
 
-/** Whether the repo reports any deployment at all: without, there is no preview to wait for. */
-export async function hasDeployments(repo: string) {
-  return ((await api<unknown[]>(`repos/${repo}/deployments?per_page=1`)) ?? []).length > 0
+/** Production's deployments: GitHub Pages reports `production_environment: false`, so its name counts too. */
+const isProduction = (d: { environment: string; production_environment?: boolean }) =>
+  !!d.production_environment || /production|github-pages/i.test(d.environment)
+
+/** Whether the repo has ever deployed a preview: one that only deploys production (GitHub Pages) has none to wait for. */
+export async function hasPreviews(repo: string) {
+  const deployments = (await api<{ environment: string; production_environment?: boolean }[]>(`repos/${repo}/deployments?per_page=30`)) ?? []
+  return deployments.some(d => !isProduction(d))
 }
 
 /**
@@ -72,24 +77,32 @@ export async function checkPreview(ws: Workspace, record: RunRecord, sha: string
   const base = { sha, checked_at, ...(skipped.length ? { skipped } : {}) }
   if (cells.length === 0) return { ...base, results: [], note: 'only production can show these: they are checked after the merge' }
   const path = existsSync(record.worktree) ? record.worktree : asset.path
-  const check = (url?: string) => Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, path, url }, item: cell.item }, ws.dir)))
+  const check = (cells: Cell[], url = asset.url) =>
+    Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, path, url }, item: cell.item }, ws.dir)))
 
-  if (!asset.url) return { ...base, results: await check() }
+  // An item that reads the code is checked in the worktree, whether or not the asset is also served somewhere.
+  const code = await check(cells.filter(cell => readsCode(cell.item)))
+  const site = cells.filter(cell => !readsCode(cell.item))
+  if (site.length === 0) return { ...base, results: code }
+  if (!asset.url) return { ...base, results: [...code, ...(await check(site))] }
   const url = await previewUrl(asset.repo, sha)
-  if (!url) return { ...base, results: [], note: `no preview deployment of ${sha.slice(0, 7)} yet` }
+  if (!url) return { ...base, results: code, note: `no preview deployment of ${sha.slice(0, 7)} yet` }
   const headers: Record<string, string> = asset.vercel_bypass ? { [BYPASS_HEADER]: await secretOf(ws.dir, asset.vercel_bypass) } : {}
   if (await isProtected(url, headers)) {
     const note = asset.vercel_bypass
       ? `${url} still asks to sign in: check the ${asset.vercel_bypass} secret`
       : `${url} is protected: set vercel_bypass on ${asset.id} to a secret holding the project's Protection Bypass for Automation`
-    return { ...base, url, results: [], note }
+    return { ...base, url, results: code, note }
   }
   if (asset.vercel_bypass) authorize(url, headers)
   // The preview's links, canonicals and sitemap name production URLs: read them from the preview.
   const unalias = alias(asset.url, url)
   try {
-    return { ...base, url, results: await check(new URL(new URL(asset.url).pathname, url).href) }
+    return { ...base, url, results: [...code, ...(await check(site, new URL(new URL(asset.url).pathname, url).href))] }
   } finally {
     unalias()
   }
 }
+
+/** An item that reads the repo (AGENTS.md, a lockfile, CI config), not the served site: the PR's worktree shows it. */
+const readsCode = (item: Cell['item']) => item.scope === 'repo' || item.check.kind === 'repo'

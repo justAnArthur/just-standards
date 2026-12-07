@@ -9,7 +9,7 @@ import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolN
 import { rejectedBack, review } from './review.ts'
 import { fixPrompt } from './prompt.ts'
 import { labelPr } from './labels.ts'
-import { hasDeployments } from './preview.ts'
+import { hasPreviews } from './preview.ts'
 import { createWorktree, previewOf, readRecord, runsDir, writeRecord } from './runs.ts'
 import { env as settings } from '../env/index.ts'
 
@@ -366,8 +366,9 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       result = await nextResult()
       continue
     }
-    // Nothing was checked (no deployment in time, or only production can show the items): no check passed, so no review.
-    if ((record.preview?.results.length ?? 0) === 0) break
+    // Nothing was checked, or the site items are still waiting on a preview (no deployment in time, or only production can
+    // show them): not every check passed, so no review yet.
+    if ((record.preview?.results.length ?? 0) === 0 || record.preview?.note?.startsWith('no preview deployment')) break
     // A worker that answered a reject without a new commit is rejected again: a person decides.
     const head = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim()
     if (attempt > 0 && record.reviews?.at(-1)?.sha === head) {
@@ -492,7 +493,7 @@ async function verify(ws: Workspace, record: RunRecord, worktree: string, signal
   const sha = head.ok ? (JSON.parse(head.stdout) as { headRefOid?: string }).headRefOid : undefined
   if (!sha) return record.preview
   const asset = ws.businesses.find(b => b.id === record.business)?.assets.find(a => a.id === record.asset)
-  const deadline = Date.now() + (asset?.url && asset.repo && (await hasDeployments(asset.repo)) ? PREVIEW_WAIT_MS : 0)
+  const deadline = Date.now() + (asset?.url && asset.repo && (await hasPreviews(asset.repo)) ? PREVIEW_WAIT_MS : 0)
   for (;;) {
     const preview = await previewOf(ws, record, sha)
     const waiting = preview.note?.startsWith('no preview deployment')
