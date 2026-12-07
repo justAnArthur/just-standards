@@ -4,7 +4,8 @@
 import Button from '@justanarthur/modo-ui/components/actions/button'
 import Badge from '@justanarthur/modo-ui/components/data-display/badge'
 import Markdown from '@justanarthur/modo-ui/components/data-display/markdown'
-import { RunTranscript } from '@justanarthur/modo-ui-standards'
+import { type MergeMethod, type PullRequest, RunTranscript } from '@justanarthur/modo-ui-standards'
+import PrDetail from '@justanarthur/modo-ui-standards/blocks/pr-detail'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react'
@@ -57,9 +58,18 @@ export interface FixPaneProps {
   stop: () => Promise<FormResult>
   /** The cell it was opened from: Back goes there. */
   back?: string
+  /** Its pull request as GitHub has it now, or why it couldn't be read. */
+  pr?: PullRequest
+  prError?: string
+  /** Approve and merge, by the GitHub App; none when the run can't be merged from here. */
+  merge?: (method: MergeMethod) => Promise<FormResult>
+  /** Why it can't be merged from here (not reviewed, a proposal, not yours to approve). */
+  mergeNote?: string
+  /** Who approved which commit, and how the merge went. */
+  approvals: { headSha: string; approvedBy: string | null; at: string; result: string | null }[]
 }
 
-export function FixPane({ slug, initial, answer, stop, back }: FixPaneProps) {
+export function FixPane({ slug, initial, answer, stop, back, pr, prError, merge, mergeNote, approvals }: FixPaneProps) {
   const router = useRouter()
   const href = usePaneHref()
   const [view, setView] = useState(initial)
@@ -139,7 +149,7 @@ export function FixPane({ slug, initial, answer, stop, back }: FixPaneProps) {
             {outcome.label}
           </Badge>
         )}
-        {record.pr && (
+        {record.pr && !pr && (
           <a href={record.pr.url} className="text-body text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">
             Pull request #{record.pr.number}
             {record.pr.draft ? ' (draft)' : ''}
@@ -170,10 +180,24 @@ export function FixPane({ slug, initial, answer, stop, back }: FixPaneProps) {
           <h3 className="m-0 text-body text-foreground">Reviews</h3>
           <ol className="m-0 flex list-decimal flex-col gap-2 pl-5 text-body text-foreground">
             {folded.reviews.map((review, n) => (
-              <li key={n}>
-                {review.verdict === 'accept' ? 'Accepted' : 'Rejected'}
-                {review.model ? ` by ${review.model}` : ''}
-                {review.reasons ? `: ${Array.isArray(review.reasons) ? review.reasons.join(' ') : review.reasons}` : ''}
+              <li key={n} className="flex flex-col gap-1">
+                <span>
+                  {review.verdict === 'accept' ? 'Accepted' : review.verdict === 'reject' ? 'Rejected' : 'No verdict'}
+                  {review.model ? ` by ${review.model}` : ''}
+                  {review.sha ? ` at ${review.sha.slice(0, 7)}` : ''}
+                  {review.error ? `: ${review.error}` : ''}
+                </span>
+                {review.reasons?.length ? (
+                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-caption text-muted-foreground">
+                    {review.reasons.map((reason, m) => (
+                      <li key={m}>
+                        {reason.file ? <span className="font-mono">{`${reason.file}${reason.line ? `:${reason.line}` : ''}`}</span> : null}
+                        {reason.file ? ': ' : ''}
+                        {reason.why}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </li>
             ))}
           </ol>
@@ -289,6 +313,48 @@ export function FixPane({ slug, initial, answer, stop, back }: FixPaneProps) {
           </div>
         )}
         {ending}
+        {!live && folded.proposal && (
+          <section aria-label="Proposal" className="flex flex-col gap-2 rounded-xl border border-border p-4">
+            <h3 className="m-0 text-body text-foreground">The proposal</h3>
+            <p className="m-0 text-caption text-muted-foreground">
+              This run changed no code: it leaves the decision to a person. Answer on its draft pull request, or start a fix once it is decided.
+            </p>
+            <Markdown className="text-body">{folded.proposal}</Markdown>
+          </section>
+        )}
+        {prError && (
+          <p role="alert" className="m-0 rounded-box bg-destructive-wash px-3 py-2 text-body text-destructive-strong">
+            Couldn’t read its pull request: {prError}
+          </p>
+        )}
+        {pr && (
+          <section aria-label="Pull request" className="flex flex-col gap-2">
+            <PrDetail
+              pr={pr}
+              merging={busy === 'merge'}
+              onMerge={method => {
+                if (!merge) return setError(mergeNote ?? 'It can’t be merged from here.')
+                act('merge', async () => {
+                  const result = await merge(method)
+                  if (!result.error) router.refresh()
+                  return result
+                })
+              }}
+              onRecheck={() => router.refresh()}
+              className="rounded-xl border border-border"
+            />
+            {pr.state === 'OPEN' && mergeNote && <p className="m-0 text-caption text-muted-foreground">{mergeNote}</p>}
+            {approvals.length > 0 && (
+              <ul aria-label="Approvals" className="m-0 flex list-none flex-col gap-1 p-0 text-caption text-muted-foreground">
+                {approvals.map(a => (
+                  <li key={`${a.headSha}-${a.at}`}>
+                    {a.approvedBy ?? 'A former member'} approved {a.headSha.slice(0, 7)}: {a.result ?? 'merging'}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
     </PaneFrame>
   )

@@ -1,5 +1,5 @@
 // Fix runs on a member's machine: started from a cell, claimed and reported by its runner, answered in the app.
-export { type FixLine, type Folded, foldLines, questionIn, type Review } from '../transcript/index.ts'
+export { type FixLine, type Folded, foldLines, questionIn, type Review, withoutImages } from '../transcript/index.ts'
 export {
   answerQuestion,
   CLAIM_MS,
@@ -32,3 +32,4 @@ export {
   startFix,
   stopFix,
 } from './runs.ts'
+export { approvalsOf, approveAndMerge, covers, fixPullRequest, MERGE_METHODS, mayApprove, type PullsApi } from './merge.ts'

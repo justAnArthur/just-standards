@@ -497,7 +497,7 @@ export const fixEvent = pgTable(
       .notNull()
       .references(() => fixRun.id, { onDelete: 'cascade' }),
     seq: integer('seq').notNull(),
-    kind: text('kind', { enum: ['claude', 'reviewer', 'review', 'run', 'check', 'runner'] }).notNull(),
+    kind: text('kind', { enum: ['claude', 'reviewer', 'review', 'run', 'check', 'runner', 'proposal'] }).notNull(),
     line: text('line').notNull(),
     at: timestamp('at').defaultNow().notNull(),
   },
@@ -523,4 +523,34 @@ export const fixQuestion = pgTable(
     sentAt: timestamp('sent_at'),
   },
   table => [primaryKey({ columns: [table.runId, table.requestId] })],
+)
+
+/**
+ * A person's approval to merge a fix run's pull request, at one head commit: used once, by the GitHub App's merge with
+ * that commit as the required head. A commit pushed after it needs a new approval.
+ */
+export const approval = pgTable(
+  'approval',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => fixRun.id, { onDelete: 'cascade' }),
+    /** `owner/name` and number of the pull request. */
+    repo: text('repo').notNull(),
+    pr: integer('pr').notNull(),
+    /** The head commit approved: the merge goes through only while the PR's head is this one. */
+    headSha: text('head_sha').notNull(),
+    method: text('method', { enum: ['merge', 'squash', 'rebase'] }).notNull(),
+    approvedBy: text('approved_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: created(),
+    /** Spent: the merge was tried. */
+    usedAt: timestamp('used_at'),
+    /** `merged`, or why GitHub refused. */
+    result: text('result'),
+    /** The merge commit. */
+    mergedSha: text('merged_sha'),
+  },
+  // One approval per run and head: a second press on the same commit is the same approval, already spent.
+  table => [uniqueIndex('approval_run_head_idx').on(table.runId, table.headSha)],
 )

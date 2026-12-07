@@ -71,6 +71,13 @@
       "when": 1796599156965,
       "tag": "0009_fix_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796600825822,
+      "tag": "0010_approvals",
+      "breakpoints": true
     }
   ]
 }

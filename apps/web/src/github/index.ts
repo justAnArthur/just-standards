@@ -2,7 +2,7 @@
 import { env } from '../env/index.ts'
 import { GithubApi } from './api.ts'
 
-export { type Account, type AppCredentials, appJwt, GithubApi, GithubError, type Installation, type Repo } from './api.ts'
+export { type Account, type AppCredentials, appJwt, GithubApi, GithubError, type GithubPull, type Installation, type Repo } from './api.ts'
 export { parseEvent, verifySignature, type WebhookEvent } from './webhook.ts'
 
 /** GitHub as configured for this deployment. */

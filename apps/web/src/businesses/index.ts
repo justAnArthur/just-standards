@@ -33,4 +33,4 @@ export {
   sourcesOf,
 } from './standards.ts'
 export { activeWaivers, liftWaiver, setWaiver, today, type WaiverRow, waiversOf } from './waivers.ts'
-export { acceptInvites, inviteMember, type Member, type PendingInvite, removeInvite, removeMember, setAssetOwner, teamOf } from './team.ts'
+export { acceptInvites, inviteMember, type Member, type PendingInvite, removeInvite, removeMember, setAssetOwner, setCanApprove, teamOf } from './team.ts'

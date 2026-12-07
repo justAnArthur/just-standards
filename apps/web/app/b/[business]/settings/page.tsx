@@ -11,6 +11,7 @@ import {
   liftWaiverAction,
   removeInviteAction,
   removeMemberAction,
+  setCanApproveAction,
   renameAction,
   setAssetOwnerAction,
   setContextAction,
@@ -83,6 +84,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
               members={team.members.map(member => ({
                 ...member,
                 ...(owner && member.source === 'invite' && member.userId !== user.id ? { remove: removeMemberAction.bind(null, slug, member.userId) } : {}),
+                ...(owner && member.role !== 'owner' ? { setApprove: setCanApproveAction.bind(null, slug, member.userId) } : {}),
               }))}
               invites={team.invites.map(pending => ({
                 id: pending.id,
