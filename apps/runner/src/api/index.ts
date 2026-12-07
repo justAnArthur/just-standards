@@ -93,7 +93,7 @@ export const Job = z.object({
 })
 export type Job = z.infer<typeof Job>
 
-export type LineKind = 'claude' | 'reviewer' | 'review' | 'run' | 'check' | 'runner'
+export type LineKind = 'claude' | 'reviewer' | 'review' | 'run' | 'check' | 'runner' | 'proposal'
 
 export const ReportAnswer = z.object({
   stop: z.boolean(),
