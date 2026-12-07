@@ -1,0 +1,350 @@
+#!/usr/bin/env bun
+// The runner's CLI: pairs this machine with the web app, keeps its heartbeat, and installs the opt-in service.
+import { hostname as osHostname, tmpdir } from 'node:os'
+import { parseArgs } from 'node:util'
+import pkg from '../package.json' with { type: 'json' }
+import { api, ApiError, Disconnected, type Fetch, type Platform } from './api/index.ts'
+import { clearConfig, configPath, logPath, readConfig, readState, writeConfig, writeState } from './config/index.ts'
+import { env, settings, tildify, type Settings } from './env/index.ts'
+import { checkouts, profiles } from './machine/index.ts'
+import { install, runCommand, service, status as serviceStatus, uninstall, unsupported, type RunCommand, type Service } from './service/index.ts'
+
+export const version: string = pkg.version
+
+/** Everything the CLI touches outside its own files, injectable for tests. */
+export interface Deps {
+  env: Record<string, string | undefined>
+  fetch: Fetch
+  run: RunCommand
+  out: (line: string) => void
+  err: (line: string) => void
+  sleep: (ms: number) => Promise<void>
+  now: () => Date
+  platform: NodeJS.Platform
+  hostname: string
+  uid: number
+  /** The program and script a service runs. */
+  bunPath: string
+  cliPath: string
+}
+
+const defaults = (): Deps => ({
+  env: process.env,
+  fetch: (url, init) => fetch(url, init),
+  run: runCommand,
+  out: line => console.log(line),
+  err: line => console.error(line),
+  sleep: ms => Bun.sleep(ms),
+  now: () => new Date(),
+  platform: process.platform,
+  hostname: osHostname(),
+  uid: process.getuid?.() ?? 0,
+  bunPath: process.execPath,
+  cliPath: import.meta.path,
+})
+
+const help = `just-standards-runner ${version}: connects this machine to the just-standards web app.
+
+Usage:
+  just-standards-runner connect [--name <name>]   pair this machine with your account (opens a code to approve)
+  just-standards-runner start                     keep this machine online, in this terminal
+  just-standards-runner status                    the connection, the last heartbeat and the service
+  just-standards-runner service install           run \`start\` in the background at login (launchd or systemd)
+  just-standards-runner service uninstall         stop and remove the background service
+  just-standards-runner service status            whether the background service is installed and running
+  just-standards-runner disconnect                forget this machine's token (and remove the service)
+
+Environment:
+  JUST_STANDARDS_URL   the web app (default https://just-standards.vercel.app)
+  RUNNER_CONFIG_DIR    the runner's config, state and log (default ~/.config/just-standards-runner)
+  RUNNER_SCAN_ROOTS    comma-separated folders searched for git checkouts (default ~/Projects)`
+
+/** Runs one command; resolves to the exit code: 0 done, 1 failed, 2 wrong usage. */
+export async function main(argv: string[], overrides: Partial<Deps> = {}): Promise<number> {
+  const deps = { ...defaults(), ...overrides }
+  let parsed
+  try {
+    parsed = parseArgs({
+      args: argv,
+      allowPositionals: true,
+      options: { name: { type: 'string' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } },
+    })
+  } catch (error) {
+    deps.err(`${error instanceof Error ? error.message : String(error)}\n\n${help}`)
+    return 2
+  }
+  const { values, positionals } = parsed
+  if (values.version) return (deps.out(version), 0)
+  const [command, sub, ...rest] = positionals
+  if (values.help || !command || command === 'help') return (deps.out(help), command || values.help ? 0 : 2)
+
+  try {
+    const s = settings(env(deps.env))
+    if (command === 'connect' && !sub) return await connect(s, deps, values.name)
+    if (command === 'start' && !sub) return await start(s, deps)
+    if (command === 'status' && !sub) return await showStatus(s, deps)
+    if (command === 'disconnect' && !sub) return await disconnect(s, deps)
+    if (command === 'service' && rest.length === 0 && (sub === 'install' || sub === 'uninstall' || sub === 'status')) return await serviceCommand(sub, s, deps)
+  } catch (error) {
+    deps.err(`just-standards-runner: ${error instanceof Error ? error.message : String(error)}`)
+    return 1
+  }
+  deps.err(`unknown command: ${positionals.join(' ')}\n\n${help}`)
+  return 2
+}
+
+const apiPlatform = (platform: NodeJS.Platform): Platform => (platform === 'darwin' || platform === 'win32' ? platform : 'linux')
+
+/** The machine name the web app shows: the host name without `.local`. */
+const defaultName = (hostname: string) => hostname.replace(/\.local$/i, '').slice(0, 60) || 'this machine'
+
+async function connect(s: Settings, deps: Deps, nameOption: string | undefined): Promise<number> {
+  const name = (nameOption ?? defaultName(deps.hostname)).trim()
+  if (name.length < 1 || name.length > 60) {
+    deps.err('--name must be 1 to 60 characters')
+    return 2
+  }
+  const existing = await readConfig(s.configDir).catch(() => undefined)
+  if (existing) deps.out(`This machine is connected as "${existing.name}" (${existing.owner}); pairing again replaces that connection.\n`)
+
+  const client = api(s.url, deps.fetch)
+  const pairing = await client.pairStart({ name, platform: apiPlatform(deps.platform) })
+  deps.out(
+    [
+      `To connect "${name}" to just-standards, open this page signed in, and type the code there:`,
+      '',
+      `    ${pairing.verificationUriComplete}`,
+      '',
+      `    code: ${pairing.userCode}`,
+      '',
+      `Waiting for approval (the code expires in ${Math.round(pairing.expiresIn / 60)} minutes)…`,
+    ].join('\n'),
+  )
+
+  let interval = pairing.interval * 1000
+  const deadline = deps.now().getTime() + pairing.expiresIn * 1000
+  let lastProblem: string | undefined
+  for (;;) {
+    await deps.sleep(interval)
+    if (deps.now().getTime() >= deadline) break
+    let result
+    try {
+      result = await client.pairPoll(pairing.deviceCode)
+    } catch (error) {
+      // The network or the server failing for a moment doesn't end the pairing; a 4xx does.
+      if (!(error instanceof ApiError) || (error.status !== 0 && error.status < 500)) throw error
+      if (error.message !== lastProblem) deps.err(`${error.message}; still waiting`)
+      lastProblem = error.message
+      continue
+    }
+    switch (result.status) {
+      case 'pending':
+        continue
+      case 'slow_down':
+        interval += 5000
+        continue
+      case 'denied':
+        deps.err('The pairing was denied in the web app; nothing was saved.')
+        return 1
+      case 'expired':
+        deps.err('The code expired before it was approved; run `just-standards-runner connect` again.')
+        return 1
+      case 'approved':
+        // Pairing again replaces the old connection in the app too, so it doesn't linger with a live token.
+        if (existing)
+          await api(existing.url, deps.fetch)
+            .disconnect(existing.token)
+            .catch(() => undefined)
+        await writeConfig(s.configDir, { url: s.url, machineId: result.machineId, token: result.token, owner: result.owner, name })
+        deps.out(
+          [
+            '',
+            `Connected: "${name}" belongs to ${result.owner} now. Its token is in ${tildify(configPath(s.configDir), s.home)} (readable by you only).`,
+            '',
+            'To keep this machine online:',
+            '  just-standards-runner start               keeps it running in this terminal, until you stop it',
+            '  just-standards-runner service install     runs it in the background, also after you log in again (optional)',
+          ].join('\n'),
+        )
+        return 0
+    }
+  }
+  deps.err('The code expired before it was approved; run `just-standards-runner connect` again.')
+  return 1
+}
+
+const minPollSeconds = 5
+const maxBackoffSeconds = 300
+
+/** The heartbeat loop: one log line per change. Returns 0 when the web app disconnected this machine. */
+async function start(s: Settings, deps: Deps): Promise<number> {
+  const config = await readConfig(s.configDir)
+  if (!config) {
+    deps.err("This machine isn't connected; run `just-standards-runner connect` first.")
+    return 1
+  }
+  const client = api(config.url, deps.fetch)
+  const log = (line: string) => deps.out(`${deps.now().toISOString()} ${line}`)
+  log(`just-standards-runner ${version}: "${config.name}" heartbeats to ${config.url}`)
+
+  let pollAfter = 30
+  let online = false
+  let everOnline = false
+  let presets: string | undefined
+  let lastError: string | undefined
+  let failures = 0
+  for (;;) {
+    const at = deps.now().toISOString()
+    const body = {
+      version,
+      platform: apiPlatform(deps.platform),
+      profiles: await profiles(s.home),
+      checkouts: await checkouts(s.scanRoots, s.home),
+    }
+    try {
+      const beat = await client.heartbeat(config.token, body)
+      pollAfter = Math.max(minPollSeconds, beat.pollAfter)
+      if (!online) {
+        log(
+          everOnline
+            ? 'online again'
+            : `online: ${count(body.profiles.length, 'Claude Code profile')}, ${count(body.checkouts.length, 'checkout')}, a heartbeat every ${pollAfter}s`,
+        )
+      }
+      online = everOnline = true
+      failures = 0
+      lastError = undefined
+      const next = JSON.stringify(beat.workers)
+      if (next !== presets && (presets !== undefined || beat.workers.length > 0)) {
+        log(
+          `presets ${presets === undefined ? 'received' : 'updated'}: ${count(beat.workers.length, 'worker')}${beat.workers.length ? ` (${beat.workers.map(w => w.label).join(', ')})` : ''}`,
+        )
+      }
+      presets = next
+      await writeState(s.configDir, { at, ok: true, message: `online, ${count(beat.workers.length, 'worker preset')}` })
+      await deps.sleep(pollAfter * 1000)
+    } catch (error) {
+      if (error instanceof Disconnected) {
+        log(`stopped: ${error.message}`)
+        await writeState(s.configDir, { at, ok: false, message: error.message, disconnected: true })
+        return 0
+      }
+      const message = error instanceof Error ? error.message : String(error)
+      failures += 1
+      online = false
+      const delay = Math.min(pollAfter * 2 ** (failures - 1), maxBackoffSeconds)
+      if (message !== lastError) log(`heartbeat failed: ${message}; retrying, next in ${delay}s and backing off`)
+      lastError = message
+      await writeState(s.configDir, { at, ok: false, message })
+      await deps.sleep(delay * 1000)
+    }
+  }
+}
+
+const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+
+async function showStatus(s: Settings, deps: Deps): Promise<number> {
+  const config = await readConfig(s.configDir)
+  if (!config) {
+    deps.out(`Not connected (no ${tildify(configPath(s.configDir), s.home)}). Run \`just-standards-runner connect\`.`)
+  } else {
+    deps.out(`Connected as "${config.name}" to ${config.url} (owner ${config.owner}, machine ${config.machineId}).`)
+    deps.out(`Config: ${tildify(configPath(s.configDir), s.home)} (the token is saved there, mode 600).`)
+    const state = await readState(s.configDir)
+    deps.out(
+      state ? `Last heartbeat: ${state.at}, ${state.ok ? 'ok' : 'failed'}: ${state.message}` : 'Last heartbeat: none yet; run `just-standards-runner start`.',
+    )
+  }
+  deps.out(`Service: ${await describeService(s, deps)}`)
+  return config ? 0 : 1
+}
+
+function serviceFor(s: Settings, deps: Deps): Service | undefined {
+  return service({
+    platform: deps.platform,
+    home: s.home,
+    uid: deps.uid,
+    configDir: s.configDir,
+    logFile: logPath(s.configDir),
+    bunPath: deps.bunPath,
+    cliPath: deps.cliPath,
+    // A service starts with an empty PATH: the one it was installed from finds claude, git and gh for the fixes.
+    environment: {
+      RUNNER_CONFIG_DIR: s.configDir,
+      RUNNER_SCAN_ROOTS: s.scanRoots.join(','),
+      JUST_STANDARDS_URL: s.url,
+      ...(deps.env.PATH ? { PATH: deps.env.PATH } : {}),
+    },
+  })
+}
+
+async function describeService(s: Settings, deps: Deps): Promise<string> {
+  const svc = serviceFor(s, deps)
+  if (!svc) return `not available on ${deps.platform}`
+  const st = await serviceStatus(svc, deps.run)
+  if (!st.installed) return 'not installed (optional: `just-standards-runner service install`)'
+  return `${st.running ? 'running' : 'installed but not running'} (${svc.kind}, ${tildify(st.path, s.home)}; log in ${tildify(logPath(s.configDir), s.home)})`
+}
+
+/** A script bunx unpacked into a temporary folder, which the OS may clean while the service still points at it. */
+const isTemporary = (path: string) => path.includes('/bunx-') || path.startsWith(tmpdir())
+
+async function serviceCommand(sub: 'install' | 'uninstall' | 'status', s: Settings, deps: Deps): Promise<number> {
+  const svc = serviceFor(s, deps)
+  if (!svc) {
+    deps.err(unsupported(deps.platform))
+    return 1
+  }
+  if (sub === 'status') {
+    const st = await serviceStatus(svc, deps.run)
+    deps.out(await describeService(s, deps))
+    return st.running ? 0 : 1
+  }
+  if (sub === 'uninstall') {
+    deps.out((await uninstall(svc, deps.run)) ? `Stopped and removed ${tildify(svc.path, s.home)}.` : "The service isn't installed; nothing to remove.")
+    return 0
+  }
+  if (!(await readConfig(s.configDir))) {
+    deps.err("This machine isn't connected; run `just-standards-runner connect` first.")
+    return 1
+  }
+  if (isTemporary(deps.cliPath)) {
+    deps.err(
+      [
+        `The runner is running from a temporary folder (${deps.cliPath}), which the OS may clean up; a service can't point there.`,
+        'Install it first, then install the service:',
+        '  bun add -g just-standards-runner',
+        '  just-standards-runner service install',
+      ].join('\n'),
+    )
+    return 1
+  }
+  await install(svc, deps.run)
+  deps.out(`Installed and started ${tildify(svc.path, s.home)}: the runner now starts at login and stays online in the background.`)
+  deps.out(`Its log: ${tildify(logPath(s.configDir), s.home)}. To stop it: just-standards-runner service uninstall`)
+  return 0
+}
+
+async function disconnect(s: Settings, deps: Deps): Promise<number> {
+  const svc = serviceFor(s, deps)
+  if (svc && (await uninstall(svc, deps.run))) deps.out(`Stopped and removed the background service (${tildify(svc.path, s.home)}).`)
+  // The web app revokes the token too, so the machine leaves its list; offline, the token is still deleted here.
+  const config = await readConfig(s.configDir).catch(() => undefined)
+  let revoked = false
+  if (config)
+    revoked = await api(config.url, deps.fetch)
+      .disconnect(config.token)
+      .then(() => true)
+      .catch(() => false)
+  const had = await clearConfig(s.configDir)
+  deps.out(
+    !had
+      ? "This machine wasn't connected; nothing to remove."
+      : revoked
+        ? "Disconnected: the web app revoked this machine's token, and it is deleted here."
+        : "Disconnected here: this machine's token is deleted. The web app couldn't be reached, so remove the machine there too.",
+  )
+  return 0
+}
+
+if (import.meta.main) process.exit(await main(Bun.argv.slice(2)))

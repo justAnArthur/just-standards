@@ -4,7 +4,7 @@ import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { start } from 'workflow/api'
 import { auth, currentUser } from '../src/auth/index.ts'
-import { z } from 'zod'
+import { ZodError, z } from 'zod'
 import {
   addPackSource,
   addWebsite,
@@ -24,6 +24,7 @@ import {
   setAssetOwner,
   setAssetStandards,
   setContext,
+  setDefaultWorker,
   setNightly,
   setPacks,
   setSourceTrusted,
@@ -31,6 +32,7 @@ import {
   type SourceToken,
 } from '../src/businesses/index.ts'
 import { github } from '../src/github/index.ts'
+import { CodeMismatch, decidePairing, PairingError, removeWorker, revokeMachine, saveWorker } from '../src/machines/index.ts'
 import { db } from '../src/db/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
@@ -289,6 +291,72 @@ export async function setNightlyAction(slug: string, on: boolean): Promise<FormR
   const user = await signedIn()
   try {
     await setNightly(await db(), user.id, slug, on === true)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+/** A worker preset on one of the person's machines; `allow` comes comma-separated. */
+export async function saveWorkerAction(machineId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await saveWorker(await db(), user.id, machineId, {
+      id: String(form.get('id') ?? ''),
+      label: String(form.get('label') ?? ''),
+      profile: String(form.get('profile') ?? ''),
+      model: String(form.get('model') ?? ''),
+      effort: String(form.get('effort') ?? ''),
+      permissionMode: String(form.get('permissionMode') ?? ''),
+      allow: String(form.get('allow') ?? '')
+        .split(',')
+        .map(rule => rule.trim())
+        .filter(Boolean),
+    })
+  } catch (error) {
+    return error instanceof ZodError ? { error: `${error.issues[0]?.message ?? 'That preset doesn’t read'}.`.replace(/\.\.$/, '.') } : refusal(error)
+  }
+  revalidatePath('/machines')
+  return { saved: true }
+}
+
+export async function removeWorkerAction(machineId: string, workerId: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await removeWorker(await db(), user.id, machineId, workerId)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath('/machines')
+  return { saved: true }
+}
+
+export async function revokeMachineAction(machineId: string): Promise<FormResult> {
+  const user = await signedIn()
+  await revokeMachine(await db(), user.id, machineId)
+  revalidatePath('/', 'layout')
+  return { saved: true }
+}
+
+/** Connects (or denies) the machine waiting on this code, then shows the outcome. Connecting needs the code typed. */
+export async function decidePairingAction(code: string, approve: boolean, form?: FormData) {
+  const user = await signedIn()
+  try {
+    await decidePairing(await db(), user.id, code, approve, new Date(), String(form?.get('typed') ?? ''))
+  } catch (error) {
+    if (error instanceof CodeMismatch) redirect(`/machines/pair?code=${encodeURIComponent(code)}&error=mismatch`)
+    if (error instanceof PairingError) redirect(`/machines/pair?code=${encodeURIComponent(code)}&error=gone`)
+    throw error
+  }
+  redirect(`/machines/pair?done=${approve ? 'approved' : 'denied'}`)
+}
+
+/** The worker that fixes for the business when none is picked: `<machine id>:<worker id>`, or none. */
+export async function setDefaultWorkerAction(slug: string, value: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setDefaultWorker(await db(), user.id, slug, typeof value === 'string' && value ? value : null)
   } catch (error) {
     return refusal(error)
   }

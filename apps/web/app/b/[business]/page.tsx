@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { adoptionOf, assetsOf, businessFor, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
 import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
+import { machinesOf } from '../../../src/machines/index.ts'
 import { failingSinceOf, gridOf, historyOf, NOT_APPLICABLE } from '../../../src/results/index.ts'
 import { STEP, TITLE } from '../../_ui/journey.tsx'
 import { LinkButton } from '../../_ui/link-button.tsx'
@@ -43,6 +44,7 @@ export default async function BusinessPage({
     throw error
   })
   await failStale(database, business.id)
+  const machines = await machinesOf(database, user.id)
   const [assets, picked, sources, standards] = await Promise.all([
     assetsOf(database, business.id),
     packsPicked(database, business.id),
@@ -250,7 +252,21 @@ export default async function BusinessPage({
               </form>
             )}
           </Step>
-          <Step number={STEP.machine} title={TITLE.machine} state="later" summary="Fix runs on your own machine come in a later release." />
+          <Step
+            number={STEP.machine}
+            title={TITLE.machine}
+            state={machines.length ? 'done' : 'later'}
+            summary={
+              machines.length
+                ? machines.map(m => `${m.name} (${m.online ? 'online' : 'offline'})`).join(', ')
+                : 'Optional: fixes run on your own computer, with your Claude Code. You can do it any time.'
+            }
+            action={
+              <LinkButton href={machines.length ? '/machines' : '/machines#connect'} variant="ghost" size="compact">
+                {machines.length ? 'Machines' : 'Connect'}
+              </LinkButton>
+            }
+          />
           <Step number={STEP.run} title={TITLE.run} state={states.run}>
             <p className="text-body text-muted-foreground">
               {plural(assets.length, 'asset')} against {plural(adopted.length, 'pack')}: {plural(grid.cells.length, 'check')}. They run in a fresh Vercel

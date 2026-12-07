@@ -1,5 +1,5 @@
 // A business's websites and context: the sites its checks visit, and what it is about.
-import { and, eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import { businessFor } from './businesses.ts'
 
@@ -11,6 +11,43 @@ export async function setNightly(db: Db, userId: string, slug: string, on: boole
   // It spends sandbox time every night: an owner's call.
   if (owned.role !== 'owner') throw new Error('only an owner of the business turns the nightly check on or off')
   await db.update(schema.business).set({ nightly: on }).where(eq(schema.business.id, owned.id))
+}
+
+/**
+ * The member's own worker that fixes for the business when they pick none (`<machine id>:<worker id>`, or null): one
+ * of their own machines' presets. Each member has their own; a fix runs on the machine of whoever starts it.
+ */
+export async function setDefaultWorker(db: Db, userId: string, slug: string, value: string | null): Promise<void> {
+  const owned = await businessFor(db, userId, slug)
+  if (value) {
+    const [machineId, workerId] = value.split(':')
+    const [row] = await db
+      .select({ id: schema.worker.id })
+      .from(schema.worker)
+      .innerJoin(schema.machine, eq(schema.machine.id, schema.worker.machineId))
+      .where(
+        and(
+          eq(schema.worker.machineId, machineId ?? ''),
+          eq(schema.worker.id, workerId ?? ''),
+          eq(schema.machine.userId, userId),
+          isNull(schema.machine.revokedAt),
+        ),
+      )
+    if (!row) throw new Error('that worker isn’t on one of your machines')
+  }
+  await db
+    .update(schema.membership)
+    .set({ defaultWorker: value })
+    .where(and(eq(schema.membership.businessId, owned.id), eq(schema.membership.userId, userId)))
+}
+
+/** The member's default worker for the business, if it is still one of their live presets. */
+export async function defaultWorkerOf(db: Db, userId: string, businessId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ value: schema.membership.defaultWorker })
+    .from(schema.membership)
+    .where(and(eq(schema.membership.businessId, businessId), eq(schema.membership.userId, userId)))
+  return row?.value ?? null
 }
 
 /** The longest business context kept: a page of markdown, not a document store. */

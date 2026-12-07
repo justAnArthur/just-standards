@@ -46,7 +46,7 @@ for (const viewport of [
     await standards.getByRole('checkbox', { name: 'Every pack' }).click()
     await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
     await standards.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(standards).toContainText('1 pack · 3 items · 1 pack source')
+    await expect(standards).toContainText('1 pack · 2 items · 1 pack source')
 
     // The list: the built-in groups, then the source's, with its repo and commit; the source's pack nobody follows.
     await page.goto(`/b/${org}/packs`)

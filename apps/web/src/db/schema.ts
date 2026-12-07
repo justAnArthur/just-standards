@@ -156,6 +156,8 @@ export const membership = pgTable(
     source: text('source', { enum: ['github', 'invite'] })
       .default('github')
       .notNull(),
+    /** The member's own worker that fixes for the business when they pick none: `<machine id>:<worker id>`. */
+    defaultWorker: text('default_worker'),
     /** Items (`pack/item`, `pack/*`, `*`) whose fixes this member may approve. */
     canApprove: text('can_approve').array().default([]).notNull(),
     createdAt: created(),
@@ -367,4 +369,80 @@ export const cell = pgTable(
     checkedAt: timestamp('checked_at').notNull(),
   },
   table => [primaryKey({ columns: [table.assetId, table.item] })],
+)
+
+// Machines: a person's computers running just-standards-runner, paired by a device code, and their worker presets.
+
+/** A paired machine: it authenticates with a token (only its hash is kept) and reports what it has on each heartbeat. */
+export const machine = pgTable(
+  'machine',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    platform: text('platform').notNull(),
+    /** sha256 of the runner's token, hex. */
+    tokenHash: text('token_hash').notNull(),
+    version: text('version'),
+    /** Its Claude Code profiles: `{ configDir, label, signedIn, account? }[]`. */
+    profiles: jsonb('profiles').default([]).notNull(),
+    /** Its git checkouts: `{ repo, path }[]`; the path is the machine's own. */
+    checkouts: jsonb('checkouts').default([]).notNull(),
+    lastSeenAt: timestamp('last_seen_at'),
+    revokedAt: timestamp('revoked_at'),
+    createdAt: created(),
+  },
+  table => [uniqueIndex('machine_token_idx').on(table.tokenHash), index('machine_user_idx').on(table.userId)],
+)
+
+/** A device-code pairing under way: the runner polls with the device code, a signed-in person approves the user code. */
+export const pairing = pgTable(
+  'pairing',
+  {
+    id: text('id').primaryKey(),
+    /** sha256 of the device code, hex: the code itself is only the runner's. */
+    deviceCodeHash: text('device_code_hash').notNull(),
+    /** What the person types or follows, `ABCD-2345`. */
+    userCode: text('user_code').notNull(),
+    name: text('name').notNull(),
+    platform: text('platform').notNull(),
+    /** sha256 of the address that asked, for limiting how many codes one address asks for. */
+    ipHash: text('ip_hash'),
+    state: text('state', { enum: ['pending', 'approved', 'denied', 'claimed'] })
+      .default('pending')
+      .notNull(),
+    /** Who approved it. */
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    machineId: text('machine_id').references(() => machine.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at').notNull(),
+    lastPolledAt: timestamp('last_polled_at'),
+    createdAt: created(),
+  },
+  table => [uniqueIndex('pairing_device_idx').on(table.deviceCodeHash), uniqueIndex('pairing_user_code_idx').on(table.userCode)],
+)
+
+/** A worker preset on a machine: the Claude Code profile and settings a fix runs with there. */
+export const worker = pgTable(
+  'worker',
+  {
+    machineId: text('machine_id')
+      .notNull()
+      .references(() => machine.id, { onDelete: 'cascade' }),
+    id: text('id').notNull(),
+    label: text('label').notNull(),
+    /** A Claude Code config dir on that machine, `~/.claude`. */
+    profile: text('profile').notNull(),
+    model: text('model').notNull(),
+    effort: text('effort', { enum: ['low', 'medium', 'high', 'xhigh', 'max'] })
+      .default('medium')
+      .notNull(),
+    permissionMode: text('permission_mode', { enum: ['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan'] })
+      .default('acceptEdits')
+      .notNull(),
+    allow: text('allow').array().default([]).notNull(),
+    updatedAt: updated(),
+  },
+  table => [primaryKey({ columns: [table.machineId, table.id] })],
 )
