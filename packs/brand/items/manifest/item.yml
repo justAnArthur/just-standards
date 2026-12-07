@@ -1,0 +1,24 @@
+id: manifest
+version: 2
+title: A web app manifest with name, icons and colours, and the brand's theme-color
+label: manifest
+why: Android's "add to home screen", Chrome's install prompt and the splash screen take the name, the 192 and 512 px icons and the colours from the manifest, and mobile browsers tint their toolbar with theme-color; without them the shortcut is a blurry screenshot under a grey bar
+applies_to: [website, webapp]
+group: identity
+tags: [brand]
+severity: should
+strength: substance
+scope: home
+aliases: [website/manifest, brand/theme-color, website/theme-color]
+owner_role: engineering
+sources:
+  - title: 'MDN: Web application manifest'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest'
+  - title: 'web.dev: Add a web app manifest'
+    url: 'https://web.dev/articles/add-manifest'
+  - title: 'MDN: meta name="theme-color"'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/theme-color'
+  - title: 'HTML Living Standard: the theme-color meta name'
+    url: 'https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color'
+check:
+  kind: script

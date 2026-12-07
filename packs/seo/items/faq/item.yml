@@ -1,0 +1,31 @@
+id: faq
+version: 1
+title: FAQ markup says what the page says
+label: faq schema
+why: search engines and AI answers quote FAQPage questions and answers as the site's own words; markup whose answers aren't on the page is spam to Google and a wrong answer in an AI summary
+applies_to: [website]
+group: structured-data
+tags: [seo, ai]
+severity: should
+strength: substance
+scope: crawl
+owner_role: seo
+sources:
+  - title: 'Google Search Central: FAQ (FAQPage, Question, Answer) structured data'
+    url: 'https://developers.google.com/search/docs/appearance/structured-data/faqpage'
+  - title: 'schema.org: FAQPage'
+    url: 'https://schema.org/FAQPage'
+check:
+  kind: crawl
+  expect:
+    # only pages that carry FAQPage markup are held to it
+    - jsonld:
+        type: FAQPage
+        required: [mainEntity]
+        optional: true
+    # every question and its accepted answer written on the page as a visitor reads it, not only in the markup
+    - jsonld:
+        type: Question
+        required: [name, acceptedAnswer]
+        visible: [name, acceptedAnswer]
+        optional: true

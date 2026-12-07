@@ -1,0 +1,25 @@
+id: deps-current
+version: 1
+title: Direct dependencies within one major of the latest
+label: deps current
+why: >-
+  A dependency two majors behind stops getting security fixes, and every later upgrade becomes a rewrite: the gap only
+  grows. The threshold is every direct dependency (dependencies, devDependencies and optionalDependencies of the repo's
+  package.json files, workspace packages and git or path dependencies aside) at most one major behind the npm
+  registry's `latest` (for 0.x, one minor), comparing the version the lockfile pins, not the range; a dependency no
+  lockfile pins is read from its range's floor. A range that pins nothing (`latest`, `*`, a dist-tag) fails.
+applies_to: [repo]
+group: deps
+tags: [code, security]
+severity: should
+strength: substance
+scope: repo
+fix: auto
+layer: site
+sources:
+  - { title: "npm docs: package.json dependencies (version ranges)", url: "https://docs.npmjs.com/cli/v11/configuring-npm/package-json#dependencies" }
+  - { title: "npm registry API: a package's dist-tags", url: "https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md" }
+  - { title: "Semantic Versioning 2.0.0", url: "https://semver.org/" }
+owner_role: engineering
+check:
+  kind: script

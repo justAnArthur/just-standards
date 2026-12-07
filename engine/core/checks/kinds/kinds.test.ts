@@ -76,13 +76,13 @@ describe('crawl', () => {
     expect(outcome.evidence).toContain('/b: link[rel=canonical] @href is http://localhost')
     expect(outcome.evidence).toContain('/b: 2 h1')
     expect(outcome.evidence).toContain('title "Vans for every move" on both /a and /b')
-    expect(outcome.evidence).toContain('(3 pages checked)')
+    expect(outcome.evidence).toContain('(3 pages (the home page')
   })
 
   test('an optional value may be missing; a present one is held to the assertion', async () => {
     const ok = await run({ kind: 'crawl', pages: 3, expect: [{ select: 'meta[name=robots]', attr: 'content', optional: true, not_matches: 'noindex' }] })
     // three pages: the home page and two of the sitemap's, spread over it (/a, /b)
-    expect(ok).toEqual({ state: 'pass', evidence: '3 pages (the home page and a sample of the sitemap)' })
+    expect(ok).toEqual({ state: 'pass', evidence: '3 pages (the home page, 2 from the sitemap)' })
   })
 })
 

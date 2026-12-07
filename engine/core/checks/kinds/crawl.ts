@@ -1,4 +1,5 @@
-import { crawl, pathOf, select } from '../web/index.ts'
+import { sameUrl } from '../expect.ts'
+import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { expectOne } from './http.ts'
@@ -10,7 +11,19 @@ const SHOWN = 5
 /** What a `unique` expectation compares: the selected element's attribute or text, on each page. */
 async function valuesOf(expect: Extract<CrawlCheck['expect'][number], { select: string }>, html: string) {
   const elements = await select(html, expect.select)
-  return elements.map(element => (expect.attr ? element.attrs[expect.attr] : element.text).trim()).filter(Boolean)
+  return elements.map(element => (expect.attr ? (element.attrs[expect.attr] ?? '') : element.text).trim()).filter(Boolean)
+}
+
+/**
+ * Why a page the crawl found by a link should be in the sitemap and isn't. A redirect, a page kept out of the index
+ * (noindex, a canonical elsewhere) or one robots.txt disallows needn't be.
+ */
+async function unlisted(page: Page, disallowed: string[]) {
+  if (page.via !== 'link' || page.listed !== false || page.status !== 200 || !page.html || !sameUrl(page.final, page.url)) return undefined
+  if (await outOfIndex(page)) return undefined
+  const path = new URL(page.final).pathname
+  if (disallowed.some(prefix => path.startsWith(prefix.replace(/\*.*$/, '')))) return undefined
+  return 'linked from the site but not in the sitemap'
 }
 
 export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise<Outcome> {
@@ -21,15 +34,30 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   if (home.status >= 500) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
 
   const failures: string[] = []
-  const html = pages.filter(page => page.html)
+  const html = await sampled(pages)
+  const listing = check.expect.some(expect => 'in_sitemap' in expect)
+  const disallowed = listing ? disallowedForAll(await robotsOf(asset.url)) : []
   for (const page of pages) {
+    // A broken link is `internal-links`' to report; here it would fail every crawl item.
+    if (page.via === 'link' && (page.status === 0 || page.status >= 400)) continue
     if (page.status === 0 || page.status >= 400) {
       failures.push(`${pathOf(page.url)} answered ${page.status || `nothing (${page.error})`}`)
       continue
     }
-    if (!page.html) continue
+    if (listing) {
+      const failure = await unlisted(page, disallowed)
+      if (failure) failures.push(`${pathOf(page.url)}: ${failure}`)
+    }
+    if (!html.includes(page)) continue
     for (const expect of check.expect) {
-      const failure = await expectOne(expect, page, page.html, page.final)
+      if ('in_sitemap' in expect) continue
+      let failure: string | undefined
+      try {
+        failure = await expectOne(expect, page, page.html, page.final)
+      } catch (error) {
+        if (error instanceof Unverifiable) return { state: 'error', evidence: error.message }
+        throw error
+      }
       if (failure) failures.push(`${pathOf(page.url)}: ${failure.replace(` on ${page.final}`, '')}`)
     }
   }
@@ -46,7 +74,11 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
     }
   }
 
-  if (failures.length === 0) return { state: 'pass', evidence: `${html.length} pages (the home page and a sample of the sitemap)` }
+  if (listing && !pages.some(page => page.listed !== undefined)) failures.unshift('the site has no sitemap')
+  const linked = html.filter(page => page.via === 'link').length
+  const fromSitemap = html.filter(page => page.via === 'sitemap').length
+  const sample = `${html.length} pages (the home page, ${fromSitemap} from the sitemap${linked ? `, ${linked} found by links` : ''})`
+  if (failures.length === 0) return { state: 'pass', evidence: sample }
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
-  return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${html.length} pages checked)` }
+  return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${sample})` }
 }

@@ -1,5 +1,8 @@
 import type { Context } from 'just-standards/sdk'
-import { elements, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
+import { elements, lineAt, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
+
+/** `document.createElement('script')`: a loader written by hand, which next/script replaces whatever vendor it loads. */
+const LOADER = /\bcreateElement\(\s*['"`]script['"`]\s*\)/g
 
 /** Script types that are data, not code: JSON-LD, import maps, speculation rules. */
 const DATA = /\btype\s*=\s*\{?\s*['"](application\/(ld\+)?json|importmap|speculationrules)['"]/
@@ -11,10 +14,13 @@ const GENERATED = /(^|\/)(opengraph-image|twitter-image|icon|apple-icon)\.(tsx|j
 export default (ctx: Context) =>
   perApp(ctx, async (app, co) => {
     const hits: string[] = []
-    for (const path of source(app.files).filter(path => !GENERATED.test(path))) {
+    for (const path of source(app.files, /\.(tsx|jsx|js|ts)$/).filter(path => !GENERATED.test(path))) {
       const text = (await co.read(path)) ?? ''
-      if (!text.includes('<script') || RENDERS_ELSEWHERE.test(text)) continue
+      if (RENDERS_ELSEWHERE.test(text)) continue
       const code = withoutComments(text)
+      // a loader of its own: a script element made and injected by hand, in a component, a hook or an inline snippet
+      for (const match of code.matchAll(LOADER)) hits.push(`${path}:${lineAt(code, match.index)} (a script injected by hand)`)
+      if (!/\.(tsx|jsx|js)$/.test(path) || !text.includes('<script')) continue
       for (const element of elements(code, 'script')) {
         if (DATA.test(element.open)) continue
         const end = code.indexOf('</script>', element.index)

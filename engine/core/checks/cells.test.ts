@@ -37,9 +37,9 @@ name: Acme
 assets:
   - { id: site, kind: website, url: "http://localhost:${server.port}" }
   - { id: repo, kind: repo, repo: acme/widgets }
-packs: [website@1]
+packs: [website]
 waivers:
-  - { item: website/security-headers, reason: GitHub Pages }
+  - { item: security/headers, reason: GitHub Pages }
 `,
   )
   ws = await loadWorkspace(dir)
@@ -53,32 +53,35 @@ afterAll(async () => {
 describe('cells', () => {
   test('an adopted pack applies its items to assets of a matching kind only', () => {
     const cells = cellsOf(ws.businesses[0]!, ws)
-    expect(cells).toHaveLength(7)
+    // website is gone; its 16 items (meta-basics dropped, theme-color merged into manifest) live in seo, sharing, security,
+    // brand, content, accessibility, ai-visibility and ops
+    expect(cells).toHaveLength(16)
     expect(cells.every(cell => cell.asset.id === 'site')).toBe(true)
   })
 
   test('checks run, results are saved, and status reads them back', async () => {
     const business = ws.businesses[0]!
-    const wanted = ['website/meta-basics', 'website/structured-data', 'website/llms-txt', 'website/security-headers']
+    const wanted = ['seo/organization', 'ai-visibility/llms-txt', 'security/headers']
     const cells = cellsOf(business, ws).filter(cell => wanted.includes(cell.item.key))
     const seen: Result[] = []
     await checkBusiness(ws, business, cells, result => seen.push(result))
 
     const by = Object.fromEntries(seen.map(result => [result.item, result]))
-    expect(Object.keys(by)).toHaveLength(3)
-    expect(by['website/meta-basics']?.state).toBe('pass')
-    expect(by['website/structured-data']?.state).toBe('pass')
-    expect(by['website/llms-txt']?.state).toBe('fail')
-    expect(by['website/llms-txt']?.evidence).toContain('answered 404')
+    // the waived one isn't checked
+    expect(Object.keys(by)).toHaveLength(2)
+    // an Organization with only a name, and no WebSite, is the junk the strict item fails
+    expect(by['seo/organization']?.state).toBe('fail')
+    expect(by['ai-visibility/llms-txt']?.state).toBe('fail')
+    expect(by['ai-visibility/llms-txt']?.evidence).toContain('answered 404')
 
     const status = Object.fromEntries((await statusOf(ws, business)).map(cell => [cell.item, cell.state]))
-    expect(status['website/meta-basics']).toBe('pass')
-    expect(status['website/security-headers']).toBe('waived')
-    expect(status['website/icons']).toBe('unchecked')
+    expect(status['seo/organization']).toBe('fail')
+    expect(status['security/headers']).toBe('waived')
+    expect(status['brand/icons']).toBe('unchecked')
   })
 
   test('the fix prompt carries the evidence, the recipe and the house rules', async () => {
-    const prompt = await fixPrompt(ws, ws.businesses[0]!, 'site', ['website/llms-txt'], 'standards/llms-txt')
+    const prompt = await fixPrompt(ws, ws.businesses[0]!, 'site', ['ai-visibility/llms-txt'], 'standards/llms-txt')
     expect(prompt).toContain('answered 404')
     expect(prompt).toContain('llmstxt.org')
     expect(prompt).toContain('`standards/llms-txt`')

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's branch: no file in `app/` writes `<head>`, `next/head`, `<meta name|property>` or a page `<title>` by hand, the root layout (or each page) exports `metadata` or `generateMetadata`, and the served HTML carries the same title, description and tags as before.
+The check passes on the PR's branch: no component writes `<head>`, `next/head`, `<meta name|property>`, a `<link rel="canonical|icon|alternate">` or a page `<title>` by hand, every root layout exports `metadata` or `generateMetadata` with a real title and description, and the served HTML carries the same title, description and tags as before.
 
 ## Make what is missing
 - **Static tags in the root layout:** move them into `export const metadata: Metadata = { title: { default, template }, description, openGraph, twitter, robots, icons, alternates }`. `metadataBase` makes relative image URLs absolute.
@@ -16,6 +16,17 @@ The check passes on the PR's branch: no file in `app/` writes `<head>`, `next/he
 
 ## Hand off only when
 Never: everything needed is in the repo.
+
+## Owning layer
+- **Next.js site:** the root layout's `metadata` / `generateMetadata` and each page's `generateMetadata`.
+- **Payload + Next (payload-www):** a shared metadata helper (`siteMetadata()`, the SEO plugin's fields) lives in the toolkit; call it, don't copy it.
+- **CMS content:** the title and description values come from the CMS's SEO fields or site settings.
+
+## Forbidden shortcuts
+- An empty `export const metadata = {}`, or a title or description of blanks, to satisfy "exports metadata".
+- `generateMetadata` returning `{}`.
+- Moving the hand-written `<title>`, `<meta>` or `<link rel=canonical>` out of `app/` into a shared component.
+- A `<head>` kept in the root layout "for one tag".
 
 ## Don't
 - Don't keep a `<head>` in the root layout "for one tag": Next renders its own and merges.

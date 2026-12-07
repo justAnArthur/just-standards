@@ -1,11 +1,16 @@
 id: locations-schema
-version: 1
+version: 2
 title: Every location is a LocalBusiness in JSON-LD
 label: locations schema
 why: search engines and maps read a branch's address, phone, position and hours from LocalBusiness structured data (AutoRental for car rental); without it, a branch shows up with wrong or missing hours, or not at all
 applies_to: [website]
-category: seo
+applies_when: { feature: locations }
+group: locations
+tags: [seo]
 severity: must
+strength: substance
+scope: crawl
+layer: cms-content
 owner_role: seo
 sources:
   - title: 'Google Search Central: Local business structured data, required and recommended properties'
