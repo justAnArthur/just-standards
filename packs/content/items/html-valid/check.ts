@@ -6,8 +6,8 @@ import { challenged } from 'just-standards/sdk/firewall'
 import { short } from 'just-standards/sdk/site'
 import { exec, listed, spaced } from 'just-standards/sdk/exec'
 
-/** The home page and two pages sampled from the sitemap. */
-const PAGES = 3
+/** The home page and five pages of the crawl: half from the sitemap, half found by following links. */
+const PAGES = 6
 const SHOWN = 5
 const USER_AGENT = 'just-standards/0.1 html-valid (+https://github.com/justAnArthur/just-standards; one page a second at most)'
 const LOCAL_TIMEOUT_MS = 120_000
@@ -111,7 +111,7 @@ export function grouped(found: { path: string; message: Message }[]) {
   return [...groups.values()].map(({ first, n }) => `${describe(first.path, first.message)}${n > 1 ? ` ×${n}` : ''}`)
 }
 
-/** The site's HTML has no errors by the W3C Nu Html Checker, on the home page and two sampled pages. */
+/** The site's HTML has no errors by the W3C Nu Html Checker, on the home page and five pages of the crawl. */
 export default async function htmlValid({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const crawled = await crawl(asset.url, PAGES)

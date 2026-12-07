@@ -23,10 +23,25 @@ const jsonObject = (text: string) => {
   }
 }
 
+const magic = (bytes: Uint8Array, ...head: number[]) => bytes.length >= head.length && head.every((byte, i) => bytes[i] === byte)
+const zip = (_: string, bytes: Uint8Array) => magic(bytes, 0x50, 0x4b, 0x03, 0x04)
+const gzip = (_: string, bytes: Uint8Array) => magic(bytes, 0x1f, 0x8b)
+const sqlDump = (text: string) => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text)
+const ENV_COPIES = ['.env.bak', '.env.backup', '.env.old', '.env.save', '.env.dev', '.env.development', '.env.prod', '.env~']
+
 export const PROBES: Probe[] = [
   { path: '/.git/HEAD', leaks: 'the git repository (source and history)', looks: text => /^(ref: refs\/|[0-9a-f]{40}\s*$)/.test(text.trim()) },
   { path: '/.git/config', leaks: 'the git repository (remotes, sometimes credentials)', looks: text => /^\s*\[(core|remote)/m.test(text) },
+  { path: '/.git/index', leaks: 'the git repository (every file name)', looks: (_, bytes) => magic(bytes, 0x44, 0x49, 0x52, 0x43) },
+  { path: '/.git/logs/HEAD', leaks: 'the git repository (history, author e-mails)', looks: text => /^[0-9a-f]{40} [0-9a-f]{40} /m.test(text) },
+  {
+    path: '/.svn/entries',
+    leaks: 'the Subversion working copy',
+    looks: text => notHtml(text) && /^\s*(\d+\s*\n+dir\s*$|<\?xml[^>]*>\s*<wc-entries)/m.test(text),
+  },
+  { path: '/.hg/hgrc', leaks: 'the Mercurial repository', looks: text => notHtml(text) && /^\s*\[(paths|ui)\]/m.test(text) },
   { path: '/.env', leaks: 'environment secrets', looks: envLines },
+  ...ENV_COPIES.map(name => ({ path: `/${name}`, leaks: 'environment secrets (a copy of .env)', looks: envLines })),
   { path: '/.env.local', leaks: 'environment secrets', looks: envLines },
   { path: '/.env.production', leaks: 'environment secrets', looks: envLines },
   {
@@ -47,12 +62,29 @@ export const PROBES: Probe[] = [
     leaks: 'a database dump',
     looks: text => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text),
   },
-  {
-    path: '/dump.sql',
-    leaks: 'a database dump',
-    looks: text => notHtml(text) && /CREATE TABLE|INSERT INTO|-- MySQL dump|PostgreSQL database dump/i.test(text),
-  },
+  { path: '/dump.sql', leaks: 'a database dump', looks: sqlDump },
+  { path: '/db.sql', leaks: 'a database dump', looks: sqlDump },
+  { path: '/database.sql', leaks: 'a database dump', looks: sqlDump },
+  { path: '/backup.zip', leaks: 'a backup archive', looks: zip },
+  { path: '/site.zip', leaks: 'a backup archive', looks: zip },
+  { path: '/www.zip', leaks: 'a backup archive', looks: zip },
+  { path: '/backup.tar.gz', leaks: 'a backup archive', looks: gzip },
+  { path: '/.aws/credentials', leaks: 'cloud access keys', looks: text => notHtml(text) && /aws_access_key_id|aws_secret_access_key/i.test(text) },
+  { path: '/id_rsa', leaks: 'a private SSH key', looks: text => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text) },
+  { path: '/.ssh/id_rsa', leaks: 'a private SSH key', looks: text => /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(text) },
 ]
+
+/** The fixed probes, and backups named after the site's host (`acme.sk.zip`, `acme.sql`), as backup tools name them. */
+export function probesFor(url: string): Probe[] {
+  const host = new URL(url).hostname.replace(/^www\./, '')
+  const name = host.split('.')[0] as string
+  const named = [...new Set([host, name])].flatMap(base => [
+    { path: `/${base}.zip`, leaks: 'a backup archive', looks: zip },
+    { path: `/${base}.tar.gz`, leaks: 'a backup archive', looks: gzip },
+    { path: `/${base}.sql`, leaks: 'a database dump', looks: sqlDump },
+  ])
+  return [...PROBES, ...named]
+}
 
 /** The first bytes of the body, without reading the rest. */
 async function head(response: Response) {
@@ -107,14 +139,15 @@ export default async function exposedFiles({ asset }: Context): Promise<Outcome>
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
+  const probes = probesFor(asset.url)
   const answers: Answer[] = []
-  for (const p of PROBES) answers.push(await probe(asset.url, p))
+  for (const p of probes) answers.push(await probe(asset.url, p))
   const failed = answers.filter(answer => 'error' in answer)
   if (failed.length === answers.length) return { state: 'error', evidence: `${asset.url} did not respond (${(failed[0] as { error: string }).error})` }
 
   const exposed = answers.filter(answer => 'exposed' in answer && answer.exposed).map(answer => answer.path)
   if (exposed.length > 0) {
-    const what = [...new Set(exposed.map(path => PROBES.find(p => p.path === path)?.leaks))].join('; ')
+    const what = [...new Set(exposed.map(path => probes.find(p => p.path === path)?.leaks))].join('; ')
     return { state: 'fail', evidence: `served as the real file: ${exposed.join(', ')} (${what})` }
   }
   const soft = answers.filter(answer => 'status' in answer && answer.status === 200).length
@@ -128,7 +161,8 @@ export default async function exposedFiles({ asset }: Context): Promise<Outcome>
   const unanswered = failed.length > 0 ? `; ${failed.length} gave no answer` : ''
   return {
     state: 'pass',
-    evidence: `none of ${PROBES.length} paths (${PROBES.slice(0, 4)
+    evidence: `none of ${probes.length} paths (${probes
+      .slice(0, 4)
       .map(p => p.path)
       .join(', ')}…) is served: ${how.join(', ')}${unanswered}`,
   }

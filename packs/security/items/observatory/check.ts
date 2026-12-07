@@ -3,7 +3,8 @@ import { listed } from 'just-standards/sdk/exec'
 
 /** Observatory's grades, best first. */
 export const GRADES = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'] as const
-const DEFAULT_GRADE = 'B+'
+/** The floor this item holds every site to (its title says so); `STANDARDS_OBSERVATORY_GRADE` may only raise it. */
+export const FLOOR = 'B+'
 const api = () => env().STANDARDS_OBSERVATORY_URL.replace(/\/$/, '')
 /** A scan the client gave up on keeps running on the server and is cached for a minute: asking again returns it. */
 const RETRY_AFTER_MS = env().STANDARDS_OBSERVATORY_RETRY_MS
@@ -32,10 +33,10 @@ export interface Test {
   score_modifier?: number
 }
 
-/** The lowest grade that passes: `STANDARDS_OBSERVATORY_GRADE`, else B+. */
+/** The lowest grade that passes: `STANDARDS_OBSERVATORY_GRADE` when it is stricter than the floor, else the floor. */
 export function minGrade() {
-  const wanted = (env().STANDARDS_OBSERVATORY_GRADE ?? DEFAULT_GRADE).toUpperCase()
-  return (GRADES as readonly string[]).includes(wanted) ? wanted : DEFAULT_GRADE
+  const wanted = (env().STANDARDS_OBSERVATORY_GRADE ?? FLOOR).toUpperCase()
+  return (GRADES as readonly string[]).includes(wanted) && atLeast(wanted, FLOOR) ? wanted : FLOOR
 }
 
 export const atLeast = (grade: string, min: string) => {
@@ -82,7 +83,7 @@ async function tests(host: string): Promise<Record<string, Test> | undefined> {
   }
 }
 
-/** Mozilla HTTP Observatory grades the site's HTTP headers B+ or better. */
+/** Mozilla HTTP Observatory grades the site's HTTP headers at the floor (B+) or better: a cross-check of the headers items. */
 export default async function observatory({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const host = new URL(asset.url).hostname

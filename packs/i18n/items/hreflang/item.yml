@@ -1,5 +1,5 @@
 id: hreflang
-version: 1
+version: 2
 title: Language versions point at each other
 label: hreflang
 why: hreflang sends a searcher to the page in their language; one-way, broken or misspelled alternates are ignored, and the wrong language ranks
@@ -10,6 +10,7 @@ tags: [i18n, seo]
 severity: must
 strength: substance
 scope: crawl
+layer: site
 aliases: [seo/hreflang]
 owner_role: seo
 sources:

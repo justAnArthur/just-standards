@@ -1,14 +1,14 @@
 id: robots
-version: 2
-title: robots.txt allows crawling and points at a sitemap
+version: 4
+title: robots.txt lets search crawlers in and names a working sitemap
 label: robots + sitemap
 why: crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search
 applies_to: [website]
 group: crawl
 tags: [seo]
-severity: should  # must again once rewritten to check substance (a presence item can't be must)
-strength: presence
-scope: pages
+severity: must
+strength: substance
+scope: sitemap
 aliases: [website/robots-sitemap]
 owner_role: seo
 sources:
@@ -19,13 +19,6 @@ sources:
   - title: 'sitemaps.org: Specifying the sitemap location in your robots.txt file'
     url: 'https://www.sitemaps.org/protocol.html#submit_robots'
 check:
-  kind: http
-  requests:
-    - path: /robots.txt
-      expect:
-        - status: 200
-        - body: true
-          matches: 'sitemap:\s*https?://'
-        # `User-agent: *` followed by `Disallow: /` blocks the whole site
-        - body: true
-          not_matches: 'user-agent:\s*\*\s*disallow:\s*/(\s|$)'
+  # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for *, Googlebot and Bingbot;
+  # each Sitemap: line fetched and a real urlset or index
+  kind: script

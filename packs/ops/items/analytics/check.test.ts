@@ -1,44 +1,99 @@
-import { afterAll, describe, expect, test } from 'bun:test'
-import type { Context } from 'just-standards/sdk'
-import analyticsPresent, { toolsIn } from './check.ts'
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { closeBrowser } from 'just-standards/sdk'
+import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { hitOf, PAGEVIEWS } from './check.ts'
 
-describe('toolsIn', () => {
-  test('finds loaders by script URL and snippet, self-hosted Umami included', () => {
-    expect(toolsIn('<script async src="https://www.googletagmanager.com/gtag/js?id=G-ABC123"></script>')).toEqual([
-      { name: 'Google Analytics 4', gated: false },
-    ])
-    expect(toolsIn('<script defer src="https://stats.acme.sk/script.js" data-website-id="3ec34ac3"></script>')).toEqual([{ name: 'Umami', gated: false }])
-    expect(toolsIn('<script defer data-domain="acme.sk" src="https://plausible.io/js/script.js"></script>')).toEqual([{ name: 'Plausible', gated: false }])
-    expect(toolsIn('<script>var _paq = window._paq = []; _paq.push(["trackPageView"]);</script>')).toEqual([{ name: 'Matomo', gated: false }])
+setDefaultTimeout(60_000)
+const available = await browserAvailable('ops/analytics')
+
+// `/g/collect?tid=G-…&en=page_view` is a GA4 pageview on any host; the fixture answers it
+const hit = (tid: string) => `new Image().src = '/g/collect?v=2&tid=${tid}&en=page_view&dl=' + encodeURIComponent(location.href)`
+const banner = (onAccept: string) =>
+  `<div id="cmp" style="position:fixed;bottom:0;left:0;right:0;background:#fff"><p>We use cookies to measure visits.</p>
+   <button onclick="cmp.remove(); ${onAccept}">Accept all</button><button onclick="cmp.remove()">Reject all</button></div>`
+const site = serve({
+  '/g/collect': () => new Response(new Uint8Array([71, 73, 70]), { headers: { 'content-type': 'image/gif' } }),
+  // the cheap pass of the old check: an ID in the HTML that loads nothing and sends nothing
+  '/string/': html('<main><h1>Hi</h1></main><!-- GTM-XXXX --><script type="text/plain" data-category="analytics">gtag("config", "G-ABC1234")</script>'),
+  // the snippet's example ID, sending
+  '/placeholder/': html(`<main><h1>Hi</h1></main><script>${hit('G-XXXXXXX')}</script>`),
+  // waits for consent, then sends a pageview
+  '/consented/': html(`<main><h1>Hi</h1></main>${banner(hit('G-Q7RX2PL9KD'))}`),
+  // a cookieless tool that counts at once
+  '/umami/': html(
+    `<main><h1>Hi</h1></main><script>fetch('/api/send', { method: 'POST', body: JSON.stringify({ type: 'event', payload: { website: '4fb7d3a2-91c0-4b1e-8d6f-2a9e5c7b1f03', hostname: location.hostname, url: location.pathname } }) })</script>`,
+  ),
+  '/api/send': () => new Response('{}', { headers: { 'content-type': 'application/json' } }),
+  // gtag's batch: the shared parameters in the URL, the page_view in the POST body
+  '/batched/': html(
+    "<main><h1>Hi</h1></main><script>fetch('/g/collect?v=2&tid=G-Q7RX2PL9KD&gtm=45je4&_p=1', { method: 'POST', body: 'en=page_view&dl=' + encodeURIComponent(location.href) + '\\r\\nen=scroll&epn.percent_scrolled=90' })</script>",
+  ),
+  // the site's own event endpoint, answering 200: no analytics tool's protocol
+  '/own-event/': html("<main><h1>Hi</h1></main><script>fetch('/api/event', { method: 'POST', body: JSON.stringify({ name: 'visit' }) })</script>"),
+  '/api/event': () => new Response('ok'),
+})
+afterAll(async () => {
+  site.stop()
+  await closeBrowser()
+})
+
+describe.skipIf(!available)('analytics', () => {
+  test('junk: a GTM ID in a comment and a script that never runs send no pageview', async () => {
+    expect(await checkItem('ops/analytics', site.url('/string/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('/string/ sent no analytics pageview (no cookie banner to accept)'),
+    })
   })
-
-  test("finds a Next.js component's props in the server payload, but not a bare dns-prefetch", () => {
-    const payload = '<script>self.__next_f.push([1,"{\\"websiteId\\":\\"3ec34ac3\\",\\"url\\":\\"https://umami.uteg.sk\\"}"])</script>'
-    expect(toolsIn(payload).map(tool => tool.name)).toEqual(['Umami'])
-    expect(toolsIn('<link rel="dns-prefetch" href="https://umami.uteg.sk"><link rel="preconnect" href="https://www.googletagmanager.com">')).toEqual([])
+  test("junk: a pageview to the snippet's example ID fails", async () => {
+    expect(await checkItem('ops/analytics', site.url('/placeholder/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('placeholder ID (G-XXXXXXX)'),
+    })
   })
-
-  test('a placeholder a consent manager runs later counts, marked as after consent', () => {
-    const gated = '<script type="text/plain" data-category="analytics" src="https://www.googletagmanager.com/gtag/js?id=G-X1"></script>'
-    expect(toolsIn(gated)).toEqual([{ name: 'Google Analytics 4', gated: true }])
-    expect(toolsIn(`${gated}<script>(function(w,d,s,l,i){})(window,document,'script','dataLayer','GTM-5TDZW7N')</script>`)).toEqual([
-      { name: 'Google Tag Manager', gated: false },
-      { name: 'Google Analytics 4', gated: true },
-    ])
+  test('a pageview after the visitor accepts passes', async () => {
+    expect(await checkItem('ops/analytics', site.url('/consented/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('pageview sent to Google Analytics 4 after consent; banner accepted with "Accept all"'),
+    })
+  })
+  test('a cookieless tool counting at once passes', async () => {
+    expect(await checkItem('ops/analytics', site.url('/umami/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('pageview sent to Umami') })
+  })
+  test('a GA4 page_view batched in the POST body passes', async () => {
+    expect(await checkItem('ops/analytics', site.url('/batched/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('pageview sent to Google Analytics 4'),
+    })
+  })
+  test("junk: the site's own /api/event answering 200 is not a pageview", async () => {
+    expect(await checkItem('ops/analytics', site.url('/own-event/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('sent no analytics pageview'),
+    })
   })
 })
 
-const server = Bun.serve({
-  port: 0,
-  fetch: request =>
-    new Response(new URL(request.url).pathname === '/with' ? '<script src="https://cdn.usefathom.com/script.js" data-site="X"></script>' : '<p>none</p>', {
-      headers: { 'content-type': 'text/html' },
-    }),
-})
-afterAll(() => server.stop(true))
-const ctx = (path: string) => ({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}${path}` } }) as Context
-
-test('passes a page with a tool and fails one without', async () => {
-  expect(await analyticsPresent(ctx('/with'))).toEqual({ state: 'pass', evidence: 'Fathom' })
-  expect((await analyticsPresent(ctx('/without'))).state).toBe('fail')
+describe('pageview protocols', () => {
+  const tool = (url: string, body?: string) => {
+    const hit = hitOf(url, body)
+    return hit && PAGEVIEWS.find(candidate => candidate.pageview(hit))?.name
+  }
+  test("each tool's collector, and a first-party proxy speaking its protocol", () => {
+    expect(tool('https://region1.google-analytics.com/g/collect?v=2&tid=G-Q7RX2PL9KD&en=page_view')).toBe('Google Analytics 4')
+    expect(tool('https://plausible.io/api/event', '{"n":"pageview","u":"https://acme.sk/","d":"acme.sk","r":null}')).toBe('Plausible')
+    expect(tool('https://acme.sk/stats/api/event', '{"n":"pageview","u":"https://acme.sk/","d":"acme.sk"}')).toBe('Plausible')
+    expect(tool('https://api-js.mixpanel.com/track/?verbose=1&ip=1', 'data=%7B%22event%22%3A%22%24mp_web_page_view%22%7D')).toBe('Mixpanel')
+    expect(tool('https://api.segment.io/v1/p', '{"type":"page","writeKey":"abc"}')).toBe('Segment')
+    expect(tool('https://acme.sk/seg/v1/p', '{"type":"page","writeKey":"abc","properties":{}}')).toBe('Segment')
+    expect(tool('https://api.pirsch.io/api/v1/hit', '{"identification_code":"abc","url":"https://acme.sk/"}')).toBe('Pirsch')
+    expect(tool('https://acme.matomo.cloud/matomo.php?idsite=1&rec=1&action_name=Home')).toBe('Matomo')
+    expect(tool('https://cdn.usefathom.com/?h=https%3A%2F%2Facme.sk&p=%2F&sid=ABCDEFGH')).toBe('Fathom')
+    expect(tool('https://queue.simpleanalyticscdn.com/events')).toBe('Simple Analytics')
+    expect(tool('https://eu.i.posthog.com/e/?ip=1&_=1700000000&ver=1.200.0')).toBe('PostHog')
+  })
+  test('junk: a path that only looks like a collector is not a pageview', () => {
+    expect(tool('https://acme.sk/api/event', '{"name":"signup"}')).toBeUndefined()
+    expect(tool('https://acme.sk/api/send', '{}')).toBeUndefined()
+    expect(tool('https://acme.sk/e/?id=4')).toBeUndefined()
+  })
 })

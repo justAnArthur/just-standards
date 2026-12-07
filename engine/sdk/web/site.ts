@@ -68,7 +68,14 @@ export async function anchorsOf(html: string): Promise<Anchor[]> {
         const text = [element.getAttribute('aria-label'), element.getAttribute('title'), ''].filter(text => text !== null).join(' ')
         open = { href: decode(element.getAttribute('href') ?? '').trim(), text, inFooter: footer > 0 }
         anchors.push(open)
-        if (element.canHaveContent) element.onEndTag(() => void (open = undefined))
+        // an element has one end-tag handler: a link that is itself a footer element (`class="footer-link"`) closes both
+        const isFooter =
+          /footer/i.test(`${element.getAttribute('id') ?? ''} ${element.getAttribute('class') ?? ''}`) || element.getAttribute('role') === 'contentinfo'
+        if (element.canHaveContent)
+          element.onEndTag(() => {
+            open = undefined
+            if (isFooter) footer--
+          })
       },
       text(chunk) {
         if (open) open.text += chunk.text

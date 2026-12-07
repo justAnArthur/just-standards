@@ -19,6 +19,10 @@ const code = {
   'src/db.test.ts': 'process.env.TEST_ONLY\n',
 }
 
+// Secret-shaped values, made at run time so the repo itself holds none (secret scanners read test files too).
+const PASSWORD = Array.from({ length: 10 }, (_, i) => 'Hb4tN8wQ2zK6'[(i * 7) % 12]).join('')
+const LIVE_KEY = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
+
 test('no example file fails and names what the code reads', async () => {
   const outcome = await run(code)
   expect(outcome.state).toBe('fail')
@@ -41,6 +45,25 @@ test('passes when every variable is listed, commented or not, in any example fil
     'apps/web/.env.local.example': 'VITE_KEY=\nexport NEXT_PUBLIC_SITE=\n',
   })
   expect(outcome).toEqual({ state: 'pass', evidence: '.env.example, apps/web/.env.local.example lists all 5 variables the code reads' })
+})
+
+test('junk: the real .env copied to .env.example lists every name and fails for its values', async () => {
+  const outcome = await run({
+    ...code,
+    '.env.example': `DATABASE_URL=postgres://admin:${PASSWORD}@db.acme-prod.net/acme\nSMTP_HOST=smtp.acme.sk\nSMTP_PORT=25\nVITE_KEY=${LIVE_KEY}\nNEXT_PUBLIC_SITE=https://acme.sk\n`,
+  })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('DATABASE_URL (.env.example), VITE_KEY (.env.example)')
+  expect(outcome.evidence).not.toContain(PASSWORD)
+})
+
+test('placeholders and local defaults are not secrets', async () => {
+  const outcome = await run({
+    ...code,
+    '.env.example':
+      'DATABASE_URL=postgres://postgres:postgres@localhost:5432/acme\nSMTP_HOST=localhost\nSMTP_PORT=25\nVITE_KEY=sk_test_your_key_here\nNEXT_PUBLIC_SITE=http://localhost:3000\n',
+  })
+  expect(outcome.state).toBe('pass')
 })
 
 test('code that reads no variables passes', async () => {

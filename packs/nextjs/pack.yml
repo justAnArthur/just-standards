@@ -1,31 +1,32 @@
 id: nextjs
-version: 3
+version: 5
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
+strict: true
 items:
   # apis
-  - { id: async-request-apis, since: 2 }
-  - { id: deprecated-apis, since: 2 }
-  - { id: removed-apis, since: 2 }
+  - { id: apis-current, since: 4 }
   # cache
-  - no-segment-config
-  - { id: use-cache-scope, since: 2 }
+  - { id: cache-components, since: 4 }
   # config
   - { id: env-vars, since: 2 }
   - { id: image-config, since: 2 }
   - { id: proxy, since: 2 }
   # deps
   - framework-current
-  # build
-  - { id: lint, since: 2 }
   # components
-  - { id: error-pages, since: 2 }
   - metadata-api
   - next-font
   - next-image
   - { id: next-script, since: 2 }
 changelog:
+  - version: 5
+    date: 2026-12-06
+    notes: "cache-components v4: segment config counts only in route segment files (page, layout, route, template, default), not in a helper module under app/ that exports `revalidate`; a guard `if (!posts) return []` before generateStaticParams's real return is no longer an empty generateStaticParams."
+  - version: 4
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture, a recipe naming the owning layer and the forbidden shortcuts, and every must a verify.md. apis-current merges async-request-apis, deprecated-apis and removed-apis (their keys are its aliases), and also finds request APIs read through a local wrapper, and APIs re-exported through a wrapper file or read off a namespace. cache-components merges no-segment-config and use-cache-scope: not applicable without cacheComponents (it used to pass), segment config in an export list counts, and so do cookies()/headers() read through a helper, in the file or imported. metadata-api v2: every root layout's metadata needs a real title and description (an empty `metadata = {}` fails), and head tags in components outside app/ count. next-font v2: font CSS or files from any other host (a <link>, @import or @font-face), not only four CDNs. proxy v2: not applicable without a middleware or proxy file; a proxy.ts must export a function; an edge runtime only counts in the middleware's config. env-vars v2: a secret's value or a secret variable behind an innocent NEXT_PUBLIC_ name, and secrets inlined by next.config `env`. image-config v2: wildcards over a TLD, any label or a shared host fail. next-image v2: the lint marker needs a reason, and file-wide disables and createElement('img') count. next-script v2: hand-written script loaders count. framework-current v2: reads the installed or locked version; a dist-tag without a lockfile fails. Removed: error-pages (now the Next.js section of content/not-found's recipe) and lint (merged into code-quality/lint)."
   - version: 3
     date: 2026-12-06
     notes: "Items in groups (apis, cache, config, deps, build, components); each item has tags, strength, scope, fix and layer."
