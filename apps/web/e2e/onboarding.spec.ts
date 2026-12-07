@@ -81,7 +81,7 @@ for (const viewport of VIEWPORTS)
     await expect(standards.getByRole('button', { name: 'Save and continue' })).toBeDisabled()
     await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
     await standards.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(standards).toContainText('1 pack · 3 items · 1 pack source')
+    await expect(standards).toContainText('1 pack · 2 items · 1 pack source')
 
     // 5. Assets: each repo with its websites and its own standards.
     const details = step(page, /Assets: websites and standards/)
@@ -106,7 +106,7 @@ for (const viewport of VIEWPORTS)
     await siteStandards.getByRole('button', { name: /items of Brand/ }).click()
     await siteStandards.getByRole('checkbox', { name: 'Favicon and touch icon' }).click()
     await expect(siteStandards.getByText('Off here')).toBeVisible()
-    await expect(siteStandards.getByRole('button', { name: /2 of 3 items of Brand/ })).toBeVisible()
+    await expect(siteStandards.getByRole('button', { name: /1 of 2 items of Brand/ })).toBeVisible()
     await siteStandards.getByRole('button', { name: 'Save standards' }).click()
     await expect(siteStandards.getByRole('status')).toHaveText('Saved.')
     await expect(repo.getByRole('button', { name: new RegExp(`Standards for ${org}\\.sk`) })).toContainText('2 changed here')
@@ -130,8 +130,8 @@ for (const viewport of VIEWPORTS)
     await expect(status).toContainText('Checked', { timeout: 30_000 })
     const [, checked, total] = (await status.textContent())!.match(/(\d+) of (\d+) cells/)!
     expect(Number(checked)).toBe(Number(total))
-    // The site's 3 Brand items and the source's 2, less the icon item switched off: it isn't checked.
-    expect(Number(total)).toBe(4)
+    // The site's 2 Brand items and the source's 2, less the icon item switched off: it isn't checked.
+    expect(Number(total)).toBe(3)
     await expect(page.getByText('Stub web')).toBeVisible()
     await expectAccessible(page)
     await shoot(page, '8-grid')
