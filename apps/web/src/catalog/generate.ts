@@ -36,6 +36,8 @@ export async function generateWithRecipes(
   return {
     packs: packs.map(pack => ({ ...pack, items: pack.items.map(({ recipe: _, ...item }) => item) })).sort((a, b) => a.id.localeCompare(b.id)),
     recipes: Object.fromEntries(Object.entries(recipes).sort(([a], [b]) => a.localeCompare(b))),
-    aliases: { items: sorted(aliases), packs: sorted(pack_aliases) },
+    // The engine lists a pack's moved keys in directory order, which differs between filesystems: sorted, the file is
+    // the same wherever it is generated.
+    aliases: { items: sorted(aliases), packs: sorted(Object.fromEntries(Object.entries(pack_aliases).map(([pack, keys]) => [pack, [...keys].sort()]))) },
   }
 }

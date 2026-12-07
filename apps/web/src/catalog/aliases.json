@@ -57,14 +57,14 @@
    "ops/analytics"
   ],
   "eu-consumer": [
-   "security/security-txt",
-   "security/email-auth",
+   "legal-eu/adr",
+   "legal-eu/company",
    "legal-eu/consent-mode",
    "legal-eu/cookie-consent",
-   "legal-eu/company",
-   "legal-eu/adr",
    "legal-eu/privacy",
-   "legal-eu/terms"
+   "legal-eu/terms",
+   "security/email-auth",
+   "security/security-txt"
   ],
   "performance": [
    "ops/no-console-errors"
@@ -75,36 +75,36 @@
    "code-quality/no-env"
   ],
   "scanners": [
-   "security/observatory",
-   "content/html-valid",
    "code-quality/lint",
+   "code-quality/secrets-history",
    "code-quality/typecheck",
    "code-quality/vulns",
-   "code-quality/secrets-history"
+   "content/html-valid",
+   "security/observatory"
   ],
   "seo": [
-   "i18n/hreflang",
-   "accessibility/alt-text"
+   "accessibility/alt-text",
+   "i18n/hreflang"
   ],
   "website": [
-   "sharing/og-image",
+   "accessibility/html-lang",
+   "accessibility/viewport",
    "ai-visibility/llms-txt",
-   "security/headers",
-   "security/tls",
    "brand/icons",
    "brand/manifest",
    "brand/theme-color",
-   "content/not-found",
    "content/charset",
    "content/hero",
+   "content/not-found",
    "ops/domain-expiry",
+   "security/headers",
+   "security/tls",
    "seo/canonical-host",
-   "seo/robots",
-   "seo/sitemap",
    "seo/meta-basics",
    "seo/organization",
-   "accessibility/html-lang",
-   "accessibility/viewport"
+   "seo/robots",
+   "seo/sitemap",
+   "sharing/og-image"
   ]
  }
 }
