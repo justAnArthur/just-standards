@@ -58,6 +58,7 @@ Usage:
   just-standards-runner service install           run \`start\` in the background at login (launchd or systemd)
   just-standards-runner service uninstall         stop and remove the background service
   just-standards-runner service status            whether the background service is installed and running
+  just-standards-runner bypass on|off|status      let presets that bypass permissions run unchecked on this machine (off by default)
   just-standards-runner disconnect                forget this machine's token (and remove the service)
 
 Environment:
@@ -92,6 +93,7 @@ export async function main(argv: string[], overrides: Partial<Deps> = {}): Promi
     if (command === 'start' && !sub) return await start(s, deps)
     if (command === 'status' && !sub) return await showStatus(s, deps)
     if (command === 'disconnect' && !sub) return await disconnect(s, deps)
+    if (command === 'bypass' && rest.length === 0 && (sub === 'on' || sub === 'off' || sub === 'status')) return await bypass(sub, s, deps)
     if (command === 'service' && rest.length === 0 && (sub === 'install' || sub === 'uninstall' || sub === 'status')) return await serviceCommand(sub, s, deps)
   } catch (error) {
     deps.err(`just-standards-runner: ${error instanceof Error ? error.message : String(error)}`)
@@ -99,6 +101,23 @@ export async function main(argv: string[], overrides: Partial<Deps> = {}): Promi
   }
   deps.err(`unknown command: ${positionals.join(' ')}\n\n${help}`)
   return 2
+}
+
+/** The machine's own opt-in to presets that bypass permissions: kept in its config, never set from the web app. */
+async function bypass(sub: 'on' | 'off' | 'status', s: Settings, deps: Deps): Promise<number> {
+  const config = await readConfig(s.configDir)
+  if (!config) {
+    deps.err("This machine isn't connected; run `just-standards-runner connect` first.")
+    return 1
+  }
+  if (sub !== 'status') await writeConfig(s.configDir, { ...config, allowBypass: sub === 'on' })
+  const on = sub === 'status' ? (config.allowBypass ?? false) : sub === 'on'
+  deps.out(
+    on
+      ? 'Bypass is allowed: a fix whose preset bypasses permissions runs every tool without asking. A running runner picks this up at its next fix.'
+      : 'Bypass is off: a fix whose preset bypasses permissions asks in the app instead, as Accept edits does.',
+  )
+  return 0
 }
 
 const apiPlatform = (platform: NodeJS.Platform): Platform => (platform === 'darwin' || platform === 'win32' ? platform : 'linux')
@@ -227,6 +246,8 @@ async function start(s: Settings, deps: Deps): Promise<number> {
               git: deps.git,
               log,
               sleep: deps.sleep,
+              // Read at each fix, so `bypass on|off` counts without a restart.
+              allowBypass: (await readConfig(s.configDir).catch(() => undefined))?.allowBypass ?? false,
             })
             // A long run may outlast the heartbeat: beat now, then carry on.
             return

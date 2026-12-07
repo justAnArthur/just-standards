@@ -19,6 +19,10 @@ jobs:
         working-directory: apps/web
       - run: bun run test
         working-directory: apps/web
+      - run: bun run check
+        working-directory: apps/runner
+      - run: bun run test
+        working-directory: apps/runner
       - run: bun run lint
 
   e2e:

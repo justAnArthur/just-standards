@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Fetch } from './api/index.ts'
-import { main, type Deps } from './cli.ts'
+import { main, type Deps, version } from './cli.ts'
 
 const homes: string[] = []
 afterEach(async () => {
@@ -171,7 +171,7 @@ describe('start', () => {
       url: 'https://app.test/api/v1/runner/heartbeat',
       authorization: 'Bearer jsr_secret',
       body: {
-        version: '0.1.0',
+        version,
         platform: 'darwin',
         profiles: [{ configDir: '~/.claude', label: 'default', signedIn: false }],
         checkouts: [{ repo: 'me/site', path: '~/Projects/me/site' }],
@@ -183,7 +183,7 @@ describe('start', () => {
     expect(h.claims).toBe(24)
     const lines = h.out.map(line => line.replace(/^\S+ /, ''))
     expect(lines).toEqual([
-      'just-standards-runner 0.1.0: "laptop" heartbeats to https://app.test',
+      `just-standards-runner ${version}: "laptop" heartbeats to https://app.test`,
       'online: 1 Claude Code profile, 1 checkout, a heartbeat every 30s',
       'presets updated: 1 worker (Default)',
       'heartbeat failed: Database down.; retrying, next in 30s and backing off',
@@ -232,6 +232,24 @@ describe('status, service, disconnect', () => {
     expect(h.commands).toEqual([])
   })
 
+  test('bypass is off until this machine turns it on, and stays in its config', async () => {
+    const h = await connected([])
+    const config = async () => JSON.parse(await readFile(join(h.configDir, 'config.json'), 'utf8'))
+    expect(await main(['bypass', 'status'], h.deps)).toBe(0)
+    expect(h.out.at(-1)).toContain('Bypass is off')
+    expect(await main(['bypass', 'on'], h.deps)).toBe(0)
+    expect((await config()).allowBypass).toBe(true)
+    expect((await config()).token).toBe('jsr_secret')
+    expect(await main(['bypass', 'off'], h.deps)).toBe(0)
+    expect((await config()).allowBypass).toBe(false)
+    expect(await main(['bypass', 'maybe'], h.deps)).toBe(2)
+  })
+
+  test('bypass needs a connection', async () => {
+    const h = await harness([])
+    expect(await main(['bypass', 'on'], h.deps)).toBe(1)
+  })
+
   test('service install needs a connection; Windows has no service', async () => {
     const h = await harness([])
     expect(await main(['service', 'install'], h.deps)).toBe(1)
@@ -250,6 +268,6 @@ describe('usage', () => {
     expect(await main(['service', 'restart'], h.deps)).toBe(2)
     expect(await main(['start', '--bogus'], h.deps)).toBe(2)
     expect(await main(['--version'], h.deps)).toBe(0)
-    expect(h.out.at(-1)).toBe('0.1.0')
+    expect(h.out.at(-1)).toBe(version)
   })
 })

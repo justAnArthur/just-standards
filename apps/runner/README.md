@@ -41,6 +41,18 @@ just-standards-runner service uninstall   # stop and remove the service
 just-standards-runner disconnect          # delete the token (and remove the service)
 ```
 
+## Bypassing permissions
+
+A worker preset in the web app can choose **Bypass**: the fix runs every tool without asking. That only happens on a machine whose owner allowed it there, so the web app alone can never make a run unchecked on your computer:
+
+```bash
+just-standards-runner bypass on       # presets that bypass permissions run unchecked here
+just-standards-runner bypass off      # the default: they ask in the app instead, as Accept edits does
+just-standards-runner bypass status
+```
+
+The setting lives in this machine's config, and a running runner picks it up at its next fix.
+
 ## What it sends
 
 Each heartbeat sends:

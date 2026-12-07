@@ -11,6 +11,11 @@ export const Config = z.object({
   token: z.string().min(1),
   /** The GitHub login that approved the pairing. */
   owner: z.string().min(1),
+  /**
+   * Fix runs may skip Claude Code's permission prompts when their preset says so. Only `just-standards-runner bypass on`
+   * on this machine sets it: the web app alone can't make a run unchecked here.
+   */
+  allowBypass: z.boolean().optional(),
   /** The machine's name, as shown in the web app. */
   name: z.string().min(1),
 })
