@@ -1,13 +1,23 @@
 id: i18n
-version: 1
+version: 3
+strict: true
 title: Languages
-description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A single-language site passes each item with "one language". hreflang itself is seo/hreflang.
+description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
+kind: vertical
 items:
-  - locales-reachable
-  - unknown-locale
+  # locales
   - copy-language
-  - switcher-keeps-page
+  - { id: hreflang, since: 2 }
+  - locales-reachable
+  - switcher
+  - unknown-locale
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: a single-language site is na (the multilingual feature), never a pass. hreflang fails a multilingual site without alternates and a home page whose alternates leave a language out; locales-reachable fails a locale home that is another language's copy; switcher fails inner pages without switcher links; unknown-locale also probes a deep path and a real language the site lacks, and requires content/not-found; copy-language reads every crawled page's language before the AI. Junk fixtures, owning layer and forbidden shortcuts for every item; verify.md for the must items."
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (locales); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: seo/hreflang → i18n/hreflang; i18n/switcher-keeps-page → i18n/switcher."
   - version: 1
     date: 2026-11-21
     notes: "First version: locales-reachable (must); unknown-locale, copy-language (ai) (should); switcher-keeps-page (nice)."

@@ -1,11 +1,14 @@
 id: indexable
-version: 1
+version: 2
 title: Pages in the sitemap can be indexed
 label: indexable
 why: a stray noindex (often left from staging) silently drops pages from search while the sitemap still asks for them
 applies_to: [website]
-category: seo
+group: crawl
+tags: [seo]
 severity: must
+strength: substance
+scope: crawl
 owner_role: seo
 sources:
   - title: 'Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications'
@@ -15,7 +18,7 @@ sources:
 check:
   kind: crawl
   expect:
-    # `none` is noindex plus nofollow
+    # every robots tag holds (`none` is noindex plus nofollow): an "index" tag beside a "noindex" one doesn't win
     - select: meta[name="robots" i]
       attr: content
       optional: true
@@ -27,3 +30,5 @@ check:
     - header: x-robots-tag
       optional: true
       not_matches: 'noindex|\bnone\b'
+    # and the search crawlers get the page a browser gets: the same status, robots directives, canonical, title and text
+    - same_for_ua: [googlebot, bingbot]

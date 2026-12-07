@@ -1,13 +1,17 @@
 id: third-party
-version: 1
+version: 2
 title: No third-party script or stylesheet blocks the first render
 label: 3rd-party blocking
 why: >-
   a render-blocking file from another host holds the whole page blank until that host answers; when it is slow or down,
   so is the site
 applies_to: [website, webapp]
-category: performance
+group: delivery
+tags: [performance]
 severity: should
+strength: substance
+scope: crawl
+layer: site
 owner_role: engineering
 sources:
   - title: 'Chrome for Developers (Lighthouse): Eliminate render-blocking resources'
@@ -17,5 +21,7 @@ sources:
 check:
   kind: browser
   pages: [/]
+  # and two pages from the sitemap: a template may load what the home page doesn't
+  sample: 2
   viewport: mobile
   script: check.ts

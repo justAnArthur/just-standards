@@ -3,11 +3,44 @@ import { z } from 'zod'
 export const AssetKind = z.enum(['website', 'webapp', 'mobile', 'repo', 'social', 'newsletter', 'api'])
 export type AssetKind = z.infer<typeof AssetKind>
 
-const Follow = z.object({
-  status: z.number().default(200),
-  content_type: z.string().optional(),
-  max_bytes: z.number().optional(),
-})
+/**
+ * Fetches the value as a URL and holds the response to this. The body is read (up to `max_bytes`, or 20 MB), so sizes
+ * are real bytes, not the Content-Length header, and `sniff`, `image` and `video` look at what the file is, not what the
+ * server says it is.
+ */
+const Follow = z
+  .object({
+    status: z.number().default(200),
+    content_type: z.string().optional(),
+    max_bytes: z.number().int().positive().optional(),
+    /** under this many bytes is a placeholder, not the file: a 1×1 GIF, an empty video */
+    min_bytes: z.number().int().nonnegative().optional(),
+    /** what the bytes are, by their magic numbers */
+    sniff: z.enum(['image', 'video', 'pdf', 'html', 'json', 'text']).optional(),
+    /** decoded pixel size: exact `width`/`height`, or at least `min_*` */
+    image: z
+      .object({
+        width: z.number().int().positive().optional(),
+        height: z.number().int().positive().optional(),
+        min_width: z.number().int().positive().optional(),
+        min_height: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+    /** duration, codecs and size from the file (MP4 parsed; WebM through ffprobe) */
+    video: z
+      .object({
+        min_s: z.number().nonnegative().optional(),
+        max_s: z.number().positive().optional(),
+        /** fourcc or codec names, any of: avc1, h264, hvc1, av01, vp09 */
+        codecs: z.array(z.string()).optional(),
+        min_width: z.number().int().positive().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+export type Follow = z.infer<typeof Follow>
 
 /** Assertions on one value: a header, an attribute, a file, a field. A bare assertion means "exists". */
 const value = {
@@ -25,12 +58,39 @@ const value = {
   optional: z.boolean().optional(),
   /** the value, resolved against the page, is the page's own URL (a self-referencing canonical) */
   self: z.boolean().optional(),
+  /** the value is written in the page's visible text (a JSON-LD phone, an FAQ answer, a price), not only in markup */
+  visible_text: z.boolean().optional(),
 }
 export const ValueAssertion = z.object(value)
 export type ValueAssertion = z.infer<typeof ValueAssertion>
 
+/** Another field of the same page a value must not copy: a description that is the title, an og:title that is the site name. */
+const Field = z.object({ select: z.string(), attr: z.string().optional() }).strict()
+
+/**
+ * The page's JSON-LD nodes of `type` (`@graph` and nested nodes included): at least one, each with every `required`
+ * property non-empty, and each `visible` property's value written in the page's visible text.
+ */
+const JsonLd = z
+  .object({
+    type: z.union([z.string(), z.array(z.string()).min(1)]),
+    required: z.array(z.string()).default([]),
+    visible: z.array(z.string()).default([]),
+    /** no node of the type passes: for pages that need not have one */
+    optional: z.boolean().optional(),
+  })
+  .strict()
+export type JsonLd = z.infer<typeof JsonLd>
+
+/** Crawlers whose user agent `same_for_ua` sends; each must get the page a browser gets. */
+export const Crawler = z.enum(['googlebot', 'bingbot', 'gptbot', 'oai-searchbot', 'claudebot', 'perplexitybot', 'ccbot', 'applebot'])
+export type Crawler = z.infer<typeof Crawler>
+
 const HttpExpect = z.union([
   z.object({ status: z.number() }).strict(),
+  z.object({ jsonld: JsonLd }).strict(),
+  /** fetched again as each crawler: the status, robots directives, canonical, title and text must match the browser's */
+  z.object({ same_for_ua: z.array(Crawler).min(1) }).strict(),
   z.object({ header: z.string(), ...value }).strict(),
   z.object({ body: z.literal(true), ...value }).strict(),
   z
@@ -42,11 +102,21 @@ const HttpExpect = z.union([
       max_count: z.number().int().nonnegative().optional(),
       /** in a crawl: no two pages share the value (titles, descriptions) */
       unique: z.boolean().optional(),
+      /**
+       * Every matching element must hold the assertions: a clean tag doesn't hide a junk one. `any: true` asks for one of
+       * them only, for selectors that match unrelated elements (several JSON-LD blocks).
+       */
+      any: z.boolean().optional(),
+      /** the value isn't a copy of these fields of the same page (compared trimmed, case and punctuation aside) */
+      differs_from: z.array(Field).optional(),
       ...value,
     })
     .strict(),
 ])
 export type HttpExpect = z.infer<typeof HttpExpect>
+
+const CrawlExpect = z.union([HttpExpect, z.object({ in_sitemap: z.literal(true) }).strict()])
+export type CrawlExpect = z.infer<typeof CrawlExpect>
 
 const RepoExpect = z.union([
   z.object({ file: z.string(), ...value }).strict(),
@@ -142,8 +212,16 @@ export const Check = z.discriminatedUnion('kind', [
       )
       .min(1),
   }),
-  /** The home page and a sample of the sitemap's pages on the asset's host, each held to `expect`. One crawl serves every item. */
-  z.object({ kind: z.literal('crawl'), pages: z.number().int().positive().max(100).default(20), expect: z.array(HttpExpect).min(1) }),
+  /**
+   * The home page, a sample of the sitemap's pages and pages found by following internal links (so a sitemap that lists
+   * one URL can't shrink the sample), on the asset's host, each held to `expect`. One crawl serves every item.
+   * `in_sitemap` fails pages the crawl found that the sitemap doesn't list.
+   */
+  z.object({
+    kind: z.literal('crawl'),
+    pages: z.number().int().positive().max(100).default(20),
+    expect: z.array(CrawlExpect).min(1),
+  }),
   /** DNS records of the asset's domain (its URL's host without `www.`), read over DNS-over-HTTPS; one matching record is enough. */
   z.object({
     kind: z.literal('dns'),
@@ -184,8 +262,8 @@ export const Check = z.discriminatedUnion('kind', [
 ])
 export type Check = z.infer<typeof Check>
 
-/** What an item is about; the grid groups its columns by it. */
-export const Category = z.enum([
+/** What an item is about; an item has one or more. The first is its `category`, which older readers group by. */
+export const Tag = z.enum([
   'seo',
   'sharing',
   'ai',
@@ -202,8 +280,46 @@ export const Category = z.enum([
   'brand',
   'docs',
   'code',
+  'stack',
+  'structure',
 ])
-export type Category = z.infer<typeof Category>
+export type Tag = z.infer<typeof Tag>
+/** The single tag older item files and readers use; `tags` replaces it. */
+export const Category = Tag
+export type Category = Tag
+
+/**
+ * How much a pass proves (packs/README.md): `substance` inspects the value itself (bytes, rendered text, a run of the
+ * tool); `format` checks its shape; `presence` only that it exists; `external` trusts another service's verdict. A
+ * `presence` item can't be `must`.
+ */
+export const Strength = z.enum(['substance', 'format', 'presence', 'external'])
+export type Strength = z.infer<typeof Strength>
+
+/**
+ * What the check reads, as the item claims it: the home page, a fixed list of pages, the crawl sample, the whole
+ * sitemap, the repo, its GitHub metadata, DNS, or another service. `standards validate` holds it to the check.
+ */
+export const Scope = z.enum(['home', 'pages', 'crawl', 'sitemap', 'repo', 'github', 'dns', 'external'])
+export type Scope = z.infer<typeof Scope>
+
+/**
+ * What a site has that makes an item apply, detected on its home page: more than one language, physical locations,
+ * trackers, cookies, a login, a CMS, a video. Without it the cell is not applicable, not a pass.
+ */
+export const Feature = z.enum(['multilingual', 'locations', 'trackers', 'cookies', 'login', 'cms', 'video'])
+export type Feature = z.infer<typeof Feature>
+
+/**
+ * Who owns the fix: the site's own code, a shared toolkit, the UI library, the content in the CMS, the infrastructure
+ * (hosting, DNS, the CDN) or a person (a contract, a renewal, a legal fact).
+ */
+export const Layer = z.enum(['site', 'toolkit', 'ui', 'cms-content', 'infra', 'person'])
+export type Layer = z.infer<typeof Layer>
+
+/** `auto`: a worker may write the fix. `propose`: it never writes code; it files a proposal a person decides on. */
+export const FixMode = z.enum(['auto', 'propose'])
+export type FixMode = z.infer<typeof FixMode>
 
 /** `must`: broken, illegal, or losing money. `should`: expected of a good asset. `nice`: polish. "Perfect" is every must and should passing. */
 export const Severity = z.enum(['must', 'should', 'nice'])
@@ -211,7 +327,22 @@ export type Severity = z.infer<typeof Severity>
 
 export const ItemKey = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'a pack/item key')
 
-export const Item = z.object({
+/** What a pack answers: how a site turns out (checked on its URL), a feature only some sites have, or how the repo is built. */
+export const PackKind = z.enum(['outcome', 'vertical', 'implementation'])
+export type PackKind = z.infer<typeof PackKind>
+
+const AppliesWhen = z
+  .object({
+    /** Only for assets whose code uses this dependency, in this version range (`>=15`): read from the asset's local checkout. */
+    dependency: z.string().optional(),
+    version: z.string().optional(),
+    /** Only for sites that have this: without it the cell is not applicable (`na`), never a pass. */
+    feature: Feature.optional(),
+  })
+  .strict()
+  .refine(when => !when.version || when.dependency, 'a version needs a dependency')
+
+const ItemFields = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   version: z.number().int().positive(),
   title: z.string(),
@@ -219,12 +350,26 @@ export const Item = z.object({
   label: z.string().max(20).optional(),
   why: z.string(),
   applies_to: z.array(AssetKind).min(1),
-  category: Category,
+  /** The group in its pack: one fix site (`security/headers` is one headers() block). The key stays `pack/item`. */
+  group: z
+    .string()
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
+  tags: z.array(Tag).default([]),
+  /** Older files: one tag. Read as `tags: [category]`. */
+  category: Tag.optional(),
   severity: Severity.default('should'),
+  strength: Strength.optional(),
+  scope: Scope.optional(),
+  /** Passing this item makes these not applicable: a stricter item covers a looser one. */
+  implies: z.array(z.lazy(() => ItemKey)).default([]),
+  fix: FixMode.optional(),
+  layer: Layer.default('site'),
+  /** Keys this item had before it moved or merged (`website/og-image`): saved results, waivers, labels and `requires` still find it. */
+  aliases: z.array(z.lazy(() => ItemKey)).default([]),
   /** Where the standard comes from: the official docs, spec or checklist it follows. Shown to workers and in specs, and watched by `standards sources`. */
   sources: z.array(z.object({ title: z.string(), url: z.url() })).default([]),
-  /** Only for assets whose code uses this dependency, in this version range (`>=15`): read from the asset's local checkout. */
-  applies_when: z.object({ dependency: z.string(), version: z.string().optional() }).optional(),
+  applies_when: AppliesWhen.optional(),
   /** Items that must pass first, on this asset or one sharing its repo: a fix starts from what they provide (brand assets, a design system). */
   requires: z.array(ItemKey).default([]),
   /** It requests paths a firewall reads as an attack (`/.env`, `/.git/HEAD`): only checked when asked for by name, or for a business that allows it. */
@@ -236,16 +381,33 @@ export const Item = z.object({
   owner_role: z.string().optional(),
   check: Check,
 })
-export type Item = z.infer<typeof Item>
+
+/** Tags that make an item a decision for a person by default (`fix: propose`). */
+const PROPOSE_TAGS = new Set<Tag>(['stack', 'structure'])
+
+export const Item = ItemFields.transform((item, ctx) => {
+  const tags = item.tags.length ? item.tags : item.category ? [item.category] : []
+  if (tags.length === 0) ctx.addIssue({ code: 'custom', path: ['tags'], message: 'give tags (or the older category)' })
+  const category = item.category ?? (tags[0] as Tag)
+  const fix = item.fix ?? (tags.some(tag => PROPOSE_TAGS.has(tag)) ? 'propose' : 'auto')
+  return { ...item, tags, category, fix }
+})
+export type Item = z.output<typeof Item>
 
 export const Pack = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   version: z.number().int().positive(),
   title: z.string(),
   description: z.string().optional(),
+  kind: PackKind.optional(),
   /** in order; `since` is the pack version that added the item */
   items: z.array(z.union([z.string(), z.object({ id: z.string(), since: z.number().int().positive() })])),
   changelog: z.array(z.object({ version: z.number(), date: z.string(), notes: z.string() })).default([]),
+  /**
+   * Held to the strict rules (`standards validate`): every item has a junk-fixture test, a check as wide as its claim,
+   * and a recipe that names the owning layer and the forbidden shortcuts. Without it they are warnings.
+   */
+  strict: z.boolean().default(false),
 })
 export type Pack = z.infer<typeof Pack>
 
@@ -292,10 +454,25 @@ export const Worker = z.object({
   // Claude Code renamed `default` to `manual`; older workers.yml files still say `default`.
   permission_mode: z.preprocess(mode => (mode === 'default' ? 'manual' : mode), PermissionMode.default('acceptEdits')),
   allow: z.array(z.string()).default([]),
+  /** A run stops once the worker and its reviews have cost this much (USD). */
+  max_cost_usd: z.number().positive().default(10),
+  /**
+   * The independent reviewer of a run's diff: a separate Claude Code process on a stronger model, which sees only the
+   * diff, the items' rubrics and a read-only checkout of the base commit.
+   */
+  review: z
+    .object({
+      /** for runs with a `must` item */
+      must_model: z.string().default('claude-opus-5-5'),
+      model: z.string().default('claude-sonnet-5-5'),
+      effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('high'),
+    })
+    .default({ must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high' }),
 })
 export type Worker = z.infer<typeof Worker>
 
-export type State = 'pass' | 'fail' | 'error'
+/** `na`: the item doesn't apply to this asset (a single-language site and hreflang), which is not a pass. */
+export type State = 'pass' | 'fail' | 'error' | 'na'
 
 export interface Outcome {
   state: State
@@ -312,8 +489,47 @@ export interface Result extends Outcome {
   ms: number
 }
 
+/** One reviewer's verdict on a run's diff, through its `review` tool. */
+export interface Review {
+  attempt: number
+  model: string
+  /** `error`: the reviewer gave no verdict (it crashed, or never called the tool); the run is left unreviewed. */
+  verdict: 'accept' | 'reject' | 'error'
+  reasons: { rule: string; file?: string; line?: number; why: string }[]
+  /** The head commit it reviewed. */
+  sha: string
+  at: string
+  cost_usd?: number
+  error?: string
+}
+
+/** A proposal for a person instead of code: for `fix: propose` items, a layer this repo doesn't own, or a second reject. */
+export interface ProposalRef {
+  reason: 'propose' | 'layer' | 'rejected'
+  /** `proposal.md` in the run's folder. */
+  file: string
+  summary: string
+}
+
+/**
+ * How a run ended for its items: `accepted` (the check passes and the reviewer accepted the diff), `unreviewed` (it
+ * passed but had no review, or the reviewer gave no verdict), `rejected` (a reject the worker didn't get past), or
+ * `proposal` (a proposal for a person, no code to merge).
+ */
+export type RunOutcome = 'accepted' | 'unreviewed' | 'rejected' | 'proposal'
+
 /** One fix run, as `standards fix` records it in `.state/runs/<id>/run.json`. */
 export interface RunRecord {
+  /** `propose`: the worker investigates and files a proposal, and changes no code. */
+  mode?: 'fix' | 'propose'
+  /** The commit the worktree started from: what the reviewer reads and diffs against. */
+  base_sha?: string
+  /** The worker's context note (`context.md`), written before any edit. */
+  context?: string
+  reviews?: Review[]
+  outcome?: RunOutcome
+  proposal?: ProposalRef
+  review_cost_usd?: number
   id: string
   business: string
   asset: string

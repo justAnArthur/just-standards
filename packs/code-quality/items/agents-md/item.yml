@@ -1,0 +1,28 @@
+id: agents-md
+version: 2
+title: AGENTS.md says how to install, run, build, test and lint, with commands that exist
+label: AGENTS.md
+why: >-
+  An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one
+  that follows a stale doc runs scripts that no longer exist. The threshold is a root AGENTS.md or CLAUDE.md (with
+  the files it imports) showing, as commands in code, how to install and how to run each of run, build, test and lint
+  that package.json has a script for; and every command the root docs name resolving in the repo, without running
+  any: a package manager's script in a package.json, the package manager the lockfile says, a program that is a
+  dependency, a tracked file, a Makefile target, or a common system tool.
+applies_to: [repo]
+group: docs
+tags: [docs, ai]
+severity: must
+strength: substance
+scope: repo
+fix: auto
+layer: site
+aliases: [repo/agents-md]
+owner_role: engineering
+sources:
+  - title: 'AGENTS.md: the open format for guiding coding agents'
+    url: 'https://agents.md/'
+  - title: 'Claude Code docs: Manage Claude''s memory (CLAUDE.md, imports)'
+    url: 'https://code.claude.com/docs/en/memory'
+check:
+  kind: script

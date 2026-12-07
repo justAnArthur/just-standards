@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
-import { CONTEXT, html, kept, site, withContext } from 'just-standards/sdk/testing/places'
-import { pagesFor } from './check.ts'
+import { CONTEXT, html, kept, ld, site, withContext } from 'just-standards/sdk/testing/places'
+import hoursCurrent, { pagesFor, staleNotices } from './check.ts'
 
 // The AI's answer is not tested here (it needs `claude`); what it reads is.
 const good = kept()
@@ -22,4 +22,32 @@ test('reads the home page, the contact page and the branch pages', async () => {
 
 test('and the notices about hours the home page links', async () => {
   expect(await pagesFor(notices.ctx())).toEqual([`${notices.url}/`, `${notices.url}/kontakt`, `${notices.url}/aktuality/vianocne-otvaracie-hodiny`])
+})
+
+test('junk: a Christmas closure from last year, in the text and in the JSON-LD, fails before any AI reads it', async () => {
+  const stale = site({
+    '/': html(
+      ld({
+        '@type': 'AutoRental',
+        name: 'Acme',
+        specialOpeningHoursSpecification: {
+          '@type': 'OpeningHoursSpecification',
+          validFrom: '2025-12-24',
+          validThrough: '2025-12-26',
+          opens: '00:00',
+          closes: '00:00',
+        },
+      }),
+      '<p>Cez Vianoce 24. 12. 2025 – 26. 12. 2025 zatvorené.</p><p>Pondelok – Piatok 08:00 – 18:00</p>',
+    ),
+  })
+  const outcome = await hoursCurrent(stale.ctx())
+  stale.server.stop(true)
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('"Cez Vianoce 24. 12. 2025 – 26. 12. 2025 zatvorené."')
+  expect(outcome.evidence).toContain('specialOpeningHoursSpecification valid through 2025-12-26')
+})
+
+test('a notice for dates to come is no stale notice', async () => {
+  expect(await staleNotices('<p>Cez Vianoce 24. 12. 2099 zatvorené.</p>', '2026-12-06')).toEqual([])
 })

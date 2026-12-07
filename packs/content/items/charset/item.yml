@@ -1,0 +1,20 @@
+id: charset
+version: 2
+title: The page declares UTF-8 where browsers read it
+label: charset
+why: a page whose encoding isn't declared (or is declared after the first 1024 bytes) can render "PoÅ¾iÄovÅˆa" instead of "Požičovňa" in some browsers, crawlers and AI readers
+applies_to: [website, webapp]
+group: markup
+tags: [content]
+severity: must
+strength: format
+scope: crawl
+aliases: [website/charset]
+owner_role: engineering
+sources:
+  - title: 'HTML Living Standard: specifying the document''s character encoding'
+    url: 'https://html.spec.whatwg.org/multipage/semantics.html#charset'
+  - title: 'MDN: the meta element, charset'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset'
+check:
+  kind: script

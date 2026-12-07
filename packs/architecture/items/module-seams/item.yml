@@ -1,13 +1,17 @@
 id: module-seams
-version: 1
+version: 2
 title: Modules are entered through their interface, with no cycles between neighbours
 label: module seams
 why: >-
   an import that reaches past a module's entry file couples the caller to its internals, so the module can't change
   behind its seam; two folders importing each other can't be understood, tested or moved one without the other
 applies_to: [repo]
-category: code
+group: structure
+tags: [code]
 severity: should
+strength: substance
+scope: repo
+fix: propose
 owner_role: engineering
 tools: [npx]
 sources:

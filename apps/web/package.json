@@ -1,6 +1,6 @@
 {
   "name": "just-standards-web",
-  "version": "0.7.0",
+  "version": "0.9.2",
   "private": true,
   "description": "The just-standards web app: sign in with GitHub, pick repos and standards, and watch the grid of assets × items.",
   "properties": {
@@ -10,13 +10,13 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "bun src/db/migrate.ts && next build",
+    "vercel-build": "bun src/db/migrate.ts && bun src/catalog/rename-stored.ts && next build",
     "start": "next start",
     "check": "tsc -p . --noEmit",
     "test": "bun test ./src ./app",
     "e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "bun src/db/migrate.ts"
+    "db:migrate": "bun src/db/migrate.ts && bun src/catalog/rename-stored.ts"
   },
   "dependencies": {
     "@justanarthur/modo-ui": "2.10.1",

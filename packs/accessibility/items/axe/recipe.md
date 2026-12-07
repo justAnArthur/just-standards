@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: axe-core (WCAG 2.2 A and AA rules, axe's best practices left out) finds no serious or critical violation on the home page and two pages from the sitemap, at 1366×900. A screen reader names every control, link and image, and text meets contrast.
+The check passes on the PR's preview: axe-core (WCAG 2.2 A and AA rules, axe's best practices left out) finds no serious or critical violation on the home page and four pages spread across the sitemap, at 1366×900. A screen reader names every control, link and image, and text meets contrast.
 
 ## Make what is missing
 Reproduce on the dev server: run axe in Chrome's console (`await import('https://cdn.jsdelivr.net/npm/axe-core/axe.min.js'); (await axe.run({ runOnly: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'] })).violations`) or with Playwright, which the repo may already have. The evidence names each rule and how many nodes fail; fix by rule:
@@ -17,6 +17,20 @@ Reproduce on the dev server: run axe in Chrome's console (`await import('https:/
 
 ## Hand off only when
 A violation is inside a third party's embedded widget (a booking engine iframe, a map, a chat) that the repo can't change: name the vendor and the rule in the PR, and fix everything else.
+
+## Owning layer
+- **ui:** the design system's tokens (contrast) and shared components (`Button`, `IconButton`, form fields) that need a name or a label: fix them there once, every page gets it.
+- **site:** page-level markup: headings, landmarks, labels on the site's own forms, the logo link's name.
+- **toolkit (payload-www):** shared blocks and the media `alt` field when the site imports them; fix upstream, not with a per-site override.
+- **cms-content:** alt text and link text stored in the CMS.
+- Don't touch a third party's embed (booking iframe, chat, map) except to give its iframe a `title`.
+
+## Forbidden shortcuts
+- `aria-hidden="true"` or `role="presentation"` on a control or a content image to make it vanish from axe.
+- An `aria-label` of junk ("button", "link", the same label on every icon) just to give an element a name.
+- Fixing contrast inline on the checked element while the token stays too light.
+- Removing the failing component from the checked pages, or excluding rules or pages from the run.
+- Fixing only the home page while templates behind it keep the violation.
 
 ## Don't
 - Don't hide failing elements with `aria-hidden` or `role="presentation"` when they carry content or are focusable.

@@ -97,7 +97,17 @@ describe('standards worker', () => {
       JSON.stringify({ id: 'haiku', runtime: 'claude-code', model: 'haiku', permission_mode: 'default' }),
     ])
     expect(added.code).toBe(0)
-    expect(added.json()).toEqual({ id: 'haiku', runtime: 'claude-code', profile: '~/.claude', model: 'haiku', permission_mode: 'manual', allow: [] })
+    expect(added.json()).toEqual({
+      id: 'haiku',
+      runtime: 'claude-code',
+      profile: '~/.claude',
+      model: 'haiku',
+      permission_mode: 'manual',
+      allow: [],
+      // the defaults a worker preset gets: a cost cap per run and its reviewer's models
+      max_cost_usd: 10,
+      review: { must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high' },
+    })
 
     const replaced = await standards([
       'worker',

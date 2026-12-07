@@ -20,7 +20,7 @@ export interface CheckRunSummary {
   startedAt: Date | null
   finishedAt: Date | null
   /** Results the run stored, by state. */
-  counts: { pass: number; fail: number; error: number }
+  counts: { pass: number; fail: number; error: number; na: number }
 }
 
 export interface CheckRunDetail extends CheckRunSummary {
@@ -37,7 +37,7 @@ async function countsOf(db: Db, runIds: string[]) {
     : []
   const counts = new Map<string, CheckRunSummary['counts']>()
   for (const row of rows) {
-    const entry = counts.get(row.run) ?? { pass: 0, fail: 0, error: 0 }
+    const entry = counts.get(row.run) ?? { pass: 0, fail: 0, error: 0, na: 0 }
     entry[row.state] = row.n
     counts.set(row.run, entry)
   }
@@ -72,7 +72,7 @@ export async function checkRunsOf(db: Db, businessId: string, limit = 20): Promi
     db,
     rows.map(row => row.id),
   )
-  return rows.map(({ log: _, ...row }) => ({ ...row, counts: counts.get(row.id) ?? { pass: 0, fail: 0, error: 0 } }))
+  return rows.map(({ log: _, ...row }) => ({ ...row, counts: counts.get(row.id) ?? { pass: 0, fail: 0, error: 0, na: 0 } }))
 }
 
 /** One of the business's check runs, with its log; undefined when it isn't the business's. */
@@ -83,5 +83,5 @@ export async function checkRunOf(db: Db, businessId: string, runId: string): Pro
     .leftJoin(user, eq(user.id, checkRun.startedBy))
     .where(and(eq(checkRun.id, runId), eq(checkRun.businessId, businessId)))
   if (!row) return undefined
-  return { ...row, counts: (await countsOf(db, [row.id])).get(row.id) ?? { pass: 0, fail: 0, error: 0 } }
+  return { ...row, counts: (await countsOf(db, [row.id])).get(row.id) ?? { pass: 0, fail: 0, error: 0, na: 0 } }
 }

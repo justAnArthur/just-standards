@@ -1,0 +1,130 @@
+{
+ "items": {
+  "accessibility/accessibility-statement": "legal-eu/accessibility-statement",
+  "accessibility/keyboard-nav": "accessibility/keyboard",
+  "ai-visibility/entity-facts": "content/facts",
+  "analytics/analytics-present": "ops/analytics",
+  "brand/theme-color": "brand/manifest",
+  "eu-consumer/adr-info": "legal-eu/adr",
+  "eu-consumer/company-identity": "legal-eu/company",
+  "eu-consumer/consent-mode": "legal-eu/consent-mode",
+  "eu-consumer/cookie-consent": "legal-eu/cookie-consent",
+  "eu-consumer/email-auth": "security/email-auth",
+  "eu-consumer/privacy-policy": "legal-eu/privacy",
+  "eu-consumer/security-txt": "security/security-txt",
+  "eu-consumer/terms": "legal-eu/terms",
+  "i18n/switcher-keeps-page": "i18n/switcher",
+  "local-business/nap-consistent": "content/facts",
+  "nextjs/async-request-apis": "nextjs/apis-current",
+  "nextjs/deprecated-apis": "nextjs/apis-current",
+  "nextjs/error-pages": "content/not-found",
+  "nextjs/lint": "code-quality/lint",
+  "nextjs/no-segment-config": "nextjs/cache-components",
+  "nextjs/removed-apis": "nextjs/apis-current",
+  "nextjs/use-cache-scope": "nextjs/cache-components",
+  "performance/cwv-field": "performance/cwv",
+  "performance/no-console-errors": "ops/no-console-errors",
+  "repo/agents-md": "code-quality/agents-md",
+  "repo/gitignore": "code-quality/gitignore",
+  "repo/no-env": "code-quality/no-env",
+  "scanners/dependency-vulns": "code-quality/vulns",
+  "scanners/html-valid": "content/html-valid",
+  "scanners/lint-clean": "code-quality/lint",
+  "scanners/observatory": "security/observatory",
+  "scanners/secrets-history": "code-quality/secrets-history",
+  "scanners/typecheck-clean": "code-quality/typecheck",
+  "security/frame-protection": "security/headers",
+  "security/permissions-policy": "security/headers",
+  "security/referrer-policy": "security/headers",
+  "security/server-leak": "security/headers",
+  "seo/hreflang": "i18n/hreflang",
+  "seo/image-alt": "accessibility/alt-text",
+  "seo/url-hygiene": "seo/sitemap",
+  "sharing/og-complete": "sharing/og-tags",
+  "sharing/og-image-size": "sharing/og-image",
+  "sharing/twitter-card": "sharing/og-tags",
+  "website/canonical-host": "seo/canonical-host",
+  "website/charset": "content/charset",
+  "website/domain-expiry": "ops/domain-expiry",
+  "website/hero": "content/hero",
+  "website/html-lang": "accessibility/html-lang",
+  "website/icons": "brand/icons",
+  "website/llms-txt": "ai-visibility/llms-txt",
+  "website/manifest": "brand/manifest",
+  "website/not-found": "content/not-found",
+  "website/og-image": "sharing/og-image",
+  "website/robots-sitemap": "seo/robots",
+  "website/security-headers": "security/headers",
+  "website/sitemap-health": "seo/sitemap",
+  "website/structured-data": "seo/organization",
+  "website/theme-color": "brand/manifest",
+  "website/tls": "security/tls",
+  "website/viewport": "accessibility/viewport"
+ },
+ "packs": {
+  "accessibility": [
+   "legal-eu/accessibility-statement"
+  ],
+  "ai-visibility": [
+   "content/facts"
+  ],
+  "analytics": [
+   "ops/analytics"
+  ],
+  "eu-consumer": [
+   "legal-eu/adr",
+   "legal-eu/company",
+   "legal-eu/consent-mode",
+   "legal-eu/cookie-consent",
+   "legal-eu/privacy",
+   "legal-eu/terms",
+   "security/email-auth",
+   "security/security-txt"
+  ],
+  "local-business": [
+   "content/facts"
+  ],
+  "nextjs": [
+   "code-quality/lint",
+   "content/not-found"
+  ],
+  "performance": [
+   "ops/no-console-errors"
+  ],
+  "repo": [
+   "code-quality/agents-md",
+   "code-quality/gitignore",
+   "code-quality/no-env"
+  ],
+  "scanners": [
+   "code-quality/lint",
+   "code-quality/secrets-history",
+   "code-quality/typecheck",
+   "code-quality/vulns",
+   "content/html-valid",
+   "security/observatory"
+  ],
+  "seo": [
+   "accessibility/alt-text",
+   "i18n/hreflang"
+  ],
+  "website": [
+   "accessibility/html-lang",
+   "accessibility/viewport",
+   "ai-visibility/llms-txt",
+   "brand/icons",
+   "brand/manifest",
+   "content/charset",
+   "content/hero",
+   "content/not-found",
+   "ops/domain-expiry",
+   "security/headers",
+   "security/tls",
+   "seo/canonical-host",
+   "seo/organization",
+   "seo/robots",
+   "seo/sitemap",
+   "sharing/og-image"
+  ]
+ }
+}

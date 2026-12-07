@@ -1,0 +1,30 @@
+// Running a local tool with a deadline, and spacing requests to a public service: for checks that run scanners.
+
+export { exec, type Ran } from '../../core/shell/index.ts'
+
+/** Text without terminal colors, for evidence. */
+// eslint-disable-next-line no-control-regex -- ANSI colour codes start with ESC (\x1b): matching it is the point
+export const plain = (text: string) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+
+const last = new Map<string, number>()
+const turns = new Map<string, Promise<void>>()
+
+/**
+ * Waits until `gapMs` have passed since the last request to `key` started, one caller at a time: a public service's
+ * fair use (the Nu checker) in one process, however many items and assets ask at once.
+ */
+export function spaced(key: string, gapMs: number): Promise<void> {
+  const previous = turns.get(key) ?? Promise.resolve()
+  const turn = previous.then(async () => {
+    const wait = (last.get(key) ?? 0) + gapMs - Date.now()
+    if (wait > 0) await Bun.sleep(wait)
+    last.set(key, Date.now())
+  })
+  turns.set(key, turn)
+  return turn
+}
+
+/** A short list for evidence: the first `max`, and how many more. */
+export function listed(items: string[], max = 5, separator = '; ') {
+  return items.slice(0, max).join(separator) + (items.length > max ? `${separator}and ${items.length - max} more` : '')
+}

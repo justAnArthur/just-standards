@@ -1,0 +1,27 @@
+id: tracked-secrets
+version: 1
+title: No secret in any tracked file
+label: tracked secrets
+why: >-
+  A key committed under another name than `.env` (in `.env.example`, `config.json`, `.envrc`, a source file) leaks to
+  everyone who can read the repo just the same, and `secrets/no-env` doesn't see it. The threshold is no match, in any
+  tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm,
+  SendGrid, private keys), no database URL with a password to a non-local host, and no high-entropy value (20+
+  characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON,
+  YAML, TOML, INI). A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the
+  line, never the value.
+applies_to: [repo]
+group: secrets
+tags: [security]
+severity: must
+strength: substance
+scope: repo
+fix: auto
+layer: site
+sources:
+  - { title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html" }
+  - { title: "GitHub Docs: Supported secret scanning patterns", url: "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns" }
+  - { title: Gitleaks (rules and gitleaks:allow), url: "https://github.com/gitleaks/gitleaks" }
+owner_role: engineering
+check:
+  kind: script

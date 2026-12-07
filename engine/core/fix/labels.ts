@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { cellsOf, checkBusiness } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
-import type { Result, Workspace } from '../workspace/index.ts'
+import { resolveKey, type Result, type Workspace } from '../workspace/index.ts'
 
 /** A PR label naming a standard it touches: `std:website/og-video`. */
 export const LABEL_PREFIX = 'std:'
@@ -113,7 +113,8 @@ export async function recheckLabeled(ws: Workspace, onResult: (result: Result) =
         pending.push(pr.number)
         continue
       }
-      const items = pr.labels.flatMap(label => (label.name.startsWith(LABEL_PREFIX) ? [label.name.slice(LABEL_PREFIX.length)] : []))
+      // a label of an item's old key still names it
+      const items = pr.labels.flatMap(label => (label.name.startsWith(LABEL_PREFIX) ? [resolveKey(ws, label.name.slice(LABEL_PREFIX.length))] : []))
       const recheck: Recheck = { type: 'recheck', repo, pr: pr.number, url: pr.url, items, cells: [] }
       for (const business of ws.businesses) {
         const cells = cellsOf(business, ws).filter(cell => cell.asset.repo?.toLowerCase() === repo && items.includes(cell.item.key))

@@ -1,12 +1,15 @@
 id: live-preview
-version: 1
+version: 2
 title: Editors see a live preview of what they edit
 label: Live preview
 why: >-
   editors who can't see a page before publishing publish to check, and visitors see the drafts
 applies_to: [repo]
-category: content
+group: cms
+tags: [content]
 severity: nice
+strength: format
+scope: repo
 sources:
   - title: Payload docs, Live Preview
     url: https://payloadcms.com/docs/live-preview/overview

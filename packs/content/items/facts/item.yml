@@ -1,0 +1,21 @@
+id: facts
+version: 2
+title: Name, address, phone and hours are stated in plain text
+label: entity facts
+why: AI assistants and local search quote a business's facts from its own site; facts that are missing, only in an image, or different in JSON-LD get answered wrong
+applies_to: [website]
+group: identity
+tags: [ai, legal]
+severity: should
+strength: substance
+scope: pages
+layer: cms-content
+aliases: [ai-visibility/entity-facts, local-business/nap-consistent]
+owner_role: content
+sources:
+  - title: 'Google Search Central: Local business (LocalBusiness) structured data'
+    url: 'https://developers.google.com/search/docs/appearance/structured-data/local-business'
+  - title: 'Google Search Central: General structured data guidelines (content must be visible on the page)'
+    url: 'https://developers.google.com/search/docs/appearance/structured-data/sd-policies'
+check:
+  kind: script
