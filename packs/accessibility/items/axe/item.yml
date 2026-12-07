@@ -1,13 +1,17 @@
 id: axe
-version: 1
+version: 2
 title: No serious or critical axe-core violations
 label: axe
 why: >-
   the EAA asks for WCAG 2.1 AA (through EN 301 549); axe-core's serious and critical findings (contrast, missing labels,
-  unnamed buttons and links, images without alt) are the barriers that stop a screen-reader or low-vision visitor from booking
+  unnamed buttons and links, images without alt) on every page are the barriers that stop a screen-reader or low-vision visitor from booking
 applies_to: [website, webapp]
-category: accessibility
+group: page
+tags: [accessibility]
 severity: must
+strength: external
+scope: crawl
+layer: site
 owner_role: engineering
 sources:
   - title: 'W3C: Web Content Accessibility Guidelines (WCAG) 2.2'
@@ -19,8 +23,8 @@ sources:
 check:
   kind: browser
   pages: [/]
-  # and two pages spread across the sitemap: the fleet, a location, the contact page
-  sample: 2
+  # and four pages spread across the sitemap (five in all): the fleet, a location, the contact page, a post
+  sample: 4
   viewport: desktop
   expect:
     - axe: { impact: [serious, critical] }

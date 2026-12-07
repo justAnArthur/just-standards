@@ -172,6 +172,11 @@ export const MERGE_METHODS = ['merge', 'squash', 'rebase']
 export async function mergePr(ws: Workspace, id: string, method = 'merge') {
   if (!MERGE_METHODS.includes(method)) throw new RunError(`--method is one of ${MERGE_METHODS.join(', ')}`)
   const record = await withPr(ws, id)
+  // A change a reviewer rejected, or one left as a proposal, is a person's decision, not a merge.
+  if (record.outcome === 'rejected' || record.outcome === 'proposal')
+    throw new RunError(
+      `run ${id} was ${record.outcome === 'rejected' ? 'rejected by its reviewer' : 'turned into a proposal'}: merge it on GitHub if a person decided so`,
+    )
   const merged = await run([ghBin(), 'pr', 'merge', record.pr.url, `--${method}`])
   if (!merged.ok) throw new RunError(`gh pr merge ${record.pr.url}: ${merged.stderr}`)
   await syncRun(ws, record)

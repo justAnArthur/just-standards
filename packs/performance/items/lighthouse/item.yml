@@ -1,11 +1,15 @@
 id: lighthouse
-version: 1
+version: 2
 title: Lighthouse performance 90+ on mobile
 label: Lighthouse
 why: the lab score names what makes the page slow before field data shows it, on a mid-range phone and a slow network
 applies_to: [website, webapp]
-category: performance
-severity: should
+group: lab
+tags: [performance]
+severity: nice  # a diagnostic: field data (performance/cwv) is the verdict
+strength: external
+scope: home
+layer: site
 preview: false
 owner_role: engineering
 sources:

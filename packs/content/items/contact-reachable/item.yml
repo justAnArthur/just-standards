@@ -1,11 +1,14 @@
 id: contact-reachable
-version: 1
+version: 2
 title: Every page offers a way to get in touch
 label: contact reachable
 why: "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone"
 applies_to: [website]
-category: conversion
+group: page
+tags: [conversion]
 severity: must
+strength: substance
+scope: crawl
 owner_role: content
 sources:
   - title: 'E-Commerce Directive 2000/31/EC, Article 5: general information to be provided (incl. e-mail address)'

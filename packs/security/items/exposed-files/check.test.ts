@@ -20,8 +20,19 @@ const leaky = site({
   '/.vscode/settings.json': text('<!doctype html><html><body>404</body></html>', 'text/html'),
 })
 const forbidden = Bun.serve({ port: 0, fetch: () => new Response('Forbidden', { status: 403 }) })
+// /.env and /.git/HEAD blocked, but a copy of .env, the git index and a backup named after the host still served
+const copies = site({
+  '/': page,
+  '/.env': () => new Response('Not found', { status: 404 }),
+  '/.git/HEAD': () => new Response('Forbidden', { status: 403 }),
+  '/.env.bak': text('STRIPE_SECRET_KEY=sk_live_x\n'),
+  '/.git/index': text(new Uint8Array([0x44, 0x49, 0x52, 0x43, 0, 0, 0, 2]), 'application/octet-stream'),
+  '/localhost.zip': text(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 20, 0]), 'application/zip'),
+})
+// a plain-text soft 404 is no Subversion working copy
+const plain = Bun.serve({ port: 0, fetch: () => new Response('404\n') })
 afterAll(() => {
-  for (const server of [soft.server, softAll, leaky.server, forbidden]) server.stop(true)
+  for (const server of [soft.server, softAll, leaky.server, forbidden, copies.server, plain]) server.stop(true)
 })
 
 const ctx = (url: string) => ({ ...soft.ctx(), asset: { id: 'site', kind: 'website' as const, url } })
@@ -40,6 +51,17 @@ test('the real files fail, by their content', async () => {
   expect(outcome.evidence).toContain('/.git/HEAD, /.env, /.DS_Store')
   expect(outcome.evidence).not.toContain('.vscode')
   expect(outcome.evidence).toContain('environment secrets')
+})
+
+test('junk: blocking /.env and /.git/HEAD while .env.bak, .git/index and a host-named backup are served fails', async () => {
+  const outcome = await exposedFiles(copies.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/.git/index, /.env.bak, /localhost.zip')
+  expect(outcome.evidence).toContain('a backup archive')
+})
+
+test('a plain-text 404 body on every path passes', async () => {
+  expect((await exposedFiles(ctx(`http://localhost:${plain.port}`))).state).toBe('pass')
 })
 
 test('a site that does not answer is an error', async () => {

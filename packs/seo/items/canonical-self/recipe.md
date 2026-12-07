@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every page in the sitemap (and the home page) has exactly one `<link rel="canonical">` with its own absolute URL, on the production host, in the spelling the site serves (www or not, trailing slash or not).
+The check passes on the PR's preview, and every crawled page (the home page, the sitemap's and those its links reach) has exactly one `<link rel="canonical">` with its own absolute URL, on the production host, in the spelling the site serves (www or not, trailing slash or not), and keeps naming that clean URL when asked for with a query string (`?utm_source=…`).
 
 ## Make what is missing
 - One function builds the canonical from the route's path and the production origin; every page uses it.
@@ -13,7 +13,19 @@ The check passes on the PR's preview, and every page in the sitemap (and the hom
 - **Astro / static:** `new URL(Astro.url.pathname, Astro.site)` in the layout's `<head>`, with `site` set in `astro.config`.
 
 ## Hand off only when
-Nothing on this item needs a person. Which host is canonical is the one that answers 200 (see `website/canonical-host`), not a choice to ask about.
+Nothing on this item needs a person. Which host is canonical is the one that answers 200 (see `seo/canonical-host`), not a choice to ask about.
+
+## Owning layer
+- **Next.js / Astro / static:** the site's metadata: one canonical helper fed by the route's path and the production origin (`metadataBase`, `Astro.site`).
+- **Payload + Next on the shared toolkit (payload-www):** when the toolkit renders the metadata, the canonical is built there for every site; the site only provides its origin. A document's "canonical URL" override is CMS content.
+- Don't touch: the sitemap (except to drop a page that rightly canonicalizes elsewhere), robots.txt, or another site's origin in a shared repo.
+
+## Forbidden shortcuts
+- A canonical built from the request URL (`request.url`, `headers().get('host')` plus the path and query): every spelling then names itself.
+- A canonical carrying the query string or tracking parameters.
+- One canonical for every page (the home page, or the layout's `canonical: '/'` inherited).
+- A second canonical tag added beside the wrong one instead of replacing it.
+- Removing pages from the sitemap so their wrong canonical isn't read.
 
 ## Don't
 - Canonicalize every page to the home page, or to the default language's version of a translated page.

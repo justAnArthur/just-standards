@@ -1,0 +1,20 @@
+id: og-tags
+version: 3
+title: Every page's share card names that page
+label: og tags
+why: a share card takes its title, text, link and image from Open Graph; a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page. The site name, locale and X's large card make it better and are reported, not required
+applies_to: [website, webapp]
+group: tags
+tags: [sharing, seo]
+severity: must
+strength: substance
+scope: crawl
+aliases: [sharing/og-complete, sharing/twitter-card]
+owner_role: seo
+sources:
+  - title: 'The Open Graph protocol: basic and optional metadata'
+    url: 'https://ogp.me/#metadata'
+  - title: 'X Developer Platform: Summary card with large image'
+    url: 'https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image'
+check:
+  kind: script

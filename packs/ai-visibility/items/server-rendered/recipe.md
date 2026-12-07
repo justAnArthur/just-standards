@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: the home page's HTML as served, before any JavaScript runs, has an `h1` with text and the main content (at least 120 words in `<main>`, or in the body outside header, nav and footer). `curl <url>` shows what a visitor reads.
+The check passes on the PR's preview: every crawled page's HTML as served, before any JavaScript runs, has an `h1` with text and its own main content (at least 120 words in `<main>`, or in the body outside header, nav and footer), not filler and not the same shell on every page; the text its scripts carry is in the HTML too; and Googlebot and GPTBot get the page a browser gets. `curl <url>` shows what a visitor reads.
 
 ## Make what is missing
 - Find what renders on the client only: a page or layout marked `'use client'` that fetches in `useEffect`, a component loaded with `dynamic(..., { ssr: false })`, a `useSearchParams()` without a `<Suspense>` boundary (Next then bails out to client rendering and the HTML carries an empty boundary), or a SPA that mounts into `<div id="root">`.
@@ -18,3 +18,15 @@ Never: the content is in the repo, it only renders in the wrong place.
 ## Don't
 - Don't hide a copy of the text for crawlers only (cloaking): what the HTML says must be what visitors see.
 - Don't pad the page with filler to reach the word count.
+
+## Owning layer
+- **Site:** the page and layout components: data fetching on the server, `'use client'` pushed down to the interactive leaves, `<Suspense>` boundaries with content.
+- **Toolkit (payload-www):** shared blocks and the CMS page renderer, when they render on the client only.
+- **UI library (modo-ui):** a component that renders its content only after mount: fix it there.
+- **Infra:** a CDN or middleware that serves crawlers a different response.
+
+## Forbidden shortcuts
+- Filler (lorem ipsum, keyword lists) in the shell to reach the word count while the real content comes in a script.
+- One static paragraph in the layout, the same on every page.
+- A prerendered copy served to crawlers only (user-agent sniffing): cloaking.
+- Text in a `<noscript>` block or a hidden element that visitors never see.

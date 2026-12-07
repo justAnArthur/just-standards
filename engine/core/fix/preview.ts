@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { alias, authorize, cellsOf, checkCell } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
-import { ConfigError, type Preview, type RunRecord, type Workspace } from '../workspace/index.ts'
+import { ConfigError, type Preview, resolveKey, type RunRecord, type Workspace } from '../workspace/index.ts'
 
 const BYPASS_HEADER = 'x-vercel-protection-bypass'
 
@@ -64,7 +64,9 @@ export async function checkPreview(ws: Workspace, record: RunRecord, sha: string
   const asset = business?.assets.find(a => a.id === record.asset)
   if (!business || !asset?.repo) return { sha, checked_at, results: [], note: `${record.business}/${record.asset} is gone, or has no repo` }
 
-  const all = cellsOf(business, ws).filter(cell => cell.asset.id === asset.id && record.items.includes(cell.item.key))
+  // a record written before an item moved names it by its old key
+  const items = record.items.map(key => resolveKey(ws, key))
+  const all = cellsOf(business, ws).filter(cell => cell.asset.id === asset.id && items.includes(cell.item.key))
   const cells = all.filter(cell => cell.item.preview)
   const skipped = all.filter(cell => !cell.item.preview).map(cell => cell.item.key)
   const base = { sha, checked_at, ...(skipped.length ? { skipped } : {}) }

@@ -41,3 +41,25 @@ test('a server variable read in a Client Component fails', async () => {
   const outcome = await run({ 'components/Search.tsx': "'use client'\nexport function Search() {\n  return fetch(process.env.API_URL)\n}\n" })
   expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('components/Search.tsx:3 (API_URL is empty in a Client Component)') })
 })
+
+test('junk: a secret under an innocent NEXT_PUBLIC_ name, by value or by reference, fails without showing the value', async () => {
+  const outcome = await run({
+    '.env.production': `NEXT_PUBLIC_FOO=sk_live_${'a'.repeat(24)}\nNEXT_PUBLIC_DB=\${DATABASE_PASSWORD}\n`,
+    'next.config.ts': 'export default {\n  env: { NEXT_PUBLIC_BAR: process.env.STRIPE_SECRET_KEY, CMS_TOKEN: process.env.CMS_TOKEN },\n}\n',
+  })
+  expect(outcome.state).toBe('fail')
+  for (const hit of [
+    ".env.production:1 (NEXT_PUBLIC_FOO holds a secret's value",
+    '.env.production:2 (NEXT_PUBLIC_DB takes DATABASE_PASSWORD',
+    'next.config.ts:2 (NEXT_PUBLIC_BAR takes STRIPE_SECRET_KEY',
+    'next.config.ts (env.CMS_TOKEN inlines a secret',
+  ])
+    expect(outcome.evidence).toContain(hit)
+  expect(outcome.evidence).not.toContain('sk_live')
+})
+
+test('a Supabase anon JWT under NEXT_PUBLIC_ is public by design; its service-role JWT is not', async () => {
+  const jwt = (role: string) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.c2lnbmF0dXJlX3NpZ24`
+  expect((await run({ '.env.example': `NEXT_PUBLIC_SUPABASE_ANON_KEY=${jwt('anon')}\n` })).state).toBe('pass')
+  expect((await run({ '.env.example': `NEXT_PUBLIC_SUPABASE_KEY=${jwt('service_role')}\n` })).state).toBe('fail')
+})

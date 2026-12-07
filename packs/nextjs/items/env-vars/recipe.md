@@ -13,6 +13,18 @@ The check passes on the PR's branch, the feature that used each variable still w
 ## Hand off only when
 Never for the code. A secret that was already deployed under `NEXT_PUBLIC_` is public: name rotating it at its provider as what a person must do, alongside the PR.
 
+## Owning layer
+- **Next.js site:** the code that reads the variable, the app's `next.config` `env` option, and the tracked env templates (`.env.example`, Dockerfile, vercel.json).
+- **Infra:** the real values live in the host's environment settings (Vercel, the server's env file), never in the repo; rotating a leaked key is the owner's job: say which key in the PR.
+- **Payload + Next (payload-www):** a shared config helper that inlines a variable is fixed in the toolkit.
+
+## Forbidden shortcuts
+- Renaming `NEXT_PUBLIC_STRIPE_SECRET` to an innocent `NEXT_PUBLIC_FOO` that still holds the secret.
+- Copying a server secret into a public name (`NEXT_PUBLIC_X=${SECRET}`, `NEXT_PUBLIC_X: process.env.SECRET`).
+- Inlining a secret through next.config's `env` option, which reaches every bundle whatever its prefix.
+- Reading a server variable in a Client Component through `next.config` `env` just to make it non-empty, when it is a secret.
+- Deleting the env template line instead of moving the read to the server.
+
 ## Don't
 - Don't keep the old `NEXT_PUBLIC_` name "for compatibility": it still lands in the bundle.
 - Don't pass a secret to a Client Component as a prop: that publishes it too.
