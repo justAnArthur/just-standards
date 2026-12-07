@@ -1,0 +1,14 @@
+id: brand
+version: 1
+title: Brand
+description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
+kind: outcome
+items:
+  # identity
+  - icons
+  - manifest
+  - theme-color
+changelog:
+  - version: 1
+    date: 2026-12-06
+    notes: "Items in groups (identity); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/icons → brand/icons; website/manifest → brand/manifest; website/theme-color → brand/theme-color."

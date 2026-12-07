@@ -4,8 +4,11 @@ title: A Referrer-Policy that keeps paths and queries in-house
 label: referrer policy
 why: without it, older browsers and in-app webviews send the full URL (booking IDs, search parameters, tokens in links) to every third-party script, image and link target
 applies_to: [website, webapp]
-category: security
+group: headers
+tags: [security, privacy]
 severity: should
+strength: format
+scope: home
 owner_role: engineering
 sources:
   - title: 'MDN: Referrer-Policy'

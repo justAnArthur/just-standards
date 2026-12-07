@@ -1,0 +1,16 @@
+id: ops
+version: 1
+title: Operations
+description: 'What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.'
+kind: outcome
+items:
+  # domain
+  - domain-expiry
+  # measurement
+  - analytics
+  # runtime
+  - no-console-errors
+changelog:
+  - version: 1
+    date: 2026-12-06
+    notes: "Items in groups (domain, measurement, runtime); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/domain-expiry → ops/domain-expiry; analytics/analytics-present → ops/analytics; performance/no-console-errors → ops/no-console-errors."

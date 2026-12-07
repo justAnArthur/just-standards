@@ -24,6 +24,14 @@ _Avoid_: ruleset, profile, category
 One standard in a **Pack**: why it matters, the **Check** that measures it and the **Recipe** that fixes it.
 _Avoid_: rule, requirement, standard (for one item)
 
+**Group**:
+The **Items** of a **Pack** that one fix site serves, such as a site's security headers.
+_Avoid_: section, category
+
+**Alias**:
+A key an **Item** had before it moved or merged, by which saved results, **Waivers** and labels still find it.
+_Avoid_: redirect, legacy id
+
 **Check**:
 How an **Item** is measured on an **Asset**, ending in pass, fail, error or not applicable, with evidence.
 _Avoid_: test, audit, probe
@@ -33,7 +41,7 @@ The instructions a **Worker** follows to make an **Item** pass, and when to hand
 _Avoid_: playbook, fix guide
 
 **Cell**:
-One **Item** on one **Asset**: the unit the grid shows and a **Fix run** works on.
+One **Item** on one **Asset**: the unit the grid shows and a **Fix run** works on. Not applicable when the asset lacks the feature the item is for.
 _Avoid_: finding, result row
 
 **Waiver**:

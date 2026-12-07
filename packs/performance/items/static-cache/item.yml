@@ -4,8 +4,11 @@ title: Hashed assets cached for a year, HTML compressed
 label: static cache
 why: a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML compressed
 applies_to: [website, webapp]
-category: performance
+group: delivery
+tags: [performance]
 severity: should
+strength: format
+scope: home
 owner_role: engineering
 sources:
   - title: 'web.dev: Prevent unnecessary network requests with the HTTP Cache'

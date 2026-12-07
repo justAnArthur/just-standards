@@ -13,7 +13,7 @@ The check passes on the PR's preview, and every page in the sitemap (and the hom
 - **Astro / static:** `new URL(Astro.url.pathname, Astro.site)` in the layout's `<head>`, with `site` set in `astro.config`.
 
 ## Hand off only when
-Nothing on this item needs a person. Which host is canonical is the one that answers 200 (see `website/canonical-host`), not a choice to ask about.
+Nothing on this item needs a person. Which host is canonical is the one that answers 200 (see `seo/canonical-host`), not a choice to ask about.
 
 ## Don't
 - Canonicalize every page to the home page, or to the default language's version of a translated page.

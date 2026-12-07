@@ -11,6 +11,7 @@ import {
   loadWorkspace,
   readSources,
   removeBusiness,
+  resolveKey,
   removeWorker,
   type Result,
   setBusiness,
@@ -33,7 +34,7 @@ import {
   syncRuns,
   transcriptOf,
 } from '../core/fix/index.ts'
-import { checkSources, importProblems, recipeProblems, strictProblems } from '../core/catalog/index.ts'
+import { adoptionWarnings, checkSources, importProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
 import { env } from '../core/env/index.ts'
 
@@ -106,6 +107,7 @@ const GLYPH: Record<CellStatus['state'], string> = {
   'pass-older': paint(32, 'v'),
   fail: paint(31, '✕'),
   error: paint(33, '!'),
+  na: paint(90, '∅'),
   stale: paint(90, '◷'),
   unchecked: paint(90, '·'),
   waived: paint(90, '–'),
@@ -133,10 +135,10 @@ async function check(ws: Workspace, ids: string[]) {
   for (const business of pick(ws, ids)) {
     const cells = cellsOf(business, ws).filter(
       cell =>
-        (!flags.item || cell.item.key === flags.item) &&
+        (!flags.item || cell.item.key === resolveKey(ws, flags.item)) &&
         (!flags.asset || cell.asset.id === flags.asset) &&
         // A probe a firewall reads as an attack runs only when named, or where the business allows it.
-        (!cell.item.intrusive || business.intrusive || flags.item === cell.item.key),
+        (!cell.item.intrusive || business.intrusive || (!!flags.item && resolveKey(ws, flags.item) === cell.item.key)),
     )
     if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
     await checkBusiness(ws, business, cells, printResult)
@@ -152,7 +154,7 @@ async function status(ws: Workspace, ids: string[]) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
     }
-    const counted = cells.filter(cell => cell.state !== 'waived')
+    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na')
     const passing = counted.filter(cell => cell.state === 'pass').length
     console.log(`\n${business.name} · ${passing}/${counted.length} passing`)
     for (const cell of cells) {
@@ -175,7 +177,15 @@ async function model(ws: Workspace) {
       items: await Promise.all(entries.map(async ({ dir, ...item }) => ({ ...item, recipe: await readRecipe(dir) }))),
     })),
   )
-  return { dir: ws.dir, businesses: ws.businesses, packs, workers: ws.workers }
+  // Old keys of moved items, and the items that moved out of each pack: an app maps saved results and waivers with them.
+  return {
+    dir: ws.dir,
+    businesses: ws.businesses,
+    packs,
+    workers: ws.workers,
+    aliases: Object.fromEntries(ws.aliases),
+    pack_aliases: Object.fromEntries(ws.packAliases),
+  }
 }
 
 async function main() {
@@ -219,6 +229,8 @@ async function main() {
     const imports = await importProblems(ws)
     // A pass means a real solution only if junk fails: strict packs must hold to these, the rest are warned (packs/README.md).
     const findings = await strictProblems(ws)
+    const taxonomy = taxonomyProblems(ws)
+    for (const warning of [...adoptionWarnings(ws), ...(ws.shadowed ?? [])]) console.error(`warning: ${warning}`)
     const strict = findings.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
     const warned = findings.filter(finding => !finding.strict)
     const report = (title: string, problems: string[]) => (problems.length ? [`${problems.length} ${title}:`, ...problems.map(p => `  ${p}`)] : [])
@@ -227,13 +239,14 @@ async function main() {
       console.error(`warning: ${warned.length} strict-rule findings on ${items} items of packs not yet strict (standards validate --warnings lists them)`)
       if (flags.warnings) console.error(warned.map(finding => `  ${finding.item}: ${finding.problem}`).join('\n'))
     }
-    if (recipes.length + imports.length + strict.length === 0) return console.log(`${counts}: valid`)
+    if (recipes.length + imports.length + strict.length + taxonomy.length === 0) return console.log(`${counts}: valid`)
     console.error(
       [
         counts,
         ...report("recipes don't follow packs/RECIPE.md", recipes),
         ...report('imports reach outside their pack', imports),
         ...report('items break the strict rules of their pack', strict),
+        ...report('items contradict their own declaration or requires', taxonomy),
       ].join('\n'),
     )
     process.exit(1)

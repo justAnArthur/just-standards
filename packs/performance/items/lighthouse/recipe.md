@@ -3,7 +3,7 @@ The check passes on the PR's preview: PageSpeed Insights' mobile Lighthouse run 
 
 ## Make what is missing
 Read the report's opportunities and diagnostics (PageSpeed Insights for the preview URL, or `npx lighthouse <url> --preset=perf --form-factor=mobile`), and fix the largest first:
-- **Largest Contentful Paint / Speed Index:** see `performance/cwv-field`: hero image size, format and preload; render-blocking CSS and fonts.
+- **Largest Contentful Paint / Speed Index:** see `performance/cwv`: hero image size, format and preload; render-blocking CSS and fonts.
 - **Total Blocking Time:** less JavaScript on first load: server components, `dynamic()` imports for below-the-fold widgets, third parties through `next/script` with `afterInteractive` or `lazyOnload`, no full libraries for one function.
 - **Unused JS/CSS:** drop dead dependencies and global CSS nobody uses.
 - **Images:** modern formats, sizes matching the display, lazy loading below the fold.

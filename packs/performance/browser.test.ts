@@ -72,14 +72,14 @@ describe.skipIf(!available)('page-weight', () => {
 
 describe.skipIf(!available)('no-console-errors', () => {
   test('names the uncaught exception and the failed resource with its URL', async () => {
-    const outcome = await checkItem('performance/no-console-errors', site.url('/errors/'))
+    const outcome = await checkItem('ops/no-console-errors', site.url('/errors/'))
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('2 console errors')
     expect(outcome.evidence).toContain('/missing.png')
     expect(outcome.evidence).toContain('Uncaught ReferenceError')
   })
   test('a quiet page passes', async () => {
-    expect((await checkItem('performance/no-console-errors', site.url('/quiet/'))).state).toBe('pass')
+    expect((await checkItem('ops/no-console-errors', site.url('/quiet/'))).state).toBe('pass')
   })
 })
 

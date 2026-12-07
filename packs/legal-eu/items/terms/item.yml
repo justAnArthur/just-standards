@@ -1,0 +1,23 @@
+id: terms
+version: 1
+title: The terms are linked from the home page
+label: terms
+why: a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; Slovak and EU consumer law make them binding only when they were available
+applies_to: [website, webapp]
+group: policies
+tags: [legal]
+severity: should  # must again once rewritten to check substance (a presence item can't be must)
+strength: presence
+scope: home
+layer: cms-content
+aliases: [eu-consumer/terms]
+owner_role: legal
+sources:
+  - title: 'Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts'
+    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6'
+  - title: 'E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce'
+    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217'
+  - title: 'Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 Všeobecné informačné povinnosti obchodníka'
+    url: 'https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5'
+check:
+  kind: script

@@ -1,0 +1,30 @@
+id: headers
+version: 2
+title: Basic security headers
+label: security headers
+why: HSTS keeps visitors on HTTPS and nosniff stops browsers guessing content types; scanners and buyers check both
+applies_to: [website, webapp]
+group: headers
+tags: [security]
+severity: must
+strength: format
+scope: home
+aliases: [website/security-headers]
+owner_role: engineering
+sources:
+  - title: 'MDN: Strict-Transport-Security'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security'
+  - title: 'MDN: X-Content-Type-Options'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options'
+  - title: 'OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security'
+    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts'
+check:
+  kind: http
+  requests:
+    - path: /
+      expect:
+        - header: strict-transport-security
+          # at least a year (31536000 s), what MDN, OWASP and the HSTS preload list ask for
+          matches: 'max-age=(\d{9,}|[4-9]\d{7}|3[2-9]\d{6}|31[6-9]\d{5}|315[4-9]\d{4}|3153[6-9]\d{3})\b'
+        - header: x-content-type-options
+          equals: nosniff

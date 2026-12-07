@@ -5,8 +5,12 @@ label: Redirects
 why: >-
   pages get renamed and sites get migrated; without redirects editors can add, old links and backlinks end on a 404 and their ranking is lost
 applies_to: [repo]
-category: seo
+group: cms
+tags: [seo]
 severity: should
+strength: presence
+scope: repo
+fix: propose
 sources:
   - title: Payload docs, Redirects Plugin
     url: https://payloadcms.com/docs/plugins/redirects

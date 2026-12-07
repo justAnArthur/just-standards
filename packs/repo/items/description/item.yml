@@ -4,8 +4,12 @@ title: One-line description
 label: description
 why: the description is what GitHub search, link previews and profile pages show
 applies_to: [repo]
-category: docs
+group: metadata
+tags: [docs]
 severity: should
+strength: format
+scope: github
+layer: person
 owner_role: engineering
 check:
   kind: github

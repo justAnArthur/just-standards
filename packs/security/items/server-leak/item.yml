@@ -4,8 +4,11 @@ title: Headers don't name the framework or software versions
 label: version banner
 why: X-Powered-By and versioned Server headers tell a scanner which known vulnerabilities to try first, and say nothing a visitor needs
 applies_to: [website, webapp]
-category: security
+group: headers
+tags: [security]
 severity: nice
+strength: format
+scope: home
 owner_role: engineering
 sources:
   - title: 'OWASP HTTP Headers Cheat Sheet: Server and X-Powered-By'

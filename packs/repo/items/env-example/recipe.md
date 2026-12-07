@@ -18,4 +18,4 @@ Never: names and purposes come from the code, and values are placeholders.
 
 ## Don't
 - Don't copy values from a `.env`, `.env.local` or the hosting dashboard, not even "test" ones.
-- Don't add `.env` itself (that's `repo/no-env`).
+- Don't add `.env` itself (that's `code-quality/no-env`).
