@@ -1,0 +1,28 @@
+id: no-console-errors
+version: 2
+title: No JavaScript errors on the home page and four others, scrolled to the end
+label: console errors
+why: >-
+  an uncaught exception or a failed resource is a feature that broke silently, such as a form that doesn't send, a gallery that doesn't open, a tag that doesn't fire
+applies_to: [website, webapp]
+group: runtime
+tags: [ops]
+severity: should
+strength: substance
+scope: crawl
+layer: site
+aliases: [performance/no-console-errors]
+owner_role: engineering
+sources:
+  - title: 'Chrome for Developers (Lighthouse): Browser errors were logged to the console'
+    url: 'https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console'
+check:
+  kind: browser
+  pages: [/]
+  # and four pages from the sitemap: templates break where the home page doesn't
+  sample: 4
+  # scrolls each page first: lazy sections and embeds throw too
+  script: check.ts
+  viewport: mobile
+  expect:
+    - console: {}

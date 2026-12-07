@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
+import { notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
 
@@ -12,7 +13,20 @@ export interface Cell {
   item: LoadedItem
 }
 
-export type CellState = 'pass' | 'pass-older' | 'fail' | 'error' | 'stale' | 'unchecked' | 'waived'
+/** `na`: the item doesn't apply (its feature is absent, or a stricter item that passes implies it). */
+export type CellState =
+  | 'pass'
+  | 'pass-older'
+  | 'fail'
+  | 'error'
+  | 'na'
+  | 'stale'
+  | 'unchecked'
+  | 'waived'
+  // with fix runs read in (engine/core/fix/status.ts): a pass whose change no reviewer accepted, a rejected change, a proposal
+  | 'pass-unreviewed'
+  | 'rejected'
+  | 'proposal'
 
 export interface CellStatus {
   asset: string
@@ -23,29 +37,42 @@ export interface CellStatus {
   waiver?: Business['waivers'][number]
   /** Required items that don't pass yet, on this asset or one sharing its repo: no worker is sent until they do. */
   blocked_by?: string[]
+  /** The passing item that makes this one not applicable. */
+  implied_by?: string
 }
 
 const cellKey = (asset: string, item: string) => `${asset}:${item}`
 const today = () => new Date().toISOString().slice(0, 10)
 
-/** The cells a business has: each adopted pack's items at its version, on the assets of a matching kind. */
+/**
+ * The items one entry of a business's `packs` adopts: the pack's at its version, and the items that moved out of it
+ * (all of them for a pack that is gone), so a move never drops a standard a business adopted.
+ */
+function adopted(ref: string, ws: Workspace): LoadedItem[] {
+  const [id, pinned] = ref.split('@') as [string, string | undefined]
+  const pack = ws.packs.get(id)
+  const version = pinned ? Number(pinned) : pack?.version
+  const own = pack ? pack.entries.filter(item => item.since <= (version as number)) : []
+  const moved = (ws.packAliases?.get(id) ?? []).flatMap(key => ws.packs.get(key.split('/')[0] as string)?.entries.find(item => item.key === key) ?? [])
+  return [...own, ...moved]
+}
+
+/** The cells a business has: each adopted pack's items at its version, on the assets of a matching kind; each item once. */
 export function cellsOf(business: Business, ws: Workspace): Cell[] {
-  return business.packs.flatMap(ref => {
-    const [id, pinned] = ref.split('@') as [string, string | undefined]
-    const pack = ws.packs.get(id)
-    if (!pack) return []
-    const version = pinned ? Number(pinned) : pack.version
-    const items = pack.entries.filter(item => item.since <= version)
-    return items.flatMap(item =>
-      business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset)).map(asset => ({ asset, item })),
-    )
-  })
+  const seen = new Set<string>()
+  return business.packs.flatMap(ref =>
+    adopted(ref, ws).flatMap(item => {
+      if (seen.has(item.key)) return []
+      seen.add(item.key)
+      return business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset)).map(asset => ({ asset, item }))
+    }),
+  )
 }
 
 /** An item with `applies_when` applies only where the asset's checkout has that dependency in that range. */
 function usesDependency(item: LoadedItem, asset: Asset) {
   const when = item.applies_when
-  if (!when) return true
+  if (!when?.dependency) return true
   if (!asset.path) return false
   const version = dependencyVersion(expandHome(asset.path), when.dependency)
   if (!version) return false
@@ -54,7 +81,11 @@ function usesDependency(item: LoadedItem, asset: Asset) {
 
 export function waiverOf(business: Business, cell: Cell) {
   return business.waivers.find(
-    waiver => waiver.item === cell.item.key && (!waiver.asset || waiver.asset === cell.asset.id) && (!waiver.until || waiver.until >= today()),
+    // a waiver written for an item's old key keeps waiving it
+    waiver =>
+      (waiver.item === cell.item.key || cell.item.aliases.includes(waiver.item)) &&
+      (!waiver.asset || waiver.asset === cell.asset.id) &&
+      (!waiver.until || waiver.until >= today()),
   )
 }
 
@@ -72,7 +103,8 @@ async function writeResults(ws: Workspace, business: string, results: Record<str
 
 export async function checkCell(business: Business, cell: Cell, wsDir?: string): Promise<Result> {
   const started = performance.now()
-  const outcome = await runCheck({ business, asset: cell.asset, item: cell.item, wsDir })
+  // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
+  const outcome = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir }))
   return {
     business: business.id,
     asset: cell.asset.id,
@@ -103,8 +135,17 @@ function stateOf(item: LoadedItem, result: Result | undefined): CellState {
   if (!result) return 'unchecked'
   const age = (Date.now() - Date.parse(result.checked_at)) / 86_400_000
   if (age > STALE_DAYS) return 'stale'
-  if (result.state === 'pass' && result.item_version < item.version) return 'pass-older'
+  // a pass of an older version, or saved under the item's old key before it moved, is a pass of something else
+  if (result.state === 'pass' && (result.item_version < item.version || result.item !== item.key)) return 'pass-older'
   return result.state
+}
+
+/** A cell's saved result: under its key now, else the newest under one of its old keys (a result saved before it moved). */
+export function resultOf(results: Record<string, Result>, asset: string, item: Pick<LoadedItem, 'key' | 'aliases'>) {
+  const now = results[cellKey(asset, item.key)]
+  if (now) return now
+  const older = item.aliases.map(alias => results[cellKey(asset, alias)]).filter((result): result is Result => !!result)
+  return older.sort((a, b) => b.checked_at.localeCompare(a.checked_at))[0]
 }
 
 const sameRepo = (a: Asset, b: Asset) => !!a.repo && !!b.repo && a.repo.toLowerCase() === b.repo.toLowerCase()
@@ -118,17 +159,30 @@ export function blockersOf(business: Business, ws: Workspace, cell: Cell, result
   const all = cellsOf(business, ws)
   return cell.item.requires.filter(key => {
     const related = all.filter(other => other.item.key === key && (other.asset.id === cell.asset.id || sameRepo(other.asset, cell.asset)))
-    return related.length > 0 && !related.some(other => results[cellKey(other.asset.id, key)]?.state === 'pass' || waiverOf(business, other))
+    // a required item that doesn't apply (na) blocks nothing
+    return (
+      related.length > 0 &&
+      !related.some(other => ['pass', 'na'].includes(resultOf(results, other.asset.id, other.item)?.state ?? '') || waiverOf(business, other))
+    )
   })
 }
 
 export async function statusOf(ws: Workspace, business: Business): Promise<CellStatus[]> {
   const results = await readResults(ws, business.id)
-  return cellsOf(business, ws).map(cell => {
-    const result = results[cellKey(cell.asset.id, cell.item.key)]
+  const cells = cellsOf(business, ws)
+  // A stricter item that passes makes the looser ones it implies not applicable, on the same asset.
+  const implied = new Map<string, string>()
+  for (const cell of cells) {
+    if (cell.item.implies.length === 0 || stateOf(cell.item, resultOf(results, cell.asset.id, cell.item)) !== 'pass') continue
+    for (const key of cell.item.implies) implied.set(cellKey(cell.asset.id, key), cell.item.key)
+  }
+  return cells.map(cell => {
+    const result = resultOf(results, cell.asset.id, cell.item)
     const waiver = waiverOf(business, cell)
     const base = { asset: cell.asset.id, item: cell.item.key, title: cell.item.title, result }
     if (waiver) return { ...base, state: 'waived', waiver }
+    const by = implied.get(cellKey(cell.asset.id, cell.item.key))
+    if (by) return { ...base, state: 'na', implied_by: by }
     const state = stateOf(cell.item, result)
     const blocked = state === 'pass' ? [] : blockersOf(business, ws, cell, results)
     return blocked.length ? { ...base, state, blocked_by: blocked } : { ...base, state }

@@ -3,6 +3,9 @@
 // FAKE_CLAUDE=no-pr ends without a PR URL; FAKE_CLAUDE=hang starts a child and waits forever.
 // FAKE_FINISH='<json>' starts the `standards` MCP server from --mcp-config, as Claude Code does, and calls finish with it.
 // A later user message is a send-back: FAKE_FIX=<path> writes that file in the worktree, then the turn ends with a result.
+// FAKE_CONTEXT=1 calls `context` first; FAKE_PROPOSE=1 calls `propose` instead of opening a PR.
+// Started as a reviewer (its MCP server has `--role reviewer`), it calls `review` with the next verdict of FAKE_REVIEWS
+// (`reject,accept`; accept when unset), counting reviews in the file FAKE_REVIEW_COUNT.
 import { lines } from '../../shell/index.ts'
 
 const interactive = Bun.argv.includes('--permission-prompt-tool')
@@ -13,8 +16,8 @@ const PR = 'https://github.com/acme/widgets/pull/7'
 const say = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const argAfter = (flag: string) => Bun.argv[Bun.argv.indexOf(flag) + 1]!
 
-/** Speaks MCP to the configured `standards` server: initialize, tools/list, then a call to `finish`. */
-async function callFinish(args: object) {
+/** Speaks MCP to the configured `standards` server: initialize, tools/list, then a call to `tool`. */
+async function callTool(tool: string, args: object) {
   const { command, args: argv } = JSON.parse(argAfter('--mcp-config')).mcpServers.standards
   const server = Bun.spawn([command, ...argv], { stdin: 'pipe', stdout: 'pipe' })
   const replies = lines(server.stdout)[Symbol.asyncIterator]()
@@ -28,12 +31,13 @@ async function callFinish(args: object) {
   await call(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fake-claude', version: '0' } })
   server.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`)
   const { tools } = await call(2, 'tools/list', {})
-  if (!tools.some((tool: { name: string }) => tool.name === 'finish')) throw new Error('no finish tool')
-  const result = await call(3, 'tools/call', { name: 'finish', arguments: args })
+  if (!tools.some((listed: { name: string }) => listed.name === tool)) throw new Error(`no ${tool} tool`)
+  const result = await call(3, 'tools/call', { name: tool, arguments: args })
   server.stdin.end()
   await server.exited
   return result.content[0].text as string
 }
+const callFinish = (args: object) => callTool('finish', args)
 const input = lines(Bun.stdin.stream())[Symbol.asyncIterator]()
 const next = async () => {
   const { value, done } = await input.next()
@@ -41,7 +45,9 @@ const next = async () => {
 }
 
 const first = await next()
-const prompt: string = first.message.content[0].text
+// the worker's prompt is a list of blocks; the reviewer's (kit-claude-code's userMessage) may be a plain string
+const content = first.message.content
+const prompt: string = typeof content === 'string' ? content : content[0].text
 say({
   type: 'system',
   subtype: 'init',
@@ -53,6 +59,48 @@ say({
   leaked: Object.keys(process.env).filter(name => /^(CLAUDE|ANTHROPIC_)/.test(name) && name !== 'CLAUDE_CONFIG_DIR'),
 })
 say({ type: 'assistant', session_id, message: { role: 'assistant', content: [{ type: 'text', text: `On it. ${prompt.split('\n')[0]}` }] } })
+
+if (argAfter('--mcp-config').includes('"reviewer"')) {
+  const counter = process.env.FAKE_REVIEW_COUNT
+  const done = counter
+    ? Number(
+        (await Bun.file(counter)
+          .text()
+          .catch(() => '0')) || 0,
+      )
+    : 0
+  if (counter) await Bun.write(counter, String(done + 1))
+  const verdict = (process.env.FAKE_REVIEWS ?? 'accept').split(',')[done] ?? 'accept'
+  const reasons =
+    verdict === 'reject' ? [{ rule: 'R1', file: '.gitignore', line: 1, why: 'the same entry as before' }] : [{ rule: 'A1', why: 'in the repo root' }]
+  await callTool('review', { verdict, reasons })
+  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.5, num_turns: 1, result: verdict, heard: prompt })
+  process.exit(0)
+}
+if (process.env.FAKE_CONTEXT) {
+  await callTool('context', {
+    evidence: 'no .gitignore',
+    owning_layer: 'site',
+    this_repo: true,
+    layer_reason: 'the repo root',
+    files: ['.gitignore'],
+    reuses: [],
+    plan: 'Add one.',
+  })
+}
+if (process.env.FAKE_PROPOSE) {
+  const proposal = {
+    problem: 'Media need a bucket',
+    evidence: 'no adapter',
+    options: [{ title: 'S3', tradeoffs: 'a bill' }],
+    recommended: 0,
+    blast_radius: 'uploads',
+  }
+  await callTool('propose', proposal)
+  await callFinish({ summary: 'Proposed.' })
+  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.01, num_turns: 1, result: 'Proposed.' })
+  process.exit(0)
+}
 
 if (mode === 'hang') {
   const child = Bun.spawn(['sleep', '600'])
@@ -96,7 +144,14 @@ for (let message = await next(); message; message = await next()) {
   const text: string = message.message.content[0].text
   // `heard` keeps the whole message, for tests to read what the worker was sent back with
   say({ type: 'assistant', session_id, heard: text, message: { role: 'assistant', content: [{ type: 'text', text: `Again: ${text.split('\n')[0]}` }] } })
-  if (process.env.FAKE_FIX) await Bun.write(process.env.FAKE_FIX, 'node_modules/\n')
+  if (process.env.FAKE_FIX) {
+    // each turn a little different, so a commit always has something in it
+    await Bun.write(process.env.FAKE_FIX, `.env*\nnode_modules/\ndist/\n${'# again\n'.repeat(turn)}`)
+    if (process.env.FAKE_COMMIT) {
+      Bun.spawnSync(['git', 'add', '-A'])
+      Bun.spawnSync(['git', '-c', 'user.name=fake', '-c', 'user.email=fake@example.com', 'commit', '-qm', `fix: turn ${turn}`])
+    }
+  }
   if (process.env.FAKE_FINISH) await callFinish(JSON.parse(process.env.FAKE_FINISH))
   say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.0123 * turn, num_turns: 2 * turn, result: `Fixed it.\n${PR}` })
 }

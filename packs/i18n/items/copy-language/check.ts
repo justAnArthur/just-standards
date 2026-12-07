@@ -1,5 +1,7 @@
 import { ai, type Context, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
-import { crawled, isOutcome, langOf, type Locale, oneLanguage, primary, siteOf } from '../../locales.ts'
+import { detectLanguage } from 'just-standards/sdk/language'
+import { visibleText } from 'just-standards/sdk/text'
+import { crawled, isOutcome, langOf, type Locale, notMultilingual, primary, siteOf } from '../../locales.ts'
 
 /** Languages read, and pages per language besides its home: the model reads every page whole. */
 const LANGUAGES = 4
@@ -22,14 +24,37 @@ export async function samplesOf(locales: Locale[], pages: { url: string; final: 
   }))
 }
 
+/**
+ * Every crawled page in one of the site's languages, read by its common words: a page whose copy reads as another of the
+ * site's languages than its `<html lang>` is untranslated. Cheap, so it reads the whole crawl before the AI reads a few.
+ */
+export async function mismatchesOf(locales: Locale[], pages: { url: string; html: string }[]) {
+  const languages = [...new Set(locales.map(locale => locale.language))]
+  const problems: string[] = []
+  for (const page of pages) {
+    const own = primary(await langOf(page.html))
+    if (!languages.includes(own)) continue
+    const read = detectLanguage(await visibleText(page.html), languages)
+    if (read && read.language !== own)
+      problems.push(`${pathOf(page.url)}: <html lang="${own}">, but the copy is in ${names.of(read.language) ?? read.language}`)
+  }
+  return problems
+}
+
 /** For each language, an AI reads its home and a page of the crawl in it: the visible text is in that language, with its diacritics. */
 export default async function copyLanguage(ctx: Context): Promise<Outcome> {
   const site = await siteOf(ctx)
   if (isOutcome(site)) return site
-  const single = oneLanguage(site)
+  const single = notMultilingual(site)
   if (single) return single
   const pages = await crawled(ctx.asset.url as string)
   if (isOutcome(pages)) return pages
+  const mismatched = await mismatchesOf(site.locales, pages)
+  if (mismatched.length)
+    return {
+      state: 'fail',
+      evidence: `${mismatched.slice(0, 5).join('; ')}${mismatched.length > 5 ? `; and ${mismatched.length - 5} more` : ''} (${pages.length} pages read)`,
+    }
   const template = (await Bun.file(`${ctx.item.dir}/prompt.md`).text()).trim()
 
   const outcomes = await Promise.all(

@@ -1,0 +1,36 @@
+id: organization
+version: 2
+title: Who runs the site, in JSON-LD the page agrees with
+label: organization
+why: search engines and AI answers read who is behind the site and what it offers from schema.org data
+applies_to: [website]
+group: structured-data
+tags: [seo, ai]
+severity: should
+strength: substance
+scope: home
+aliases: [website/structured-data]
+owner_role: seo
+sources:
+  - title: 'Google Search Central: Organization structured data'
+    url: 'https://developers.google.com/search/docs/appearance/structured-data/organization'
+  - title: 'Google Search Central: Introduction to structured data markup'
+    url: 'https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data'
+  - title: 'schema.org: Organization'
+    url: 'https://schema.org/Organization'
+check:
+  kind: http
+  requests:
+    - path: /
+      expect:
+        # who is behind the site: an Organization (or a common subtype, or a Person for a personal site) with a name and
+        # a URL, its name written on the page
+        - jsonld:
+            type: [Organization, Corporation, OnlineBusiness, OnlineStore, NGO, EducationalOrganization, GovernmentOrganization, NewsMediaOrganization, LocalBusiness, Store, Person]
+            required: [name, url]
+            visible: [name]
+        # and the site itself, by the name a visitor reads
+        - jsonld:
+            type: WebSite
+            required: [name, url]
+            visible: [name]

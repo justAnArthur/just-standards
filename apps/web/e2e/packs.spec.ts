@@ -29,13 +29,13 @@ for (const viewport of [
     await expect(page.getByRole('heading', { level: 2, name: 'Web' })).toBeVisible()
     await expect(page.getByText('built-in packs only')).toBeVisible()
     await expect(page.getByText('No pack sources yet')).toBeVisible()
-    // Every built-in pack is on by default; the repo follows the code ones, and the Website pack waits for a website.
+    // Every built-in pack is on by default; the repo follows the code ones, and the Brand pack waits for a website.
     await expect(page.getByText('By default', { exact: true }).first()).toBeVisible()
-    await expect(row(page, 'Website')).toContainText('By default, on no asset')
-    await expect(row(page, 'Website')).toContainText('Not checked')
+    await expect(row(page, 'Brand')).toContainText('By default, on no asset')
+    await expect(row(page, 'Brand')).toContainText('Not checked')
     await expect(page.getByRole('navigation', { name: 'Business' }).getByRole('link', { name: 'Packs' })).toHaveAttribute('aria-current', 'page')
 
-    // The source, from the setup's Pick standards step; the business keeps the Website pack only.
+    // The source, from the setup's Pick standards step; the business keeps the Brand pack only.
     await page.goto(`/b/${org}`)
     const standards = step(page, /Pick standards/)
     const sources = standards.getByRole('region', { name: 'Pack sources' })
@@ -44,9 +44,9 @@ for (const viewport of [
     await expect(sources.getByRole('link', { name: 'stubpacks/standards-stub' })).toBeVisible()
     await standards.getByRole('checkbox', { name: 'Every pack' }).click()
     await standards.getByRole('checkbox', { name: 'Every pack' }).click()
-    await standards.getByRole('checkbox', { name: 'Website', exact: true }).click()
+    await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
     await standards.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(standards).toContainText('1 pack · 18 items · 1 pack source')
+    await expect(standards).toContainText('1 pack · 3 items · 1 pack source')
 
     // The list: the built-in groups, then the source's, with its repo and commit; the source's pack nobody follows.
     await page.goto(`/b/${org}/packs`)
@@ -55,7 +55,7 @@ for (const viewport of [
     await expect(row(page, 'Stub web')).toContainText('v1')
     await expect(row(page, 'Stub web')).toContainText('2 items')
     await expect(row(page, 'Stub web')).toContainText('Not followed')
-    await expect(row(page, 'Website')).toContainText('By default, on no asset')
+    await expect(row(page, 'Brand')).toContainText('By default, on no asset')
     await expect(page.getByText('1 pack source')).toBeVisible()
     await expectAccessible(page)
     await shoot(page, 'packs-1-list')
@@ -88,13 +88,13 @@ for (const viewport of [
     await expect(page).not.toHaveURL(/pack=/)
 
     // A deep link opens the same pane; an unknown pack opens nothing.
-    await page.goto(`/b/${org}/packs?pack=website`)
-    await expect(page.getByRole('dialog', { name: 'Website pack' })).toBeVisible()
+    await page.goto(`/b/${org}/packs?pack=brand`)
+    await expect(page.getByRole('dialog', { name: 'Brand pack' })).toBeVisible()
     await page.goto(`/b/${org}/packs?pack=nope`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
-    // Once checked: the repo's site follows the Website pack, and its row carries the pack's coverage.
+    // Once checked: the repo's site follows the Brand pack, and its row carries the pack's coverage.
     await page.goto(`/b/${org}`)
     const details = step(page, /Assets: websites and standards/)
     await details.getByRole('button', { name: `${org}.sk` }).click()
@@ -107,9 +107,9 @@ for (const viewport of [
     await expect(page.getByTestId('run-status')).toContainText('Checked', { timeout: 30_000 })
     await page.getByRole('navigation', { name: 'Business' }).getByRole('link', { name: 'Packs' }).click()
     await expect(page).toHaveURL(new RegExp(`/b/${org}/packs$`))
-    await expect(row(page, 'Website')).toContainText('By default')
-    await expect(row(page, 'Website').getByRole('meter', { name: 'Website coverage' })).toBeVisible()
-    await expect(row(page, 'Website')).toContainText(/\d+%/)
+    await expect(row(page, 'Brand')).toContainText('By default')
+    await expect(row(page, 'Brand').getByRole('meter', { name: 'Brand coverage' })).toBeVisible()
+    await expect(row(page, 'Brand')).toContainText(/\d+%/)
     await expect(row(page, 'Stub web')).toContainText('Not followed')
     await expectAccessible(page)
     await shoot(page, 'packs-4-checked')

@@ -1,21 +1,36 @@
 import type { Context } from 'just-standards/sdk'
-import { grep, listed, perApp, source } from 'just-standards/sdk/next'
+import { lineAt, listed, perApp, source, withoutComments } from 'just-standards/sdk/next'
 
-const IMG = /<img(\s|>|\/|$)/
-/** The linters' own escape hatches, on the line or just above: a raw `<img>` someone decided on. */
-const ALLOWED = /@next\/next\/no-img-element|lint\/performance\/noImgElement/
+/** A raw `<img>` in JSX, or one made without JSX: `createElement('img'…)`, `jsx('img'…)`. */
+const IMG = /<img(\s|>|\/|$)|\b(?:createElement|jsxs?|jsxDEV|h)\(\s*['"]img['"]/g
+/** The linters' own escape hatches, on the line or the two above, with the reason after `--` (eslint) or `:` (biome). */
+const ALLOWED = /@next\/next\/no-img-element\s+--\s*\S|biome-ignore\s+lint\/performance\/noImgElement\s*:\s*\S/
+/** The same marker without a reason, or switched off for a whole file: a blanket pass, not a decision about one image. */
+const BLANKET = /eslint-disable(?!-next-line|-line)[^\n]*@next\/next\/no-img-element|['"]@next\/next\/no-img-element['"]\s*:\s*['"]?(off|0)/
 /** Files where `<img>` is the only option: generated images (`next/og`) and emails. */
 const GENERATED = /(^|\/)(opengraph-image|twitter-image|icon|apple-icon)\.(tsx|jsx|js)$|(^|\/)emails?\//
 const RENDERS_ELSEWHERE = /from\s+['"](next\/og|@vercel\/og|@react-email\/[\w-]+|react-email)['"]/
 
 export default (ctx: Context) =>
   perApp(ctx, async (app, co) => {
-    const files: string[] = []
-    for (const path of source(app.files).filter(path => !GENERATED.test(path))) {
+    const hits: string[] = []
+    const files = source(app.files).filter(path => !GENERATED.test(path))
+    for (const path of files) {
       const text = (await co.read(path)) ?? ''
-      if (IMG.test(text) && !RENDERS_ELSEWHERE.test(text)) files.push(path)
+      if (RENDERS_ELSEWHERE.test(text)) continue
+      // markers live in comments, so read them in the text; the <img>s in the code without comments
+      const lines = text.split('\n')
+      for (const match of withoutComments(text).matchAll(IMG)) {
+        const line = lineAt(text, match.index)
+        if (lines.slice(Math.max(0, line - 3), line).some(near => ALLOWED.test(near))) continue
+        hits.push(`${path}:${line}`)
+      }
     }
-    const hits = await grep(co, files, IMG, ALLOWED)
+    for (const path of app.files.filter(path => /(^|\/)(eslint\.config\.\w+|\.eslintrc(\.\w+)?)$/.test(path) || /\.(tsx|jsx|js)$/.test(path))) {
+      const text = (await co.read(path)) ?? ''
+      const at = text.search(BLANKET)
+      if (at >= 0) hits.push(`${path}:${lineAt(text, at)} (no-img-element turned off for more than one image)`)
+    }
     if (hits.length > 0) return { fail: `raw <img> instead of next/image: ${listed(hits)}` }
-    return { pass: `no raw <img> in ${source(app.files).length} components` }
+    return { pass: `no raw <img> in ${files.length} components` }
   })

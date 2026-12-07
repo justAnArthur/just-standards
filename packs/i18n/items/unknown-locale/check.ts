@@ -1,19 +1,23 @@
 import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
-import { isOutcome, oneLanguage, siteOf } from '../../locales.ts'
+import { isOutcome, notMultilingual, siteOf } from '../../locales.ts'
 
-/** Locale prefixes no site has: `xx` is no language, `ZZ` no region. */
-export const MADE_UP = ['/xx/', '/zz-ZZ/']
+/** Locale prefixes no site has: `xx` is no language, `ZZ` no region; and a page under one, not only its root. */
+export const MADE_UP = ['/xx/', '/zz-ZZ/', '/xx/kontakt']
+/** Real languages, one of which the site doesn't offer: a route that takes any real code renders it too. */
+const REAL = ['fi', 'pt', 'nl', 'it', 'hu', 'sv']
 
 /** A made-up locale prefix answers 404: a route that renders any `[locale]` makes endless duplicate pages, or crashes. */
 export default async function unknownLocale(ctx: Context): Promise<Outcome> {
   const site = await siteOf(ctx)
   if (isOutcome(site)) return site
-  const single = oneLanguage(site)
+  const single = notMultilingual(site)
   if (single) return single
   const problems: string[] = []
   const answers: string[] = []
-  for (const path of MADE_UP) {
+  const offered = new Set(site.locales.map(locale => locale.language))
+  const unoffered = REAL.find(code => !offered.has(code))
+  for (const path of [...MADE_UP, ...(unoffered ? [`/${unoffered}/`] : [])]) {
     const url = resolve(path, ctx.asset.url as string)
     let response: Response
     try {
@@ -27,7 +31,7 @@ export default async function unknownLocale(ctx: Context): Promise<Outcome> {
     const where = response.url && response.url !== url ? ` (redirected to ${new URL(response.url).pathname})` : ''
     answers.push(`${path} ${response.status}`)
     if (response.status === 404 || response.status === 410) continue
-    if (response.status === 200) problems.push(`${path} answered 200${where}: a page in a language the site doesn't have`)
+    if (response.status === 200) problems.push(`${path} answered 200${where}: a page in a language the site doesn't have, not a 404`)
     else problems.push(`${path} answered ${response.status}${where}, expected 404`)
   }
   if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }

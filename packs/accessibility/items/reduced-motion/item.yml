@@ -1,13 +1,17 @@
 id: reduced-motion
-version: 1
+version: 2
 title: Nothing moves on load for a visitor who asked for reduced motion
 label: reduced motion
 why: >-
   visitors with vestibular disorders set "reduce motion" because sliding carousels, parallax and looping animations make
   them dizzy or sick; a site that ignores the setting is unusable for them (WCAG 2.3.3, 2.2.2)
 applies_to: [website, webapp]
-category: accessibility
+group: interaction
+tags: [accessibility]
 severity: nice
+strength: substance
+scope: home
+layer: site
 owner_role: engineering
 sources:
   - title: 'W3C: Understanding WCAG 2.2 SC 2.3.3 Animation from Interactions'

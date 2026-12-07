@@ -21,6 +21,21 @@ const PROVIDED =
 /** `import.meta.env`'s own fields in Vite and Astro. */
 const BUNDLER = /^(MODE|DEV|PROD|SSR|BASE_URL|SITE|ASSETS_PREFIX)$/
 
+/** Values that are secrets whatever the name: live and test API keys, access tokens, private keys, credentials in a URL. */
+const SECRET_VALUE =
+  /^(sk_(live|test)_\w{10,}|rk_live_\w{10,}|whsec_\w{10,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|sk-(ant-|proj-)?[\w-]{20,}|SG\.[\w-]{16,}\.[\w-]{16,}|-----BEGIN)|^[a-z][\w+.-]*:\/\/[^:/@\s]+:[^@\s]{6,}@(?!(localhost|127\.0\.0\.1|db|postgres)([:/]|$))/
+const FAKE = /your|change|example|replace|xxx|placeholder|dummy|<|\.\.\./i
+const SECRET_NAME = /SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE|API_KEY|ACCESS_KEY|SERVICE_ROLE/
+
+/** A value an example shouldn't hold: a known secret format, or a long random string under a secret's name. */
+function realSecret(name: string, value: string) {
+  if (!value || FAKE.test(value)) return false
+  if (SECRET_VALUE.test(value)) return true
+  if (/secret|password|test|local/i.test(value)) return false
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/].filter(kind => kind.test(value)).length
+  return SECRET_NAME.test(name) && value.length >= 24 && kinds >= 2 && !/^(.)\1+$/.test(value)
+}
+
 export default async function envExample(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
@@ -61,9 +76,15 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
   if (examples.length === 0) return { state: 'fail', evidence: `no .env.example; the code reads ${shown(needed)}` }
 
   const listed = new Set<string>()
+  const leaked: string[] = []
   for (const path of examples) {
-    for (const [, name] of ((await co.read(path)) ?? '').matchAll(/^\s*#?\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)) listed.add(name as string)
+    const text = (await co.read(path)) ?? ''
+    for (const [, name] of text.matchAll(/^\s*#?\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)) listed.add(name as string)
+    for (const [, name, value] of text.matchAll(/^\s*#?\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*['"]?([^'"\s#]*)/gm))
+      if (realSecret(name as string, value as string)) leaked.push(`${name} (${path})`)
   }
+  // an example that is a copy of the real .env lists every name and publishes every secret
+  if (leaked.length > 0) return { state: 'fail', evidence: `the example holds what look like real secrets, not placeholders: ${leaked.slice(0, 8).join(', ')}` }
   const missing = needed.filter(([name]) => !listed.has(name))
   if (missing.length > 0) return { state: 'fail', evidence: `${examples.join(', ')} misses ${shown(missing)}` }
   return { state: 'pass', evidence: `${examples.join(', ')} lists all ${needed.length} variables the code reads` }

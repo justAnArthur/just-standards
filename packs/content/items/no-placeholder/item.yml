@@ -1,11 +1,15 @@
 id: no-placeholder
-version: 1
+version: 2
 title: No placeholder or broken template text
 label: placeholders
 why: Lorem ipsum, a TODO, "{{name}}" or a price of "NaN €" on a live page reads as broken, and search and AI tools quote it
 applies_to: [website, webapp]
-category: content
+group: page
+tags: [content]
 severity: must
+strength: format
+scope: crawl
+layer: cms-content
 owner_role: content
 check:
   kind: script

@@ -1,16 +1,25 @@
 id: payload
-version: 1
+version: 4
 title: Payload CMS
-description: >-
-  What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed
-  migrations, redirects editors control, and a live preview. Every item reads the asset's local checkout and applies only
-  where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).
+description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
+kind: implementation
+strict: true
 items:
+  # cms
+  - live-preview
   - media-storage
   - migrations
   - redirects
-  - live-preview
 changelog:
+  - version: 4
+    date: 2026-12-06
+    notes: "media-storage v3: the upload collections are the object literals with their own `upload:` key, so a payload.config.ts with users and pages no longer asks the adapter to store them; nested options (`media: { prefix }`) no longer hide the next key, `[Media.slug]` resolves to the collection, and two adapters for two collections pass together."
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture and a recipe naming the owning layer and the forbidden shortcuts; the must items a verify.md. media-storage v2 (must again): the adapter must be on, store the upload collections and read its bucket and credentials from the environment (an empty bucket, a literal key or `enabled: false` fail; disableLocalStorage: false fails); not applicable without an upload collection. migrations v2 (substance): an empty up() fails, SQL migrations need their migrate:create snapshot and their line in index.ts, and the migrate step must be run by the build, deploy, CI or Dockerfile (a script nobody runs, or prodMigrations: [], fails). redirects v2: redirectsPlugin needs collections, and its reader must reach a redirect that a page, the proxy or next.config serves (a getRedirects nothing calls fails). live-preview v2: livePreview needs a url, and the frontend must refresh with RefreshRouteOnSave or useLivePreview."
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (cms); each item has tags, strength, scope, fix and layer."
   - version: 1
     date: 2026-12-06
-    notes: Split from payload-www v1, keeping what isn't specific to the org toolkit.
+    notes: "Split from payload-www v1, keeping what isn't specific to the org toolkit."

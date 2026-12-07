@@ -128,6 +128,8 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   const scripted = module.default ? await module.default(visits, ctx) : undefined
   const checked = `(${visits.map(v => pathOf(v.final)).join(', ')}; ${check.viewport})`
   if (scripted?.state === 'error') return scripted
+  // the script found the site lacks what the item is about: not applicable, whatever the declarative expectations say
+  if (scripted?.state === 'na' && failures.length === 0) return { state: 'na', evidence: `${scripted.evidence} ${checked}` }
   if (failures.length || scripted?.state === 'fail') {
     const all = [...failures, ...(scripted?.state === 'fail' ? [scripted.evidence] : [])]
     const more = all.length > SHOWN ? `; and ${all.length - SHOWN} more` : ''

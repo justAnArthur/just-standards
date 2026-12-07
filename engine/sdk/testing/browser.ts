@@ -17,7 +17,7 @@ const packs = loadPacks([BUNDLED_PACKS])
 
 /** Runs a bundled item (`pack/item`) on `url`. */
 export async function checkItem(key: string, url: string) {
-  const item = [...(await packs).values()].flatMap(pack => pack.entries).find(entry => entry.key === key)
+  const item = [...(await packs).values()].flatMap(pack => pack.entries).find(entry => entry.key === key || entry.aliases.includes(key))
   if (!item) throw new Error(`no item ${key}`)
   return runCheck({ business, asset: { id: 'site', kind: 'website', url } as Asset, item })
 }

@@ -1,7 +1,10 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
 
 const YEAR_S = 31_536_000
+const DAY_S = 86_400
 const SAMPLE = 6
+/** Unhashed scripts and stylesheets read. */
+const PLAIN = 4
 const MIN_COMPRESSIBLE = 1024
 
 /** Build output folders whose files are named by their content's hash (Next, Astro, Nuxt, SvelteKit). */
@@ -12,9 +15,13 @@ const isHash = (part: string) => /\d/.test(part) || (/[a-z]/.test(part) && /[A-Z
 
 const site = (host: string) => host.replace(/^www\./, '')
 
-function hashedAssets(html: string, page: string) {
+/** The site's own scripts and stylesheets the page loads, hashed or not. */
+const CODE = /<(?:script|link)\b[^>]*\b(?:src|href)=["']([^"'\s]+)["']/gi
+
+function assetsOf(html: string, page: string) {
   const host = site(new URL(page).hostname)
-  const urls = new Set<string>()
+  const hashed = new Set<string>()
+  const plain = new Set<string>()
   for (const [, value] of html.matchAll(/\s(?:src|href)=["']([^"'\s]+)["']/g)) {
     let url: URL
     try {
@@ -24,9 +31,28 @@ function hashedAssets(html: string, page: string) {
     }
     if (!url.protocol.startsWith('http') || !(site(url.hostname) === host || url.hostname.endsWith(`.${host}`))) continue
     const name = url.pathname.match(HASHED_NAME)
-    if (HASHED_DIR.test(url.pathname) || (name && isHash(name[1] as string))) urls.add(url.href)
+    if (HASHED_DIR.test(url.pathname) || (name && isHash(name[1] as string))) hashed.add(url.href)
   }
-  return [...urls]
+  for (const [, value] of html.matchAll(CODE)) {
+    let url: URL
+    try {
+      url = new URL((value as string).replaceAll('&amp;', '&'), page)
+    } catch {
+      continue
+    }
+    if (!url.protocol.startsWith('http') || site(url.hostname) !== host || !/\.(m?js|css)$/.test(url.pathname) || hashed.has(url.href)) continue
+    plain.add(url.href)
+  }
+  return { hashed: [...hashed], plain: [...plain].slice(0, PLAIN) }
+}
+
+/** Why an unhashed script or stylesheet is downloaded again by a returning visitor, or undefined when it isn't. */
+function revalidationProblem(headers: Headers) {
+  const cacheControl = headers.get('cache-control') ?? ''
+  if (/\bno-store\b/i.test(cacheControl)) return `Cache-Control "${cacheControl}"`
+  const maxAge = Number(cacheControl.match(/(?:^|[,\s])max-age=(\d+)/i)?.[1] ?? 0)
+  if (maxAge >= DAY_S || headers.get('etag') || headers.get('last-modified')) return undefined
+  return `neither cached (${cacheControl ? `Cache-Control "${cacheControl}"` : 'no Cache-Control'}) nor revalidated (no ETag or Last-Modified)`
 }
 
 /** Scripts, stylesheets and the rest, a couple of each, so one kind of file isn't the whole sample. */
@@ -61,7 +87,8 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
   if (html.length >= MIN_COMPRESSIBLE && !/\b(br|gzip|zstd|deflate)\b/i.test(encoding ?? ''))
     problems.push(`the HTML is sent uncompressed (${Math.round(html.length / 1024)} KB, no br or gzip)`)
 
-  const urls = sample(hashedAssets(html, page.url))
+  const assets = assetsOf(html, page.url)
+  const urls = sample(assets.hashed)
   const checked = await Promise.all(
     urls.map(async url => {
       try {
@@ -76,9 +103,29 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
     }),
   )
   const uncached = checked.filter((problem): problem is string => Boolean(problem))
+  const plain = (
+    await Promise.all(
+      assets.plain.map(async url => {
+        try {
+          const response = await get(url)
+          await response.body?.cancel()
+          if (!response.ok) return `${new URL(url).pathname} answered ${response.status}`
+          const problem = revalidationProblem(response.headers)
+          return problem && `${new URL(url).pathname}: ${problem}`
+        } catch (error) {
+          return `${new URL(url).pathname} did not respond (${(error as Error).message})`
+        }
+      }),
+    )
+  ).filter((problem): problem is string => Boolean(problem))
+  if (plain.length > 0)
+    problems.push(
+      `${plain.length} of ${assets.plain.length} unhashed scripts and stylesheets are downloaded again on every visit: ${plain.slice(0, 3).join('; ')}`,
+    )
   if (uncached.length > 0) problems.push(`${uncached.length} of ${urls.length} hashed assets aren't cached for a year: ${uncached.slice(0, 3).join('; ')}`)
 
   if (problems.length > 0) return { state: 'fail', evidence: `${page.url}: ${problems.join('; ')}` }
-  const assets = urls.length > 0 ? `${urls.length} hashed assets immutable or cached a year` : 'no hashed assets referenced'
-  return { state: 'pass', evidence: `${page.url}: HTML ${encoding ?? 'small, uncompressed'}; ${assets}` }
+  const hashed = urls.length > 0 ? `${urls.length} hashed assets immutable or cached a year` : 'no hashed assets'
+  const kept = assets.plain.length > 0 ? `; ${assets.plain.length} unhashed scripts and stylesheets cached or revalidated` : ''
+  return { state: 'pass', evidence: `${page.url}: HTML ${encoding ?? 'small, uncompressed'}; ${hashed}${kept}` }
 }

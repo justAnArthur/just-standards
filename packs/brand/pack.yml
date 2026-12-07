@@ -1,0 +1,17 @@
+id: brand
+version: 2
+title: Brand
+description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
+kind: outcome
+strict: true
+items:
+  # identity
+  - icons
+  - manifest
+changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture, recipes name the owning layer and forbidden shortcuts. icons (version 2) reads the files: each favicon is an image by its bytes, the touch icon a PNG of at least 180×180 decoded. manifest (version 2) decodes the 192 and 512 px icons instead of trusting the JSON's sizes, wants colour codes, and absorbs theme-color: the page's <meta name=\"theme-color\"> must be the manifest's theme_color. brand/theme-color merged into brand/manifest (aliases brand/theme-color, website/theme-color)."
+  - version: 1
+    date: 2026-12-06
+    notes: "Items in groups (identity); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/icons → brand/icons; website/manifest → brand/manifest; website/theme-color → brand/theme-color."

@@ -1,10 +1,13 @@
 // The grid as the app draws it: the business with its assets and adopted packs, and a cell for every asset × item
 // that applies to it.
 import type { Business, CellStatus, LoadedPack } from '@justanarthur/modo-ui-standards'
-import { and, desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 
 const { asset, cell, checkRun, result } = schema
+
+/** The reason a not-applicable cell shows with: the grid sets it aside like a waiver. */
+export const NOT_APPLICABLE = 'Not applicable here: '
 
 export interface Grid {
   business: Business
@@ -66,13 +69,25 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
           continue
         }
         const found = byKey.get(`${row.id}:${item.key}`)
+        // Not applicable here (a feature the asset lacks, or implied by an item that passes): set aside like a waiver,
+        // with the engine's reason. The grid's states have no "n/a" of their own.
+        if (found?.cell.state === 'na') {
+          cells.push({
+            asset: row.slug,
+            item: item.key,
+            title: item.title,
+            state: 'waived',
+            waiver: { item: item.key, asset: row.slug, reason: `${NOT_APPLICABLE}${found.result.evidence}` },
+          })
+          continue
+        }
         const fresh = found && run && found.cell.checkedAt >= (run.startedAt ?? run.createdAt)
         const checking = live && (runItems.size === 0 || runItems.has(item.key)) && (runAssets.size === 0 || runAssets.has(row.slug)) && !fresh
         cells.push({
           asset: row.slug,
           item: item.key,
           title: item.title,
-          state: found ? found.cell.state : 'unchecked',
+          state: found ? (found.cell.state as Exclude<typeof found.cell.state, 'na'>) : 'unchecked',
           ...(found
             ? {
                 result: {
@@ -80,7 +95,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
                   asset: row.slug,
                   item: item.key,
                   item_version: found.result.itemVersion,
-                  state: found.result.state,
+                  state: found.result.state as Exclude<typeof found.result.state, 'na'>,
                   evidence: found.result.evidence,
                   checked_at: found.result.checkedAt.toISOString(),
                   ms: found.result.ms,
@@ -99,11 +114,11 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
 }
 
 /** The results of one cell, newest first: its history (the last `limit`). */
-export const historyOf = (db: Db, assetId: string, item: string, limit = 50) =>
+export const historyOf = (db: Db, assetId: string, item: string, limit = 50, { applicableOnly = false } = {}) =>
   db
     .select()
     .from(result)
-    .where(and(eq(result.assetId, assetId), eq(result.item, item)))
+    .where(and(eq(result.assetId, assetId), eq(result.item, item), applicableOnly ? ne(result.state, 'na') : undefined))
     .orderBy(desc(result.checkedAt))
     .limit(limit)
 

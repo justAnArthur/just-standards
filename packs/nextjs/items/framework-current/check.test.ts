@@ -39,3 +39,12 @@ test('reads a pnpm catalog version, and names each app of a monorepo', async () 
   })
   expect(outcome).toEqual({ state: 'fail', evidence: 'apps/b: next 14.2.0 is 2 majors behind the latest 16.4.6' })
 })
+
+test('junk: a dist-tag with no lockfile fails, and "latest" resolved to an old major in the lockfile fails', async () => {
+  expect(await run({ 'package.json': '{"dependencies":{"next":"canary"}}' })).toEqual({ state: 'fail', evidence: expect.stringContaining('dist-tag') })
+  const locked = await run({
+    'package.json': '{"dependencies":{"next":"latest"}}',
+    'package-lock.json': JSON.stringify({ packages: { 'node_modules/next': { version: '13.5.6' } } }, null, 2),
+  })
+  expect(locked).toEqual({ state: 'fail', evidence: 'next 13.5.6 (package-lock.json; package.json says latest) is 3 majors behind the latest 16.4.6' })
+})

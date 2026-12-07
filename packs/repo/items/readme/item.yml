@@ -1,18 +1,19 @@
 id: readme
-version: 1
+version: 2
 title: README written from the code
 label: README
-why: the README is the page people and AI tools read first; a thin or boilerplate one hides what the repo does
+why: >-
+  the README is the page people and AI tools read first; a thin, boilerplate or padded one hides what the repo does, and
+  one naming commands the repo doesn't have sends them the wrong way
 applies_to: [repo]
-category: docs
+group: docs
+tags: [docs]
 severity: must
+strength: substance
+scope: repo
 owner_role: engineering
 sources:
   - title: 'GitHub Docs: About READMEs'
     url: 'https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes'
 check:
-  kind: github
-  expect:
-    - field: readme
-      min_length: 400
-      not_matches: 'bootstrapped with|create-next-app|This template provides a minimal setup|Mintlify Starter Kit'
+  kind: script

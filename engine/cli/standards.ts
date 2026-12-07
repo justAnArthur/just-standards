@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { cellsOf, type CellStatus, checkBusiness, closeBrowser, statusOf } from '../core/checks/index.ts'
+import { cellsOf, type CellStatus, checkBusiness, closeBrowser } from '../core/checks/index.ts'
 import {
   allowWorker,
   clone,
@@ -11,6 +11,7 @@ import {
   loadWorkspace,
   readSources,
   removeBusiness,
+  resolveKey,
   removeWorker,
   type Result,
   setBusiness,
@@ -28,12 +29,15 @@ import {
   PromptError,
   prView,
   recheckLabeled,
+  requireContext,
+  reviewedStatus,
+  reviewRun,
   serveMcp,
   specOf,
   syncRuns,
   transcriptOf,
 } from '../core/fix/index.ts'
-import { checkSources, importProblems, recipeProblems } from '../core/catalog/index.ts'
+import { adoptionWarnings, checkSources, importProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
 import { env } from '../core/env/index.ts'
 
@@ -57,7 +61,8 @@ const USAGE = `standards <command> [options]
   pr view <run>                      the run's pull request: state, checks, files, body
   pr merge <run>                     merge it, then sync the run
         --method merge|squash|rebase (default merge)
-  validate                           load the workspace and every pack
+  validate                           load the workspace and every pack, and hold strict packs to the strict rules
+        --warnings                   list the strict-rule findings of packs that aren't strict yet
   packs                              every loaded pack: id, version, items, and where it came from
   packs sync                         clone or update the git pack sources listed in the workspace's packs.yml
   workspace                          the whole model as one JSON object: businesses, packs and their items, workers
@@ -71,7 +76,9 @@ const USAGE = `standards <command> [options]
         --into <dir>                 (default ~/Projects/<owner>/<name>)
   github status                      who gh is signed in as
   github login                       sign gh in through the browser
-  mcp --run <id>                     the MCP server a fix run's worker calls finish on (stdio)
+  review <run>                       the independent review of a run's diff, again (its worktree must still exist); NDJSON
+  mcp --run <id> [--role reviewer]   the MCP server of a run (stdio): finish, context and propose for its worker, review for its reviewer
+  hook context --run <id>            the PreToolUse hook of a run: refuses edits, commits and PRs until its context note exists
 
   --workspace <dir>   default $STANDARDS_WORKSPACE, then the current directory
   --json              one JSON object per line (also when stdout is not a terminal)`
@@ -87,11 +94,13 @@ const { values: flags, positionals } = parseArgs({
     worker: { type: 'string' },
     interactive: { type: 'boolean' },
     run: { type: 'string' },
+    role: { type: 'string' },
     into: { type: 'string' },
     method: { type: 'string' },
     severity: { type: 'string' },
     category: { type: 'string' },
     update: { type: 'boolean' },
+    warnings: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -104,6 +113,10 @@ const GLYPH: Record<CellStatus['state'], string> = {
   'pass-older': paint(32, 'v'),
   fail: paint(31, '✕'),
   error: paint(33, '!'),
+  na: paint(90, '∅'),
+  'pass-unreviewed': paint(33, 'u'),
+  rejected: paint(31, 'r'),
+  proposal: paint(36, 'p'),
   stale: paint(90, '◷'),
   unchecked: paint(90, '·'),
   waived: paint(90, '–'),
@@ -131,10 +144,10 @@ async function check(ws: Workspace, ids: string[]) {
   for (const business of pick(ws, ids)) {
     const cells = cellsOf(business, ws).filter(
       cell =>
-        (!flags.item || cell.item.key === flags.item) &&
+        (!flags.item || cell.item.key === resolveKey(ws, flags.item)) &&
         (!flags.asset || cell.asset.id === flags.asset) &&
         // A probe a firewall reads as an attack runs only when named, or where the business allows it.
-        (!cell.item.intrusive || business.intrusive || flags.item === cell.item.key),
+        (!cell.item.intrusive || business.intrusive || (!!flags.item && resolveKey(ws, flags.item) === cell.item.key)),
     )
     if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
     await checkBusiness(ws, business, cells, printResult)
@@ -145,12 +158,12 @@ async function check(ws: Workspace, ids: string[]) {
 
 async function status(ws: Workspace, ids: string[]) {
   for (const business of pick(ws, ids)) {
-    const cells = await statusOf(ws, business)
+    const cells = await reviewedStatus(ws, business)
     if (json) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
     }
-    const counted = cells.filter(cell => cell.state !== 'waived')
+    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na')
     const passing = counted.filter(cell => cell.state === 'pass').length
     console.log(`\n${business.name} · ${passing}/${counted.length} passing`)
     for (const cell of cells) {
@@ -173,7 +186,15 @@ async function model(ws: Workspace) {
       items: await Promise.all(entries.map(async ({ dir, ...item }) => ({ ...item, recipe: await readRecipe(dir) }))),
     })),
   )
-  return { dir: ws.dir, businesses: ws.businesses, packs, workers: ws.workers }
+  // Old keys of moved items, and the items that moved out of each pack: an app maps saved results and waivers with them.
+  return {
+    dir: ws.dir,
+    businesses: ws.businesses,
+    packs,
+    workers: ws.workers,
+    aliases: Object.fromEntries(ws.aliases),
+    pack_aliases: Object.fromEntries(ws.packAliases),
+  }
 }
 
 async function main() {
@@ -183,8 +204,16 @@ async function main() {
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {
-    if (!flags.run) throw new RunError('usage: standards mcp --run <id>')
-    return serveMcp(dir, flags.run, lines(Bun.stdin.stream()), text => process.stdout.write(`${text}\n`))
+    if (!flags.run) throw new RunError('usage: standards mcp --run <id> [--role fixer|reviewer]')
+    const role = flags.role === 'reviewer' ? 'reviewer' : 'fixer'
+    return serveMcp(dir, flags.run, lines(Bun.stdin.stream()), text => process.stdout.write(`${text}\n`), role)
+  }
+  // Claude Code's PreToolUse hook in a fix run: no edit, commit or PR before the context note.
+  if (command === 'hook' && rest[0] === 'context') {
+    if (!flags.run) throw new RunError('usage: standards hook context --run <id>')
+    const verdict = await requireContext(dir, flags.run, await Bun.stdin.text())
+    if (verdict.message) console.error(verdict.message)
+    process.exit(verdict.code)
   }
   if (command === 'github') return github(rest[0])
   if (command === 'workspace' && rest[0] === 'init') {
@@ -215,9 +244,28 @@ async function main() {
     const recipes = await recipeProblems(ws)
     // A pack that imports another pack's files, or the engine's, can't live in its own repo (packs/README.md).
     const imports = await importProblems(ws)
-    if (recipes.length + imports.length === 0) return console.log(`${counts}: valid`)
+    // A pass means a real solution only if junk fails: strict packs must hold to these, the rest are warned (packs/README.md).
+    const findings = await strictProblems(ws)
+    const taxonomy = taxonomyProblems(ws)
+    for (const warning of [...adoptionWarnings(ws), ...(ws.shadowed ?? [])]) console.error(`warning: ${warning}`)
+    const strict = findings.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
+    const warned = findings.filter(finding => !finding.strict)
     const report = (title: string, problems: string[]) => (problems.length ? [`${problems.length} ${title}:`, ...problems.map(p => `  ${p}`)] : [])
-    console.error([counts, ...report("recipes don't follow packs/RECIPE.md", recipes), ...report('imports reach outside their pack', imports)].join('\n'))
+    if (warned.length) {
+      const items = new Set(warned.map(finding => finding.item)).size
+      console.error(`warning: ${warned.length} strict-rule findings on ${items} items of packs not yet strict (standards validate --warnings lists them)`)
+      if (flags.warnings) console.error(warned.map(finding => `  ${finding.item}: ${finding.problem}`).join('\n'))
+    }
+    if (recipes.length + imports.length + strict.length + taxonomy.length === 0) return console.log(`${counts}: valid`)
+    console.error(
+      [
+        counts,
+        ...report("recipes don't follow packs/RECIPE.md", recipes),
+        ...report('imports reach outside their pack', imports),
+        ...report('items break the strict rules of their pack', strict),
+        ...report('items contradict their own declaration or requires', taxonomy),
+      ].join('\n'),
+    )
     process.exit(1)
   }
   if (command === 'workspace') return console.log(JSON.stringify(await model(ws)))
@@ -252,6 +300,10 @@ async function main() {
   if (command === 'fix') return runFix(ws, rest)
   if (command === 'runs') return runs(ws, rest)
   if (command === 'pr') return pr(ws, rest)
+  if (command === 'review') {
+    if (!rest[0]) throw new RunError('usage: standards review <run> [--worker <id>]')
+    return line(await reviewRun(ws, rest[0], { worker: flags.worker, emit: line }))
+  }
   if (command === 'worker') return worker(ws, rest)
   if (command === 'business') return business(ws, rest)
   if (command === 'clone') {

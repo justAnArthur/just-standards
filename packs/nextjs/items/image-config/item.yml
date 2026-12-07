@@ -1,13 +1,16 @@
 id: image-config
-version: 1
+version: 2
 title: The image optimizer serves only the site's own image hosts
 label: image hosts
 why: >-
   images.domains and a `**` hostname let anyone run any image on the internet through the site's optimizer, at the
   site's cost; SVGs passed through without a CSP can carry scripts
 applies_to: [repo]
-category: security
+group: config
+tags: [security]
 severity: should
+strength: format
+scope: repo
 sources:
   - title: Next.js docs, Image Component (remotePatterns, domains, dangerouslyAllowSVG)
     url: https://nextjs.org/docs/app/api-reference/components/image

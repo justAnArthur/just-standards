@@ -1,13 +1,23 @@
 id: ai-visibility
-version: 1
+version: 3
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
+kind: outcome
+strict: true
 items:
+  # access
   - ai-crawlers
+  - { id: llms-txt, since: 2 }
   - server-rendered
-  - entity-facts
+  # content
   - answers
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture, recipes name the owning layer and forbidden shortcuts, must items have verify.md. Stricter checks (item version 2): ai-crawlers reads robots.txt for the crawled pages, not / alone, adds ChatGPT-User, Claude-SearchBot, Claude-User, Perplexity-User and Applebot-Extended, and compares the page each crawler gets with a browser's (no cloaking); server-rendered reads the crawl and fails filler, one shell on every page, and text a page's scripts carry that its HTML lacks, and compares Googlebot's and GPTBot's page with a browser's; llms-txt is a script: a text file whose heading names the site, whose links answer on the site and cover half the home page's navigation; answers fails FAQPage JSON-LD answers that aren't on the page before the AI, and the AI reads extracted fields with hidden text and text addressed to it left out."
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (access, content); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/llms-txt → ai-visibility/llms-txt."
   - version: 1
     date: 2026-11-21
     notes: "First version: AI crawlers let in by robots.txt and the CDN, content in the HTML as served, the business's facts in plain text (AI), and the answers its customers look for (AI)."

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on production, and no page in the sitemap carries `noindex` (or `none`) in `<meta name="robots">`, `<meta name="googlebot">` or the `X-Robots-Tag` header.
+The check passes on production, and no page in the sitemap carries `noindex` (or `none`) in `<meta name="robots">`, `<meta name="googlebot">` or the `X-Robots-Tag` header, and Googlebot and Bingbot get the same page as a browser: the same status, robots directives, canonical, title and text.
 
 ## Make what is missing
 - **Find where the noindex comes from:** page or layout metadata (`robots: { index: false }`), a CMS "hide from search" toggle on the document, a header set in the framework config, the CDN or the host, or an environment flag that is wrong on production.
@@ -14,6 +14,18 @@ The check passes on production, and no page in the sitemap carries `noindex` (or
 
 ## Hand off only when
 Nothing on this item needs a person: whether a page should rank follows from what it is.
+
+## Owning layer
+- **Next.js / Astro:** the site's metadata and headers (`robots` in metadata, `headers()` in `next.config`).
+- **Payload + Next on the shared toolkit (payload-www):** the toolkit's noindex switch (per document, per environment) when it has one; the per-document flag is CMS content.
+- **Infra:** an `X-Robots-Tag` added by the host or CDN (a staging rule applied to production).
+- Don't touch: robots.txt, or the noindex of staging and previews.
+
+## Forbidden shortcuts
+- A second `<meta name="robots" content="index">` beside the noindex one instead of removing it.
+- Serving crawlers (Googlebot, Bingbot) another page than a browser: another robots tag, title, canonical or text.
+- Removing the noindex only for the checker's user agent or only on the sampled pages.
+- Taking a page that should rank out of the sitemap to hide its noindex.
 
 ## Don't
 - Remove noindex from staging or preview environments.

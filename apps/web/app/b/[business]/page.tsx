@@ -6,7 +6,7 @@ import { fixOverlay, fixRunsOf, fixRunView, fixTargets, overlayFixes, repoOfAsse
 import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
 import { machinesOf } from '../../../src/machines/index.ts'
-import { failingSinceOf, gridOf, historyOf } from '../../../src/results/index.ts'
+import { failingSinceOf, gridOf, historyOf, NOT_APPLICABLE } from '../../../src/results/index.ts'
 import { STEP, TITLE } from '../../_ui/journey.tsx'
 import { LinkButton } from '../../_ui/link-button.tsx'
 import { plural, signedInPage } from '../../_ui/session.ts'
@@ -92,7 +92,7 @@ export default async function BusinessPage({
     const found = lookup(key)
     const gridAsset = grid.business.assets.find(asset => asset.id === assetSlug)
     if (row && found && gridAsset) {
-      const history = await historyOf(database, row.id, key)
+      const history = await historyOf(database, row.id, key, 50, { applicableOnly: true })
       const cell = grid.cells.find(c => c.asset === assetSlug && c.item === key) ?? {
         asset: assetSlug,
         item: key,
@@ -113,16 +113,19 @@ export default async function BusinessPage({
           pack={found.pack}
           asset={gridAsset}
           business={grid.business}
-          history={history.map(entry => ({
-            business: slug,
-            asset: assetSlug,
-            item: key,
-            item_version: entry.itemVersion,
-            state: entry.state,
-            evidence: entry.evidence,
-            checked_at: entry.checkedAt.toISOString(),
-            ms: entry.ms,
-          }))}
+          // Not-applicable results aren't checks the pane's history can show; the cell says why it doesn't apply.
+          history={history
+            .filter(entry => entry.state !== 'na')
+            .map(entry => ({
+              business: slug,
+              asset: assetSlug,
+              item: key,
+              item_version: entry.itemVersion,
+              state: entry.state as Exclude<typeof entry.state, 'na'>,
+              evidence: entry.evidence,
+              checked_at: entry.checkedAt.toISOString(),
+              ms: entry.ms,
+            }))}
           {...(since ? { failingSince: since.toISOString() } : {})}
           {...(history[0] ? { runId: history[0].checkRunId } : {})}
           recipe={await recipeOf(database, business.id, key)}
@@ -132,9 +135,11 @@ export default async function BusinessPage({
           lift={liftWaiverAction.bind(null, slug, row.id, key)}
           {...(cell.waiver?.reason === OFF_HERE
             ? { waiveOff: 'Switched off in this asset’s standards: switch it back on there.' }
-            : cell.waiver && !cell.waiver.asset
-              ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
-              : {})}
+            : cell.waiver?.reason.startsWith(NOT_APPLICABLE)
+              ? { waiveOff: 'The check found the item doesn’t apply here; nothing to waive.' }
+              : cell.waiver && !cell.waiver.asset
+                ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
+                : {})}
           fixTargets={targets.map(({ ref, name, worker }) => ({ ref, name, worker }))}
           {...(none ? { fixNone: none } : {})}
           {...(targets.find(t => t.ref === defaultRef) ? { defaultFix: targets.find(t => t.ref === defaultRef)!.name } : {})}
