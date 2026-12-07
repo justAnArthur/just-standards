@@ -11,6 +11,16 @@ The evidence names each finding as `rule in file:line (commit abc1234)`, never t
 ## Hand off only when
 A finding is a real credential: rotating it needs the provider's account (the key's dashboard, the database, the cloud console). Name the rule, the file and the commit, never the value, and say whether it is still in the current tree.
 
+## Owning layer
+A person owns the fix: rotating the credential at its provider (the key's dashboard, the database, the cloud console). The repo's part is `.gitleaksignore` at its root, one fingerprint per rotated or false-positive finding, and moving a value still in the tree out of the code. Don't touch other repos or the provider's settings yourself.
+
+## Forbidden shortcuts
+- A fingerprint in `.gitleaksignore` for a real secret that has not been rotated.
+- A `.gitleaks.toml` allowlist that hides a whole rule, path or commit range.
+- `gitleaks:allow` on a line that holds a real secret.
+- Deleting the branch or tag that holds the commit (forks and clones still have it) and calling it fixed.
+- Rewriting history or force-pushing in this change.
+
 ## Don't
 - Don't print, log or commit a secret value, not even redacted by hand or in a test.
 - Don't rewrite history (`git filter-repo`, BFG, force-pushes) in this change: it breaks every clone and open PR, and the leaked value is already out; rotation is the fix. A person decides whether a purge is also worth it.

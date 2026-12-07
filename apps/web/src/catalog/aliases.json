@@ -18,6 +18,7 @@
   "nextjs/async-request-apis": "nextjs/apis-current",
   "nextjs/deprecated-apis": "nextjs/apis-current",
   "nextjs/error-pages": "content/not-found",
+  "nextjs/lint": "code-quality/lint",
   "nextjs/no-segment-config": "nextjs/cache-components",
   "nextjs/removed-apis": "nextjs/apis-current",
   "nextjs/use-cache-scope": "nextjs/cache-components",
@@ -84,6 +85,7 @@
    "content/facts"
   ],
   "nextjs": [
+   "code-quality/lint",
    "content/not-found"
   ],
   "performance": [

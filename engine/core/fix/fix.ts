@@ -235,8 +235,9 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     return record
   }
 
-  // Without dependencies the worker can't run the repo's typecheck or tests, and finds out only from CI.
-  record.setup = await installDeps(worktree, options.signal)
+  // Without dependencies the worker can't run the repo's typecheck or tests, and finds out only from CI. Its install
+  // scripts run: the worker gets the repo as its developers have it (a generated client, a built workspace package).
+  record.setup = await installDeps(worktree, { scripts: true, signal: options.signal })
   if (options.signal?.aborted) return finish('stopped', `stopped by ${String(options.signal.reason ?? 'abort')}`)
   await writeRecord(ws, record)
   const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup: record.setup, tools: needed, mode })

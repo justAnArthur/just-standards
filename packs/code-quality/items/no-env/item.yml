@@ -9,6 +9,8 @@ tags: [security]
 severity: must
 strength: substance
 scope: repo
+fix: auto
+layer: site
 aliases: [repo/no-env]
 owner_role: engineering
 sources:
