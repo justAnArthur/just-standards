@@ -7,6 +7,8 @@ export const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** Set by Vercel: which kind of deployment this is. Unset locally. */
   VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
+  /** The commit this deployment was built from: a sandbox run checks with the engine at it. */
+  VERCEL_GIT_COMMIT_SHA: z.string().optional(),
   /** Set by Vercel: this deployment's host, its branch's host, and the production host. */
   VERCEL_URL: z.string().optional(),
   VERCEL_BRANCH_URL: z.string().optional(),

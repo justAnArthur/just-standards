@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CheckRequest } from './executor.ts'
-import { checkCommands, ENGINE_DIR, lineSplitter, sourceCommands, workspaceFiles } from './sandbox.ts'
+import { checkCommands, ENGINE_DIR, engineSyncScript, lineSplitter, sourceCommands, workspaceFiles } from './sandbox.ts'
 
 const STANDARDS = join(import.meta.dir, '../../../../engine/cli/standards.ts')
 
@@ -116,5 +116,52 @@ describe('line splitter', () => {
     expect(lines.push('two')).toEqual([])
     expect(lines.end()).toEqual(['two'])
     expect(lines.end()).toEqual([])
+  })
+})
+
+describe('engine sync', () => {
+  const git = (cwd: string, ...args: string[]) => {
+    const done = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd })
+    if (done.exitCode !== 0) throw new Error(done.stderr.toString())
+    return done.stdout.toString().trim()
+  }
+  const bash = (script: string) => Bun.spawnSync(['bash', '-euo', 'pipefail', '-c', script])
+
+  test('moves a snapshot engine at an older commit to the deployment commit, and leaves a current one alone', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'engine-sync-'))
+    try {
+      const origin = join(root, 'origin')
+      await mkdir(join(origin, 'apps'), { recursive: true })
+      await writeFile(join(origin, 'package.json'), '{"name":"engine","private":true}\n')
+      await writeFile(join(origin, 'apps', 'web.txt'), 'the web app\n')
+      git(root, 'init', '-q', '-b', 'main', origin)
+      git(origin, 'add', '.')
+      git(origin, 'commit', '-qm', 'old')
+      git(origin, 'config', 'uploadpack.allowReachableSHA1InWant', 'true')
+      const engine = join(root, 'engine')
+      git(root, 'clone', '-q', origin, engine)
+      await rm(join(engine, 'apps'), { recursive: true })
+      await writeFile(join(origin, 'pack.txt'), 'a new pack\n')
+      git(origin, 'add', '.')
+      git(origin, 'commit', '-qm', 'new')
+      const head = git(origin, 'rev-parse', 'HEAD')
+
+      const moved = bash(engineSyncScript(head, engine))
+      expect(moved.stderr.toString()).not.toContain('error')
+      expect(moved.exitCode).toBe(0)
+      expect(git(engine, 'rev-parse', 'HEAD')).toBe(head)
+      expect(await Bun.file(join(engine, 'pack.txt')).exists()).toBe(true)
+      expect(await Bun.file(join(engine, 'apps', 'web.txt')).exists()).toBe(false)
+
+      // Already there: nothing fetched, so an unreachable origin doesn't matter.
+      git(engine, 'remote', 'set-url', 'origin', join(root, 'gone'))
+      expect(bash(engineSyncScript(head, engine)).exitCode).toBe(0)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test('refuses anything but a commit, so nothing else reaches the script', () => {
+    expect(() => engineSyncScript('main; rm -rf /')).toThrow('not a commit')
   })
 })
