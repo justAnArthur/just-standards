@@ -36,5 +36,6 @@ export {
   type PackState,
   standardsOf,
 } from './adoption.ts'
-export { generate, generateWithRecipes } from './generate.ts'
+export { type Aliases, generate, generateWithRecipes } from './generate.ts'
+export { applyAliases, type Renamed, resolveItem } from './rename.ts'
 export { clashes, type ReadSource, readSource, sourceRepo } from './sources.ts'

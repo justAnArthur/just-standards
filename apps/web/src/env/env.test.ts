@@ -18,4 +18,6 @@ test('production: Vercel production, or a production build off Vercel; never a p
 
 test('a short secret fails with its name', () => {
   expect(() => env({ BETTER_AUTH_SECRET: 'short' })).toThrow('BETTER_AUTH_SECRET')
+  expect(() => env({ CRON_SECRET: 'short' })).toThrow('CRON_SECRET')
+  expect(env({}).CRON_SECRET).toBeUndefined()
 })

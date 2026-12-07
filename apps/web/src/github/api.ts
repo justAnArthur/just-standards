@@ -20,6 +20,8 @@ export interface Repo {
   archived: boolean
   default_branch: string | null
   homepage: string | null
+  /** When something was last pushed to any of its branches; null for an empty repo. */
+  pushed_at?: string | null
 }
 
 export interface AppCredentials {
@@ -146,5 +148,15 @@ export class GithubApi {
   async blob(repo: string, sha: string, token?: string): Promise<string> {
     const { content, encoding } = await this.request<{ content: string; encoding: string }>(`/repos/${repo}/git/blobs/${sha}`, token)
     return encoding === 'base64' ? Buffer.from(content, 'base64').toString('utf8') : content
+  }
+
+  /** A GitHub user by login, anonymously: their numeric id survives renames. Undefined when there is none. */
+  async user(login: string): Promise<{ id: number; login: string } | undefined> {
+    try {
+      return await this.request<{ id: number; login: string }>(`/users/${encodeURIComponent(login)}`, undefined)
+    } catch (error) {
+      if (error instanceof GithubError && error.status === 404) return undefined
+      throw error
+    }
   }
 }
