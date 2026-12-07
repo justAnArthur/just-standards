@@ -19,8 +19,8 @@ export const Env = z.object({
   RUNNER_SCAN_ROOTS: z.string().default('~/Projects'),
   /** Where fix runs keep their engine workspaces (one per business), with their run records and logs. */
   RUNNER_DATA_DIR: z.string().min(1).default('~/.local/share/just-standards-runner'),
-  /** The just-standards CLI that runs checks and fixes: a path, or a name on PATH. */
-  STANDARDS_BIN: z.string().min(1).default('standards'),
+  /** The just-standards CLI that runs checks and fixes: a path, or a name on PATH; the one installed with the runner when unset. */
+  STANDARDS_BIN: z.string().min(1).optional(),
   /** The home folder `~` stands for; the OS's when unset. */
   HOME: z.string().min(1).optional(),
 })
@@ -36,17 +36,30 @@ export interface Settings {
   configDir: string
   scanRoots: string[]
   dataDir: string
-  standardsBin: string
+  /** How fix runs start the just-standards CLI: the program and its first arguments. */
+  standards: string[]
 }
 
-export function settings(e: Env): Settings {
+/**
+ * The just-standards CLI installed with the runner (its `just-standards` dependency), run by the Bun running the
+ * runner; `standards` on PATH where it isn't installed.
+ */
+export function bundledStandards(): string[] {
+  try {
+    return [process.execPath, Bun.resolveSync('just-standards/cli', import.meta.dir)]
+  } catch {
+    return ['standards']
+  }
+}
+
+export function settings(e: Env, bundled: () => string[] = bundledStandards): Settings {
   const home = e.HOME ?? homedir()
   return {
     url: e.JUST_STANDARDS_URL.replace(/\/+$/, ''),
     home,
     configDir: expandHome(e.RUNNER_CONFIG_DIR, home),
     dataDir: expandHome(e.RUNNER_DATA_DIR, home),
-    standardsBin: e.STANDARDS_BIN.includes('/') ? expandHome(e.STANDARDS_BIN, home) : e.STANDARDS_BIN,
+    standards: !e.STANDARDS_BIN ? bundled() : [e.STANDARDS_BIN.includes('/') ? expandHome(e.STANDARDS_BIN, home) : e.STANDARDS_BIN],
     scanRoots: e.RUNNER_SCAN_ROOTS.split(',')
       .map(root => root.trim())
       .filter(Boolean)
