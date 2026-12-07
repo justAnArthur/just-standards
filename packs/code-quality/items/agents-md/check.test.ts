@@ -18,18 +18,39 @@ test('no AGENTS.md or CLAUDE.md fails', async () => {
   expect((await run({ 'README.md': '# x' })).evidence).toStartWith('no AGENTS.md or CLAUDE.md')
 })
 
+test('junk: fences that merely mention npm commands, in a bun repo without a test script, fail', async () => {
+  const scripts = JSON.stringify({ scripts: { dev: 'next dev', build: 'next build', lint: 'eslint .' } })
+  const doc = '## Commands\n\n```sh\nnpm install\nnpm run dev\nnpm run build\nnpm run test\nnpm run lint\n```\n'
+  const outcome = await run({ 'package.json': scripts, 'bun.lock': '', 'AGENTS.md': doc })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toBe(
+    'AGENTS.md: `npm install` uses npm, but the repo locks its dependencies with bun; `npm run dev` uses npm, but the repo locks its dependencies with bun; `npm run build` uses npm, but the repo locks its dependencies with bun; `npm run test` uses npm, but the repo locks its dependencies with bun; `npm run lint` uses npm, but the repo locks its dependencies with bun',
+  )
+})
+
+test('junk: a script or a program the repo does not have fails; nothing is run', async () => {
+  const doc = '```bash\npnpm install\npnpm dev\npnpm run build && pnpm run e2e\nvitest run\npnpm lint\nturbo typecheck\n./scripts/seed.sh\nmake deploy\n```\n'
+  const outcome = await run({ 'package.json': manifest, 'pnpm-lock.yaml': '', 'AGENTS.md': doc, Makefile: 'build:\n\tnext build\n' })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toBe(
+    'AGENTS.md: `pnpm run e2e` runs a script e2e that the root package.json lacks; `turbo typecheck` runs turbo, which no script, dependency or file of the repo provides; `./scripts/seed.sh` runs ./scripts/seed.sh, which no script, dependency or file of the repo provides; `make deploy`: the Makefile has no deploy target',
+  )
+})
+
 test('names each task the doc does not show, with the command to add', async () => {
   const outcome = await run({ 'package.json': manifest, 'pnpm-lock.yaml': '', 'AGENTS.md': 'Run `pnpm install`, then `pnpm dev`.\n' })
   expect(outcome).toEqual({
     state: 'fail',
-    evidence: "AGENTS.md doesn't show how to build (`pnpm run build`), test (`pnpm run test`), lint (`pnpm run lint`)",
+    evidence: "AGENTS.md: doesn't show how to build (`pnpm run build`), test (`pnpm run test`), lint (`pnpm run lint`)",
   })
 })
 
-test('follows CLAUDE.md imports, and accepts a script by its command', async () => {
-  const doc = '## Commands\n\n```sh\nbun install\nbun run dev\nbun --filter web build\n```\n\nTests: `vitest run`. Lint: `bun run lint`.\n'
+test('follows CLAUDE.md imports, and accepts a script by its command; a workspace filter finds any package’s script', async () => {
+  const doc =
+    '## Commands\n\n```sh\n$ bun install\nbun run dev\nbun --filter web build\nNODE_ENV=test bun run test # the suite\n```\n\nTests: `vitest run`. Lint: `bun run lint`.\n'
   const outcome = await run({ 'package.json': manifest, 'bun.lock': '', 'CLAUDE.md': '@AGENTS.md\n', 'AGENTS.md': doc })
   expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('CLAUDE.md shows how to') })
+  expect(outcome.evidence).toEndWith("and its 6 commands resolve to the repo's scripts and tools")
 })
 
 test('prose is not a command', async () => {
@@ -39,5 +60,5 @@ test('prose is not a command', async () => {
 
 test('without a package.json, each task needs a command in code', async () => {
   const outcome = await run({ 'AGENTS.md': '```\nuv sync\nmake test\nruff check\nmake build\n```\n' })
-  expect(outcome).toEqual({ state: 'fail', evidence: "AGENTS.md doesn't show how to run" })
+  expect(outcome).toEqual({ state: 'fail', evidence: "AGENTS.md: doesn't show how to run" })
 })

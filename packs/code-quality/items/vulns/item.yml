@@ -1,19 +1,23 @@
 id: vulns
-version: 1
+version: 2
 title: No known critical or high vulnerability in the locked dependencies
 label: dependency vulns
 why: >-
   A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release)
   is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and
-  high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical); medium and
-  low are counted in the evidence but don't fail. The versions are read from the committed lockfile, not from
-  package.json's ranges.
+  high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical), fixed or
+  not, in the versions every committed lockfile pins (bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml,
+  yarn.lock; a monorepo's root one and each app's own), never package.json's ranges. Moderate advisories in production
+  dependencies are named as should-fix in the evidence; the rest are counted. A repo without npm dependencies is n/a;
+  dependencies without a committed lockfile fail.
 applies_to: [repo]
 group: deps
 tags: [security]
 severity: must
 strength: external
 scope: repo
+fix: auto
+layer: site
 aliases: [scanners/dependency-vulns]
 sources:
   - { title: "OSV API: POST /v1/querybatch", url: "https://google.github.io/osv.dev/post-v1-querybatch/" }

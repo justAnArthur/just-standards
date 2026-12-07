@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's branch: the committed lockfile pins no package version with a critical or high advisory in OSV, and the repo's own typecheck, lint, tests and build pass with the new versions.
+The check passes on the PR's branch: no committed lockfile (the root one and every app's own) pins a package version with a critical or high advisory in OSV, the moderate ones in production dependencies are fixed where a fix exists, and the repo's own typecheck, lint, tests and build pass with the new versions.
 
 ## Make what is missing
 The evidence names each `package@version → advisory severity, fixed in X`. For each:
@@ -18,7 +18,17 @@ The evidence names each `package@version → advisory severity, fixed in X`. For
 ## Hand off only when
 The only fixed version is a new major (or there is none yet), and moving to it changes the app's behaviour beyond what its tests cover: name the package, the advisory, and what the major changes.
 
+## Owning layer
+The repo that declares the dependency: its `package.json` and the lockfile beside it (the workspace's own in a monorepo, the root `overrides` only when several workspaces need the same pin). A shared toolkit that brings the vulnerable package in is fixed in the toolkit's repo and released, then raised here. Don't patch files in `node_modules`.
+
+## Forbidden shortcuts
+- Deleting the lockfile (or untracking it): no lockfile is a fail, not an n/a.
+- Moving the vulnerable dependency into a lockfile under an ignored folder (`examples/`, `fixtures/`, `vendor/`) or a nested app nobody audits.
+- An `overrides`/`resolutions` pin to a version that is not a fixed one, or that crosses a major the dependent doesn't support.
+- Moving a production dependency to `devDependencies` to turn a moderate advisory from should into counted.
+- Pointing the dependency at a git URL or tarball so OSV can't match it.
+
 ## Don't
 - Don't delete and regenerate the whole lockfile: it moves hundreds of packages at once. Upgrade the named ones.
 - Don't cross a major version in this change unless that is the only fix (then see the hand-off).
-- Don't remove the lockfile, or switch package managers, to make the check pass.
+- Don't switch package managers to make the check pass.

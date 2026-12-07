@@ -1,0 +1,25 @@
+id: shared-code
+version: 1
+title: Shared code lives in a shared package, not across apps
+label: shared code
+why: >-
+  An app that imports another app's files by relative path (`../../apps/b/src/...`) couples two deployables through
+  their internals: a refactor in one breaks the other's build, and neither declares the dependency. A helper copied
+  whole into each app drifts. In a monorepo (two or more workspace packages), the threshold is no relative import that
+  leaves its own package, and no source file of 15 lines or more identical (comments and whitespace aside) in two
+  packages; shared code lives in a `packages/*` workspace (or a lib folder that is one) imported by name. A repo with
+  one package is n/a.
+applies_to: [repo]
+group: structure
+tags: [code, structure]
+severity: should
+strength: substance
+scope: repo
+fix: propose
+layer: site
+sources:
+  - { title: "npm docs: workspaces", url: "https://docs.npmjs.com/cli/v11/using-npm/workspaces" }
+  - { title: "Turborepo: structuring a repository (internal packages)", url: "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository" }
+owner_role: engineering
+check:
+  kind: script

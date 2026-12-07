@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { exec } from '../shell/index.ts'
 
 const INSTALL_TIMEOUT_MS = 10 * 60_000
 
@@ -57,25 +58,32 @@ export function dependencyVersion(dir: string, name: string) {
 
 export const managerOf = (dir: string) => MANAGERS.find(manager => existsSync(join(dir, manager.lock)))
 
-/** Installs the dependencies of a fresh worktree, so the worker can run the repo's typecheck, lint and tests. Undefined without a lockfile. */
-export async function installDeps(dir: string, signal?: AbortSignal): Promise<Setup | undefined> {
+/**
+ * The install command with lifecycle scripts off: every manager takes `--ignore-scripts` but Yarn Berry (a yarn.lock
+ * with `__metadata`), which takes YARN_ENABLE_SCRIPTS=false instead.
+ */
+export function withoutScripts(manager: Manager, dir: string): { cmd: string[]; env: Record<string, string> } {
+  if (manager.lock === 'yarn.lock') {
+    const berry = readFileSync(join(dir, manager.lock), 'utf8').includes('__metadata:')
+    if (berry) return { cmd: manager.install, env: { YARN_ENABLE_SCRIPTS: 'false' } }
+  }
+  return { cmd: [...manager.install, '--ignore-scripts'], env: {} }
+}
+
+/**
+ * Installs the dependencies of a fresh worktree, so its typecheck, lint and tests can run. Undefined without a
+ * lockfile. `scripts` says whether the repo's install scripts (postinstall, prepare, a dependency's build) run: a fix
+ * run's worker needs the repo as its developers have it, a check runs none of the repo's code it can avoid. Either
+ * way the install gets only `toolEnv` (no host tokens), CI=1 so nothing prompts (and husky skips its git hooks), and
+ * its deadline or `signal` stops its whole process group.
+ */
+export async function installDeps(dir: string, { scripts, signal }: { scripts: boolean; signal?: AbortSignal }): Promise<Setup | undefined> {
   const manager = managerOf(dir)
   if (!manager) return undefined
-  const command = manager.install.join(' ')
-  try {
-    const proc = Bun.spawn(manager.install, {
-      cwd: dir,
-      // CI keeps installers from prompting, and skips git hooks setup such as husky's
-      env: { ...process.env, CI: '1' },
-      stdout: 'pipe',
-      stderr: 'pipe',
-      timeout: INSTALL_TIMEOUT_MS,
-      signal,
-    })
-    const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
-    if (code === 0) return { command, ok: true }
-    return { command, ok: false, error: `${stdout}\n${stderr}`.trim().slice(-500) || `exited ${code}` }
-  } catch (error) {
-    return { command, ok: false, error: (error as Error).message }
-  }
+  const { cmd, env } = scripts ? { cmd: manager.install, env: {} } : withoutScripts(manager, dir)
+  const command = cmd.join(' ')
+  const ran = await exec(cmd, { cwd: dir, timeoutMs: INSTALL_TIMEOUT_MS, env, signal })
+  if (ran.timedOut) return { command, ok: false, error: `didn't finish within ${INSTALL_TIMEOUT_MS / 60_000} minutes` }
+  if (ran.code === 0) return { command, ok: true }
+  return { command, ok: false, error: `${ran.stdout}\n${ran.stderr}`.trim().slice(-500) || `exited ${ran.code}` }
 }

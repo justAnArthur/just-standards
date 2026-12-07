@@ -1,8 +1,7 @@
-import { join } from 'node:path'
 import { type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
-import { exec, listed } from 'just-standards/sdk/exec'
-import { LOCKFILES, type Locked, parseLockfile } from './lockfiles.ts'
+import { listed } from 'just-standards/sdk/exec'
+import { type Locked, lockfilesOf, manifestsOf, productionRoots, readLockfile } from '../../lockfiles.ts'
 
 /** OSV's own limit on queries in one `querybatch` request. */
 const BATCH = 1000
@@ -66,6 +65,34 @@ export function cvss3(vector: string) {
   return roundUp(Math.min(changed ? 1.08 * (impact + exploitability) : impact + exploitability, 10))
 }
 
+const RANK: Record<string, number> = { N: 0, L: 1, H: 2 }
+
+/**
+ * A CVSS v4.0 vector scored by its v3.1 equivalent (v4's exact score needs its macrovector table): the same attack
+ * vector, complexity (AT:P counts as AC:H), privileges and interaction (UI:P/A as R), the vulnerable system's impact
+ * raised to the subsequent systems' where those are higher, and scope changed when a subsequent system is hit. The
+ * severity band it gives matches v4's for the common vectors; undefined for anything else.
+ */
+export function cvss4(vector: string) {
+  if (!/^CVSS:4\.0\//.test(vector)) return undefined
+  const m = Object.fromEntries(
+    vector
+      .split('/')
+      .slice(1)
+      .map(part => part.split(':') as [string, string]),
+  )
+  const impact = (own?: string, next?: string) => {
+    if (own === undefined || next === undefined || !(own in RANK) || !(next in RANK)) return undefined
+    return RANK[own]! >= RANK[next]! ? own : next
+  }
+  const [c, i, a] = [impact(m.VC, m.SC), impact(m.VI, m.SI), impact(m.VA, m.SA)]
+  const ui = ({ N: 'N', P: 'R', A: 'R' } as Record<string, string>)[m.UI as string]
+  if (!c || !i || !a || !ui || !['N', 'P'].includes(m.AT as string)) return undefined
+  const ac = m.AT === 'P' ? 'H' : m.AC
+  const changed = [m.SC, m.SI, m.SA].some(x => x !== 'N')
+  return cvss3(`CVSS:3.1/AV:${m.AV}/AC:${ac}/PR:${m.PR}/UI:${ui}/S:${changed ? 'C' : 'U'}/C:${c}/I:${i}/A:${a}`)
+}
+
 const fromScore = (score: number): Severity => (score >= 9 ? 'critical' : score >= 7 ? 'high' : score >= 4 ? 'medium' : score > 0 ? 'low' : 'unknown')
 const fromLabel = (label?: string): Severity | undefined => {
   const value = label?.toLowerCase()
@@ -73,14 +100,14 @@ const fromLabel = (label?: string): Severity | undefined => {
   if (value === 'moderate' || value === 'medium') return 'medium'
 }
 
-/** The record's severity: GitHub's label (`database_specific.severity`), else the CVSS v3 vector's score; a malicious package is critical. */
+/** The record's severity: GitHub's label (`database_specific.severity`), else the CVSS v3 or v4 vector's score; a malicious package is critical. */
 export function severityOf(vuln: Vuln): Severity {
   if (vuln.id.startsWith('MAL-')) return 'critical'
   const label =
     fromLabel(vuln.database_specific?.severity) ??
     vuln.affected?.map(a => fromLabel(a.database_specific?.severity ?? a.ecosystem_specific?.severity)).find(Boolean)
   if (label) return label
-  const scores = (vuln.severity ?? []).map(s => cvss3(s.score)).filter((score): score is number => score !== undefined)
+  const scores = (vuln.severity ?? []).map(s => cvss3(s.score) ?? cvss4(s.score)).filter((score): score is number => score !== undefined)
   return scores.length ? fromScore(Math.max(...scores)) : 'unknown'
 }
 
@@ -196,42 +223,41 @@ export function byPackage(found: Finding[]) {
   })
 }
 
-const NESTED_SKIP = /(^|\/)(node_modules|fixtures?|__fixtures__|test|tests|examples?|vendor)\//
-
-/** No known critical or high vulnerability in the dependency versions the lockfile pins (OSV, npm). */
+/**
+ * No known critical or high vulnerability in the dependency versions the repo's lockfiles pin (OSV, npm); moderate
+ * ones in production dependencies are named as should-fix in the evidence. A repo without npm dependencies is n/a.
+ */
 export default async function dependencyVulns(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
-  const tracked = new Set(co.files)
-  // The root's lockfile, as the package manager picks it; else every app's own lockfile in a repo without one at the root.
-  const root = LOCKFILES.find(name => tracked.has(name))
-  const lockfiles = root ? [root] : co.files.filter(path => LOCKFILES.some(name => path.endsWith(`/${name}`)) && !NESTED_SKIP.test(path))
+  const manifests = await manifestsOf(co)
+  const lockfiles = lockfilesOf(co.files)
   if (lockfiles.length === 0) {
-    if (!tracked.has('package.json')) return { state: 'pass', evidence: `${co.where} has no package.json: no npm dependencies` }
-    return { state: 'fail', evidence: `${co.where} has a package.json but no lockfile is committed, so the installed versions can't be known (or audited)` }
+    if (manifests.length === 0) return { state: 'na', evidence: `${co.where} has no package.json: no npm dependencies to audit` }
+    const asked = manifests.filter(m => Object.keys({ ...m.dependencies, ...m.devDependencies, ...m.optionalDependencies }).length > 0)
+    if (asked.length === 0) return { state: 'na', evidence: `${co.where}'s package.json files declare no dependencies` }
+    return {
+      state: 'fail',
+      evidence: `${listed(
+        asked.map(m => m.path),
+        3,
+        ', ',
+      )} declare dependencies but no lockfile is committed, so the installed versions can't be known (or audited)`,
+    }
   }
 
+  const roots = productionRoots(manifests)
   const packages = new Map<string, Locked>()
   for (const file of lockfiles) {
-    let text: string | undefined
-    if (file.endsWith('.lockb')) {
-      if (!co.local) return { state: 'error', evidence: `${file} is binary and needs a local checkout to read: give the asset a path` }
-      const printed = await exec(['bun', join(co.where, file)], { cwd: co.where, timeoutMs: 60_000 })
-      if (printed.code !== 0) return { state: 'error', evidence: `bun couldn't print ${file}: ${printed.stderr.trim().split('\n').at(-1)}` }
-      text = printed.stdout
-    } else {
-      // a large app's lockfile runs past the checkout reader's 1 MB cap
-      const whole = co.local ? Bun.file(join(co.where, file)) : undefined
-      text = whole && (await whole.exists()) ? await whole.text() : await co.read(file)
-    }
-    if (text === undefined) return { state: 'error', evidence: `${file} could not be read from ${co.where}` }
-    try {
-      for (const pkg of parseLockfile(file.endsWith('.lockb') ? 'yarn.lock' : file, text)) packages.set(`${pkg.name}@${pkg.version}`, pkg)
-    } catch (error) {
-      return { state: 'error', evidence: `${file} could not be parsed: ${(error as Error).message}` }
+    const read = await readLockfile(co, file, roots)
+    if (typeof read === 'string') return { state: 'error', evidence: read }
+    for (const pkg of read) {
+      const key = `${pkg.name}@${pkg.version}`
+      const known = packages.get(key)
+      packages.set(key, known ? { ...known, dev: !!known.dev && !!pkg.dev } : pkg)
     }
   }
-  if (packages.size === 0) return { state: 'error', evidence: `${lockfiles.join(', ')} pins no registry packages that could be read` }
+  if (packages.size === 0) return { state: 'na', evidence: `${listed(lockfiles, 3, ', ')} pin no registry packages` }
 
   let found: Finding[]
   try {
@@ -241,11 +267,13 @@ export default async function dependencyVulns(ctx: Context): Promise<Outcome> {
   }
   const source = `${packages.size} package versions in ${listed(lockfiles, 3, ', ')}`
   const failing = found.filter(f => FAILING.has(f.severity))
+  const moderate = found.filter(f => f.severity === 'medium' && !f.pkg.dev)
+  const should = moderate.length ? `; should fix ${moderate.length} moderate in production dependencies: ${listed(byPackage(moderate), 3)}` : ''
   const others = ORDER.filter(s => !FAILING.has(s))
-    .map(s => [s, found.filter(f => f.severity === s).length] as const)
+    .map(s => [s, found.filter(f => f.severity === s && !(s === 'medium' && !f.pkg.dev)).length] as const)
     .filter(([, n]) => n > 0)
-    .map(([s, n]) => `${n} ${s}`)
-  const rest = others.length ? `; also ${others.join(', ')}` : ''
+    .map(([s, n]) => `${n} ${s === 'medium' ? 'medium (dev)' : s}`)
+  const rest = `${should}${others.length ? `; also ${others.join(', ')}` : ''}`
   if (failing.length) {
     const lines = byPackage(failing)
     return { state: 'fail', evidence: `${failing.length} critical or high advisories on ${lines.length} of ${source}: ${listed(lines, SHOWN)}${rest}` }
