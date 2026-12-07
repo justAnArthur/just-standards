@@ -66,7 +66,7 @@ Environment:
   RUNNER_CONFIG_DIR    the runner's config, state and log (default ~/.config/just-standards-runner)
   RUNNER_SCAN_ROOTS    comma-separated folders searched for git checkouts (default ~/Projects)
   RUNNER_DATA_DIR      fix runs' workspaces and records (default ~/.local/share/just-standards-runner)
-  STANDARDS_BIN        the just-standards CLI fix runs use (default \`standards\` on PATH)`
+  STANDARDS_BIN        the just-standards CLI fix runs use, a path or a name on PATH (default: the one installed with the runner)`
 
 /** Runs one command; resolves to the exit code: 0 done, 1 failed, 2 wrong usage. */
 export async function main(argv: string[], overrides: Partial<Deps> = {}): Promise<number> {
@@ -240,7 +240,7 @@ async function start(s: Settings, deps: Deps): Promise<number> {
               token: config.token,
               home: s.home,
               dataDir: s.dataDir,
-              standardsBin: s.standardsBin,
+              standards: s.standards,
               checkouts: found,
               spawn: deps.spawn,
               git: deps.git,
@@ -348,6 +348,7 @@ function serviceFor(s: Settings, deps: Deps): Service | undefined {
       RUNNER_CONFIG_DIR: s.configDir,
       RUNNER_SCAN_ROOTS: s.scanRoots.join(','),
       JUST_STANDARDS_URL: s.url,
+      ...(deps.env.STANDARDS_BIN ? { STANDARDS_BIN: deps.env.STANDARDS_BIN } : {}),
       ...(deps.env.PATH ? { PATH: deps.env.PATH } : {}),
     },
   })

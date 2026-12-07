@@ -24,7 +24,8 @@ export interface JobContext {
   token: string
   home: string
   dataDir: string
-  standardsBin: string
+  /** The just-standards CLI: the program and its first arguments (see `Settings.standards`). */
+  standards: string[]
   checkouts: Checkout[]
   spawn: Spawn
   git: Git
@@ -271,7 +272,7 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
     for (const item of job.items) {
       if (ended) break
-      proc = ctx.spawn([ctx.standardsBin, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], { cwd: ws })
+      proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], { cwd: ws })
       for await (const text of proc.lines) {
         const note = checkNote(text)
         if (note) push('check', note)
@@ -284,7 +285,7 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       return
     }
     say(`fixing with ${String(job.worker.id)}`)
-    proc = ctx.spawn([ctx.standardsBin, 'fix', job.business.id, job.asset, ...job.items, '--worker', String(job.worker.id), '--interactive', ...base], {
+    proc = ctx.spawn([...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', String(job.worker.id), '--interactive', ...base], {
       cwd: ws,
     })
     let recorded = false
@@ -311,7 +312,7 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     await finishLoop()
     const message = error instanceof Error ? error.message : String(error)
     // A missing CLI: say how to get it.
-    await end('failed', /ENOENT|not found|No such file/i.test(message) ? `${ctx.standardsBin} isn’t installed here: ${message}` : message)
+    await end('failed', /ENOENT|not found|No such file/i.test(message) ? `${ctx.standards.join(' ')} isn’t installed here: ${message}` : message)
   }
 
   /** Stops the pace and sends what is left, retrying for a while: the last lines say how the run ended. */

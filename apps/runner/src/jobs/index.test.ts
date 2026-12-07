@@ -72,7 +72,7 @@ async function harness(procs: Proc[], replies: (ReportAnswer | Error)[] = []) {
     token: 'jsr_x',
     home,
     dataDir: join(home, 'data'),
-    standardsBin: 'standards',
+    standards: ['standards'],
     checkouts: [{ repo: 'Acme/Site', path: '~/Projects/acme/site' }],
     spawn,
     git: async (argv: string[]) => (h.git.push(argv), { code: 0, stdout: '', stderr: '' }),
