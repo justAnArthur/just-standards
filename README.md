@@ -42,6 +42,15 @@ packs/architecture/    code grouped into modules, imports through module interfa
 
 Needs [Bun](https://bun.sh), for the repo pack `gh`, and for browser items a Chromium that playwright-core can start (`bunx playwright-core install chromium-headless-shell`; an older Playwright's build, Google Chrome or `STANDARDS_CHROMIUM` also do). A workspace is a folder with `businesses/<id>.yml` (assets, adopted packs, waivers), `businesses/<id>.context.md` (what a worker should know about the business), `workers.yml` (Claude Code presets) and optionally `packs.yml` (pack sources); `standards workspace init` makes one, and `engine/core/workspace/schema.ts` is the format.
 
+The CLI is on npm as [`just-standards`](https://www.npmjs.com/package/just-standards), with the built-in packs; it runs on Bun, and the package also exports the SDK packs import (`just-standards/sdk`):
+
+```bash
+bun add -g just-standards     # then: standards <command>
+bunx just-standards --help    # or without installing (bunx runs its `standards` bin)
+```
+
+From a checkout of this repo, the commands below run it from source:
+
 ```bash
 bun install
 ```

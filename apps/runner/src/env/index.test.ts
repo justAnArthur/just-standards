@@ -7,14 +7,23 @@ describe('env', () => {
     expect(e.JUST_STANDARDS_URL).toBe('https://just-standards.vercel.app')
     expect(e.RUNNER_CONFIG_DIR).toBe('~/.config/just-standards-runner')
     expect(e.RUNNER_SCAN_ROOTS).toBe('~/Projects')
-    expect(settings(e)).toEqual({
+    expect(settings(e, () => ['/bin/bun', '/lib/just-standards/engine/cli/standards.ts'])).toEqual({
       url: 'https://just-standards.vercel.app',
       home: '/home/me',
       configDir: '/home/me/.config/just-standards-runner',
       scanRoots: ['/home/me/Projects'],
       dataDir: '/home/me/.local/share/just-standards-runner',
-      standardsBin: 'standards',
+      standards: ['/bin/bun', '/lib/just-standards/engine/cli/standards.ts'],
     })
+  })
+
+  test('the CLI is the just-standards installed with the runner, run by this Bun; STANDARDS_BIN replaces it', () => {
+    const [bun, cli] = settings(env({ HOME: '/home/me' })).standards
+    expect(bun).toBe(process.execPath)
+    expect(cli).toMatch(/\/engine\/cli\/standards\.ts$/)
+    expect(Bun.file(cli as string).size).toBeGreaterThan(0)
+    expect(settings(env({ HOME: '/home/me', STANDARDS_BIN: 'standards' })).standards).toEqual(['standards'])
+    expect(settings(env({ HOME: '/home/me', STANDARDS_BIN: '~/bin/standards' })).standards).toEqual(['/home/me/bin/standards'])
   })
 
   test('scan roots are comma-separated, ~ expanded, blanks dropped; the URL loses its trailing slash', () => {

@@ -2,7 +2,7 @@
 
 Connects a machine (your laptop, a build box) to the [just-standards](https://just-standards.vercel.app) web app. Once connected, the web app shows the machine as online, which Claude Code profiles it has and which of your repos are checked out on it, and the fixes you start in the web app run there, with your Claude Code.
 
-It needs [Bun](https://bun.sh). Fix runs also need the just-standards CLI (`standards`, or set `STANDARDS_BIN`), Claude Code, and `gh` signed in to GitHub: the fix opens its pull request from this machine.
+It needs [Bun](https://bun.sh). The just-standards CLI that fix runs use comes with it (the [`just-standards`](https://www.npmjs.com/package/just-standards) package is a dependency, run with the same Bun), so there is nothing else of just-standards to install. Fix runs also need Claude Code, and `gh` signed in to GitHub: the fix opens its pull request from this machine.
 
 ## Connect
 
@@ -23,7 +23,7 @@ This sends a heartbeat every 30 seconds (or as often as the web app asks) until 
 Between heartbeats it asks the web app every 5 seconds for a fix run started for this machine, and runs one at a time:
 
 1. It writes an engine workspace for the business under `RUNNER_DATA_DIR`: the asset at your checkout of its repo, the worker preset you picked, and the business's trusted pack sources, cloned at their commits with your git credentials.
-2. It checks the items, then runs `standards fix … --interactive`, which works in a new git worktree of your checkout and opens a pull request.
+2. It checks the items, then runs `standards fix … --interactive` (the CLI installed with the runner, or `STANDARDS_BIN`), which works in a new git worktree of your checkout and opens a pull request.
 3. It sends what Claude Code prints to the web app, where you follow the run. When Claude Code asks to use a tool its preset doesn't allow, you answer Allow or Deny there; the runner passes the answer on. Stop in the web app stops the run.
 
 To have it run in the background and start again at login, install the service. This is opt-in:
@@ -73,4 +73,4 @@ It never sends tokens or credentials, and outside a fix run it sends no file con
 | `RUNNER_CONFIG_DIR`  | `~/.config/just-standards-runner` | the config, the last heartbeat, the log |
 | `RUNNER_SCAN_ROOTS`  | `~/Projects`                      | comma-separated folders searched for checkouts |
 | `RUNNER_DATA_DIR`    | `~/.local/share/just-standards-runner` | fix runs' workspaces, records and logs |
-| `STANDARDS_BIN`      | `standards`                       | the just-standards CLI fix runs use |
+| `STANDARDS_BIN`      | the `just-standards` installed with the runner | the just-standards CLI fix runs use: a path, or a name on PATH (e.g. a checkout's `engine/cli/standards.ts`) |

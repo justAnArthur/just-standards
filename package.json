@@ -1,7 +1,29 @@
 {
   "name": "just-standards",
-  "private": true,
+  "version": "0.1.0",
   "description": "Standards as packs of checks and fixes, with Claude Code as the fixer. Packs can live in any repo and import the SDK.",
+  "keywords": [
+    "standards",
+    "checks",
+    "audit",
+    "seo",
+    "accessibility",
+    "claude-code",
+    "ai-agents",
+    "cli"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/justAnArthur/just-standards#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/justAnArthur/just-standards.git"
+  },
+  "bugs": {
+    "url": "https://github.com/justAnArthur/just-standards/issues"
+  },
+  "properties": {
+    "gitCommitScopeRelatedNames": "engine,packs,cli,sdk"
+  },
   "type": "module",
   "workspaces": [
     "apps/*"
@@ -9,6 +31,14 @@
   "bin": {
     "standards": "./engine/cli/standards.ts"
   },
+  "files": [
+    "engine",
+    "!engine/**/*.test.ts",
+    "!engine/**/fixtures",
+    "packs",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "check": "tsc -p . --noEmit",
     "test": "bun test ./engine ./packs",
@@ -31,6 +61,7 @@
     "typescript-eslint": "^8.74.0"
   },
   "exports": {
+    "./cli": "./engine/cli/standards.ts",
     "./sdk": "./engine/sdk/index.ts",
     "./sdk/checkout": "./engine/sdk/code/checkout.ts",
     "./sdk/exec": "./engine/sdk/code/exec.ts",
