@@ -1,5 +1,5 @@
 id: server-rendered
-version: 1
+version: 2
 title: The content is in the HTML as served
 label: server-rendered
 why: most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines
@@ -7,8 +7,8 @@ applies_to: [website]
 group: access
 tags: [ai, seo]
 severity: must
-strength: format
-scope: home
+strength: substance
+scope: crawl
 owner_role: engineering
 sources:
   - title: 'Google Search Central: Understand JavaScript SEO basics'

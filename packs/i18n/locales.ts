@@ -34,14 +34,15 @@ export async function crawled(base: string): Promise<Page[] | Outcome> {
 
 export const isOutcome = (value: unknown): value is Outcome => typeof value === 'object' && value !== null && 'state' in value
 
-/** The pass a single-language site gets from every i18n item. */
-export function oneLanguage(site: Site): Outcome | undefined {
+/**
+ * For a site with one language the i18n items don't apply: the `multilingual` feature makes their cells `na` before the
+ * check runs. A check run directly (a test, `--item`) says the same rather than passing.
+ */
+export function notMultilingual(site: Site): Outcome | undefined {
   if (site.locales.length > 1) return undefined
   const only = site.locales[0]
   return {
-    state: 'pass',
-    evidence: only
-      ? `one language (${only.code}, from ${only.via.join(', ')}): nothing to check`
-      : 'one language (no <html lang>, no alternates or switcher): nothing to check',
+    state: 'na',
+    evidence: only ? `one language (${only.code}, from ${only.via.join(', ')})` : 'one language (no <html lang>, no alternates or switcher)',
   }
 }

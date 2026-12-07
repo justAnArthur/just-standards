@@ -1,13 +1,13 @@
 id: organization
-version: 1
-title: Structured data (JSON-LD)
-label: structured data
+version: 2
+title: Who runs the site, in JSON-LD the page agrees with
+label: organization
 why: search engines and AI answers read who is behind the site and what it offers from schema.org data
 applies_to: [website]
 group: structured-data
 tags: [seo, ai]
 severity: should
-strength: format
+strength: substance
 scope: home
 aliases: [website/structured-data]
 owner_role: seo
@@ -23,8 +23,14 @@ check:
   requests:
     - path: /
       expect:
-        # a page carries several blocks (a BreadcrumbList beside the Organization): one of them must say who this is
-        - select: script[type="application/ld+json"]
-          any: true
-          json: true
-          matches: '"@type"\s*:\s*"(Organization|WebSite|Person|SoftwareApplication|Product|LocalBusiness)"'
+        # who is behind the site: an Organization (or a common subtype, or a Person for a personal site) with a name and
+        # a URL, its name written on the page
+        - jsonld:
+            type: [Organization, Corporation, OnlineBusiness, OnlineStore, NGO, EducationalOrganization, GovernmentOrganization, NewsMediaOrganization, LocalBusiness, Store, Person]
+            required: [name, url]
+            visible: [name]
+        # and the site itself, by the name a visitor reads
+        - jsonld:
+            type: WebSite
+            required: [name, url]
+            visible: [name]

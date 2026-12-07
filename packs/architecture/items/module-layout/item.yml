@@ -1,5 +1,5 @@
 id: module-layout
-version: 1
+version: 2
 title: Code is grouped into modules, not kept in flat folders
 label: module layout
 why: >-

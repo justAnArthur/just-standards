@@ -20,6 +20,18 @@ Then make the consent manager call `gtag('consent', 'update', { … })` with the
 ## Hand off only when
 Never for the code. Which signals the visitor's categories map to is in the CMP's documentation.
 
+## Owning layer
+- **site:** the inline `gtag('consent', 'default', …)` before the tag loads, and the consent manager's `update` calls on the visitor's choice.
+- **toolkit (payload-www):** a shared tag loader or consent component; fix it there.
+- **person:** the GTM container's own consent settings, when the repo has no access to it.
+- Don't touch the banner's design or the tags' other settings for this item.
+
+## Forbidden shortcuts
+- Denied defaults followed by an `update` that grants everything on load, before any choice.
+- Defaults that leave out `ad_user_data` or `ad_personalization` (Consent Mode v1).
+- `config` called before the default is set.
+- Removing Google tags from the checked page only.
+
 ## Don't
 - Don't default any signal to `granted` "for the EU only later": the default is what runs before the choice.
 - Don't set v1 signals only (`ad_storage`, `analytics_storage`): Google Ads needs `ad_user_data` and `ad_personalization` too.

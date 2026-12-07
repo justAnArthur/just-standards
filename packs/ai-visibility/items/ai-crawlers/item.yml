@@ -1,5 +1,5 @@
 id: ai-crawlers
-version: 1
+version: 2
 title: AI crawlers are let in
 label: AI crawlers
 why: ChatGPT, Claude, Perplexity and Gemini only cite and recommend sites their crawlers can read; a robots.txt rule or a CDN's "block AI bots" switch takes the site out of their answers
@@ -8,7 +8,7 @@ group: access
 tags: [ai, seo]
 severity: must
 strength: substance
-scope: home
+scope: crawl
 preview: false
 owner_role: engineering
 sources:

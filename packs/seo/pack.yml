@@ -1,8 +1,9 @@
 id: seo
-version: 2
+version: 4
 title: SEO
-description: What a site that lives on search carries on every page, checked on the home page and a sample of the sitemap (one crawl shared by every item).
+description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
+strict: true
 items:
   # crawl
   - { id: canonical-host, since: 2 }
@@ -11,16 +12,21 @@ items:
   - internal-links
   - { id: robots, since: 2 }
   - { id: sitemap, since: 2 }
-  - url-hygiene
   # page
   - descriptions
   - one-h1
   - titles
-  - { id: meta-basics, since: 2 }
   # structured-data
   - breadcrumbs
   - { id: organization, since: 2 }
+  - { id: faq, since: 3 }
 changelog:
+  - version: 4
+    date: 2026-12-06
+    notes: "robots v4: a gzipped sitemap (sitemap.xml.gz) and a text sitemap of one URL per line are sitemaps; the crawl reads them too."
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: a pass means a real solution, each item has a junk fixture, recipes name the owning layer and forbidden shortcuts, must items have a verify.md. Rewritten: robots (read per user-agent group, every Sitemap: line fetched, no sitemap URL disallowed; must again), breadcrumbs (the trail follows the URL path and the visible crumbs; a site with no inner page is n/a), organization (Organization and WebSite JSON-LD with name and url, the name written on the page). Stricter: titles and descriptions (not the site name or the title, no placeholders), indexable (served the same to Googlebot and Bingbot), canonical-self (the canonical doesn't echo the request URL), canonical-host (deep links keep their path and query), internal-links (a catch-all answering 200 fails; no links is n/a), one-h1 (visible text; nice). Merged: seo/url-hygiene into seo/sitemap, which also wants every page the site links to listed (old key kept as an alias). New: seo/faq (FAQPage questions and answers written on the page; it moves from the rental pack's faq-schema, which lives in another repo, so no alias). Dropped: seo/meta-basics (website/meta-basics), covered by seo/titles, seo/descriptions, seo/canonical-self and accessibility/html-lang."
   - version: 2
     date: 2026-12-06
     notes: "Items in groups (crawl, page, structured-data); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/canonical-host → seo/canonical-host; website/robots-sitemap → seo/robots; website/sitemap-health → seo/sitemap; website/meta-basics → seo/meta-basics; website/structured-data → seo/organization."

@@ -33,11 +33,36 @@ test('images.domains, a ** host and SVGs without a CSP fail, naming the lines', 
   })
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('next.config.ts:3 (images.domains is deprecated')
-  expect(outcome.evidence).toContain('next.config.ts:4 (a pattern that allows any host)')
+  expect(outcome.evidence).toContain('next.config.ts:4 (a wildcard inside the hostname allows any host)')
   expect(outcome.evidence).toContain('next.config.ts:5 (SVGs allowed without')
 })
 
 test('dangerouslyAllowSVG with a contentSecurityPolicy passes', async () => {
   const config = "export default { images: { dangerouslyAllowSVG: true, contentSecurityPolicy: \"default-src 'self'; script-src 'none'; sandbox;\" } }\n"
   expect((await run({ 'next.config.mjs': config })).state).toBe('pass')
+})
+
+test('junk: a wildcard over a whole TLD, any label, or a shared host fails; a wildcard under an owned domain passes', async () => {
+  const outcome = await run({
+    'next.config.ts': [
+      'export default {',
+      '  images: {',
+      '    remotePatterns: [',
+      "      { protocol: 'https', hostname: '**.com' },",
+      "      { protocol: 'https', hostname: '*.*' },",
+      "      new URL('https://**.amazonaws.com/**'),",
+      "      { protocol: 'https', hostname: '**.acme-bikes.sk' },",
+      '    ],',
+      '  },',
+      '}',
+    ].join('\n'),
+  })
+  expect(outcome.state).toBe('fail')
+  for (const hit of [
+    'next.config.ts:4 (**.com allows any host)',
+    'next.config.ts:5 (*.* allows any host)',
+    "next.config.ts:6 (**.amazonaws.com allows anyone's files",
+  ])
+    expect(outcome.evidence).toContain(hit)
+  expect(outcome.evidence).not.toContain('acme-bikes')
 })

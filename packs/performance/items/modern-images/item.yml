@@ -1,5 +1,5 @@
 id: modern-images
-version: 1
+version: 2
 title: Content images are AVIF or WebP, and not oversized
 label: modern images
 why: >-
@@ -10,7 +10,8 @@ group: delivery
 tags: [performance]
 severity: should
 strength: substance
-scope: home
+scope: crawl
+layer: site
 owner_role: engineering
 sources:
   - title: 'web.dev: Choose the right image format'
@@ -22,5 +23,7 @@ sources:
 check:
   kind: browser
   pages: [/]
+  # and three pages from the sitemap: the fleet, a location, a post, where most images are
+  sample: 3
   viewport: mobile
   script: check.ts

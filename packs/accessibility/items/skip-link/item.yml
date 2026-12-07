@@ -1,5 +1,5 @@
 id: skip-link
-version: 1
+version: 2
 title: The first Tab offers a skip link to the content
 label: skip link
 why: without one, a keyboard or screen-reader visitor tabs through the whole header and menu on every page before reaching the content (WCAG 2.4.1)
@@ -8,7 +8,8 @@ group: interaction
 tags: [accessibility]
 severity: should
 strength: substance
-scope: home
+scope: crawl
+layer: site
 owner_role: engineering
 sources:
   - title: 'W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks'
@@ -18,6 +19,9 @@ sources:
 check:
   kind: browser
   pages: [/]
+  # and two pages from the sitemap: the link is in the layout every page shares
+  sample: 2
   viewport: desktop
   keyboard: { tabs: 3 }
+  # the probe also presses Enter on the skip link: focus must land in the content it points at
   script: check.ts

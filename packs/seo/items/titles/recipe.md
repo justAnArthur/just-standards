@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every page in the sitemap has its own `<title>` in `<head>`, 10–70 characters: what the page is first, then the brand (`Škoda Octavia Combi rental · Avis`), never the same text as another page.
+The check passes on the PR's preview, and every page in the sitemap has its own `<title>` in `<head>`, 10–70 characters: what the page is first, then the brand (`Škoda Octavia Combi rental · Avis`), never the same text as another page, never the site name alone or a placeholder.
 Google sets no length limit and cuts the title link to fit the device; the 70 characters are this standard's budget so the subject and the brand survive the cut, so keep to them.
 
 ## Make what is missing
@@ -15,6 +15,18 @@ Google sets no length limit and cuts the title link to fit the device; the 70 ch
 
 ## Hand off only when
 Nothing on this item needs a person: every title is written from the page's own content and the brand name the site already uses.
+
+## Owning layer
+- **Next.js / Astro:** the site's metadata: the title template in the root layout, the page part from each route's `generateMetadata` or layout prop.
+- **Payload + Next on the shared toolkit (payload-www):** the toolkit's metadata builder owns the template and the fallback; the site's settings global holds the brand; each document's SEO title is CMS content.
+- Don't touch: another site's brand suffix in a shared repo, or `og:site_name` to dodge the site-name finding.
+
+## Forbidden shortcuts
+- The site name alone as a page's title (the home page included): it says nothing about the page.
+- Titles made unique with numbers, paths, IDs or "page 2".
+- Placeholder titles ("Untitled", "Home page", "Document", lorem ipsum).
+- A title written only for crawlers (user-agent checks) or only in the `<title>` of an inline SVG.
+- Changing or removing `og:site_name` so the title no longer equals it.
 
 ## Don't
 - Make titles unique with numbers, paths or "page 2"; that passes the check and tells a searcher nothing.

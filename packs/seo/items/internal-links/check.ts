@@ -1,4 +1,4 @@
-import { type Context, get, hostOf, type Outcome, pathOf, spread } from 'just-standards/sdk'
+import { type Context, get, hostOf, type Outcome, pathOf, resolve, spread } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 import { anchorsOf } from 'just-standards/sdk/site'
 
@@ -62,6 +62,17 @@ async function ownLinks(html: string, base: string, host: string) {
   })
 }
 
+/** A path no site has: it must answer 404 (or 410), or a broken link looks alive. */
+export const MISSING = 'standards-check-missing-page-7f3a'
+
+/** A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. */
+async function softNotFound(base: string) {
+  const url = resolve(MISSING, base)
+  const { status, hops } = await probe(url)
+  if (status === 200)
+    return `${pathOf(url)} answers 200${hops.length ? ` after ${hops.length} redirects` : ''}: a page that doesn't exist looks alive, so a broken link can't be told from a working one`
+}
+
 export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
@@ -71,7 +82,8 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   for (const page of pages) {
     for (const link of await ownLinks(page.html, page.final, host)) if (!from.has(link)) from.set(link, pathOf(page.url))
   }
-  if (from.size === 0) return { state: 'pass', evidence: `no internal links on ${pages.length} pages` }
+  // a page that links nowhere has no links to judge, which is no pass
+  if (from.size === 0) return { state: 'na', evidence: `no internal links on ${pages.length} pages` }
 
   const checked = spread([...from.keys()], CHECKED)
   const probes = await pool(checked, CONCURRENCY, probe)
@@ -79,6 +91,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   // a path on the asset's own origin, else the whole URL: http:// and the other host are part of the story
   const origin = new URL(ctx.asset.url as string).origin
   const shown = (url: string) => (new URL(url).origin === origin ? pathOf(url) : url)
+  const soft = await softNotFound(ctx.asset.url as string)
   const problems = probes.flatMap(({ url, status, hops }) => {
     const source = `(on ${from.get(url)})`
     if (status === 0) return [`${shown(url)} didn't answer ${source}`]
@@ -88,6 +101,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
     return []
   })
 
+  if (soft) problems.unshift(soft)
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
   if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})` }
   return { state: 'pass', evidence: `no 4xx/5xx, no redirect chains (${sample})` }

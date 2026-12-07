@@ -1,13 +1,28 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, crawl, get, type Outcome, pathOf, sameForUa } from 'just-standards/sdk'
 
-/** The AI crawlers a site lets in, with the user agent each sends. Google-Extended is a robots.txt token only: Google fetches as Googlebot. */
+/**
+ * The AI crawlers a site lets in, with the user agent each sends: the ones that index for answers and the ones that fetch
+ * a page a user asked about. Google-Extended and Applebot-Extended are robots.txt tokens only: Google and Apple fetch
+ * as Googlebot and Applebot.
+ */
 export const BOTS: { token: string; ua?: string }[] = [
   { token: 'GPTBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)' },
   { token: 'OAI-SearchBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot' },
+  { token: 'ChatGPT-User', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot' },
   { token: 'ClaudeBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)' },
+  { token: 'Claude-SearchBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)' },
+  { token: 'Claude-User', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +https://www.anthropic.com)' },
   { token: 'PerplexityBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' },
+  {
+    token: 'Perplexity-User',
+    ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
+  },
   { token: 'Google-Extended' },
+  { token: 'Applebot-Extended' },
 ]
+
+/** Pages of the crawl checked besides the home page: robots rules per path, and the same page for every crawler. */
+const PAGES = 5
 
 interface Rule {
   allow: boolean
@@ -89,7 +104,10 @@ async function fetchAs(url: string, ua?: string) {
   }
 }
 
-/** robots.txt lets each AI crawler fetch the site, and the site (or its CDN) answers 200 to each one's user agent. */
+/**
+ * robots.txt lets each AI crawler fetch the home page and a sample of the crawl, the site (or its CDN) answers 200 to
+ * each one's user agent, and each gets the page a browser gets: no cloaking.
+ */
 export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const path = new URL(asset.url).pathname
@@ -108,14 +126,31 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
 
   const groups = parseRobots(robots.text)
   const failures: string[] = []
+  const pages = (await crawl(asset.url, PAGES)).filter(page => page.status === 200 && page.html)
+  const paths = [...new Set([path, ...pages.map(page => new URL(page.final).pathname)])]
   for (const bot of BOTS) {
-    if (!allowed(rulesFor(groups, bot.token), path)) failures.push(`robots.txt disallows ${path} for ${bot.token}`)
+    const shut = paths.filter(each => !allowed(rulesFor(groups, bot.token), each))
+    if (shut.length)
+      failures.push(`robots.txt disallows ${shut.slice(0, 3).join(', ')}${shut.length > 3 ? ` and ${shut.length - 3} more` : ''} for ${bot.token}`)
   }
   const answers = await Promise.all(BOTS.filter(bot => bot.ua).map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
   for (const { bot, status, challenged } of answers) {
     if (status !== 200 || challenged) failures.push(`${asset.url} answers ${status || 'nothing'}${challenged ? ' with a challenge' : ''} to ${bot.token}`)
   }
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
+  // what each crawler reads must be what a visitor reads
+  const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]
+  for (const url of [...new Set(urls)]) {
+    try {
+      const difference = await sameForUa(['gptbot', 'oai-searchbot', 'claudebot', 'perplexitybot'], url)
+      if (difference) return { state: 'fail', evidence: difference }
+    } catch (error) {
+      return { state: 'error', evidence: (error as Error).message }
+    }
+  }
   const source = robots.status === 200 ? robots.robots : `no robots.txt (${robots.status})`
-  return { state: 'pass', evidence: `${source} allows ${BOTS.map(bot => bot.token).join(', ')}; the site answers 200 to each crawler's user agent` }
+  return {
+    state: 'pass',
+    evidence: `${source} allows ${BOTS.map(bot => bot.token).join(', ')} on ${paths.length} paths; the site answers 200 to each crawler's user agent with the page a browser gets`,
+  }
 }

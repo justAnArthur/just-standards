@@ -1,5 +1,5 @@
 id: image-config
-version: 1
+version: 2
 title: The image optimizer serves only the site's own image hosts
 label: image hosts
 why: >-

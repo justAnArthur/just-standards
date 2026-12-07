@@ -1,20 +1,24 @@
 id: sitemap
-version: 1
-title: Sitemap URLs answer on the site's own host
-label: sitemap health
-why: a sitemap full of redirects, 404s or staging hosts wastes crawl budget and gets pages dropped
+version: 2
+title: The sitemap lists every page, once, live and spelled one way
+label: sitemap
+why: a sitemap full of redirects, 404s or staging hosts wastes crawl budget, one that leaves pages out hides them from search, and one that spells a page several ways splits its ranking
 applies_to: [website]
 group: crawl
 tags: [seo]
 severity: must
 strength: substance
 scope: crawl
-aliases: [website/sitemap-health]
+aliases: [website/sitemap-health, seo/url-hygiene]
 owner_role: seo
 sources:
   - title: 'Google Search Central: Build and submit a sitemap'
     url: 'https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap'
   - title: 'sitemaps.org: Sitemaps XML format, sitemap file location'
     url: 'https://www.sitemaps.org/protocol.html#location'
+  - title: 'Google Search Central: URL structure best practices for Google'
+    url: 'https://developers.google.com/search/docs/crawling-indexing/url-structure'
 check:
+  # every sitemap robots.txt names: a sample answers 200 without a redirect, on the site's host; spelled lowercase, without
+  # queries, in one trailing-slash style, each page once; and the pages the crawl reaches by links are listed
   kind: script

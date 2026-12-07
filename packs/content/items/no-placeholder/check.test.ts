@@ -47,3 +47,32 @@ test('passes clean pages, fails a leftover naming its page', async () => {
   const outcome = await noPlaceholder(dirty.ctx())
   expect(outcome).toEqual({ state: 'fail', evidence: '/fleet: a value rendered as text "undefined" (2 pages checked)' })
 })
+
+describe('junk: what the old dictionary let through', () => {
+  test("a template's sample copy, a placeholder image, sample text in the description, and an empty page fail", async () => {
+    const page = html(
+      '<meta name="description" content="Sample text for the home page">',
+      '<h1>Your text here</h1><p>Sample</p><img src="https://placehold.co/600x400" alt="Car"><img src="/img/no-image.png" alt="Lorem ipsum">',
+    )
+    expect(await leftovers(page)).toEqual([
+      'a template\'s sample copy "Your text here"',
+      'a template\'s sample copy "Sample"',
+      'a template\'s sample copy "Sample text for the home page" in the page description',
+      'filler text "Lorem ipsum" in an image text',
+      'a placeholder image "placehold.co"',
+      'a placeholder image "no-image.png"',
+    ])
+    expect(await leftovers(html('<title>Acme</title>', '<div id="root"></div>'))).toEqual(['an empty page: no visible text as served'])
+  })
+
+  test('a site whose inner page is the theme demo fails', async () => {
+    const demo = site({ '/': html('', '<h1>Acme</h1><p>Rent a car.</p>'), '/about': html('', '<h2>Heading goes here</h2><p>John Doe, 123 Main Street</p>') })
+    try {
+      const outcome = await noPlaceholder(demo.ctx())
+      expect(outcome.state).toBe('fail')
+      expect(outcome.evidence).toContain('/about: a template\'s sample copy "Heading goes here"')
+    } finally {
+      demo.server.stop(true)
+    }
+  })
+})

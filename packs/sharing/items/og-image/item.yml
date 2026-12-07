@@ -1,33 +1,24 @@
 id: og-image
-version: 1
-title: Open Graph image and card
+version: 3
+title: Every page shares a 1200×630 image of its own
 label: "og:image"
-why: a link shared on LinkedIn, X, Slack or iMessage shows a large picture and title instead of a bare URL
+why: a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and posts or products that all share the home page's picture look the same in every share
 applies_to: [website, webapp]
 group: media
 tags: [sharing, seo, brand]
 severity: must
-strength: format
-scope: home
+strength: substance
+scope: crawl
 fix: propose
-aliases: [website/og-image]
+aliases: [website/og-image, sharing/og-image-size]
 owner_role: seo
 sources:
   - title: 'The Open Graph protocol: basic metadata (og:image)'
     url: 'https://ogp.me/#metadata'
+  - title: 'The Open Graph protocol: structured properties (og:image:width, og:image:height)'
+    url: 'https://ogp.me/#structured'
 check:
-  kind: http
-  requests:
-    - path: /
-      expect:
-        - select: meta[property="og:image"]
-          attr: content
-          absolute_url: true
-          follow: { status: 200, content_type: image/, max_bytes: 5000000 }
-        - select: meta[property="og:title"]
-          attr: content
-        - select: meta[property="og:description"]
-          attr: content
-        - select: meta[name="twitter:card"]
-          attr: content
-          equals: summary_large_image
+  # every crawled page: an absolute og:image (and twitter:image when set), each image fetched once and read by its bytes:
+  # PNG, JPEG, WebP or GIF, 1200×630 or larger at that shape (±5%), up to 5 MB, a PNG not of one colour (others at least 5 KB);
+  # and one picture (by its bytes) not the card of pages of different og:types and 5 or more titles
+  kind: script

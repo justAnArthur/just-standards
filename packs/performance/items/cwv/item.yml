@@ -1,8 +1,8 @@
 id: cwv
-version: 1
+version: 2
 title: Core Web Vitals pass on mobile
 label: Web Vitals
-why: Google ranks by them, and a slow, jumpy or laggy page loses visitors before it loads
+why: Google ranks by them, and a slow, jumpy or laggy page loses visitors (and bookings) before it loads; field data is what real Chrome users got, the page's own or else its origin's
 applies_to: [website, webapp]
 group: field
 tags: [performance]

@@ -53,27 +53,29 @@ afterAll(async () => {
 describe('cells', () => {
   test('an adopted pack applies its items to assets of a matching kind only', () => {
     const cells = cellsOf(ws.businesses[0]!, ws)
-    // website is gone; its 18 items moved to seo, sharing, security, brand, content, accessibility, ai-visibility and ops
-    expect(cells).toHaveLength(18)
+    // website is gone; its 16 items (meta-basics dropped, theme-color merged into manifest) live in seo, sharing, security,
+    // brand, content, accessibility, ai-visibility and ops
+    expect(cells).toHaveLength(16)
     expect(cells.every(cell => cell.asset.id === 'site')).toBe(true)
   })
 
   test('checks run, results are saved, and status reads them back', async () => {
     const business = ws.businesses[0]!
-    const wanted = ['seo/meta-basics', 'seo/organization', 'ai-visibility/llms-txt', 'security/headers']
+    const wanted = ['seo/organization', 'ai-visibility/llms-txt', 'security/headers']
     const cells = cellsOf(business, ws).filter(cell => wanted.includes(cell.item.key))
     const seen: Result[] = []
     await checkBusiness(ws, business, cells, result => seen.push(result))
 
     const by = Object.fromEntries(seen.map(result => [result.item, result]))
-    expect(Object.keys(by)).toHaveLength(3)
-    expect(by['seo/meta-basics']?.state).toBe('pass')
-    expect(by['seo/organization']?.state).toBe('pass')
+    // the waived one isn't checked
+    expect(Object.keys(by)).toHaveLength(2)
+    // an Organization with only a name, and no WebSite, is the junk the strict item fails
+    expect(by['seo/organization']?.state).toBe('fail')
     expect(by['ai-visibility/llms-txt']?.state).toBe('fail')
     expect(by['ai-visibility/llms-txt']?.evidence).toContain('answered 404')
 
     const status = Object.fromEntries((await statusOf(ws, business)).map(cell => [cell.item, cell.state]))
-    expect(status['seo/meta-basics']).toBe('pass')
+    expect(status['seo/organization']).toBe('fail')
     expect(status['security/headers']).toBe('waived')
     expect(status['brand/icons']).toBe('unchecked')
   })

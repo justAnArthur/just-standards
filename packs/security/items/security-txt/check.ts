@@ -1,4 +1,8 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, get, type Outcome, sameUrl } from 'just-standards/sdk'
+
+/** RFC 9116 §2.5.5: an Expires less than a year ahead, so a forgotten file goes stale instead of lying for decades. */
+const MAX_DAYS = 366
+const DAY = 86_400_000
 
 /** RFC 9116 §3: the file lives at the origin, whatever path the site is served under. */
 export const securityTxtUrl = (url: string) => new URL('/.well-known/security.txt', url).href
@@ -6,7 +10,13 @@ export const securityTxtUrl = (url: string) => new URL('/.well-known/security.tx
 /** The values of one field, by name, case-insensitively. */
 const fields = (text: string, name: string) => [...text.matchAll(new RegExp(`^${name}:[ \\t]*(.+?)\\s*$`, 'gim'))].map(match => match[1] as string)
 
-/** `/.well-known/security.txt` answers 200 as text, with a Contact and an Expires that lies ahead. */
+/** A contact a reporter can use: a mailto: address or an https: page. */
+const reachable = (contact: string) => /^mailto:[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(contact) || /^https:\/\/[^\s/]+\.[a-z]{2,}/i.test(contact)
+
+/**
+ * `/.well-known/security.txt` answers 200 as text, with every Contact a mailto: or https: URI, an Expires ahead but
+ * within a year, and a Canonical that names the URL it was fetched from.
+ */
 export default async function securityTxt({ asset }: Context, now = new Date()): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const url = securityTxtUrl(asset.url)
@@ -24,14 +34,21 @@ export default async function securityTxt({ asset }: Context, now = new Date()):
 
   const contact = fields(text, 'contact')
   const expires = fields(text, 'expires')
+  const canonical = fields(text, 'canonical')
   const problems: string[] = []
   if (contact.length === 0) problems.push('no Contact: field')
+  const unreachable = contact.filter(value => !reachable(value))
+  if (unreachable.length) problems.push(`Contact ${unreachable.map(value => `"${value}"`).join(', ')} is not a mailto: address or an https: URL`)
   if (expires.length === 0) problems.push('no Expires: field')
   else {
     const date = new Date(expires[0] as string)
     if (Number.isNaN(date.getTime())) problems.push(`Expires: "${expires[0]}" is not a date`)
     else if (date <= now) problems.push(`it expired on ${expires[0]}`)
+    else if (date.getTime() - now.getTime() > MAX_DAYS * DAY) problems.push(`Expires ${expires[0]} is more than a year ahead`)
   }
+  if (canonical.length === 0) problems.push('no Canonical: field naming where the file lives')
+  else if (!canonical.some(value => URL.canParse(value) && sameUrl(value, url)))
+    problems.push(`Canonical ${canonical.join(', ')} is not ${url}, so the file was copied from elsewhere`)
   if (problems.length > 0) return { state: 'fail', evidence: `${url}: ${problems.join('; ')}` }
   return { state: 'pass', evidence: `${url}: Contact ${contact[0]}, Expires ${expires[0]}` }
 }

@@ -1,5 +1,5 @@
 id: keyboard
-version: 1
+version: 2
 title: The keyboard reaches the navigation and forms, with visible focus
 label: keyboard
 why: >-
@@ -11,6 +11,7 @@ tags: [accessibility]
 severity: must
 strength: substance
 scope: home
+layer: ui
 aliases: [accessibility/keyboard-nav]
 owner_role: engineering
 sources:

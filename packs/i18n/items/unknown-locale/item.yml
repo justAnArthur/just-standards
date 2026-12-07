@@ -1,5 +1,5 @@
 id: unknown-locale
-version: 1
+version: 2
 title: A made-up language prefix answers 404
 label: unknown locale
 why: a route that renders any /xx/ as a page makes endless duplicate pages for crawlers (or a 500 when the translations are missing); it should be a 404
@@ -16,5 +16,6 @@ sources:
     url: 'https://developers.google.com/crawling/docs/troubleshooting/http-status-codes'
   - title: 'RFC 9110: HTTP Semantics, 404 Not Found'
     url: 'https://www.rfc-editor.org/rfc/rfc9110.html#status.404'
+requires: [content/not-found]
 check:
   kind: script

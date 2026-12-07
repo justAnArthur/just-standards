@@ -1,14 +1,18 @@
 id: architecture
-version: 2
+version: 3
 title: Architecture
 description: 'A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each module entered through its interface with no cycles between neighbours, and the domain''s words written down. The vocabulary and the fixer are Matt Pocock''s engineering skills (github.com/mattpocock/skills): improve-codebase-architecture, codebase-design and domain-modeling. The checks read the asset''s local checkout (`path`) and measure the import graph, so a pass can''t be argued into.'
 kind: implementation
+strict: true
 items:
   # structure
   - domain-glossary
   - module-layout
   - module-seams
 changelog:
+  - version: 3
+    date: 2026-12-06
+    notes: "Strict: every item has a junk fixture and a recipe naming the owning layer and the forbidden shortcuts. module-layout v2 counts code the source imports wherever it sits (a flat folder renamed fixtures/ or examples/ still counts), and a repo with no source is not applicable instead of a pass; module-seams v2 too."
   - version: 2
     date: 2026-12-06
     notes: "Items in groups (structure); each item has tags, strength, scope, fix and layer."

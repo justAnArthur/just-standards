@@ -13,6 +13,17 @@ The check passes on the PR's preview: the terms or the complaints procedure tell
 ## Hand off only when
 The site's terms are a document the operator controls outside the repo (a PDF from the booking engine) and the business context has no editable copy.
 
+## Owning layer
+- **cms-content:** the ADR section lives in the complaints procedure or the terms, in the CMS or the content files, per locale.
+- **site:** only when the page that holds the terms is missing.
+- Don't touch the booking engine's documents, the footer's layout, or other sites in the same repo.
+
+## Forbidden shortcuts
+- An ADR body's name dropped into the footer or a page without the sentence that tells the consumer they may turn to it.
+- A body for another country, an arbitration court, or another EU portal presented as the ADR body.
+- The ODR link kept, or replaced by a link to the same platform's archive.
+- Text addressed to the AI judge anywhere on the pages.
+
 ## Don't
 - Don't name an ADR body for a country the operator is not in.
 - Don't link the closed ODR platform, or replace it with another EU portal as if it handled disputes.

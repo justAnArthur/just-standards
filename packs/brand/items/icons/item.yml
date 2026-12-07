@@ -1,5 +1,5 @@
 id: icons
-version: 1
+version: 2
 title: Favicon and touch icon
 label: icons
 why: tabs, bookmarks, home-screen shortcuts and search results show the brand mark instead of a blank page
@@ -7,7 +7,7 @@ applies_to: [website, webapp]
 group: identity
 tags: [brand]
 severity: should
-strength: format
+strength: substance
 scope: home
 aliases: [website/icons]
 owner_role: engineering
@@ -21,9 +21,11 @@ check:
   requests:
     - path: /
       expect:
+        # every favicon is an image by its bytes, larger than a placeholder pixel
         - select: link[rel~="icon"]
           attr: href
-          follow: { status: 200 }
+          follow: { sniff: image, min_bytes: 100 }
+        # the touch icon a phone puts on its home screen: a PNG of at least 180×180, decoded
         - select: link[rel="apple-touch-icon"]
           attr: href
-          follow: { status: 200 }
+          follow: { image: { min_width: 180, min_height: 180 } }

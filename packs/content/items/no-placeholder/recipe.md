@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and no sampled page shows filler text (Lorem ipsum), a to-do (TODO, FIXME), an unfilled template (`{{name}}`, `{name}`, `${x}`), a code value rendered as text (`undefined`, `null`, `NaN`, `[object Object]`) or a link built from one (`/cars/undefined`), or a "coming soon" / "under construction" section.
+The check passes on the PR's preview, and no crawled page shows filler text (Lorem ipsum and its relatives), a template's sample copy ("Your text here", "Sample text", "John Doe"), a to-do (TODO, FIXME), an unfilled template (`{{name}}`, `{name}`, `${x}`), a code value rendered as text (`undefined`, `null`, `NaN`, `[object Object]`) or a link built from one (`/cars/undefined`), a placeholder image, a "coming soon" / "under construction" section, or no text at all; image texts and the page description included.
 
 ## Make what is missing
 - **Find where each leftover comes from** (the evidence names the page and quotes the text): a CMS entry, a translation file, a component.
@@ -18,3 +18,16 @@ The missing text is a business fact (a price, an address, an opening date) found
 ## Don't
 - Don't replace a placeholder with made-up facts.
 - Don't hide a section with CSS: remove it or fill it.
+
+## Owning layer
+- **CMS content:** filler, sample copy, "coming soon" sections and placeholder images in entries: replace or unpublish them in the CMS, for every language.
+- **Site:** code values rendered as text (`undefined`, `NaN`) and unfilled templates: the component or the translation call that should pass the value.
+- **Toolkit (payload-www):** required fields and defaults of shared collections, so an entry can't be published half-filled.
+- Don't touch the UI library to filter words out of text.
+
+## Forbidden shortcuts
+- Filtering the words the check looks for ("Lorem", "TODO", "undefined") out of the rendered text instead of fixing the source.
+- Hiding the section with CSS or `hidden` while it stays in the HTML.
+- Replacing filler with other filler ("Text", "Sample", "Your text here", "John Doe") or a placeholder image service.
+- Swapping `undefined` for an empty string where a real value (a price, a name) should be.
+- An empty page: removing all the content so nothing is left to match.
