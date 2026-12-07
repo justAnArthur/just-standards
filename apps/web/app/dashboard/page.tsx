@@ -76,11 +76,11 @@ export default async function Dashboard() {
               <li key={business.id}>
                 <Link
                   href={`/b/${business.slug}`}
-                  className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus-ring"
+                  className="group flex items-center gap-3 rounded-xl border border-border bg-card p-4 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-focus-ring"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-subtitle text-foreground">{business.name}</span>
-                    <span className="truncate text-caption text-muted-foreground">
+                    <span className="truncate text-caption text-muted-foreground group-hover:text-foreground">
                       @{business.account} · {plural(business.assets, 'asset')}
                     </span>
                   </span>

@@ -22,7 +22,7 @@ export async function roleIn(api: GithubApi, userToken: string, githubUserId: nu
 
 /**
  * Brings the user's memberships in line with GitHub: a role for each business whose installation gave one, and none
- * for the rest (left the org, lost access, uninstalled).
+ * for the rest (left the org, lost access, uninstalled). Memberships from an owner's invite aren't GitHub's to change.
  */
 export async function syncMemberships(db: Db, userId: string, roles: Map<number, Role>): Promise<void> {
   const ids = [...roles.keys()]
@@ -31,13 +31,16 @@ export async function syncMemberships(db: Db, userId: string, roles: Map<number,
     : []
   await db.transaction(async tx => {
     const keep = businesses.map(row => row.id)
-    await tx.delete(membership).where(and(eq(membership.userId, userId), keep.length ? notInArray(membership.businessId, keep) : undefined))
+    // Only what GitHub gave: an owner's invite stays until it is removed.
+    await tx
+      .delete(membership)
+      .where(and(eq(membership.userId, userId), eq(membership.source, 'github'), keep.length ? notInArray(membership.businessId, keep) : undefined))
     for (const row of businesses) {
       const role = roles.get(row.installationId!)!
       await tx
         .insert(membership)
         .values({ businessId: row.id, userId, role })
-        .onConflictDoUpdate({ target: [membership.businessId, membership.userId], set: { role } })
+        .onConflictDoUpdate({ target: [membership.businessId, membership.userId], set: { role }, where: eq(membership.source, 'github') })
     }
   })
 }

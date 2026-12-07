@@ -136,6 +136,8 @@ export const business = pgTable('business', {
     .references(() => githubInstallation.id, { onDelete: 'set null' }),
   /** What the business does, in its own words, added to fix prompts. */
   contextMd: text('context_md').default('').notNull(),
+  /** Check the repos that changed since the last run, every night. */
+  nightly: boolean('nightly').default(true).notNull(),
   createdAt: created(),
   updatedAt: updated(),
 })
@@ -150,6 +152,10 @@ export const membership = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     role: text('role', { enum: ['owner', 'member'] }).notNull(),
+    /** Where the membership comes from: the GitHub org (kept in step with it) or an owner's invite (kept until removed). */
+    source: text('source', { enum: ['github', 'invite'] })
+      .default('github')
+      .notNull(),
     /** Items (`pack/item`, `pack/*`, `*`) whose fixes this member may approve. */
     canApprove: text('can_approve').array().default([]).notNull(),
     createdAt: created(),
@@ -174,6 +180,8 @@ export const asset = pgTable(
     /** The site's production URL. */
     url: text('url'),
     stack: text('stack'),
+    /** The member who answers for the asset: failing cells are theirs to see to. */
+    ownerId: text('owner_id').references((): AnyPgColumn => user.id, { onDelete: 'set null' }),
     /** A website's project: the repo asset it is the site of. Removing the repo removes its sites. */
     parentId: text('parent_id').references((): AnyPgColumn => asset.id, { onDelete: 'cascade' }),
     createdAt: created(),
@@ -245,6 +253,54 @@ export const packSource = pgTable(
   table => [uniqueIndex('pack_source_business_repo_idx').on(table.businessId, table.repo)],
 )
 
+/**
+ * A cell set aside on purpose: the item isn't checked on the asset (on every asset when `assetId` is null) until the
+ * date, or for good. The engine's waiver, with who set it and why.
+ */
+export const waiver = pgTable(
+  'waiver',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id').references(() => asset.id, { onDelete: 'cascade' }),
+    /** `pack/item`. */
+    item: text('item').notNull(),
+    reason: text('reason').notNull(),
+    /** The last day it holds (an ISO date); for good when null. */
+    until: text('until'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: created(),
+  },
+  table => [index('waiver_business_idx').on(table.businessId)],
+)
+
+/**
+ * An owner's invite of a GitHub user into a business: it lets them sign in, and becomes their membership the first
+ * time they do. Removing it before then takes it back.
+ */
+export const invite = pgTable(
+  'invite',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    /** The invited GitHub user's id: it survives renames, and a login someone else takes later doesn't match it. */
+    githubId: bigint('github_id', { mode: 'number' }).notNull(),
+    /** Their login when invited, lower-case, for showing. */
+    githubLogin: text('github_login').notNull(),
+    role: text('role', { enum: ['owner', 'member'] })
+      .default('member')
+      .notNull(),
+    invitedBy: text('invited_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: created(),
+    acceptedAt: timestamp('accepted_at'),
+  },
+  table => [uniqueIndex('invite_business_github_idx').on(table.businessId, table.githubId), index('invite_github_idx').on(table.githubId)],
+)
+
 export const checkRun = pgTable(
   'check_run',
   {
@@ -258,7 +314,13 @@ export const checkRun = pgTable(
     state: text('state', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
     /** `pack/item`; every adopted item when empty. */
     items: text('items').array().default([]).notNull(),
+    /** Asset slugs; every asset when empty (a re-check of one cell names one). */
+    assets: text('assets').array().default([]).notNull(),
     startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
+    /** Why it ran: someone pressed Run checks, re-checked a cell or an item, or the nightly check found changed repos. */
+    trigger: text('trigger', { enum: ['manual', 'recheck', 'nightly'] })
+      .default('manual')
+      .notNull(),
     error: text('error'),
     /** The tail of what the engine printed besides results (its stderr), for the run's page. */
     log: text('log'),
@@ -281,7 +343,7 @@ export const result = pgTable(
       .references(() => asset.id, { onDelete: 'cascade' }),
     item: text('item').notNull(),
     itemVersion: integer('item_version').notNull(),
-    state: text('state', { enum: ['pass', 'fail', 'error'] }).notNull(),
+    state: text('state', { enum: ['pass', 'fail', 'error', 'na'] }).notNull(),
     evidence: text('evidence').notNull(),
     checkedAt: timestamp('checked_at').notNull(),
     ms: integer('ms').notNull(),
@@ -296,7 +358,7 @@ export const cell = pgTable(
       .notNull()
       .references(() => asset.id, { onDelete: 'cascade' }),
     item: text('item').notNull(),
-    state: text('state', { enum: ['pass', 'fail', 'error'] }).notNull(),
+    state: text('state', { enum: ['pass', 'fail', 'error', 'na'] }).notNull(),
     resultId: bigint('result_id', { mode: 'number' })
       .notNull()
       .references(() => result.id, { onDelete: 'cascade' }),

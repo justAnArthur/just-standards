@@ -23,7 +23,7 @@ export default async function RunPage({ params }: { params: Promise<{ business: 
   if (!run) notFound()
   const state = RUN_STATE[run.state]
   const live = run.state === 'queued' || run.state === 'running'
-  const total = run.counts.pass + run.counts.fail + run.counts.error
+  const total = run.counts.pass + run.counts.fail + run.counts.error + run.counts.na
   const took = duration(run.startedAt, run.finishedAt)
   const facts: [string, string][] = [
     ['Started by', run.startedBy ?? 'someone no longer here'],
@@ -68,12 +68,13 @@ export default async function RunPage({ params }: { params: Promise<{ business: 
           <h2 id="results" className="m-0 text-subtitle text-foreground">
             Results
           </h2>
-          <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+          <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
             {(
               [
                 ['pass', 'Passed', 'text-success-strong'],
                 ['fail', 'Failed', 'text-destructive-strong'],
                 ['error', "Couldn't check", 'text-foreground'],
+                ['na', 'Not applicable', 'text-foreground'],
               ] as const
             ).map(([key, label, tone]) => (
               <li key={key} className="flex flex-col rounded-xl border border-border bg-card p-3">

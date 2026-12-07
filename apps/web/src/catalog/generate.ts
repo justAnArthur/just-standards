@@ -1,13 +1,24 @@
 // Reading the built-in packs through the engine's CLI (Bun scripts and tests only; the app reads builtin.json).
 import type { CliPack, CliWorkspace } from '../grid/index.ts'
 
+/** Keys that moved: an old `pack/item` to its new key, and a pack to the keys that moved out of it. */
+export interface Aliases {
+  items: Record<string, string>
+  packs: Record<string, string[]>
+}
+
+const sorted = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))
+
 /** The packs `standards workspace` prints for an empty workspace, without recipes, sorted by id. */
 export async function generate(root: string, emptyWorkspace: string): Promise<CliPack[]> {
   return (await generateWithRecipes(root, emptyWorkspace)).packs
 }
 
 /** The packs without recipes, and the recipes apart by `pack/item`: the grid never carries them, the item pane reads them. */
-export async function generateWithRecipes(root: string, emptyWorkspace: string): Promise<{ packs: CliPack[]; recipes: Record<string, string> }> {
+export async function generateWithRecipes(
+  root: string,
+  emptyWorkspace: string,
+): Promise<{ packs: CliPack[]; recipes: Record<string, string>; aliases: Aliases }> {
   const cli = Bun.spawn(['bun', `${root}/engine/cli/standards.ts`, 'workspace', '--json'], {
     env: { ...process.env, STANDARDS_WORKSPACE: emptyWorkspace },
     stdout: 'pipe',
@@ -15,11 +26,18 @@ export async function generateWithRecipes(root: string, emptyWorkspace: string):
   })
   const [out, code] = await Promise.all([new Response(cli.stdout).text(), cli.exited])
   if (code !== 0) throw new Error(`standards workspace exited with ${code}: ${await new Response(cli.stderr).text()}`)
-  const { packs } = JSON.parse(out) as CliWorkspace
+  const {
+    packs,
+    aliases = {},
+    pack_aliases = {},
+  } = JSON.parse(out) as CliWorkspace & Partial<{ aliases: Record<string, string>; pack_aliases: Record<string, string[]> }>
   const recipes: Record<string, string> = {}
   for (const pack of packs) for (const item of pack.items) if (item.recipe) recipes[item.key] = item.recipe
   return {
     packs: packs.map(pack => ({ ...pack, items: pack.items.map(({ recipe: _, ...item }) => item) })).sort((a, b) => a.id.localeCompare(b.id)),
     recipes: Object.fromEntries(Object.entries(recipes).sort(([a], [b]) => a.localeCompare(b))),
+    // The engine lists a pack's moved keys in directory order, which differs between filesystems: sorted, the file is
+    // the same wherever it is generated.
+    aliases: { items: sorted(aliases), packs: sorted(Object.fromEntries(Object.entries(pack_aliases).map(([pack, keys]) => [pack, [...keys].sort()]))) },
   }
 }

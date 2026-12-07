@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import { adoptionOf, setAssetStandards, syncMemberships, upsertInstallation } from '../businesses/index.ts'
+import { activeWaivers, adoptionOf, liftWaiver, setAssetStandards, setWaiver, syncMemberships, upsertInstallation } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../results/index.ts'
@@ -23,19 +23,24 @@ const setUp = async () => {
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
   const id = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
   await syncMemberships(db, 'u', new Map([[1, 'owner']]))
-  await db.insert(schema.adoption).values({ businessId: id, pack: 'website' })
+  await db.insert(schema.adoption).values([
+    { businessId: id, pack: 'brand' },
+    { businessId: id, pack: 'sharing' },
+    // brand and sharing hold 4 items since their merges: seo makes the grid a real one
+    { businessId: id, pack: 'seo' },
+  ])
   await db.insert(schema.asset).values({ id: 'a', businessId: id, slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' })
   return { db, business: { id, slug: 'acme', name: 'acme' } }
 }
 
-test('a run with the fake executor fills every website cell, the same way every time', async () => {
+test('a run with the fake executor fills every cell of the site, the same way every time', async () => {
   const { db, business } = await setUp()
   const runId = await startCheckRun(db, 'u', 'acme', 'fake')
   expect(startCheckRun(db, 'u', 'acme', 'fake')).rejects.toBeInstanceOf(RunInProgress)
   await executeCheckRun(db, runId, new FakeExecutor())
   const grid = await gridOf(db, business, (await adoptionOf(db, business.id)).grid)
   expect(grid.run?.state).toBe('done')
-  expect(grid.cells.length).toBeGreaterThan(10)
+  expect(grid.cells.length).toBeGreaterThan(5)
   for (const cell of grid.cells) {
     expect(cell.checking).toBeUndefined()
     expect(cell.state).toBe(fakeState('acme-site', cell.item))
@@ -76,7 +81,7 @@ test('a removed asset drops its late results instead of failing the run', async 
     run: async (_: unknown, onLine: (line: string) => Promise<void> | void) => {
       await db.delete(schema.asset).where(eq(schema.asset.id, 'a'))
       await onLine(
-        JSON.stringify({ type: 'result', asset: 'acme-site', item: 'website/icons', state: 'pass', evidence: '', checked_at: new Date().toISOString(), ms: 1 }),
+        JSON.stringify({ type: 'result', asset: 'acme-site', item: 'brand/icons', state: 'pass', evidence: '', checked_at: new Date().toISOString(), ms: 1 }),
       )
       return { exitCode: 0, stderr: '' }
     },
@@ -87,14 +92,14 @@ test('a removed asset drops its late results instead of failing the run', async 
 
 test('an item switched off for an asset is waived: not checked, and shown as such', async () => {
   const { db, business } = await setUp()
-  await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'website/icons', on: false }])
+  await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'brand/icons', on: false }])
   const runId = await startCheckRun(db, 'u', 'acme', 'fake')
   const { request } = await requestFor(db, runId)
-  expect(request.business.waivers).toEqual([{ item: 'website/icons', asset: 'acme-site', reason: 'Switched off for this asset' }])
-  expect(request.expected?.some(cell => cell.item === 'website/icons')).toBe(false)
+  expect(request.business.waivers).toEqual([{ item: 'brand/icons', asset: 'acme-site', reason: 'Switched off for this asset' }])
+  expect(request.expected?.some(cell => cell.item === 'brand/icons')).toBe(false)
   await executeCheckRun(db, runId, new FakeExecutor())
   const grid = await gridOf(db, business, (await adoptionOf(db, business.id)).grid)
-  expect(grid.cells.find(cell => cell.item === 'website/icons')).toMatchObject({ state: 'waived' })
+  expect(grid.cells.find(cell => cell.item === 'brand/icons')).toMatchObject({ state: 'waived' })
   expect(grid.cells.filter(cell => cell.state === 'unchecked')).toEqual([])
 })
 
@@ -137,7 +142,7 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   const spy = { run: async (request: CheckRequest) => ((seen = request), { exitCode: 0, stderr: '' }) }
 
   await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
-  expect(seen?.business.packs).toEqual(['website', 'uteg-rental'])
+  expect(seen?.business.packs).toEqual(['brand', 'seo', 'sharing', 'uteg-rental'])
   expect(seen?.sources).toEqual([{ id: 's', repo: 'acme/standards', sha: 'abc123', token: 'ghs_50' }])
   expect(seen?.expected).toContainEqual({ asset: 'acme-site', item: 'uteg-rental/prices', version: 3 })
   expect(seen?.githubToken).toBeUndefined()
@@ -150,7 +155,7 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
 
 test('a result for a cell the run doesn’t check is dropped', async () => {
   const { db, business } = await setUp()
-  await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'website/icons', on: false }])
+  await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'brand/icons', on: false }])
   const runId = await startCheckRun(db, 'u', 'acme', 'fake')
   const sneaky = {
     run: async (_: unknown, onLine: (line: string) => Promise<void> | void) => {
@@ -158,7 +163,7 @@ test('a result for a cell the run doesn’t check is dropped', async () => {
         JSON.stringify({
           type: 'result',
           asset: 'acme-site',
-          item: 'website/icons',
+          item: 'brand/icons',
           item_version: 1,
           state: 'pass',
           evidence: '',
@@ -171,7 +176,7 @@ test('a result for a cell the run doesn’t check is dropped', async () => {
   }
   await executeCheckRun(db, runId, sneaky)
   expect(await db.select().from(schema.result)).toEqual([])
-  expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).cells.find(cell => cell.item === 'website/icons')?.state).toBe('waived')
+  expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).cells.find(cell => cell.item === 'brand/icons')?.state).toBe('waived')
 })
 
 test('a run’s page: who started it, where, when, its results by state, and the tail of its log', async () => {
@@ -184,7 +189,7 @@ test('a run’s page: who started it, where, when, its results by state, and the
         JSON.stringify({
           type: 'result',
           asset: 'acme-site',
-          item: 'website/icons',
+          item: 'brand/icons',
           item_version: 1,
           state: 'fail',
           evidence: 'no icon',
@@ -193,7 +198,7 @@ test('a run’s page: who started it, where, when, its results by state, and the
         }),
       )
       await onLine(
-        JSON.stringify({ type: 'result', asset: 'acme-site', item: 'website/og-image', item_version: 1, state: 'pass', evidence: 'ok', checked_at: at, ms: 5 }),
+        JSON.stringify({ type: 'result', asset: 'acme-site', item: 'sharing/og-image', item_version: 1, state: 'pass', evidence: 'ok', checked_at: at, ms: 5 }),
       )
       return { exitCode: 1, stderr: 'chromium: warming up\none check crashed' }
     },
@@ -208,7 +213,43 @@ test('a run’s page: who started it, where, when, its results by state, and the
   expect(await checkRunOf(db, 'another-business', runId)).toBeUndefined()
 
   // The cell's history and since when it fails.
-  expect((await historyOf(db, 'a', 'website/icons')).map(row => row.state)).toEqual(['fail'])
-  expect(await failingSinceOf(db, 'a', 'website/icons')).toBeInstanceOf(Date)
-  expect(await failingSinceOf(db, 'a', 'website/og-image')).toBeUndefined()
+  expect((await historyOf(db, 'a', 'brand/icons')).map(row => row.state)).toEqual(['fail'])
+  expect(await failingSinceOf(db, 'a', 'brand/icons')).toBeInstanceOf(Date)
+  expect(await failingSinceOf(db, 'a', 'sharing/og-image')).toBeUndefined()
+})
+
+test('a waiver someone sets is the engine’s and the grid’s; expired, it no longer holds', async () => {
+  const { db, business } = await setUp()
+  await setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'brand/icons', reason: 'The client has no logo yet', until: '2999-01-01' })
+  await setWaiver(db, 'u', 'acme', { assetId: null, item: 'sharing/og-image', reason: 'Not ours' })
+  const { request } = await requestFor(db, await startCheckRun(db, 'u', 'acme', 'fake'))
+  expect(request.business.waivers).toEqual([
+    { item: 'brand/icons', asset: 'acme-site', reason: 'The client has no logo yet', until: '2999-01-01' },
+    { item: 'sharing/og-image', reason: 'Not ours' },
+  ])
+  expect(request.expected?.some(cell => cell.item === 'brand/icons' || cell.item === 'sharing/og-image')).toBe(false)
+  const grid = await gridOf(db, business, (await adoptionOf(db, business.id)).grid)
+  expect(grid.cells.find(cell => cell.item === 'brand/icons')).toMatchObject({ state: 'waived', waiver: { reason: 'The client has no logo yet' } })
+  expect(grid.cells.find(cell => cell.item === 'sharing/og-image')?.state).toBe('waived')
+
+  await expect(setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'brand/icons', reason: ' ' })).rejects.toThrow(/says why/)
+  await expect(setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'brand/icons', reason: 'x', until: '2001-01-01' })).rejects.toThrow(/today or later/)
+  await expect(setWaiver(db, 'u', 'acme', { assetId: 'a', item: 'nope/nope', reason: 'x' })).rejects.toThrow(/no such item/)
+  await liftWaiver(db, 'u', 'acme', { assetId: 'a', item: 'brand/icons' })
+  const after = await adoptionOf(db, business.id)
+  expect(after.engine.waivers.map(w => w.item)).toEqual(['sharing/og-image'])
+  expect(activeWaivers([{ ...after.waivers[0]!, until: '2001-01-01' }])).toEqual([])
+})
+
+test('a re-check of one cell checks that asset and item only', async () => {
+  const { db, business } = await setUp()
+  await db
+    .insert(schema.asset)
+    .values({ id: 'b', businessId: business.id, slug: 'shop-site', kind: 'website', name: 'shop.acme.com', url: 'https://shop.acme.com' })
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake', ['brand/icons'], ['acme-site'])
+  const { request } = await requestFor(db, runId)
+  expect(request.onlyAssets).toEqual(['acme-site'])
+  await executeCheckRun(db, runId, new FakeExecutor())
+  const results = await db.select().from(schema.result)
+  expect(results.map(r => [r.assetId, r.item])).toEqual([['a', 'brand/icons']])
 })
