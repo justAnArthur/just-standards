@@ -2,7 +2,7 @@
 // line, asked about in the app, ended by the runner (or found lost when it stops reporting).
 import { randomUUID } from 'node:crypto'
 import type { CellRun, Worker } from '@justanarthur/modo-ui-standards'
-import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { adoptionOf } from '../businesses/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { type Machine, ONLINE_MS, workersOf } from '../machines/index.ts'
@@ -172,18 +172,20 @@ export async function expireRuns(db: Db, now = new Date()): Promise<void> {
     .where(
       and(
         eq(fixRun.state, 'queued'),
-        sql`${fixRun.createdAt} < ${new Date(now.getTime() - CLAIM_MS)}`,
+        lt(fixRun.createdAt, new Date(now.getTime() - CLAIM_MS)),
         sql`not exists (select 1 from fix_run as busy where busy.machine_id = ${fixRun.machineId} and busy.state = 'running')`,
       ),
     )
+  // Dates go through the column (lt), never raw into sql``: postgres-js can't send a Date it has no type for.
+  const quiet = new Date(now.getTime() - REPORT_MS)
   await db
     .update(fixRun)
     .set({ state: 'failed', error: 'its runner stopped reporting: the machine went offline or the runner was stopped', finishedAt: now })
-    .where(and(eq(fixRun.state, 'running'), sql`coalesce(${fixRun.lastReportAt}, ${fixRun.claimedAt}) < ${new Date(now.getTime() - REPORT_MS)}`))
+    .where(and(eq(fixRun.state, 'running'), or(lt(fixRun.lastReportAt, quiet), and(isNull(fixRun.lastReportAt), lt(fixRun.claimedAt, quiet)))))
   await db
     .update(fixRun)
     .set({ state: 'stopped', stopRequested: true, error: 'it ran for 3 hours, the longest a fix may', finishedAt: now })
-    .where(and(eq(fixRun.state, 'running'), sql`${fixRun.claimedAt} < ${new Date(now.getTime() - RUN_MS)}`))
+    .where(and(eq(fixRun.state, 'running'), lt(fixRun.claimedAt, new Date(now.getTime() - RUN_MS))))
 }
 
 /** What a runner gets for a run it claimed: the workspace to write and the command's arguments. */
@@ -360,7 +362,7 @@ export async function reportRun(
   await db
     .update(fixQuestion)
     .set({ answer: 'deny', message: 'Nobody answered in 20 minutes: denied.', answeredAt: now })
-    .where(and(eq(fixQuestion.runId, runId), isNull(fixQuestion.answer), sql`${fixQuestion.askedAt} < ${new Date(now.getTime() - ANSWER_MS)}`))
+    .where(and(eq(fixQuestion.runId, runId), isNull(fixQuestion.answer), lt(fixQuestion.askedAt, new Date(now.getTime() - ANSWER_MS))))
   if (report.acked?.length)
     await db
       .update(fixQuestion)

@@ -17,11 +17,19 @@ export async function connect(url: string): Promise<Db> {
     const { PGlite } = await import('@electric-sql/pglite')
     const { drizzle } = await import('drizzle-orm/pglite')
     const dir = url.slice('pglite://'.length)
-    return drizzle(new PGlite(dir === 'memory' ? undefined : dir), { schema }) as unknown as Db
+    return drizzle(new PGlite(dir === 'memory' ? undefined : dir), { schema, logger: { logQuery: refuseDates } }) as unknown as Db
   }
   const { default: postgres } = await import('postgres')
   const { drizzle } = await import('drizzle-orm/postgres-js')
   return drizzle(postgres(url, { prepare: false }), { schema }) as unknown as Db
+}
+
+/**
+ * PGlite sends a Date it gets raw (a Date inside sql``), but postgres-js in deployments throws on one. So PGlite refuses
+ * it too, and the tests fail where production would: compare dates through the column (lt, gte) instead.
+ */
+function refuseDates(query: string, params: unknown[]): void {
+  if (params.some(param => param instanceof Date)) throw new TypeError(`a Date was passed raw into sql\`\`, which postgres-js can't send: ${query}`)
 }
 
 /** Applies the committed migrations. */
