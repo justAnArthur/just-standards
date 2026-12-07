@@ -17,7 +17,10 @@ const redirecting =
     for (const cookie of cookies) headers.append('set-cookie', cookie)
     return new Response(null, { status: 307, headers })
   }
-const JWT = [{ alg: 'HS256' }, { sub: '1' }].map(part => Buffer.from(JSON.stringify(part)).toString('base64url')).concat('c2lnbmF0dXJl').join('.')
+const JWT = [{ alg: 'HS256' }, { sub: '1' }]
+  .map(part => Buffer.from(JSON.stringify(part)).toString('base64url'))
+  .concat('c2lnbmF0dXJl')
+  .join('.')
 
 const good = site({
   '/': setting('', 'NEXT_LOCALE=sk; Path=/; Secure; SameSite=Lax', 'old=; Max-Age=0; Path=/'),
