@@ -4,8 +4,13 @@ title: The copy is in the page's language, with its diacritics
 label: copy language
 why: untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience
 applies_to: [website]
-category: i18n
+applies_when: { feature: multilingual }
+group: locales
+tags: [i18n]
 severity: should
+strength: substance
+scope: crawl
+layer: cms-content
 owner_role: content
 sources:
   - title: 'Google Search Central: Managing multi-regional and multilingual sites'

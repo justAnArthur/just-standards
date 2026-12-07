@@ -126,7 +126,7 @@ describe('standards fix', () => {
   test('refuses an asset without a checkout, an item that does not apply, or an unknown worker', async () => {
     const cases: [string[], string][] = [
       [['acme', 'elsewhere', 'repo/readme', '--worker', 'fake'], 'no local checkout'],
-      [['acme', 'widgets', 'website/llms-txt', '--worker', 'fake'], 'website/llms-txt does not apply to acme/widgets'],
+      [['acme', 'widgets', 'ai-visibility/llms-txt', '--worker', 'fake'], 'ai-visibility/llms-txt does not apply to acme/widgets'],
       [['acme', 'widgets', 'repo/readme', '--worker', 'nobody'], 'no worker nobody'],
     ]
     for (const [args, message] of cases) {
@@ -238,7 +238,7 @@ describe('standards fix', () => {
 
   test('a PR given to finish wins over the one in the result, its summary and missing are recorded, missing makes it a draft and does not stop the send-back', async () => {
     const finish = { pr_url: PR9, summary: 'Added a .gitignore for Bun.', missing: ['Rotate the leaked key'] }
-    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/gitignore', '--worker', 'fake'], {
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'], {
       FAKE_FINISH: JSON.stringify(finish),
       FAKE_GH_SHA: 'abc1234def',
     }).finish()
@@ -246,11 +246,13 @@ describe('standards fix', () => {
     const run = finished(seen)
     expect(run).toMatchObject({ state: 'done', pr: { url: PR9, number: 9, state: 'open', draft: true }, summary: finish.summary, missing: finish.missing })
     expect(await Bun.file(join(dir, 'gh.log')).text()).toContain(`pr ready ${PR9} --undo`)
-    expect(await Bun.file(join(dir, 'gh.log')).text()).toContain(`label create std:repo/gitignore\npr edit ${PR9} --add-label std:repo/gitignore`)
+    expect(await Bun.file(join(dir, 'gh.log')).text()).toContain(
+      `label create std:code-quality/gitignore\npr edit ${PR9} --add-label std:code-quality/gitignore`,
+    )
     // a repo asset's items are checked on the run's worktree: no .gitignore yet. Naming something missing doesn't end the
     // run: the worker is sent back with what it named, until the rounds are used up.
-    expect(run.preview).toMatchObject({ sha: 'abc1234def', results: [{ item: 'repo/gitignore', state: 'fail' }] })
-    expect(run).toMatchObject({ verified: false, unverified: ['repo/gitignore'], rounds: 2 })
+    expect(run.preview).toMatchObject({ sha: 'abc1234def', results: [{ item: 'code-quality/gitignore', state: 'fail' }] })
+    expect(run).toMatchObject({ verified: false, unverified: ['code-quality/gitignore'], rounds: 2 })
     const sentBack = claudeLines(seen).filter(m => m.heard?.startsWith('These standards still fail'))
     expect(sentBack).toHaveLength(2)
     expect(sentBack[0].heard).toContain('- Rotate the leaked key')
@@ -262,7 +264,7 @@ describe('standards fix', () => {
 
   test('a worker whose item still fails on the preview is sent back in the same session, until it passes', async () => {
     const finish = { pr_url: PR9, summary: 'Added a .gitignore.' }
-    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/gitignore', '--worker', 'fake'], {
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'], {
       FAKE_FINISH: JSON.stringify(finish),
       FAKE_GH_SHA: 'def5678abc',
       FAKE_FIX: '.gitignore',
@@ -271,7 +273,7 @@ describe('standards fix', () => {
     const run = finished(seen)
     expect(run).toMatchObject({ state: 'done', verified: true, rounds: 1, summary: finish.summary, pr: { url: PR9 } })
     expect(run.unverified).toBeUndefined()
-    expect(run.preview?.results).toMatchObject([{ item: 'repo/gitignore', state: 'pass' }])
+    expect(run.preview?.results).toMatchObject([{ item: 'code-quality/gitignore', state: 'pass' }])
     // the cost is the session's, after both turns
     expect(run.cost_usd).toBe(0.0246)
     const again = claudeLines(seen).find(m => m.type === 'assistant' && m.message.content[0].text?.startsWith('Again:'))

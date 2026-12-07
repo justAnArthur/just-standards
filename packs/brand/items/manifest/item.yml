@@ -1,0 +1,20 @@
+id: manifest
+version: 1
+title: A web app manifest with name, icons and colours
+label: manifest
+why: Android's "add to home screen", Chrome's install prompt and the splash screen take the name, the 192 and 512 px icons and the colours from the manifest; without it the shortcut is a blurry screenshot
+applies_to: [website, webapp]
+group: identity
+tags: [brand]
+severity: should
+strength: format
+scope: home
+aliases: [website/manifest]
+owner_role: engineering
+sources:
+  - title: 'MDN: Web application manifest'
+    url: 'https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest'
+  - title: 'web.dev: Add a web app manifest'
+    url: 'https://web.dev/articles/add-manifest'
+check:
+  kind: script

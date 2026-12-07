@@ -1,20 +1,21 @@
 id: repo
-version: 4
+version: 5
 title: Repo
-description: >-
-  What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code,
-  a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and
-  an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.
+description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
+kind: implementation
 items:
+  # docs
   - readme
+  # metadata
   - description
   - homepage
   - license
-  - gitignore
-  - no-env
-  - { id: agents-md, since: 3 }
+  # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 5
+    date: 2026-12-06
+    notes: "Items in groups (docs, metadata, env); each item has tags, strength, scope, fix and layer."
   - version: 4
     date: 2026-12-06
     notes: "homepage v2 holds only public repos: a private repo passes, since its github.com link answers 404 to anyone signed out (github checks take `public_only`)."
@@ -26,4 +27,4 @@ changelog:
     notes: "no-env v2 fails any tracked .env file in the repo (packages/web/.env, .env_site, .env.local), not only the root one; .env.example and friends are fine. Recipes follow packs/RECIPE.md."
   - version: 1
     date: 2026-11-19
-    notes: The repo-standard skill's checks as a pack.
+    notes: "The repo-standard skill's checks as a pack."

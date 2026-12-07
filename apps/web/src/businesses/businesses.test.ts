@@ -276,9 +276,9 @@ describe('setting a business up', () => {
     await setUp()
     const { id } = await businessFor(db, 'arthur', 'utegsk')
     expect(await packsPicked(db, id)).toBe(false)
-    await setPacks(db, 'arthur', 'utegsk', ['website'])
+    await setPacks(db, 'arthur', 'utegsk', ['seo'])
     expect(await packsPicked(db, id)).toBe(true)
-    expect(await packsOf(db, id)).toEqual(['website'])
+    expect(await packsOf(db, id)).toEqual(['seo'])
   })
 
   test('the business context is trimmed, bounded, and only a member sets it', async () => {
@@ -343,13 +343,13 @@ describe('pack sources and per-asset standards', () => {
     await setUp()
     class Clash extends SourceGithub {
       override blob = async (_: string, sha: string): Promise<string> =>
-        sha === 'p' ? 'id: website\nversion: 1\ntitle: Mine\nitems: [admissions]\n' : await new SourceGithub({}).blob('', 'i')
+        sha === 'p' ? 'id: seo\nversion: 1\ntitle: Mine\nitems: [admissions]\n' : await new SourceGithub({}).blob('', 'i')
       override files = async () => [
-        { path: 'packs/website/pack.yml', sha: 'p' },
-        { path: 'packs/website/items/admissions/item.yml', sha: 'i' },
+        { path: 'packs/seo/pack.yml', sha: 'p' },
+        { path: 'packs/seo/items/admissions/item.yml', sha: 'i' },
       ]
     }
-    await expect(addPackSource(db, new Clash({}), 'arthur', 'utegsk', 'o/r')).rejects.toThrow(/website is also in the built-in packs/)
+    await expect(addPackSource(db, new Clash({}), 'arthur', 'utegsk', 'o/r')).rejects.toThrow(/seo is also in the built-in packs/)
   })
 
   test('an asset switches a source pack on, and removing the source forgets it', async () => {
@@ -362,15 +362,15 @@ describe('pack sources and per-asset standards', () => {
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
     await setAssetStandards(db, 'arthur', 'utegsk', site.id, [
       { key: 'uteg-web', on: true },
-      { key: 'website/icons', on: false },
+      { key: 'brand/icons', on: false },
       { key: 'nope', on: true },
     ])
     let { engine, overrides } = await adoptionOf(db, id)
-    expect(overrides.map(o => o.key).sort()).toEqual(['uteg-web', 'website/icons'])
+    expect(overrides.map(o => o.key).sort()).toEqual(['brand/icons', 'uteg-web'])
     expect(engine.packs).toContain('uteg-web')
     await removePackSource(db, 'arthur', 'utegsk', source.id)
     ;({ engine, overrides } = await adoptionOf(db, id))
-    expect(overrides.map(o => o.key)).toEqual(['website/icons'])
+    expect(overrides.map(o => o.key)).toEqual(['brand/icons'])
     expect(engine.packs).not.toContain('uteg-web')
   })
 })
@@ -394,9 +394,9 @@ describe('pack source safety', () => {
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
     await setPacks(db, 'arthur', 'utegsk', ['uteg-web'])
     await expect(removePackSource(db, 'arthur', 'utegsk', source.id)).rejects.toThrow(/pick another pack first/)
-    await setPacks(db, 'arthur', 'utegsk', ['uteg-web', 'website'])
+    await setPacks(db, 'arthur', 'utegsk', ['uteg-web', 'seo'])
     await removePackSource(db, 'arthur', 'utegsk', source.id)
-    expect(await packsOf(db, source.businessId)).toEqual(['website'])
+    expect(await packsOf(db, source.businessId)).toEqual(['seo'])
   })
 
   test('a private source is found in the installation whatever the case typed', async () => {
@@ -427,7 +427,7 @@ test('a pack source’s recipe is read without its images', async () => {
     readAt: new Date(),
   })
   expect(await recipeOf(db, id, 'x-web/a')).toBe('See the form here.')
-  expect(await recipeOf(db, id, 'website/og-image')).toContain('og:image')
+  expect(await recipeOf(db, id, 'sharing/og-image')).toContain('og:image')
 })
 
 /** GitHub's users by login, for invites. */

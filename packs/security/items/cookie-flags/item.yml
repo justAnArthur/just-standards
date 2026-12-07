@@ -4,8 +4,12 @@ title: Cookies carry Secure and SameSite, sessions HttpOnly
 label: cookie flags
 why: a cookie without Secure can be read on a hijacked http:// request, one without SameSite rides along on other sites' requests, and a session cookie script can read is what an injected script steals
 applies_to: [website, webapp]
-category: security
+applies_when: { feature: cookies }
+group: cookies
+tags: [security, privacy]
 severity: should
+strength: substance
+scope: crawl
 owner_role: engineering
 sources:
   - title: 'MDN: Set-Cookie header'

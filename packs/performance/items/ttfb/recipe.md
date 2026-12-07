@@ -5,7 +5,7 @@ The check passes on production: the home page's first byte arrives in under 800 
 Find where the time goes: compare the time with `curl -w '%{time_starttransfer}\n' -o /dev/null -s <url>` against a static file on the same host. Static fast and HTML slow means the server renders on every request.
 - **Render less per request:** prerender the home page, or cache its data (Next 16: `'use cache'` with `cacheLife` and `cacheTag`, revalidated by the CMS webhook; Next 13–15: `revalidate` or `unstable_cache`). With Partial Prerendering only the dynamic holes wait.
 - **Slow data:** cache CMS and API reads; run the database in the same region as the functions; add the indexes the query needs.
-- **Redirects:** link and register the final host so visitors don't pay for a `www` or `http` hop (`website/canonical-host`).
+- **Redirects:** link and register the final host so visitors don't pay for a `www` or `http` hop (`seo/canonical-host`).
 - **Middleware:** keep it short and free of network calls.
 
 ## Stacks

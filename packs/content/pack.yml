@@ -1,14 +1,27 @@
 id: content
-version: 1
+version: 2
 title: Content
 description: What a visitor sees that was left behind or broke - an old year in the footer, an expired offer, broken images, placeholder text, no way to get in touch. Read on the home page and a sample of the sitemap (one crawl shared with seo).
+kind: outcome
 items:
-  - promo-freshness
+  # errors
+  - { id: not-found, since: 2 }
+  # identity
+  - { id: facts, since: 2 }
+  # markup
+  - { id: charset, since: 2 }
+  - { id: html-valid, since: 2 }
+  # page
   - broken-images
-  - no-placeholder
   - contact-reachable
   - footer-year
+  - { id: hero, since: 2 }
+  - no-placeholder
+  - promo-freshness
 changelog:
+  - version: 2
+    date: 2026-12-06
+    notes: "Items in groups (errors, identity, markup, page); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/not-found → content/not-found; ai-visibility/entity-facts → content/facts; website/charset → content/charset; scanners/html-valid → content/html-valid; website/hero → content/hero."
   - version: 1
     date: 2026-11-21
     notes: "First version: promo-freshness (ai), broken-images, no-placeholder, contact-reachable (must); footer-year (should). A favicon item was left out: website/icons covers it."

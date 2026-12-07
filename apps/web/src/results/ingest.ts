@@ -1,13 +1,16 @@
 // Results into the database: every result is kept (append-only), and its cell moves to the new state.
 import { and, eq } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
+import { resolveItem } from '../catalog/index.ts'
 import { nextCell, parseResult } from './cells.ts'
 
 const { cell, result } = schema
 
 /** Stores one line of a check run if it is a result for one of `assets` (engine asset id → asset row id). */
 export async function ingestLine(db: Db, checkRunId: string, assets: Map<string, string>, line: string): Promise<boolean> {
-  const parsed = parseResult(line)
+  const read = parseResult(line)
+  // An engine older than this app (a sandbox snapshot not rebuilt yet) still names items by their old keys.
+  const parsed = read && { ...read, item: resolveItem(read.item) }
   const assetId = parsed && assets.get(parsed.asset)
   if (!parsed || !assetId) return false
   const checkedAt = new Date(parsed.checked_at)
