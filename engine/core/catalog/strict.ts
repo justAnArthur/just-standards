@@ -6,12 +6,16 @@ import type { Check, LoadedItem, Scope as DeclaredScope, Workspace } from '../wo
  * The rules a strict pack keeps, so a pass means a real solution (docs/rework, part 2.2):
  * - every item's tests hold a junk fixture: the cheapest hack known to pass a weak check, asserted to fail;
  * - an item that claims every page checks more than one;
- * - every recipe says who owns the fix and which shortcuts are forbidden.
+ * - every recipe says who owns the fix and which shortcuts are forbidden;
+ * - every `must` item has a `verify.md`: the rubric the reviewer judges a fix's diff by.
  * A pack opts in with `strict: true`; for the others the same findings are warnings.
  */
 
 /** The headings a strict pack's recipes need besides `REQUIRED_SECTIONS`. */
 export const STRICT_SECTIONS = ['## Owning layer', '## Forbidden shortcuts']
+
+/** The sections of `verify.md`, the rubric a reviewer applies to a fix's diff. */
+export const VERIFY_SECTIONS = ['## Accept only if', '## Reject if']
 
 /** A test named `junk: …` (`test`, `it`, or a `describe` block of them). */
 const JUNK_TEST = /\b(?:test|it|describe)(?:\.\w+)?\(\s*(['"`])junk:/
@@ -89,6 +93,13 @@ export async function strictProblems(ws: Workspace): Promise<Finding[]> {
         add(
           `${where} claims every page ("${claim.match(EVERY_PAGE)?.[0]}"), but its check reads ${scope === 'home' ? 'the home page only' : 'a fixed list of paths'}`,
         )
+      }
+      // a must item's fix is judged by a reviewer against its rubric (docs/rework, part 2.3)
+      if (item.severity === 'must') {
+        const verify = Bun.file(join(item.dir, 'verify.md'))
+        const rubric = (await verify.exists()) ? await verify.text() : ''
+        const missing = VERIFY_SECTIONS.filter(heading => !rubric.split('\n').some(line => line.trim() === heading))
+        if (missing.length) add(`a must item needs verify.md with ${missing.map(heading => `"${heading}"`).join(' and ')}: the reviewer's rubric`)
       }
       if (text !== undefined) {
         const lines = text.split('\n').map(line => line.trim())

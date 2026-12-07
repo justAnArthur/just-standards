@@ -14,7 +14,19 @@ export interface Cell {
 }
 
 /** `na`: the item doesn't apply (its feature is absent, or a stricter item that passes implies it). */
-export type CellState = 'pass' | 'pass-older' | 'fail' | 'error' | 'na' | 'stale' | 'unchecked' | 'waived'
+export type CellState =
+  | 'pass'
+  | 'pass-older'
+  | 'fail'
+  | 'error'
+  | 'na'
+  | 'stale'
+  | 'unchecked'
+  | 'waived'
+  // with fix runs read in (engine/core/fix/status.ts): a pass whose change no reviewer accepted, a rejected change, a proposal
+  | 'pass-unreviewed'
+  | 'rejected'
+  | 'proposal'
 
 export interface CellStatus {
   asset: string

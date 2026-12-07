@@ -85,6 +85,7 @@ A pass must mean a real solution, not the cheapest value that turns the cell gre
 1. **Junk fails.** Each item's folder has a test named `junk: …` that serves the cheapest hack known to pass a weak check (an og:video that is an HTML page, `"lint": "true"`, a title of spaces) and asserts the check fails.
 2. **The check is as wide as the claim.** An item whose `why` or recipe says "every page" or "every response" crawls (`kind: crawl`, a browser `sample`), never the home page alone.
 3. **The recipe says who owns the fix and what it may not do:** `## Owning layer` and `## Forbidden shortcuts` (see [RECIPE.md](RECIPE.md)).
+4. **A `must` item has a rubric:** `verify.md`, with `## Accept only if` and `## Reject if`, for the reviewer (below).
 
 The declarative matchers that make substance checks possible without code:
 
@@ -141,3 +142,21 @@ In the workspace, `packs.yml`:
 ```
 
 `standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments.
+
+## How a fix is judged
+
+A pass counts only when the check passes *and* an independent reviewer accepted the change that made it pass.
+
+1. **Propose or fix.** An item with `fix: propose`, or owned by `infra` or a `person`, gets a proposal run: the worker reads the code and calls `propose` (problem, evidence, options with trade-offs, the recommended one, blast radius). Edit tools are refused in that run.
+2. **Context note first.** In a fix run the worker calls `context` before any edit: the failing evidence, the owning layer and whether this repo is it, the files and callers, the helpers it reuses, the plan. A Claude Code hook refuses edits, commits and PRs until the note exists. If another layer owns the fix, the worker calls `propose` instead.
+3. **Strict check on the preview.** The worker is sent back while an item still fails, as before.
+4. **Independent review.** A separate Claude Code process reviews the diff, on the worker's `review.must_model` (Opus 5.5) for runs with a `must` item and `review.model` (Sonnet) otherwise. It sees the diff, each item's `verify.md` and Forbidden shortcuts, and the check's evidence. It can only Read, Grep and Glob a checkout of the base commit, and never sees the worker's transcript or note. It answers through `review`: accept or reject, with reasons.
+5. **One retry.** A reject sends the reasons back to the worker once. A second reject turns the run into a proposal (`proposal.md` with both reviews), and its PR becomes a draft labelled `std:proposal`.
+6. **A cost cap.** The worker's `max_cost_usd` (default $10) stops a run once the worker and its reviews cost more.
+
+A run records `mode`, `base_sha`, `context`, `reviews`, `outcome` (`accepted`, `unreviewed`, `rejected` or `proposal`) and `proposal`. `standards status` reads the runs into the cells:
+- `pass-unreviewed`: the check passes, but the merged change was never accepted;
+- `rejected`;
+- `proposal`.
+
+Only `pass` counts. `standards review <run>` reviews a run's diff again while its worktree exists.

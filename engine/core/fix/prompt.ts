@@ -8,6 +8,8 @@ const RULES = (branch: string) => `## How to work
 
 - You are in a git worktree of this asset, on the branch \`${branch}\`. Change files only here.
 - Do every standard below in this pull request. Size is not a reason to leave one out: a change that touches many files, needs a framework detail looked up, or seems to deserve a pull request of its own still belongs here.
+- Before any edit, write your context note: call \`context\` (\`mcp__standards__context\`) with the failing evidence in your own words, the layer that owns the fix (this site's code, a shared toolkit, the UI library, CMS content, infrastructure, a person) and whether that is this repo, the files you will touch and their callers, the existing helpers you will reuse (search by name and by behaviour), and a plan in at most five lines. Edits, commits and pull requests are refused until it exists. If this repo doesn't own the fix, don't edit: call \`propose\` instead.
+- A pass must be a real solution: an independent reviewer reads your diff against each standard's rubric and its Forbidden shortcuts before the run counts. Never take one of those shortcuts, never satisfy the check only for the pages or user agent it reads, and keep the diff to the standard.
 - Make the smallest change that makes each check pass. Follow the repo's own conventions (AGENTS.md, CLAUDE.md, linters) over the recipe where they differ.
 - Make what a standard needs from what the repo has: its design system, brand assets, content and docs. Don't leave a file for a person to add when you can make it.
 - Run the repo's own checks (typecheck, lint, tests) before committing, when it has them.
@@ -62,7 +64,15 @@ async function itemSection(ws: Workspace, cell: Cell, result: Result | undefined
     .join('\n\n')
 }
 
+const PROPOSE_RULES = `## How to work
+
+- Read the code and the site to understand the failure. Don't edit, commit, push or open a pull request: those tools are refused in this run.
+- Then call \`propose\` (\`mcp__standards__propose\`) once: the problem, the evidence, two or more options with their trade-offs, the option you recommend, and its blast radius (repos, sites, data, people it touches).
+- Then call \`finish\` with a one-line summary and no pull request URL, and stop.`
+
 interface Background {
+  /** `propose`: investigate and file a proposal; change nothing. */
+  mode?: 'fix' | 'propose'
   setup?: Setup
   /** Programs the items need, checked to be installed. */
   tools?: string[]
@@ -111,6 +121,15 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
       return itemSection(ws, cell, savedResult(results, assetId, cell.item))
     }),
   )
+  if (background.mode === 'propose') {
+    return [
+      `# Propose how ${business.name} / ${cells[0]!.asset.id} should meet these standards`,
+      ...(await intro(ws, business, cells, background)),
+      `The standards below fail on this asset, and fixing them is a decision for a person (a framework or data-model choice, media, migrations, redirects, a security policy, consent, or a layer this repo doesn't own). Don't change any file.`,
+      ...sections,
+      PROPOSE_RULES,
+    ].join('\n\n')
+  }
   return [
     `# Bring ${business.name} / ${cells[0]!.asset.id} up to standard`,
     ...(await intro(ws, business, cells, background)),
