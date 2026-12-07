@@ -19,6 +19,10 @@ const code = {
   'src/db.test.ts': 'process.env.TEST_ONLY\n',
 }
 
+// Secret-shaped values, made at run time so the repo itself holds none (secret scanners read test files too).
+const PASSWORD = Array.from({ length: 10 }, (_, i) => 'Hb4tN8wQ2zK6'[(i * 7) % 12]).join('')
+const LIVE_KEY = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
+
 test('no example file fails and names what the code reads', async () => {
   const outcome = await run(code)
   expect(outcome.state).toBe('fail')
