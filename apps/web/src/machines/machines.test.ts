@@ -102,7 +102,10 @@ test('presets: only on your own machine, never bypassing permissions; a revoked 
   await heartbeat(db, (await machineByToken(db, `Bearer ${token}`))!, { profiles: [{ configDir: '~/.claude', label: 'default', signedIn: true }] })
   expect((await workersOf(db, machineId)).map(w => w.id)).toEqual(['careful'])
   expect((await workersOf(db, machineId)).map(w => w.id)).toEqual(['careful'])
-  await expect(saveWorker(db, 'me', machineId, { ...preset, permissionMode: 'bypassPermissions' })).rejects.toThrow()
+  // Bypass may be chosen here; only the machine's own opt-in lets it run unchecked there (the runner enforces that).
+  await saveWorker(db, 'me', machineId, { ...preset, id: 'unchecked', permissionMode: 'bypassPermissions' })
+  expect((await workersOf(db, machineId)).find(w => w.id === 'unchecked')?.permissionMode).toBe('bypassPermissions')
+  await removeWorker(db, 'me', machineId, 'unchecked')
   await expect(saveWorker(db, 'me', machineId, { ...preset, id: 'Bad Id' })).rejects.toThrow()
   await expect(saveWorker(db, 'other', machineId, preset)).rejects.toThrow(/no such machine/)
   await removeWorker(db, 'me', machineId, 'careful')

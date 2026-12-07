@@ -16,8 +16,9 @@ export const WorkerInput = z.object({
     .trim()
     .regex(/^[\w.:-]{1,80}$/, 'a model is like sonnet, opus or claude-opus-5-5'),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']),
-  // Never bypassPermissions: a fix started from the web doesn't run unchecked on someone's machine.
-  permissionMode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan']),
+  // bypassPermissions runs unchecked only on a machine whose owner allowed it there (`just-standards-runner bypass on`);
+  // elsewhere the runner asks in the app instead. The web app alone can't make a run unchecked on someone's machine.
+  permissionMode: z.enum(['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan', 'bypassPermissions']),
   allow: z
     .array(z.string().trim().min(1).max(200))
     .max(100)

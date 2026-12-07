@@ -438,7 +438,7 @@ export const worker = pgTable(
     effort: text('effort', { enum: ['low', 'medium', 'high', 'xhigh', 'max'] })
       .default('medium')
       .notNull(),
-    permissionMode: text('permission_mode', { enum: ['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan'] })
+    permissionMode: text('permission_mode', { enum: ['manual', 'acceptEdits', 'auto', 'dontAsk', 'plan', 'bypassPermissions'] })
       .default('acceptEdits')
       .notNull(),
     allow: text('allow').array().default([]).notNull(),

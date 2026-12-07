@@ -31,6 +31,7 @@ const MODES: [string, string][] = [
   ['auto', 'Claude Code decides what is safe'],
   ['dontAsk', 'Deny what isn’t allowed'],
   ['plan', 'Plan only, no edits'],
+  ['bypassPermissions', 'Bypass: ask for nothing (only where the machine allows it)'],
 ]
 
 function Choice({
@@ -102,6 +103,12 @@ export function PresetForm({ preset, profiles, save, onDone }: { preset?: Preset
       </Field>
       <Choice label="Effort" name="effort" value={effort} options={EFFORTS.map(e => [e, e])} onChange={setEffort} />
       <Choice label="Permissions" name="permissionMode" value={mode} options={MODES} onChange={setMode} />
+      {mode === 'bypassPermissions' && (
+        <p className="m-0 text-caption text-muted-foreground">
+          Runs every tool without asking, but only on a machine whose owner ran <code>just-standards-runner bypass on</code> there. Other machines ask in the
+          app instead, as Accept edits does.
+        </p>
+      )}
       <Field>
         <Field.Label>Cost cap, USD</Field.Label>
         <Input variant="bordered" size="compact" name="maxCostUsd" type="number" min={1} max={500} defaultValue={String(preset?.maxCostUsd ?? 10)} required />
