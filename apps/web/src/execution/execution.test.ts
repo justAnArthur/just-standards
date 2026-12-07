@@ -26,6 +26,8 @@ const setUp = async () => {
   await db.insert(schema.adoption).values([
     { businessId: id, pack: 'brand' },
     { businessId: id, pack: 'sharing' },
+    // brand and sharing hold 4 items since their merges: seo makes the grid a real one
+    { businessId: id, pack: 'seo' },
   ])
   await db.insert(schema.asset).values({ id: 'a', businessId: id, slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' })
   return { db, business: { id, slug: 'acme', name: 'acme' } }
@@ -140,7 +142,7 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   const spy = { run: async (request: CheckRequest) => ((seen = request), { exitCode: 0, stderr: '' }) }
 
   await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
-  expect(seen?.business.packs).toEqual(['brand', 'sharing', 'uteg-rental'])
+  expect(seen?.business.packs).toEqual(['brand', 'seo', 'sharing', 'uteg-rental'])
   expect(seen?.sources).toEqual([{ id: 's', repo: 'acme/standards', sha: 'abc123', token: 'ghs_50' }])
   expect(seen?.expected).toContainEqual({ asset: 'acme-site', item: 'uteg-rental/prices', version: 3 })
   expect(seen?.githubToken).toBeUndefined()
