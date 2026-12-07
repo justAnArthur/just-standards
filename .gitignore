@@ -2,3 +2,5 @@
 node_modules/
 docs/
 .idea/
+.env*
+!.env.example

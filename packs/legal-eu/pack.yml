@@ -1,0 +1,33 @@
+id: legal-eu
+version: 5
+strict: true
+title: EU consumer law
+description: "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking."
+kind: outcome
+items:
+  # consent
+  - { id: consent-mode, since: 2 }
+  - { id: cookie-consent, since: 2 }
+  # identity
+  - company
+  # policies
+  - { id: accessibility-statement, since: 3 }
+  - adr
+  - privacy
+  - terms
+changelog:
+  - version: 5
+    date: 2026-12-06
+    notes: "terms (v3): the price, withdrawal and complaints are asked only of a site that sells (a price, a cart, checkout or booking link, Product/Offer JSON-LD); terms of use elsewhere need only be a page to read; word edges read accented letters (Hungarian ár). privacy: Dutch, Swedish, Finnish, Portuguese and Romanian word lists; in a language without one, only the length, language and controller are judged and the evidence says so; the controller may be any company or valid ID the policy names, and a footer credit (Web vytvorilo, Made by) is never the operator. company: words after a VAT label are judged only when they are a VAT number with a known prefix (UK GB, Swiss CHE and Norwegian numbers too); more legal forms (AB, Oy, d.o.o., S.L., SIA, OÜ…); a sole trader's or municipality's name before a valid IČO counts; KvK, RCS, Org.nr and CVR-nr. labels; UK and Polish postcodes. The SDK's legal-page link words read nl, sv, fi, pt and ro."
+  - version: 4
+    date: 2026-12-06
+    notes: "Strict. cookie-consent and consent-mode run on every site (no trackers gate: the browser sees the real requests). cookie-consent: a site that tracks at any point (before a choice, after scrolling) needs a banner with reject on its first layer, and rejecting must hold on the next page too; the accept path, from a fresh start, is named in the evidence. consent-mode fails an update that grants consent before any choice, and is na without Google tags. The policies are read, not just linked. privacy (must again, v2): the policy each crawled page links is an HTML page in that page's language, 250 words or more, naming the controller as the site names its operator, the purposes and three of the data subject's rights; a soft 404, the home page again, a PDF or a one-liner fails. terms (must again, v2): the linked terms are HTML pages in the home page's language that cover the price, withdrawal or cancellation, and complaints. accessibility-statement (v2): linked from every crawled page, with the standard, a conformance status, a way to report a barrier and a date. company (v2): IČO check digits, IČ DPH = SK + DIČ and EU VAT formats are checked before the AI judge, which now reads only the extracted facts, never the pages. adr (v2): a stale ODR link or no sentence about dispute resolution fails without the judge, which reads only the extracted sentences. Recipes name the owning layer and the forbidden shortcuts; must items have a reviewer's verify.md."
+  - version: 3
+    date: 2026-12-06
+    notes: "Renamed from eu-consumer. Items in groups (consent, identity, policies); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: eu-consumer/consent-mode → legal-eu/consent-mode; eu-consumer/cookie-consent → legal-eu/cookie-consent; eu-consumer/company-identity → legal-eu/company; accessibility/accessibility-statement → legal-eu/accessibility-statement; eu-consumer/adr-info → legal-eu/adr; eu-consumer/privacy-policy → legal-eu/privacy; eu-consumer/terms → legal-eu/terms."
+  - version: 1
+    date: 2026-11-21
+    notes: "First version: privacy policy on every sampled page, terms from the home page, company identity and ADR information (AI), security.txt, SPF and DMARC."
+  - version: 2
+    date: 2026-11-21
+    notes: "cookie-consent (must) and consent-mode (should), checked in a real browser: nothing tracks before a choice, reject is on the first layer and works, Google tags start with Consent Mode v2 denied."

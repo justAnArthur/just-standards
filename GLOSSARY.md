@@ -24,6 +24,14 @@ _Avoid_: ruleset, profile, category
 One standard in a **Pack**: why it matters, the **Check** that measures it and the **Recipe** that fixes it.
 _Avoid_: rule, requirement, standard (for one item)
 
+**Group**:
+The **Items** of a **Pack** that one fix site serves, such as a site's security headers.
+_Avoid_: section, category
+
+**Alias**:
+A key an **Item** had before it moved or merged, by which saved results, **Waivers** and labels still find it.
+_Avoid_: redirect, legacy id
+
 **Check**:
 How an **Item** is measured on an **Asset**, ending in pass, fail, error or not applicable, with evidence.
 _Avoid_: test, audit, probe
@@ -33,7 +41,7 @@ The instructions a **Worker** follows to make an **Item** pass, and when to hand
 _Avoid_: playbook, fix guide
 
 **Cell**:
-One **Item** on one **Asset**: the unit the grid shows and a **Fix run** works on.
+One **Item** on one **Asset**: the unit the grid shows and a **Fix run** works on. Not applicable when the asset lacks the feature the item is for.
 _Avoid_: finding, result row
 
 **Waiver**:
@@ -47,6 +55,18 @@ _Avoid_: agent, bot, runner
 **Fix run**:
 A **Worker** fixing failing **Cells** of one **Asset** in its own worktree, ending in a pull request.
 _Avoid_: job, task, fix
+
+**Review**:
+An independent Claude Code process's verdict on a **Fix run**'s diff, against each **Item**'s rubric: accept or reject, with reasons.
+_Avoid_: approval, QA, check
+
+**Proposal**:
+What a **Fix run** files instead of code when the fix is a person's decision: the problem, options with trade-offs, the one recommended.
+_Avoid_: ticket, suggestion
+
+**Context note**:
+What a **Worker** writes before any edit in a **Fix run**: the evidence, the owning layer, the files, the helpers it reuses, the plan.
+_Avoid_: plan, notes
 
 **Pack source**:
 A repo or folder of **Packs** a **Workspace** loads besides the built-in ones.

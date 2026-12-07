@@ -6,8 +6,12 @@ why: >-
   when the code, the docs and the people use different words for one thing, every change starts with translation; a
   glossary gives modules their names and lets an agent read the code in the domain's language
 applies_to: [repo]
-category: docs
+group: structure
+tags: [docs]
 severity: should
+strength: substance
+scope: repo
+fix: propose
 owner_role: engineering
 tools: [npx]
 sources:

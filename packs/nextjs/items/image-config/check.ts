@@ -10,6 +10,19 @@ function imageBlocks(text: string) {
   })
 }
 
+/** Hosts anyone can put files on: a wildcard under them lets any other customer's bucket or app through. */
+const SHARED =
+  /^(amazonaws\.com|s3\.amazonaws\.com|cloudfront\.net|vercel\.app|netlify\.app|pages\.dev|workers\.dev|githubusercontent\.com|googleusercontent\.com|storage\.googleapis\.com|blob\.core\.windows\.net|supabase\.co|r2\.dev|herokuapp\.com|github\.io|fly\.dev|onrender\.com)$/
+
+/** Why a remotePatterns hostname admits hosts the site doesn't own, or undefined when it names them. */
+function tooWide(hostname: string) {
+  const rest = hostname.replace(/^(\*\*?\.)+/, '')
+  if (rest === hostname) return hostname.includes('*') ? 'a wildcard inside the hostname allows any host' : undefined
+  if (rest.includes('*') || !rest.includes('.')) return `${hostname} allows any host`
+  if (SHARED.test(rest)) return `${hostname} allows anyone's files on a shared host: name the bucket or project`
+  return undefined
+}
+
 export default (ctx: Context) =>
   perApp(ctx, async (app, co) => {
     const hits: string[] = []
@@ -18,8 +31,9 @@ export default (ctx: Context) =>
         const at = (index: number) => `${file.path}:${lineAt(code, open + index)}`
         const domains = block.match(/[{,\s]domains\s*:/)
         if (domains?.index !== undefined) hits.push(`${at(domains.index)} (images.domains is deprecated: remotePatterns)`)
-        for (const match of block.matchAll(/hostname\s*:\s*['"`]\*\*?['"`]|new URL\(\s*['"`]https?:\/\/\*\*?[/'"`]/g)) {
-          hits.push(`${at(match.index)} (a pattern that allows any host)`)
+        for (const match of block.matchAll(/hostname\s*:\s*['"`]([^'"`]*)['"`]|new URL\(\s*['"`]https?:\/\/([^/'"`]*)/g)) {
+          const why = tooWide((match[1] ?? match[2]) as string)
+          if (why) hits.push(`${at(match.index)} (${why})`)
         }
         const svg = block.match(/dangerouslyAllowSVG\s*:\s*true/)
         if (svg?.index !== undefined && !/contentSecurityPolicy\s*:/.test(block))

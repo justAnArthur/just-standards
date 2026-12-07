@@ -8,6 +8,9 @@ export const Env = z.object({
   /** Where the CLI finds its workspace; the current directory when unset. */
   STANDARDS_WORKSPACE: z.string().optional(),
 
+  /** Where programs are looked up: checks that run a repo's tools (eslint, tsc) search it. */
+  PATH: z.string().default(''),
+
   /** Programs, when they aren't on PATH under their usual name. */
   STANDARDS_GH_BIN: z.string().default('gh'),
   STANDARDS_CLAUDE_BIN: z.string().default('claude'),
@@ -33,6 +36,28 @@ export const Env = z.object({
   STANDARDS_NU_RETRY_MS: ms(5_000),
   STANDARDS_PER_ORIGIN: z.coerce.number().int().positive().default(4),
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
+
+  /** Set on CI: a test that needs a tool fails there when the tool is missing, instead of skipping. */
+  CI: z.string().optional(),
+
+  /**
+   * What a checked repo's tools (its eslint config, tsc, an install) get besides PATH: a home, a temp folder, a locale
+   * and where bun, pnpm, corepack and Java live. Never the host's tokens: `toolEnv` passes only these.
+   */
+  HOME: z.string().optional(),
+  USERPROFILE: z.string().optional(),
+  APPDATA: z.string().optional(),
+  SystemRoot: z.string().optional(),
+  TMPDIR: z.string().optional(),
+  TEMP: z.string().optional(),
+  TMP: z.string().optional(),
+  LANG: z.string().optional(),
+  LC_ALL: z.string().optional(),
+  NODE_ENV: z.string().optional(),
+  BUN_INSTALL: z.string().optional(),
+  PNPM_HOME: z.string().optional(),
+  COREPACK_HOME: z.string().optional(),
+  JAVA_HOME: z.string().optional(),
 })
 export type Env = z.infer<typeof Env>
 
@@ -41,3 +66,46 @@ export type Env = z.infer<typeof Env>
  * process runs. A wrong value fails here with the variable's name.
  */
 export const env = (): Env => Env.parse(process.env)
+
+/** The variables a checked repo's tools inherit: PATH and the few in `Env` a tool needs to run, nothing else. */
+export const TOOL_VARS = [
+  'PATH',
+  'HOME',
+  'USERPROFILE',
+  'APPDATA',
+  'SystemRoot',
+  'LOCALAPPDATA',
+  'XDG_CACHE_HOME',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'LANG',
+  'LC_ALL',
+  'NODE_ENV',
+  'BUN_INSTALL',
+  'PNPM_HOME',
+  'COREPACK_HOME',
+  'JAVA_HOME',
+] as const
+
+/**
+ * The environment for a program from a checked repo (its linter config is code, an install runs lifecycle scripts):
+ * the allowlisted variables, CI=1 so nothing prompts, then `extra`. The host's tokens never reach it.
+ */
+export function toolEnv(extra: Record<string, string> = {}): Record<string, string> {
+  const all = env()
+  const kept = Object.fromEntries(TOOL_VARS.flatMap(name => (all[name] ? [[name, all[name]]] : [])))
+  return { ...kept, CI: '1', ...extra }
+}
+
+/** For tests: sets `vars` in process.env; the returned function puts each one back as it was, unset ones removed. */
+export function setEnv(vars: Record<string, string>) {
+  const before = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]))
+  Object.assign(process.env, vars)
+  return () => {
+    for (const [name, value] of Object.entries(before)) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name)
+      else Object.assign(process.env, { [name]: value })
+    }
+  }
+}

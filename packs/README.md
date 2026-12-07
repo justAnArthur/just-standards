@@ -14,7 +14,7 @@ my-standards/
       notes.md                     what a fixer should know about code this pack applies to (optional)
       <helper>.ts                  code shared by this pack's items (optional)
       items/<item>/
-        item.yml                   the standard: why, severity, applies_to, applies_when, requires, check
+        item.yml                   the standard: why, group, tags, severity, strength, scope, applies_when, requires, fix, layer, check
         recipe.md                  how a worker fixes it (packs/RECIPE.md)
         check.ts                   for `kind: script` or a browser `script`
         check.test.ts              tests, with a fixture the check must fail
@@ -28,7 +28,79 @@ my-standards/
 2. **Pack ids are unique across sources.** A source can't reuse the id of a built-in pack or another source's pack; the workspace refuses to load it. Prefix house packs if in doubt (`acme-seo`).
 3. **`requires` goes by key.** An item may require `pack/item` from any loaded pack (`brand-media/og-video` requires `ai-ready/brand-assets`). `validate` fails a key that no loaded pack has. Requiring another source's pack means that source must be in the workspace too: say so in your README.
 4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry, and give new items `since:`. Businesses can pin `pack@version`.
-5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`. When you move one, say so in both changelogs.
+5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`: list the old key in the item's `aliases`, and say so in both changelogs.
+
+## The item, field by field
+
+Packs are of three kinds (`kind` in `pack.yml`), so a pack answers one question:
+
+| Kind | Checked on | Built-in packs |
+|---|---|---|
+| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `legal-eu`, `content`, `brand`, `ops` |
+| `vertical` | the live URL, only when the site has the feature | `i18n` (more than one language), `local-business` (places to visit) |
+| `implementation` | the repo | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
+
+Inside a pack, items sit in **groups**: a group is one fix site (`security/headers` is one `headers()` block). The key stays `pack/item`; the group is a field.
+
+```yaml
+id: og-image
+group: media                      # its group in the pack
+tags: [sharing, seo, brand]       # what it is about; replaces the single `category`, which older files may still give
+severity: must                    # rules below
+strength: substance               # substance | format | presence | external: how much a pass proves
+scope: crawl                      # home | pages | crawl | sitemap | repo | github | dns | external: what the check reads
+applies_when:
+  feature: multilingual           # multilingual | locations | trackers | cookies | login | cms | video; without it: n/a
+  dependency: next                # and/or a dependency in the asset's checkout, with an optional `version` range
+requires: [brand/icons]           # must pass first: a fix builds on it
+implies: []                       # passing this makes those not applicable (a stricter item covers a looser one)
+fix: auto                         # auto | propose: propose never writes code, it files a proposal
+layer: site                       # site | toolkit | ui | cms-content | infra | person: who owns the fix
+aliases: [website/og-image]       # keys it had before it moved
+```
+
+**Severity rules**, so they stop drifting:
+- `must`: illegal (EU consumer, privacy and accessibility law), a security exposure, broken for visitors, or losing money (the booking path, field Core Web Vitals).
+- `should`: what a good site does, with a measurable effect.
+- `nice`: polish and cross-checks (`observatory`, `one-h1`, repo topics).
+- A `presence` item is never `must`: `standards validate` fails it.
+- An item can be `must` in a vertical and absent elsewhere.
+
+**Strength.** `substance` inspects the value itself (bytes, rendered text, a run of the tool); `format` checks its shape; `presence` only that it exists; `external` trusts another service's verdict.
+
+**Scope.** For a declarative check, `validate` derives what it reads and fails a `scope` that says otherwise; a `script` check's scope is what it declares. An item whose `why` or "Done when" claims every page must read the crawl.
+
+**Not applicable.** An item with `applies_when.feature` is checked only on sites that have the feature, detected on the home page (`engine/core/checks/features.ts`). Without it the cell is `na`, shown in the grid and counted as neither pass nor fail. A passing item's `implies` turns the implied cells `na` too.
+
+**Fix mode.** `fix: propose` is the default for items tagged `stack` or `structure`, and is set on media, migrations, redirects, CSP and consent items: they need a person's decision, so a worker writes a proposal, not code.
+
+**Dependencies.** `requires` must have no cycle, and an outcome or vertical item doesn't require an implementation item (nor the reverse); `implies` may cross.
+
+**Moving an item.** Give it `aliases: [old/key]`. Saved results, waivers, `std:` labels, `requires` and `--item` find it by the old key, and a business adopting the old pack keeps getting it (`standards validate` warns, saying which packs to adopt and drop).
+
+## Strict checks
+
+A pass must mean a real solution, not the cheapest value that turns the cell green. A pack with `strict: true` in `pack.yml` is held to these by `standards validate`; for other packs they are warnings (`--warnings` lists them).
+
+1. **Junk fails.** Each item's folder has a test named `junk: …` that serves the cheapest hack known to pass a weak check (an og:video that is an HTML page, `"lint": "true"`, a title of spaces) and asserts the check fails.
+2. **The check is as wide as the claim.** An item whose `why` or recipe says "every page" or "every response" crawls (`kind: crawl`, a browser `sample`), never the home page alone.
+3. **The recipe says who owns the fix and what it may not do:** `## Owning layer` and `## Forbidden shortcuts` (see [RECIPE.md](RECIPE.md)).
+4. **A `must` item has a rubric:** `verify.md`, with `## Accept only if` and `## Reject if`, for the reviewer (below).
+
+The declarative matchers that make substance checks possible without code:
+
+| Matcher | Does |
+|---|---|
+| `select` | every matching element must hold the assertions; `any: true` asks for one of them (several JSON-LD blocks) |
+| values | trimmed; blank counts as missing, so `content=" "` is no description |
+| `follow: { sniff, image, video, min_bytes, max_bytes }` | fetches the URL and reads its bytes: the real format by magic numbers, an image's decoded size, a video's duration, codecs and width (MP4 parsed, WebM through ffprobe); sizes are bytes read, chunked bodies included |
+| `differs_from: [{ select, attr }]` | the value isn't a copy of another field of the page (a description that is the title) |
+| `visible_text: true` | the value is written in the page's visible text, not only in markup or a hidden element |
+| `jsonld: { type, required, visible }` | JSON-LD nodes of the type (`@graph` and nested included), each with the required properties, and the `visible` ones written on the page |
+| `same_for_ua: [googlebot, gptbot]` | the page each crawler gets has the browser's status, robots directives, canonical, title and text |
+| `in_sitemap: true` (crawl) | pages the crawl found by following links are in the sitemap |
+
+A crawl is the home page, half its sample spread over the sitemap and half found by following internal links three levels down, so a sitemap that lists one URL can't shrink it. `just-standards/sdk/image` and `just-standards/sdk/text` give script checks the same tools: `sniff`, `imageSize`, `videoInfo`, `visibleText`, `jsonLdNodes`, `shownOn`.
 
 ## The SDK
 
@@ -36,14 +108,17 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 
 | Import | What it gives |
 |---|---|
-| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
+| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
-| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `PRIVACY`, `TERMS`… |
+| `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
+| `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
 | `just-standards/sdk/places` | Places and JSON-LD: `jsonLd`, `isLocalBusiness`, `placeOf`, `samePlace`, `textOf`, `footerOf`… |
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
-| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages`, `isHome` |
+| `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
+| `just-standards/sdk/probe` | For a browser `probe`: `closeBanner(page)` (the cookie banner out of the way), `scrollThrough(page)` (lazy content loaded) |
+| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
 | `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |
@@ -67,3 +142,21 @@ In the workspace, `packs.yml`:
 ```
 
 `standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments.
+
+## How a fix is judged
+
+A pass counts only when the check passes *and* an independent reviewer accepted the change that made it pass.
+
+1. **Propose or fix.** An item with `fix: propose`, or owned by `infra` or a `person`, gets a proposal run: the worker reads the code and calls `propose` (problem, evidence, options with trade-offs, the recommended one, blast radius). Edit tools are refused in that run.
+2. **Context note first.** In a fix run the worker calls `context` before any edit: the failing evidence, the owning layer and whether this repo is it, the files and callers, the helpers it reuses, the plan. A Claude Code hook refuses edits, commits and PRs until the note exists. If another layer owns the fix, the worker calls `propose` instead.
+3. **Strict check on the preview.** The worker is sent back while an item still fails, as before.
+4. **Independent review.** A separate Claude Code process reviews the diff, on the worker's `review.must_model` (Opus 5.5) for runs with a `must` item and `review.model` (Sonnet) otherwise. It sees the diff, each item's `verify.md` and Forbidden shortcuts, and the check's evidence. It can only Read, Grep and Glob a checkout of the base commit, and never sees the worker's transcript or note. It answers through `review`: accept or reject, with reasons.
+5. **One retry.** A reject sends the reasons back to the worker once. A second reject turns the run into a proposal (`proposal.md` with both reviews), and its PR becomes a draft labelled `std:proposal`.
+6. **A cost cap.** The worker's `max_cost_usd` (default $10) stops a run once the worker and its reviews cost more.
+
+A run records `mode`, `base_sha`, `context`, `reviews`, `outcome` (`accepted`, `unreviewed`, `rejected` or `proposal`) and `proposal`. `standards status` reads the runs into the cells:
+- `pass-unreviewed`: the check passes, but the merged change was never accepted;
+- `rejected`;
+- `proposal`.
+
+Only `pass` counts. `standards review <run>` reviews a run's diff again while its worktree exists.

@@ -18,6 +18,7 @@
     "format:check": "bun fmt --check 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}' 'apps/runner/src/**/*.ts'"
   },
   "dependencies": {
+    "@justanarthur/kit-claude-code": "0.2.0-canary.0",
     "axe-core": "^4.14.1",
     "playwright-core": "^1.65.1",
     "zod": "^4.1.0"
@@ -31,6 +32,22 @@
   },
   "exports": {
     "./sdk": "./engine/sdk/index.ts",
+    "./sdk/checkout": "./engine/sdk/code/checkout.ts",
+    "./sdk/exec": "./engine/sdk/code/exec.ts",
+    "./sdk/firewall": "./engine/sdk/web/firewall.ts",
+    "./sdk/image": "./engine/sdk/web/image.ts",
+    "./sdk/links": "./engine/sdk/web/links.ts",
+    "./sdk/locales": "./engine/sdk/web/locales.ts",
+    "./sdk/modules": "./engine/sdk/code/modules.ts",
+    "./sdk/next": "./engine/sdk/code/next.ts",
+    "./sdk/npm": "./engine/sdk/code/npm.ts",
+    "./sdk/pages": "./engine/sdk/web/pages.ts",
+    "./sdk/payload": "./engine/sdk/code/payload.ts",
+    "./sdk/places": "./engine/sdk/web/places.ts",
+    "./sdk/probe": "./engine/sdk/web/probe.ts",
+    "./sdk/seo": "./engine/sdk/web/seo.ts",
+    "./sdk/site": "./engine/sdk/web/site.ts",
+    "./sdk/text": "./engine/sdk/web/text.ts",
     "./sdk/*": "./engine/sdk/*.ts"
   },
   "packageManager": "bun@1.4.5"

@@ -1,0 +1,31 @@
+id: lint
+version: 2
+title: The repo's linter lints the code clean on a fresh checkout
+label: lint clean
+why: >-
+  A linter that only passes on someone's machine, is never run, or is configured to check nothing lets the bugs it
+  exists to catch through. The check runs the linter itself, never the repo's `lint` script (which may be `true`):
+  ESLint with the repo's config (flat, or `.eslintrc`) or Biome, on a fresh worktree of the committed code with the
+  locked dependencies installed. A pass needs no error; at least 9 of 10 tracked source files linted (ignores and file
+  patterns that leave the code out fail); at least 10 rules at error in the effective config (a config with every rule
+  off fails); and, in a Next.js app, Next's own rules on (eslint-config-next). Warnings don't count.
+applies_to: [repo]
+group: build
+tags: [code]
+severity: should
+strength: substance
+scope: repo
+fix: auto
+layer: site
+aliases: [scanners/lint-clean, nextjs/lint]
+# A PR is checked on the run's own worktree, in place.
+preview: true
+sources:
+  - { title: "ESLint: command line interface", url: "https://eslint.org/docs/latest/use/command-line-interface" }
+  - { title: "ESLint: configuration files (flat config)", url: "https://eslint.org/docs/latest/use/configure/configuration-files" }
+  - { title: "Biome: biome lint", url: "https://biomejs.dev/reference/cli/#biome-lint" }
+  - { title: "Next.js docs, ESLint Plugin", url: "https://nextjs.org/docs/app/api-reference/config/eslint" }
+  - { title: "Next.js docs, upgrading to version 16 (next lint removed)", url: "https://nextjs.org/docs/app/guides/upgrading/version-16" }
+owner_role: engineering
+check:
+  kind: script

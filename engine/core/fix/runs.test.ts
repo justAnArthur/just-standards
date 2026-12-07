@@ -26,7 +26,8 @@ fi
 exit 1
 `
 
-type Line = { type: 'run'; event: string; run: RunRecord } | { type: 'claude'; line: string }
+type Line =
+  { type: 'run'; event: string; run: RunRecord } | { type: 'claude'; line: string } | { type: 'reviewer'; attempt: number; line: string } | { type: 'review' }
 
 let dir = ''
 let ws = ''
@@ -126,7 +127,7 @@ describe('standards fix', () => {
   test('refuses an asset without a checkout, an item that does not apply, or an unknown worker', async () => {
     const cases: [string[], string][] = [
       [['acme', 'elsewhere', 'repo/readme', '--worker', 'fake'], 'no local checkout'],
-      [['acme', 'widgets', 'website/llms-txt', '--worker', 'fake'], 'website/llms-txt does not apply to acme/widgets'],
+      [['acme', 'widgets', 'ai-visibility/llms-txt', '--worker', 'fake'], 'ai-visibility/llms-txt does not apply to acme/widgets'],
       [['acme', 'widgets', 'repo/readme', '--worker', 'nobody'], 'no worker nobody'],
     ]
     for (const [args, message] of cases) {
@@ -140,7 +141,7 @@ describe('standards fix', () => {
   })
 
   test('works in a fresh worktree from origin, records everything, and ends done with the PR from the result', async () => {
-    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/readme', 'repo/license', '--worker', 'fake']).finish()
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/readme', 'repo/env-example', '--worker', 'fake']).finish()
     expect(code).toBe(0)
 
     const worktree = join(checkout, '.worktrees/std-widgets-readme')
@@ -149,7 +150,7 @@ describe('standards fix', () => {
     expect(first.type === 'run' && first.run).toMatchObject({
       business: 'acme',
       asset: 'widgets',
-      items: ['repo/readme', 'repo/license'],
+      items: ['repo/readme', 'repo/env-example'],
       worker: 'fake',
       model: 'haiku',
       branch: 'standards/widgets-readme',
@@ -169,14 +170,22 @@ describe('standards fix', () => {
     expect(init.argv).toEqual(
       expect.arrayContaining(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'acceptEdits']),
     )
-    expect(init.argv.slice(-8, -2)).toEqual([
+    expect(init.argv.slice(-14, -6)).toEqual([
       '--allowedTools',
       'Bash(git *)',
       'Bash(gh pr *)',
       'mcp__standards__finish',
+      'mcp__standards__context',
+      'mcp__standards__propose',
       'Bash(gh pr checks *)',
       'Bash(gh run view *)',
     ])
+    // edits, commits and PRs wait for the context note
+    expect(init.argv.at(-6)).toBe('--settings')
+    expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '10'])
+    const hook = JSON.parse(init.argv.at(-5)).hooks.PreToolUse[0]
+    expect(hook.matcher).toBe('Edit|Write|MultiEdit|NotebookEdit|Bash')
+    expect(hook.hooks[0].command).toContain("'hook' 'context' '--run'")
     const mcp = JSON.parse(init.argv[init.argv.indexOf('--mcp-config') + 1])
     expect(mcp.mcpServers.standards).toEqual({
       type: 'stdio',
@@ -215,7 +224,7 @@ describe('standards fix', () => {
   })
 
   test('--interactive passes permission questions out and the answers on stdin back in', async () => {
-    const run = standards(['fix', 'acme', 'widgets', 'repo/license', '--worker', 'other', '--interactive'])
+    const run = standards(['fix', 'acme', 'widgets', 'repo/env-example', '--worker', 'other', '--interactive'])
     for (let l = await run.next(); l; l = await run.next()) {
       if (l.type !== 'claude' || JSON.parse(l.line).type !== 'control_request') continue
       const { request_id } = JSON.parse(l.line)
@@ -228,7 +237,7 @@ describe('standards fix', () => {
     const { seen, code } = await run.finish()
     expect(code).toBe(0)
     const record = finished(seen)
-    expect(record).toMatchObject({ branch: 'standards/widgets-license', model: 'sonnet', state: 'done' })
+    expect(record).toMatchObject({ branch: 'standards/widgets-env-example', model: 'sonnet', state: 'done' })
 
     const messages = claudeLines(seen)
     expect(messages[0].argv).toEqual(expect.arrayContaining(['--effort', 'low', '--permission-prompt-tool', 'stdio']))
@@ -238,7 +247,7 @@ describe('standards fix', () => {
 
   test('a PR given to finish wins over the one in the result, its summary and missing are recorded, missing makes it a draft and does not stop the send-back', async () => {
     const finish = { pr_url: PR9, summary: 'Added a .gitignore for Bun.', missing: ['Rotate the leaked key'] }
-    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/gitignore', '--worker', 'fake'], {
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'], {
       FAKE_FINISH: JSON.stringify(finish),
       FAKE_GH_SHA: 'abc1234def',
     }).finish()
@@ -246,11 +255,13 @@ describe('standards fix', () => {
     const run = finished(seen)
     expect(run).toMatchObject({ state: 'done', pr: { url: PR9, number: 9, state: 'open', draft: true }, summary: finish.summary, missing: finish.missing })
     expect(await Bun.file(join(dir, 'gh.log')).text()).toContain(`pr ready ${PR9} --undo`)
-    expect(await Bun.file(join(dir, 'gh.log')).text()).toContain(`label create std:repo/gitignore\npr edit ${PR9} --add-label std:repo/gitignore`)
+    expect(await Bun.file(join(dir, 'gh.log')).text()).toContain(
+      `label create std:code-quality/gitignore\npr edit ${PR9} --add-label std:code-quality/gitignore`,
+    )
     // a repo asset's items are checked on the run's worktree: no .gitignore yet. Naming something missing doesn't end the
     // run: the worker is sent back with what it named, until the rounds are used up.
-    expect(run.preview).toMatchObject({ sha: 'abc1234def', results: [{ item: 'repo/gitignore', state: 'fail' }] })
-    expect(run).toMatchObject({ verified: false, unverified: ['repo/gitignore'], rounds: 2 })
+    expect(run.preview).toMatchObject({ sha: 'abc1234def', results: [{ item: 'code-quality/gitignore', state: 'fail' }] })
+    expect(run).toMatchObject({ verified: false, unverified: ['code-quality/gitignore'], rounds: 2 })
     const sentBack = claudeLines(seen).filter(m => m.heard?.startsWith('These standards still fail'))
     expect(sentBack).toHaveLength(2)
     expect(sentBack[0].heard).toContain('- Rotate the leaked key')
@@ -262,16 +273,18 @@ describe('standards fix', () => {
 
   test('a worker whose item still fails on the preview is sent back in the same session, until it passes', async () => {
     const finish = { pr_url: PR9, summary: 'Added a .gitignore.' }
-    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/gitignore', '--worker', 'fake'], {
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'], {
       FAKE_FINISH: JSON.stringify(finish),
       FAKE_GH_SHA: 'def5678abc',
       FAKE_FIX: '.gitignore',
+      // code-quality/gitignore reads what git tracks
+      FAKE_COMMIT: '1',
     }).finish()
     expect(code).toBe(0)
     const run = finished(seen)
     expect(run).toMatchObject({ state: 'done', verified: true, rounds: 1, summary: finish.summary, pr: { url: PR9 } })
     expect(run.unverified).toBeUndefined()
-    expect(run.preview?.results).toMatchObject([{ item: 'repo/gitignore', state: 'pass' }])
+    expect(run.preview?.results).toMatchObject([{ item: 'code-quality/gitignore', state: 'pass' }])
     // the cost is the session's, after both turns
     expect(run.cost_usd).toBe(0.0246)
     const again = claudeLines(seen).find(m => m.type === 'assistant' && m.message.content[0].text?.startsWith('Again:'))
@@ -337,12 +350,80 @@ describe('standards runs', () => {
 
     const closed = await standards(['runs', 'sync'], { FAKE_GH_CLOSED: PR7 }).finish()
     const changed = closed.seen as unknown as RunRecord[]
-    expect(changed.map(r => r.branch).sort()).toEqual(['standards/widgets-license', 'standards/widgets-readme'])
+    expect(changed.map(r => r.branch).sort()).toEqual(['standards/widgets-env-example', 'standards/widgets-readme'])
     expect(changed.every(r => r.pr?.state === 'closed')).toBe(true)
-    expect(await readdir(join(checkout, '.worktrees'))).toEqual(expect.not.arrayContaining(['std-widgets-readme', 'std-widgets-license']))
+    expect(await readdir(join(checkout, '.worktrees'))).toEqual(expect.not.arrayContaining(['std-widgets-readme', 'std-widgets-env-example']))
     expect(await git(checkout, 'branch', '--list', 'standards/widgets-readme')).toContain('standards/widgets-readme')
 
     const saved = (await standards(['runs']).finish()).seen as unknown as RunRecord[]
     expect(saved.find(r => r.branch === 'standards/widgets-readme-2')?.pr?.state).toBe('merged')
+  })
+})
+
+describe('reviewed runs', () => {
+  const fixing = (reviews: string, count: string) => ({
+    FAKE_FINISH: JSON.stringify({ pr_url: PR9, summary: 'Added a .gitignore.' }),
+    FAKE_GH_SHA: 'def5678abc',
+    FAKE_FIX: '.gitignore',
+    FAKE_COMMIT: '1',
+    FAKE_CONTEXT: '1',
+    FAKE_REVIEWS: reviews,
+    FAKE_REVIEW_COUNT: join(dir, count),
+  })
+
+  test('a passing fix is reviewed; a reject sends the reasons back once, and an accept after it counts', async () => {
+    const { seen, code } = await standards(
+      ['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'],
+      fixing('reject,accept', 'reviews-1'),
+    ).finish()
+    expect(code).toBe(0)
+    const run = finished(seen)
+    expect(run).toMatchObject({ state: 'done', outcome: 'accepted', mode: 'fix', verified: true })
+    expect(run.base_sha).toMatch(/^[0-9a-f]{40}$/)
+    expect(run.context).toContain('## Owning layer\nsite (this repo)')
+    expect(run.reviews?.map(r => [r.attempt, r.verdict, r.model])).toEqual([
+      [1, 'reject', 'claude-sonnet-5-5'],
+      [2, 'accept', 'claude-sonnet-5-5'],
+    ])
+    expect(run.review_cost_usd).toBe(1)
+    const back = claudeLines(seen).find(m => m.type === 'assistant' && m.heard?.startsWith('An independent reviewer rejected'))
+    expect(back.heard).toContain('- R1 in `.gitignore:1`: the same entry as before')
+    // the reviewer read the rubric and the diff, not the worker's note
+    const reviewerSaw = seen.flatMap(l => (l.type === 'reviewer' ? [l.line] : [])).join('\n')
+    expect(reviewerSaw).toContain('#### Rubric')
+    expect(reviewerSaw).toContain('+node_modules/')
+    expect(reviewerSaw).not.toContain('Context note')
+  })
+
+  test('a second reject turns the run into a proposal and its PR into a labelled draft', async () => {
+    await Bun.write(join(dir, 'gh.log'), '')
+    const { seen, code } = await standards(
+      ['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'],
+      fixing('reject,reject', 'reviews-2'),
+    ).finish()
+    expect(code).toBe(0)
+    const run = finished(seen)
+    expect(run).toMatchObject({ state: 'done', outcome: 'proposal', proposal: { reason: 'rejected', file: 'proposal.md' } })
+    expect(await Bun.file(join(ws, '.state/runs', run.id, 'proposal.md')).text()).toContain('## Review 2 (claude-sonnet-5-5)')
+    const log = await Bun.file(join(dir, 'gh.log')).text()
+    expect(log).toContain(`pr ready ${PR9} --undo`)
+    expect(log).toContain(`pr edit ${PR9} --add-label std:proposal`)
+  })
+
+  test('an item a person owns only gets a proposal: no edit tools, no PR', async () => {
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/license', '--worker', 'fake'], { FAKE_PROPOSE: '1' }).finish()
+    expect(code).toBe(0)
+    const run = finished(seen)
+    expect(run).toMatchObject({ state: 'done', mode: 'propose', outcome: 'proposal', proposal: { reason: 'propose', summary: 'Media need a bucket' } })
+    expect(run.pr).toBeUndefined()
+    const [init, text] = claudeLines(seen)
+    expect(init.argv).toEqual(expect.arrayContaining(['--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']))
+    expect(text.message.content[0].text).toContain('Propose how Acme / widgets should meet these standards')
+  })
+
+  test('status reads the runs: a proposal shows as one', async () => {
+    const { seen } = await standards(['status', 'acme', '--json']).finish()
+    const license = seen.find(l => (l as { item?: string }).item === 'repo/license') as { state?: string; run?: string } | undefined
+    expect(license).toMatchObject({ state: 'proposal' })
   })
 })
