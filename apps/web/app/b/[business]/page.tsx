@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
+import { adoptionOf, assetsOf, businessFor, defaultWorkerOf, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
+import { fixOverlay, fixRunsOf, fixRunView, fixTargets, overlayFixes, repoOfAsset } from '../../../src/fixes/index.ts'
 import { OFF_HERE } from '../../../src/catalog/index.ts'
 import { checkRunsOf, failStale } from '../../../src/execution/index.ts'
 import { machinesOf } from '../../../src/machines/index.ts'
@@ -13,7 +14,8 @@ import { detailsCookie, setupProgress, setupStates } from '../../_ui/setup-state
 import { Shell } from '../../_ui/shell.tsx'
 import { Step, Steps } from '../../_ui/steps.tsx'
 import { Submit } from '../../_ui/submit.tsx'
-import { leaveDetailsAction, liftWaiverAction, runChecksAction, waiveAction } from '../../actions.ts'
+import { answerFixAction, leaveDetailsAction, liftWaiverAction, runChecksAction, startFixAction, stopFixAction, waiveAction } from '../../actions.ts'
+import { FixPane } from './fix-pane.tsx'
 import { businessForms } from './business-forms.tsx'
 import { LiveGrid } from './live-grid.tsx'
 import { CellPane, ItemPane } from './panes.tsx'
@@ -34,7 +36,7 @@ export default async function BusinessPage({
   searchParams,
 }: {
   params: Promise<{ business: string }>
-  searchParams: Promise<{ change?: string; cell?: string; item?: string }>
+  searchParams: Promise<{ change?: string; cell?: string; item?: string; run?: string }>
 }) {
   const { user, database, businesses, nav } = await signedInPage()
   const { business: slug } = await params
@@ -52,7 +54,9 @@ export default async function BusinessPage({
     adoptionOf(database, business.id),
   ])
   const { catalog, defaults: adopted } = standards
-  const grid = await gridOf(database, business, standards.grid)
+  const checked = await gridOf(database, business, standards.grid)
+  // Fix runs under way, and the PRs they opened, on their cells.
+  const grid = { ...checked, cells: overlayFixes(checked.cells, await fixOverlay(database, business.id)) }
   const repos = assets.filter(asset => asset.kind === 'repo')
   const websites = assets.filter(asset => asset.kind === 'website')
   const running = grid.run?.state === 'queued' || grid.run?.state === 'running'
@@ -96,6 +100,11 @@ export default async function BusinessPage({
         state: 'unchecked' as const,
       }
       const since = await failingSinceOf(database, row.id, key)
+      const [{ targets, none }, fixes, defaultRef] = await Promise.all([
+        fixTargets(database, user.id, await repoOfAsset(database, row)),
+        fixRunsOf(database, business.id, { asset: assetSlug, item: key }, 20),
+        defaultWorkerOf(database, user.id, business.id),
+      ])
       detail = (
         <CellPane
           slug={slug}
@@ -131,10 +140,39 @@ export default async function BusinessPage({
               : cell.waiver && !cell.waiver.asset
                 ? { waiveOff: 'Waived on every asset: lift it in the settings.' }
                 : {})}
+          fixTargets={targets.map(({ ref, name, worker }) => ({ ref, name, worker }))}
+          {...(none ? { fixNone: none } : {})}
+          {...(targets.find(t => t.ref === defaultRef) ? { defaultFix: targets.find(t => t.ref === defaultRef)!.name } : {})}
+          fix={startFixAction.bind(null, slug, row.id, [key])}
+          fixRuns={fixes.map(run => ({
+            id: run.id,
+            worker: run.worker,
+            model: run.model,
+            branch: run.branch,
+            started_at: run.createdAt.toISOString(),
+            ...(run.finishedAt ? { ms: run.finishedAt.getTime() - run.createdAt.getTime() } : {}),
+            state: run.state === 'queued' ? 'running' : run.state,
+            ...(run.pr ? { pr: run.pr } : {}),
+            ...(run.costUsd !== undefined ? { cost_usd: run.costUsd } : {}),
+            transcript: [],
+          }))}
           now={Date.now()}
         />
       )
     }
+  } else if (query.run) {
+    const view = await fixRunView(database, business.id, query.run)
+    if (view)
+      detail = (
+        <FixPane
+          key={view.id}
+          slug={slug}
+          initial={{ ...view, mine: view.startedBy === user.id }}
+          answer={answerFixAction.bind(null, slug, view.id)}
+          stop={stopFixAction.bind(null, slug, view.id)}
+          {...(view.items.length === 1 ? { back: `?cell=${encodeURIComponent(`${view.asset}:${view.items[0]}`)}` } : {})}
+        />
+      )
   } else if (query.item) {
     const found = lookup(query.item)
     if (found)

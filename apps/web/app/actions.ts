@@ -34,6 +34,7 @@ import {
 import { github } from '../src/github/index.ts'
 import { CodeMismatch, decidePairing, PairingError, removeWorker, revokeMachine, saveWorker } from '../src/machines/index.ts'
 import { db } from '../src/db/index.ts'
+import { answerQuestion, startFix, stopFix } from '../src/fixes/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
 import { checkRunWorkflow, executorKind, failRun, RunInProgress, startCheckRun } from '../src/execution/index.ts'
@@ -313,6 +314,7 @@ export async function saveWorkerAction(machineId: string, _previous: FormResult,
         .split(',')
         .map(rule => rule.trim())
         .filter(Boolean),
+      maxCostUsd: String(form.get('maxCostUsd') ?? '') || undefined,
     })
   } catch (error) {
     return error instanceof ZodError ? { error: `${error.issues[0]?.message ?? 'That preset doesn’t read'}.`.replace(/\.\.$/, '.') } : refusal(error)
@@ -408,4 +410,45 @@ export async function runChecksAction(slug: string, items: unknown = [], assets:
     if (!(error instanceof RunInProgress)) throw error
   }
   revalidatePath(`/b/${slug}`)
+}
+
+/** Fix: hands the items of one asset to a preset on one of the person's machines. The pane turns to the run. */
+export async function startFixAction(slug: string, assetId: string, items: string[], ref: string): Promise<FormResult & { run?: string }> {
+  const user = await signedIn()
+  const database = await db()
+  try {
+    const owned = await businessFor(database, user.id, slug)
+    const run = await startFix(database, user.id, { businessId: owned.id, assetId, items, ref })
+    revalidatePath(`/b/${slug}`)
+    return { run }
+  } catch (error) {
+    return refusal(error)
+  }
+}
+
+/** Allow or Deny: the answer to a tool a fix run asks to use. */
+export async function answerFixAction(slug: string, runId: string, requestId: string, allow: boolean): Promise<FormResult> {
+  const user = await signedIn()
+  const database = await db()
+  try {
+    await businessFor(database, user.id, slug)
+    await answerQuestion(database, user.id, runId, requestId, allow)
+    return { saved: true }
+  } catch (error) {
+    return refusal(error)
+  }
+}
+
+/** Stop: ends a fix run, at once if its machine hasn't picked it up. */
+export async function stopFixAction(slug: string, runId: string): Promise<FormResult> {
+  const user = await signedIn()
+  const database = await db()
+  try {
+    await businessFor(database, user.id, slug)
+    await stopFix(database, user.id, runId)
+    revalidatePath(`/b/${slug}`)
+    return { saved: true }
+  } catch (error) {
+    return refusal(error)
+  }
 }

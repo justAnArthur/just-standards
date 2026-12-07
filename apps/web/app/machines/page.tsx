@@ -63,7 +63,12 @@ export default async function MachinesPage() {
           </ol>
           <p className="m-0 text-caption text-muted-foreground">
             The runner sends its Claude Code profiles (their folders, whether they are signed in, and the account’s email), and the GitHub repos it finds under
-            ~/Projects with their paths. It never sends tokens or files. It only talks to this site, over HTTPS; nothing listens on your computer.
+            ~/Projects with their paths. During a fix you started, it also sends what Claude Code prints there, and the tools it asks to use, so you can follow
+            and answer it here. It never sends tokens. It only talks to this site, over HTTPS; nothing listens on your computer.
+          </p>
+          <p className="m-0 text-caption text-muted-foreground">
+            Fix runs use the just-standards CLI (<span className="font-mono">standards</span>) and <span className="font-mono">gh</span> on that machine, signed
+            in to GitHub: the fix opens its pull request from there.
           </p>
         </Section>
 

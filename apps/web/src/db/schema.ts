@@ -442,7 +442,85 @@ export const worker = pgTable(
       .default('acceptEdits')
       .notNull(),
     allow: text('allow').array().default([]).notNull(),
+    /** A run stops once the worker and its reviews have cost this much, in USD. */
+    maxCostUsd: integer('max_cost_usd').default(10).notNull(),
     updatedAt: updated(),
   },
   table => [primaryKey({ columns: [table.machineId, table.id] })],
+)
+
+// Fix runs: a member hands failing cells to a worker preset on one of their machines; its runner claims the run,
+// runs `standards fix --interactive` there and sends back what Claude Code prints, asking the app what to allow.
+
+/** A fix run of some items of one asset, on one machine with one of its presets. */
+export const fixRun = pgTable(
+  'fix_run',
+  {
+    id: text('id').primaryKey(),
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    assetId: text('asset_id')
+      .notNull()
+      .references(() => asset.id, { onDelete: 'cascade' }),
+    /** `pack/item` */
+    items: text('items').array().notNull(),
+    machineId: text('machine_id').references(() => machine.id, { onDelete: 'set null' }),
+    workerId: text('worker_id').notNull(),
+    /** The preset as it was when the run started: model, effort, permission mode, allow rules. */
+    preset: jsonb('preset').notNull(),
+    startedBy: text('started_by').references(() => user.id, { onDelete: 'set null' }),
+    /** `queued` until the runner claims it; then the engine's run states. */
+    state: text('state', { enum: ['queued', 'running', 'done', 'failed', 'stopped'] })
+      .default('queued')
+      .notNull(),
+    /** Someone pressed Stop: the runner ends the run at its next report. */
+    stopRequested: boolean('stop_requested').default(false).notNull(),
+    /** The engine's run record (`run.json`), as its last `run` line said. */
+    record: jsonb('record'),
+    error: text('error'),
+    /** How many events it has: the next one's `seq`. */
+    events: integer('events').default(0).notNull(),
+    claimedAt: timestamp('claimed_at'),
+    lastReportAt: timestamp('last_report_at'),
+    finishedAt: timestamp('finished_at'),
+    createdAt: created(),
+  },
+  table => [index('fix_run_business_idx').on(table.businessId, table.createdAt), index('fix_run_machine_idx').on(table.machineId, table.state)],
+)
+
+/** One line a fix run printed: Claude Code's stream-json (`claude`), the reviewer's, a verdict, a run record, the runner's own. */
+export const fixEvent = pgTable(
+  'fix_event',
+  {
+    runId: text('run_id')
+      .notNull()
+      .references(() => fixRun.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    kind: text('kind', { enum: ['claude', 'reviewer', 'review', 'run', 'check', 'runner'] }).notNull(),
+    line: text('line').notNull(),
+    at: timestamp('at').defaultNow().notNull(),
+  },
+  table => [primaryKey({ columns: [table.runId, table.seq] })],
+)
+
+/** A tool Claude Code asks to use in a run, and the answer a member gave in the app. */
+export const fixQuestion = pgTable(
+  'fix_question',
+  {
+    runId: text('run_id')
+      .notNull()
+      .references(() => fixRun.id, { onDelete: 'cascade' }),
+    requestId: text('request_id').notNull(),
+    tool: text('tool').notNull(),
+    input: jsonb('input').notNull(),
+    askedAt: timestamp('asked_at').defaultNow().notNull(),
+    answer: text('answer', { enum: ['allow', 'deny'] }),
+    message: text('message'),
+    answeredBy: text('answered_by').references(() => user.id, { onDelete: 'set null' }),
+    answeredAt: timestamp('answered_at'),
+    /** The runner has the answer. */
+    sentAt: timestamp('sent_at'),
+  },
+  table => [primaryKey({ columns: [table.runId, table.requestId] })],
 )

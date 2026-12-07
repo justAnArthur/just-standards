@@ -27,6 +27,7 @@ export const WorkerInput = z.object({
       rules => !rules.some(rule => /^(\*|Bash|Bash\((\*|:\*|\*:\*)?\))$/.test(rule)),
       'an allow rule names commands; Bash or * alone would allow anything',
     ),
+  maxCostUsd: z.coerce.number().int('a cost cap is whole dollars').min(1, 'a cost cap is $1 to $500').max(500, 'a cost cap is $1 to $500').default(10),
 })
 export type WorkerInput = z.infer<typeof WorkerInput>
 
@@ -38,6 +39,7 @@ export const DEFAULT_WORKER: Omit<WorkerInput, 'profile'> = {
   effort: 'medium',
   permissionMode: 'acceptEdits',
   allow: [],
+  maxCostUsd: 10,
 }
 
 export type WorkerRow = typeof worker.$inferSelect

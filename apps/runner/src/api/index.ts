@@ -63,7 +63,7 @@ export interface HeartbeatBody {
 
 /** A worker preset the owner keeps for this machine (used to run fixes in step 3b). */
 export const Worker = z.object({
-  id: z.string().regex(/^[a-z0-9-]+$/),
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
   label: z.string(),
   profile: z.string(),
   model: z.string(),
@@ -72,6 +72,44 @@ export const Worker = z.object({
   allow: z.array(z.string()),
 })
 export type Worker = z.infer<typeof Worker>
+
+/** A fix run this machine claimed: the engine workspace to write, and what `standards fix` takes. */
+export const Job = z.object({
+  id: z.string().min(1),
+  business: z
+    .object({
+      id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+      name: z.string(),
+      packs: z.array(z.string()),
+      assets: z.array(z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), kind: z.string(), repo: z.string() }).loose()).length(1),
+    })
+    .loose(),
+  asset: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  items: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).min(1),
+  /** The engine's worker, as `workers.yml` holds it. */
+  worker: z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/) }).loose(),
+  sources: z.array(z.object({ id: z.string().regex(/^[\w-]+$/), repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), sha: z.string().regex(/^[0-9a-f]{7,40}$/) })),
+})
+export type Job = z.infer<typeof Job>
+
+export type LineKind = 'claude' | 'reviewer' | 'review' | 'run' | 'check' | 'runner'
+
+export const ReportAnswer = z.object({
+  stop: z.boolean(),
+  answers: z.array(
+    z.object({
+      requestId: z.string(),
+      behavior: z.enum(['allow', 'deny']),
+      message: z.string().optional(),
+      input: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
+})
+export type ReportAnswer = z.infer<typeof ReportAnswer>
+
+/** The web app ended the run (stopped, or found lost): the runner stops it too. */
+export class RunEnded extends ApiError {}
 
 export const Heartbeat = z.object({
   machineId: z.string(),
@@ -86,6 +124,12 @@ export interface Api {
   heartbeat(token: string, body: HeartbeatBody): Promise<Heartbeat>
   /** Revokes this machine's token in the web app. */
   disconnect(token: string): Promise<void>
+  /** The oldest fix run waiting for this machine, now running; undefined when none waits. */
+  claim(token: string): Promise<Job | undefined>
+  /** New lines of a run; answers the app's answers and whether to stop. */
+  report(token: string, run: string, report: { from: number; lines: { kind: LineKind; line: string }[]; acked: string[] }): Promise<ReportAnswer>
+  /** How a run ended, when `standards fix` couldn't say. */
+  finish(token: string, run: string, state: 'done' | 'failed' | 'stopped', error?: string): Promise<void>
 }
 
 /** Statuses the pairing poll answers with a `{ status }` body rather than an error. */
@@ -102,6 +146,8 @@ export function api(baseUrl: string, fetchFn: Fetch = fetch): Api {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json', ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}) },
         body: JSON.stringify(body),
+        // A request that hangs would hold up the heartbeat and a run's reports.
+        signal: AbortSignal.timeout(30_000),
       })
     } catch (error) {
       throw new ApiError(`could not reach ${base}: ${error instanceof Error ? error.message : String(error)}`, 0)
@@ -124,6 +170,21 @@ export function api(baseUrl: string, fetchFn: Fetch = fetch): Api {
     heartbeat: (token, body) => post('/api/v1/runner/heartbeat', body, Heartbeat, { token }),
     disconnect: async token => {
       await post('/api/v1/runner/disconnect', {}, z.object({ status: z.literal('disconnected') }), { token })
+    },
+    claim: async token => {
+      const body = await post('/api/v1/runner/jobs/claim', {}, z.union([z.object({ job: Job }), z.undefined()]), { token, accept: new Set([200, 204]) })
+      return body?.job
+    },
+    report: async (token, run, report) => {
+      try {
+        return await post(`/api/v1/runner/jobs/${encodeURIComponent(run)}/report`, report, ReportAnswer, { token })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) throw new RunEnded(error.message, 409)
+        throw error
+      }
+    },
+    finish: async (token, run, state, error) => {
+      await post(`/api/v1/runner/jobs/${encodeURIComponent(run)}/finish`, { state, ...(error ? { error } : {}) }, z.object({ ok: z.literal(true) }), { token })
     },
   }
 }

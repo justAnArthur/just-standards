@@ -4,7 +4,7 @@
 // it, Tab stays inside it, and focus goes back to what opened it.
 import Badge from '@justanarthur/modo-ui/components/data-display/badge'
 import Markdown from '@justanarthur/modo-ui/components/data-display/markdown'
-import type { Asset, Business, CellStatus, LoadedItem, LoadedPack, Result } from '@justanarthur/modo-ui-standards'
+import type { Asset, Business, CellStatus, FixRun, LoadedItem, LoadedPack, Result, Worker } from '@justanarthur/modo-ui-standards'
 import CellDetail from '@justanarthur/modo-ui-standards/blocks/cell-detail'
 import ItemDetail from '@justanarthur/modo-ui-standards/blocks/item-detail'
 import Link from 'next/link'
@@ -18,9 +18,9 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 /** `?key=value` on the current URL, other params kept, the other panes' params dropped. */
 export function usePaneHref() {
   const params = useSearchParams()
-  return (key: 'cell' | 'item' | null, value?: string) => {
+  return (key: 'cell' | 'item' | 'run' | null, value?: string) => {
     const next = new URLSearchParams(params)
-    for (const pane of ['cell', 'item']) next.delete(pane)
+    for (const pane of ['cell', 'item', 'run']) next.delete(pane)
     if (key && value) next.set(key, value)
     const query = next.toString()
     return query ? `?${query}` : '?'
@@ -157,6 +157,16 @@ export interface CellPaneProps {
   owner?: string
   /** Why the cell can't be waived or its waiver lifted here: the item is switched off in the asset's standards. */
   waiveOff?: string
+  /** The presets this person can fix the cell with: on their online machines with the repo. */
+  fixTargets: { ref: string; name: string; worker: Worker }[]
+  /** Why there are none. */
+  fixNone?: string
+  /** The person's default preset, by name, when it is one of them. */
+  defaultFix?: string
+  /** Starts a fix with the preset (`machineId:workerId`); answers with the run. */
+  fix: (ref: string) => Promise<FormResult & { run?: string }>
+  /** The cell's fix runs, newest first, for its timeline. */
+  fixRuns: FixRun[]
   /** The time "12m ago" counts from, taken once on the server so both renders agree. */
   now: number
 }
@@ -177,6 +187,11 @@ export function CellPane({
   lift,
   waiveOff,
   owner,
+  fixTargets,
+  fixNone,
+  defaultFix,
+  fix,
+  fixRuns,
   now,
 }: CellPaneProps) {
   const router = useRouter()
@@ -197,12 +212,32 @@ export function CellPane({
         item={item}
         pack={pack}
         asset={asset}
-        business={business}
-        workers={[]}
+        // The picker starts on the person's default preset: the business's worker, as the kit reads it.
+        business={defaultFix ? { ...business, worker: defaultFix } : business}
+        workers={fixTargets.map(target => target.worker)}
         history={history}
+        fixRuns={fixRuns}
+        onRunChange={id => {
+          if (id && fixRuns.some(run => run.id === id)) router.push(href('run', id), { scroll: false })
+        }}
         now={now}
-        fixDisabled
-        fixDisabledReason="Fix runs start from your machine, once it is connected (a later phase)."
+        fixDisabled={fixTargets.length === 0 || cell.state === 'pass' || cell.run?.state === 'running'}
+        fixDisabledReason={
+          cell.run?.state === 'running'
+            ? 'A fix of this cell is under way.'
+            : cell.state === 'pass'
+              ? 'It passes: nothing to fix.'
+              : (fixNone ?? 'No preset to fix with.')
+        }
+        onFix={name => {
+          const target = fixTargets.find(t => t.name === name)
+          if (!target) return
+          startTransition(async () => {
+            const result = await fix(target.ref)
+            setError(result.error)
+            if (result.run) router.push(href('run', result.run), { scroll: false })
+          })
+        }}
         waiveDisabled={Boolean(waiveOff)}
         {...(waiveOff ? { waiveDisabledReason: waiveOff } : {})}
         onWaive={waiver => act(() => waive(waiver))}

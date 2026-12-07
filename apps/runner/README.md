@@ -1,8 +1,8 @@
 # just-standards-runner
 
-Connects a machine (your laptop, a build box) to the [just-standards](https://just-standards.vercel.app) web app. Once connected, the web app shows the machine as online, which Claude Code profiles it has and which of your repos are checked out on it. Later versions also run fixes there.
+Connects a machine (your laptop, a build box) to the [just-standards](https://just-standards.vercel.app) web app. Once connected, the web app shows the machine as online, which Claude Code profiles it has and which of your repos are checked out on it, and the fixes you start in the web app run there, with your Claude Code.
 
-It needs [Bun](https://bun.sh).
+It needs [Bun](https://bun.sh). Fix runs also need the just-standards CLI (`standards`, or set `STANDARDS_BIN`), Claude Code, and `gh` signed in to GitHub: the fix opens its pull request from this machine.
 
 ## Connect
 
@@ -19,6 +19,12 @@ just-standards-runner start
 ```
 
 This sends a heartbeat every 30 seconds (or as often as the web app asks) until you stop it. It logs one line each time something changes: online, presets updated, an error (it then retries with backoff). It stops if the web app disconnects the machine.
+
+Between heartbeats it asks the web app every 5 seconds for a fix run started for this machine, and runs one at a time:
+
+1. It writes an engine workspace for the business under `RUNNER_DATA_DIR`: the asset at your checkout of its repo, the worker preset you picked, and the business's trusted pack sources, cloned at their commits with your git credentials.
+2. It checks the items, then runs `standards fix … --interactive`, which works in a new git worktree of your checkout and opens a pull request.
+3. It sends what Claude Code prints to the web app, where you follow the run. When Claude Code asks to use a tool its preset doesn't allow, you answer Allow or Deny there; the runner passes the answer on. Stop in the web app stops the run.
 
 To have it run in the background and start again at login, install the service. This is opt-in:
 
@@ -43,7 +49,9 @@ Each heartbeat sends:
 - your Claude Code profiles: each `~/.claude` and `~/.claude-*` folder, its label, whether it is signed in, and the account's email address;
 - your git checkouts under `RUNNER_SCAN_ROOTS` (default `~/Projects`, up to three levels deep): the GitHub `owner/name` of each `origin` and its path, written with `~`.
 
-It never sends tokens, credentials or the contents of any file. To find the profiles and checkouts it reads folder names, the `oauthAccount` email in `.claude.json`, and the `origin` URL in each repo's git config.
+During a fix run it also sends what Claude Code and the reviewer print (their messages, the tools they call and what those return), the checks' results and the run's record.
+
+It never sends tokens or credentials, and outside a fix run it sends no file contents. To find the profiles and checkouts it reads folder names, the `oauthAccount` email in `.claude.json`, and the `origin` URL in each repo's git config.
 
 ## Settings
 
@@ -52,3 +60,5 @@ It never sends tokens, credentials or the contents of any file. To find the prof
 | `JUST_STANDARDS_URL` | `https://just-standards.vercel.app` | the web app to connect to            |
 | `RUNNER_CONFIG_DIR`  | `~/.config/just-standards-runner` | the config, the last heartbeat, the log |
 | `RUNNER_SCAN_ROOTS`  | `~/Projects`                      | comma-separated folders searched for checkouts |
+| `RUNNER_DATA_DIR`    | `~/.local/share/just-standards-runner` | fix runs' workspaces, records and logs |
+| `STANDARDS_BIN`      | `standards`                       | the just-standards CLI fix runs use |

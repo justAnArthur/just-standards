@@ -17,6 +17,10 @@ export const Env = z.object({
   RUNNER_CONFIG_DIR: z.string().min(1).default('~/.config/just-standards-runner'),
   /** Comma-separated folders searched for git checkouts, up to three levels deep. */
   RUNNER_SCAN_ROOTS: z.string().default('~/Projects'),
+  /** Where fix runs keep their engine workspaces (one per business), with their run records and logs. */
+  RUNNER_DATA_DIR: z.string().min(1).default('~/.local/share/just-standards-runner'),
+  /** The just-standards CLI that runs checks and fixes: a path, or a name on PATH. */
+  STANDARDS_BIN: z.string().min(1).default('standards'),
   /** The home folder `~` stands for; the OS's when unset. */
   HOME: z.string().min(1).optional(),
 })
@@ -31,6 +35,8 @@ export interface Settings {
   home: string
   configDir: string
   scanRoots: string[]
+  dataDir: string
+  standardsBin: string
 }
 
 export function settings(e: Env): Settings {
@@ -39,6 +45,8 @@ export function settings(e: Env): Settings {
     url: e.JUST_STANDARDS_URL.replace(/\/+$/, ''),
     home,
     configDir: expandHome(e.RUNNER_CONFIG_DIR, home),
+    dataDir: expandHome(e.RUNNER_DATA_DIR, home),
+    standardsBin: e.STANDARDS_BIN.includes('/') ? expandHome(e.STANDARDS_BIN, home) : e.STANDARDS_BIN,
     scanRoots: e.RUNNER_SCAN_ROOTS.split(',')
       .map(root => root.trim())
       .filter(Boolean)

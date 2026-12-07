@@ -12,6 +12,8 @@ describe('env', () => {
       home: '/home/me',
       configDir: '/home/me/.config/just-standards-runner',
       scanRoots: ['/home/me/Projects'],
+      dataDir: '/home/me/.local/share/just-standards-runner',
+      standardsBin: 'standards',
     })
   })
 

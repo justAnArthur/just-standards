@@ -25,6 +25,7 @@
         "just-standards-runner": "./src/cli.ts",
       },
       "dependencies": {
+        "@justanarthur/kit-claude-code": "0.2.0-canary.0",
         "zod": "^4.1.0",
       },
     },
