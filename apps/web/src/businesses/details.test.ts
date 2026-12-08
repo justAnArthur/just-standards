@@ -32,16 +32,18 @@ test('an app folder: a path inside the repo, tidied; empty is the whole repo; no
 test('setting a repo’s app folder clears its cells; a website has none', async () => {
   const db = await memoryDb()
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
-  const id = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
+  const account = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
   await syncMemberships(db, 'u', new Map([[1, 'owner']]))
+  const id = 'biz'
+  await db.insert(schema.business).values({ id, accountId: account, slug: 'camasys', name: 'camasys' })
   await db.insert(schema.asset).values([
     { id: 'r', businessId: id, slug: 'camasys', kind: 'repo', name: 'camasys', repo: 'acme/camasys' },
     { id: 's', businessId: id, slug: 'site', kind: 'website', name: 'acme.com', url: 'https://acme.com' },
   ])
-  await setAppFolder(db, 'u', 'acme', 'r', 'frontend/apps/www')
+  await setAppFolder(db, 'u', 'camasys', 'r', 'frontend/apps/www')
   const [row] = await db.select().from(schema.asset).where(eq(schema.asset.id, 'r'))
   expect(row?.appDir).toBe('frontend/apps/www')
-  await setAppFolder(db, 'u', 'acme', 'r', '')
+  await setAppFolder(db, 'u', 'camasys', 'r', '')
   expect((await db.select().from(schema.asset)).find(a => a.id === 'r')?.appDir).toBeNull()
-  expect(setAppFolder(db, 'u', 'acme', 's', 'apps/www')).rejects.toThrow('no such repo')
+  expect(setAppFolder(db, 'u', 'camasys', 's', 'apps/www')).rejects.toThrow('no such repo')
 })

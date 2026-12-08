@@ -331,6 +331,7 @@ test('the sandbox executor is given the judge’s sign-in from the environment',
   expect(executor).toBeInstanceOf(SandboxExecutor)
   expect((executor as unknown as { options: { claude?: object } }).options.claude).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token' })
   expect((executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { claude?: object } }).options.claude).toBeUndefined()
+})
 
 test('Run checks covers every business with assets, or the named ones among them; each gets its own run', async () => {
   const { db, account } = await setUp()

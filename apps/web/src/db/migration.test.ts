@@ -1,4 +1,4 @@
-// Migration 0011 on data shaped like production's: two accounts as businesses, their repos with websites under them,
+// Migration 0012 on data shaped like production's: two accounts as businesses, their repos with websites under them,
 // a website of no repo, runs over several repos, waivers on one asset and on all of them, fix runs.
 import { beforeAll, describe, expect, test } from 'bun:test'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -83,7 +83,7 @@ async function seed(db: Db) {
   for (const statement of statements.split(/;\s*\n/).filter(text => text.trim())) await db.execute(sql.raw(statement))
 }
 
-describe('0011: a business per project', () => {
+describe('0012: a business per project', () => {
   let db: Db
   let dir: string
   let before: { results: number; cells: number }
