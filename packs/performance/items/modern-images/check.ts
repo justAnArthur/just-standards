@@ -17,16 +17,23 @@ const SHOWN = 4
 const SNIFFED = 16
 const LEGACY_BYTES = new Set(['png', 'jpeg', 'gif'])
 
-/** What the image really is, by its first bytes; undefined when it can't be read. */
-async function formatOf(url: string) {
+/** What a browser asks for: image CDNs and optimizers (Next's `/_next/image`) negotiate the format from it. */
+export const IMAGE_ACCEPT = 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+
+/**
+ * What the image a browser gets really is: fetched with a browser's `Accept`, its content type and the format of its first
+ * bytes (undefined when they can't be read).
+ */
+export async function formatOf(url: string): Promise<{ bytes?: string; mime?: string }> {
   try {
-    const response = await get(url)
+    const response = await get(url, { headers: { accept: IMAGE_ACCEPT } })
+    const mime = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() || undefined
     const reader = response.body?.getReader()
     const first = reader ? (await reader.read()).value : undefined
     await reader?.cancel()
-    return first ? sniff(first) : undefined
+    return { bytes: first ? sniff(first) : undefined, mime }
   } catch {
-    return undefined
+    return {}
   }
 }
 
@@ -69,8 +76,10 @@ export default async function modernImages(visits: Visit[], _ctx: Context): Prom
       if (image.width * image.height < CONTENT_AREA || seen.has(image.src)) continue
       seen.add(image.src)
       content++
-      const mime = mimes.get(image.src) ?? ''
-      const bytes = read++ < SNIFFED ? await formatOf(image.src) : undefined
+      // the bytes and type a browser's Accept gets, over the type the page's request recorded
+      const fetched = read++ < SNIFFED ? await formatOf(image.src) : {}
+      const mime = fetched.mime ?? mimes.get(image.src) ?? ''
+      const bytes = fetched.bytes
       if (bytes && LEGACY_BYTES.has(bytes)) {
         legacy.push(`${short(image.src)} (${bytes}${LEGACY.test(mime) || !mime ? '' : `, served as ${mime}`})`)
       } else if (!bytes && LEGACY.test(mime)) legacy.push(`${short(image.src)} (${mime.slice(6)})`)
