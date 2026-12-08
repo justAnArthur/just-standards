@@ -7,33 +7,43 @@ const SHOWN = 5
 
 const isHome = (url: string, site: Site, base: string) => sameUrl(url, base) || site.locales.some(locale => sameUrl(locale.home, url))
 
-/** Where one inner page's switcher goes wrong: a link to the other language's home where the page has (or may have) a counterpart. */
+/** The URL as the evidence shows it: its path on the site's own host, in full on another language's host. */
+const shown = (url: string, base: string) => (new URL(url).host === new URL(base).host ? pathOf(url) : url)
+
+/**
+ * Where one inner page's switcher goes wrong: a link to the other language's home where the page has (or may have) a
+ * counterpart. A site with one host per language links across hosts; the hosts are the ones the page's hreflang alternates
+ * and the home page's put a language on. Where a language has a link to the page's counterpart, its links home beside it
+ * are the fallback shown before the switcher hydrates, not a problem.
+ */
 export async function problemsOf(page: { url: string; final: string; html: string }, site: Site, base: string) {
   const own = primary(await langOf(page.html))
   const alternates = await alternatesOf(page.html, page.final)
-  const problems: string[] = []
-  let links = 0
+  const hosts = [...alternates, ...site.locales.filter(locale => locale.via.includes('hreflang')).map(locale => ({ code: locale.code, href: locale.home }))]
+  const known = site.locales.map(locale => locale.language)
+  const targets = new Map<string, { code: string; href: string }[]>()
   for (const link of await select(page.html, 'a[href]')) {
-    const target = switchTarget(
-      link,
-      page.final,
-      base,
-      site.locales.map(locale => locale.language),
-    )
+    const target = switchTarget(link, page.final, base, known, hosts)
     if (!target || primary(target.code) === own) continue
-    links++
-    const alternate = alternates.find(a => primary(a.code) === primary(target.code))
+    targets.set(primary(target.code), [...(targets.get(primary(target.code)) ?? []), target])
+  }
+  const problems: string[] = []
+  for (const [language, links] of targets) {
+    const alternate = alternates.find(a => primary(a.code) === language)
     // alternates that leave this language out say the page has no counterpart in it: home is the right place then
     if (alternates.length > 0 && !alternate) continue
-    if (!isHome(target.href, site, base)) continue
-    if (!alternate) problems.push(`${pathOf(page.url)}: the ${target.code} link goes to that language's home, ${pathOf(target.href)}`)
-    else if (!isHome(alternate.href, site, base)) {
-      problems.push(
-        `${pathOf(page.url)}: the ${target.code} link goes to ${pathOf(target.href)}, not to ${pathOf(alternate.href)}, its hreflang ${alternate.code}`,
-      )
+    if (alternate && links.some(link => sameUrl(link.href, alternate.href))) continue
+    for (const target of links) {
+      if (!isHome(target.href, site, base)) continue
+      if (!alternate) problems.push(`${pathOf(page.url)}: the ${target.code} link goes to that language's home, ${shown(target.href, base)}`)
+      else if (!isHome(alternate.href, site, base)) {
+        problems.push(
+          `${pathOf(page.url)}: the ${target.code} link goes to ${shown(target.href, base)}, not to ${shown(alternate.href, base)}, its hreflang ${alternate.code}`,
+        )
+      }
     }
   }
-  return { links, problems }
+  return { links: [...targets.values()].flat().length, problems }
 }
 
 /** On inner pages, the language switcher links to the same page in the other language, not to that language's home. */
