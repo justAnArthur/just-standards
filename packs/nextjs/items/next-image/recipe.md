@@ -5,6 +5,7 @@ The check passes on the PR's branch: every image in the app's components renders
 - **Static files in `public/`:** `import Image from 'next/image'`, then `<Image src="/logo.png" alt="…" width={28} height={28} />` with the size the `<img>` had; a statically imported file (`import logo from './logo.png'`) gets its size for free.
 - **The LCP image** (the hero): add `priority` (Next 15) or `preload` (Next 16), and `sizes` when it is responsive.
 - **Remote or CMS images:** add the host to `images.remotePatterns` (or the path to `images.localPatterns`) in `next.config`, then use `next/image`. If the repo has an image component (a `Media` or `ImageMedia` wrapper), use it.
+- **Art direction** (a different image per breakpoint): a `<picture>` with `<source srcSet>`s and an `<img {...props} />` whose props come from `getImageProps()` (`import { getImageProps } from 'next/image'`) in the same component; the check accepts that `<img>`.
 - **SVG logos and icons:** render the SVG inline or as a component; `next/image` with an `.svg` `src` needs `unoptimized`.
 - **An `<img>` that has to stay** (a third-party pixel, a data URL, an image the optimizer can't fetch): keep it, with `{/* eslint-disable-next-line @next/next/no-img-element -- why */}` (or `biome-ignore lint/performance/noImgElement: why`) on the line above. The check accepts that marker only with the reason after `--` (or `:`).
 

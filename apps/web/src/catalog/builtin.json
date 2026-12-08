@@ -2941,7 +2941,7 @@
  },
  {
   "id": "nextjs",
-  "version": 7,
+  "version": 8,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -3363,7 +3363,7 @@
    },
    {
     "id": "next-image",
-    "version": 2,
+    "version": 3,
     "title": "Images through next/image",
     "label": "next/image",
     "why": "a raw <img> skips resizing, modern formats and lazy loading, and its missing size shifts the layout",
@@ -3458,6 +3458,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-08",
+    "notes": "next-image v3 (fix): an art-directed `<picture>` whose `<img>` spreads a result of next/image's `getImageProps()` from the same file (`<img {...props} />`, `<img {...hero.props} />`), the documented way to art-direct, counts as next/image; an `<img>` spreading any other props still fails."
+   },
    {
     "version": 7,
     "date": "2026-12-08",
@@ -3907,7 +3912,7 @@
  },
  {
   "id": "performance",
-  "version": 5,
+  "version": 6,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page's weight, console errors, render-blocking third parties and image formats.",
   "kind": "outcome",
@@ -4235,7 +4240,7 @@
    },
    {
     "id": "ttfb",
-    "version": 2,
+    "version": 3,
     "title": "Home page answers within 800 ms, cached and uncached",
     "label": "TTFB",
     "why": "nothing renders before the first byte; a slow server or an uncached page delays every other metric",
@@ -4276,6 +4281,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-08",
+    "notes": "ttfb v3: one warm-up request is discarded before the median of three, so a cold edge cache or function cold start doesn't decide it; the clock starts after the request's turn in the checker's queue for the site; the evidence names the CDN's cache status (x-vercel-cache, cf-cache-status, x-cache), age and x-vercel-id; the cache-busting request is called uncached only when the CDN says it missed, otherwise cache-busted (still HIT)."
+   },
    {
     "version": 5,
     "date": "2026-12-08",
