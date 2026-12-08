@@ -210,7 +210,9 @@ describe('0012: a business per project', () => {
   })
 
   test('the database matches the schema the app is built against', async () => {
-    const snapshot = JSON.parse(readFileSync(join(folder, `meta/${MIGRATION.slice(0, 4)}_snapshot.json`), 'utf8')) as {
+    // Every migration has run: the newest snapshot is the schema.
+    const { entries } = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] }
+    const snapshot = JSON.parse(readFileSync(join(folder, `meta/${entries.at(-1)!.tag.slice(0, 4)}_snapshot.json`), 'utf8')) as {
       tables: Record<
         string,
         {

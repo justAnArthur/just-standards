@@ -220,7 +220,7 @@ export async function setAssetStandardsAction(slug: string, assetId: string, _pr
   return { saved: true }
 }
 
-/** Reads a private source through the account's installation, for that repo only. */
+/** Reads a private source through the installation that grants it (the account's own, or another it shares an owner with), for that repo only. */
 const sourceToken: SourceToken = (installationId, repoId) =>
   github().installationToken(installationId, { repositoryIds: [repoId], permissions: { contents: 'read', metadata: 'read' } })
 

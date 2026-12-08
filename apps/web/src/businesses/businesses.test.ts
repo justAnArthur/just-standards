@@ -524,6 +524,87 @@ describe('pack source safety', () => {
   })
 })
 
+describe('a pack source of another account here', () => {
+  const personal: Installation = { id: 8, account: { id: 80, login: 'justAnArthur', type: 'User' }, suspended_at: null }
+  /** utegsk, and arthur's personal account installed too, granting its private standards repo; arthur owns utegsk. */
+  const withPersonal = async (role: 'owner' | 'member' | undefined) => {
+    const github = new SourceGithub({ 7: [repo(1, 'utegsk/www')], 8: [repo(88, 'justAnArthur/standards-justanarthur')] })
+    github.installations[8] = personal
+    await syncInstallation(db, github, 7)
+    await syncInstallation(db, github, 8)
+    await syncMemberships(
+      db,
+      'arthur',
+      new Map<number, 'owner' | 'member'>(
+        role
+          ? [
+              [7, 'owner'],
+              [8, role],
+            ]
+          : [[7, 'owner']],
+      ),
+    )
+    // A repo GitHub won't show without a token: the personal installation's is the only one that reads it.
+    github.repo = async (name: string, token?: string) => {
+      if (token !== 'ghs_8_88') throw Object.assign(new Error('Not Found'), { status: 404 })
+      return { id: 88, full_name: name, private: true, default_branch: 'main' }
+    }
+    const tokens: [number, number][] = []
+    const token = async (installationId: number, repoId: number) => (tokens.push([installationId, repoId]), `ghs_${installationId}_${repoId}`)
+    return { github, token, tokens }
+  }
+
+  test('is read through its own installation when the user owns both, and read again through it', async () => {
+    const { github, token, tokens } = await withPersonal('owner')
+    const source = await addPackSource(db, github, 'arthur', 'utegsk', 'justAnArthur/standards-justanarthur', token)
+    const reader = (await accountFor(db, 'arthur', 'justanarthur')).id
+    expect(source).toMatchObject({
+      repo: 'justAnArthur/standards-justanarthur',
+      private: true,
+      trusted: false,
+      accountId: await utegsk(),
+      readerAccountId: reader,
+    })
+    expect(tokens).toEqual([[8, 88]])
+    // Still untrusted: an owner of utegsk trusts it before its checks get a token.
+    expect((await sourcesOf(db, source.accountId))[0]?.trusted).toBe(false)
+    // A member of utegsk alone reads it again through the installation it was added through.
+    await syncMemberships(db, 'teammate', new Map([[7, 'member']]))
+    await refreshPackSource(db, github, 'teammate', 'utegsk', source.id, token)
+    expect(tokens).toEqual([
+      [8, 88],
+      [8, 88],
+    ])
+    expect((await sourcesOf(db, source.accountId))[0]?.readerAccountId).toBe(reader)
+  })
+
+  test('is refused, clearly, when the user isn’t an owner of the account it belongs to', async () => {
+    for (const role of [undefined, 'member'] as const) {
+      const { github, token, tokens } = await withPersonal(role)
+      await expect(addPackSource(db, github, 'arthur', 'utegsk', 'justAnArthur/standards-justanarthur', token)).rejects.toThrow(
+        /can't read justAnArthur\/standards-justanarthur: if it is private, give the GitHub App access to it/,
+      )
+      expect(tokens).toEqual([])
+      expect(await sourcesOf(db, await utegsk())).toEqual([])
+      await db.delete(schema.membership)
+    }
+  })
+
+  test('is refused to a member who isn’t an owner of the account adding it', async () => {
+    const { github, token, tokens } = await withPersonal('owner')
+    await syncMemberships(
+      db,
+      'arthur',
+      new Map<number, 'owner' | 'member'>([
+        [7, 'member'],
+        [8, 'owner'],
+      ]),
+    )
+    await expect(addPackSource(db, github, 'arthur', 'utegsk', 'justAnArthur/standards-justanarthur', token)).rejects.toThrow(/can't read/)
+    expect(tokens).toEqual([])
+  })
+})
+
 describe('who may trust a pack source', () => {
   /** utegsk with its standards repo as a source; arthur owns the account, teammate is a member. */
   const withSource = async () => {

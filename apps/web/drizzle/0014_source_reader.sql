@@ -1,0 +1,2 @@
+ALTER TABLE "pack_source" ADD COLUMN "reader_account_id" text;--> statement-breakpoint
+ALTER TABLE "pack_source" ADD CONSTRAINT "pack_source_reader_account_id_github_account_id_fk" FOREIGN KEY ("reader_account_id") REFERENCES "public"."github_account"("id") ON DELETE set null ON UPDATE no action;

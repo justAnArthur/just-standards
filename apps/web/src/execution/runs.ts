@@ -1,7 +1,7 @@
 // A check run's life: started by a member (one at a time per business), executed by an Executor, its results
 // ingested as they arrive, then done or failed.
 import { and, count, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
-import { adoptionOf, businessFor, siteUrl } from '../businesses/index.ts'
+import { adoptionOf, businessFor, siteUrl, sourceReader, sourcesOf } from '../businesses/index.ts'
 import { resolveItem } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
@@ -123,8 +123,8 @@ export async function requestFor(
   repoIds: number[]
   installationId: number | null
   trusted: boolean
-  /** Private sources the installation grants, by source id: the repo to make a clone token for. */
-  privateSources: Map<string, number>
+  /** Private sources an installation here grants, by source id: the installation and repo to make a clone token for. */
+  privateSources: Map<string, { installationId: number; repoId: number }>
   /** Each followed item's check kind, by key: how long it takes is guessed from it. */
   kinds: Map<string, string | undefined>
 }> {
@@ -139,7 +139,7 @@ export async function requestFor(
   // Only repos the account's installation still grants: GitHub refuses a token for the whole list otherwise.
   const granted = row.installationId
     ? await db
-        .select({ id: installationRepo.id, fullName: installationRepo.fullName })
+        .select({ id: installationRepo.id })
         .from(installationRepo)
         .where(and(eq(installationRepo.installationId, row.installationId), isNull(installationRepo.removedAt)))
     : []
@@ -152,12 +152,15 @@ export async function requestFor(
   const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
   // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
   const sources: CheckSource[] = [...used.values()].map(source => ({ id: source.id, repo: source.repo, sha: source.sha }))
-  const privateSources = new Map(
-    [...used.values()].flatMap(source => {
-      const repo = source.private && granted.find(g => g.fullName.toLowerCase() === source.repo.toLowerCase())
-      return repo ? [[source.id, repo.id] as const] : []
-    }),
-  )
+  // A private source is cloned through the installation that read it: the account's own, or another account's that an
+  // owner of both added it through. Its token reads that repo only and goes to the clone, never to the checks.
+  const rows = new Map((await sourcesOf(db, row.business.accountId)).map(source => [source.id, source]))
+  const privateSources = new Map<string, { installationId: number; repoId: number }>()
+  for (const source of used.values()) {
+    const stored = rows.get(source.id)
+    const reader = source.private && stored ? await sourceReader(db, stored, row.installationId) : undefined
+    if (reader) privateSources.set(source.id, { installationId: reader.installationId, repoId: reader.repoId })
+  }
   const only = new Set(row.run.assets)
   const isWaived = (slug: string, item: string) => waivers.some(w => w.item === item && (!w.asset || w.asset === slug))
   const expected = assets
@@ -258,8 +261,8 @@ async function assetRequest(db: Db, runId: string, assetSlug: string, token: Tok
   const githubToken = trusted && token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
   const packagesToken = githubToken && installationId ? await token?.packages?.(installationId) : undefined
   for (const source of request.sources ?? []) {
-    const repoId = privateSources.get(source.id)
-    if (repoId && token && installationId) source.token = await token(installationId, [repoId])
+    const reader = privateSources.get(source.id)
+    if (reader && token) source.token = await token(reader.installationId, [reader.repoId])
   }
   // Only this asset's cells (of these items): a line about another cell (check code printing one) is dropped.
   const only = items?.length ? new Set(items) : undefined
