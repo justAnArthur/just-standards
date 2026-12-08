@@ -101,3 +101,21 @@ test('a result named by an old key lands under the item’s new key', async () =
   expect(await ingestLine(db, 'r', new Map([['acme-site', 'a']]), old)).toBe(true)
   expect((await db.select().from(schema.cell))[0]?.item).toBe('brand/icons')
 })
+
+test('the grid groups its rows by project: each repo with the websites added under it', async () => {
+  const db = await memoryDb()
+  await db.insert(schema.business).values({ id: 'b', slug: 'utegsk', name: 'UTEG' })
+  await db.insert(schema.asset).values([
+    { id: 'r1', businessId: 'b', slug: 'camasys', kind: 'repo', name: 'camasys', repo: 'utegsk/camasys' },
+    { id: 'r2', businessId: 'b', slug: 'uteg-www', kind: 'repo', name: 'uteg-www', repo: 'utegsk/uteg-www' },
+    { id: 's1', businessId: 'b', slug: 'www-camasys-com', kind: 'website', name: 'www.camasys.com', url: 'https://www.camasys.com', parentId: 'r1' },
+    { id: 's2', businessId: 'b', slug: 'www-uteg-sk', kind: 'website', name: 'www.uteg.sk', url: 'https://www.uteg.sk', parentId: 'r2' },
+    { id: 's3', businessId: 'b', slug: 'blog', kind: 'website', name: 'blog.uteg.sk', url: 'https://blog.uteg.sk' },
+  ])
+  const grid = await gridOf(db, { id: 'b', slug: 'utegsk', name: 'UTEG' }, { packs: [], waivers: [] })
+  expect(grid.projects).toEqual([
+    { repo: 'camasys', name: 'camasys', assets: ['camasys', 'www-camasys-com'] },
+    { repo: 'uteg-www', name: 'uteg-www', assets: ['uteg-www', 'www-uteg-sk'] },
+    { name: 'Other websites', assets: ['blog'] },
+  ])
+})

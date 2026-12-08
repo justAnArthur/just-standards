@@ -1,12 +1,12 @@
 'use client'
 import { Progress } from '@justanarthur/modo-ui/components/feedback/progress'
-import BusinessGrid from '@justanarthur/modo-ui-standards/blocks/business-grid'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import type { Grid } from '../../../src/results/index.ts'
 import { runChecksAction } from '../../actions.ts'
 import { Submit } from '../../_ui/submit.tsx'
 import { usePaneHref } from './panes.tsx'
+import { ProjectGrid } from './project-grid.tsx'
 import Link from 'next/link'
 
 const POLL_MS = 1500
@@ -107,10 +107,11 @@ export function LiveGrid({ slug, initial, active }: { slug: string; initial: Gri
       </h2>
       <RunStatus slug={slug} grid={grid} />
       {grid.business.assets.length > 0 && (
-        <BusinessGrid
+        <ProjectGrid
           business={grid.business}
           packs={grid.packs}
           cells={grid.cells}
+          projects={grid.projects}
           workers={[]}
           active={active}
           onOpenCell={cell => router.push(paneHref('cell', `${cell.asset}:${cell.item}`), { scroll: false })}

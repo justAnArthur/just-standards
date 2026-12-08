@@ -3,6 +3,7 @@
 import type { Business, CellStatus, LoadedPack } from '@justanarthur/modo-ui-standards'
 import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
+import { type Project, projectsOf } from './projects.ts'
 
 const { asset, cell, checkRun, result } = schema
 
@@ -13,6 +14,8 @@ export interface Grid {
   business: Business
   packs: LoadedPack[]
   cells: CellStatus[]
+  /** The rows by project: each repo with its websites, then the websites of no repo. */
+  projects: Project[]
   /** The latest check run, if any. */
   run?: { id: string; state: 'queued' | 'running' | 'done' | 'failed'; error: string | null; createdAt: string }
 }
@@ -109,6 +112,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
     business,
     packs,
     cells,
+    projects: projectsOf(assets),
     ...(run ? { run: { id: run.id, state: run.state, error: run.error, createdAt: run.createdAt.toISOString() } } : {}),
   }
 }
