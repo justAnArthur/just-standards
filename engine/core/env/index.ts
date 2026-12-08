@@ -37,6 +37,17 @@ export const Env = z.object({
   STANDARDS_PER_ORIGIN: z.coerce.number().int().positive().default(4),
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
 
+  /** A GitHub token (gh reads it itself): checks also ask GitHub Packages with it, for a repo's private npm packages. */
+  GH_TOKEN: z.string().optional(),
+  GITHUB_TOKEN: z.string().optional(),
+
+  /**
+   * What `claude -p` (an AI check's judge) signs in with where no one logged in, a sandbox: a long-lived token from
+   * `claude setup-token`, or an API key. Handed to the judge alone, never to a checked repo's tools.
+   */
+  CLAUDE_CODE_OAUTH_TOKEN: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
+
   /** Set on CI: a test that needs a tool fails there when the tool is missing, instead of skipping. */
   CI: z.string().optional(),
 
