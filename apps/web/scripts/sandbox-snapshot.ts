@@ -12,8 +12,12 @@ import { type Command, Sandbox } from '@vercel/sandbox'
 import { z } from 'zod'
 
 const ENGINE_DIR = '/opt/just-standards'
-/** gitleaks, pinned: secrets-history scans a repo's history with it. */
+/** gitleaks, pinned with its release's SHA-256 per architecture: secrets-history scans a repo's history with it. */
 const GITLEAKS = '8.30.1'
+const GITLEAKS_SHA256 = {
+  x64: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb',
+  arm64: 'e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080',
+}
 const BROWSERS_DIR = '/opt/ms-playwright'
 const REPO = 'https://github.com/justAnArthur/just-standards'
 
@@ -84,11 +88,18 @@ try {
   await sh(
     sandbox,
     'gitleaks',
-    `if ! command -v gitleaks >/dev/null; then
-       arch="$(uname -m)"; [ "$arch" = aarch64 ] && arch=arm64; [ "$arch" = x86_64 ] && arch=x64
-       curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS}/gitleaks_${GITLEAKS}_linux_$arch.tar.gz" | tar -xz -C /usr/local/bin gitleaks
-     fi
-     gitleaks version`,
+    // Always this version, checked against its checksum before it is unpacked: an image's own gitleaks isn't used.
+    `case "$(uname -m)" in
+       x86_64) arch=x64 sum=${GITLEAKS_SHA256.x64} ;;
+       aarch64) arch=arm64 sum=${GITLEAKS_SHA256.arm64} ;;
+       *) echo "no gitleaks for $(uname -m)" >&2; exit 1 ;;
+     esac
+     tarball="$(mktemp)"
+     curl -fsSL -o "$tarball" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS}/gitleaks_${GITLEAKS}_linux_$arch.tar.gz"
+     echo "$sum  $tarball" | sha256sum -c -
+     tar -xzf "$tarball" -C /usr/local/bin gitleaks && rm -f "$tarball"
+     version="$(/usr/local/bin/gitleaks version)"
+     case "$version" in *${GITLEAKS}*) echo "gitleaks $version" ;; *) echo "gitleaks says $version, not ${GITLEAKS}" >&2; exit 1 ;; esac`,
     true,
   )
 
@@ -121,6 +132,7 @@ try {
     sandbox,
     'smoke test',
     `bun ${ENGINE_DIR}/engine/cli/standards.ts --help | head -3
+     command -v gitleaks
      mkdir -p /tmp/smoke/businesses && STANDARDS_WORKSPACE=/tmp/smoke bun ${ENGINE_DIR}/engine/cli/standards.ts validate --json | tail -3
      cd ${ENGINE_DIR} && bun -e "import { chromium } from 'playwright-core'; const b = await chromium.launch({ executablePath: '${chromium}' }); console.log('chromium', b.version()); await b.close()"
      rm -rf /tmp/smoke`,

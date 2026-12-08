@@ -38,15 +38,19 @@ export function executorFor(kind: 'sandbox' | 'fake', e: Env, { timeoutMs }: { t
 const READ = { contents: 'read', metadata: 'read' } as const
 
 /**
- * A token that can only read the run's repos (contents and metadata) and, where the GitHub App has Packages: read, their
- * private npm packages on GitHub Packages, for an hour. An installation that hasn't granted Packages refuses the whole
- * token (422): it is asked again without, and the packages are skipped with why.
+ * The run's tokens, each for an hour: one that can only read the run's repos (contents and metadata), and `packages`,
+ * one that can only read packages, of every repo the installation grants. A private npm package is read with its own
+ * repo's access, so a token narrowed to the run's repos can't install `@utegsk/ui` from utegsk/ui. An installation that
+ * hasn't granted Packages: read refuses that token (422): there is none, and the install and deps-current say why.
  */
-export const readToken = (api: GithubApi) => async (installationId: number, repoIds: number[]) => {
-  try {
-    return await api.installationToken(installationId, { repositoryIds: repoIds, permissions: { ...READ, packages: 'read' } })
-  } catch (error) {
-    if (!(error instanceof GithubError) || error.status !== 422) throw error
-    return api.installationToken(installationId, { repositoryIds: repoIds, permissions: READ })
-  }
-}
+export const readToken = (api: GithubApi) =>
+  Object.assign((installationId: number, repoIds: number[]) => api.installationToken(installationId, { repositoryIds: repoIds, permissions: READ }), {
+    packages: async (installationId: number) => {
+      try {
+        return await api.installationToken(installationId, { permissions: { packages: 'read' } })
+      } catch (error) {
+        if (!(error instanceof GithubError) || error.status !== 422) throw error
+        return undefined
+      }
+    },
+  })

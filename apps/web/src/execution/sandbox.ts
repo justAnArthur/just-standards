@@ -326,7 +326,8 @@ export class SandboxExecutor implements Executor {
       }
       checkouts.push(plan.asset.id)
       if (!plan.install) continue
-      const token = request.githubToken
+      // GitHub Packages reads a private package with its own repo's access: the packages token, not the repo token.
+      const token = request.packagesToken ?? request.githubToken
       const installed = await sandbox.runCommand({
         cmd: 'bash',
         args: ['-uo', 'pipefail', '-c', installScript(plan.dir, assetPath(plan.asset))],
@@ -344,7 +345,7 @@ export class SandboxExecutor implements Executor {
     const { snapshotId, chromium, claude = {}, psiKey } = this.options
     const { sandbox, stop } = await this.boot(request.prepared?.base ?? snapshotId, request.runId, signal)
     signal?.addEventListener('abort', stop, { once: true })
-    const secrets = [request.githubToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY, psiKey]
+    const secrets = [request.githubToken, request.packagesToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY, psiKey]
     try {
       let checkouts = request.prepared?.checkouts ?? []
       let notes: string[] = []
@@ -359,6 +360,7 @@ export class SandboxExecutor implements Executor {
       const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR, PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright' }
       if (chromium) env.STANDARDS_CHROMIUM = chromium
       if (request.githubToken) env.GH_TOKEN = request.githubToken
+      if (request.packagesToken) env.NODE_AUTH_TOKEN = request.packagesToken
       if (claude.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = claude.CLAUDE_CODE_OAUTH_TOKEN
       if (claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
       if (psiKey) env.PSI_KEY = psiKey
