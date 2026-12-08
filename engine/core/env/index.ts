@@ -54,6 +54,12 @@ export const Env = z.object({
   CLAUDE_CODE_OAUTH_TOKEN: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
 
+  /**
+   * A shared secret, per account, sent as `x-standards-check` on every request to a checked site's own origin (and
+   * never to another host), so the site's firewall can let the checker through: see packs/README.md.
+   */
+  CHECK_BYPASS_TOKEN: z.string().optional(),
+
   /** Set on CI: a test that needs a tool fails there when the tool is missing, instead of skipping. */
   CI: z.string().optional(),
 

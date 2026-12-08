@@ -129,6 +129,23 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 
 Anything not listed is the engine's internals and may change without notice.
 
+### Getting past a site's firewall
+
+A site's firewall can challenge the checker: checks then fail with "the host's firewall challenged the checker", and timing checks (`performance/ttfb`) measure the challenge, not the site. With `CHECK_BYPASS_TOKEN` set (in the environment of `standards check`; on the web app, its own environment variable, which it hands to the sandbox and redacts from what a run keeps), every request the checks make to a checked site carries the header
+
+```http
+x-standards-check: <CHECK_BYPASS_TOKEN>
+```
+
+It goes only to the asset's own origin (with and without `www.`), through `get` and the browser's page loads, never to another host: not PageSpeed, W3C Nu, npm, GitHub or a third party the page loads. A redirect to another origin goes out without it, and so do the browser's subresources (scripts, images), whose redirects it can't see before they are followed.
+
+The token is one shared secret per account (per deployment of the web app): every site owner whose site it checks adds the same value. Make one with `openssl rand -base64 32`, and give it to site owners like a password. To let the checker through on Vercel, in the project's **Firewall** tab add a **Custom Rule**:
+
+- **If** `Request Header` `x-standards-check` `Equals` the token,
+- **Then** `Bypass`,
+
+and publish the change. The rule skips the firewall's challenges, rate limits and managed rules for those requests only. Cloudflare's equivalent is a WAF custom rule `http.request.headers["x-standards-check"][0] eq "<token>"` with the action *Skip*. To rotate the token, add a rule for the new value, change `CHECK_BYPASS_TOKEN`, then delete the old rule.
+
 ## Loading a source
 
 In the workspace, `packs.yml`:

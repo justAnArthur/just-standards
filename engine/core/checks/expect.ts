@@ -11,24 +11,54 @@ export function authorize(origin: string, headers: Record<string, string>) {
   extraHeaders.set(new URL(origin).origin, headers)
 }
 
-/** The headers `authorize` set for the origin of `url`, for a client of its own (the browser). */
-export function headersFor(url: string) {
-  try {
-    return extraHeaders.get(new URL(url).origin)
-  } catch {
-    return undefined
-  }
-}
-
-/** While a preview is checked: production origins (with and without `www.`) → the preview's origin. */
-const aliases = new Map<string, string>()
-const previews = new Set<string>()
-
+/** An origin's twin: `www.` added, or taken off. */
 const twin = (origin: string) => {
   const url = new URL(origin)
   url.hostname = url.hostname.startsWith('www.') ? url.hostname.slice(4) : `www.${url.hostname}`
   return url.origin
 }
+
+/** The header a site owner's firewall rule bypasses its challenge for: its value is CHECK_BYPASS_TOKEN. */
+export const CHECK_HEADER = 'x-standards-check'
+
+/** The origins of the sites being checked: only they get CHECK_HEADER, never PageSpeed, W3C, npm or a third party. */
+const sites = new Set<string>()
+
+/** Marks the origin of `url`, with and without `www.`, as a checked site's: with CHECK_BYPASS_TOKEN set, requests to it carry CHECK_HEADER. */
+export function checkedSite(url: string) {
+  let origin: string
+  try {
+    origin = new URL(url).origin
+  } catch {
+    return
+  }
+  if (!/^https?:/.test(origin)) return
+  sites.add(origin)
+  sites.add(twin(origin))
+}
+
+const bypassToken = () => env().CHECK_BYPASS_TOKEN
+
+/**
+ * The extra headers a request to `url` carries: what `authorize` set for its origin and, on a checked site, CHECK_HEADER
+ * (unless `token` is false: the browser's subresources, whose redirects it can't see before they are followed).
+ */
+export function headersFor(url: string, { token = true } = {}) {
+  let origin: string
+  try {
+    origin = new URL(url).origin
+  } catch {
+    return undefined
+  }
+  const value = token ? bypassToken() : undefined
+  const extra = extraHeaders.get(origin)
+  if (!value || !sites.has(origin)) return extra
+  return { [CHECK_HEADER]: value, ...extra }
+}
+
+/** While a preview is checked: production origins (with and without `www.`) → the preview's origin. */
+const aliases = new Map<string, string>()
+const previews = new Set<string>()
 
 /**
  * Serves `production` from `preview` until `unalias`: `get` fetches a production URL (from a sitemap, a canonical, an
@@ -46,7 +76,7 @@ export function alias(production: string, preview: string) {
 }
 
 /** Whether any request is redirected to a preview or carries extra headers: the browser then routes every request through `local` and `headersFor`. */
-export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0
+export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || (sites.size > 0 && !!bypassToken())
 
 /** Whether `url` is on a preview being checked: previews send `x-robots-tag: noindex` of their own. */
 export const isPreview = (url: string) => {
@@ -93,13 +123,72 @@ export async function get(url: string, init: RequestInit = {}) {
   }
 }
 
-function send(target: string, init: RequestInit) {
-  return fetch(target, {
-    redirect: 'follow',
-    ...init,
-    headers: { 'user-agent': USER_AGENT, ...extraHeaders.get(new URL(target).origin), ...init.headers },
-    signal: AbortSignal.timeout(20_000),
-  })
+const REDIRECTS = new Set([301, 302, 303, 307, 308])
+const MAX_REDIRECTS = 20
+
+/** Where a response to `from` redirects, if it does. */
+function redirectTarget(from: string, status: number, location: string | null) {
+  if (!REDIRECTS.has(status) || !location) return undefined
+  try {
+    return new URL(location, from).href
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Sends the request. One that carries extra headers (CHECK_HEADER, a preview's bypass) follows its redirects itself:
+ * fetch would carry them on to wherever the site redirects, a third party included, and each hop gets only its own.
+ */
+async function send(target: string, init: RequestInit) {
+  const signal = AbortSignal.timeout(20_000)
+  const follows = (init.redirect ?? 'follow') === 'follow'
+  let url = target
+  let request = init
+  for (let hop = 0; ; hop++) {
+    const extra = headersFor(url)
+    const manual = follows && !!extra
+    const response = await fetch(url, {
+      redirect: 'follow',
+      ...request,
+      ...(manual ? { redirect: 'manual' as const } : {}),
+      headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
+      signal,
+    })
+    const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
+    if (!next) return response
+    await response.body?.cancel()
+    if (hop >= MAX_REDIRECTS) throw new Error(`${target} redirects more than ${MAX_REDIRECTS} times`)
+    // as fetch does: a 303, and a 301 or 302 of a POST, is followed with a GET
+    const method = (request.method ?? 'GET').toUpperCase()
+    if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
+      request = { ...request, method: 'GET', body: undefined }
+    }
+    url = next
+  }
+}
+
+/**
+ * Whether a request to `url` with `headers` only ever reaches origins `headersFor` gives the same headers, its redirects
+ * followed: the browser can then carry them along, as Playwright does with a continued request's headers.
+ */
+export async function staysWith(url: string, headers: Record<string, string>) {
+  const same = (at: string) => JSON.stringify(headersFor(at) ?? {}) === JSON.stringify(headersFor(url) ?? {})
+  let at = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!same(at)) return false
+    let response: Response
+    try {
+      response = await fetch(at, { redirect: 'manual', headers: { ...headers, ...headersFor(at) }, signal: AbortSignal.timeout(20_000) })
+    } catch {
+      return false
+    }
+    await response.body?.cancel()
+    const next = redirectTarget(at, response.status, response.headers.get('location'))
+    if (!next) return true
+    at = next
+  }
+  return false
 }
 
 /** A value as an assertion reads it: trimmed, and blank counts as missing (`content=" "` is no description). */

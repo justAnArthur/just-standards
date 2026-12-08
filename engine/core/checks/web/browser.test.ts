@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
-import { alias, authorize } from '../expect.ts'
+import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
+import { setEnv } from '../../env/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -15,11 +16,14 @@ if (!available)
 // collect endpoint (`/g/collect?tid=G-…` is Google Analytics on any host, server-side tagging included).
 const big = `/* ${'x'.repeat(60_000)} */`
 let bypassSeen = ''
+/** `host/path` of each request, with the CHECK_HEADER it carried. */
+const tokenSeen: string[] = []
 let loadingNow = 0
 let mostAtOnce = 0
 const server = loopback({
   async fetch(request) {
-    const { pathname, port } = new URL(request.url)
+    const { pathname, port, host } = new URL(request.url)
+    tokenSeen.push(`${host}${pathname}=${request.headers.get(CHECK_HEADER) ?? ''}`)
     if (pathname === '/slow') {
       mostAtOnce = Math.max(mostAtOnce, ++loadingNow)
       await Bun.sleep(300)
@@ -50,6 +54,8 @@ const server = loopback({
       bypassSeen = request.headers.get('x-vercel-protection-bypass') ?? ''
       return html('<img src="https://www.prod.example/logo.png">')
     }
+    if (pathname === '/checked') return html(`<img src="/hop.png"><img src="http://127.0.0.1:${port}/logo.png">`)
+    if (pathname === '/hop.png' || pathname === '/away') return Response.redirect(`http://127.0.0.1:${port}${pathname === '/away' ? '/' : '/logo.png'}`, 302)
     if (pathname === '/logo.png') return new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } })
     return new Response('nope', { status: 404 })
   },
@@ -90,6 +96,24 @@ describe.skipIf(!available)('visit', () => {
     } finally {
       unalias()
       authorize(base, {})
+    }
+  })
+
+  test("CHECK_BYPASS_TOKEN goes to the checked site's pages, never to another origin, a redirect to one included", async () => {
+    const restore = setEnv({ CHECK_BYPASS_TOKEN: 'test-bypass-token' })
+    checkedSite(`${base}/`)
+    try {
+      tokenSeen.length = 0
+      const v = await visit(`${base}/checked`, { viewport: 'mobile' })
+      expect(v.status).toBe(200)
+      expect(tokenSeen).toContain(`${new URL(base).host}/checked=test-bypass-token`)
+      const away = await visit(`${base}/away`, { viewport: 'mobile' })
+      expect(away.final).toStartWith('http://127.0.0.1:')
+      expect(tokenSeen).toContain(`${new URL(base).host}/away=test-bypass-token`)
+      expect(tokenSeen.filter(seen => seen.startsWith('127.0.0.1')).length).toBeGreaterThan(1)
+      expect(tokenSeen.filter(seen => seen.startsWith('127.0.0.1') && !seen.endsWith('='))).toEqual([])
+    } finally {
+      restore()
     }
   })
 
