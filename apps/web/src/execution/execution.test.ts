@@ -1,6 +1,15 @@
 import { expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import { activeWaivers, adoptionOf, liftWaiver, setAssetStandards, setWaiver, syncMemberships, upsertInstallation } from '../businesses/index.ts'
+import {
+  activeWaivers,
+  adoptionOf,
+  liftWaiver,
+  setAssetStandards,
+  setCheckBypass,
+  setWaiver,
+  syncMemberships,
+  upsertInstallation,
+} from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
 import { GithubError } from '../github/index.ts'
@@ -404,12 +413,39 @@ test('the sandbox executor boots in SANDBOX_REGION, iad1 when unset', () => {
   expect(() => region({ SANDBOX_REGION: 'Frankfurt' })).toThrow('SANDBOX_REGION')
 })
 
-test('the sandbox executor is given the check bypass token from the environment', () => {
+test('a deployment-wide CHECK_BYPASS_TOKEN is not read: every website has its own bypass secret', () => {
   const executor = executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1', CHECK_BYPASS_TOKEN: 'test-bypass-token' }))
-  expect((executor as unknown as { options: { checkBypassToken?: string } }).options.checkBypassToken).toBe('test-bypass-token')
-  expect(
-    (executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { checkBypassToken?: string } }).options.checkBypassToken,
-  ).toBeUndefined()
+  expect(JSON.stringify((executor as unknown as { options: object }).options)).not.toContain('test-bypass-token')
+})
+
+test("a website's bypass secret reaches its own checks only: not another website's, nor a repo's", async () => {
+  const { db, account, business } = await setUp()
+  await db.insert(schema.asset).values([
+    { id: 'b', businessId: business.id, slug: 'shop-site', kind: 'website', name: 'shop.acme.com', url: 'https://shop.acme.com' },
+    { id: 'r', businessId: business.id, slug: 'www', kind: 'repo', name: 'www', repo: 'acme/www', url: 'https://acme.com' },
+  ])
+  await db.insert(schema.adoption).values({ accountId: account, pack: 'repo' })
+  await setCheckBypass(db, 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
+  await setCheckBypass(db, 'u', 'acme', 'b', 'shop-site-bypass-secret-0123456789')
+  // what the database keeps is sealed: neither value is in it
+  const kept = JSON.stringify(await db.select().from(schema.assetSecret))
+  expect(kept).not.toContain('acme-site-bypass')
+  expect(kept).not.toContain('shop-site-bypass')
+
+  const seen: CheckRequest[] = []
+  const fake = new FakeExecutor()
+  const executor = { run: (request: CheckRequest, onLine: (line: string) => Promise<void> | void) => (seen.push(request), fake.run(request, onLine)) }
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  await beginCheckRun(db, runId)
+  for (const slug of ['acme-site', 'shop-site', 'www']) await checkRunAsset(db, runId, slug, executor)
+  const bypassOf = (request: CheckRequest) => request.assets.flatMap(a => (a.checkBypass ? [[a.id, a.checkBypass]] : []))
+  expect(seen.map(request => [request.onlyAssets, bypassOf(request)])).toEqual([
+    [['acme-site'], [['acme-site', 'acme-site-bypass-secret-0123456789']]],
+    [['shop-site'], [['shop-site', 'shop-site-bypass-secret-0123456789']]],
+    [['www'], []],
+  ])
+  // the run's own request, the one every step starts from, carries none
+  expect(bypassOf((await requestFor(db, runId)).request)).toEqual([])
 })
 
 test('Run checks covers every business with assets, or the named ones among them; each gets its own run', async () => {

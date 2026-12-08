@@ -7,18 +7,20 @@ import type { Grid } from '../../../src/results/index.ts'
 import {
   addPackSourceAction,
   addWebsiteAction,
+  clearCheckBypassAction,
   refreshPackSourceAction,
   removePackSourceAction,
   removeWebsiteAction,
   setAppFolderAction,
   setAssetStandardsAction,
   setBusinessPacksAction,
+  setCheckBypassAction,
   setContextAction,
   setPacksAction,
   setSourceTrustedAction,
   setWebsiteUrlAction,
 } from '../../actions.ts'
-import { AddWebsite, AppFolderForm, ContextForm, WebsiteRow } from './forms.tsx'
+import { AddWebsite, AppFolderForm, BypassSecretForm, ContextForm, WebsiteRow } from './forms.tsx'
 import { AssetStandards, DefaultsForm, SourcesPanel } from './standards.tsx'
 import { groupsFor, type PackGroup, packGroups } from './standards-view.ts'
 
@@ -26,13 +28,16 @@ type Standards = Awaited<ReturnType<typeof adoptionOf>>
 
 interface BusinessFormsInput {
   slug: string
-  business: { id: string; name: string; contextMd: string }
+  /** `role`: only an owner sets a website's bypass secret. */
+  business: { id: string; name: string; contextMd: string; role: 'owner' | 'member' }
   assets: Awaited<ReturnType<typeof assetsOf>>
   standards: Standards
   grid: Grid
+  /** Each website's firewall bypass secret too: on the settings page, not in the setup steps. */
+  secrets?: boolean
 }
 
-export function businessForms({ slug, business, assets, standards, grid }: BusinessFormsInput) {
+export function businessForms({ slug, business, assets, standards, grid, secrets }: BusinessFormsInput) {
   const { catalog, defaults: followed, overrides } = standards
   const repos = assets.filter(asset => asset.kind === 'repo')
   const websites = assets.filter(asset => asset.kind === 'website')
@@ -94,6 +99,15 @@ export function businessForms({ slug, business, assets, standards, grid }: Busin
                       remove: removeWebsiteAction.bind(null, slug, site.id),
                     }}
                   />
+                  {secrets && (
+                    <BypassSecretForm
+                      site={site.name}
+                      set={site.checkBypassSet}
+                      owner={business.role === 'owner'}
+                      save={setCheckBypassAction.bind(null, slug, site.id)}
+                      clear={clearCheckBypassAction.bind(null, slug, site.id)}
+                    />
+                  )}
                   {standardsFor(site)}
                 </li>
               ))}

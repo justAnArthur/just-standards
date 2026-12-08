@@ -7,6 +7,11 @@ export interface CheckAsset {
   repo?: string
   /** A repo's app folder in a monorepo (`frontend/apps/www`), relative to its root: the checkout's path points there. */
   appDir?: string
+  /**
+   * A website's firewall bypass secret, unsealed: set only on the one website a request checks (`onlyAssets`), and only
+   * the engine's process gets it, for requests to that site's own origin.
+   */
+  checkBypass?: string
 }
 
 /** An item an asset skips: the engine's waiver, here for items switched off for one asset. */

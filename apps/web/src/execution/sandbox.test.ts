@@ -3,15 +3,23 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CheckRequest } from './executor.ts'
+import { secretVar } from '../../../../engine/core/env/index.ts'
 import {
+  CHECK_BYPASS_SECRET,
+  CHECK_BYPASS_VAR,
+  checkBypassOf,
   checkCommands,
+  checkEnv,
   checkoutDir,
   checkoutPlan,
   cloneCommand,
   ENGINE_DIR,
   engineSyncScript,
+  installEnv,
   installScript,
   lineSplitter,
+  NPM_LATEST,
+  npmLatestCommand,
   PREPARED_TTL_MS,
   packagesTokenOf,
   redact,
@@ -340,4 +348,109 @@ test('GitHub Packages is read with the deployment’s PAT before the App’s pac
   expect(packagesTokenOf(trusted, 'ghp_pat')).toBe('ghp_pat')
   expect(packagesTokenOf(trusted, undefined)).toBe('ghs_packages')
   expect(packagesTokenOf(request(), 'ghp_pat')).toBeUndefined()
+})
+
+describe("the run's secrets, each only where it is needed", () => {
+  const ENGINE = join(import.meta.dir, '../../../../engine')
+  const options = { claude: { CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token' }, psiKey: 'test-psi-key', packagesToken: 'ghp_test_packages_pat' }
+  const repoRun = request({
+    onlyAssets: ['code'],
+    items: ['code-quality/lint', 'code-quality/deps-current'],
+    githubToken: 'ghs_test_repo',
+    packagesToken: 'ghs_test_app_packages',
+  })
+  const site = (patch: Partial<CheckRequest> = {}) =>
+    request({
+      assets: [
+        { id: 'site', kind: 'website', url: 'https://acme.example.com', checkBypass: 'acme-site-bypass-secret-0123' },
+        { id: 'code', kind: 'repo', repo: 'acme/www' },
+      ],
+      onlyAssets: ['site'],
+      ...patch,
+    })
+
+  /**
+   * Runs, under `env` as the engine's process would have it, the engine's `exec` (how a check runs the repo's lint,
+   * tsc or a script of its own) and `run` (git, gh) on a fake repo script that prints the environment it sees.
+   */
+  async function seenBy(env: Record<string, string>) {
+    const dir = await mkdtemp(join(tmpdir(), 'repo-script-'))
+    try {
+      const script = join(dir, 'lint.sh')
+      await writeFile(script, '#!/bin/sh\nenv\n')
+      await writeFile(
+        join(dir, 'harness.ts'),
+        `import { exec, run } from '${ENGINE}/core/shell/index.ts'
+const repo = await exec(['sh', '${script}'], { cwd: '${dir}', timeoutMs: 10_000 })
+const host = await run(['sh', '${script}'], '${dir}')
+console.log(JSON.stringify({ repo: repo.stdout, host: host.stdout }))`,
+      )
+      const child = Bun.spawn(['bun', join(dir, 'harness.ts')], { env: { PATH: process.env.PATH ?? '', HOME: dir, ...env }, stdout: 'pipe', stderr: 'pipe' })
+      const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+      expect(err).toBe('')
+      expect(code).toBe(0)
+      return JSON.parse(out) as { repo: string; host: string }
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  }
+
+  test("a repo's checks get the run's repo token for gh, but never the packages token nor a bypass secret", () => {
+    const env = checkEnv(repoRun, options)
+    expect(env.GH_TOKEN).toBe('ghs_test_repo')
+    expect(env.STANDARDS_NPM_LATEST).toBe(NPM_LATEST)
+    for (const value of ['ghp_test_packages_pat', 'ghs_test_app_packages']) expect(Object.values(env)).not.toContain(value)
+    expect(Object.keys(env).filter(name => /NODE_AUTH_TOKEN|NPM_TOKEN|STANDARDS_SECRET_/.test(name))).toEqual([])
+  })
+
+  test("a repo script the checks run sees none of the run's tokens; git and gh see the repo token alone", async () => {
+    const env = { ...checkEnv(repoRun, options), NODE_AUTH_TOKEN: 'ghp_leaked_packages', [CHECK_BYPASS_VAR]: 'leaked-bypass-secret' }
+    const { repo, host } = await seenBy(env)
+    for (const secret of ['ghs_test_repo', 'ghp_leaked_packages', 'leaked-bypass-secret', 'test-oauth-token', 'test-psi-key'])
+      expect(repo).not.toContain(secret)
+    expect(repo).toContain('CI=1')
+    expect(host).toContain('GH_TOKEN=ghs_test_repo')
+    for (const secret of ['ghp_leaked_packages', 'leaked-bypass-secret', 'test-oauth-token', 'test-psi-key']) expect(host).not.toContain(secret)
+  })
+
+  test("a website checked alone gets its own bypass secret, in the engine's environment, and the workspace only names it", async () => {
+    const env = checkEnv(site(), options)
+    expect(env[CHECK_BYPASS_VAR]).toBe('acme-site-bypass-secret-0123')
+    expect(secretVar(CHECK_BYPASS_SECRET)).toBe(CHECK_BYPASS_VAR)
+    const [file] = workspaceFiles(site())
+    expect(file!.content).not.toContain('acme-site-bypass-secret')
+    const { assets } = JSON.parse(file!.content) as { assets: { id: string; check_bypass?: string }[] }
+    expect(assets.map(asset => [asset.id, asset.check_bypass])).toEqual([
+      ['site', CHECK_BYPASS_SECRET],
+      ['code', undefined],
+    ])
+    // and a script the engine ran (there is none on a website's run) still wouldn't see it
+    expect((await seenBy(env)).repo).not.toContain('acme-site-bypass-secret')
+  })
+
+  test('no bypass secret where a repo is cloned, a snapshot is reused, or more than the website is checked', () => {
+    expect(checkBypassOf(site())).toBe('acme-site-bypass-secret-0123')
+    expect(checkBypassOf(site({ onlyAssets: undefined }))).toBeUndefined()
+    expect(checkBypassOf(site({ onlyAssets: ['site', 'code'] }))).toBeUndefined()
+    expect(checkBypassOf(site({ prepared: { base: 'snap_1', checkouts: [], notes: '' } }))).toBeUndefined()
+    expect(checkBypassOf(site({ onlyAssets: ['code'] }))).toBeUndefined()
+    expect(checkEnv(site({ onlyAssets: ['code'] }), options)[CHECK_BYPASS_VAR]).toBeUndefined()
+    expect(workspaceFiles(site({ onlyAssets: ['code'] }))[0]!.content).not.toContain('check_bypass')
+  })
+
+  test('the packages token goes to the install and the step that reads the private packages, and nothing of the run besides', () => {
+    expect(installEnv('ghp_test_packages_pat')).toEqual({
+      NODE_AUTH_TOKEN: 'ghp_test_packages_pat',
+      NPM_TOKEN: 'ghp_test_packages_pat',
+      GITHUB_TOKEN: 'ghp_test_packages_pat',
+    })
+    expect(installEnv(undefined)).toEqual({})
+    const [plan] = checkoutPlan(repoRun)
+    expect(npmLatestCommand(plan!, 'ghp_test_packages_pat')).toEqual({
+      cmd: 'bun',
+      args: [`${ENGINE_DIR}/engine/cli/npm-latest.ts`, checkoutDir('code'), NPM_LATEST],
+      cwd: ENGINE_DIR,
+      env: { NODE_AUTH_TOKEN: 'ghp_test_packages_pat' },
+    })
+  })
 })

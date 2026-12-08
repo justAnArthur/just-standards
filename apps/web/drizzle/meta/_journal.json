@@ -106,6 +106,13 @@
       "when": 1796751762644,
       "tag": "0014_source_reader",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796763716167,
+      "tag": "0015_asset_secret",
+      "breakpoints": true
     }
   ]
 }

@@ -30,7 +30,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
     teamOf(database, business.accountId),
   ])
   const grid = await gridOf(database, business, standards.grid)
-  const { forms } = businessForms({ slug, business, assets, standards, grid })
+  const { forms } = businessForms({ slug, business, assets, standards, grid, secrets: true })
   const { account } = business
   const accountSettings = `/a/${account.slug}/settings`
   const titles = new Map(standards.catalog.flatMap(({ pack }) => pack.entries.map(item => [item.key, item.title] as const)))
@@ -76,7 +76,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
           >
             {forms.packs()}
           </Section>
-          <Section id="assets" title="Assets" lead="Its repo and websites, and the standards each one follows.">
+          <Section id="assets" title="Assets" lead="Its repo and websites, each website’s firewall bypass secret, and the standards each one follows.">
             {forms.assets}
           </Section>
           <Section id="owners" title="Who owns what" lead="The member who answers for each asset: failing cells are theirs to see to.">
