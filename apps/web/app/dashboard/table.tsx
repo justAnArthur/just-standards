@@ -12,6 +12,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { type BusinessRow, type Dashboard, shownOf } from '../../src/results/dashboard.ts'
 import type { Group } from '../../src/results/groups.ts'
+import { runProgress } from '../../src/results/progress.ts'
 import { runBusinessesAction } from '../actions.ts'
 import { GroupedGrid } from '../b/[business]/grouped-grid.tsx'
 
@@ -53,17 +54,14 @@ function RunStatus({ shown }: { shown: Dashboard }) {
   const live = shown.businesses.filter(liveRun)
   const failing = shown.businesses.reduce((sum, row) => sum + row.failing, 0)
   if (live.length) {
-    const slugs = new Set(live.map(row => row.slug))
-    const cells = shown.cells.filter(cell => slugs.has(cell.asset.split('/')[0]!) && cell.state !== 'waived')
-    const done = cells.filter(cell => !cell.checking).length
+    // Each run's own progress, from 0: cells earlier runs stored don't count.
+    const done = live.reduce((sum, row) => sum + (row.run?.progress.done ?? 0), 0)
+    const total = live.reduce((sum, row) => sum + (row.run?.progress.total ?? 0), 0)
+    const progress = runProgress(live.some(row => row.run?.state === 'running') ? 'running' : 'queued', { done, total })
+    const which = live.length === 1 ? live[0]!.name : `${live.length} businesses`
     return (
       <div role="status" data-testid="run-status" className="flex flex-col gap-1.5">
-        <Progress
-          value={cells.length ? done : null}
-          max={Math.max(cells.length, 1)}
-          label={`Checking ${live.length === 1 ? live[0]!.name : `${live.length} businesses`} · ${done} of ${cells.length} cells`}
-          showValue={cells.length > 0}
-        />
+        <Progress value={progress.value} label={`${which} · ${progress.label}`} showValue={progress.value !== null} />
         <span className="text-caption text-muted-foreground">Cells fill in as their checks finish. You can leave this page; the runs go on.</span>
       </div>
     )

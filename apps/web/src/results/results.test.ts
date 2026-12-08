@@ -119,7 +119,8 @@ test('a business’s grid is one group: its repo first, then its websites by nam
 
 test('a new run counts its progress from 0, not from the cells earlier runs stored', async () => {
   const db = await memoryDb()
-  await db.insert(schema.business).values({ id: 'b', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.business).values({ id: 'b', accountId: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.asset).values({ id: 'a', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' })
   const packs = builtinPacks().filter(pack => pack.id === 'brand')
   const items = packs.flatMap(pack => pack.entries.filter(item => item.applies_to.includes('website')).map(item => item.key))

@@ -61,7 +61,13 @@ describe('the table of every business', () => {
     { business: { slug: 'uteg-www', name: 'uteg.sk', account: 'utegsk' }, grid: gridOf('uteg-www', ['pass', 'pass']) },
     {
       business: { slug: 'camasys', name: 'camasys', account: 'utegsk' },
-      grid: gridOf('camasys', ['pass', 'fail'], { id: 'r', state: 'running', error: null, createdAt: '2026-12-08T10:00:00.000Z' }),
+      grid: gridOf('camasys', ['pass', 'fail'], {
+        id: 'r',
+        state: 'running',
+        error: null,
+        createdAt: '2026-12-08T10:00:00.000Z',
+        progress: { done: 1, total: 2 },
+      }),
     },
     { business: { slug: 'just-agents', name: 'just-agents', account: 'justanarthur' }, grid: gridOf('just-agents', ['unchecked']) },
   ])
