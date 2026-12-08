@@ -49,6 +49,8 @@ const MAX_FILES = 600
 
 export interface ReadSource {
   repo: string
+  /** GitHub's id of the repo. */
+  repoId: number
   sha: string
   private: boolean
   packs: CliPack[]
@@ -100,7 +102,7 @@ export async function readSource(api: GithubApi, repo: string, ref: string | und
       return { id: pack.id, version: pack.version, title: pack.title, description: pack.description, changelog: pack.changelog, items: loaded } as CliPack
     }),
   )
-  return { repo: meta.full_name, sha, private: meta.private, packs: packs.sort((a, b) => a.id.localeCompare(b.id)) }
+  return { repo: meta.full_name, repoId: meta.id, sha, private: meta.private, packs: packs.sort((a, b) => a.id.localeCompare(b.id)) }
 }
 
 /** Pack ids a source would share with packs the business already has: the engine loads none of them twice. */

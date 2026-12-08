@@ -449,6 +449,19 @@ test("a website's bypass secret reaches its own checks only: not another website
   expect(bypassOf((await requestFor(db, runId)).request)).toEqual([])
 })
 
+test("a website's bypass secret isn't sent once its URL changed, by whatever path", async () => {
+  const { db } = await setUp()
+  await setCheckBypass(db, new GithubApi('http://unused'), 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
+  await db.update(schema.asset).set({ url: 'https://attacker.example' }).where(eq(schema.asset.id, 'a'))
+  const seen: CheckRequest[] = []
+  const fake = new FakeExecutor()
+  const executor = { run: (request: CheckRequest, onLine: (line: string) => Promise<void> | void) => (seen.push(request), fake.run(request, onLine)) }
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  await beginCheckRun(db, runId)
+  await checkRunAsset(db, runId, 'acme-site', executor)
+  expect(seen[0]?.assets.find(a => a.id === 'acme-site')).toEqual({ id: 'acme-site', kind: 'website', url: 'https://attacker.example' })
+})
+
 test('Run checks covers every business with assets, or the named ones among them; each gets its own run', async () => {
   const { db, account } = await setUp()
   await db.insert(schema.business).values([

@@ -297,6 +297,11 @@ export const packSource = pgTable(
       .references(() => githubAccount.id, { onDelete: 'cascade' }),
     /** `owner/name` on GitHub. */
     repo: text('repo').notNull(),
+    /**
+     * GitHub's id of the repo, from the last read: who may trust it is asked by it, so a rename or a new repo under the
+     * old name doesn't answer. Null for a source not read again since it was added; it is filled on the next refresh.
+     */
+    repoId: bigint('repo_id', { mode: 'number' }),
     /** The commit its packs were read from, and the run clones. */
     sha: text('sha').notNull(),
     /** The ref it was read at: a branch, tag or commit; the default branch when null. */

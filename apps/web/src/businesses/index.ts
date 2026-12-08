@@ -67,8 +67,10 @@ export {
   checkBypassOf,
   clearCheckBypass,
   mayManageBypass,
+  opened,
   seal,
   setCheckBypass,
+  StaleSecret,
   unseal,
 } from './secrets.ts'
 export { activeWaivers, liftWaiver, setWaiver, today, type WaiverRow, waiversOf } from './waivers.ts'

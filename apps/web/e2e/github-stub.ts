@@ -57,6 +57,12 @@ function source(request: Request, url: URL): Response | undefined {
     const permissions = token.startsWith('gho_') ? { permissions: { admin: token.endsWith('-repoadmin'), push: false, pull: true } } : {}
     return Response.json({ id: 900, full_name: SOURCE, private: false, default_branch: 'main', ...permissions })
   }
+  // the same repo by its id: who may trust it is asked this way
+  if (url.pathname === '/repositories/900') {
+    const token = bearer(request)
+    const permissions = token.startsWith('gho_') ? { permissions: { admin: token.endsWith('-repoadmin'), push: false, pull: true } } : {}
+    return Response.json({ id: 900, full_name: SOURCE, owner: { login: SOURCE.split('/')[0] }, private: false, default_branch: 'main', ...permissions })
+  }
   if (url.pathname === `${base}/commits/main`) return Response.json({ sha: SHA })
   if (url.pathname === `${base}/git/trees/${SHA}`)
     return Response.json({ truncated: false, tree: Object.keys(sourceFiles).map(path => ({ path, type: 'blob', sha: blobSha(path) })) })

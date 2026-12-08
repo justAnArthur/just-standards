@@ -154,7 +154,8 @@ export async function addWebsiteAction(slug: string, _previous: FormResult, form
 export async function setWebsiteUrlAction(slug: string, assetId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await setWebsiteUrl(await db(), user.id, slug, assetId, String(form.get('url') ?? ''))
+    // Moving a website with a bypass secret takes who may manage it: GitHub is asked now, with their token.
+    await setWebsiteUrl(await db(), github(), user.id, slug, assetId, String(form.get('url') ?? ''), async () => githubToken(await headers()))
   } catch (error) {
     return refusal(error)
   }

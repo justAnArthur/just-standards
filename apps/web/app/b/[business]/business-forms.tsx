@@ -95,6 +95,7 @@ export function businessForms({ slug, business, assets, standards, grid, secrets
                       id: site.id,
                       url: site.url ?? '',
                       name: site.name,
+                      bypassSet: site.checkBypassSet,
                       save: setWebsiteUrlAction.bind(null, slug, site.id),
                       remove: removeWebsiteAction.bind(null, slug, site.id),
                     }}

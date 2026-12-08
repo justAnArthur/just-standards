@@ -56,6 +56,8 @@ export interface Website {
   id: string
   url: string
   name: string
+  /** Whether it has a firewall bypass secret: a new URL removes it. */
+  bypassSet?: boolean
   /** Its own bound server actions: a client component can't be handed a function that makes them. */
   save: FormAction
   remove: () => Promise<void>
@@ -83,6 +85,7 @@ export function WebsiteRow({ site: { save, remove, ...site } }: { site: Website 
           inputMode="url"
         />
         {result.error && <Field.Error>{result.error}</Field.Error>}
+        {site.bypassSet && url !== site.url && <Field.Description>A new URL removes its firewall bypass secret: set one for the new host.</Field.Description>}
       </Field>
       {url !== site.url && (
         <Submit variant="secondary" size="compact" pending={pending}>
