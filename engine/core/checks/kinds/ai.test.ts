@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
-import { ai, fieldsOf, verdictOf } from './ai.ts'
+import { env } from '../../env/index.ts'
+import { ai, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
 
 const page = (body: string, head = '') => `<!doctype html><html><head><title>Acme</title>${head}</head><body>${body}</body></html>`
 
@@ -181,5 +182,57 @@ describe('ai check against a page that talks to the judge', () => {
     const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
     expect(outcome.state).toBe('pass')
     expect(outcome.evidence).toContain('left out text addressed to the judge')
+  })
+
+  test('a judge that is not signed in says which variable signs it in, not just "claude exited 1"', async () => {
+    const saved = { oauth: process.env.CLAUDE_CODE_OAUTH_TOKEN, key: process.env.ANTHROPIC_API_KEY }
+    delete process.env.CLAUDE_CODE_OAUTH_TOKEN
+    delete process.env.ANTHROPIC_API_KEY
+    const fake = join(dir, 'claude')
+    await Bun.write(fake, `#!/bin/sh\ncat > /dev/null\nprintf '%s' '{"is_error":true,"result":"Invalid API key · Please run /login"}'\nexit 1\n`)
+    try {
+      const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
+      expect(outcome.state).toBe('error')
+      expect(outcome.evidence).toStartWith('claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN')
+      expect(outcome.evidence).toContain('Invalid API key')
+    } finally {
+      await Bun.write(fake, `#!/bin/sh\ncat > "${dir}/prompt.txt"\nprintf '%s' "$FAKE_JUDGE_OUTPUT"\n`)
+      if (saved.oauth !== undefined) process.env.CLAUDE_CODE_OAUTH_TOKEN = saved.oauth
+      if (saved.key !== undefined) process.env.ANTHROPIC_API_KEY = saved.key
+    }
+  })
+})
+
+describe('the judge’s sign-in', () => {
+  const none = env()
+  const withToken = { ...none, CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token', ANTHROPIC_API_KEY: undefined }
+
+  test('without CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, a failure names both', () => {
+    const bare = { ...none, CLAUDE_CODE_OAUTH_TOKEN: undefined, ANTHROPIC_API_KEY: undefined }
+    expect(judgeFailure(1, '', '', bare)).toBe(
+      'claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`) or ANTHROPIC_API_KEY there (claude exited 1)',
+    )
+    expect(judgeFailure(1, '{"is_error":true,"result":"Not logged in · Please run /login"}', '', bare)).toContain('(claude exited 1: Not logged in')
+  })
+
+  test('a token that is set but refused is named; any other failure is told as claude said it', () => {
+    expect(judgeFailure(1, '{"result":"OAuth token has expired"}', '', withToken)).toBe(
+      'claude refused the sign-in in CLAUDE_CODE_OAUTH_TOKEN (claude exited 1: OAuth token has expired)',
+    )
+    expect(judgeFailure(1, '', 'model not found: claude-x', withToken)).toBe('claude exited 1: model not found: claude-x')
+  })
+
+  test('the judge gets the sign-in, and no other Claude Code variable', () => {
+    const session = process.env.CLAUDECODE
+    process.env.CLAUDECODE = '1'
+    try {
+      const given = judgeEnv(withToken)
+      expect(given.CLAUDE_CODE_OAUTH_TOKEN).toBe('test-oauth-token')
+      expect(given.CLAUDECODE).toBeUndefined()
+      expect('ANTHROPIC_API_KEY' in given).toBe(false)
+    } finally {
+      if (session === undefined) delete process.env.CLAUDECODE
+      else process.env.CLAUDECODE = session
+    }
   })
 })

@@ -2,7 +2,7 @@
 // ask for them.
 
 import { dirname, join } from 'node:path'
-import type { Checkout } from 'just-standards/sdk/checkout'
+import { above, type Checkout } from 'just-standards/sdk/checkout'
 import { exec } from 'just-standards/sdk/exec'
 
 export interface Locked {
@@ -69,7 +69,10 @@ export function packageLock(text: string): Locked[] {
 /** pnpm-lock.yaml: `packages` keyed `name@version` (v9), `/name@version(peers)` (v6–8) or `/name/version_peers` (v5). */
 export function pnpmLock(text: string): Locked[] {
   type Entry = { name?: string; version?: string; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> }
-  const lock = Bun.YAML.parse(text) as { lockfileVersion?: string | number; packages?: Record<string, Entry>; snapshots?: Record<string, Entry> }
+  type Lock = { lockfileVersion?: string | number; packages?: Record<string, Entry>; snapshots?: Record<string, Entry> }
+  // pnpm 11+ writes two documents: the package manager's own (pnpm's binaries), then the project's
+  const parsed = Bun.YAML.parse(text) as Lock | Lock[]
+  const lock = (Array.isArray(parsed) ? parsed.at(-1) : parsed) ?? {}
   const slashed = Number.parseFloat(String(lock.lockfileVersion ?? '9')) < 6
   // v9 keeps each version's dependencies in `snapshots`, keyed like `packages` with the peers in parentheses
   const edges = new Map<string, string[]>()
@@ -242,6 +245,17 @@ export function lockfilesOf(files: string[]) {
     if (!(LOCKFILES as readonly string[]).includes(base) || NESTED_SKIP.test(path)) return false
     return base !== 'bun.lockb' || !set.has(join(dirname(path), 'bun.lock'))
   })
+}
+
+/**
+ * The lockfiles the checkout installs from: its own, else the nearest one above its folder (an app in a monorepo,
+ * `frontend/apps/www`, installs from `frontend/pnpm-lock.yaml`), as a path its `read` takes.
+ */
+export async function lockfilesFor(co: Checkout) {
+  const own = lockfilesOf(co.files)
+  if (own.length) return own
+  const up = await above(co, LOCKFILES)
+  return up.slice(0, 1)
 }
 
 /** The packages one lockfile pins, production told from development; a string says why it can't be read. */

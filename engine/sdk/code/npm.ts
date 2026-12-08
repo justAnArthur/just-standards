@@ -1,4 +1,5 @@
-// The npm registry: a package's latest release, from STANDARDS_NPM_REGISTRY (npmjs.org unless set).
+// The npm registry: a package's latest release, from STANDARDS_NPM_REGISTRY (npmjs.org unless set), or from the
+// registry a repo's .npmrc maps its scope to (GitHub Packages for private packages).
 import { get } from '../../core/checks/index.ts'
 import { env } from '../../core/env/index.ts'
 
@@ -15,6 +16,59 @@ export function npmLatest(name: string): Promise<string> {
     // a failure is not remembered: the next check asks again
     version.catch(() => latest.delete(name))
     latest.set(name, version)
+  }
+  return version
+}
+
+/** GitHub Packages' npm registry: a scope's private packages, read with a GitHub token that may read packages. */
+export const GITHUB_PACKAGES = 'npm.pkg.github.com'
+
+/** The registry each scope is mapped to by an `.npmrc` (`@utegsk:registry=https://npm.pkg.github.com/`), without a trailing slash. */
+export function scopeRegistries(npmrc: string): Map<string, string> {
+  const scopes = new Map<string, string>()
+  for (const [, scope = '', url = ''] of npmrc.matchAll(/^[ \t]*(@[\w.-]+):registry[ \t]*=[ \t]*(\S+)[ \t]*$/gm))
+    scopes.set(scope.toLowerCase(), url.replace(/\/+$/, ''))
+  return scopes
+}
+
+/** A package a registry wouldn't show with the token at hand: skipped, with why, rather than counted as a failed lookup. */
+export class Unreadable extends Error {}
+
+const scoped = new Map<string, Promise<string>>()
+
+/**
+ * The version `name`'s `latest` dist-tag points at on `registry`, asked with `token`: GitHub Packages serves the whole
+ * packument (it answers 405 to `/latest`). Rejects with `Unreadable` when there is no token or the registry refuses
+ * it, with another error when the registry can't be asked.
+ */
+export function scopedLatest(name: string, registry: string, token: string | undefined): Promise<string> {
+  const github = new URL(registry).host === GITHUB_PACKAGES
+  if (!token)
+    return Promise.reject(new Unreadable(github ? 'no GitHub token to ask GitHub Packages with (GH_TOKEN is unset)' : `no token to ask ${registry} with`))
+  // by token too: another token may see what this one doesn't
+  const key = `${registry} ${name} ${token}`
+  let version = scoped.get(key)
+  if (!version) {
+    version = get(`${registry}/${name.replace('/', '%2f')}`, { headers: { authorization: `Bearer ${token}`, accept: 'application/json' } }).then(
+      async response => {
+        if (response.status === 401 || response.status === 403 || response.status === 404) {
+          await response.body?.cancel()
+          throw new Unreadable(
+            github
+              ? response.status === 404
+                ? `GitHub Packages shows the run's GitHub token no such package (it reads only packages its repos may: give the package's repo access, or the GitHub App Packages: read)`
+                : `GitHub Packages refused the run's GitHub token (${response.status}): the GitHub App needs the Packages: read permission`
+              : `${registry} refused the token (${response.status})`,
+          )
+        }
+        if (!response.ok) throw new Error(`${registry} answered ${response.status} for ${name}`)
+        const latest = ((await response.json()) as { 'dist-tags'?: { latest?: string } })['dist-tags']?.latest
+        if (!latest) throw new Error(`${registry} names no latest version of ${name}`)
+        return latest
+      },
+    )
+    version.catch(() => scoped.delete(key))
+    scoped.set(key, version)
   }
   return version
 }

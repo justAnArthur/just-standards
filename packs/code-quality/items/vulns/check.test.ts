@@ -60,6 +60,11 @@ describe('lockfiles', () => {
     const v5 = 'lockfileVersion: 5.4\npackages:\n  /@types/node/18.0.0:\n    dev: true\n  /ws/8.0.0_bufferutil@4.0.0:\n    dev: false\n'
     expect(parseLockfile('pnpm-lock.yaml', v5).map(p => `${p.name}@${p.version}`)).toEqual(['@types/node@18.0.0', 'ws@8.0.0'])
   })
+  test('pnpm 11+: two documents, pnpm’s own binaries then the project’s; only the project’s packages count', () => {
+    const two =
+      "---\nlockfileVersion: '9.0'\nimporters:\n  .:\n    packageManagerDependencies:\n      pnpm:\n        specifier: 12.4.2\n        version: 12.4.2\npackages:\n  '@pnpm/exe.linux-x64@12.4.2':\n    resolution: {integrity: sha512-a}\n---\nlockfileVersion: '9.0'\npackages:\n  next@16.2.6:\n    resolution: {integrity: sha512-y}\n"
+    expect(parseLockfile('pnpm-lock.yaml', two).map(p => `${p.name}@${p.version}`)).toEqual(['next@16.2.6'])
+  })
   test('package-lock.json: a git or tarball-URL dependency is no registry release', () => {
     const v3 = JSON.stringify({
       lockfileVersion: 3,
@@ -224,6 +229,18 @@ test('junk: a vulnerable app lockfile beside a clean root lockfile still fails: 
   })
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('in apps/web/package-lock.json, package-lock.json: next@15.1.0 → GHSA-next-high high')
+})
+
+test('an app in a monorepo is audited from its workspace’s lockfile, above its folder', async () => {
+  const dir = await gitRepo({
+    'frontend/package.json': JSON.stringify({ name: 'mono', private: true }),
+    'frontend/package-lock.json': lockOf({ next: '15.1.0' }),
+    'frontend/apps/www/package.json': JSON.stringify({ dependencies: { next: '^15.0.0' } }),
+  })
+  dirs.push(dir)
+  const outcome = await dependencyVulns(contextOf({ path: `${dir}/frontend/apps/www` }))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('in ../../package-lock.json: next@15.1.0 → GHSA-next-high high')
 })
 
 test('junk: no lockfile is not a pass: n/a without dependencies, a fail with them', async () => {
