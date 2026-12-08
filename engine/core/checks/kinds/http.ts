@@ -1,4 +1,4 @@
-import { assertValue, get, isPreview } from '../expect.ts'
+import { assertValue, get, isPreview, wasRetried } from '../expect.ts'
 import {
   decode,
   jsonLdNodes,
@@ -147,7 +147,10 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     if (response.status >= 500) return { state: 'error', evidence: `${url} answered ${response.status}` }
     // a firewall's bot challenge (Vercel, Cloudflare) is not the site: its page has a viewport and a theme-color of its own
     const mitigated = response.headers.get('x-vercel-mitigated') ?? response.headers.get('cf-mitigated')
-    if (mitigated) return { state: 'error', evidence: `${url} answered ${response.status}: the host's firewall challenged the checker (${mitigated})` }
+    if (mitigated) {
+      const after = wasRetried(response.headers) ? ' after retry' : ''
+      return { state: 'error', evidence: `${url} answered ${response.status}: the host's firewall challenged the checker${after} (${mitigated})` }
+    }
     const body = await response.text()
     for (const expect of request.expect) {
       let failure: string | undefined

@@ -1,5 +1,5 @@
 id: performance
-version: 5
+version: 6
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page''s weight, console errors, render-blocking third parties and image formats.'
@@ -16,6 +16,9 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 6
+    date: 2026-12-08
+    notes: "ttfb v3: one warm-up request is discarded before the median of three, so a cold edge cache or function cold start doesn't decide it; the clock starts after the request's turn in the checker's queue for the site; the evidence names the CDN's cache status (x-vercel-cache, cf-cache-status, x-cache), age and x-vercel-id; the cache-busting request is called uncached only when the CDN says it missed, otherwise cache-busted (still HIT)."
   - version: 5
     date: 2026-12-08
     notes: "modern-images v3: images are fetched with a browser's Accept header (image/avif, image/webp) and judged by that response's bytes and Content-Type, so Next's image optimizer and CDNs that negotiate the format pass; a static JPEG or PNG served as is still fails."

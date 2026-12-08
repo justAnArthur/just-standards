@@ -108,7 +108,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 
 | Import | What it gives |
 |---|---|
-| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
+| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `timed` (a request and its time to first byte, its wait in the site's queue left out), `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub; `above(co, names)`: files above a monorepo app's folder (its workspace's lockfile, `.npmrc`) |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
@@ -130,6 +130,8 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 Anything not listed is the engine's internals and may change without notice.
 
 ### Getting past a site's firewall
+
+The checker is polite to a checked site by itself: every check of a run shares one queue per site, so at most `STANDARDS_PER_SITE` (2) requests and browser page loads reach it at once, each request starting `STANDARDS_SITE_GAP_MS` (100 ms, jittered by half either way) after the last. A request the site's firewall turns away (a 403 marked as a challenge, or a 429) is asked once more after its `Retry-After` or `STANDARDS_RETRY_MS` (3 s, jittered); one turned away again is reported as *challenged after retry*, and the site's later refusals in that run aren't asked twice.
 
 A site's firewall can challenge the checker: checks then fail with "the host's firewall challenged the checker", and timing checks (`performance/ttfb`) measure the challenge, not the site. With `CHECK_BYPASS_TOKEN` set (in the environment of `standards check`; on the web app, its own environment variable, which it hands to the sandbox and redacts from what a run keeps), every request the checks make to a checked site carries the header
 

@@ -38,12 +38,17 @@ export const NETWORK_POLICY = {
   },
 }
 
+/** Where sandboxes boot when SANDBOX_REGION isn't set: the SDK's own default, where the snapshot has been built. */
+export const DEFAULT_REGION = 'iad1'
+
 /** The most stderr a run keeps: its tail, where the error usually is. */
 const STDERR_MAX = 64 * 1024
 
 export interface SandboxExecutorOptions {
   /** The snapshot with Bun, gh, Chromium and the engine (scripts/sandbox-snapshot.ts prints it). */
   snapshotId: string
+  /** The region sandboxes boot in (SANDBOX_REGION): the snapshot's own, since a snapshot boots nowhere else. iad1 when unset. */
+  region?: string
   /** How long the sandbox may live, in ms; it stops itself after that. */
   timeoutMs?: number
   /** STANDARDS_CHROMIUM inside the sandbox: the Chromium binary the snapshot script printed. */
@@ -288,10 +293,11 @@ export class SandboxExecutor implements Executor {
 
   /** A sandbox from `snapshotId`, and how to stop and delete it (once). */
   private async boot(snapshotId: string, runId: string, signal?: AbortSignal) {
-    const { timeoutMs = 15 * 60_000, vcpus, credentials } = this.options
+    const { timeoutMs = 15 * 60_000, vcpus, credentials, region = DEFAULT_REGION } = this.options
     const { Sandbox } = await import('@vercel/sandbox')
     const sandbox = await Sandbox.create({
       source: { type: 'snapshot', snapshotId },
+      region,
       timeout: timeoutMs,
       ...(vcpus ? { resources: { vcpus } } : {}),
       tags: { run: runId },
