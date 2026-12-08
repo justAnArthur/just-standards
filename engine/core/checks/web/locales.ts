@@ -125,14 +125,24 @@ export function localeHomeOf(url: string, base: string) {
 }
 
 /**
- * The language a link switches to, when it is a language switcher's link on the site's host: its `hreflang` or `lang`; a
- * label that is a language's name ("English", "Slovensky"); or a label that is a code (`EN`, `sk`) when the link goes to
- * that code's path or the site's root, or the code is one of the `known` languages (from `<html lang>` and hreflang). A nav
- * link labelled "IT" to `/it-sluzby` is not a switcher.
+ * The language a link switches to, when it is a language switcher's link on one of the site's hosts: its `hreflang` or
+ * `lang`; a label that is a language's name ("English", "Slovensky"); or a label that is a code (`EN`, `sk`) when the link
+ * goes to that code's path or the site's root, or the code is one of the `known` languages (from `<html lang>` and
+ * hreflang). A nav link labelled "IT" to `/it-sluzby` is not a switcher. A site with one host per language links across
+ * hosts: a link to another host counts only when one of the `alternates` (the page's hreflang alternates) puts that
+ * link's language on that host, so a link labelled "EN" to some other site never does.
  */
-export function switchTarget(link: Element, page: string, base: string, known: string[] = []) {
+export function switchTarget(link: Element, page: string, base: string, known: string[] = [], alternates: Alternate[] = []) {
   const href = resolveHref(link.attrs.href, page)
-  if (!href || hostOf(href) !== hostOf(base)) return undefined
+  if (!href) return undefined
+  const host = hostOf(href)
+  const hosted = host === hostOf(base) ? undefined : alternates.filter(alternate => hostOf(alternate.href) === host).map(alternate => primary(alternate.code))
+  if (hosted?.length === 0) return undefined
+  const target = targetOf(link, href, base, known)
+  return target && (!hosted || hosted.includes(primary(target.code))) ? target : undefined
+}
+
+function targetOf(link: Element, href: string, base: string, known: string[]) {
   const declared = link.attrs.hreflang ?? link.attrs.lang
   if (declared && isLanguage(declared)) return { code: declared, href }
   const label = (link.text.trim() || link.attrs['aria-label'] || link.attrs.title || '').trim()
@@ -145,8 +155,13 @@ export function switchTarget(link: Element, page: string, base: string, known: s
   }
 }
 
+export interface Alternate {
+  code: string
+  href: string
+}
+
 /** The hreflang alternates of a page, x-default left out. */
-export async function alternatesOf(html: string, base: string) {
+export async function alternatesOf(html: string, base: string): Promise<Alternate[]> {
   const links = await select(html, 'link[rel="alternate"][hreflang]')
   return links.flatMap(link => {
     const href = resolveHref(link.attrs.href, base)
@@ -169,10 +184,11 @@ export async function localesOf(url: string, html: string, base = url): Promise<
   }
   const lang = await langOf(html)
   if (lang) add(lang, url, '<html lang>')
-  for (const { code, href } of await alternatesOf(html, url)) add(code, href, 'hreflang')
+  const alternates = await alternatesOf(html, url)
+  for (const { code, href } of alternates) add(code, href, 'hreflang')
   const known = found.map(locale => locale.language)
   for (const link of await select(html, 'a[href]')) {
-    const target = switchTarget(link, url, base, known)
+    const target = switchTarget(link, url, base, known, alternates)
     if (target) add(target.code, target.href, 'switcher')
   }
   return found

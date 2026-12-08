@@ -13,7 +13,32 @@ const homeOnly = site({
   '/en': page('en', '', '<h1>Car rental</h1>'),
   '/flotila': page('sk', '', '<h1>Flotila</h1>'),
 })
-afterAll(() => [good, bad, one, homeOnly].forEach(s => s.server.stop(true)))
+// One host per language: Slovak on the site's own host, German and English on their own hosts, linked across by the switcher.
+const DE = 'https://de.forwarding.test'
+const EN = 'https://en.forwarding.test'
+const hosts = (switcher: string) =>
+  site({
+    '/': o =>
+      page(
+        'sk',
+        `<link rel="alternate" hreflang="sk" href="${o}/"><link rel="alternate" hreflang="de" href="${DE}/"><link rel="alternate" hreflang="en" href="${EN}/">`,
+        `<a href="${DE}/">DE</a><a href="${EN}/">EN</a><a href="/kontakt">Kontakt</a>`,
+      ),
+    '/kontakt': o =>
+      page(
+        'sk',
+        `<link rel="alternate" hreflang="sk" href="${o}/kontakt"><link rel="alternate" hreflang="de" href="${DE}/kontakt"><link rel="alternate" hreflang="en" href="${EN}/contact">`,
+        `<nav>${switcher}</nav><h1>Kontakt</h1>`,
+      ),
+  })
+const specific = `<a href="${DE}/kontakt">DE</a><a href="${EN}/contact">EN</a>`
+// the links to each language's home, shown before the switcher hydrates and without JavaScript
+const fallback = `<a href="${DE}/">DE</a><a href="${EN}/">EN</a>`
+const crossHost = hosts(specific)
+const withFallback = hosts(fallback + specific)
+const fallbackOnly = hosts(fallback)
+const unrelated = hosts('<a href="https://en.wikipedia.org/wiki/Freight_forwarder">EN</a><a href="https://partner.example/de">Deutsch</a>')
+afterAll(() => [good, bad, one, homeOnly, crossHost, withFallback, fallbackOnly, unrelated].forEach(s => s.server.stop(true)))
 
 test('a switcher that links the same page passes; going home is fine where the page has no counterpart', async () => {
   const outcome = await switcherKeepsPage(good.ctx())
@@ -33,6 +58,28 @@ test('junk: no switcher links on any inner page fails', async () => {
   expect(await switcherKeepsPage(homeOnly.ctx())).toMatchObject({
     state: 'fail',
     evidence: expect.stringContaining('has language switcher links in its HTML as served'),
+  })
+})
+
+test("a site with one host per language passes when the switcher links the page's counterpart on the other hosts", async () => {
+  expect(await switcherKeepsPage(crossHost.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 of 1 inner pages') })
+})
+
+test("links to each language's home beside the page-specific ones are a fallback, not a problem", async () => {
+  expect((await switcherKeepsPage(withFallback.ctx())).state).toBe('pass')
+})
+
+test("junk: only links to the other hosts' homes fails, naming the page's alternate", async () => {
+  const outcome = await switcherKeepsPage(fallbackOnly.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain(`/kontakt: the de link goes to ${DE}/, not to ${DE}/kontakt, its hreflang de`)
+  expect(outcome.evidence).toContain(`/kontakt: the en link goes to ${EN}/, not to ${EN}/contact, its hreflang en`)
+})
+
+test('junk: links labelled with a language to unrelated sites are no switcher', async () => {
+  expect(await switcherKeepsPage(unrelated.ctx())).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('none of 1 inner pages has language switcher links in its HTML as served'),
   })
 })
 
