@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env } from '../../env/index.ts'
-import { ai, checkoutFile, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
+import { ai, checkoutFiles, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
 
 const page = (body: string, head = '') => `<!doctype html><html><head><title>Acme</title>${head}</head><body>${body}</body></html>`
 
@@ -160,21 +160,52 @@ describe('a quote from a Markdown file of the checkout', () => {
   test('junk: an invented quote, or real pieces out of order, is rejected', () => {
     const outcome = judge('All copy lives in Contentful and is edited in its web app.')
     expect(outcome.state).toBe('error')
-    expect(outcome.evidence).toContain("isn't in the file it named")
+    expect(outcome.evidence).toContain("isn't in the checkout's docs")
     expect(judge('never in seed.ts … All copy lives in the CMS').state).toBe('error')
     expect(judge('the Payload admin (http://localhost:3000/admin)').state).toBe('error')
   })
 
-  test('the file is read only from inside the checkout', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'ai-source-'))
-    await Bun.write(join(dir, 'repo', 'README.md'), readme)
+  test('a table row quoted as written, link and code marks and cells, stands; one with a cell made up does not', () => {
+    const table = [
+      '| Site | URL | Folder |',
+      '| --- | --- | --- |',
+      '| Marketing site + blog | [www.camasys.com](https://www.camasys.com) | `frontend/apps/www` |',
+    ].join('\n')
+    const row = (quote: string) => verdictOf({ state: 'pass', evidence: 'Mapped.', quote, source: '' }, [], [table]).state
+    expect(row('Marketing site + blog | [www.camasys.com](https://www.camasys.com) | `fro\u2026')).toBe('pass')
+    expect(row('Marketing site + blog | [www.camasys.com](https://www.cam\u2026')).toBe('pass')
+    expect(row('Marketing site + blog | www.camasys.com | frontend/apps/www')).toBe('pass')
+    expect(row('Marketing site + blog | [www.camasys.com](https://www.camasys.com) | `frontend/apps/web`')).toBe('error')
+  })
+})
+
+describe('the checkout files a quote is held to', () => {
+  let dir: string
+  let app: string
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'ai-source-'))
+    await Bun.write(join(dir, 'repo', '.git', 'HEAD'), 'ref: refs/heads/main\n')
+    await Bun.write(join(dir, 'repo', 'README.md'), 'root readme')
+    await Bun.write(join(dir, 'repo', 'AGENTS.md'), 'root agents')
+    await Bun.write(join(dir, 'repo', 'docs', 'content.md'), 'content doc')
+    await Bun.write(join(dir, 'repo', 'frontend', 'apps', 'www', 'README.md'), 'app readme')
     await Bun.write(join(dir, 'secret.md'), 'outside')
-    const root = join(dir, 'repo')
-    expect(await checkoutFile(root, 'README.md')).toBe(readme)
-    expect(await checkoutFile(root, '../secret.md')).toBeUndefined()
-    expect(await checkoutFile(root, join(dir, 'secret.md'))).toBeUndefined()
-    expect(await checkoutFile(root, '')).toBeUndefined()
-    await rm(dir, { recursive: true, force: true })
+    app = join(dir, 'repo', 'frontend', 'apps', 'www')
+  })
+  afterAll(() => rm(dir, { recursive: true, force: true }))
+
+  test('without a source: the docs at the app folder and at the repository root', async () => {
+    expect((await checkoutFiles(app, '')).sort()).toEqual(['app readme', 'root agents', 'root readme'])
+  })
+
+  test('a source is resolved against the app folder and the repository root', async () => {
+    expect(await checkoutFiles(app, 'docs/content.md')).toContain('content doc')
+    expect(await checkoutFiles(app, '../../../docs/content.md')).toContain('content doc')
+  })
+
+  test('junk: nothing outside the repository is read, however it is named', async () => {
+    expect(await checkoutFiles(app, '../../../../secret.md')).not.toContain('outside')
+    expect(await checkoutFiles(app, join(dir, 'secret.md'))).not.toContain('outside')
   })
 })
 
@@ -242,7 +273,27 @@ describe('ai check against a page that talks to the judge', () => {
     expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, repo())).state).toBe('pass')
     expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('put its path relative to the current directory in `source`')
     judge({ state: 'pass', evidence: 'README.md says so.', quote: 'Content: edit it in the admin. The seed only bootstraps a f…', source: '' })
+    expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, repo())).state).toBe('pass')
+    judge({ state: 'pass', evidence: 'README.md says so.', quote: 'Content lives in Contentful.', source: 'README.md' })
     expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, repo())).state).toBe('error')
+  })
+
+  test('an app_dir asset: a quote from the README at the repository root stands, named or not', async () => {
+    const root = join(dir, 'camasys')
+    await Bun.write(join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n')
+    await Bun.write(
+      join(root, 'README.md'),
+      '## Content\n\nContent (pages, posts, header, footer, messages, 404) is edited in the admin at\n`localhost:3000/admin`; the seed only bootstraps it.\n',
+    )
+    await Bun.write(join(root, 'frontend', 'apps', 'www', 'package.json'), '{}')
+    const app = (): Context => ({ ...ctx(), asset: { ...ctx().asset, path: join(root, 'frontend', 'apps', 'www') } })
+    const quote = 'Content (pages, posts, header, footer, messages, 404) is edited in the ad…'
+    for (const source of ['../../../README.md', 'README.md', '']) {
+      judge({ state: 'pass', evidence: 'The root README says so.', quote, source })
+      expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, app())).state).toBe('pass')
+    }
+    judge({ state: 'pass', evidence: 'The root README says so.', quote: 'Content is edited in Sanity Studio.', source: '../../../README.md' })
+    expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, app())).state).toBe('error')
   })
 
   test('a judge that is not signed in says which variable signs it in, not just "claude exited 1"', async () => {
