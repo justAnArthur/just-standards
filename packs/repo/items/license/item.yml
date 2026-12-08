@@ -1,8 +1,10 @@
 id: license
-version: 2
+version: 3
 title: License
 label: license
-why: without a license nobody may legally use the code; with the wrong one the repo says something it shouldn't
+why: >-
+  without a license nobody may legally use the code; with the wrong one the repo says something it shouldn't. A private
+  client or company repo may instead reserve all rights in a proprietary LICENSE naming its holder
 applies_to: [repo]
 group: metadata
 tags: [legal]
@@ -17,9 +19,6 @@ sources:
   - title: 'Choose an open source license (by GitHub)'
     url: 'https://choosealicense.com/'
 check:
-  kind: github
-  expect:
-    - field: license
-      # an SPDX id GitHub recognised: NOASSERTION is a LICENSE file it couldn't read, OTHER one that is no known license
-      matches: '^[A-Za-z0-9][A-Za-z0-9.+-]*$'
-      not_matches: '^(NOASSERTION|NONE|OTHER)$'
+  # public: an SPDX id GitHub recognises (not NOASSERTION, NONE or OTHER); private: that, or a LICENSE, LICENSE.md,
+  # LICENSE.txt or COPYING at the root that reserves all rights and names its holder ("Copyright (c) <year> <holder>")
+  kind: script
