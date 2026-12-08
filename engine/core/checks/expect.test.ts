@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { assertValue, CHECK_HEADER, checkedSite, get, timed, turnedAway, wasRetried } from './expect.ts'
+import { assertValue, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried } from './expect.ts'
 import { setEnv } from '../env/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -59,7 +59,7 @@ describe('CHECK_BYPASS_TOKEN', () => {
   const seen: string[] = []
   const other = loopback({
     fetch(request) {
-      seen.push(`other${new URL(request.url).pathname}=${request.headers.get(CHECK_HEADER) ?? ''}`)
+      seen.push(`other${new URL(request.url).pathname}=${request.headers.get(CHECK_HEADER) ?? ''}${request.headers.get(VERCEL_BYPASS_HEADER) ? '+vercel' : ''}`)
       return new Response('elsewhere')
     },
   })
@@ -67,7 +67,9 @@ describe('CHECK_BYPASS_TOKEN', () => {
   const site = loopback({
     fetch(request) {
       const path = new URL(request.url).pathname
-      seen.push(`site${path}=${request.headers.get(CHECK_HEADER) ?? ''}`)
+      seen.push(
+        `site${path}=${request.headers.get(CHECK_HEADER) ?? ''}${request.headers.get(VERCEL_BYPASS_HEADER) === request.headers.get(CHECK_HEADER) && request.headers.get(CHECK_HEADER) ? '+vercel' : ''}`,
+      )
       if (path === '/away') return Response.redirect(`${elsewhere}/landing`, 302)
       if (path === '/here') return Response.redirect('/', 301)
       return new Response('home')
@@ -89,7 +91,13 @@ describe('CHECK_BYPASS_TOKEN', () => {
       expect(away.url).toBe(`${elsewhere}/landing`)
       expect(await away.text()).toBe('elsewhere')
       await (await get(`${elsewhere}/api`)).text()
-      expect(seen).toEqual(['site/here=test-bypass-token', 'site/=test-bypass-token', 'site/away=test-bypass-token', 'other/landing=', 'other/api='])
+      expect(seen).toEqual([
+        'site/here=test-bypass-token+vercel',
+        'site/=test-bypass-token+vercel',
+        'site/away=test-bypass-token+vercel',
+        'other/landing=',
+        'other/api=',
+      ])
     } finally {
       restore()
     }
