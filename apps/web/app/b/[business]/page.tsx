@@ -1,7 +1,19 @@
 import type { ReactNode } from 'react'
-import { cookies } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, defaultWorkerOf, NotAllowed, packsPicked, recipeOf, sourcesOf, teamOf } from '../../../src/businesses/index.ts'
+import { githubToken } from '../../../src/auth/index.ts'
+import {
+  adoptionOf,
+  assetsOf,
+  businessFor,
+  defaultWorkerOf,
+  NotAllowed,
+  packsPicked,
+  recipeOf,
+  sourcesOf,
+  teamOf,
+  trustableSources,
+} from '../../../src/businesses/index.ts'
 import { approvalsOf, fixOverlay, fixPullRequest, fixRunsOf, fixRunView, fixTargets, mayApprove, overlayFixes, repoOfAsset } from '../../../src/fixes/index.ts'
 import { github } from '../../../src/github/index.ts'
 import { OFF_HERE } from '../../../src/catalog/index.ts'
@@ -85,7 +97,8 @@ export default async function BusinessPage({
   const account = businesses.find(row => row.slug === slug)?.account ?? slug
   const crumbs = [{ label: 'Businesses', href: '/dashboard' }, { label: business.name }]
 
-  const { forms, items, changedAssets } = businessForms({ slug, business, assets, sources, standards, grid })
+  const trustable = await trustableSources(github(), business.role, sources, async () => githubToken(await headers()))
+  const { forms, items, changedAssets } = businessForms({ slug, business, assets, sources, standards, grid, trustable })
   // A cell's or an item's pane, by its URL: `?cell=<asset>:<pack/item>`, `?item=<pack/item>`.
   const lookup = (key: string) => {
     for (const { pack } of catalog) {

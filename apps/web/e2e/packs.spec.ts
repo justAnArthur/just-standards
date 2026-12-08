@@ -114,3 +114,101 @@ for (const viewport of [
     await expectAccessible(page)
     await shoot(page, 'packs-4-checked')
   })
+
+test('a pack source row: an owner trusts it, a member cannot unless an admin of its repo, and a refused removal says why', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  test.setTimeout(90_000)
+  const org = 'packstrust'
+  const mate = 'mate-packstrust'
+  const admin = 'admin-packstrust'
+  await signIn(page, baseURL, info, `${org}-owner`, `gho_${org}`)
+  await page.goto('/onboarding/repos')
+  const picker = page.getByRole('region', { name: `@${org}` })
+  await picker.getByRole('checkbox', { name: `${org}/${org}-www` }).click()
+  await picker.getByRole('button', { name: 'Save and continue' }).click()
+  await expect(page).toHaveURL(new RegExp(`/b/${org}$`))
+
+  const sources = (on: Page) => step(on, /Pick standards/).getByRole('region', { name: 'Pack sources' })
+  const source = (on: Page) =>
+    sources(on)
+      .getByRole('listitem')
+      .filter({ has: on.getByRole('link', { name: 'stubpacks/standards-stub' }) })
+  const trusted = (on: Page) => source(on).getByRole('switch', { name: 'Trusted' })
+  await sources(page).getByLabel('Add a pack source').fill('https://github.com/stubpacks/standards-stub')
+  await sources(page).getByRole('button', { name: 'Add source' }).click()
+  await expect(source(page)).toBeVisible()
+
+  // The owner trusts it, and it stays trusted after a reload; then not.
+  await expect(trusted(page)).not.toBeChecked()
+  await trusted(page).click()
+  await expect(source(page)).toContainText('Its checks get the run’s read-only repo token.')
+  await expect(source(page).getByRole('alert')).toHaveCount(0)
+  await page.reload()
+  await expect(trusted(page)).toBeChecked()
+  await trusted(page).click()
+  await expect(source(page)).toContainText('Untrusted: a run with its packs gets no GitHub token.')
+  await page.reload()
+  await expect(trusted(page)).not.toBeChecked()
+
+  // Read again goes through.
+  await source(page).getByRole('button', { name: 'Read again' }).click()
+  await expect(source(page).getByRole('button', { name: 'Read again' })).toBeEnabled()
+  await expect(source(page).getByRole('alert')).toHaveCount(0)
+
+  // A member sees the switch, off to them, with why: only an owner, or an admin of the source's repo, trusts it.
+  await page.goto(`/b/${org}/settings#team`)
+  for (const login of [mate, admin]) {
+    await page.getByLabel('Invite by GitHub login').fill(`@${login}`)
+    await page.getByRole('button', { name: 'Invite', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Invites' })).toContainText(`@${login}`)
+  }
+  const theirs = await browser.newContext()
+  const matePage = await theirs.newPage()
+  await signIn(matePage, baseURL, info, mate, `gho_${mate}-org`)
+  await matePage.goto(`/b/${org}?change=standards`)
+  await expect(trusted(matePage)).toBeDisabled()
+  await expect(source(matePage)).toContainText('Only an owner of the business, or an admin of stubpacks/standards-stub, can change it.')
+  await theirs.close()
+
+  // A member who is an admin of the source's repo on GitHub trusts it, and untrusts it.
+  const adminContext = await browser.newContext()
+  const adminPage = await adminContext.newPage()
+  await signIn(adminPage, baseURL, info, admin, `gho_${admin}-repoadmin`)
+  await adminPage.goto(`/b/${org}?change=standards`)
+  await expect(trusted(adminPage)).toBeEnabled()
+  await expect(source(adminPage)).not.toContainText('can change it')
+  await trusted(adminPage).click()
+  await expect(source(adminPage)).toContainText('Its checks get the run’s read-only repo token.')
+  await expect(source(adminPage).getByRole('alert')).toHaveCount(0)
+  await adminPage.reload()
+  await expect(trusted(adminPage)).toBeChecked()
+  await trusted(adminPage).click()
+  await expect(source(adminPage)).toContainText('Untrusted: a run with its packs gets no GitHub token.')
+  await adminPage.reload()
+  await expect(trusted(adminPage)).not.toBeChecked()
+  await adminContext.close()
+
+  // The business follows only the source's pack: removing the source is refused, in words.
+  await page.goto(`/b/${org}?change=standards`)
+  const standards = step(page, /Pick standards/)
+  await standards.getByRole('checkbox', { name: 'Every pack' }).click()
+  await standards.getByRole('checkbox', { name: 'Every pack' }).click()
+  await standards.getByRole('button', { name: /^stubpacks\/standards-stub Pack source/ }).click()
+  await standards.getByRole('checkbox', { name: 'Stub web', exact: true }).click()
+  await standards.getByRole('button', { name: /Save/ }).click()
+  await expect(standards.getByText('Saved.')).toBeVisible()
+  await source(page).getByRole('button', { name: 'Remove' }).click()
+  await expect(source(page).getByRole('alert')).toHaveText("The business follows only stubpacks/standards-stub's packs: pick another pack first.")
+
+  // With a built-in pack on too, it goes.
+  await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
+  await standards.getByRole('button', { name: /Save/ }).click()
+  await expect(standards.getByText('Saved.')).toBeVisible()
+  await source(page).getByRole('button', { name: 'Remove' }).click()
+  await expect(source(page)).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'stubpacks/standards-stub' })).toHaveCount(0)
+})

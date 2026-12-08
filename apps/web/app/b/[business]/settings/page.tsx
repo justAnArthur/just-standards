@@ -1,6 +1,20 @@
+import { headers } from 'next/headers'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { adoptionOf, assetsOf, businessFor, CONTEXT_MAX, defaultWorkerOf, NotAllowed, sourcesOf, teamOf, today } from '../../../../src/businesses/index.ts'
+import { githubToken } from '../../../../src/auth/index.ts'
+import {
+  adoptionOf,
+  assetsOf,
+  businessFor,
+  CONTEXT_MAX,
+  defaultWorkerOf,
+  NotAllowed,
+  sourcesOf,
+  teamOf,
+  today,
+  trustableSources,
+} from '../../../../src/businesses/index.ts'
+import { github } from '../../../../src/github/index.ts'
 import { failStale } from '../../../../src/execution/index.ts'
 import { machinesOf, workersOf } from '../../../../src/machines/index.ts'
 import { gridOf } from '../../../../src/results/index.ts'
@@ -60,7 +74,8 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
     )
   ).flat()
   const owner = business.role === 'owner'
-  const { forms } = businessForms({ slug, business, assets, sources, standards, grid })
+  const trustable = await trustableSources(github(), business.role, sources, async () => githubToken(await headers()))
+  const { forms } = businessForms({ slug, business, assets, sources, standards, grid, trustable })
   const account = businesses.find(row => row.slug === slug)?.account ?? slug
   const titles = new Map(standards.catalog.flatMap(({ pack }) => pack.entries.map(item => [item.key, item.title] as const)))
   const repos = assets.filter(asset => asset.kind === 'repo')

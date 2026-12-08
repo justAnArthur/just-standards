@@ -215,20 +215,22 @@ export interface SourceView {
   items: number
   readAt: string
   refresh: () => Promise<FormResult>
-  remove: () => Promise<void>
-  trust: (trusted: boolean) => Promise<void>
+  remove: () => Promise<FormResult>
+  /** Missing when the user may not trust it: only an owner of the business, or an admin of its repo, can. */
+  trust?: (trusted: boolean) => Promise<FormResult>
 }
 
 function SourceRow({ source }: { source: SourceView }) {
+  const { trust } = source
   const [busy, setBusy] = useState<'refresh' | 'remove' | 'trust'>()
   const [error, setError] = useState<string>()
-  const run = (what: 'refresh' | 'remove' | 'trust', work: () => Promise<FormResult | void>) => {
+  const run = (what: 'refresh' | 'remove' | 'trust', work: () => Promise<FormResult>) => {
     setBusy(what)
     setError(undefined)
     startTransition(async () => {
       const result = await work().catch(e => ({ error: e instanceof Error ? e.message : String(e) }))
       setBusy(undefined)
-      if (result && 'error' in result && result.error) setError(result.error)
+      if (result.error) setError(result.error)
     })
   }
   return (
@@ -257,11 +259,12 @@ function SourceRow({ source }: { source: SourceView }) {
           label="Trusted"
           size="compact"
           checked={source.trusted}
-          disabled={busy === 'trust'}
-          onCheckedChange={trusted => run('trust', () => source.trust(trusted))}
+          disabled={!trust || busy === 'trust'}
+          onCheckedChange={trusted => trust && run('trust', () => trust(trusted))}
         />
         <span className="min-w-0 flex-1 text-caption text-muted-foreground">
           {source.trusted ? 'Its checks get the run’s read-only repo token.' : 'Untrusted: a run with its packs gets no GitHub token.'}
+          {!trust && ` Only an owner of the business, or an admin of ${source.repo}, can change it.`}
         </span>
         <Button type="button" variant="ghost" size="compact" loading={busy === 'refresh'} onClick={() => run('refresh', source.refresh)}>
           Read again

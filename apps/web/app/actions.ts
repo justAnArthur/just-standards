@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { start } from 'workflow/api'
-import { auth, currentUser } from '../src/auth/index.ts'
+import { auth, currentUser, githubToken } from '../src/auth/index.ts'
 import { ZodError, z } from 'zod'
 import {
   addPackSource,
@@ -203,16 +203,28 @@ export async function refreshPackSourceAction(slug: string, sourceId: string): P
   return { saved: true }
 }
 
-export async function removePackSourceAction(slug: string, sourceId: string) {
+// A refusal comes back as a result: a thrown one reaches the browser as React's minified error #441, its words lost.
+export async function removePackSourceAction(slug: string, sourceId: string): Promise<FormResult> {
   const user = await signedIn()
-  await removePackSource(await db(), user.id, slug, sourceId)
+  try {
+    await removePackSource(await db(), user.id, slug, sourceId)
+  } catch (error) {
+    return refusal(error)
+  }
   revalidatePath(`/b/${slug}`)
+  return { saved: true }
 }
 
-export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean) {
+export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean): Promise<FormResult> {
   const user = await signedIn()
-  await setSourceTrusted(await db(), user.id, slug, sourceId, trusted)
+  try {
+    // A member who is an admin of the source's repo may too: GitHub is asked now, with their token.
+    await setSourceTrusted(await db(), github(), user.id, slug, sourceId, trusted, async () => githubToken(await headers()))
+  } catch (error) {
+    return refusal(error)
+  }
   revalidatePath(`/b/${slug}`)
+  return { saved: true }
 }
 
 /** Waives an item on one asset (or every asset, `assetId` null): it isn't checked until the date. */

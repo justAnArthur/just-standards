@@ -54,3 +54,24 @@ test('lists every page of the user installations', async () => {
     server.stop()
   }
 })
+
+test('a repo admin is told by the repo’s permissions, as the user; a repo they can’t see is not theirs', async () => {
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      expect(request.headers.get('authorization')).toBe('Bearer user-token')
+      const path = new URL(request.url).pathname
+      if (path === '/repos/utegsk/standards-uteg') return Response.json({ id: 1, full_name: 'utegsk/standards-uteg', permissions: { admin: true, push: true } })
+      if (path === '/repos/utegsk/www') return Response.json({ id: 2, full_name: 'utegsk/www', permissions: { admin: false, push: true } })
+      return Response.json({ message: 'Not Found' }, { status: 404 })
+    },
+  })
+  try {
+    const api = new GithubApi(`http://localhost:${server.port}`)
+    expect(await api.repoAdmin('user-token', 'utegsk/standards-uteg')).toBe(true)
+    expect(await api.repoAdmin('user-token', 'utegsk/www')).toBe(false)
+    expect(await api.repoAdmin('user-token', 'utegsk/secret')).toBe(false)
+  } finally {
+    server.stop()
+  }
+})
