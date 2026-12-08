@@ -86,6 +86,31 @@ test('a root layout from an imported factory (payload-www) or layout (Payload ad
   expect((await run(reexported)).state).toBe('pass')
 })
 
+test("a root layout that exports the factory's default and metadata in one destructuring passes", async () => {
+  const shared = `import { createRootLayoutExports } from '@justanarthur/payload-www/render-pages'\nimport configPromise from '@payload-config'\nimport '../app.css'\n\nexport const { default: RootLayout, metadata, generateMetadata, generateStaticParams } = createRootLayoutExports(\n  { _payloadConfig: configPromise },\n  { htmlAttrs: (locale) => ({ lang: locale }) },\n)\n`
+  expect(await run({ 'src/app/(frontend)/[locale]/layout.tsx': shared, ...payloadAdmin })).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining(
+      'src/app/(frontend)/[locale]/layout.tsx (<html> from createRootLayoutExports from @justanarthur/payload-www/render-pages; metadata and generateMetadata from createRootLayoutExports())',
+    ),
+  })
+  // destructured first, exported by name; or re-exported from the helper
+  const later = factoryLayout('')
+    .replace('generateStaticParams }', 'generateStaticParams, generateMetadata }')
+    .replace('export { generateStaticParams }', 'export { generateStaticParams, generateMetadata }')
+  expect((await run({ 'app/layout.tsx': later })).state).toBe('pass')
+  const reexported = factoryLayout("export { metadata } from '@justanarthur/payload-www/metadata'")
+  expect((await run({ 'app/layout.tsx': reexported })).evidence).toContain('metadata re-exported from @justanarthur/payload-www/metadata')
+})
+
+test('junk: metadata destructured from the factory but never exported still fails', async () => {
+  const unexported = factoryLayout('').replace('generateStaticParams }', 'generateStaticParams, metadata }')
+  expect(await run({ 'app/layout.tsx': unexported, 'app/page.tsx': 'export default () => <h1>Hi</h1>\n' })).toEqual({
+    state: 'fail',
+    evidence: 'app/layout.tsx exports neither metadata nor generateMetadata',
+  })
+})
+
 test('junk: a factory layout does not excuse head tags by hand, an empty title, or no metadata anywhere', async () => {
   const head = await run({
     'src/app/(frontend)/[locale]/layout.tsx': factoryLayout(siteMetadata),
