@@ -58,6 +58,8 @@ export interface SandboxExecutorOptions {
    * setup-token`) or ANTHROPIC_API_KEY. Given to the checks' process only; redacted from what the run keeps.
    */
   claude?: { CLAUDE_CODE_OAUTH_TOKEN?: string; ANTHROPIC_API_KEY?: string }
+  /** The PageSpeed Insights key the speed checks read as PSI_KEY. */
+  psiKey?: string
 }
 
 /** Every occurrence of each secret in `text`, replaced. */
@@ -339,10 +341,10 @@ export class SandboxExecutor implements Executor {
 
   async run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    const { snapshotId, chromium, claude = {} } = this.options
+    const { snapshotId, chromium, claude = {}, psiKey } = this.options
     const { sandbox, stop } = await this.boot(request.prepared?.base ?? snapshotId, request.runId, signal)
     signal?.addEventListener('abort', stop, { once: true })
-    const secrets = [request.githubToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY]
+    const secrets = [request.githubToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY, psiKey]
     try {
       let checkouts = request.prepared?.checkouts ?? []
       let notes: string[] = []
@@ -359,6 +361,7 @@ export class SandboxExecutor implements Executor {
       if (request.githubToken) env.GH_TOKEN = request.githubToken
       if (claude.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = claude.CLAUDE_CODE_OAUTH_TOKEN
       if (claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
+      if (psiKey) env.PSI_KEY = psiKey
 
       let exitCode = 0
       let stderr = notes.length ? `${notes.join('\n')}\n` : ''
