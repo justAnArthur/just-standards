@@ -20,6 +20,11 @@ const twin = (origin: string) => {
 
 /** The header a site owner's firewall rule bypasses its challenge for: its value is CHECK_BYPASS_TOKEN. */
 export const CHECK_HEADER = 'x-standards-check'
+/**
+ * Vercel's Protection Bypass for Automation header: a Vercel-hosted site whose project's automation bypass secret is the
+ * same token lets the checker past its deployment protection and platform challenges, which a WAF rule can't skip.
+ */
+export const VERCEL_BYPASS_HEADER = 'x-vercel-protection-bypass'
 
 /** The origins of the sites being checked: only they get CHECK_HEADER, never PageSpeed, W3C, npm or a third party. */
 const sites = new Set<string>()
@@ -53,7 +58,7 @@ export function headersFor(url: string, { token = true } = {}) {
   const value = token ? bypassToken() : undefined
   const extra = extraHeaders.get(origin)
   if (!value || !sites.has(origin)) return extra
-  return { [CHECK_HEADER]: value, ...extra }
+  return { [CHECK_HEADER]: value, [VERCEL_BYPASS_HEADER]: value, ...extra }
 }
 
 /** While a preview is checked: production origins (with and without `www.`) → the preview's origin. */
