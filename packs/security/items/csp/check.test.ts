@@ -103,6 +103,45 @@ test("a nonce policy whose page scripts carry no nonce fails: it blocks the site
   expect((await csp(ctx)).evidence).toContain("2 of the page's 2 scripts carry no matching nonce")
 })
 
+// a Next 16 App Router page under a per-request nonce, as Infinity serves it: Next's scripts carry the nonce, and the one
+// inline script React writes without it (the $RT timing line of a streamed boundary) is allowed by its sha256 hash
+const RT = 'requestAnimationFrame(function(){$RT=performance.now()});'
+const RT_HASH = new Bun.CryptoHasher('sha256').update(RT).digest('base64')
+const nextPage = (n: number, inline = RT) =>
+  `<!DOCTYPE html><html lang="sk"><head><script src="/_next/static/chunks/webpack.js" async=""></script><script src="/_next/static/chunks/polyfills.js" noModule="" nonce="n${n}"></script></head><body><main><h1>Infinity</h1></main><script>${inline}</script><script nonce="n${n}">(self.__next_f=self.__next_f||[]).push([0])</script><script nonce="n${n}">self.__next_f.push([1,"1:\\"$Sreact.fragment\\"\\n"])</script><script type="application/ld+json">{"@type":"Organization"}</script></body></html>`
+const nonceAndHash = (n: number) =>
+  `default-src 'self'; script-src 'self' 'nonce-n${n}' 'sha256-${RT_HASH}' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'`
+
+test('a nonce and a hash: an inline script without the nonce runs when its hash is listed', async () => {
+  const ctx = serve((_, n) => ({ headers: { 'content-security-policy': nonceAndHash(n) }, body: nextPage(n) }))
+  expect(await csp(ctx)).toEqual({
+    state: 'pass',
+    evidence: "an enforced policy restricts scripts with a fresh nonce per response, with object-src 'none' and a base-uri, on 3 pages",
+  })
+})
+
+test('junk: an inline script with neither the nonce nor a listed hash fails, under a nonce and hash policy', async () => {
+  const ctx = serve((_, n) => ({ headers: { 'content-security-policy': nonceAndHash(n) }, body: nextPage(n, 'alert(1)') }))
+  expect((await csp(ctx)).evidence).toContain("a nonce or hash policy, but 1 of the page's 5 scripts carry no matching nonce and hash to no listed hash")
+})
+
+test('a hash policy holds the page to its hashes: a listed inline script passes, an unlisted one fails', async () => {
+  const policy = `script-src 'self' 'sha256-${RT_HASH}'; object-src 'none'; base-uri 'self'`
+  const page = (inline: string) => `<html><body><script src="/app.js"></script><script>${inline}</script></body></html>`
+  expect((await csp(serve(() => ({ headers: { 'content-security-policy': policy }, body: page(RT) })))).state).toBe('pass')
+  expect((await csp(serve(() => ({ headers: { 'content-security-policy': policy }, body: page('boot()') })))).evidence).toContain(
+    "1 of the page's 2 scripts carry no matching nonce and hash to no listed hash",
+  )
+})
+
+test("'unsafe-inline' beside a nonce or a hash passes: CSP2 browsers ignore it, CSP1 browsers need it", async () => {
+  const ctx = serve((_, n) => ({
+    headers: { 'content-security-policy': nonceAndHash(n).replace("script-src 'self'", "script-src 'self' 'unsafe-inline'") },
+    body: nextPage(n),
+  }))
+  expect((await csp(ctx)).state).toBe('pass')
+})
+
 test('Report-Only alone and an unsafe-inline policy fail', async () => {
   const reportOnly = await csp(serve(() => ({ headers: { 'content-security-policy-report-only': STRICT } })))
   expect(reportOnly.evidence).toContain('only Content-Security-Policy-Report-Only, which blocks nothing; it holds scripts already')
