@@ -2,7 +2,6 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
-import { setEnv } from '../../env/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -99,9 +98,8 @@ describe.skipIf(!available)('visit', () => {
     }
   })
 
-  test("CHECK_BYPASS_TOKEN goes to the checked site's pages, never to another origin, a redirect to one included", async () => {
-    const restore = setEnv({ CHECK_BYPASS_TOKEN: 'test-bypass-token' })
-    checkedSite(`${base}/`)
+  test("an asset's bypass secret goes to the checked site's pages, never to another origin, a redirect to one included", async () => {
+    checkedSite(`${base}/`, 'test-bypass-token')
     try {
       tokenSeen.length = 0
       const v = await visit(`${base}/checked`, { viewport: 'mobile' })
@@ -113,7 +111,8 @@ describe.skipIf(!available)('visit', () => {
       expect(tokenSeen.filter(seen => seen.startsWith('127.0.0.1')).length).toBeGreaterThan(1)
       expect(tokenSeen.filter(seen => seen.startsWith('127.0.0.1') && !seen.endsWith('='))).toEqual([])
     } finally {
-      restore()
+      // an empty secret is none: the tests after this one check the site without it
+      checkedSite(`${base}/`, '')
     }
   })
 

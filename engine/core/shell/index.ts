@@ -1,8 +1,12 @@
-import { env, toolEnv } from '../env/index.ts'
+import { env, hostEnv, toolEnv } from '../env/index.ts'
 // Running programs: a command's output, the gh binary, and reading a process's output line by line.
 
+/**
+ * Runs a host tool the engine trusts (git, gh) and returns what it printed. It gets `hostEnv()`: gh keeps GH_TOKEN, but
+ * no registry or API token and no site's bypass secret reaches it. A checked repo's own code goes through `exec`.
+ */
 export async function run(cmd: string[], cwd?: string) {
-  const proc = Bun.spawn(cmd, { cwd, stdout: 'pipe', stderr: 'pipe' })
+  const proc = Bun.spawn(cmd, { cwd, env: hostEnv(), stdout: 'pipe', stderr: 'pipe' })
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   return { ok: code === 0, stdout, stderr: stderr.trim() }
 }

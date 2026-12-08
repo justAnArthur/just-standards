@@ -7,7 +7,7 @@ import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
 import { CHECK_HEADER, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
-import { env } from '../../env/index.ts'
+import { env, hostEnv } from '../../env/index.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
 // The functions handed to `page.evaluate` run in the page. The project's lib has no DOM (it would clash with Bun's
@@ -96,11 +96,12 @@ let launched: Promise<Browser> | undefined
 let working: LaunchOptions | undefined
 
 async function launch() {
-  if (working) return chromium.launch({ ...working, headless: true })
+  // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
+  if (working) return chromium.launch({ ...working, env: hostEnv(), headless: true })
   const tried: string[] = []
   for (const options of candidates()) {
     try {
-      const browser = await chromium.launch({ ...options, headless: true })
+      const browser = await chromium.launch({ ...options, env: hostEnv(), headless: true })
       working = options
       return browser
     } catch (error) {
@@ -316,7 +317,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
     async context => {
       const result: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
       // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
-      // CHECK_BYPASS_TOKEN set, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
+      // a bypass secret, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
       if (rewriting()) {
         await context.route('**/*', async route => {
           const request = route.request()

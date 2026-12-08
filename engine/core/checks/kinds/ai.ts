@@ -1,7 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
-import { env } from '../../env/index.ts'
+import { env, toolEnv } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -101,10 +101,14 @@ const MAY_ADDRESS_JUDGE = [
 // Markers of a Claude Code session this process may run inside; a nested `claude` would join it.
 export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|ANTHROPIC_)/.test(name)))
 
-/** The judge's environment: no session markers, but the sign-in a sandbox gives it (no one logged in there). */
-export function judgeEnv(e = env()): Record<string, string | undefined> {
+/**
+ * The judge's environment: what a checked repo's tools get (`toolEnv`: PATH, a home, a locale) and the sign-in a sandbox
+ * gives it (no one logged in there). Never the run's GitHub, registry or PageSpeed token, nor a site's bypass secret:
+ * it runs in the checkout, where the repo's own `.claude` config could start a program.
+ */
+export function judgeEnv(e = env()): Record<string, string> {
   const { CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY } = e
-  return { ...cleanEnv(), ...(CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN } : {}), ...(ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY } : {}) }
+  return { ...toolEnv(), ...(CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN } : {}), ...(ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY } : {}) }
 }
 
 const SIGN_IN = /log ?in|logged in|api key|oauth|authenticat|unauthori[sz]ed|\b401\b|credential|token/i
@@ -397,14 +401,39 @@ export const markdownText = (markdown: string) =>
     .replace(/!?\[([^\]]*)\]\[[^\]]*\]/g, '$1')
     .replace(/<[^>]+>/g, ' ')
 
+const ELLIPSIS = /…|\.{3,}/
+
 /** A quote in pieces, split where the judge cut it with an ellipsis; each compacted, empty ones dropped. */
 const piecesOf = (quote: string, markdown: boolean) =>
   quote
-    .split(/…|\.{3,}/)
+    .split(ELLIPSIS)
     // a link the judge cut short (`[site](https://si…`) reads as its text
     .map(piece => (markdown ? markdownText(piece.replace(/\]\([^)]*$/, ']')) : piece))
     .map(compact)
     .filter(Boolean)
+
+/**
+ * A piece of a quote cut with an ellipsis is evidence only this long or longer: `the … and … CMS` would be found on
+ * almost any page. Counted as `quoteLength` counts, after compacting.
+ */
+export const MIN_FRAGMENT_CHARS = 12
+/** The pieces of a cut quote must hold this much of its text, ellipses left out: what a link's address took is not. */
+export const MIN_FRAGMENT_COVERAGE = 0.6
+
+const lengthOf = (pieces: string[]) => pieces.reduce((sum, piece) => sum + quoteLength(piece), 0)
+
+/**
+ * Why a quote cut with an ellipsis rests on too little to be looked for, or undefined when it may (or isn't cut): a
+ * piece under MIN_FRAGMENT_CHARS, or pieces that hold under MIN_FRAGMENT_COVERAGE of its text.
+ */
+export function cutTooShort(quote: string, pieces = piecesOf(quote, false)): string | undefined {
+  if (!ELLIPSIS.test(quote)) return undefined
+  const short = pieces.find(piece => quoteLength(piece) < MIN_FRAGMENT_CHARS)
+  if (short !== undefined) return `a piece of it ("${short}") is under ${MIN_FRAGMENT_CHARS} characters`
+  const whole = quoteLength(quote.replace(new RegExp(ELLIPSIS.source, 'g'), ' '))
+  if (!pieces.length || lengthOf(pieces) < MIN_FRAGMENT_COVERAGE * whole) return `its pieces hold under ${Math.round(MIN_FRAGMENT_COVERAGE * 100)}% of its text`
+  return undefined
+}
 
 const inOrder = (text: string, pieces: string[]) => {
   let from = 0
@@ -420,7 +449,7 @@ const inOrder = (text: string, pieces: string[]) => {
  * Whether the judge's quote is written in what it was shown of the pages or in a file of the checkout: a quote it made up
  * rests on nothing. A quote from a file is read as Markdown on both sides, so a table row or a link quoted as written
  * matches the cells and link text. A quote the judge cut short with an ellipsis matches when each of its pieces is there,
- * in order.
+ * in order, and the pieces are long enough to mean something (`cutTooShort`).
  */
 export function quoted(quote: string, pages: Fields[], files: string[] = []) {
   const onPage = piecesOf(quote, false)
@@ -428,7 +457,10 @@ export function quoted(quote: string, pages: Fields[], files: string[] = []) {
   const shown = pages.map(fields =>
     compact([fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')),
   )
-  return shown.some(text => inOrder(text, onPage)) || files.some(file => inOrder(compact(markdownText(file)), inFile))
+  return (
+    (!cutTooShort(quote, onPage) && shown.some(text => inOrder(text, onPage))) ||
+    (!cutTooShort(quote, inFile) && files.some(file => inOrder(compact(markdownText(file)), inFile)))
+  )
 }
 
 interface Verdict {
@@ -451,6 +483,11 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
     : ''
   const evidence = `${verdict.evidence.trim()}${quote && !verdict.evidence.includes(quote) ? ` Quote: "${quote.slice(0, 160)}".` : ''}${note}`
   if (!pages.length && !files.length) return { state: verdict.state, evidence }
+  // too short as the page reads it and as a file reads it (a link's address dropped): nothing to look for
+  const cuts = quote ? [pages.length ? cutTooShort(quote) : undefined, files.length ? cutTooShort(quote, piecesOf(quote, true)) : undefined] : []
+  const cut = cuts.find(Boolean)
+  if (cut && cuts.every((reason, i) => reason || !(i === 0 ? pages.length : files.length)))
+    return { state: 'error', evidence: `the judge cut its quote too short to rest on, ${cut} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
   if (quote && !quoted(quote, pages, files)) {
     const where = files.length ? (pages.length ? "on the page or in the checkout's docs" : "in the checkout's docs") : 'on the page'
     return { state: 'error', evidence: `the judge quoted text that isn't ${where} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
@@ -480,7 +517,9 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   const args = [claude, '-p', '--model', check.model, '--output-format', 'json', '--json-schema', SCHEMA]
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
-    proc = Bun.spawn([...args, '--tools', ...TOOLS, '--allowedTools', ...TOOLS, '--no-session-persistence'], {
+    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
+    const isolated = ['--setting-sources', 'user', '--strict-mcp-config']
+    proc = Bun.spawn([...args, '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...isolated, '--no-session-persistence'], {
       cwd,
       env: judgeEnv(),
       // on stdin: the pages make the prompt long

@@ -1,4 +1,4 @@
-import type { Outcome } from '../../workspace/index.ts'
+import { type Outcome, secretOf } from '../../workspace/index.ts'
 import { checkedSite } from '../expect.ts'
 import { ai } from './ai.ts'
 import { browserCheck } from './browser.ts'
@@ -15,9 +15,9 @@ export type { Context } from '../context.ts'
 
 export async function runCheck(ctx: Context): Promise<Outcome> {
   const { check } = ctx.item
-  // the site's own origin gets CHECK_BYPASS_TOKEN, for its firewall's bypass rule; no other host does
-  if (ctx.asset.url) checkedSite(ctx.asset.url)
   try {
+    // the site's own origin gets its asset's bypass secret, for its firewall's bypass rule; no other host does
+    if (ctx.asset.url) checkedSite(ctx.asset.url, ctx.asset.check_bypass ? await secretOf(ctx.wsDir, ctx.asset.check_bypass) : undefined)
     if (check.kind === 'http') return await http(check, ctx)
     if (check.kind === 'repo') return await repo(check, ctx)
     if (check.kind === 'github') return await github(check, ctx)
