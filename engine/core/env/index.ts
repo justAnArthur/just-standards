@@ -49,10 +49,15 @@ export const Env = z.object({
   GITHUB_TOKEN: z.string().optional(),
   /**
    * npm's own variable for a registry token: where it is set, checks ask GitHub Packages with it before GH_TOKEN. A
-   * sandbox run sets it to a token that reads only packages, of every repo the GitHub App is installed on: a private
-   * package's access comes from its own repo, which the run's repo token doesn't cover.
+   * sandbox run never sets it for the checks: the packages token goes to the install alone, and the latest versions
+   * of the repo's private packages are read before the checks, into STANDARDS_NPM_LATEST.
    */
   NODE_AUTH_TOKEN: z.string().optional(),
+  /**
+   * A JSON file of `{ "<registry> <package>": "<latest version>" }`, read before the registry is asked: written before
+   * the checks by `engine/cli/npm-latest.ts`, the one step that holds the packages token.
+   */
+  STANDARDS_NPM_LATEST: z.string().optional(),
 
   /**
    * What `claude -p` (an AI check's judge) signs in with where no one logged in, a sandbox: a long-lived token from
@@ -60,12 +65,6 @@ export const Env = z.object({
    */
   CLAUDE_CODE_OAUTH_TOKEN: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
-
-  /**
-   * A shared secret, per account, sent as `x-standards-check` on every request to a checked site's own origin (and
-   * never to another host), so the site's firewall can let the checker through: see packs/README.md.
-   */
-  CHECK_BYPASS_TOKEN: z.string().optional(),
 
   /** Set on CI: a test that needs a tool fails there when the tool is missing, instead of skipping. */
   CI: z.string().optional(),
@@ -81,6 +80,8 @@ export const Env = z.object({
   TMPDIR: z.string().optional(),
   TEMP: z.string().optional(),
   TMP: z.string().optional(),
+  USER: z.string().optional(),
+  LOGNAME: z.string().optional(),
   LANG: z.string().optional(),
   LC_ALL: z.string().optional(),
   NODE_ENV: z.string().optional(),
@@ -109,6 +110,8 @@ export const TOOL_VARS = [
   'TMPDIR',
   'TEMP',
   'TMP',
+  'USER',
+  'LOGNAME',
   'LANG',
   'LC_ALL',
   'NODE_ENV',
@@ -126,6 +129,26 @@ export function toolEnv(extra: Record<string, string> = {}): Record<string, stri
   const all = env()
   const kept = Object.fromEntries(TOOL_VARS.flatMap(name => (all[name] ? [[name, all[name]]] : [])))
   return { ...kept, CI: '1', ...extra }
+}
+
+/** The variable a workspace secret named `name` is read from before `secrets.yml`: `check-bypass` → STANDARDS_SECRET_CHECK_BYPASS. */
+export const secretVar = (name: string) => `STANDARDS_SECRET_${name.toUpperCase().replace(/[^A-Z0-9]/g, '_')}`
+
+/** A workspace secret handed in through the environment (a sandbox run's), if it is. */
+export const secretFromEnv = (name: string): string | undefined => process.env[secretVar(name)] || undefined
+
+/**
+ * Variables only the engine's own code may read: a registry or API token, a site's bypass secret. Never passed to a
+ * program it starts, not even a host tool like git or gh (see `hostEnv`).
+ */
+const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|PSI_KEY|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|STANDARDS_SECRET_.+)$/
+
+/**
+ * The environment for a host tool the engine trusts (git, gh, Chromium, ffprobe): the engine's own, without the
+ * variables in ENGINE_ONLY. gh keeps GH_TOKEN. A program from a checked repo gets `toolEnv` instead.
+ */
+export function hostEnv(): Record<string, string> {
+  return Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value === undefined || ENGINE_ONLY.test(name) ? [] : [[name, value]])))
 }
 
 /** For tests: sets `vars` in process.env; the returned function puts each one back as it was, unset ones removed. */

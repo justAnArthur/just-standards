@@ -3,9 +3,9 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readable } from '../checks/index.ts'
-import { loadWorkspace, type RunRecord } from '../workspace/index.ts'
+import { loadWorkspace, type RunRecord, secretOf } from '../workspace/index.ts'
 import { run } from '../shell/index.ts'
-import { checkPreview, hasPreviews, previewUrl, secretOf } from './preview.ts'
+import { checkPreview, hasPreviews, previewUrl } from './preview.ts'
 
 const SECRET = 'not-a-real-bypass'
 let dir = ''
@@ -148,7 +148,7 @@ test('an item that reads the code is checked in the worktree, though the repo is
 })
 
 test('a missing secret names the file', async () => {
-  expect(secretOf(dir, 'nope')).rejects.toThrow(`no secret nope in ${join(dir, 'secrets.yml')}`)
+  expect(secretOf(dir, 'nope')).rejects.toThrow(`no secret nope: set STANDARDS_SECRET_NOPE or put it in ${join(dir, 'secrets.yml')}`)
 })
 
 test('an AI check reads the page without scripts, styles, SVG, comments or class names', async () => {

@@ -1,6 +1,10 @@
 import { afterAll, expect, test } from 'bun:test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { alias } from '../../core/checks/index.ts'
-import { GITHUB_PACKAGES, scopedLatest, scopeRegistries, Unreadable } from './npm.ts'
+import { setEnv } from '../../core/env/index.ts'
+import { GITHUB_PACKAGES, prefetchScoped, scopedLatest, scopeRegistries, Unreadable } from './npm.ts'
 
 // GitHub Packages' npm registry, served locally: the packument (it answers 405 to /latest) to a token that may read
 // packages, 401 without one, 403 to a token without Packages: read, 404 for a package the token can't see.
@@ -50,4 +54,36 @@ test('GitHub Packages that the token can’t read are Unreadable, saying what th
   const unseen = await why('ghs_packages', '@utegsk/swr-openapi')
   expect(unseen).toBeInstanceOf(Unreadable)
   expect((unseen as Error).message).toContain("GitHub Packages shows the run's GitHub token no such package")
+})
+
+test('prefetchScoped reads the latest version of each private dependency the repo maps to a registry, with the token it is given', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'npm-prefetch-'))
+  try {
+    await Bun.write(join(dir, '.npmrc'), '@utegsk:registry=https://npm.pkg.github.com/\n')
+    await Bun.write(
+      join(dir, 'apps', 'www', 'package.json'),
+      JSON.stringify({ dependencies: { '@utegsk/ui': '^2.0.0', '@utegsk/swr-openapi': '1.0.0', zod: '^4.0.0' }, devDependencies: { ui: 'npm:@utegsk/ui@2' } }),
+    )
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: dir })
+    Bun.spawnSync(['git', 'add', '-A'], { cwd: dir })
+    // a package the token can't see is left out; a public one is never asked here
+    expect(await prefetchScoped(dir, 'ghs_packages')).toEqual({ [`${REGISTRY} @utegsk/ui`]: '3.0.0' })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('with STANDARDS_NPM_LATEST, a prefetched version is read without any token in the process', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'npm-latest-'))
+  const file = join(dir, 'npm-latest.json')
+  await Bun.write(file, JSON.stringify({ [`${REGISTRY} @utegsk/prefetched`]: '4.1.0' }))
+  const restore = setEnv({ STANDARDS_NPM_LATEST: file })
+  try {
+    expect(await scopedLatest('@utegsk/prefetched', REGISTRY, undefined)).toBe('4.1.0')
+    // what wasn't prefetched is asked as before
+    expect(await scopedLatest('@utegsk/ui', REGISTRY, undefined).catch((error: Error) => error)).toBeInstanceOf(Unreadable)
+  } finally {
+    restore()
+    await rm(dir, { recursive: true, force: true })
+  }
 })

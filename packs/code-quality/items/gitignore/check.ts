@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { Context, Outcome } from 'just-standards/sdk'
+import { type Context, hostEnv, type Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
 import { manifestsOf, NESTED_SKIP } from '../../lockfiles.ts'
@@ -52,7 +52,11 @@ export function probesFor(
 }
 
 const git = (cwd: string, args: string[], stdin?: string) => {
-  const ran = Bun.spawnSync(['git', '-c', 'core.excludesFile=/dev/null', ...args], { cwd, stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin) })
+  const ran = Bun.spawnSync(['git', '-c', 'core.excludesFile=/dev/null', ...args], {
+    cwd,
+    env: hostEnv(),
+    stdin: stdin === undefined ? 'ignore' : Buffer.from(stdin),
+  })
   return ran.stdout.toString()
 }
 

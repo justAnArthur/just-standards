@@ -1,6 +1,7 @@
 import { lstat, mkdir, symlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
+import { hostEnv } from '../env/index.ts'
 import { SDK_VERSION } from './version.ts'
 import { ConfigError, expandHome, parseWith } from './load.ts'
 
@@ -101,7 +102,7 @@ export async function syncSources(root: string, sources: PackSource[]) {
 }
 
 async function git(cwd: string, ...args: string[]) {
-  const proc = Bun.spawn(['git', ...args], { cwd, stdout: 'pipe', stderr: 'pipe' })
+  const proc = Bun.spawn(['git', ...args], { cwd, env: hostEnv(), stdout: 'pipe', stderr: 'pipe' })
   const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   if (code !== 0) throw new ConfigError(`git ${args.join(' ')}: ${err.trim()}`)
   return out.trim()
