@@ -1,6 +1,6 @@
-import { realpath } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { isAbsolute, relative, resolve as resolvePath } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { env } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
@@ -365,7 +365,7 @@ function prompt(check: AiCheck, { asset, item }: Context, pages: { url: string; 
       ? 'In `quote`, copy exactly, character for character, the words from one field of a page that your verdict rests on (the heading, a button, a sentence of the text). A pass needs a quote; a fail may leave it empty when what is missing cannot be quoted.'
       : 'In `quote`, copy exactly the words your verdict rests on, or leave it empty.',
     asset.path
-      ? 'When you quote a file of the checkout rather than a page, put its path relative to the current directory in `source`; otherwise leave `source` empty.'
+      ? 'When you quote a file of the checkout rather than a page, put its path relative to the current directory in `source` (a file above it, at the repository root, as `../README.md` or so); otherwise leave `source` empty.'
       : 'Leave `source` empty.',
     '',
     ...pages.map(page => block(page.url, page.fields, nonce)),
@@ -397,29 +397,38 @@ export const markdownText = (markdown: string) =>
     .replace(/!?\[([^\]]*)\]\[[^\]]*\]/g, '$1')
     .replace(/<[^>]+>/g, ' ')
 
-/**
- * Whether the judge's quote is written in what it was shown of the pages or the file it named: a quote it made up rests
- * on nothing. A quote the judge cut short with an ellipsis matches when each of its pieces is there, in order.
- */
-export function quoted(quote: string, pages: Fields[], files: string[] = []) {
-  const pieces = quote
+/** A quote in pieces, split where the judge cut it with an ellipsis; each compacted, empty ones dropped. */
+const piecesOf = (quote: string, markdown: boolean) =>
+  quote
     .split(/…|\.{3,}/)
+    // a link the judge cut short (`[site](https://si…`) reads as its text
+    .map(piece => (markdown ? markdownText(piece.replace(/\]\([^)]*$/, ']')) : piece))
     .map(compact)
     .filter(Boolean)
-  if (!pieces.length) return false
-  const shown = [
-    ...pages.map(fields => [fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')),
-    ...files.map(markdownText),
-  ].map(compact)
-  return shown.some(text => {
-    let from = 0
-    for (const piece of pieces) {
-      const at = text.indexOf(piece, from)
-      if (at < 0) return false
-      from = at + piece.length
-    }
-    return true
-  })
+
+const inOrder = (text: string, pieces: string[]) => {
+  let from = 0
+  for (const piece of pieces) {
+    const at = text.indexOf(piece, from)
+    if (at < 0) return false
+    from = at + piece.length
+  }
+  return pieces.length > 0
+}
+
+/**
+ * Whether the judge's quote is written in what it was shown of the pages or in a file of the checkout: a quote it made up
+ * rests on nothing. A quote from a file is read as Markdown on both sides, so a table row or a link quoted as written
+ * matches the cells and link text. A quote the judge cut short with an ellipsis matches when each of its pieces is there,
+ * in order.
+ */
+export function quoted(quote: string, pages: Fields[], files: string[] = []) {
+  const onPage = piecesOf(quote, false)
+  const inFile = piecesOf(quote, true)
+  const shown = pages.map(fields =>
+    compact([fields.title, fields.heading, fields.subheading, ...fields.actions, ...fields.links, ...fields.facts, fields.text].join(' \n ')),
+  )
+  return shown.some(text => inOrder(text, onPage)) || files.some(file => inOrder(compact(markdownText(file)), inFile))
 }
 
 interface Verdict {
@@ -443,7 +452,7 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
   const evidence = `${verdict.evidence.trim()}${quote && !verdict.evidence.includes(quote) ? ` Quote: "${quote.slice(0, 160)}".` : ''}${note}`
   if (!pages.length && !files.length) return { state: verdict.state, evidence }
   if (quote && !quoted(quote, pages, files)) {
-    const where = files.length ? (pages.length ? 'on the page or in the file it named' : 'in the file it named') : 'on the page'
+    const where = files.length ? (pages.length ? "on the page or in the checkout's docs" : "in the checkout's docs") : 'on the page'
     return { state: 'error', evidence: `the judge quoted text that isn't ${where} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
   }
   if (!pages.length) return { state: verdict.state, evidence }
@@ -486,28 +495,61 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (code !== 0) return { state: 'error', evidence: judgeFailure(code, stdout, stderr) }
   const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict }
   if (output.is_error || !output.structured_output) return { state: 'error', evidence: judgeFailure(code, stdout, stderr) }
-  const file = ctx.asset.path ? await checkoutFile(cwd, output.structured_output.source) : undefined
+  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
   return verdictOf(
     output.structured_output,
     pages.map(page => page.fields),
-    file === undefined ? [] : [file],
+    files,
   )
 }
 
 const MAX_SOURCE_BYTES = 1_000_000
+/** The docs an AI check of a checkout points its judge to, read when the judge doesn't name the file it quoted. */
+const DOCS = ['README.md', 'AGENTS.md', 'CLAUDE.md']
 
-/** The text of the file the judge says it quoted, when it is a file inside the checkout. */
-export async function checkoutFile(root: string, source: string | undefined) {
-  if (!source?.trim()) return undefined
-  try {
-    const base = await realpath(root)
-    const path = await realpath(resolvePath(base, source.trim()))
-    const inside = relative(base, path)
-    if (!inside || inside.startsWith('..') || isAbsolute(inside)) return undefined
-    const file = Bun.file(path)
-    if (file.size > MAX_SOURCE_BYTES) return undefined
-    return await file.text()
-  } catch {
-    return undefined
+/** The repository a checkout folder belongs to: the nearest folder up with a `.git`, or the folder itself. */
+async function repoRoot(dir: string) {
+  for (let at = dir; ; at = dirname(at)) {
+    if (
+      await stat(join(at, '.git')).then(
+        () => true,
+        () => false,
+      )
+    )
+      return at
+    if (dirname(at) === at) return dir
   }
+}
+
+/**
+ * The files of the checkout a judge's quote may come from: the one it named in `source`, taken from the folder checked
+ * (an app folder, say) or from the repository's root, and the docs at both. Only files inside the repository are read.
+ */
+export async function checkoutFiles(dir: string, source: string | undefined) {
+  let base: string
+  try {
+    base = await realpath(dir)
+  } catch {
+    return []
+  }
+  const root = await repoRoot(base)
+  const named = source?.trim()
+  const candidates = [
+    ...(named ? [resolvePath(base, named), resolvePath(root, named)] : []),
+    ...[base, root].flatMap(folder => DOCS.map(doc => join(folder, doc))),
+  ]
+  const read = new Map<string, string>()
+  for (const candidate of candidates) {
+    try {
+      const path = await realpath(candidate)
+      const inside = relative(root, path)
+      if (read.has(path) || !inside || inside.startsWith('..') || isAbsolute(inside)) continue
+      const file = Bun.file(path)
+      if (file.size > MAX_SOURCE_BYTES) continue
+      read.set(path, await file.text())
+    } catch {
+      // not there, or not a file
+    }
+  }
+  return [...read.values()]
 }
