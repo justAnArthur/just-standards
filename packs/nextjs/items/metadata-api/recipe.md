@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's branch: no component writes `<head>`, `next/head`, `<meta name|property>`, a `<link rel="canonical|icon|alternate">` or a page `<title>` by hand, every root layout exports `metadata` or `generateMetadata` with a real title and description, and the served HTML carries the same title, description and tags as before.
+The check passes on the PR's branch: no component writes `<head>`, `next/head`, `<meta name|property>`, a `<link rel="canonical|icon|alternate">` or a page `<title>` by hand, every root layout (one rendering `<html>`, or the topmost layout of a route tree that gets its `<html>` from an imported layout or factory) exports `metadata` or `generateMetadata` with a real title and description (a layout that only renders an imported layout, like Payload's admin, may leave it to every page under it), and the served HTML carries the same title, description and tags as before.
 
 ## Make what is missing
 - **Static tags in the root layout:** move them into `export const metadata: Metadata = { title: { default, template }, description, openGraph, twitter, robots, icons, alternates }`. `metadataBase` makes relative image URLs absolute.
@@ -11,6 +11,7 @@ The check passes on the PR's branch: no component writes `<head>`, `next/head`, 
 
 ## Stacks
 - **Next 15–16:** a page's `openGraph` replaces the layout's whole object: repeat the layout's `images` (and `videos`) on pages that set their own.
+- **Payload + Next (payload-www):** `createRootLayoutExports` renders `<html>`; the site's layout still exports its own `metadata`. Payload's admin layout (`RootLayout` from `@payloadcms/next/layouts`) leaves metadata to its page's `generateMetadata`.
 - **Payload + Next:** read the SEO fields (the plugin's `meta` group) in `generateMetadata`, with the site settings global as the fallback.
 - **Pages router** (`pages/`): `next/head` is its API; the check only reads `app/`.
 

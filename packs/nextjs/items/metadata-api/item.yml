@@ -1,5 +1,5 @@
 id: metadata-api
-version: 2
+version: 3
 title: Metadata through the Metadata API
 label: metadata API
 why: head tags written by hand in the App Router get duplicated or dropped; metadata and generateMetadata merge layouts and pages

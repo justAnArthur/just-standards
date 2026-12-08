@@ -11,11 +11,16 @@ const ROOT = /<html[\s>]/
 const STATIC = /export\s+const\s+metadata\s*(?::\s*\w+)?\s*=\s*/
 const DYNAMIC = /export\s+(?:async\s+)?function\s+generateMetadata\b|export\s+const\s+generateMetadata\b/
 
-/** A non-empty value for `key` in an object literal: `title: 'Acme'`, `description: site.description`, `title: { default, template }`. */
+/** A non-empty value for `key` in an object literal: `title: 'Acme'`, `description: site.description`, `title: { default, template }` (on one line or several). */
 const filled = (block: string, key: string) => {
   const match = block.match(new RegExp(`(?:^|[\\s,{])${key}\\s*:\\s*([^,}\\n]+)|(?:^|[\\s,{])${key}\\s*[,}\\n]`))
   if (!match) return false
   const value = (match[1] ?? key).trim()
+  if (value.startsWith('{') && match[1] !== undefined) {
+    const open = (match.index ?? 0) + match[0].indexOf('{', match[0].indexOf(':'))
+    // some key of the object (default, absolute, template) has a non-blank value
+    return /:\s*(?:(['"`])\s*[^\s'"`]|(?!undefined\b|null\b)[\w$])/.test(block.slice(open + 1, closing(block, open)))
+  }
   return !/^(['"`])\s*\1$|^(undefined|null|\{\s*\}?)$/.test(value)
 }
 
@@ -49,31 +54,103 @@ function metadataOf(code: string): { ok: boolean; why: string } | undefined {
   return undefined
 }
 
+/** Local names a file imports (not `import type`), each with the module it comes from. */
+function importedNames(code: string) {
+  const names = new Map<string, string>()
+  for (const [, clause, module] of code.matchAll(/import\s+(?!type[\s{])([\w$\s,{}*]+?)\s+from\s*['"]([^'"]+)['"]/g)) {
+    const braced = (clause as string).match(/\{([^}]*)\}/)?.[1] ?? ''
+    for (const part of braced.split(',')) {
+      if (/^\s*type\s/.test(part)) continue
+      const local = part
+        .split(/\s+as\s+/)
+        .pop()
+        ?.trim()
+      if (local) names.set(local, module as string)
+    }
+    for (const name of (clause as string)
+      .replace(/\{[^}]*\}/, '')
+      .replace(/\*\s*as\s*/, '')
+      .split(','))
+      if (name.trim()) names.set(name.trim(), module as string)
+  }
+  return names
+}
+
+/**
+ * Where a layout that writes no `<html>` gets it from: an imported layout re-exported or exported as is, the result of an
+ * imported factory (`const { default: RootLayout } = createRootLayoutExports(…)`), or an imported `*Layout` component
+ * it renders (Payload's `<RootLayout>`). Undefined when it renders no `<html>` at all.
+ */
+function htmlFrom(code: string): string | undefined {
+  const reexport = code.match(/export\s*\{[^}]*\bdefault\b[^}]*\}\s*from\s*['"]([^'"]+)['"]/)
+  if (reexport) return reexport[1]
+  const imported = importedNames(code)
+  const named = (name: string, module: string) => `${name} from ${module}`
+  const exported = code.match(/export\s+default\s+([\w$]+)\s*;?\s*(?:\n|$)/)?.[1] ?? code.match(/export\s*\{[^}]*?\b([\w$]+)\s+as\s+default\b/)?.[1]
+  if (exported) {
+    const module = imported.get(exported)
+    if (module) return named(exported, module)
+    const escaped = exported.replace(/\$/g, '\\$')
+    const built =
+      code.match(new RegExp(`const\\s*\\{[^}]*\\bdefault\\s*:\\s*${escaped}\\b[^}]*\\}\\s*=\\s*(?:await\\s+)?([\\w$]+)\\s*\\(`)) ??
+      code.match(new RegExp(`const\\s+${escaped}\\s*(?::[^=]+)?=\\s*(?:await\\s+)?([\\w$]+)\\s*\\(`))
+    const factory = built?.[1]
+    if (factory && imported.has(factory)) return named(factory, imported.get(factory) as string)
+  }
+  for (const [, tag] of code.matchAll(/<([A-Z][\w$]*Layout)(?=[\s/>])/g)) {
+    const module = imported.get(tag as string)
+    if (module) return named(tag as string, module)
+  }
+  return undefined
+}
+
+const PAGE = /(^|\/)page\.(tsx|jsx|ts|js)$/
+const dirOf = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
+
 export default (ctx: Context) =>
   perApp(ctx, async (app, co) => {
     const files = source(app.appFiles, /\.(tsx|jsx|ts|js)$/)
     if (files.length === 0) return { pass: 'no app/ router: pages/ uses next/head, which is its metadata API' }
+    /** Whether every page under a layout that leaves metadata to its pages (Payload's admin) exports metadata or generateMetadata. */
+    const pagesHaveMetadata = async (layout: string) => {
+      const pages = files.filter(path => PAGE.test(path) && path.startsWith(dirOf(layout)))
+      if (pages.length === 0) return false
+      for (const page of pages) {
+        const code = withoutComments((await co.read(page)) ?? '')
+        if (!STATIC.test(code) && !DYNAMIC.test(code) && !/export\s*\{[^}]*\b(metadata|generateMetadata)\b[^}]*\}/.test(code)) return false
+      }
+      return true
+    }
     const components = source(app.files, /\.(tsx|jsx|js)$/).filter(path => !ELSEWHERE.test(path))
     const withoutSvg: string[] = []
     for (const path of components) if (!((await co.read(path)) ?? '').includes('<svg')) withoutSvg.push(path)
     const hits = [...(await grep(co, components, HAND_WRITTEN)), ...(await grep(co, withoutSvg, TITLE))]
     if (hits.length > 0) return { fail: `head tags written by hand instead of metadata / generateMetadata: ${listed(hits)}` }
 
-    // every root layout (the ones rendering <html>, one per route group) states the site's title and description
+    // every root layout states the site's title and description: the ones rendering <html>, and the topmost layout of
+    // each route tree, which may get its <html> from an imported layout or factory (payload-www, Payload's admin)
     const layouts = files.filter(path => /(^|\/)layout\.(tsx|jsx|js)$/.test(path))
-    const roots: { path: string; code: string }[] = []
+    const roots: { path: string; code: string; from?: string }[] = []
     for (const path of layouts) {
       const code = withoutComments((await co.read(path)) ?? '')
+      const topmost = !layouts.some(other => other !== path && dirOf(path).startsWith(dirOf(other)))
       if (ROOT.test(code)) roots.push({ path, code })
+      else if (topmost) roots.push({ path, code, from: htmlFrom(code) })
     }
     if (roots.length === 0) return { fail: 'no root layout in app/ renders <html>' }
     const problems: string[] = []
     const found: string[] = []
     for (const root of roots) {
+      const delegated = root.from ? `<html> from ${root.from}; ` : ''
+      if (!ROOT.test(root.code) && !root.from) {
+        problems.push(`${root.path} renders no <html>, itself or through an imported layout`)
+        continue
+      }
       const metadata = metadataOf(root.code)
-      if (!metadata) problems.push(`${root.path} exports neither metadata nor generateMetadata`)
-      else if (!metadata.ok) problems.push(`${root.path}: ${metadata.why}`)
-      else found.push(`${root.path} (${metadata.why})`)
+      if (metadata && !metadata.ok) problems.push(`${root.path}: ${metadata.why}`)
+      else if (metadata) found.push(`${root.path} (${delegated}${metadata.why})`)
+      else if (root.from && (await pagesHaveMetadata(root.path))) found.push(`${root.path} (${delegated}metadata in every page under it)`)
+      else problems.push(`${root.path} exports neither metadata nor generateMetadata`)
     }
     if (problems.length > 0) return { fail: listed(problems) }
     return { pass: `no head tags by hand; ${listed(found)}` }

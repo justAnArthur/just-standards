@@ -1,5 +1,5 @@
 id: server-rendered
-version: 2
+version: 3
 title: The content is in the HTML as served
 label: server-rendered
 why: most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines
@@ -16,4 +16,9 @@ sources:
   - title: 'web.dev: Rendering on the Web'
     url: 'https://web.dev/articles/rendering-on-the-web'
 check:
-  kind: script
+  kind: browser
+  # the HTML as served is read on a crawl of eight pages; these are also rendered in a browser, to compare their text
+  pages: [/]
+  sample: 3
+  viewport: desktop
+  script: check.ts
