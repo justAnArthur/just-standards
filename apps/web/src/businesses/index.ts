@@ -1,15 +1,23 @@
-// Businesses: one per GitHub account or org the App is installed on, its members and its assets.
+// Accounts and businesses: an account per GitHub account or org the App is installed on, with its members, packs and
+// pack sources; a business per project under it (a repo and its websites, or a website alone), with its assets.
 export {
+  type AccountSummary,
+  accountFor,
+  accountsOf,
+  addWebsiteBusiness,
   assetsOf,
   type BusinessSummary,
   businessesOf,
   businessFor,
   NotAllowed,
+  oldAccountAddress,
+  type OwnedBusiness,
   pickRepos,
   type Role,
   renameBusiness,
   reposOf,
   roleIn,
+  slugOf,
   syncMemberships,
 } from './businesses.ts'
 export { applyWebhook, firstDelivery, forgetDelivery, staleInstallations, syncInstallation, upsertInstallation } from './installations.ts'
@@ -29,17 +37,20 @@ export {
 export {
   addPackSource,
   adoptionOf,
+  businessPacks,
   type CatalogPack,
   catalogOf,
   mayTrust,
   overridesOf,
   type PackSourceRow,
+  packSwitchesOf,
   packsOf,
   packsPicked,
   recipeOf,
   refreshPackSource,
   removePackSource,
   setAssetStandards,
+  setBusinessPacks,
   setPacks,
   setSourceTrusted,
   type SourceToken,

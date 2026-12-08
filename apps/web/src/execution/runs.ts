@@ -10,7 +10,7 @@ import { batchesOf } from './batches.ts'
 import { INSTALL_ITEMS } from './sandbox.ts'
 import type { CheckRequest, CheckSource, Executor, Prepared } from './executor.ts'
 
-const { asset, business, checkRun, installationRepo, result } = schema
+const { asset, business, checkRun, githubAccount, installationRepo, result } = schema
 
 /** The most of a run's stderr kept for its page: the tail, where the error usually is. */
 const LOG_MAX = 16_000
@@ -84,6 +84,31 @@ export async function startCheckRun(
   })
 }
 
+/** Which businesses a press of Run checks covers: the given ones with assets, all of them or the named ones among them. */
+export function runScope(businesses: { slug: string; assets: number }[], wanted: 'all' | string[]): string[] {
+  const named = wanted === 'all' ? undefined : new Set(wanted)
+  return businesses.filter(b => b.assets > 0 && (!named || named.has(b.slug))).map(b => b.slug)
+}
+
+/** What Run checks came to for one business of a scope: its run, or why it got none. */
+export type ScopedRun = { business: string; runId: string } | { business: string; skipped: string }
+
+/**
+ * A check run for each of these businesses (one each, as startCheckRun records them): a business with a run under
+ * way, no assets, or not the user's is skipped, with why; the rest go on.
+ */
+export async function startCheckRuns(db: Db, userId: string, slugs: string[], executor: 'sandbox' | 'fake'): Promise<ScopedRun[]> {
+  const outcomes: ScopedRun[] = []
+  for (const slug of slugs)
+    try {
+      outcomes.push({ business: slug, runId: await startCheckRun(db, userId, slug, executor) })
+    } catch (error) {
+      if (error instanceof RunInProgress) outcomes.push({ business: slug, skipped: 'a run is under way' })
+      else outcomes.push({ business: slug, skipped: error instanceof Error ? error.message : String(error) })
+    }
+  return outcomes
+}
+
 /**
  * What a run checks: the business with every pack some asset follows and a waiver for each item an asset switched
  * off, every asset by the engine's ids, and the pack sources those packs come from. A pack source not marked trusted
@@ -104,18 +129,19 @@ export async function requestFor(
   kinds: Map<string, string | undefined>
 }> {
   const [row] = await db
-    .select({ run: checkRun, business })
+    .select({ run: checkRun, business, installationId: githubAccount.installationId })
     .from(checkRun)
     .innerJoin(business, eq(business.id, checkRun.businessId))
+    .innerJoin(githubAccount, eq(githubAccount.id, business.accountId))
     .where(eq(checkRun.id, runId))
   if (!row) throw new Error(`no check run ${runId}`)
   const assets = await db.select().from(asset).where(eq(asset.businessId, row.business.id))
-  // Only repos the installation still grants: GitHub refuses a token for the whole list otherwise.
-  const granted = row.business.installationId
+  // Only repos the account's installation still grants: GitHub refuses a token for the whole list otherwise.
+  const granted = row.installationId
     ? await db
         .select({ id: installationRepo.id, fullName: installationRepo.fullName })
         .from(installationRepo)
-        .where(and(eq(installationRepo.installationId, row.business.installationId), isNull(installationRepo.removedAt)))
+        .where(and(eq(installationRepo.installationId, row.installationId), isNull(installationRepo.removedAt)))
     : []
   const grantedIds = new Set(granted.map(repo => repo.id))
   const {
@@ -158,7 +184,7 @@ export async function requestFor(
     },
     assets: new Map(assets.map(a => [a.slug, a.id])),
     repoIds: assets.flatMap(a => (a.repoId && grantedIds.has(a.repoId) ? [a.repoId] : [])),
-    installationId: row.business.installationId,
+    installationId: row.installationId,
     trusted: [...used.values()].every(source => source.trusted),
     privateSources,
     kinds: new Map(

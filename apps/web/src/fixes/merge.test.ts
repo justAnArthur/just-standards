@@ -12,10 +12,11 @@ beforeEach(async () => {
   for (const id of ['owner', 'member', 'stranger']) await db.insert(schema.user).values({ id, name: id, email: `${id}@example.com` })
   await db.insert(schema.githubInstallation).values({ id: 7, accountId: 1, accountLogin: 'acme', accountType: 'Organization' })
   await db.insert(schema.installationRepo).values({ id: 51, installationId: 7, fullName: 'acme/site', private: true })
-  await db.insert(schema.business).values({ id: 'b1', slug: 'acme', name: 'Acme', installationId: 7 })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme', installationId: 7 })
+  await db.insert(schema.business).values({ id: 'b1', accountId: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.membership).values([
-    { businessId: 'b1', userId: 'owner', role: 'owner' },
-    { businessId: 'b1', userId: 'member', role: 'member' },
+    { accountId: 'acct', userId: 'owner', role: 'owner' },
+    { accountId: 'acct', userId: 'member', role: 'member' },
   ])
   await db.insert(schema.asset).values({ id: 'a1', businessId: 'b1', slug: 'site', kind: 'repo', name: 'acme/site', repo: 'acme/site' })
 })

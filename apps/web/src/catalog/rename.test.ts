@@ -11,14 +11,15 @@ const aliases = {
 test('stored keys follow items that moved; a gone pack becomes the packs its items went to; a second pass does nothing', async () => {
   const db = await memoryDb()
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
-  await db.insert(schema.business).values({ id: 'b', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.business).values({ id: 'b', accountId: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.asset).values([
     { id: 'a', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com' },
     { id: 'c', businessId: 'b', slug: 'shop-site', kind: 'website', name: 'shop.acme.com' },
   ])
   await db.insert(schema.adoption).values([
-    { businessId: 'b', pack: 'website' },
-    { businessId: 'b', pack: 'brand' },
+    { accountId: 'acct', pack: 'website' },
+    { accountId: 'acct', pack: 'brand' },
   ])
   await db.insert(schema.assetStandard).values([
     { assetId: 'a', key: 'website/icons', on: false },
@@ -33,7 +34,7 @@ test('stored keys follow items that moved; a gone pack becomes the packs its ite
   await db.insert(schema.cell).values({ assetId: 'a', item: 'website/icons', state: 'fail', resultId: row!.id, checkedAt: new Date() })
 
   const renamed = await applyAliases(db, ['brand', 'sharing', 'seo'], aliases)
-  expect(renamed).toEqual({ adoption: 1, assetStandard: 2, waiver: 1, cell: 1, result: 1, checkRun: 1 })
+  expect(renamed).toEqual({ adoption: 1, businessPack: 0, assetStandard: 2, waiver: 1, cell: 1, result: 1, checkRun: 1 })
   expect((await db.select().from(schema.adoption)).map(r => r.pack).sort()).toEqual(['brand', 'sharing'])
   expect((await db.select().from(schema.assetStandard)).map(r => [r.assetId, r.key, r.on]).sort()).toEqual([
     ['a', 'brand/icons', false],
@@ -45,10 +46,18 @@ test('stored keys follow items that moved; a gone pack becomes the packs its ite
   expect((await db.select().from(schema.cell))[0]?.item).toBe('brand/icons')
   expect((await db.select().from(schema.checkRun).where(eq(schema.checkRun.id, 'r')))[0]?.items).toEqual(['brand/icons', 'seo/robots'])
 
-  expect(await applyAliases(db, ['brand', 'sharing', 'seo'], aliases)).toEqual({ adoption: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 })
+  expect(await applyAliases(db, ['brand', 'sharing', 'seo'], aliases)).toEqual({
+    adoption: 0,
+    businessPack: 0,
+    assetStandard: 0,
+    waiver: 0,
+    cell: 0,
+    result: 0,
+    checkRun: 0,
+  })
 })
 
 test('the aliases that ship with the catalog apply to a fresh database', async () => {
   const db = await memoryDb()
-  expect(await applyAliases(db, ['brand'])).toEqual({ adoption: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 })
+  expect(await applyAliases(db, ['brand'])).toEqual({ adoption: 0, businessPack: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 })
 })

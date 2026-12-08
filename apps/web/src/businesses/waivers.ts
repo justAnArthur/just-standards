@@ -68,7 +68,7 @@ export async function setWaiver(
   if (until && (!ISO_DATE.test(until) || Number.isNaN(Date.parse(until)))) throw new Error('the end date is a date like 2027-03-31')
   // A day of slack: someone west of UTC picking their today is still on yesterday in UTC.
   if (until && until < today(new Date(Date.now() - 86_400_000))) throw new Error('the end date is today or later')
-  const known = (await catalogOf(db, owned.id)).some(({ pack }) => pack.entries.some(item => item.key === input.item))
+  const known = (await catalogOf(db, owned.accountId)).some(({ pack }) => pack.entries.some(item => item.key === input.item))
   if (!known) throw new Error('no such item in this business’s packs')
   if (input.assetId) {
     const [row] = await db

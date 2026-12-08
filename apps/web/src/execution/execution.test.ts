@@ -18,23 +18,27 @@ import {
   RunInProgress,
   readToken,
   requestFor,
+  runScope,
   SandboxExecutor,
   startCheckRun,
+  startCheckRuns,
 } from './index.ts'
 
 const setUp = async () => {
   const db = await memoryDb()
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
-  const id = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
+  const account = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
   await syncMemberships(db, 'u', new Map([[1, 'owner']]))
   await db.insert(schema.adoption).values([
-    { businessId: id, pack: 'brand' },
-    { businessId: id, pack: 'sharing' },
+    { accountId: account, pack: 'brand' },
+    { accountId: account, pack: 'sharing' },
     // brand and sharing hold 4 items since their merges: seo makes the grid a real one
-    { businessId: id, pack: 'seo' },
+    { accountId: account, pack: 'seo' },
   ])
+  const id = 'biz'
+  await db.insert(schema.business).values({ id, accountId: account, slug: 'acme', name: 'acme' })
   await db.insert(schema.asset).values({ id: 'a', businessId: id, slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' })
-  return { db, business: { id, slug: 'acme', name: 'acme' } }
+  return { db, account, business: { id, slug: 'acme', name: 'acme' } }
 }
 
 test('a run with the fake executor fills every cell of the site, the same way every time', async () => {
@@ -108,7 +112,7 @@ test('an item switched off for an asset is waived: not checked, and shown as suc
 })
 
 test('a pack source’s packs run from its commit; an untrusted one takes the repo token away', async () => {
-  const { db, business } = await setUp()
+  const { db, account, business } = await setUp()
   await db.insert(schema.installationRepo).values([
     { id: 50, installationId: 1, fullName: 'acme/standards', private: true },
     { id: 51, installationId: 1, fullName: 'acme/www', private: true },
@@ -129,14 +133,14 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   }
   await db.insert(schema.packSource).values({
     id: 's',
-    businessId: business.id,
+    accountId: account,
     repo: 'acme/standards',
     sha: 'abc123',
     private: true,
     packs: [{ id: 'uteg-rental', version: 1, title: 'Rental', changelog: [], items: [item] }],
     readAt: new Date(),
   })
-  await db.insert(schema.adoption).values({ businessId: business.id, pack: 'uteg-rental' })
+  await db.insert(schema.adoption).values({ accountId: account, pack: 'uteg-rental' })
   const tokens: number[][] = []
   const token = async (_: number, repos: number[]) => {
     tokens.push(repos)
@@ -259,14 +263,14 @@ test('a re-check of one cell checks that asset and item only', async () => {
 })
 
 test('a monorepo’s app folder reaches the run; its items come in batches, set up once and checked a batch at a time', async () => {
-  const { db, business } = await setUp()
+  const { db, account, business } = await setUp()
   await db.insert(schema.installationRepo).values({ id: 51, installationId: 1, fullName: 'acme/camasys', private: true })
   await db
     .insert(schema.asset)
     .values({ id: 'r', businessId: business.id, slug: 'camasys', kind: 'repo', name: 'camasys', repoId: 51, repo: 'acme/camasys', appDir: 'frontend/apps/www' })
   await db.insert(schema.adoption).values([
-    { businessId: business.id, pack: 'code-quality' },
-    { businessId: business.id, pack: 'repo' },
+    { accountId: account, pack: 'code-quality' },
+    { accountId: account, pack: 'repo' },
   ])
   const runId = await startCheckRun(db, 'u', 'acme', 'fake', [], ['camasys'])
   expect((await requestFor(db, runId)).request.assets.find(a => a.id === 'camasys')).toMatchObject({ appDir: 'frontend/apps/www' })
@@ -327,4 +331,36 @@ test('the sandbox executor is given the judge’s sign-in from the environment',
   expect(executor).toBeInstanceOf(SandboxExecutor)
   expect((executor as unknown as { options: { claude?: object } }).options.claude).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token' })
   expect((executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { claude?: object } }).options.claude).toBeUndefined()
+
+test('Run checks covers every business with assets, or the named ones among them; each gets its own run', async () => {
+  const { db, account } = await setUp()
+  await db.insert(schema.business).values([
+    { id: 'shop', accountId: account, slug: 'shop', name: 'shop' },
+    { id: 'empty', accountId: account, slug: 'empty', name: 'empty' },
+  ])
+  await db.insert(schema.asset).values({ id: 's', businessId: 'shop', slug: 'shop-site', kind: 'website', name: 'shop.com', url: 'https://shop.com' })
+  const seen = [
+    { slug: 'acme', assets: 1 },
+    { slug: 'shop', assets: 1 },
+    { slug: 'empty', assets: 0 },
+  ]
+  expect(runScope(seen, 'all')).toEqual(['acme', 'shop'])
+  expect(runScope(seen, ['shop', 'empty', 'not-mine'])).toEqual(['shop'])
+
+  const busy = await startCheckRun(db, 'u', 'acme', 'fake')
+  const outcomes = await startCheckRuns(db, 'u', ['acme', 'shop', 'not-mine'], 'fake')
+  expect(outcomes).toEqual([
+    { business: 'acme', skipped: 'a run is under way' },
+    { business: 'shop', runId: expect.any(String) },
+    { business: 'not-mine', skipped: expect.stringContaining('no business not-mine') },
+  ])
+  const runs = await db.select().from(schema.checkRun)
+  expect(runs.map(run => [run.businessId, run.id === busy]).sort()).toEqual([
+    ['biz', true],
+    ['shop', false],
+  ])
+  // The shop's run checks only the shop's assets.
+  const { request } = await requestFor(db, (outcomes[1] as { runId: string }).runId)
+  expect(request.business.id).toBe('shop')
+  expect(request.assets.map(a => a.id)).toEqual(['shop-site'])
 })

@@ -37,7 +37,8 @@ test('parseResult reads result lines and skips the rest', () => {
 test('results are kept; the cell holds the latest and when it started failing; the grid shows it', async () => {
   const db = await memoryDb()
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
-  await db.insert(schema.business).values({ id: 'b', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.business).values({ id: 'b', accountId: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.asset).values({ id: 'a', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' })
   await db.insert(schema.checkRun).values({ id: 'r', businessId: 'b', executor: 'fake', state: 'running', createdAt: t(0), startedAt: t(0) })
   const line = (state: string, minute: number) =>
@@ -85,7 +86,8 @@ test('results are kept; the cell holds the latest and when it started failing; t
 test('a result named by an old key lands under the item’s new key', async () => {
   const db = await memoryDb()
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
-  await db.insert(schema.business).values({ id: 'b', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.business).values({ id: 'b', accountId: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.asset).values({ id: 'a', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com' })
   await db.insert(schema.checkRun).values({ id: 'r', businessId: 'b', executor: 'fake', state: 'running' })
   const old = JSON.stringify({
@@ -102,22 +104,17 @@ test('a result named by an old key lands under the item’s new key', async () =
   expect((await db.select().from(schema.cell))[0]?.item).toBe('brand/icons')
 })
 
-test('the grid groups its rows by project: each repo with the websites added under it', async () => {
+test('a business’s grid is one group: its repo first, then its websites by name', async () => {
   const db = await memoryDb()
-  await db.insert(schema.business).values({ id: 'b', slug: 'utegsk', name: 'UTEG' })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'utegsk', name: 'UTEG' })
+  await db.insert(schema.business).values({ id: 'b', accountId: 'acct', slug: 'camasys', name: 'camasys' })
   await db.insert(schema.asset).values([
+    { id: 's1', businessId: 'b', slug: 'www-camasys-com', kind: 'website', name: 'www.camasys.com', url: 'https://www.camasys.com' },
     { id: 'r1', businessId: 'b', slug: 'camasys', kind: 'repo', name: 'camasys', repo: 'utegsk/camasys' },
-    { id: 'r2', businessId: 'b', slug: 'uteg-www', kind: 'repo', name: 'uteg-www', repo: 'utegsk/uteg-www' },
-    { id: 's1', businessId: 'b', slug: 'www-camasys-com', kind: 'website', name: 'www.camasys.com', url: 'https://www.camasys.com', parentId: 'r1' },
-    { id: 's2', businessId: 'b', slug: 'www-uteg-sk', kind: 'website', name: 'www.uteg.sk', url: 'https://www.uteg.sk', parentId: 'r2' },
-    { id: 's3', businessId: 'b', slug: 'blog', kind: 'website', name: 'blog.uteg.sk', url: 'https://blog.uteg.sk' },
+    { id: 's2', businessId: 'b', slug: 'app-camasys-com', kind: 'website', name: 'app.camasys.com', url: 'https://app.camasys.com' },
   ])
-  const grid = await gridOf(db, { id: 'b', slug: 'utegsk', name: 'UTEG' }, { packs: [], waivers: [] })
-  expect(grid.projects).toEqual([
-    { repo: 'camasys', name: 'camasys', assets: ['camasys', 'www-camasys-com'] },
-    { repo: 'uteg-www', name: 'uteg-www', assets: ['uteg-www', 'www-uteg-sk'] },
-    { name: 'Other websites', assets: ['blog'] },
-  ])
+  const grid = await gridOf(db, { id: 'b', slug: 'camasys', name: 'camasys' }, { packs: [], waivers: [] })
+  expect(grid.groups).toEqual([{ business: 'camasys', name: 'camasys', assets: ['camasys', 'app-camasys-com', 'www-camasys-com'] }])
 })
 
 test('a new run counts its progress from 0, not from the cells earlier runs stored', async () => {

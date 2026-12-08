@@ -7,10 +7,11 @@ let db: Db
 beforeEach(async () => {
   db = await memoryDb()
   for (const id of ['me', 'other']) await db.insert(schema.user).values({ id, name: id, email: `${id}@example.com` })
-  await db.insert(schema.business).values({ id: 'b1', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.business).values({ id: 'b1', accountId: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.asset).values([
     { id: 'a-site', businessId: 'b1', slug: 'site', kind: 'repo', name: 'acme/site', repo: 'acme/site' },
-    { id: 'a-www', businessId: 'b1', slug: 'www', kind: 'website', name: 'acme.sk', url: 'https://acme.sk', parentId: 'a-site' },
+    { id: 'a-www', businessId: 'b1', slug: 'www', kind: 'website', name: 'acme.sk', url: 'https://acme.sk' },
   ])
 })
 
@@ -207,7 +208,7 @@ test('a fix takes standards of the asset, from built-in packs or a trusted sourc
   }
   await db.insert(schema.packSource).values({
     id: 's1',
-    businessId: 'b1',
+    accountId: 'acct',
     repo: 'acme/standards',
     sha: 'abc1234',
     private: false,
@@ -215,8 +216,8 @@ test('a fix takes standards of the asset, from built-in packs or a trusted sourc
     readAt: at(0),
   })
   await db.insert(schema.adoption).values([
-    { businessId: 'b1', pack: 'seo' },
-    { businessId: 'b1', pack: 'acme-rental' },
+    { accountId: 'acct', pack: 'seo' },
+    { accountId: 'acct', pack: 'acme-rental' },
   ])
   await expect(startFix(db, 'me', { businessId: 'b1', assetId: 'a-www', items: ['acme-rental/prices'], ref }, at(30))).rejects.toThrow(/trusted/)
   // A fix of a built-in item leaves the untrusted source's pack out of the job.
@@ -241,7 +242,7 @@ test('a fix takes standards of the asset, from built-in packs or a trusted sourc
   ])
 
   // An owner may stop someone else's run; a member may not.
-  await db.insert(schema.membership).values({ businessId: 'b1', userId: 'other', role: 'member' })
+  await db.insert(schema.membership).values({ accountId: 'acct', userId: 'other', role: 'member' })
   await expect(stopFix(db, 'other', trusted, later(22))).rejects.toThrow(/owner/)
   await db.update(schema.membership).set({ role: 'owner' })
   await stopFix(db, 'other', trusted, later(22))
