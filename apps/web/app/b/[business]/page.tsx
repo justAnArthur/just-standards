@@ -395,7 +395,7 @@ export default async function BusinessPage({
         <header className="flex flex-col gap-1">
           <h1 className="text-display text-foreground">{business.name}</h1>
           <p className="text-body text-muted-foreground">
-            {plural(assets.length, 'asset')} · {plural(standards.grid.packs.length, 'pack')} ·{' '}
+            {plural(repos.length, 'repo')} · {plural(websites.length, 'website')} · {plural(standards.grid.packs.length, 'pack')} ·{' '}
             {plural(grid.cells.filter(cell => cell.state !== 'waived').length, 'check')}
           </p>
         </header>

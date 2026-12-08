@@ -1,0 +1,399 @@
+/*!
+ * The business grid by project, after @justanarthur/modo-ui-standards' BusinessGrid (MIT, its 0.5.0 block): the same
+ * head, cells, legend and fix bar, with the rows grouped by project (a repo and its websites) instead of by kind.
+ */
+
+'use client'
+
+import Button from '@justanarthur/modo-ui/components/actions/button'
+import Card from '@justanarthur/modo-ui/components/containers/card'
+import Checkbox from '@justanarthur/modo-ui/components/inputs/checkbox'
+import Popover from '@justanarthur/modo-ui/components/overlays/popover'
+import Tooltip from '@justanarthur/modo-ui/components/overlays/tooltip'
+import { useIcon } from '@justanarthur/modo-ui/lib/icon-context'
+import { SURFACE_BG } from '@justanarthur/modo-ui/lib/surface-classes'
+import { useSurface } from '@justanarthur/modo-ui/lib/surface-context'
+import { useControllableState } from '@justanarthur/modo-ui/lib/use-controllable-state'
+import { cn } from '@justanarthur/modo-ui/lib/utils'
+import {
+  type Asset,
+  type Business,
+  type CellStatus,
+  KIND_LABEL,
+  type LoadedPack,
+  SHOWN_STATES,
+  STATE_LABEL,
+  type Worker,
+} from '@justanarthur/modo-ui-standards'
+import CoverageMeter from '@justanarthur/modo-ui-standards/components/status/coverage-meter'
+import StateCell from '@justanarthur/modo-ui-standards/components/status/state-cell'
+import WorkerPicker from '@justanarthur/modo-ui-standards/components/workers/worker-picker'
+import { adoptedVersion, assetName, cellKey, cellsOfPack, coverageOf, itemsOf, shownState } from '@justanarthur/modo-ui-standards/lib/cells'
+import { forwardRef, type HTMLAttributes, type MouseEvent, type Ref } from 'react'
+import type { Project } from '../../../src/results/projects.ts'
+
+const isRed = (cell: CellStatus) => shownState(cell) === 'fail'
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/** The projects with their assets, in order; assets no project names go last, in a group of their own. */
+function groupsOf(assets: Asset[], projects: Project[]) {
+  const byId = new Map(assets.map(asset => [asset.id, asset]))
+  const groups = projects
+    .map(project => ({ project, assets: project.assets.map(id => byId.get(id)).filter(asset => asset !== undefined) }))
+    .filter(group => group.assets.length)
+  const placed = new Set(groups.flatMap(group => group.assets.map(asset => asset.id)))
+  const rest = assets.filter(asset => !placed.has(asset.id))
+  if (rest.length) groups.push({ project: { name: 'Other assets', assets: rest.map(asset => asset.id) }, assets: rest })
+  return groups
+}
+
+const HEAD_BUTTON =
+  'cursor-pointer select-none rounded-lg outline-none transition-colors duration-fast hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-focus-ring'
+
+interface HeadProps extends HTMLAttributes<HTMLElement> {
+  onOpen?: () => void
+  active: boolean
+  label?: string
+  className: string
+  buttonClassName: string
+}
+
+/** A head's label: a button that opens what it names when there is a handler, else plain text. */
+const Head = forwardRef<HTMLElement, HeadProps>(({ onOpen, active, label, className, buttonClassName, ...props }, ref) => {
+  if (!onOpen) return <span ref={ref} {...props} className={className} />
+  return (
+    <button
+      ref={ref as Ref<HTMLButtonElement>}
+      type="button"
+      {...props}
+      aria-label={label}
+      aria-current={active || undefined}
+      onClick={onOpen}
+      className={cn(className, HEAD_BUTTON, buttonClassName, active && 'bg-active text-foreground')}
+    />
+  )
+})
+
+function Legend() {
+  const Info = useIcon('info')
+  return (
+    <Popover>
+      <Popover.Trigger
+        openOnHover
+        delay={150}
+        render={
+          <Button variant="ghost" size="icon-compact" aria-label="Legend">
+            <Info />
+          </Button>
+        }
+      />
+      <Popover.Content className="gap-3">
+        <Popover.Title>Legend</Popover.Title>
+        <ul className="flex flex-col gap-2">
+          {SHOWN_STATES.map(state => (
+            <li key={state} className="flex items-center gap-2 text-caption text-foreground">
+              <StateCell.Glyph state={state} size="small" worker="sonnet-fixer" />
+              {STATE_LABEL[state]}
+            </li>
+          ))}
+          <li className="flex items-center gap-2 text-caption text-foreground">
+            <span className="flex size-4 items-center justify-center">
+              <span className="size-1 rounded-full bg-border" />
+            </span>
+            Doesn't apply
+          </li>
+        </ul>
+        <Popover.Description>
+          Each project is a repo and its websites. ⌘- or Shift-click failing cells in one project, or tick an asset's or the project's box, to fix them in one
+          run.
+        </Popover.Description>
+      </Popover.Content>
+    </Popover>
+  )
+}
+
+interface ProjectGridProps {
+  business: Business
+  packs: LoadedPack[]
+  cells: CellStatus[]
+  /** The rows by project, from the grid: each repo with its websites. */
+  projects: Project[]
+  workers: Worker[]
+  selected?: string[]
+  defaultSelected?: string[]
+  onSelectedChange?: (keys: string[]) => void
+  /** The key of the cell open in the drawer: its row and column head are lit. */
+  active?: string
+  onOpenCell?: (cell: CellStatus) => void
+  onOpenItem?: (item: string) => void
+  activeItem?: string
+  onFix?: (cells: CellStatus[], worker: string) => void
+  fixDisabled?: boolean
+  fixDisabledReason?: string
+  now?: number
+  className?: string
+}
+
+/**
+ * One business: its assets as rows, grouped by project (the repo, then the websites added under it), against the
+ * items of the packs it adopted as columns. Each row says its kind, since repo and website items differ.
+ *
+ * Picking works within one project, since its fixes run in its repo: ⌘- or Shift-press failing cells, tick an
+ * asset's box for its failing cells, or the project's box for all of the project's. Picking in another project starts
+ * the selection over.
+ */
+export function ProjectGrid({
+  business,
+  packs,
+  cells,
+  projects,
+  workers,
+  selected,
+  defaultSelected = [],
+  onSelectedChange,
+  active,
+  onOpenCell,
+  onOpenItem,
+  activeItem,
+  onFix,
+  fixDisabled = false,
+  fixDisabledReason,
+  now = Date.now(),
+  className,
+}: ProjectGridProps) {
+  const [picked, setPicked] = useControllableState(selected, defaultSelected, onSelectedChange)
+  const surface = SURFACE_BG[useSurface()]
+  const byKey = new Map(cells.map(cell => [cellKey(cell.asset, cell.item), cell]))
+  const columns = packs.map(pack => ({ pack, items: itemsOf(business, pack) })).filter(({ items }) => items.length)
+  const itemCount = columns.reduce((sum, { items }) => sum + items.length, 0)
+  const groups = groupsOf(business.assets, projects)
+  const groupOf = new Map(groups.flatMap((group, index) => group.assets.map(asset => [asset.id, index])))
+  const pickedCells = picked.map(key => byKey.get(key)).filter(cell => cell !== undefined)
+  const pickedGroup = pickedCells[0] ? groupOf.get(pickedCells[0].asset) : undefined
+  const pickedAssets = business.assets.filter(asset => pickedCells.some(cell => cell.asset === asset.id))
+  // "3 failing on www.camasys.com", or "5 failing in camasys" when they span the project's assets.
+  const pickedOn = pickedAssets.length === 1 ? `on ${assetName(pickedAssets[0]!)}` : pickedGroup !== undefined && `in ${groups[pickedGroup]!.project.name}`
+  const [activeAsset, activeCellItem] = active?.split(':') ?? []
+  const litItem = activeItem ?? activeCellItem
+
+  const redOf = (assets: string[]) => cells.filter(cell => assets.includes(cell.asset) && isRed(cell))
+  const keysOf = (red: CellStatus[]) => red.map(cell => cellKey(cell.asset, cell.item))
+
+  /** Adds keys to the picks, or starts them over when they're in another project. */
+  function pick(asset: string, keys: string[]) {
+    if (pickedGroup !== undefined && pickedGroup !== groupOf.get(asset)) return setPicked(keys)
+    setPicked([...picked.filter(key => !keys.includes(key)), ...keys])
+  }
+  const unpick = (keys: string[]) => setPicked(picked.filter(key => !keys.includes(key)))
+
+  function press(cell: CellStatus, event: MouseEvent<HTMLButtonElement>) {
+    if (!(event.metaKey || event.ctrlKey || event.shiftKey) || !isRed(cell)) return onOpenCell?.(cell)
+    const key = cellKey(cell.asset, cell.item)
+    if (picked.includes(key)) return unpick([key])
+    pick(cell.asset, [key])
+  }
+
+  /** A box over failing cells: ticked when all are picked, part-ticked when some are. */
+  const boxOf = (red: CellStatus[], label: string, asset: string) => {
+    const keys = keysOf(red)
+    const pickedHere = keys.filter(key => picked.includes(key)).length
+    return (
+      <Checkbox
+        size="compact"
+        aria-label={label}
+        checked={pickedHere === keys.length}
+        indeterminate={pickedHere > 0 && pickedHere < keys.length}
+        onCheckedChange={on => (on ? pick(asset, keys) : unpick(keys))}
+      />
+    )
+  }
+
+  const sticky = cn('sticky border-border', surface)
+  const itemEdge = (pack: number, index: number, count: number) =>
+    cn(index === 0 && 'pl-2.5', index === 0 && pack > 0 && 'border-l', index === count - 1 && 'pr-2.5')
+
+  return (
+    <div className={cn('flex min-h-0 min-w-0 flex-col gap-3', className)}>
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-subtitle text-foreground">Assets × pack items</span>
+        <span className="text-caption text-muted-foreground">
+          {itemCount} items from {plural(columns.length, 'pack')} over {plural(business.assets.length, 'asset')} in {plural(groups.length, 'project')}
+        </span>
+        <Legend />
+        {pickedCells.length > 0 && pickedOn && (
+          <span className="ml-auto flex flex-wrap items-center gap-3">
+            <span className="text-body text-foreground">
+              {pickedCells.length} failing {pickedOn}
+            </span>
+            <WorkerPicker
+              workers={workers}
+              defaultValue={business.worker}
+              count={pickedCells.length}
+              size="compact"
+              onFix={worker => onFix?.(pickedCells, worker)}
+              disabled={fixDisabled}
+              disabledReason={fixDisabledReason}
+            />
+            <Button variant="ghost" size="compact" onClick={() => setPicked([])}>
+              Clear
+            </Button>
+          </span>
+        )}
+      </div>
+
+      <Card border="outlined" className="min-h-0 pb-0">
+        <div className="min-h-0 overflow-auto">
+          <table className="w-max min-w-full border-separate border-spacing-0">
+            <thead>
+              <tr>
+                <th
+                  scope="col"
+                  rowSpan={2}
+                  className={cn(
+                    sticky,
+                    'top-0 left-0 z-30 min-w-52 border-r border-b pr-3 pl-4 text-left align-bottom text-caption weight-normal text-muted-foreground',
+                  )}
+                >
+                  <span className="flex h-9 items-center">Project and asset</span>
+                </th>
+                {columns.map(({ pack, items }, index) => {
+                  const coverage = coverageOf(cellsOfPack(cells, pack.id))
+                  return (
+                    <th
+                      key={pack.id}
+                      scope="colgroup"
+                      colSpan={items.length}
+                      className={cn(sticky, 'top-0 z-20 h-9 px-3 text-left text-body weight-normal', index > 0 && 'border-l')}
+                    >
+                      <span className="flex items-baseline gap-1.5 whitespace-nowrap">
+                        <span className="weight-semibold text-foreground">{pack.title}</span>
+                        <span className="text-caption text-muted-foreground">
+                          v{adoptedVersion(business, pack)}
+                          {coverage.value !== null && ` · ${Math.round(coverage.value * 100)}%`}
+                        </span>
+                      </span>
+                    </th>
+                  )
+                })}
+                <th
+                  scope="col"
+                  rowSpan={2}
+                  className={cn(
+                    sticky,
+                    'top-0 z-20 w-full min-w-32 border-b pr-4 pl-3 text-left align-bottom text-caption weight-normal text-muted-foreground',
+                  )}
+                >
+                  <span className="flex h-9 items-center">Coverage</span>
+                </th>
+              </tr>
+              <tr>
+                {columns.flatMap(({ items }, pack) =>
+                  items.map((item, index) => (
+                    <th key={item.key} scope="col" className={cn(sticky, 'top-9 z-20 border-b p-0 align-bottom', itemEdge(pack, index, items.length))}>
+                      {!onOpenItem && (
+                        <span className="sr-only">
+                          {item.title} v{item.version}
+                        </span>
+                      )}
+                      <span className={cn('flex w-7 justify-center', onOpenItem && 'pb-1')}>
+                        <Tooltip content={`${item.title} · v${item.version}`} side="top">
+                          {/* Spacing is logical: in vertical writing px (padding-inline) is the top and bottom. */}
+                          <Head
+                            onOpen={onOpenItem && (() => onOpenItem(item.key))}
+                            active={activeItem === item.key}
+                            label={`${item.title} v${item.version}`}
+                            className={cn(
+                              'block max-h-32 rotate-180 truncate px-2 text-caption weight-normal [writing-mode:vertical-rl]',
+                              litItem === item.key ? 'text-foreground' : 'text-muted-foreground',
+                            )}
+                            buttonClassName="py-1"
+                          >
+                            <span aria-hidden>
+                              {item.label ?? item.title} <span className="text-micro">v{item.version}</span>
+                            </span>
+                          </Head>
+                        </Tooltip>
+                      </span>
+                    </th>
+                  )),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map(({ project, assets }, group) => {
+                const groupRed = redOf(assets.map(asset => asset.id))
+                return [
+                  <tr key={`project:${project.repo ?? project.name}`} data-testid="project-row">
+                    <th scope="rowgroup" className={cn(sticky, 'left-0 z-10 h-9 border-r pr-3 pl-4 text-left align-bottom', group > 0 && 'border-t')}>
+                      <span className="flex h-9 items-center gap-2 whitespace-nowrap">
+                        {groupRed.length > 0 && boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${project.name}`, assets[0]!.id)}
+                        <span className="text-body weight-medium text-foreground">{project.name}</span>
+                      </span>
+                    </th>
+                    {columns.map(({ pack, items }, index) => (
+                      <td key={pack.id} colSpan={items.length} className={cn('border-border', index > 0 && 'border-l', group > 0 && 'border-t')} />
+                    ))}
+                    <td className={cn('border-border', group > 0 && 'border-t')} />
+                  </tr>,
+                  ...assets.map((asset, index) => {
+                    const red = redOf([asset.id])
+                    const rowCells = cells.filter(cell => cell.asset === asset.id)
+                    const fill = cn('group-hover/row:bg-hover', activeAsset === asset.id && 'bg-hover')
+                    // The next project's head draws the line between projects.
+                    const divider = index < assets.length - 1 && 'border-b'
+                    return (
+                      <tr key={asset.id} className="group/row" data-kind={asset.kind}>
+                        <th scope="row" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', divider)}>
+                          <div className={cn(fill, 'flex h-9 items-center gap-2 whitespace-nowrap pr-3 pl-8')}>
+                            {red.length > 0 && boxOf(red, `Pick the ${red.length} failing cells on ${assetName(asset)}`, asset.id)}
+                            <span className="text-body text-foreground">{assetName(asset)}</span>
+                            <span className="rounded-md border border-border px-1.5 text-caption text-muted-foreground">{KIND_LABEL[asset.kind]}</span>
+                            {asset.stack && <span className="ml-auto text-caption text-muted-foreground">{asset.stack}</span>}
+                          </div>
+                        </th>
+                        {columns.flatMap(({ items }, pack) =>
+                          items.map((item, index) => {
+                            const cell: CellStatus = byKey.get(cellKey(asset.id, item.key)) ?? {
+                              asset: asset.id,
+                              item: item.key,
+                              title: item.title,
+                              state: 'unchecked',
+                            }
+                            return (
+                              <td
+                                key={item.key}
+                                className={cn(fill, activeItem === item.key && 'bg-hover', 'border-border p-0', divider, itemEdge(pack, index, items.length))}
+                              >
+                                <div className="flex h-9 w-7 items-center justify-center">
+                                  {item.applies_to.includes(asset.kind) ? (
+                                    <StateCell
+                                      cell={cell}
+                                      asset={assetName(asset)}
+                                      selected={picked.includes(cellKey(asset.id, item.key))}
+                                      onClick={event => press(cell, event)}
+                                      now={now}
+                                    />
+                                  ) : (
+                                    <span aria-hidden className="size-1 rounded-full bg-border" />
+                                  )}
+                                </div>
+                              </td>
+                            )
+                          }),
+                        )}
+                        <td className={cn(fill, 'border-border py-0 pr-4 pl-3 text-body', divider)}>
+                          <CoverageMeter value={coverageOf(rowCells).value} label={`${assetName(asset)} coverage`} />
+                        </td>
+                      </tr>
+                    )
+                  }),
+                ]
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  )
+}
