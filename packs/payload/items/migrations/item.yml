@@ -1,5 +1,5 @@
 id: migrations
-version: 2
+version: 3
 title: Schema changes ship as committed migrations
 label: Migrations
 why: >-
