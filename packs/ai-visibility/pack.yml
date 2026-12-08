@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 4
+version: 5
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -12,6 +12,9 @@ items:
   # content
   - answers
 changelog:
+  - version: 5
+    date: 2026-12-08
+    notes: "server-rendered v4: a page that serves under 120 words is rendered in the browser too (on the home page's visit), and passes when the browser shows under 120 words of content as well: a short page whose text is all in the HTML (a tracking form, a thank-you page) is short for everyone, not drawn by JavaScript. Served short and longer in a browser still fails."
   - version: 4
     date: 2026-12-08
     notes: "server-rendered v3: no longer reads the text inside `<script>` tags (Next's React Server Components flight data, JSON props) as text only scripts show, which failed server-rendered Next 16 sites on class names and prop keys. It now renders the home page and three sitemap pages in a browser and fails a page whose rendered text is mostly missing from the HTML as served (copy drawn after hydration), besides the served HTML's h1, word count, filler and same-shell checks. The check is a browser check now."
