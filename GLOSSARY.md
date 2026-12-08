@@ -5,8 +5,12 @@ What a business holds the things it runs to, how each is checked, and how a fail
 ## Language
 
 **Business**:
-An owner whose **Assets** are held to the **Packs** it adopts, with its own context for **Workers**.
-_Avoid_: client, account, org
+One project whose **Assets** (usually a repo and its websites, or a website alone) are held to the **Packs** it follows, with its own context for **Workers**.
+_Avoid_: client, org, company
+
+**Account**:
+In the web app, the GitHub account or org the App is installed on: its members, the **Packs** and **Pack sources** its **Businesses** follow unless they switch some.
+_Avoid_: business (for the org), tenant, workspace
 
 **Asset**:
 One thing a **Business** runs and is checked: a website, a web app or a repo.
