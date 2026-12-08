@@ -7,9 +7,9 @@ import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
 import { businessFor, type OwnedBusiness } from './businesses.ts'
-import { opened, seal } from './seal.ts'
+import { opened, seal, sealedFor, setForUrl } from './seal.ts'
 
-export { opened, seal, StaleSecret, unseal } from './seal.ts'
+export { opened, opens, seal, sealedFor, setForUrl, StaleSecret, unseal } from './seal.ts'
 
 const { asset, assetSecret, installationRepo } = schema
 
@@ -87,8 +87,8 @@ export async function setCheckBypass(
   const sealed = seal(bypassSecret(input), id, url)
   await db
     .insert(assetSecret)
-    .values({ assetId: id, checkBypass: sealed, updatedBy: userId })
-    .onConflictDoUpdate({ target: assetSecret.assetId, set: { checkBypass: sealed, updatedBy: userId, updatedAt: new Date() } })
+    .values({ assetId: id, checkBypass: sealed, urlHash: sealedFor(id, url), updatedBy: userId })
+    .onConflictDoUpdate({ target: assetSecret.assetId, set: { checkBypass: sealed, urlHash: sealedFor(id, url), updatedBy: userId, updatedAt: new Date() } })
 }
 
 /** Removes a website's bypass secret: its checks go out without one. */
@@ -104,26 +104,26 @@ export async function clearCheckBypass(
   await db.delete(assetSecret).where(eq(assetSecret.assetId, id))
 }
 
-/** Which of `assetIds` have a bypass secret that opens for their current URL: all a page may know of it. */
+/**
+ * Which of `assetIds` have a bypass secret set for their URL now, by the hash stored beside it: all a page may know of
+ * it. Never decrypts, so a page renders without ASSET_SECRETS_KEY.
+ */
 export async function bypassSetFor(db: Db, assetIds: string[]): Promise<Set<string>> {
   if (!assetIds.length) return new Set()
   const rows = await db
-    .select({ assetId: assetSecret.assetId, sealed: assetSecret.checkBypass, url: asset.url })
+    .select({ assetId: assetSecret.assetId, urlHash: assetSecret.urlHash, url: asset.url })
     .from(assetSecret)
     .innerJoin(asset, eq(asset.id, assetSecret.assetId))
     .where(inArray(assetSecret.assetId, assetIds))
-  return new Set(rows.filter(row => opened(row.sealed, row.assetId, row.url) !== undefined).map(row => row.assetId))
+  return new Set(rows.filter(row => setForUrl(row.urlHash, row.assetId, row.url)).map(row => row.assetId))
 }
 
 /**
- * A website's bypass secret, unsealed for its URL now, for a run that checks that website alone. Undefined when none is
- * set, or the one stored was set for another URL: it never goes to a host it wasn't set for.
+ * A website's bypass secret, unsealed for `url`: the URL the run's request will visit, never the database's again, so a
+ * URL changed meanwhile gets nothing. Undefined when none is set, or the one stored was set for another URL.
  */
-export async function checkBypassOf(db: Db, assetId: string): Promise<string | undefined> {
-  const [row] = await db
-    .select({ sealed: assetSecret.checkBypass, url: asset.url })
-    .from(assetSecret)
-    .innerJoin(asset, eq(asset.id, assetSecret.assetId))
-    .where(and(eq(assetSecret.assetId, assetId), eq(asset.kind, 'website')))
-  return row ? opened(row.sealed, assetId, row.url) : undefined
+export async function checkBypassOf(db: Db, assetId: string, url: string | undefined): Promise<string | undefined> {
+  if (!url) return undefined
+  const [row] = await db.select({ sealed: assetSecret.checkBypass }).from(assetSecret).where(eq(assetSecret.assetId, assetId))
+  return row ? opened(row.sealed, assetId, url) : undefined
 }

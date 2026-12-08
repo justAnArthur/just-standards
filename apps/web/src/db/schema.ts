@@ -227,6 +227,11 @@ export const assetSecret = pgTable('asset_secret', {
     .primaryKey()
     .references(() => asset.id, { onDelete: 'cascade' }),
   checkBypass: text('check_bypass').notNull(),
+  /**
+   * SHA-256 of the asset and the URL the secret was sealed for (`sealedFor`): a page tells whether it is set for the
+   * website's URL now by comparing this, without the key and without decrypting. Null for one sealed before: not set.
+   */
+  urlHash: text('url_hash'),
   updatedBy: text('updated_by').references((): AnyPgColumn => user.id, { onDelete: 'set null' }),
   updatedAt: updated(),
 })

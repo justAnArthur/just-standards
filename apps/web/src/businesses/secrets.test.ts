@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import { memoryDb, schema } from '../db/index.ts'
-import { env } from '../env/index.ts'
+import { type Db, memoryDb, schema } from '../db/index.ts'
+import { env, withEnv } from '../env/index.ts'
 import { GithubApi } from '../github/index.ts'
 import {
+  assetsOf,
   bypassSecret,
   bypassSetFor,
   checkBypassOf,
@@ -17,6 +18,10 @@ import {
   unseal,
   upsertInstallation,
 } from './index.ts'
+
+/** The secret a run would get for the website at its URL now. */
+const secretNow = async (db: Db, id: string) =>
+  checkBypassOf(db, id, (await db.select({ url: schema.asset.url }).from(schema.asset).where(eq(schema.asset.id, id)))[0]?.url ?? undefined)
 
 const KEY = { ASSET_SECRETS_KEY: 'k'.repeat(40) }
 
@@ -119,22 +124,22 @@ test('an owner sets, replaces and removes a website’s secret; a plain member c
   await setCheckBypass(db, github, 'owner', 'acme', 's', 'second-bypass-secret-012345678')
   expect(github.asked).toBe(1)
   expect(await bypassSetFor(db, ['s', 'r'])).toEqual(new Set(['s']))
-  expect(await checkBypassOf(db, 's')).toBe('second-bypass-secret-012345678')
-  expect(await checkBypassOf(db, 'r')).toBeUndefined()
+  expect(await secretNow(db, 's')).toBe('second-bypass-secret-012345678')
+  expect(await secretNow(db, 'r')).toBeUndefined()
   expect(JSON.stringify(await db.select().from(schema.assetSecret))).not.toContain('bypass-secret')
 
   await expect(clearCheckBypass(db, github, 'member', 'acme', 's', tokenOf('member'))).rejects.toThrow('only an owner')
   await clearCheckBypass(db, github, 'owner', 'acme', 's')
-  expect(await checkBypassOf(db, 's')).toBeUndefined()
+  expect(await secretNow(db, 's')).toBeUndefined()
 })
 
 test('a member who is an admin of the business’s repo on GitHub sets and removes its websites’ secrets, and no other business’s', async () => {
   const { db, github, tokenOf, scope } = await setUp()
   expect(await mayManageBypass(db, github, scope('biz'), tokenOf('admin'))).toBe(true)
   await setCheckBypass(db, github, 'admin', 'acme', 's', 'repo-admin-bypass-secret-0123', tokenOf('admin'))
-  expect(await checkBypassOf(db, 's')).toBe('repo-admin-bypass-secret-0123')
+  expect(await secretNow(db, 's')).toBe('repo-admin-bypass-secret-0123')
   await clearCheckBypass(db, github, 'admin', 'acme', 's', tokenOf('admin'))
-  expect(await checkBypassOf(db, 's')).toBeUndefined()
+  expect(await secretNow(db, 's')).toBeUndefined()
 
   // admin of acme/www, not of acme/api: the other business stays an owner's
   expect(await mayManageBypass(db, github, scope('other'), tokenOf('admin'))).toBe(false)
@@ -150,7 +155,7 @@ test('junk: GitHub failing is no admin, through setCheckBypass and clearCheckByp
   await expect(setCheckBypass(db, github, 'admin', 'acme', 's', 'github-is-down-secret-0123456', tokenOf('admin'))).rejects.toThrow('only an owner')
   await setCheckBypass(db, github, 'owner', 'acme', 's', 'owner-set-this-secret-01234567')
   await expect(clearCheckBypass(db, github, 'admin', 'acme', 's', tokenOf('admin'))).rejects.toThrow('only an owner')
-  expect(await checkBypassOf(db, 's')).toBe('owner-set-this-secret-01234567')
+  expect(await secretNow(db, 's')).toBe('owner-set-this-secret-01234567')
 })
 
 test('junk: a repo the installation no longer grants makes no one its admin here, and GitHub isn’t asked', async () => {
@@ -190,4 +195,30 @@ test('repoAdminById asks /repositories/{id} and holds the owner to the account�
   } finally {
     server.stop(true)
   }
+})
+
+test('a page knows whether a secret is set for the URL now without the key: no decryption, no failure', async () => {
+  const { db, github } = await setUp()
+  await setCheckBypass(db, github, 'owner', 'acme', 's', 'acme-site-bypass-secret-0123456')
+  const restore = withEnv({ VERCEL_ENV: 'production', ASSET_SECRETS_KEY: undefined })
+  try {
+    expect(await bypassSetFor(db, ['s'])).toEqual(new Set(['s']))
+    expect((await assetsOf(db, 'biz')).find(a => a.id === 's')?.checkBypassSet).toBe(true)
+    // a run, though, can't read it without the key, and says why
+    await expect(checkBypassOf(db, 's', 'https://acme.com')).rejects.toThrow('ASSET_SECRETS_KEY is not set')
+  } finally {
+    restore()
+  }
+  // stored before URL hashes (or sealed for another URL): not set
+  await db.update(schema.assetSecret).set({ urlHash: null })
+  expect(await bypassSetFor(db, ['s'])).toEqual(new Set())
+  expect((await assetsOf(db, 'biz')).find(a => a.id === 's')?.checkBypassSet).toBe(false)
+})
+
+test('a run opens the secret for the URL its request visits, never a URL read again', async () => {
+  const { db, github } = await setUp()
+  await setCheckBypass(db, github, 'owner', 'acme', 's', 'acme-site-bypass-secret-0123456')
+  expect(await checkBypassOf(db, 's', 'https://acme.com')).toBe('acme-site-bypass-secret-0123456')
+  expect(await checkBypassOf(db, 's', 'https://attacker.example')).toBeUndefined()
+  expect(await checkBypassOf(db, 's', undefined)).toBeUndefined()
 })

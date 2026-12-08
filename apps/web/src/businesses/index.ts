@@ -68,8 +68,11 @@ export {
   clearCheckBypass,
   mayManageBypass,
   opened,
+  opens,
   seal,
+  sealedFor,
   setCheckBypass,
+  setForUrl,
   StaleSecret,
   unseal,
 } from './secrets.ts'

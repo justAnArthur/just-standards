@@ -112,3 +112,16 @@ export const productionUrl = (e: Env) => (e.VERCEL_PROJECT_PRODUCTION_URL ? `htt
 
 /** Whether this build may change the database: never a preview that shares production's database. */
 export const mayMigrate = (e: Env) => e.VERCEL_ENV !== 'preview' || e.PREVIEW_DB_BRANCHED === '1'
+
+/** For tests: sets (or unsets, with undefined) process.env variables; returns the undo. */
+export function withEnv(vars: Record<string, string | undefined>) {
+  const before = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]))
+  const apply = (values: Record<string, string | undefined>) => {
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name)
+      else process.env[name] = value
+    }
+  }
+  apply(vars)
+  return () => apply(before)
+}

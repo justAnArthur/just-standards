@@ -267,7 +267,8 @@ async function assetRequest(db: Db, runId: string, assetSlug: string, token: Tok
   // A website's bypass secret goes to its own checks alone: not to another asset's request, nor to a repo's.
   const assetId = assets.get(assetSlug)
   const checked = request.assets.find(a => a.id === assetSlug)
-  const checkBypass = checked?.kind === 'website' && assetId ? await checkBypassOf(db, assetId) : undefined
+  // opened for the URL this request visits: a URL changed since the request was read gets nothing
+  const checkBypass = checked?.kind === 'website' && assetId ? await checkBypassOf(db, assetId, checked.url) : undefined
   if (checked && checkBypass) checked.checkBypass = checkBypass
   // Only this asset's cells (of these items): a line about another cell (check code printing one) is dropped.
   const only = items?.length ? new Set(items) : undefined
