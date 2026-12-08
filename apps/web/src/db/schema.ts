@@ -182,6 +182,11 @@ export const asset = pgTable(
     /** The site's production URL. */
     url: text('url'),
     stack: text('stack'),
+    /**
+     * A repo's app folder (`frontend/apps/www`): where its checks look in a monorepo, relative to the repo's root. The
+     * whole repo when unset.
+     */
+    appDir: text('app_dir'),
     /** The member who answers for the asset: failing cells are theirs to see to. */
     ownerId: text('owner_id').references((): AnyPgColumn => user.id, { onDelete: 'set null' }),
     /** A website's project: the repo asset it is the site of. Removing the repo removes its sites. */

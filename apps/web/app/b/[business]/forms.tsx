@@ -106,6 +106,46 @@ export function WebsiteRow({ site: { save, remove, ...site } }: { site: Website 
   )
 }
 
+/** A repo's app folder: in a monorepo, the folder its checks look in (`frontend/apps/www`); empty for the whole repo. */
+export function AppFolderForm({ repo, appDir, save }: { repo: string; appDir: string; save: FormAction }) {
+  const { result, pending, onSubmit, touched } = useAction(save)
+  const [value, setValue] = useState(appDir)
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-1">
+      <Field invalid={Boolean(result.error)}>
+        <Field.Label>App folder</Field.Label>
+        <div className="flex gap-2">
+          <Input
+            variant="bordered"
+            size="compact"
+            name="appDir"
+            value={value}
+            onValueChange={next => {
+              setValue(next)
+              touched()
+            }}
+            placeholder="the whole repo"
+            maxLength={200}
+            spellCheck={false}
+            aria-describedby={`app-folder-${repo}`}
+            className="min-w-0 flex-1 font-mono"
+          />
+          {value !== appDir && (
+            <Submit variant="secondary" size="compact" pending={pending}>
+              Save
+            </Submit>
+          )}
+        </div>
+        {result.error && <Field.Error>{result.error}</Field.Error>}
+      </Field>
+      <p id={`app-folder-${repo}`} className="m-0 text-caption text-muted-foreground">
+        In a monorepo, the folder of the app its checks look at, like frontend/apps/www. Leave it empty to check the whole repo.
+      </p>
+      <Saved result={result} />
+    </form>
+  )
+}
+
 /** A new website: for one repo (its project), or for the business. The repos' homepages are offered. */
 export function AddWebsite({ add, suggested, label = 'Website URL', compact }: { add: FormAction; suggested: string[]; label?: string; compact?: boolean }) {
   const { result, pending, onSubmit, touched } = useAction(add)

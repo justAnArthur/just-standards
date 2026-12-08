@@ -121,6 +121,41 @@ export async function setWebsiteUrl(db: Db, userId: string, slug: string, assetI
   })
 }
 
+/**
+ * A repo's app folder as stored: relative to the repo's root, `/`-separated, without `.`, `..` or a leading or trailing
+ * slash; empty is the whole repo. Refuses anything else, so it can't point outside the checkout.
+ */
+export function appFolder(input: string): string | null {
+  const trimmed = input
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.?\/+|\/+$/g, '')
+  if (!trimmed) return null
+  const parts = trimmed.split('/')
+  if (parts.some(part => !/^[\w@.+-]+$/.test(part) || part === '.' || part === '..') || trimmed.length > 200)
+    throw new Error('the app folder is a path inside the repo, like frontend/apps/www')
+  return parts.join('/')
+}
+
+/**
+ * Sets a repo asset's app folder (`frontend/apps/www`), where its checks look in a monorepo; empty for the whole repo.
+ * Another folder is other code: the asset's cells are cleared, its results kept as history.
+ */
+export async function setAppFolder(db: Db, userId: string, slug: string, assetId: string, input: string): Promise<void> {
+  const owned = await businessFor(db, userId, slug)
+  const appDir = appFolder(input)
+  const [row] = await db
+    .select()
+    .from(asset)
+    .where(and(eq(asset.id, assetId), eq(asset.businessId, owned.id), eq(asset.kind, 'repo')))
+  if (!row) throw new Error('no such repo in this business')
+  if (row.appDir === appDir) return
+  await db.transaction(async tx => {
+    await tx.update(asset).set({ appDir }).where(eq(asset.id, row.id))
+    await tx.delete(schema.cell).where(eq(schema.cell.assetId, row.id))
+  })
+}
+
 /** Removes a website asset and its results. */
 export async function removeWebsite(db: Db, userId: string, slug: string, assetId: string): Promise<void> {
   const owned = await businessFor(db, userId, slug)
