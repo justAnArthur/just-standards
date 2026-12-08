@@ -42,15 +42,16 @@ const bustedLabel = (sample: Sample) =>
   sample.cache && MISSED.test(sample.cache) ? 'uncached' : `cache-busted (still ${sample.cache ?? 'unknown: no cache header'})`
 
 /**
- * The home page's first byte: the median of three requests after one warm-up, and a request with a query the CDN hasn't
- * seen, each within 800 ms. The warm-up is discarded: a cold edge cache or a function's cold start is one visitor's
- * wait, not the site's.
+ * The home page's first byte, three ways, each within 800 ms: the first request, cold (a cold edge cache or a
+ * function's cold start, what the first visitor after a quiet spell waits); the median of the three after it, warm; and
+ * a request with a query the CDN hasn't seen, the origin's own speed.
  */
 export default async function ttfb({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const runs: Sample[] = []
+  let cold: Sample
   try {
-    await firstByte(asset.url)
+    cold = await firstByte(asset.url)
     // one after another, so they don't compete with each other
     for (let i = 0; i < RUNS; i++) runs.push(await firstByte(asset.url))
   } catch (error) {
@@ -70,13 +71,20 @@ export default async function ttfb({ asset }: Context): Promise<Outcome> {
   const times = runs.map(run => Math.round(run.ms)).sort((a, b) => a - b)
   const median = times[Math.floor(times.length / 2)]!
   const where = `${last.url}${last.url.replace(/\/$/, '') === asset.url.replace(/\/$/, '') ? '' : ` (from ${asset.url})`}`
-  const detail = `median ${median} ms of ${times.join(', ')} ms after a warm-up (${last.headers})`
+  const first = `${Math.round(cold.ms)} ms cold (${cold.headers})`
+  const warm = `median ${median} ms of ${times.join(', ')} ms warm (${last.headers})`
   const label = bustedLabel(origin)
   const second = `${Math.round(origin.ms)} ms ${label} (${origin.headers})`
-  if (median > LIMIT_MS) return { state: 'fail', evidence: `${where}: first byte after ${detail}, over ${LIMIT_MS} ms; ${second}` }
+  const all = `${first}; ${warm}; ${second}`
+  if (cold.ms > LIMIT_MS)
+    return {
+      state: 'fail',
+      evidence: `${where}: the first request's first byte took ${first}, over ${LIMIT_MS} ms: a cold start or a cold cache is a visitor's wait too (${warm}; ${second})`,
+    }
+  if (median > LIMIT_MS) return { state: 'fail', evidence: `${where}: first byte after ${warm}, over ${LIMIT_MS} ms; ${first}; ${second}` }
   if (origin.ms > LIMIT_MS) {
     const why = label === 'uncached' ? 'the cache hides a slow origin' : `the ${label} request is slow`
-    return { state: 'fail', evidence: `${where}: first byte after ${second}, over ${LIMIT_MS} ms: ${why} (cached: ${detail})` }
+    return { state: 'fail', evidence: `${where}: first byte after ${second}, over ${LIMIT_MS} ms: ${why} (${first}; ${warm})` }
   }
-  return { state: 'pass', evidence: `${where}: first byte after ${detail}; ${second}` }
+  return { state: 'pass', evidence: `${where}: first byte after ${all}` }
 }
