@@ -1,6 +1,6 @@
 {
   "name": "just-standards-web",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "private": true,
   "description": "The just-standards web app: sign in with GitHub, pick repos and standards, and watch the grid of assets × items.",
   "properties": {
