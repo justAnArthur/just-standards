@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { closeBrowser } from 'just-standards/sdk'
+import { closeBrowser, type Context, type Visit } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import modernImages, { formatOf } from './check.ts'
 
 setDefaultTimeout(90_000)
 const available = await browserAvailable('performance/modern-images')
@@ -11,13 +12,19 @@ const png = await Bun.file(`${import.meta.dir}/../../../../.github/assets/brand/
 const image = (bytes: Uint8Array, type: string) => () => new Response(bytes, { headers: { 'content-type': type } })
 const shown = (src: string) => html(`<main><h1>Cars</h1><img src="${src}" alt="A car" style="width:300px;height:300px"></main>`)
 
+// an optimizer or CDN that negotiates like Next's /_next/image: WebP to a browser's Accept, the original PNG to a bare fetch
+const negotiated = (request: Request) => (/image\/webp/.test(request.headers.get('accept') ?? '') ? image(webp, 'image/webp')() : image(png, 'image/png')())
+// a static JPEG served as JPEG whatever the Accept
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0])
 const pages = (fleet: string) => ({ '/': shown('/hero.webp'), '/fleet': shown(fleet), '/places': shown('/hero.webp'), '/hero.webp': image(webp, 'image/webp') })
 // the cheap fix: the PNG renamed and served as image/webp, on a page behind the home page
 const junk = serve({ ...pages('/car.webp'), '/car.webp': image(png, 'image/webp') })
 const good = serve(pages('/hero.webp'))
+const optimized = serve({ ...pages('/media/hero.jpg'), '/media/hero.jpg': negotiated, '/car.jpg': image(jpeg, 'image/jpeg') })
 afterAll(async () => {
   junk.stop()
   good.stop()
+  optimized.stop()
   await closeBrowser()
 })
 
@@ -27,10 +34,35 @@ describe.skipIf(!available)('modern-images', () => {
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('/car.webp (png, served as image/webp)')
   })
+  test('images from an optimizer that negotiates WebP from the Accept header pass', async () => {
+    expect(await checkItem('performance/modern-images', optimized.url('/'))).toMatchObject({ state: 'pass' })
+  })
   test('WebP images on every page pass', async () => {
     expect(await checkItem('performance/modern-images', good.url('/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('content images on 3 pages, all AVIF, WebP or SVG'),
     })
+  })
+})
+
+// what the browser recorded for a content image shown at 300 px; the check fetches it again to read its bytes
+const visitOf = (src: string, mime: string) =>
+  ({
+    url: optimized.url('/'),
+    dpr: 1,
+    requests: [{ url: src, mime }],
+    probe: [{ src, naturalWidth: 1, naturalHeight: 1, width: 300, height: 300 }],
+  }) as unknown as Visit
+
+describe('format negotiation, without a browser', () => {
+  test('fetches with a browser-like Accept: an optimizer that negotiates WebP passes', async () => {
+    expect(await formatOf(optimized.url('/media/hero.jpg'))).toEqual({ bytes: 'webp', mime: 'image/webp' })
+    const outcome = await modernImages([visitOf(optimized.url('/media/hero.jpg'), 'image/webp')], {} as Context)
+    expect(outcome).toMatchObject({ state: 'pass' })
+  })
+  test('junk: a static .jpg served as JPEG to that Accept still fails', async () => {
+    expect(await formatOf(optimized.url('/car.jpg'))).toEqual({ bytes: 'jpeg', mime: 'image/jpeg' })
+    const outcome = await modernImages([visitOf(optimized.url('/car.jpg'), 'image/jpeg')], {} as Context)
+    expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/car.jpg (jpeg)') })
   })
 })

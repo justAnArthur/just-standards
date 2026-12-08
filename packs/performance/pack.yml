@@ -1,5 +1,5 @@
 id: performance
-version: 4
+version: 5
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page''s weight, console errors, render-blocking third parties and image formats.'
@@ -16,6 +16,9 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 5
+    date: 2026-12-08
+    notes: "modern-images v3: images are fetched with a browser's Accept header (image/avif, image/webp) and judged by that response's bytes and Content-Type, so Next's image optimizer and CDNs that negotiate the format pass; a static JPEG or PNG served as is still fails."
   - version: 4
     date: 2026-12-06
     notes: "Strict: a pass means a real fix. modern-images reads four pages and sniffs image bytes (a PNG served as WebP fails); third-party reads three pages; page-weight scrolls the page so lazy images count; static-cache fails unhashed scripts and stylesheets that are neither cached nor revalidated; ttfb also times an uncached request; lighthouse is nice, a diagnostic beside cwv. Junk fixtures (psi items against a local PageSpeed stub), owning layer and forbidden shortcuts for every item; verify.md for cwv. no-console-errors moved to ops (2026-12-06)."
