@@ -89,6 +89,9 @@ for (const viewport of VIEWPORTS)
         const box = page.locator('tbody tr').filter({ hasText: name }).getByRole('checkbox')
         if (await box.count()) await expect(box).toBeChecked()
       }
+      // No worker yet: a plain Fix N, off, never "Fix N with undefined".
+      await expect(page.getByRole('button', { name: `Fix ${count}`, exact: true })).toBeDisabled()
+      await expect(page.getByText(/with undefined/)).toHaveCount(0)
       await page.getByRole('button', { name: 'Clear' }).click()
       await expect(project).not.toBeChecked()
     }
