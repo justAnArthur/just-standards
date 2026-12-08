@@ -53,9 +53,9 @@ test('an executor that throws fails the run with its message', async () => {
   const { db, business } = await setUp()
   const runId = await startCheckRun(db, 'u', 'acme', 'fake')
   const broken = { run: async () => Promise.reject(new Error('sandbox quota exceeded')) }
-  expect(executeCheckRun(db, runId, broken)).rejects.toThrow('sandbox quota')
-  await Bun.sleep(10)
+  await executeCheckRun(db, runId, broken)
   expect((await gridOf(db, business, (await adoptionOf(db, business.id)).grid)).run).toMatchObject({ state: 'failed', error: 'sandbox quota exceeded' })
+  expect((await checkRunOf(db, business.id, runId))?.log).toBe('sandbox quota exceeded')
 })
 
 test('production never makes results up', () => {

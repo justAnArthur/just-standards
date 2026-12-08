@@ -11,7 +11,8 @@ export function executorKind(e: Env): 'sandbox' | 'fake' {
   return 'fake'
 }
 
-export function executorFor(kind: 'sandbox' | 'fake', e: Env): Executor {
+/** `timeoutMs`: how long a sandbox may live before it stops itself. */
+export function executorFor(kind: 'sandbox' | 'fake', e: Env, { timeoutMs }: { timeoutMs?: number } = {}): Executor {
   if (kind === 'fake') {
     if (isProduction(e)) throw new Error('production never makes results up: set SANDBOX_SNAPSHOT_ID')
     return new FakeExecutor(e.FAKE_EXECUTOR_DELAY_MS)
@@ -19,6 +20,7 @@ export function executorFor(kind: 'sandbox' | 'fake', e: Env): Executor {
   if (!e.SANDBOX_SNAPSHOT_ID) throw new Error('checks run in Vercel Sandbox: set SANDBOX_SNAPSHOT_ID (node scripts/sandbox-snapshot.ts)')
   return new SandboxExecutor({
     snapshotId: e.SANDBOX_SNAPSHOT_ID,
+    ...(timeoutMs ? { timeoutMs } : {}),
     ...(e.SANDBOX_CHROMIUM ? { chromium: e.SANDBOX_CHROMIUM } : {}),
     ...(e.VERCEL_GIT_COMMIT_SHA ? { engineRef: e.VERCEL_GIT_COMMIT_SHA } : {}),
   })

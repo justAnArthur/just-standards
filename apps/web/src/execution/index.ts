@@ -2,7 +2,20 @@
 export { executorFor, executorKind, readToken } from './choose.ts'
 export type { CheckAsset, CheckRequest, Executor } from './executor.ts'
 export { FakeExecutor, fakeState } from './fake.ts'
-export { executeCheckRun, failRun, failStale, RunInProgress, requestFor, startCheckRun } from './runs.ts'
+export {
+  type AssetOutcome,
+  beginCheckRun,
+  checkRunAsset,
+  executeCheckRun,
+  failRun,
+  failStale,
+  finishCheckRun,
+  RunInProgress,
+  requestFor,
+  STALE_MS,
+  startCheckRun,
+  stepBudgetMs,
+} from './runs.ts'
 export { SandboxExecutor } from './sandbox.ts'
 export { checkRunWorkflow } from './workflow.ts'
 export { cronRefusal, type NightlyOutcome, nightlyRuns, startNightlyRun } from './nightly.ts'

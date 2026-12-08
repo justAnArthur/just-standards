@@ -1,6 +1,6 @@
 // A check run's life: started by a member (one at a time per business), executed by an Executor, its results
 // ingested as they arrive, then done or failed.
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, count, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
 import { adoptionOf, businessFor, siteUrl } from '../businesses/index.ts'
 import { resolveItem } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
@@ -8,13 +8,31 @@ import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
 import type { CheckRequest, CheckSource, Executor } from './executor.ts'
 
-const { asset, business, checkRun, installationRepo } = schema
+const { asset, business, checkRun, installationRepo, result } = schema
 
 /** The most of a run's stderr kept for its page: the tail, where the error usually is. */
 const LOG_MAX = 16_000
 
-/** A run still `running` after this long lost its process; another may start. */
-const STALE_MS = 30 * 60_000
+/**
+ * A run queued or running with nothing new for this long lost its process: no step checks an asset for longer than
+ * ASSET_MAX_MS, so a live run stores a result or ends well within it.
+ */
+export const STALE_MS = 15 * 60_000
+
+/** The longest one asset is checked for, wherever the step runs (Vercel Pro allows a Function 800 s). */
+export const ASSET_MAX_MS = 12 * 60_000
+
+/** Kept free before the Function's deadline: to stop the sandbox and record what the asset came to. */
+const STEP_MARGIN_MS = 45_000
+
+/**
+ * How long a step may check an asset for: up to ASSET_MAX_MS, and always before `deadline`, the Function's own (300 s
+ * on Hobby), so the step ends the asset itself rather than being killed with the run left `running`.
+ */
+export function stepBudgetMs(deadline: Date | undefined, now = Date.now()): number {
+  const left = deadline ? deadline.getTime() - now - STEP_MARGIN_MS : ASSET_MAX_MS
+  return Math.max(10_000, Math.min(ASSET_MAX_MS, left))
+}
 
 export class RunInProgress extends Error {}
 
@@ -27,11 +45,14 @@ const validUrl = (url: string) => {
   }
 }
 
-/** Marks a run failed with why, unless it already ended. */
+const message = (why: unknown) => String(why instanceof Error ? why.message : why)
+
+/** Marks a run failed with why, unless it already ended. The reason goes in its log too, when it has none. */
 export async function failRun(db: Db, runId: string, why: unknown): Promise<void> {
+  const error = message(why).slice(0, 2000)
   await db
     .update(checkRun)
-    .set({ state: 'failed', finishedAt: new Date(), error: String(why instanceof Error ? why.message : why).slice(0, 2000) })
+    .set({ state: 'failed', finishedAt: new Date(), error, log: sql`coalesce(${checkRun.log}, ${error})` })
     .where(and(eq(checkRun.id, runId), inArray(checkRun.state, ['queued', 'running'])))
 }
 
@@ -48,12 +69,13 @@ export async function startCheckRun(
   const owned = await businessFor(db, userId, slug)
   if (!(await db.select({ id: asset.id }).from(asset).where(eq(asset.businessId, owned.id)).limit(1)).length)
     throw new Error('add an asset before running checks')
+  // A run that stopped reporting no longer blocks this one.
+  await failStale(db, owned.id)
   return db.transaction(async tx => {
     // Two presses of Run at once: the second waits here, then sees the first run.
     await tx.select({ id: business.id }).from(business).where(eq(business.id, owned.id)).for('update')
     const [latest] = await tx.select().from(checkRun).where(eq(checkRun.businessId, owned.id)).orderBy(desc(checkRun.createdAt)).limit(1)
-    if (latest && (latest.state === 'queued' || latest.state === 'running') && Date.now() - latest.createdAt.getTime() < STALE_MS)
-      throw new RunInProgress('a check run is already under way')
+    if (latest && (latest.state === 'queued' || latest.state === 'running')) throw new RunInProgress('a check run is already under way')
     const id = crypto.randomUUID()
     await tx.insert(checkRun).values({ id, businessId: owned.id, executor, state: 'queued', items, assets, trigger, startedBy: userId })
     return id
@@ -138,19 +160,52 @@ export async function requestFor(
   }
 }
 
+/** What checking one asset came to: its exit code, why it stopped early if it did, and the tail of its stderr. */
+export interface AssetOutcome {
+  asset: string
+  exitCode: number
+  /** Why the asset's checks ended early or not at all: it ran out of time, its sandbox failed, its step was stopped. */
+  error?: string
+  stderr: string
+}
+
+/** The most of one asset's stderr an outcome carries (outcomes pass between workflow steps). */
+const ASSET_STDERR_MAX = 8_000
+
 /**
- * Runs the checks and stores each result as it arrives. `token` gives a read-only installation token for the
- * business's repos (absent: repo checks see only public repos). `signal` ends the run before its Function is killed.
+ * Moves a queued run to running and returns the assets it checks, in order: those it names (every asset when it
+ * names none) with at least one cell to fill. Empty when the run already ended (it failed to start, say).
  */
-export async function executeCheckRun(
+export async function beginCheckRun(db: Db, runId: string): Promise<string[]> {
+  const { request } = await requestFor(db, runId)
+  const [begun] = await db
+    .update(checkRun)
+    .set({ state: 'running', startedAt: new Date() })
+    .where(and(eq(checkRun.id, runId), eq(checkRun.state, 'queued')))
+    .returning({ id: checkRun.id })
+  if (!begun) return []
+  const withCells = new Set((request.expected ?? []).map(cell => cell.asset))
+  return request.assets.map(a => a.id).filter(id => withCells.has(id) && (!request.onlyAssets?.length || request.onlyAssets.includes(id)))
+}
+
+/**
+ * Checks one asset of a running run and stores each result as it arrives. Never throws for the checks themselves: a
+ * sandbox that fails or runs out of time is the asset's outcome, and the results it stored stay. `token` gives a
+ * read-only installation token for the business's repos (absent: repo checks see only public repos). `signal` ends
+ * the asset's checks before its Function is killed.
+ */
+export async function checkRunAsset(
   db: Db,
   runId: string,
+  assetSlug: string,
   executor: Executor,
   token?: (installationId: number, repoIds: number[]) => Promise<string>,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<AssetOutcome> {
+  const [run] = await db.select({ state: checkRun.state }).from(checkRun).where(eq(checkRun.id, runId))
+  // A run failed meanwhile (the stale sweep, say) isn't brought back by a late step.
+  if (run?.state !== 'running') return { asset: assetSlug, exitCode: 1, error: 'the run had already ended', stderr: '' }
   const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, runId)
-  await db.update(checkRun).set({ state: 'running', startedAt: new Date() }).where(eq(checkRun.id, runId))
   try {
     // An untrusted pack source's checks run with no token at all.
     const githubToken = trusted && token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
@@ -159,42 +214,110 @@ export async function executeCheckRun(
       const repoId = privateSources.get(source.id)
       if (repoId && token && installationId) source.token = await token(installationId, [repoId])
     }
-    let stored = 0
-    // Only the run's own cells: a line about a waived or unrelated cell (check code printing one) is dropped.
-    const expected = new Set((request.expected ?? []).map(cell => `${cell.asset}:${cell.item}`))
+    // Only this asset's cells: a line about a waived or unrelated cell (check code printing one) is dropped.
+    const cells = (request.expected ?? []).filter(cell => cell.asset === assetSlug)
+    const expected = new Set(cells.map(cell => `${cell.asset}:${cell.item}`))
     const ours = (line: string) => {
       const value = parseLine(line) as { type?: string; asset?: string; item?: string } | undefined
       return value?.type !== 'result' || expected.has(`${value.asset}:${resolveItem(String(value.item))}`)
     }
     const { exitCode, stderr } = await executor.run(
-      { ...request, ...(githubToken ? { githubToken } : {}) },
+      { ...request, expected: cells, onlyAssets: [assetSlug], ...(githubToken ? { githubToken } : {}) },
       async line => {
-        if (ours(line) && (await ingestLine(db, runId, assets, line))) stored++
+        if (ours(line)) await ingestLine(db, runId, assets, line)
       },
       signal,
     )
-    const failed = exitCode !== 0 && stored === 0
-    await db
-      .update(checkRun)
-      .set({
-        state: failed ? 'failed' : 'done',
-        finishedAt: new Date(),
-        error: exitCode === 0 ? null : stderr.trim().slice(-2000) || `exited with ${exitCode}`,
-        log: stderr.trim().slice(-LOG_MAX) || null,
-      })
-      .where(eq(checkRun.id, runId))
+    return { asset: assetSlug, exitCode, stderr: stderr.trim().slice(-ASSET_STDERR_MAX), ...(signal?.aborted ? { error: ranOutOfTime } : {}) }
   } catch (error) {
-    await failRun(db, runId, signal?.aborted ? 'it ran out of time' : error)
+    return { asset: assetSlug, exitCode: 1, error: signal?.aborted ? ranOutOfTime : message(error).slice(0, 1000), stderr: '' }
+  }
+}
+
+const ranOutOfTime = 'it ran out of time before its checks finished; the results it stored are kept'
+
+/**
+ * Ends a running run from what its assets came to: done when every asset finished or some results were stored,
+ * failed when none were. The error names each asset that didn't finish and why; the log is their stderr.
+ */
+export async function finishCheckRun(db: Db, runId: string, outcomes: AssetOutcome[]): Promise<void> {
+  const [{ stored } = { stored: 0 }] = await db.select({ stored: count() }).from(result).where(eq(result.checkRunId, runId))
+  const several = outcomes.length > 1
+  const problems = outcomes.flatMap(o => {
+    if (!o.error && o.exitCode === 0) return []
+    const why = o.error ?? (o.stderr.split('\n').at(-1) || `exited with ${o.exitCode}`)
+    return [several ? `${o.asset}: ${why}` : why]
+  })
+  const log = outcomes
+    .filter(o => o.stderr)
+    .map(o => (several ? `== ${o.asset} ==\n${o.stderr}` : o.stderr))
+    .join('\n\n')
+  await db
+    .update(checkRun)
+    .set({
+      state: problems.length && stored === 0 ? 'failed' : 'done',
+      finishedAt: new Date(),
+      error: problems.length ? problems.join('\n').slice(-2000) : null,
+      // An asset that stopped early with nothing on stderr still says why in the log.
+      log: (log || problems.join('\n')).slice(-LOG_MAX) || null,
+    })
+    .where(and(eq(checkRun.id, runId), eq(checkRun.state, 'running')))
+}
+
+/**
+ * A whole run in this process, one asset after another: what the workflow does in steps, for tests and local
+ * development. `signal` bounds the whole run.
+ */
+export async function executeCheckRun(
+  db: Db,
+  runId: string,
+  executor: Executor,
+  token?: (installationId: number, repoIds: number[]) => Promise<string>,
+  signal?: AbortSignal,
+): Promise<void> {
+  try {
+    const outcomes: AssetOutcome[] = []
+    for (const slug of await beginCheckRun(db, runId)) outcomes.push(await checkRunAsset(db, runId, slug, executor, token, signal))
+    await finishCheckRun(db, runId, outcomes)
+  } catch (error) {
+    await failRun(db, runId, error)
     throw error
   }
 }
 
-/** Runs left queued or running past the stale limit are failed, so the grid stops spinning. */
-export async function failStale(db: Db, businessId: string): Promise<void> {
+/**
+ * Fails the runs left queued or running with nothing new (no start, no result) for STALE_MS: their process was
+ * stopped (a Function time limit, a crash) before it could end them. One business's, or every business's.
+ */
+export async function failStale(db: Db, businessId?: string, now = Date.now()): Promise<void> {
+  const live = inArray(checkRun.state, ['queued', 'running'])
   const rows = await db
-    .select()
+    .select({ id: checkRun.id, createdAt: checkRun.createdAt, startedAt: checkRun.startedAt })
     .from(checkRun)
-    .where(and(eq(checkRun.businessId, businessId), inArray(checkRun.state, ['queued', 'running'])))
-  const stale = rows.filter(row => Date.now() - row.createdAt.getTime() >= STALE_MS).map(row => row.id)
-  if (stale.length) await db.update(checkRun).set({ state: 'failed', finishedAt: new Date(), error: 'it stopped reporting' }).where(inArray(checkRun.id, stale))
+    .where(businessId ? and(eq(checkRun.businessId, businessId), live) : live)
+  if (!rows.length) return
+  const latest = new Map(
+    (
+      await db
+        .select({ run: result.checkRunId, at: max(result.checkedAt) })
+        .from(result)
+        .where(
+          inArray(
+            result.checkRunId,
+            rows.map(row => row.id),
+          ),
+        )
+        .groupBy(result.checkRunId)
+    ).map(row => [row.run, row.at]),
+  )
+  const lastSign = (row: (typeof rows)[number]) => Math.max(row.createdAt.getTime(), row.startedAt?.getTime() ?? 0, latest.get(row.id)?.getTime() ?? 0)
+  for (const row of rows) {
+    if (now - lastSign(row) < STALE_MS) continue
+    const minutes = Math.round((now - lastSign(row)) / 60_000)
+    await failRun(
+      db,
+      row.id,
+      `it stopped reporting: nothing new for ${minutes} min, so whatever ran it was stopped (a time limit or a crash) before it could end the run. The results it stored are kept.`,
+    )
+  }
 }
