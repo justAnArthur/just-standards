@@ -2,6 +2,7 @@
 // assets and name. A user sees the businesses of the accounts they are a member of, with their role there.
 import { and, asc, count, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
+import { setForUrl } from './seal.ts'
 import type { GithubApi, Installation } from '../github/index.ts'
 
 const { asset, assetSecret, business, githubAccount, githubInstallation, installationRepo, membership } = schema
@@ -186,15 +187,19 @@ export async function reposOf(db: Db, accountId: string) {
   return repos.map(repo => ({ ...repo, picked: picked.has(repo.id), business: picked.get(repo.id) }))
 }
 
-/** A business's assets: its repo first, then its websites, by name; of a website's bypass secret, only whether it is set. */
+/**
+ * A business's assets: its repo first, then its websites, by name; of a website's bypass secret, only whether one is set
+ * for its URL now.
+ */
 export async function assetsOf(db: Db, businessId: string) {
   const rows = await db
-    .select({ asset, secret: assetSecret.assetId })
+    .select({ asset, urlHash: assetSecret.urlHash })
     .from(asset)
     .leftJoin(assetSecret, eq(assetSecret.assetId, asset.id))
     .where(eq(asset.businessId, businessId))
     .orderBy(asc(asset.kind), asc(asset.name))
-  return rows.map(row => ({ ...row.asset, checkBypassSet: row.secret !== null }))
+  // by the hash stored beside it: a page never decrypts, and renders without ASSET_SECRETS_KEY
+  return rows.map(row => ({ ...row.asset, checkBypassSet: setForUrl(row.urlHash, row.asset.id, row.asset.url) }))
 }
 
 /** A URL segment from a name: lower case, letters, digits and single hyphens. */

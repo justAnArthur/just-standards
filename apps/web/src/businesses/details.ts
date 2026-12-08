@@ -1,7 +1,10 @@
 // A business's websites and context: the sites its checks visit, and what it is about. A member's default worker.
 import { and, eq, isNull } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
+import type { GithubApi } from '../github/index.ts'
 import { accountFor, businessFor, slugOf } from './businesses.ts'
+import { mayManageBypass } from './secrets.ts'
+import { opens } from './seal.ts'
 
 const { asset } = schema
 
@@ -89,20 +92,38 @@ export async function addWebsite(db: Db, userId: string, slug: string, input: st
   await db.insert(asset).values({ id: crypto.randomUUID(), businessId: owned.id, slug: assetSlug, kind: 'website', name: host, url })
 }
 
-/** Changes a website asset's URL. */
-export async function setWebsiteUrl(db: Db, userId: string, slug: string, assetId: string, input: string): Promise<void> {
+/**
+ * Changes a website asset's URL. Its bypass secret was set for the old host: any change deletes it, in the same
+ * transaction (and it would open for no other URL anyway). Moving a website whose secret is live (it opens for the URL
+ * now) takes who may manage it (`mayManageBypass`): else a member could point it at a host of theirs. A stale or
+ * undecryptable one (an older version, sealed for another URL, no key here) is none: it is deleted, never in the way.
+ */
+export async function setWebsiteUrl(
+  db: Db,
+  api: GithubApi,
+  userId: string,
+  slug: string,
+  assetId: string,
+  input: string,
+  userToken: () => Promise<string | undefined> = async () => undefined,
+): Promise<void> {
   const owned = await businessFor(db, userId, slug)
   const url = siteUrl(input)
   const [row] = await db
-    .select()
+    .select({ id: asset.id, url: asset.url, sealed: schema.assetSecret.checkBypass })
     .from(asset)
+    .leftJoin(schema.assetSecret, eq(schema.assetSecret.assetId, asset.id))
     .where(and(eq(asset.id, assetId), eq(asset.businessId, owned.id), eq(asset.kind, 'website')))
   if (!row || row.url === url) return
+  const live = row.sealed !== null && opens(row.sealed, row.id, row.url)
+  if (live && !(await mayManageBypass(db, api, owned, userToken)))
+    throw new Error('this website has a firewall bypass secret: only an owner of the account, or an admin of the business’s repo, moves it to another URL')
   await db.transaction(async tx => {
     await tx
       .update(asset)
       .set({ url, name: new URL(url).host })
       .where(eq(asset.id, row.id))
+    await tx.delete(schema.assetSecret).where(eq(schema.assetSecret.assetId, row.id))
     // Another site: the old site's cells (and how long they failed) don't describe it. Its results stay as history.
     await tx.delete(schema.cell).where(eq(schema.cell.assetId, row.id))
   })

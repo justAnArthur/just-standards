@@ -7,6 +7,7 @@ import {
   setAssetStandards,
   setCheckBypass,
   setWaiver,
+  setWebsiteUrl,
   syncMemberships,
   upsertInstallation,
 } from '../businesses/index.ts'
@@ -447,6 +448,61 @@ test("a website's bypass secret reaches its own checks only: not another website
   ])
   // the run's own request, the one every step starts from, carries none
   expect(bypassOf((await requestFor(db, runId)).request)).toEqual([])
+})
+
+test("a website's bypass secret isn't sent once its URL changed, by whatever path", async () => {
+  const { db } = await setUp()
+  await setCheckBypass(db, new GithubApi('http://unused'), 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
+  await db.update(schema.asset).set({ url: 'https://attacker.example' }).where(eq(schema.asset.id, 'a'))
+  const seen: CheckRequest[] = []
+  const fake = new FakeExecutor()
+  const executor = { run: (request: CheckRequest, onLine: (line: string) => Promise<void> | void) => (seen.push(request), fake.run(request, onLine)) }
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  await beginCheckRun(db, runId)
+  await checkRunAsset(db, runId, 'acme-site', executor)
+  expect(seen[0]?.assets.find(a => a.id === 'acme-site')).toEqual({ id: 'acme-site', kind: 'website', url: 'https://attacker.example' })
+})
+
+test("a URL changed while a run's request is read gets nothing: the secret opens for the URL the request visits", async () => {
+  const { db } = await setUp()
+  const github = new GithubApi('http://unused')
+  await setCheckBypass(db, github, 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
+  // after the request read the website at https://acme.com, and before its secret is read: the website moves, and a
+  // secret is set for the new host
+  let moved = false
+  const racing = new Proxy(db, {
+    get(target, prop, receiver) {
+      if (prop !== 'select') return Reflect.get(target, prop, receiver)
+      return (fields?: Parameters<typeof target.select>[0]) => {
+        const builder = target.select(fields as never)
+        return new Proxy(builder, {
+          get(b, key, r) {
+            if (key !== 'from') return Reflect.get(b, key, r)
+            return (table: unknown) => {
+              const from = b.from(table as never)
+              if (table !== schema.assetSecret || moved) return from
+              moved = true
+              return {
+                where: (...where: Parameters<typeof from.where>) =>
+                  setWebsiteUrl(target, github, 'u', 'acme', 'a', 'https://new.acme.com')
+                    .then(() => setCheckBypass(target, github, 'u', 'acme', 'a', 'new-host-bypass-secret-0123456789'))
+                    .then(() => from.where(...where)),
+              }
+            }
+          },
+        })
+      }
+    },
+  }) as typeof db
+  const seen: CheckRequest[] = []
+  const fake = new FakeExecutor()
+  const executor = { run: (request: CheckRequest, onLine: (line: string) => Promise<void> | void) => (seen.push(request), fake.run(request, onLine)) }
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake')
+  await beginCheckRun(db, runId)
+  await checkRunAsset(racing, runId, 'acme-site', executor)
+  expect(moved).toBe(true)
+  // the request visits the URL it read; the new host's secret doesn't open for it, and the old one is gone
+  expect(seen[0]?.assets.find(a => a.id === 'acme-site')).toEqual({ id: 'acme-site', kind: 'website', url: 'https://acme.com' })
 })
 
 test('Run checks covers every business with assets, or the named ones among them; each gets its own run', async () => {

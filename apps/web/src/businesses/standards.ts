@@ -262,6 +262,7 @@ export async function addPackSource(db: Db, api: GithubApi, userId: string, acco
       id: crypto.randomUUID(),
       accountId: owned.id,
       repo: read.repo,
+      repoId: read.repoId,
       ref,
       sha: read.sha,
       private: read.private,
@@ -278,35 +279,55 @@ export async function refreshPackSource(db: Db, api: GithubApi, userId: string, 
   const owned = await accountFor(db, userId, accountSlug)
   const source = await ownSource(db, owned.id, sourceId)
   const { read, readerAccountId } = await readChecked(db, userId, owned, source.ref ? `${source.repo}/tree/${source.ref}` : source.repo, api, token, source)
-  // New code under a trusted source isn't trusted yet: an owner looks again.
-  const moved = read.sha !== source.sha
+  // New code under a trusted source isn't trusted yet, nor another repo now under its name: an owner looks again.
+  const moved = read.sha !== source.sha || (source.repoId !== null && read.repoId !== source.repoId)
   await db
     .update(packSource)
-    .set({ sha: read.sha, private: read.private, readerAccountId, packs: read.packs, readAt: new Date(), ...(moved ? { trusted: false } : {}) })
+    .set({
+      sha: read.sha,
+      repoId: read.repoId,
+      private: read.private,
+      readerAccountId,
+      packs: read.packs,
+      readAt: new Date(),
+      ...(moved ? { trusted: false } : {}),
+    })
     .where(eq(packSource.id, source.id))
 }
 
+/** A source as who may trust it is asked: its `owner/name`, and GitHub's id of the repo (null until read again). */
+export type TrustedRepo = { repo: string; repoId: number | null }
+
 /**
- * Whether the user may trust (or untrust) a source of `repo`: an owner of the account, or a member who is an admin of
- * the source's repo on GitHub, asked with their user token. No token, no admin.
+ * Whether the user is an admin of the source's repo on GitHub: asked by the repo's id with their user token, the repo's
+ * owner still the one in its name. A source with no id yet (not read since it was added) has no admin until refreshed.
  */
-export async function mayTrust(api: GithubApi, role: Role, repo: string, userToken: () => Promise<string | undefined>): Promise<boolean> {
+async function adminOf(api: GithubApi, token: string, source: TrustedRepo) {
+  if (source.repoId === null) return false
+  return api.repoAdminById(token, source.repoId, source.repo.split('/')[0]!).catch(() => false)
+}
+
+/**
+ * Whether the user may trust (or untrust) a source: an owner of the account, or a member who is an admin of the
+ * source's repo on GitHub (`adminOf`). No token, no admin; a GitHub failure, no admin.
+ */
+export async function mayTrust(api: GithubApi, role: Role, source: TrustedRepo, userToken: () => Promise<string | undefined>): Promise<boolean> {
   if (role === 'owner') return true
   const token = await userToken()
-  return token ? api.repoAdmin(token, repo) : false
+  return token ? adminOf(api, token, source) : false
 }
 
 /** The sources the user may trust, for the page: a GitHub hiccup leaves a switch off, the server still decides. */
 export async function trustableSources(
   api: GithubApi,
   role: Role,
-  sources: { id: string; repo: string }[],
+  sources: ({ id: string } & TrustedRepo)[],
   userToken: () => Promise<string | undefined>,
 ): Promise<Set<string>> {
   if (role === 'owner') return new Set(sources.map(source => source.id))
   const token = sources.length ? await userToken() : undefined
   if (!token) return new Set()
-  const admin = await Promise.all(sources.map(source => api.repoAdmin(token, source.repo).catch(() => false)))
+  const admin = await Promise.all(sources.map(source => adminOf(api, token, source)))
   return new Set(sources.filter((_, i) => admin[i]).map(source => source.id))
 }
 
@@ -322,7 +343,10 @@ export async function setSourceTrusted(
 ): Promise<void> {
   const owned = await accountFor(db, userId, accountSlug)
   const source = await ownSource(db, owned.id, sourceId)
-  if (!(await mayTrust(api, owned.role, source.repo, userToken))) throw new Error(`only an owner of the account, or an admin of ${source.repo}, can trust it`)
+  if (!(await mayTrust(api, owned.role, source, userToken)))
+    throw new Error(
+      `only an owner of the account, or an admin of ${source.repo}, can trust it${source.repoId === null && owned.role !== 'owner' ? ' (refresh the source first: it was added before admins were asked by the repo’s id)' : ''}`,
+    )
   await db.update(packSource).set({ trusted }).where(eq(packSource.id, source.id))
 }
 

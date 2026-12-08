@@ -60,15 +60,20 @@ const uteg: Installation = { id: 7, account: { id: 70, login: 'utegsk', type: 'O
 class FakeGithub extends GithubApi {
   installations: Record<number, Installation> = { 7: uteg }
   memberships: Record<string, { state: 'active' | 'pending'; role: 'admin' | 'member' }> = {}
-  /** The repos each user token is an admin of. */
+  /** The repos each user token is an admin of, by `owner/name`. */
   repoAdmins: Record<string, string[]> = {}
+  /** GitHub's id of each repo, and who owns it now (a transfer or a new repo under an old name changes it). */
+  repoIds: Record<number, string> = { 9: 'utegsk/standards-uteg', 10: 'utegsk/other' }
   constructor(public repos: Record<number, Repo[]>) {
     super('http://unused')
   }
   override installation = async (id: number) => this.installations[id] ?? { ...uteg, id }
   override installationRepos = async (id: number) => this.repos[id] ?? []
   override orgMembership = async (token: string, _org: string) => this.memberships[token]
-  override repoAdmin = async (token: string, repo: string) => (this.repoAdmins[token] ?? []).includes(repo)
+  override repoAdminById = async (token: string, id: number, owner: string) => {
+    const repo = this.repoIds[id]
+    return !!repo && repo.split('/')[0] === owner && (this.repoAdmins[token] ?? []).includes(repo)
+  }
 }
 
 let db: Db
@@ -677,15 +682,51 @@ describe('who may trust a pack source', () => {
     expect(await trustedNow(source.accountId)).toBe(false)
   })
 
+  test('who may trust is asked by the repo’s id, read when the source is added', async () => {
+    const { github, source } = await withSource()
+    expect(source.repoId).toBe(9)
+    const asked: [number, string][] = []
+    const admin = github.repoAdminById
+    github.repoAdminById = async (token, id, owner) => (asked.push([id, owner]), admin(token, id, owner))
+    await setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')
+    expect(asked).toEqual([[9, 'utegsk']])
+  })
+
+  test('junk: the repo by that id now owned by someone else (transferred, or renamed away) makes no one its admin here', async () => {
+    const { github, source } = await withSource()
+    github.repoIds[9] = 'someone-else/standards-uteg'
+    github.repoAdmins.gho_teammate = ['someone-else/standards-uteg']
+    await expect(setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')).rejects.toThrow('only an owner')
+    expect(await trustedNow(source.accountId)).toBe(false)
+  })
+
+  test('junk: a source added before repo ids has no admin until it is refreshed, and the refusal says so', async () => {
+    const { github, source } = await withSource()
+    await db.update(schema.packSource).set({ repoId: null }).where(eq(schema.packSource.id, source.id))
+    await expect(setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')).rejects.toThrow('refresh the source first')
+    await refreshPackSource(db, github, 'arthur', 'utegsk', source.id)
+    await setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')
+    expect(await trustedNow(source.accountId)).toBe(true)
+  })
+
+  test('junk: another repo now under a trusted source’s name is untrusted on refresh', async () => {
+    const { github, source } = await withSource()
+    await setSourceTrusted(db, github, 'arthur', 'utegsk', source.id, true)
+    github.repo = async (repo: string) => ({ id: 99, full_name: repo, private: false, default_branch: 'main' })
+    await refreshPackSource(db, github, 'arthur', 'utegsk', source.id)
+    expect(await trustedNow(source.accountId)).toBe(false)
+    expect((await sourcesOf(db, source.accountId))[0]?.repoId).toBe(99)
+  })
+
   test('the page enables exactly the switches the server would allow', async () => {
     const { github, source } = await withSource()
-    const sources = [source, { id: 'other', repo: 'utegsk/other' }]
+    const sources = [source, { id: 'other', repo: 'utegsk/other', repoId: 10 }]
     expect(await trustableSources(github, 'owner', sources, async () => undefined)).toEqual(new Set([source.id, 'other']))
     expect(await trustableSources(github, 'member', sources, async () => 'gho_teammate')).toEqual(new Set([source.id]))
     expect(await trustableSources(github, 'member', sources, async () => undefined)).toEqual(new Set())
-    for (const { id, repo } of sources) expect(await mayTrust(github, 'member', repo, async () => 'gho_teammate')).toBe(id === source.id)
+    for (const each of sources) expect(await mayTrust(github, 'member', each, async () => 'gho_teammate')).toBe(each.id === source.id)
     // GitHub failing leaves the switch off rather than the page broken.
-    github.repoAdmin = async () => {
+    github.repoAdminById = async () => {
       throw new Error('GitHub is down')
     }
     expect(await trustableSources(github, 'member', sources, async () => 'gho_teammate')).toEqual(new Set())

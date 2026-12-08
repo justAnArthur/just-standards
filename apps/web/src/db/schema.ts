@@ -227,6 +227,11 @@ export const assetSecret = pgTable('asset_secret', {
     .primaryKey()
     .references(() => asset.id, { onDelete: 'cascade' }),
   checkBypass: text('check_bypass').notNull(),
+  /**
+   * SHA-256 of the asset and the URL the secret was sealed for (`sealedFor`): a page tells whether it is set for the
+   * website's URL now by comparing this, without the key and without decrypting. Null for one sealed before: not set.
+   */
+  urlHash: text('url_hash'),
   updatedBy: text('updated_by').references((): AnyPgColumn => user.id, { onDelete: 'set null' }),
   updatedAt: updated(),
 })
@@ -297,6 +302,11 @@ export const packSource = pgTable(
       .references(() => githubAccount.id, { onDelete: 'cascade' }),
     /** `owner/name` on GitHub. */
     repo: text('repo').notNull(),
+    /**
+     * GitHub's id of the repo, from the last read: who may trust it is asked by it, so a rename or a new repo under the
+     * old name doesn't answer. Null for a source not read again since it was added; it is filled on the next refresh.
+     */
+    repoId: bigint('repo_id', { mode: 'number' }),
     /** The commit its packs were read from, and the run clones. */
     sha: text('sha').notNull(),
     /** The ref it was read at: a branch, tag or commit; the default branch when null. */

@@ -55,22 +55,26 @@ test('lists every page of the user installations', async () => {
   }
 })
 
-test('a repo admin is told by the repo’s permissions, as the user; a repo they can’t see is not theirs', async () => {
+test('a repo admin is told by the repo’s permissions, as the user, by its id and owner; a repo they can’t see is not theirs', async () => {
   const server = Bun.serve({
     port: 0,
     fetch(request) {
       expect(request.headers.get('authorization')).toBe('Bearer user-token')
       const path = new URL(request.url).pathname
-      if (path === '/repos/utegsk/standards-uteg') return Response.json({ id: 1, full_name: 'utegsk/standards-uteg', permissions: { admin: true, push: true } })
-      if (path === '/repos/utegsk/www') return Response.json({ id: 2, full_name: 'utegsk/www', permissions: { admin: false, push: true } })
+      if (path === '/repositories/1')
+        return Response.json({ id: 1, full_name: 'utegsk/standards-uteg', owner: { login: 'utegsk' }, permissions: { admin: true, push: true } })
+      if (path === '/repositories/2')
+        return Response.json({ id: 2, full_name: 'utegsk/www', owner: { login: 'utegsk' }, permissions: { admin: false, push: true } })
       return Response.json({ message: 'Not Found' }, { status: 404 })
     },
   })
   try {
     const api = new GithubApi(`http://localhost:${server.port}`)
-    expect(await api.repoAdmin('user-token', 'utegsk/standards-uteg')).toBe(true)
-    expect(await api.repoAdmin('user-token', 'utegsk/www')).toBe(false)
-    expect(await api.repoAdmin('user-token', 'utegsk/secret')).toBe(false)
+    expect(await api.repoAdminById('user-token', 1, 'utegsk')).toBe(true)
+    expect(await api.repoAdminById('user-token', 1, 'UTEGSK')).toBe(true)
+    expect(await api.repoAdminById('user-token', 1, 'someone-else')).toBe(false)
+    expect(await api.repoAdminById('user-token', 2, 'utegsk')).toBe(false)
+    expect(await api.repoAdminById('user-token', 3, 'utegsk')).toBe(false)
   } finally {
     server.stop()
   }

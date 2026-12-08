@@ -1,0 +1,1 @@
+ALTER TABLE "asset_secret" ADD COLUMN "url_hash" text;

@@ -106,11 +106,15 @@ export class GithubApi {
     }
   }
 
-  /** Whether the signed-in user is an admin of a repo (`owner/name`), by their user token; not when they can't see it. */
-  async repoAdmin(userToken: string, repo: string): Promise<boolean> {
+  /**
+   * Whether the signed-in user is an admin of the repo with GitHub id `repoId` (by their user token), and the repo still
+   * belongs to `ownerLogin`: by id, a rename can't point the question at another repo, and a repo transferred out of the
+   * account isn't its repo any more. Not when they can't see it.
+   */
+  async repoAdminById(userToken: string, repoId: number, ownerLogin: string): Promise<boolean> {
     try {
-      const { permissions } = await this.request<{ permissions?: { admin?: boolean } }>(`/repos/${repo}`, userToken)
-      return permissions?.admin === true
+      const repo = await this.request<{ owner?: { login?: string }; permissions?: { admin?: boolean } }>(`/repositories/${repoId}`, userToken)
+      return repo.permissions?.admin === true && repo.owner?.login?.toLowerCase() === ownerLogin.toLowerCase()
     } catch (error) {
       if (error instanceof GithubError && (error.status === 404 || error.status === 403)) return false
       throw error
