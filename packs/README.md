@@ -148,6 +148,8 @@ The token is one shared secret per account (per deployment of the web app): ever
 
 and publish the change. The rule skips the firewall's challenges, rate limits and managed rules for those requests only. Cloudflare's equivalent is a WAF custom rule `http.request.headers["x-standards-check"][0] eq "<token>"` with the action *Skip*. To rotate the token, add a rule for the new value, change `CHECK_BYPASS_TOKEN`, then delete the old rule.
 
+On Vercel, the platform's own challenges (traffic from cloud addresses such as the checker's sandbox) aren't skipped by a WAF rule. The checker therefore also sends the token as `x-vercel-protection-bypass`: set the project's **Protection Bypass for Automation** secret (Settings → Deployment Protection) to the same token, which must then be exactly 32 characters.
+
 ## Loading a source
 
 In the workspace, `packs.yml`:
