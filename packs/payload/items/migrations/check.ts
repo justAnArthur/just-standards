@@ -1,30 +1,48 @@
-import { basename } from 'node:path'
+import { basename, normalize } from 'node:path'
 import type { Context } from 'just-standards/sdk'
 import { functionSpan } from 'just-standards/sdk/next'
 import { perPayloadApp, withoutComments } from 'just-standards/sdk/payload'
 
 const MIGRATION = /(^|\/)migrations\/(?!index\.)[^/]+\.(ts|js)$/
-/** SQL adapters, whose `migrate:create` writes a schema snapshot (`<name>.json`) beside each migration. */
+/** SQL adapters, whose `migrate:create` writes a schema snapshot (`<name>.json`) beside each schema migration. */
 const SQL_ADAPTER = /^@payloadcms\/db-(postgres|vercel-postgres|sqlite|d1-sqlite)$/
 /** Where a deploy runs commands: CI workflows, Dockerfiles, the host's build settings. */
 const DEPLOY_FILE =
   /(^|\/)(\.github\/workflows\/[^/]+\.ya?ml|Dockerfile[\w.-]*|docker-compose[\w.-]*\.ya?ml|vercel\.json|netlify\.toml|Procfile|nixpacks\.toml|railway\.json|fly\.toml|\.justactions\.yml)$/
-const MIGRATE = /\bpayload\s+migrate(?!:)(\s|$|&|;|")/
-/** The scripts a deploy runs: build, and what hosts start with. */
-const ENTRY_SCRIPTS = ['build', 'vercel-build', 'deploy', 'start', 'postbuild', 'prebuild', 'predeploy', 'release']
+const MIGRATE = /\bpayload\s+migrate(?!:)(\s|$|&|;|["'`])/
+/** A wrapper script that runs `payload migrate` itself: `spawn('pnpm', ['exec', 'payload', 'migrate'])`. */
+const SPAWNS_MIGRATE = /['"`]payload['"`]\s*,\s*['"`]migrate['"`]/
+/** A package script that runs a local file: `node scripts/migrate-locked.mjs`. */
+const RUNS_FILE = /\b(?:node|bun|tsx|ts-node|deno\s+run)\s+(?:--?[\w-]+(?:=\S+)?\s+)*(\.{0,2}\/?[\w./-]+\.[cm]?[jt]s)\b/g
+/**
+ * A statement that changes the schema, as `migrate:create` writes it (`db.execute(sql`...`)`) or by hand. Upper case
+ * only, as SQL is written, so prose in a data migration ("create a table of prices") isn't mistaken for it.
+ */
+const DDL =
+  /\b(?:(?:CREATE|ALTER|DROP)\s+(?:UNIQUE\s+)?(?:TABLE|TYPE|INDEX|SCHEMA|SEQUENCE|VIEW|MATERIALIZED\s+VIEW)|(?:ADD|DROP|RENAME|ALTER)\s+COLUMN|RENAME\s+TO|ADD\s+CONSTRAINT|ADD\s+VALUE)\b/
+/** The scripts a deploy runs: build, what hosts start with, and the `ci` script a host's build command runs. */
+const ENTRY_SCRIPTS = ['build', 'vercel-build', 'deploy', 'start', 'postbuild', 'prebuild', 'predeploy', 'release', 'ci']
 
-/** Whether `up` does something: a body with a statement, not `{}` or a comment. */
-function doesSomething(code: string) {
-  const at = code.search(/\bup\b\s*[(:=]|function\s+up\b/)
-  if (at < 0) return false
+/** The text of function `name`'s body (`up`, `down`), or undefined when the file has none. */
+function functionBody(code: string, name: string) {
+  const at = code.search(new RegExp(`\\b${name}\\b\\s*[(:=]|function\\s+${name}\\b`))
+  if (at < 0) return undefined
   const span = functionSpan(code, at)
-  if (!span) return false
+  if (!span) return undefined
   const body = code
     .split('\n')
     .slice(span[0] - 1, span[1])
     .join('\n')
-  const inner = body.slice(body.indexOf('{', body.indexOf(')')) + 1, body.lastIndexOf('}'))
-  return /\w/.test(inner)
+  return body.slice(body.indexOf('{', body.indexOf(')')) + 1, body.lastIndexOf('}'))
+}
+
+/** Whether `up` does something: a body with a statement, not `{}` or a comment. */
+const doesSomething = (code: string) => /\w/.test(functionBody(code, 'up') ?? '')
+
+/** Whether the migration changes the schema: DDL anywhere but in `down`. One that only writes content needs no snapshot. */
+function changesSchema(code: string) {
+  const down = functionBody(code, 'down')
+  return DDL.test(down ? code.replace(down, '') : code)
 }
 
 /** The scripts reachable from the deploy's entry scripts, following `npm|pnpm|bun|yarn run <name>`, `&&` chains and pre/post hooks. */
@@ -50,12 +68,19 @@ export default (ctx: Context) =>
 
     const problems: string[] = []
     const real: string[] = []
-    for (const path of migrations) if (doesSomething(withoutComments((await co.read(path)) ?? ''))) real.push(path)
+    const schema: string[] = []
+    for (const path of migrations) {
+      const code = withoutComments((await co.read(path)) ?? '')
+      if (doesSomething(code)) real.push(path)
+      if (changesSchema(code)) schema.push(path)
+    }
     if (real.length === 0) problems.push(`the ${migrations.length} migration file(s) change nothing (an empty up())`)
     if (Object.keys(app.deps).some(name => SQL_ADAPTER.test(name))) {
-      const unsnapshotted = migrations.filter(path => !app.files.includes(path.replace(/\.(ts|js)$/, '.json')))
+      const unsnapshotted = schema.filter(path => !app.files.includes(path.replace(/\.(ts|js)$/, '.json')))
       if (unsnapshotted.length)
-        problems.push(`${unsnapshotted.map(path => basename(path)).join(', ')} has no schema snapshot beside it: write migrations with payload migrate:create`)
+        problems.push(
+          `${unsnapshotted.map(path => basename(path)).join(', ')} changes the schema but has no schema snapshot beside it: write schema migrations with payload migrate:create`,
+        )
     }
     const index = app.files.find(path => /(^|\/)migrations\/index\.(ts|js)$/.test(path))
     if (index) {
@@ -72,7 +97,17 @@ export default (ctx: Context) =>
       // an unreadable package.json has no scripts
     }
     const prod = /\bprodMigrations\s*:\s*(?!\[\s*\]|undefined|false|null)\w/.test(config)
-    const inScripts = deployScripts(scripts).find(name => MIGRATE.test(scripts[name] as string))
+    /** Whether a script runs `payload migrate`, itself or through a file it runs that spawns it. */
+    const migrates = async (command: string) => {
+      if (MIGRATE.test(command)) return true
+      for (const [, file] of command.matchAll(RUNS_FILE)) {
+        const text = withoutComments((await co.read(app.root ? `${app.root}/${normalize(file as string)}` : normalize(file as string))) ?? '')
+        if (MIGRATE.test(text) || SPAWNS_MIGRATE.test(text)) return true
+      }
+      return false
+    }
+    let inScripts: string | undefined
+    for (const name of deployScripts(scripts)) if (!inScripts && (await migrates(scripts[name] as string))) inScripts = name
     let inDeploy: string | undefined
     for (const path of co.files.filter(path => DEPLOY_FILE.test(path))) if (MIGRATE.test((await co.read(path)) ?? '')) inDeploy = path
     const runs = prod ? 'prodMigrations' : inScripts ? `the ${inScripts} script` : inDeploy
