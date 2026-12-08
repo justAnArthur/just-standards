@@ -58,5 +58,5 @@ export type {
   StyleSheetConstructor,
 } from './web/index.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
-export type { Locale, Site } from './web/index.ts'
+export type { Alternate, Locale, Site } from './web/index.ts'
 export { featureOf, notApplicable } from './features.ts'

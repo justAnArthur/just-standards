@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: on an inner page, the language switcher's link to another language goes to the same page in that language (the page's hreflang alternate), not to that language's home. Pages that exist in one language only may link home. The switcher's links are in the HTML as served.
+The check passes on the PR's preview: on an inner page, the language switcher's link to another language goes to the same page in that language (the page's hreflang alternate), not to that language's home. Pages that exist in one language only may link home. The switcher's links are in the HTML as served. A site with one host per language links across hosts: the link goes to the counterpart on the other language's host, as the page's hreflang alternate for that language names it. Links to each language's home may stay beside it as a fallback before the switcher hydrates, as long as each language has a link to the page's counterpart.
 
 ## Make what is missing
 Build the switcher's links from the same source as the page's hreflang alternates: the current route and its translated slugs (from the CMS or the routing config), so the two can't disagree.

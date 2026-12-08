@@ -2050,7 +2050,7 @@
  },
  {
   "id": "i18n",
-  "version": 3,
+  "version": 4,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
@@ -2193,7 +2193,7 @@
    },
    {
     "id": "switcher",
-    "version": 2,
+    "version": 3,
     "title": "The language switcher keeps the visitor on the same page",
     "label": "switcher keeps page",
     "why": "a visitor reading the fleet page who switches language and lands on the home page has to find their way back, and often doesn't",
@@ -2287,6 +2287,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-08",
+    "notes": "switcher v3: a site with one host per language passes when its switcher links the page's counterpart on another language's host. A link to another host is a switcher link only when the page's (or the home page's) hreflang alternates put that link's language on that host; a link labelled with a language to any other site still is not. Links to each language's home beside a link to the page's counterpart (the fallback shown before the switcher hydrates) are no longer a problem; only links home are."
+   },
    {
     "version": 3,
     "date": "2026-12-06",
