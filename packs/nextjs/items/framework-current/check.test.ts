@@ -48,3 +48,50 @@ test('junk: a dist-tag with no lockfile fails, and "latest" resolved to an old m
   })
   expect(locked).toEqual({ state: 'fail', evidence: 'next 13.5.6 (package-lock.json; package.json says latest) is 3 majors behind the latest 16.4.6' })
 })
+
+test('pnpm: the importer’s next, never a scoped @payloadcms/next or a peer suffix that mentions next', async () => {
+  // uteg-www's lockfile (v9), cut down: a plugin's peer suffix names @payloadcms/next@3.94.1 before next itself
+  const lock = `lockfileVersion: '9.0'
+
+importers:
+
+  .:
+    dependencies:
+      '@justanarthur/payload-plugin-seo':
+        specifier: ^4.2.0
+        version: 4.2.0(@payloadcms/next@3.94.1(next@16.4.6(react@19.3.1))(react@19.3.1))
+      '@payloadcms/next':
+        specifier: 3.94.1
+        version: 3.94.1(next@16.4.6(react@19.3.1))(react@19.3.1)
+      next:
+        specifier: 16.4.6
+        version: 16.4.6(react@19.3.1)
+
+packages:
+
+  '@payloadcms/next@3.94.1':
+    resolution: {integrity: sha512-x}
+
+  next@16.4.6:
+    resolution: {integrity: sha512-y}
+
+snapshots:
+
+  '@payloadcms/next@3.94.1(next@16.4.6(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      next: 16.4.6(react@19.3.1)
+`
+  expect(await run({ 'package.json': '{"dependencies":{"next":"16.4.6","@payloadcms/next":"3.94.1"}}', 'pnpm-lock.yaml': lock })).toEqual({
+    state: 'pass',
+    evidence: 'next 16.4.6 (pnpm-lock.yaml; package.json says 16.4.6), latest 16.4.6',
+  })
+  // a monorepo app's importer, not the root's or another app's
+  const workspace = lock.replace('  .:\n', '  apps/old:\n    dependencies:\n      next:\n        specifier: 13.5.6\n        version: 13.5.6\n\n  apps/web:\n')
+  const app = await run({
+    'package.json': '{"private":true}',
+    'pnpm-workspace.yaml': 'packages:\n  - apps/*\n',
+    'apps/web/package.json': '{"dependencies":{"next":"^16.0.0"}}',
+    'pnpm-lock.yaml': workspace,
+  })
+  expect(app).toEqual({ state: 'pass', evidence: 'next 16.4.6 (pnpm-lock.yaml; package.json says ^16.0.0), latest 16.4.6' })
+})

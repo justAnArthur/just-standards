@@ -96,7 +96,7 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   const pinned = direct.filter(dep => !loose.includes(dep))
   const names = [...new Set(pinned.filter(dep => dep.name !== NODE_TYPES).map(dep => dep.name))]
   const registries = await registriesOf(co)
-  const token = env().GH_TOKEN ?? env().GITHUB_TOKEN
+  const token = env().NODE_AUTH_TOKEN ?? env().GH_TOKEN ?? env().GITHUB_TOKEN
   const latest = new Map<string, string>()
   const failed: string[] = []
   // Packages a private registry won't show the run's token: skipped, with why, not failed lookups.
