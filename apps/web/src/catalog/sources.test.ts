@@ -27,7 +27,8 @@ class FakeRepo extends GithubApi {
   override blob = async (_repo: string, sha: string) => this.content[sha]!
 }
 
-const item = (id: string) => `id: ${id}\nversion: 1\ntitle: ${id}\nwhy: because\napplies_to: [website]\ncategory: legal\ncheck: { kind: http }\n`
+const item = (id: string, about = 'category: legal') =>
+  `id: ${id}\nversion: 1\ntitle: ${id}\nwhy: because\napplies_to: [website]\n${about}\ncheck: { kind: script }\n`
 
 test('a source’s packs and items are read as data, pinned to a commit', async () => {
   const api = new FakeRepo({
@@ -53,6 +54,20 @@ test('a source’s packs and items are read as data, pinned to a commit', async 
   expect((source.packs[0]!.items[0] as { recipe?: string }).recipe).toBe('# Show prices\nWith VAT.')
   expect((source.packs[0]!.items[1] as { recipe?: string }).recipe).toBeUndefined()
   expect((await readSource(api, 'utegsk/standards-uteg', 'v2')).sha).toBe('def456')
+})
+
+test('an item is read as the engine reads it: tags, or the older category, give its category', async () => {
+  const api = new FakeRepo({
+    'packs/integrity/pack.yml': 'id: integrity\nversion: 1\ntitle: Integrity\nitems: [fail-closed-config, old-form]\n',
+    'packs/integrity/items/fail-closed-config/item.yml': item('fail-closed-config', 'tags: [security, stack]'),
+    'packs/integrity/items/old-form/item.yml': item('old-form', 'category: legal'),
+  })
+  const [fresh, old] = (await readSource(api, 'o/r', undefined)).packs[0]!.items
+  expect(fresh).toMatchObject({ key: 'integrity/fail-closed-config', tags: ['security', 'stack'], category: 'security', fix: 'propose', severity: 'should' })
+  expect(old).toMatchObject({ key: 'integrity/old-form', tags: ['legal'], category: 'legal', fix: 'auto' })
+  await expect(
+    readSource(new FakeRepo({ 'packs/a/pack.yml': 'id: a\nversion: 1\ntitle: A\nitems: [x]\n', 'packs/a/items/x/item.yml': item('x', '') }), 'o/r', undefined),
+  ).rejects.toThrow('packs/a/items/x/item.yml: tags: give tags (or the older category)')
 })
 
 test('a source with a missing item or a broken file is refused, saying where', async () => {

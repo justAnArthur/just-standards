@@ -432,7 +432,7 @@ class SourceGithub extends FakeGithub {
   override blob = async (_: string, sha: string): Promise<string> =>
     sha === 'p'
       ? 'id: uteg-web\nversion: 1\ntitle: UTEG web\nitems: [admissions]\n'
-      : 'id: admissions\nversion: 1\ntitle: Admissions page\nwhy: w\napplies_to: [website]\ncategory: content\ncheck: { kind: ai }\n'
+      : 'id: admissions\nversion: 1\ntitle: Admissions page\nwhy: w\napplies_to: [website]\ncategory: content\ncheck: { kind: ai, prompt: Is there an admissions page? }\n'
 }
 
 describe('pack sources and per-asset standards', () => {

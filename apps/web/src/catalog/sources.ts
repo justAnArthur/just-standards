@@ -1,8 +1,10 @@
 // Pack sources: a git repo of packs on GitHub, read at one commit. Only `pack.yml`, `item.yml` and `recipe.md` are
-// read, as data (the first two checked against the shape the engine loads); check code stays in the repo, for the sandbox.
+// read, as data, through the engine's own Pack and Item schemas, so a source reads here as the engine loads it; check
+// code stays in the repo, for the sandbox.
 import type { LoadedItem } from '@justanarthur/modo-ui-standards'
 import { parse } from 'yaml'
-import { z } from 'zod'
+import type { z } from 'zod'
+import { Item, Pack } from '../../../../engine/core/workspace/schema.ts'
 import type { GithubApi } from '../github/index.ts'
 import type { CliPack } from '../grid/index.ts'
 
@@ -16,30 +18,6 @@ export function sourceRepo(input: string): { repo: string; ref?: string } {
   if (!match || [match[1], match[2]].some(part => /^\.+$/.test(part!))) throw new Error('a pack source is a GitHub repo: owner/name or its URL')
   return { repo: `${match[1]}/${match[2]}`, ...(match[3] ? { ref: match[3] } : {}) }
 }
-
-const Id = z.string().regex(/^[a-z0-9-]+$/)
-const PackFile = z.object({
-  id: Id,
-  version: z.number().int().positive(),
-  title: z.string(),
-  description: z.string().optional(),
-  items: z.array(z.union([z.string(), z.object({ id: z.string(), since: z.number().int().positive() })])),
-  changelog: z.array(z.object({ version: z.number(), date: z.union([z.string(), z.date()]).transform(String), notes: z.string() })).default([]),
-})
-const ItemFile = z
-  .object({
-    id: Id,
-    version: z.number().int().positive(),
-    title: z.string(),
-    label: z.string().max(20).optional(),
-    why: z.string(),
-    applies_to: z.array(z.string()).min(1),
-    category: z.string(),
-    severity: z.enum(['must', 'should', 'nice']).default('should'),
-    sources: z.array(z.object({ title: z.string(), url: z.string() })).default([]),
-    check: z.object({ kind: z.string() }).passthrough(),
-  })
-  .passthrough()
 
 /** The longest recipe kept: a page of Markdown. */
 const RECIPE_MAX = 40_000
@@ -78,31 +56,39 @@ export async function readSource(api: GithubApi, repo: string, ref: string | und
       throw new Error(`${file.path}: ${error instanceof Error ? error.message : error}`, { cause: error })
     }
   }
-  const items = new Map<string, z.infer<typeof ItemFile>>()
+  const items = new Map<string, Item & { recipe?: string }>()
   await Promise.all(
     itemFiles.map(async file => {
       const [, pack, id] = file.path.match(/^packs\/([^/]+)\/items\/([^/]+)\//)!
-      const parsed = ItemFile.safeParse(await read(file))
-      if (!parsed.success) throw new Error(`${file.path}: ${parsed.error.issues[0]?.message ?? 'not an item'}`)
+      const item = parseAs(Item, await read(file), file.path)
+      if (item.id !== id) throw new Error(`${file.path}: id is ${item.id}, its folder is ${id}`)
       const recipe = recipeFiles.get(`${pack}/${id}`)
-      items.set(`${pack}/${id}`, { ...parsed.data, ...(recipe ? { recipe: (await api.blob(meta.full_name, recipe.sha, token)).slice(0, RECIPE_MAX) } : {}) })
+      items.set(`${pack}/${id}`, { ...item, ...(recipe ? { recipe: (await api.blob(meta.full_name, recipe.sha, token)).slice(0, RECIPE_MAX) } : {}) })
     }),
   )
   const packs = await Promise.all(
     packFiles.map(async file => {
-      const parsed = PackFile.safeParse(await read(file))
-      if (!parsed.success) throw new Error(`${file.path}: ${parsed.error.issues[0]?.message ?? 'not a pack'}`)
-      const pack = parsed.data
+      const pack = parseAs(Pack, await read(file), file.path)
       const loaded: LoadedItem[] = pack.items.map(entry => {
         const { id, since } = typeof entry === 'string' ? { id: entry, since: 1 } : entry
         const item = items.get(`${pack.id}/${id}`)
         if (!item) throw new Error(`pack ${pack.id} lists ${id}, but packs/${pack.id}/items/${id}/item.yml isn't there`)
-        return { ...item, pack: pack.id, key: `${pack.id}/${id}`, since } as unknown as LoadedItem
+        // The kit's Check mirrors only the engine's first check kinds (no browser, crawl, dns, psi): the one field its
+        // LoadedItem can't take as the engine reads it. The rest of the item is the engine's, typed.
+        return { ...item, check: item.check as unknown as LoadedItem['check'], pack: pack.id, key: `${pack.id}/${id}`, since }
       })
-      return { id: pack.id, version: pack.version, title: pack.title, description: pack.description, changelog: pack.changelog, items: loaded } as CliPack
+      return { id: pack.id, version: pack.version, title: pack.title, description: pack.description, changelog: pack.changelog, items: loaded }
     }),
   )
   return { repo: meta.full_name, repoId: meta.id, sha, private: meta.private, packs: packs.sort((a, b) => a.id.localeCompare(b.id)) }
+}
+
+/** The data as the engine's schema reads it, or an error naming the file and the first issue's field. */
+function parseAs<S extends z.ZodType>(schema: S, data: unknown, path: string): z.output<S> {
+  const parsed = schema.safeParse(data)
+  if (parsed.success) return parsed.data
+  const issue = parsed.error.issues[0]
+  throw new Error(`${path}: ${issue ? `${issue.path.join('.') || '(root)'}: ${issue.message}` : 'invalid'}`)
 }
 
 /** Pack ids a source would share with packs the business already has: the engine loads none of them twice. */
