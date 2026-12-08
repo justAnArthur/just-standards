@@ -428,7 +428,7 @@
  },
  {
   "id": "ai-visibility",
-  "version": 4,
+  "version": 5,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
@@ -526,7 +526,7 @@
    },
    {
     "id": "server-rendered",
-    "version": 3,
+    "version": 4,
     "title": "The content is in the HTML as served",
     "label": "server-rendered",
     "why": "most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines",
@@ -624,6 +624,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-08",
+    "notes": "server-rendered v4: a page that serves under 120 words is rendered in the browser too (on the home page's visit), and passes when the browser shows under 120 words of content as well: a short page whose text is all in the HTML (a tracking form, a thank-you page) is short for everyone, not drawn by JavaScript. Served short and longer in a browser still fails."
+   },
    {
     "version": 4,
     "date": "2026-12-08",
@@ -1613,7 +1618,7 @@
  },
  {
   "id": "content",
-  "version": 3,
+  "version": 4,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -1667,8 +1672,8 @@
    },
    {
     "id": "facts",
-    "version": 2,
-    "title": "Name, address, phone and hours are stated in plain text",
+    "version": 3,
+    "title": "Name, address, contact and hours are stated in plain text",
     "label": "entity facts",
     "why": "AI assistants and local search quote a business's facts from its own site; facts that are missing, only in an image, or different in JSON-LD get answered wrong",
     "applies_to": [
@@ -2020,6 +2025,11 @@
   ],
   "changelog": [
    {
+    "version": 4,
+    "date": "2026-12-08",
+    "notes": "facts v3: a way to reach the business is a phone number or an e-mail address; a business that publishes no phone is no longer failed for it, and one with neither fails before the AI. broken-images (fix): a quoted CSS url() is read to its closing quote, so next/image's blur placeholder (a data: SVG holding quotes and its own url(#b)) is no longer fetched as a broken image."
+   },
+   {
     "version": 3,
     "date": "2026-12-06",
     "notes": "Strict: a pass means a real solution, each item has a junk fixture, recipes name the owning layer and forbidden shortcuts, must items have verify.md. Stricter checks (item version 2): broken-images decodes each image (a 1×1 placeholder, an HTML page or an empty SVG fails) and reads inline backgrounds, up to 400 images; charset reads every crawled page; contact-reachable follows contact links (the page must answer and offer a phone, e-mail or form) and rejects placeholder addresses; no-placeholder knows a template's sample copy, placeholder images, image texts, the page description and empty pages; not-found asks a nested path too and wants visible text and a visible link home; html-valid validates six pages; promo-freshness fails a past campaign year or end date in code before the AI; hero is a script: a visible h1 and call to action, then an AI judging only the heading, the line under it and the buttons; facts compares the JSON-LD name, phone and addresses with the visible text (local-business/nap-consistent's check) before the AI. Dropped footer-year: a copyright year has no visitor value and invited getFullYear() code; nothing replaces it (stale content is promo-freshness's)."
@@ -2298,7 +2308,7 @@
  },
  {
   "id": "legal-eu",
-  "version": 5,
+  "version": 6,
   "title": "EU consumer law",
   "description": "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking.",
   "kind": "outcome",
@@ -2679,6 +2689,11 @@
   ],
   "changelog": [
    {
+    "version": 6,
+    "date": "2026-12-08",
+    "notes": "company (fix): an ID label translated with the original in brackets (`Company ID (IČO) 52910822`, `Firmennummer (IČO)`, `Tax ID (DIČ)`) is read; inline footer spans written with nothing between them no longer glue into one word; each valid ID is given to the judge with the company named before it (`registered`), so a sister company's IČO isn't taken for the operator's."
+   },
+   {
     "version": 5,
     "date": "2026-12-06",
     "notes": "terms (v3): the price, withdrawal and complaints are asked only of a site that sells (a price, a cart, checkout or booking link, Product/Offer JSON-LD); terms of use elsewhere need only be a page to read; word edges read accented letters (Hungarian ár). privacy: Dutch, Swedish, Finnish, Portuguese and Romanian word lists; in a language without one, only the length, language and controller are judged and the evidence says so; the controller may be any company or valid ID the policy names, and a footer credit (Web vytvorilo, Made by) is never the operator. company: words after a VAT label are judged only when they are a VAT number with a known prefix (UK GB, Swiss CHE and Norwegian numbers too); more legal forms (AB, Oy, d.o.o., S.L., SIA, OÜ…); a sole trader's or municipality's name before a valid IČO counts; KvK, RCS, Org.nr and CVR-nr. labels; UK and Polish postcodes. The SDK's legal-page link words read nl, sv, fi, pt and ro."
@@ -2926,7 +2941,7 @@
  },
  {
   "id": "nextjs",
-  "version": 6,
+  "version": 7,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -3443,6 +3458,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-08",
+    "notes": "metadata-api (fix): a root layout that exports the factory's default and metadata in one destructuring (`export const { default: RootLayout, metadata, generateMetadata } = createRootLayoutExports(...)`), exports destructured metadata by name, or re-exports it from a helper, counts as using the Metadata API."
+   },
    {
     "version": 6,
     "date": "2026-12-08",
@@ -4282,7 +4302,7 @@
  },
  {
   "id": "repo",
-  "version": 7,
+  "version": 8,
   "title": "Repo",
   "description": "What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.",
   "kind": "implementation",
@@ -4503,6 +4523,11 @@
   ],
   "changelog": [
    {
+    "version": 8,
+    "date": "2026-12-08",
+    "notes": "license (fix): the evidence names the default branch it read, and a LICENSE gh can't read (auth, rate limit) is an error instead of a missing file. A LICENSE on an unmerged branch still doesn't count."
+   },
+   {
     "version": 7,
     "date": "2026-12-08",
     "notes": "license v3 is a script check: a public repo still needs a license GitHub recognises (an SPDX id); a private repo passes with one or with a proprietary LICENSE, LICENSE.md, LICENSE.txt or COPYING at the root, read through the GitHub API, that reserves all rights (\"All rights reserved\" or \"proprietary\") and names a holder (\"Copyright (c) <year> <holder>\"). A private repo with no such file, or an empty or placeholder one, fails, and the evidence says which."
@@ -4543,7 +4568,7 @@
  },
  {
   "id": "security",
-  "version": 5,
+  "version": 6,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -4782,7 +4807,7 @@
    },
    {
     "id": "csp",
-    "version": 3,
+    "version": 4,
     "title": "A Content-Security-Policy that holds scripts",
     "label": "CSP",
     "why": "a CSP on every page that allows only the site's own or nonce-marked scripts, and no plugins or injected <base>, turns an injected script (from a CMS field, a compromised tag, a third party) into a blocked request instead of a stolen session or a skimmed card",
@@ -4970,6 +4995,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-08",
+    "notes": "csp v4: a policy with a nonce and sha256/384/512 hashes lets an inline script run when it carries the nonce or its text hashes to a listed hash, as browsers do; the check no longer fails Next 16 pages whose one unmarked inline script is allowed by its hash. A hash-only policy is held to its hashes the same way. 'unsafe-inline' beside a nonce or hash still passes (CSP2+ browsers ignore it); the recipe now says so instead of forbidding it outright."
+   },
    {
     "version": 5,
     "date": "2026-12-06",
