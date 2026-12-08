@@ -24,11 +24,42 @@ const filled = (block: string, key: string) => {
   return !/^(['"`])\s*\1$|^(undefined|null|\{\s*\}?)$/.test(value)
 }
 
+/** The names a destructuring binds: `{ default: RootLayout, metadata }` binds RootLayout and metadata. */
+const bound = (pattern: string) =>
+  pattern
+    .split(',')
+    .map(part => part.split(':').pop()?.split('=')[0]?.trim() ?? '')
+    .filter(Boolean)
+/** `[export] const { … } = [await] factory(`: the destructured names and the function called. */
+const DESTRUCTURED = /(export\s+)?const\s*\{([^}]*)\}\s*(?::[^=]+)?=\s*(?:await\s+)?([\w$.]+)\s*\(/g
+const METADATA_NAMES = ['metadata', 'generateMetadata']
+
+/**
+ * Metadata the layout takes from a shared helper as a whole: re-exported (`export { metadata } from '…'`), or destructured
+ * from a factory's result and exported (`export const { default: RootLayout, metadata, generateMetadata } =
+ * createRootLayoutExports(…)`, or `const { metadata } = …` with `export { metadata }`). Taken as given, as a helper's
+ * metadata object is.
+ */
+function delegatedMetadata(code: string): string | undefined {
+  const reexport = code.match(/export\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/)
+  if (reexport && bound((reexport[1] as string).replace(/\bas\b/g, ':')).some(name => METADATA_NAMES.includes(name)))
+    return `metadata re-exported from ${reexport[2]}`
+  const exportedLater = [...code.matchAll(/export\s*\{([^}]*)\}(?!\s*from)/g)].flatMap(([, names]) => bound((names as string).replace(/\bas\b/g, ':')))
+  for (const [, exported, pattern, factory] of code.matchAll(DESTRUCTURED)) {
+    const names = bound(pattern as string).filter(name => METADATA_NAMES.includes(name))
+    const shared = names.filter(name => exported || exportedLater.includes(name))
+    if (shared.length) return `${shared.join(' and ')} from ${factory}()`
+  }
+  return undefined
+}
+
 /**
  * What the root layout's metadata says: a literal object needs a non-empty title and description; one built by a call
  * or read from a variable (a shared helper) is taken as given; generateMetadata must build them or delegate.
  */
 function metadataOf(code: string): { ok: boolean; why: string } | undefined {
+  const delegated = delegatedMetadata(code)
+  if (delegated) return { ok: true, why: delegated }
   const fixed = code.match(STATIC)
   if (fixed?.index !== undefined) {
     const at = fixed.index + fixed[0].length
@@ -96,6 +127,11 @@ function htmlFrom(code: string): string | undefined {
       code.match(new RegExp(`const\\s+${escaped}\\s*(?::[^=]+)?=\\s*(?:await\\s+)?([\\w$]+)\\s*\\(`))
     const factory = built?.[1]
     if (factory && imported.has(factory)) return named(factory, imported.get(factory) as string)
+  }
+  // `export const { default: RootLayout, metadata } = createRootLayoutExports(…)`: the default export is the factory's
+  for (const [, exportedHere, pattern, factory] of code.matchAll(DESTRUCTURED)) {
+    const module = imported.get(factory as string)
+    if (exportedHere && module && /\bdefault\s*:/.test(pattern as string)) return named(factory as string, module)
   }
   for (const [, tag] of code.matchAll(/<([A-Z][\w$]*Layout)(?=[\s/>])/g)) {
     const module = imported.get(tag as string)
