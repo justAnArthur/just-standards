@@ -1,7 +1,7 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
-import { companyIds, legalNames, validId, validVat, vatCandidate } from '../../legal.ts'
+import { companyIds, legalNameBefore, legalNames, validId, validVat, vatCandidate } from '../../legal.ts'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
@@ -17,6 +17,8 @@ export interface Facts {
   holders: string[]
   /** company IDs with their label: `IČO 31322832`, `HRB 12345`, `CVR 12345678` */
   ids: string[]
+  /** each valid company ID with the company name written right before it: `Acme s.r.o.: IČO 31322832` */
+  registered: string[]
   dic: string[]
   vat: string[]
   emails: string[]
@@ -28,7 +30,7 @@ export interface Facts {
   pages: string[]
 }
 
-const DIC = /\bDIČ\s*[:.]?\s*(\d{10})\b/giu
+const DIC = /\bDIČ\)?\s*[:.]?\s*(\d{10})\b/giu
 /**
  * A value after a VAT label, in any case: a two-letter prefix (CHE for Switzerland), then groups a space, dot or dash
  * separates only when a digit follows. `vatCandidate` keeps only the values that are VAT numbers at all.
@@ -52,17 +54,27 @@ function holderBefore(text: string, index: number) {
   return (sentence.split(',')[0] ?? '').trim().match(HOLDER)?.[0]
 }
 
+/**
+ * The page with a space after each inline element, so a footer of `<span>`s and links written with nothing between
+ * them (`<span>IČO 52910822</span><span>DIČ 2121209057</span>`) reads as separate facts, not `52910822DIČ`.
+ */
+const separated = (html: string) => html.replace(/<\/(span|a|strong|b|em|i|small|label)>/gi, '$& ')
+
 /** The operator facts of each page (visible text and JSON-LD), merged. */
 export async function factsOf(site: string, pages: { url: string; html: string }[]): Promise<Facts> {
-  const facts: Facts = { site, names: [], holders: [], ids: [], dic: [], vat: [], emails: [], phones: [], addresses: [], jsonLd: [], pages: [] }
+  const facts: Facts = { site, names: [], holders: [], ids: [], registered: [], dic: [], vat: [], emails: [], phones: [], addresses: [], jsonLd: [], pages: [] }
   for (const { url, html } of pages) {
-    const text = await visibleText(html)
+    const text = await visibleText(separated(html))
     const before = JSON.stringify(facts)
     facts.names.push(...legalNames(text))
     const ids = companyIds(text)
     facts.ids.push(...ids.map(id => `${id.label} ${id.number}`))
     for (const id of ids) {
-      const holder = validId(id.label, id.number) ? holderBefore(text, id.index) : undefined
+      if (!validId(id.label, id.number)) continue
+      // whose ID it is: a site may list a sister company's too (a Czech branch with its own IČO)
+      const company = legalNameBefore(text, id.index)
+      if (company) facts.registered.push(`${company}: ${id.label} ${id.number}`)
+      const holder = holderBefore(text, id.index)
       if (holder) facts.holders.push(holder)
     }
     facts.dic.push(...[...text.matchAll(DIC)].map(match => match[1] ?? ''))
@@ -84,7 +96,7 @@ export async function factsOf(site: string, pages: { url: string; html: string }
     }
     if (JSON.stringify(facts) !== before) facts.pages.push(pathOf(url))
   }
-  for (const key of ['names', 'holders', 'ids', 'dic', 'vat', 'emails', 'phones', 'addresses'] as const) facts[key] = distinct(facts[key])
+  for (const key of ['names', 'holders', 'ids', 'registered', 'dic', 'vat', 'emails', 'phones', 'addresses'] as const) facts[key] = distinct(facts[key])
   return facts
 }
 

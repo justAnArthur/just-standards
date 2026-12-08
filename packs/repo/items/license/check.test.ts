@@ -42,6 +42,30 @@ test('a private repo with no license file fails, saying so', async () => {
   expect(result.evidence).toContain('has no LICENSE, LICENSE.md, LICENSE.txt, COPYING at the root')
 })
 
+// utegsk/infinity-forwarding-www: private, GitHub's license API answers 404 (graphql: no licenseInfo), the proprietary
+// LICENSE naming UTEG is on main
+const UTEG = `Copyright (c) 2026 United Technologies Group, s.r.o. (UTEG). All rights reserved.
+
+This software and its source code are proprietary and confidential. No part of it may be
+copied, modified, distributed, published, sublicensed or used, in whole or in part, without
+the prior written permission of United Technologies Group, s.r.o.
+`
+test('a private repo whose LICENSE GitHub does not recognise passes on its own LICENSE; missing, the evidence names the branch read', async () => {
+  const main = { name: 'main' }
+  const found = await githubOutcome(import.meta.dir, { licenseInfo: null, isPrivate: true, defaultBranchRef: main }, { LICENSE: UTEG })
+  expect(found).toMatchObject({ state: 'pass', evidence: expect.stringContaining('reserves all rights for United Technologies Group, s.r.o. (UTEG) (2026)') })
+  const missing = await githubOutcome(import.meta.dir, { licenseInfo: null, isPrivate: true, defaultBranchRef: main })
+  expect(missing.evidence).toContain('at the root of its default branch main (a LICENSE on another branch counts once merged)')
+})
+
+test("a LICENSE gh can't read (auth, rate limit) is an error, not a missing file", async () => {
+  const result = await githubOutcome(import.meta.dir, { isPrivate: true }, { LICENSE: { error: 'gh: API rate limit exceeded (HTTP 403)' } })
+  expect(result).toEqual({
+    state: 'error',
+    evidence: expect.stringContaining('LICENSE could not be read (gh: API rate limit exceeded (HTTP 403))'),
+  })
+})
+
 test('junk: a private repo’s empty or placeholder LICENSE fails, saying what is missing', async () => {
   const cases: [string, string][] = [
     ['', 'is empty'],

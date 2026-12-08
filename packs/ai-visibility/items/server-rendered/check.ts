@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core'
-import { type Context, crawl, get, type Outcome, pathOf, sameForUa, sameUrl, type Visit } from 'just-standards/sdk'
+import { type Context, crawl, get, type Outcome, pathOf, resolve, sameForUa, sameUrl, type Visit } from 'just-standards/sdk'
 import { short, some } from 'just-standards/sdk/site'
 
 /** Words of visible text the main content needs as served: a short landing page has a few hundred, an empty app shell a handful. */
@@ -10,6 +10,10 @@ const PAGES = 8
 const SHOWN_SHARE = 0.5
 /** Pages whose main text shares more than this are one shell, not pages. */
 const SAME_TEXT = 0.9
+/** Short crawled pages rendered on the home page's visit, within this time: the visit is cut off at 90 s. */
+const RENDERED_SHORT = 4
+const RENDER_BUDGET_MS = 40_000
+const RENDER_TIMEOUT_MS = 20_000
 
 // Not `[hidden]`: Next.js streams suspended content into `<div hidden>` and moves it with a script; a crawler still reads it.
 const HIDDEN = 'script, style, noscript, template, svg, iframe, head'
@@ -74,12 +78,15 @@ export async function served(html: string) {
   return { h1, where: content === main && hasMain ? 'main' : 'the body outside header, nav and footer', words: words(content), text: content }
 }
 
+const shortProblem = (page: { words: number; where: string }) =>
+  `${page.words} words of visible text in ${page.where}, under ${MIN_WORDS}: the content comes only with JavaScript`
+
 /** What a crawler that runs no JavaScript loses on a page, read from the HTML as served: no h1, too few words, or filler. */
 export async function pageProblems(html: string) {
   const page = await served(html)
   const problems: string[] = []
   if (!page.h1) problems.push('no h1 with text in the HTML as served')
-  if (page.words < MIN_WORDS) problems.push(`${page.words} words of visible text in ${page.where}, under ${MIN_WORDS}: the content comes only with JavaScript`)
+  if (page.words < MIN_WORDS) problems.push(shortProblem(page))
   const filler = page.text.match(FILLER)?.[0]
   if (filler) problems.push(`the served text is filler ("${short(filler)}"), not the content`)
   return { page, problems }
@@ -101,8 +108,39 @@ export async function renderedProblem(servedHtml: string, renderedHtml: string) 
   return `a browser shows ${shown.size} distinct words, ${Math.round(share * 100)} % of them in the HTML as served: JavaScript draws the content`
 }
 
-/** The page as the browser rendered it, after hydration and client-side rendering. */
-export const probe = (page: Page) => page.content()
+export interface Rendered {
+  /** the visited page as the browser rendered it, after hydration and client-side rendering */
+  html: string
+  /** on the home page's visit: the crawled pages that serve under MIN_WORDS words, as the browser renders them */
+  short?: { url: string; html: string }[]
+}
+
+/**
+ * The page as the browser rendered it. On the home page's visit, also the crawled pages that serve too few words: a
+ * short page (a tracking form, a thank-you page) is short for a browser too, and only rendering it tells it from a shell.
+ */
+export async function probe(page: Page, visit: Visit, { asset }: Context): Promise<Rendered> {
+  const html = await page.content()
+  if (!asset.url || !sameUrl(visit.url, resolve('/', asset.url))) return { html }
+  const started = Date.now()
+  const shortPages: NonNullable<Rendered['short']> = []
+  for (const crawled of await crawl(asset.url, PAGES)) {
+    if (shortPages.length >= RENDERED_SHORT || Date.now() - started > RENDER_BUDGET_MS) break
+    if (crawled.status !== 200 || !crawled.html || sameUrl(crawled.final, visit.final)) continue
+    if ((await served(crawled.html)).words >= MIN_WORDS) continue
+    const tab = await page.context().newPage()
+    try {
+      await tab.goto(crawled.final, { waitUntil: 'load', timeout: RENDER_TIMEOUT_MS })
+      await tab.waitForLoadState('networkidle', { timeout: RENDER_TIMEOUT_MS / 4 }).catch(() => {})
+      shortPages.push({ url: crawled.final, html: await tab.content() })
+    } catch {
+      // not rendered: the page is judged by its served HTML alone
+    } finally {
+      await tab.close().catch(() => {})
+    }
+  }
+  return { html, short: shortPages }
+}
 
 /** The share of the larger set's words two sets share. */
 function overlap(a: Set<string>, b: Set<string>) {
@@ -124,11 +162,18 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   const home = crawled[0]
   if (!home || home.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${home?.status || `nothing (${home?.error})`}` }
   const pages = crawled.filter(page => page.status === 200 && page.html)
+  const probes = visits.flatMap(visit => (visit.status === 200 && visit.probe ? [{ visit, rendered: visit.probe as Rendered }] : []))
+  const renderedOf = (page: { url: string; final: string }) =>
+    probes.find(({ visit }) => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))?.rendered.html ??
+    probes.flatMap(({ rendered }) => rendered.short ?? []).find(other => sameUrl(other.url, page.final))?.html
   const failures: string[] = []
   const texts: Set<string>[] = []
   for (const page of pages) {
     const { page: read, problems } = await pageProblems(page.html)
-    for (const problem of problems) failures.push(`${pathOf(page.url)}: ${problem}`)
+    // a page short in the HTML and short in a browser too is a short page, not one JavaScript draws
+    const rendered = read.words < MIN_WORDS ? renderedOf(page) : undefined
+    const shortForAll = rendered !== undefined && (await served(rendered)).words < MIN_WORDS
+    for (const problem of problems) if (!(shortForAll && problem === shortProblem(read))) failures.push(`${pathOf(page.url)}: ${problem}`)
     texts.push(wordSet(read.text))
   }
   // one shell on every page: the same "main content" whatever the URL
@@ -136,8 +181,7 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   if (first?.size && rest.length >= 2 && rest.every(other => overlap(first, other) > SAME_TEXT))
     failures.push(`${texts.length} pages serve the same main text: the HTML is a shell, each page's own content comes with JavaScript`)
   // what the browser shows against what was served
-  for (const visit of visits) {
-    if (visit.status !== 200 || typeof visit.probe !== 'string') continue
+  for (const { visit, rendered } of probes) {
     const known = pages.find(page => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))
     const servedHtml =
       known?.html ??
@@ -145,7 +189,7 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
         response => response.text(),
         () => undefined,
       ))
-    const problem = servedHtml === undefined ? undefined : await renderedProblem(servedHtml, visit.probe)
+    const problem = servedHtml === undefined ? undefined : await renderedProblem(servedHtml, rendered.html)
     if (problem) failures.unshift(`${pathOf(visit.final)}: ${problem}`)
   }
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages)` }

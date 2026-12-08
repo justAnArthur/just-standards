@@ -1,5 +1,5 @@
 id: repo
-version: 7
+version: 8
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
@@ -14,6 +14,9 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 8
+    date: 2026-12-08
+    notes: "license (fix): the evidence names the default branch it read, and a LICENSE gh can't read (auth, rate limit) is an error instead of a missing file. A LICENSE on an unmerged branch still doesn't count."
   - version: 7
     date: 2026-12-08
     notes: "license v3 is a script check: a public repo still needs a license GitHub recognises (an SPDX id); a private repo passes with one or with a proprietary LICENSE, LICENSE.md, LICENSE.txt or COPYING at the root, read through the GitHub API, that reserves all rights (\"All rights reserved\" or \"proprietary\") and names a holder (\"Copyright (c) <year> <holder>\"). A private repo with no such file, or an empty or placeholder one, fails, and the evidence says which."

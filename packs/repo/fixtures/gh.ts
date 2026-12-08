@@ -10,18 +10,25 @@ export interface Meta {
   homepageUrl?: string | null
   licenseInfo?: { spdxId: string } | null
   isPrivate?: boolean
+  defaultBranchRef?: { name: string } | null
 }
 
 let counter = 0
 
-/** Runs the item's check (read from `item.yml` in `dir`) against a repo with this metadata and these root files. */
-export async function githubOutcome(dir: string, meta: Meta, files: Record<string, string> = {}) {
+/**
+ * Runs the item's check (read from `item.yml` in `dir`) against a repo with this metadata and these root files; a file
+ * given as `{ error }` makes gh fail with that message.
+ */
+export async function githubOutcome(dir: string, meta: Meta, files: Record<string, string | { error: string }> = {}) {
   const { check } = Item.parse(Bun.YAML.parse(await Bun.file(join(dir, 'item.yml')).text()))
   const bin = await mkdtemp(join(tmpdir(), 'standards-gh-'))
   const repository = { description: null, homepageUrl: null, isArchived: false, isPrivate: false, licenseInfo: null, repositoryTopics: { nodes: [] }, ...meta }
   await Bun.write(join(bin, 'answer.json'), JSON.stringify({ data: { repository } }))
-  const routes = Object.keys(files).map((name, i) => `  */contents/${name}\\ *) cat '${join(bin, `file-${i}`)}' ;;\n`)
-  await Promise.all(Object.values(files).map((text, i) => Bun.write(join(bin, `file-${i}`), text)))
+  const routes = Object.entries(files).map(([name, text], i) => {
+    const file = join(bin, `file-${i}`)
+    return typeof text === 'string' ? `  */contents/${name}\\ *) cat '${file}' ;;\n` : `  */contents/${name}\\ *) cat '${file}' >&2; exit 1 ;;\n`
+  })
+  await Promise.all(Object.values(files).map((text, i) => Bun.write(join(bin, `file-${i}`), typeof text === 'string' ? text : text.error)))
   await Bun.write(
     join(bin, 'gh'),
     `#!/bin/sh\ncase "$* " in\n${routes.join('')}  */contents/*) echo 'Not Found (HTTP 404)' >&2; exit 1 ;;\n  *) cat '${join(bin, 'answer.json')}' ;;\nesac\n`,

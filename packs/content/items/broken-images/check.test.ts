@@ -61,6 +61,29 @@ test('reads img src, the first srcset candidate, picture sources and inline back
   ).toEqual(['https://a.example/a.png', 'https://a.example/b.png', 'https://a.example/c.png', 'https://a.example/bg.webp'])
 })
 
+// next/image with placeholder="blur", as Next 16 serves it: the blur SVG is a data: URL in the style, holding `'` and its own url(%23b)
+const BLUR =
+  'background-image:url(&quot;data:image/svg+xml;charset=utf-8,%3Csvg xmlns=&#x27;http://www.w3.org/2000/svg&#x27; %3E%3Cfilter id=&#x27;b&#x27; color-interpolation-filters=&#x27;sRGB&#x27;%3E%3CfeGaussianBlur stdDeviation=&#x27;20&#x27;/%3E%3C/filter%3E%3Cimage width=&#x27;100%25&#x27; height=&#x27;100%25&#x27; x=&#x27;0&#x27; y=&#x27;0&#x27; preserveAspectRatio=&#x27;none&#x27; style=&#x27;filter: url(%23b);&#x27; href=&#x27;data:image/webp;base64,UklGRk4AAABXRUJQVlA4IEIAAADwAQCdASoQAAkABUB8JYwC7AD5F9gZIAAA/rQlY2NnH1bu3Z5mqlzyMeArzW5wlfIKD9A9yIZkcAAbFAA9OYkZwAA=&#x27;/%3E%3C/svg%3E&quot;)'
+const nextBlur = site(
+  {
+    '/': html(
+      '',
+      `<img alt="Port" decoding="async" data-nimg="fill" class="object-cover" style="position:absolute;height:100%;width:100%;left:0;top:0;right:0;bottom:0;object-position:50% 50%;color:transparent;background-size:cover;background-position:50% 50%;background-repeat:no-repeat;${BLUR}" sizes="100vw" srcSet="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fport.jpg&amp;w=640&amp;q=75 640w, /_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fport.jpg&amp;w=3840&amp;q=75 3840w" src="/_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fport.jpg&amp;w=3840&amp;q=75"/>`,
+    ),
+    '/_next/image': png(),
+  },
+  ['/'],
+)
+afterAll(() => nextBlur.server.stop(true))
+
+test("next/image's blur placeholder is not an image URL: only the optimized source is fetched", async () => {
+  const base = nextBlur.server.url.href
+  expect(await imageUrls(await (await fetch(base)).text(), base)).toEqual([`${base}_next/image?url=%2Fapi%2Fmedia%2Ffile%2Fport.jpg&w=3840&q=75`])
+  expect(await brokenImages(nextBlur.ctx())).toEqual({ state: 'pass', evidence: "every image answers 200 with a picture's bytes (1 images on 1 pages)" })
+  // a quoted background URL with parentheses in it is still read whole
+  expect(await imageUrls(`<div style="background: url('/a (1).jpg')"></div>`, 'https://a.example/')).toEqual(['https://a.example/a%20(1).jpg'])
+})
+
 test('images that answer 200 with a picture pass', async () => {
   expect(await brokenImages(good.ctx())).toEqual({ state: 'pass', evidence: "every image answers 200 with a picture's bytes (3 images on 1 pages)" })
 })

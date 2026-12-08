@@ -1,26 +1,55 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { home, isOutcome, metaCsp, parseCsp, paths, type Policy, sample, scriptProblem, type Served, vectorProblem } from '../../headers.ts'
 
-const nonceOf = (policy: Policy) => (policy.get('script-src') ?? policy.get('default-src') ?? []).find(source => /^'nonce-/i.test(source))?.slice(7, -1)
+const scriptSources = (policy: Policy) => policy.get('script-src') ?? policy.get('default-src') ?? []
+const nonceOf = (policy: Policy) =>
+  scriptSources(policy)
+    .find(source => /^'nonce-/i.test(source))
+    ?.slice(7, -1)
+const hashesOf = (policy: Policy) =>
+  scriptSources(policy).flatMap(source => {
+    const [, algorithm, value] = source.match(/^'(sha256|sha384|sha512)-(.+)'$/i) ?? []
+    return algorithm && value ? [{ algorithm: algorithm.toLowerCase() as 'sha256' | 'sha384' | 'sha512', value }] : []
+  })
+
+interface Script {
+  attrs: string
+  text: string
+}
 
 /**
- * The page's own scripts that a nonce policy blocks: with a nonce in script-src, an inline script runs only with that
- * nonce, and under 'strict-dynamic' an external one does too. A prerendered page can't carry a per-request nonce, so
- * such a policy passes the header check and still stops every script. JSON data blocks don't run, so they don't count.
+ * Whether a policy with a nonce or hashes lets one of the page's scripts run: an inline one when it carries the nonce or
+ * its text hashes to a listed hash; an external one always (its host is `scriptProblem`'s), but under 'strict-dynamic'
+ * only with the nonce or an `integrity` hash the policy lists.
+ */
+function allows(policy: Policy, { attrs, text }: Script) {
+  const sources = scriptSources(policy)
+  const external = /\bsrc\s*=/i.test(attrs)
+  if (external && !sources.includes("'strict-dynamic'")) return true
+  const nonce = attrs.match(/\bnonce\s*=\s*["']?([^"'\s>]+)/i)?.[1]
+  if (nonce && nonce === nonceOf(policy)) return true
+  const hashes = hashesOf(policy)
+  if (external) {
+    const integrity = attrs.match(/\bintegrity\s*=\s*["']?([^"'>]+)/i)?.[1]?.split(/\s+/) ?? []
+    return hashes.some(hash => integrity.includes(`${hash.algorithm}-${hash.value}`))
+  }
+  return hashes.some(hash => new Bun.CryptoHasher(hash.algorithm).update(text).digest('base64') === hash.value)
+}
+
+/**
+ * The page's own scripts that a nonce or hash policy blocks. A nonce or a hash in script-src turns inline scripts off
+ * unless marked (and 'unsafe-inline' with them), so a prerendered page that can't carry a per-request nonce, or an
+ * inline script whose hash isn't listed, passes the header check and still doesn't run. Policies stack: a script must
+ * pass each. JSON data blocks don't run, so they don't count.
  */
 function unmarked(html: string, policies: Policy[]) {
-  const policy = policies.find(nonceOf)
-  if (!policy) return undefined
-  const nonce = nonceOf(policy)
-  const strict = (policy.get('script-src') ?? policy.get('default-src') ?? []).includes("'strict-dynamic'")
-  const tags = [...html.matchAll(/<script\b([^>]*)>/gi)].map(match => match[1] ?? '')
-  const runs = tags.filter(attrs => !/\btype\s*=\s*["']?(application\/(ld\+)?json|importmap|text\/plain)/i.test(attrs))
-  const missing = runs.filter(attrs => {
-    if (/\bsrc\s*=/i.test(attrs) && !strict) return false
-    return attrs.match(/\bnonce\s*=\s*["']?([^"'\s>]+)/i)?.[1] !== nonce
-  })
+  const keyed = policies.filter(policy => nonceOf(policy) || hashesOf(policy).length > 0)
+  if (keyed.length === 0) return undefined
+  const scripts: Script[] = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].map(match => ({ attrs: match[1] ?? '', text: match[2] ?? '' }))
+  const runs = scripts.filter(({ attrs }) => !/\btype\s*=\s*["']?(application\/(ld\+)?json|importmap|text\/plain)/i.test(attrs))
+  const missing = runs.filter(script => keyed.some(policy => !allows(policy, script)))
   if (missing.length === 0) return undefined
-  return `${missing.length} of the page's ${runs.length} scripts carry no matching nonce (served HTML that is prerendered can't carry a per-request one)`
+  return `${missing.length} of the page's ${runs.length} scripts carry no matching nonce and hash to no listed hash (served HTML that is prerendered can't carry a per-request nonce)`
 }
 
 /** The enforced policies of a response: the header's and any `<meta http-equiv>` one. */
@@ -39,7 +68,7 @@ export function pageProblem(response: Served): string | undefined {
   const holding = enforced[problems.indexOf(undefined)]
   if (!holding) return problems[0]
   const blocked = unmarked(response.html, enforced)
-  return blocked && `a nonce policy, but ${blocked}: the browser blocks them, so the page breaks`
+  return blocked && `a nonce or hash policy, but ${blocked}: the browser blocks them, so the page breaks`
 }
 
 /**

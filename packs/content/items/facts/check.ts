@@ -74,9 +74,21 @@ export async function napProblems(found: Survey, ctx: Context) {
   return { problems, compared }
 }
 
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i
+
 /**
- * The business's name, address, phone and hours are stated in plain text, and the same in its JSON-LD. The comparison
- * runs in code; whether the text states the facts at all is judged by an AI on the fields of the home and contact pages.
+ * A way to reach the business in the visible text: a phone number or an e-mail address. A business that publishes no
+ * phone (only e-mail) is reachable; the phone is then not a fact of its to state, and nothing to compare.
+ */
+export function contactProblem(text: string) {
+  if (phonesIn(text).length > 0 || EMAIL.test(text)) return undefined
+  return 'no phone number or e-mail address in the visible text of the home and contact pages'
+}
+
+/**
+ * The business's name, address, a way to reach it (phone or e-mail) and hours are stated in plain text, and the same in
+ * its JSON-LD. The comparison runs in code; whether the text states the facts at all is judged by an AI on the fields of
+ * the home and contact pages.
  */
 export default async function facts(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
@@ -84,6 +96,8 @@ export default async function facts(ctx: Context): Promise<Outcome> {
   if (!found) return unreachable(ctx)
   const read = [found.home, ...(found.contact ? [found.contact] : [])]
   const { problems, compared } = await napProblems(found, ctx)
+  const unreachableBy = contactProblem(await statedText(found, ctx))
+  if (unreachableBy) problems.push(unreachableBy)
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)} (${compared}, against ${read.map(page => pathOf(page.final)).join(', ')})` }
   const outcome = await askAbout(
     ctx,

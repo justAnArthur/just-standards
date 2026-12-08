@@ -1,5 +1,5 @@
 id: server-rendered
-version: 3
+version: 4
 title: The content is in the HTML as served
 label: server-rendered
 why: most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines
