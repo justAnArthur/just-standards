@@ -70,4 +70,18 @@ apps/web/src/           the web app's modules: env, db (Drizzle schema, migratio
 - The `architecture` pack checks this repo too (`module-layout`, `module-seams`, `domain-glossary`): keep them passing.
 - Commits are Conventional Commits with a scope (`feat(packs):`, `fix(core):`), see `.github/AGENTS.md`; the release workflow reads them.
 
+## Root-cause fixes, never workarounds
+
+- Fix a problem where it's caused, not where it shows. A workaround that only makes a symptom or a check go away is not a fix.
+- Fix it in the layer that owns it: a helper packs need goes into `engine/sdk`, a bug in running checks into `engine/core/checks`, a schema change into `engine/core/workspace`. Release it, then upgrade the pack sources that use it. Never copy or fork engine or SDK code into a pack.
+- An SDK or engine change keeps its public API and behaviour identical (`just-standards/sdk` exports, check results, `standards status` output); prove it with before/after.
+- Fail closed: no silent config fallbacks and no empty secret defaults in the `env()` schema. A check that can't measure reports an error, never a pass; a migration or fix run that can't do its work throws.
+- No silencing: no bare `eslint-disable`/`biome-ignore`, `@ts-expect-error` or `as any`, no waivers, skipped items or loosened expectations just to get green.
+- Don't tune for the metric; fix what it measures. A check passes because the asset meets the standard, never because the check special-cases it.
+- Previews and sandboxes never touch production data or storage; GitHub and Claude tokens are scoped to the run; TLS is verified.
+- If the right fix is bigger or elsewhere, propose it first. If a temporary shortcut is unavoidable, name it and open an issue to remove it.
+- Every PR gets an independent review against these rules before merge.
+
+The `integrity` pack ([justAnArthur/standards-justanarthur](https://github.com/justAnArthur/standards-justanarthur)) checks several of these automatically.
+
 @.github/AGENTS.md
