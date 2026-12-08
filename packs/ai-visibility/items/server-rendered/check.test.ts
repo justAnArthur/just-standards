@@ -97,14 +97,47 @@ const repeated = serve({ '/': sameShell, '/fleet': sameShell, '/prices': sameShe
 const page = (title: string, prefix: string) =>
   html(`<title>${title}</title>`, `<main><h1>${title}</h1><p>${words(150, prefix)}</p></main>${flight(words(150, prefix))}`)
 const good = serve({ '/': page('Acme', 'home'), '/fleet': page('Fleet', 'fleet'), '/prices': page('Prices', 'price') })
+// a short page served whole, as Infinity's /tracking: an h1, one sentence and a form, the flight data beside it
+const tracking = html(
+  '<title>Tracking</title>',
+  `<header><nav><a href="/">Home</a></nav></header><main><h1>Sledovanie zásielok</h1><p>Zadajte ID prepravy, ktoré ste od nás dostali, a zobrazíme vám aktuálne termíny vašej zásielky.</p><form><label>ID prepravy <input name="id"></label><button>Sledovať zásielku</button></form></main>${flight('Sledovanie zásielok')}`,
+)
+const withShort = serve({
+  '/': page('Acme', 'home'),
+  '/fleet': page('Fleet', 'fleet'),
+  '/prices': page('Prices', 'price'),
+  '/about': page('About', 'about'),
+  '/blog': page('Blog', 'blog'),
+  '/tracking': tracking,
+})
+// the same short HTML, but a script draws the page's copy after hydration
+const drawn = `<script>document.querySelector('main').insertAdjacentHTML('beforeend', '<p>${words(200, 'drawn')}</p>')</script>`
+const withDrawn = serve({
+  '/': page('Acme', 'home'),
+  '/fleet': page('Fleet', 'fleet'),
+  '/prices': page('Prices', 'price'),
+  '/about': page('About', 'about'),
+  '/blog': page('Blog', 'blog'),
+  '/tracking': tracking.replace('</body>', `${drawn}</body>`),
+})
 afterAll(async () => {
-  for (const s of [junk, hydrated, repeated, good]) s.stop()
+  for (const s of [junk, hydrated, repeated, good, withShort, withDrawn]) s.stop()
   await closeBrowser()
 })
 
 describe.skipIf(!available)('server-rendered', () => {
   test('pages each serving their own content, with an RSC payload, the same to crawlers, pass', async () => {
     expect(await checkItem('ai-visibility/server-rendered', good.url('/'))).toMatchObject({ state: 'pass' })
+  })
+
+  test('a short page whose whole text is in the HTML (a tracking form) passes: a browser shows no more', async () => {
+    expect(await checkItem('ai-visibility/server-rendered', withShort.url('/'))).toMatchObject({ state: 'pass' })
+  })
+
+  test('junk: a short page whose copy a script draws after hydration still fails', async () => {
+    const outcome = await checkItem('ai-visibility/server-rendered', withDrawn.url('/'))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('/tracking: 21 words of visible text in main, under 120: the content comes only with JavaScript')
   })
 
   test('junk: an h1 and lorem ipsum in the shell, the real content in a script, fails', async () => {

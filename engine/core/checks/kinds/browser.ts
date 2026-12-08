@@ -9,7 +9,8 @@ type BrowserCheck = Extract<Check, { kind: 'browser' }>
 
 /** What an item's `script` module may export. */
 export interface BrowserScript {
-  probe?: (page: Page, visit: Visit) => Promise<unknown>
+  /** `ctx` is the check's: a probe may read the asset's other pages in the same browser */
+  probe?: (page: Page, visit: Visit, ctx: Context) => Promise<unknown>
   default?: (visits: Visit[], ctx: Context) => Promise<Outcome>
 }
 
@@ -103,12 +104,13 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   const module: BrowserScript = check.script ? await import(join(ctx.item.dir, check.script)) : {}
 
   const urls = await pagesOf(check, asset.url)
+  const probe = module.probe
   const options = {
     viewport: check.viewport,
     reducedMotion: check.reduced_motion,
     axe: check.axe || check.expect.some(e => 'axe' in e),
     tabs: check.keyboard?.tabs,
-    probe: module.probe,
+    probe: probe && ((page: Page, v: Visit) => probe(page, v, ctx)),
   }
   const { visit } = await browser()
   const visits = await Promise.all(urls.map(url => visit(url, options)))
