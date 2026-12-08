@@ -1,6 +1,6 @@
 'use client'
 // The signed-in window, as the desktop app drew it: modo-ui's DesktopShell with the inset Sidebar on the left (the
-// businesses, then setup), the title as a breadcrumb, the page's controls at its end, and a side pane on the right.
+// businesses, the accounts, then setup), the title as a breadcrumb, the page's controls at its end, and a side pane on the right.
 import Button from '@justanarthur/modo-ui/components/actions/button'
 import Sidebar from '@justanarthur/modo-ui/components/navigation/sidebar'
 import DesktopShell from '@justanarthur/modo-ui/blocks/desktop-shell'
@@ -21,6 +21,11 @@ export interface ShellBusiness {
   badge?: string
 }
 
+export interface ShellAccount {
+  slug: string
+  name: string
+}
+
 export interface Crumb {
   label: string
   href?: string
@@ -28,7 +33,8 @@ export interface Crumb {
 
 interface ShellProps {
   login: string
-  businesses: ShellBusiness[]
+  /** The sidebar's businesses and accounts. */
+  businesses: { businesses: ShellBusiness[]; accounts: ShellAccount[] }
   /** The breadcrumb in the title bar; the last one is this page. */
   crumbs: Crumb[]
   /** The page's own controls, at the title bar's end. */
@@ -77,13 +83,20 @@ function Title({ crumbs }: { crumbs: Crumb[] }) {
   )
 }
 
-function Nav({ login, businesses, route }: { login: string; businesses: ShellBusiness[]; route: string }) {
+function Nav({ login, businesses, accounts, route }: { login: string; businesses: ShellBusiness[]; accounts: ShellAccount[]; route: string }) {
   const Folder = useIcon('folder')
   const Home = useIcon('home')
   const Plus = useIcon('plus')
   const User = useIcon('user')
+  const Users = useIcon('users')
   const Monitor = useIcon('monitor')
-  const active = route.startsWith('/b/') ? `/b/${route.split('/')[2]}` : route.startsWith('/machines') ? '/machines' : route
+  const active = route.startsWith('/b/')
+    ? `/b/${route.split('/')[2]}`
+    : route.startsWith('/a/')
+      ? `/a/${route.split('/')[2]}`
+      : route.startsWith('/machines')
+        ? '/machines'
+        : route
   return (
     <Sidebar variant="inset" value={active}>
       <Sidebar.Content>
@@ -91,7 +104,7 @@ function Nav({ login, businesses, route }: { login: string; businesses: ShellBus
           <Sidebar.Menu>
             <Sidebar.MenuItem>
               <Sidebar.MenuButton icon={Home} value="/dashboard" render={<Link href="/dashboard" />}>
-                Businesses
+                All businesses
               </Sidebar.MenuButton>
             </Sidebar.MenuItem>
           </Sidebar.Menu>
@@ -106,6 +119,20 @@ function Nav({ login, businesses, route }: { login: string; businesses: ShellBus
                     {business.name}
                   </Sidebar.MenuButton>
                   {business.badge && <Sidebar.MenuBadge>{business.badge}</Sidebar.MenuBadge>}
+                </Sidebar.MenuItem>
+              ))}
+            </Sidebar.Menu>
+          </Sidebar.Group>
+        )}
+        {accounts.length > 0 && (
+          <Sidebar.Group>
+            <Sidebar.GroupLabel className="text-muted-foreground">Accounts</Sidebar.GroupLabel>
+            <Sidebar.Menu>
+              {accounts.map(account => (
+                <Sidebar.MenuItem key={account.slug}>
+                  <Sidebar.MenuButton icon={Users} value={`/a/${account.slug}`} render={<Link href={`/a/${account.slug}/settings`} />}>
+                    {account.name}
+                  </Sidebar.MenuButton>
                 </Sidebar.MenuItem>
               ))}
             </Sidebar.Menu>
@@ -157,7 +184,7 @@ export function Shell({ login, businesses, crumbs, trailing, pane, paneLabel = '
         titleBar="card"
         title={<Title crumbs={crumbs} />}
         trailing={trailing}
-        left={<Nav login={login} businesses={businesses} route={route} />}
+        left={<Nav login={login} businesses={businesses.businesses} accounts={businesses.accounts} route={route} />}
         leftOpen={leftOpen}
         onLeftOpenChange={setLeftOpen}
         leftLabel="Sidebar"

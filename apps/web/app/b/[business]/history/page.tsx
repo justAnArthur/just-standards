@@ -4,12 +4,12 @@ import { TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow, T
 import EmptyState from '@justanarthur/modo-ui/components/feedback/empty-state'
 import Meter from '@justanarthur/modo-ui/components/feedback/meter'
 import Link from 'next/link'
-import { notFound } from 'next/navigation'
-import { adoptionOf, businessFor, NotAllowed } from '../../../../src/businesses/index.ts'
+import { adoptionOf } from '../../../../src/businesses/index.ts'
 import { failStale } from '../../../../src/execution/index.ts'
 import { daysBetween, failingLongest, flips, gridOf, latestOf, passRateByRun, trendsByAsset } from '../../../../src/results/index.ts'
 import { LinkButton } from '../../../_ui/link-button.tsx'
 import { plural, signedInPage } from '../../../_ui/session.ts'
+import { loadBusiness } from '../load.ts'
 import { Shell } from '../../../_ui/shell.tsx'
 import { when } from '../run-facts.ts'
 import { BusinessTabs } from '../tabs.tsx'
@@ -44,10 +44,7 @@ const rowLink =
 export default async function HistoryPage({ params }: { params: Promise<{ business: string }> }) {
   const { user, database, nav } = await signedInPage()
   const { business: slug } = await params
-  const business = await businessFor(database, user.id, slug).catch(error => {
-    if (error instanceof NotAllowed) notFound()
-    throw error
-  })
+  const business = await loadBusiness(database, user.id, slug, 'history')
   await failStale(database, business.id)
   const standards = await adoptionOf(database, business.id)
   const waivers = standards.engine.waivers

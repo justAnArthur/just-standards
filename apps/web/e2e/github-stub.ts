@@ -1,6 +1,6 @@
-// `bun e2e/github-stub.ts <port>`: the slice of GitHub's API the app calls. Each user token reaches one org that
+// `bun e2e/github-stub.ts <port>`: the slice of GitHub's API the app calls. Each user token reaches the orgs that
 // installed the App on three repos: `gho_stub` reaches utegsk, `gho_<name>` reaches `<name>` (a test's own org, so
-// tests don't share a business). Installation tokens are `ghs_<installation id>`. One public pack source,
+// tests don't share an account), `gho_<a>+<b>` reaches both. Installation tokens are `ghs_<installation id>`. One public pack source,
 // stubpacks/standards-stub, serves a pack of two website items; a user token ending in `-repoadmin` is an admin of it.
 import { createHash } from 'node:crypto'
 
@@ -122,8 +122,11 @@ Bun.serve({
     if (user) return Response.json({ id: userId(user[1]!), login: user[1] })
     if (url.pathname === '/user/installations') {
       if (!bearer(request).startsWith('gho_')) return Response.json({ message: 'Bad credentials' }, { status: 401 })
-      const org = orgOf(bearer(request))
-      return Response.json({ total_count: 1, installations: page(url, [org.installation]) })
+      const reached = bearer(request)
+        .replace(/^gho_/, '')
+        .split('+')
+        .map(name => orgOf(`gho_${name}`).installation)
+      return Response.json({ total_count: reached.length, installations: page(url, reached) })
     }
     if (url.pathname.startsWith('/user/memberships/orgs/')) return Response.json({ state: 'active', role: 'admin' })
     const match = url.pathname.match(/^\/app\/installations\/(\d+)(\/access_tokens)?$/)

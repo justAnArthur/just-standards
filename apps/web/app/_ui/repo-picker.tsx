@@ -1,12 +1,14 @@
 'use client'
-// Step 3 for one business: its name, and which of the repos its installation grants are its assets. Filter, all or
-// none, and a count; private and archived repos say so. Every row submits, filtered out or not.
+// Step 3 for one account: which of the repos its installation grants to check, each a business of its own. Filter,
+// all or none, and a count; private and archived repos say so, picked ones link to their business. Every row submits,
+// filtered out or not.
 import Badge from '@justanarthur/modo-ui/components/data-display/badge'
 import Checkbox from '@justanarthur/modo-ui/components/inputs/checkbox'
 import Field from '@justanarthur/modo-ui/components/inputs/field'
 import Input from '@justanarthur/modo-ui/components/inputs/input'
 import { useShape } from '@justanarthur/modo-ui/lib/shape-context'
 import { cn } from '@justanarthur/modo-ui/lib/utils'
+import Link from 'next/link'
 import { useId, useState } from 'react'
 import { LinkButton } from './link-button.tsx'
 import { Submit } from './submit.tsx'
@@ -17,11 +19,14 @@ export interface PickableRepo {
   private: boolean
   archived: boolean
   picked: boolean
+  /** The business it is the repo of, once picked. */
+  business?: string
 }
 
 interface RepoPickerProps {
+  /** The account's slug: the section's anchor. */
   slug: string
-  name: string
+  /** The GitHub login the App is installed on. */
   account: string
   repos: PickableRepo[]
   /** Where to change which repos the installation grants, on GitHub. */
@@ -32,7 +37,7 @@ interface RepoPickerProps {
 /** Filters show this many repos before asking to narrow down. */
 const FILTER_FROM = 6
 
-export function RepoPicker({ slug, name, account, repos, manage, action }: RepoPickerProps) {
+export function RepoPicker({ slug, account, repos, manage, action }: RepoPickerProps) {
   const shape = useShape()
   const id = useId()
   const [picked, setPicked] = useState(() => new Set(repos.filter(repo => repo.picked).map(repo => repo.id)))
@@ -67,12 +72,6 @@ export function RepoPicker({ slug, name, account, repos, manage, action }: RepoP
         </span>
       </header>
       <form action={action} className="flex flex-col gap-4">
-        <Field>
-          <Field.Label>Business name</Field.Label>
-          <Input variant="bordered" name="name" defaultValue={name} required maxLength={100} autoComplete="organization" />
-          <Field.Description>What you call it here; the address stays /b/{slug}.</Field.Description>
-        </Field>
-
         {repos.length === 0 ? (
           <div className="flex flex-col items-start gap-2 rounded-box bg-muted p-3">
             <p className="text-body text-foreground">The installation grants no repos yet.</p>
@@ -123,6 +122,14 @@ export function RepoPicker({ slug, name, account, repos, manage, action }: RepoP
                       Archived
                     </Badge>
                   )}
+                  {repo.business && (
+                    <Link
+                      href={`/b/${repo.business}`}
+                      className="text-caption text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+                    >
+                      Its business
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -131,7 +138,7 @@ export function RepoPicker({ slug, name, account, repos, manage, action }: RepoP
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-caption text-muted-foreground">Websites come in a later step.</span>
+          <span className="text-caption text-muted-foreground">Each repo is a business; its websites come next. Unticking one removes its business.</span>
           <Submit size="compact">Save and continue</Submit>
         </div>
       </form>

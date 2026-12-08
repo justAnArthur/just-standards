@@ -5,7 +5,7 @@ import { checkRunWorkflow, cronRefusal, executorKind, failRun, failStale, nightl
 import { github } from '../../../../src/github/index.ts'
 
 export const dynamic = 'force-dynamic'
-/** One GitHub read and one insert per business; the checks themselves run in their workflows. */
+/** One GitHub read per installation and one insert per business; the checks themselves run in their workflows. */
 export const maxDuration = 300
 
 /** Vercel Cron, every night (apps/web/vercel.json): a run per business whose repos changed since they were checked. */

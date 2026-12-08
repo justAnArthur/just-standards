@@ -24,19 +24,19 @@ for (const viewport of [
     const picker = page.getByRole('region', { name: `@${org}` })
     await picker.getByRole('checkbox', { name: `${org}/${org}-www` }).click()
     await picker.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(page).toHaveURL(new RegExp(`/b/${org}$`))
-    await page.goto(`/b/${org}/packs`)
+    await expect(page).toHaveURL(new RegExp(`/b/${org}-www$`))
+    await page.goto(`/b/${org}-www/packs`)
     await expect(page.getByRole('heading', { level: 2, name: 'Web' })).toBeVisible()
     await expect(page.getByText('built-in packs only')).toBeVisible()
-    await expect(page.getByText('No pack sources yet')).toBeVisible()
+    await expect(page.getByRole('link', { name: `@${org}’s packs` })).toHaveAttribute('href', `/a/${org}/settings#packs`)
     // Every built-in pack is on by default; the repo follows the code ones, and the Brand pack waits for a website.
     await expect(page.getByText('By default', { exact: true }).first()).toBeVisible()
     await expect(row(page, 'Brand')).toContainText('By default, on no asset')
     await expect(row(page, 'Brand')).toContainText('Not checked')
     await expect(page.getByRole('navigation', { name: 'Business' }).getByRole('link', { name: 'Packs' })).toHaveAttribute('aria-current', 'page')
 
-    // The source, from the setup's Pick standards step; the business keeps the Brand pack only.
-    await page.goto(`/b/${org}`)
+    // The source, from the setup's Pick standards step (the account's first); the account keeps the Brand pack only.
+    await page.goto(`/b/${org}-www`)
     const standards = step(page, /Pick standards/)
     const sources = standards.getByRole('region', { name: 'Pack sources' })
     await sources.getByLabel('Add a pack source').fill('https://github.com/stubpacks/standards-stub')
@@ -46,10 +46,10 @@ for (const viewport of [
     await standards.getByRole('checkbox', { name: 'Every pack' }).click()
     await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()
     await standards.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(standards).toContainText('1 pack · 2 items · 1 pack source')
+    await expect(standards).toContainText(`1 pack · 2 items · @${org}’s packs`)
 
     // The list: the built-in groups, then the source's, with its repo and commit; the source's pack nobody follows.
-    await page.goto(`/b/${org}/packs`)
+    await page.goto(`/b/${org}-www/packs`)
     const source = page.getByRole('region', { name: 'stubpacks/standards-stub' })
     await expect(source.getByRole('link', { name: 'stubpacks/standards-stub at 5ca1ab1 on GitHub' })).toHaveText('@5ca1ab1')
     await expect(row(page, 'Stub web')).toContainText('v1')
@@ -88,14 +88,14 @@ for (const viewport of [
     await expect(page).not.toHaveURL(/pack=/)
 
     // A deep link opens the same pane; an unknown pack opens nothing.
-    await page.goto(`/b/${org}/packs?pack=brand`)
+    await page.goto(`/b/${org}-www/packs?pack=brand`)
     await expect(page.getByRole('dialog', { name: 'Brand pack' })).toBeVisible()
-    await page.goto(`/b/${org}/packs?pack=nope`)
+    await page.goto(`/b/${org}-www/packs?pack=nope`)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
     // Once checked: the repo's site follows the Brand pack, and its row carries the pack's coverage.
-    await page.goto(`/b/${org}`)
+    await page.goto(`/b/${org}-www`)
     const details = step(page, /Assets: websites and standards/)
     await details.getByRole('button', { name: `${org}.sk` }).click()
     await details.getByRole('button', { name: 'Add website' }).click()
@@ -106,7 +106,7 @@ for (const viewport of [
       .click()
     await expect(page.getByTestId('run-status')).toContainText('Checked', { timeout: 30_000 })
     await page.getByRole('navigation', { name: 'Business' }).getByRole('link', { name: 'Packs' }).click()
-    await expect(page).toHaveURL(new RegExp(`/b/${org}/packs$`))
+    await expect(page).toHaveURL(new RegExp(`/b/${org}-www/packs$`))
     await expect(row(page, 'Brand')).toContainText('By default')
     await expect(row(page, 'Brand').getByRole('meter', { name: 'Brand coverage' })).toBeVisible()
     await expect(row(page, 'Brand')).toContainText(/\d+%/)
@@ -129,9 +129,12 @@ test('a pack source row: an owner trusts it, a member cannot unless an admin of 
   const picker = page.getByRole('region', { name: `@${org}` })
   await picker.getByRole('checkbox', { name: `${org}/${org}-www` }).click()
   await picker.getByRole('button', { name: 'Save and continue' }).click()
-  await expect(page).toHaveURL(new RegExp(`/b/${org}$`))
+  await expect(page).toHaveURL(new RegExp(`/b/${org}-www$`))
 
-  const sources = (on: Page) => step(on, /Pick standards/).getByRole('region', { name: 'Pack sources' })
+  // The account's packs and sources, in its settings.
+  const settings = `/a/${org}/settings#packs`
+  await page.goto(settings)
+  const sources = (on: Page) => on.locator('section[aria-labelledby=packs]').getByRole('region', { name: 'Pack sources' })
   const source = (on: Page) =>
     sources(on)
       .getByRole('listitem')
@@ -159,7 +162,7 @@ test('a pack source row: an owner trusts it, a member cannot unless an admin of 
   await expect(source(page).getByRole('alert')).toHaveCount(0)
 
   // A member sees the switch, off to them, with why: only an owner, or an admin of the source's repo, trusts it.
-  await page.goto(`/b/${org}/settings#team`)
+  await page.goto(`/a/${org}/settings#team`)
   for (const login of [mate, admin]) {
     await page.getByLabel('Invite by GitHub login').fill(`@${login}`)
     await page.getByRole('button', { name: 'Invite', exact: true }).click()
@@ -168,16 +171,16 @@ test('a pack source row: an owner trusts it, a member cannot unless an admin of 
   const theirs = await browser.newContext()
   const matePage = await theirs.newPage()
   await signIn(matePage, baseURL, info, mate, `gho_${mate}-org`)
-  await matePage.goto(`/b/${org}?change=standards`)
+  await matePage.goto(settings)
   await expect(trusted(matePage)).toBeDisabled()
-  await expect(source(matePage)).toContainText('Only an owner of the business, or an admin of stubpacks/standards-stub, can change it.')
+  await expect(source(matePage)).toContainText('Only an owner of the account, or an admin of stubpacks/standards-stub, can change it.')
   await theirs.close()
 
   // A member who is an admin of the source's repo on GitHub trusts it, and untrusts it.
   const adminContext = await browser.newContext()
   const adminPage = await adminContext.newPage()
   await signIn(adminPage, baseURL, info, admin, `gho_${admin}-repoadmin`)
-  await adminPage.goto(`/b/${org}?change=standards`)
+  await adminPage.goto(settings)
   await expect(trusted(adminPage)).toBeEnabled()
   await expect(source(adminPage)).not.toContainText('can change it')
   await trusted(adminPage).click()
@@ -191,9 +194,9 @@ test('a pack source row: an owner trusts it, a member cannot unless an admin of 
   await expect(trusted(adminPage)).not.toBeChecked()
   await adminContext.close()
 
-  // The business follows only the source's pack: removing the source is refused, in words.
-  await page.goto(`/b/${org}?change=standards`)
-  const standards = step(page, /Pick standards/)
+  // The account follows only the source's pack: removing the source is refused, in words.
+  await page.goto(settings)
+  const standards = page.locator('section[aria-labelledby=packs]')
   await standards.getByRole('checkbox', { name: 'Every pack' }).click()
   await standards.getByRole('checkbox', { name: 'Every pack' }).click()
   await standards.getByRole('button', { name: /^stubpacks\/standards-stub Pack source/ }).click()
@@ -201,7 +204,7 @@ test('a pack source row: an owner trusts it, a member cannot unless an admin of 
   await standards.getByRole('button', { name: /Save/ }).click()
   await expect(standards.getByText('Saved.')).toBeVisible()
   await source(page).getByRole('button', { name: 'Remove' }).click()
-  await expect(source(page).getByRole('alert')).toHaveText("The business follows only stubpacks/standards-stub's packs: pick another pack first.")
+  await expect(source(page).getByRole('alert')).toHaveText("The account follows only stubpacks/standards-stub's packs: pick another pack first.")
 
   // With a built-in pack on too, it goes.
   await standards.getByRole('checkbox', { name: 'Brand', exact: true }).click()

@@ -216,7 +216,7 @@ export interface SourceView {
   readAt: string
   refresh: () => Promise<FormResult>
   remove: () => Promise<FormResult>
-  /** Missing when the user may not trust it: only an owner of the business, or an admin of its repo, can. */
+  /** Missing when the user may not trust it: only an owner of the account, or an admin of its repo, can. */
   trust?: (trusted: boolean) => Promise<FormResult>
 }
 
@@ -264,7 +264,7 @@ function SourceRow({ source }: { source: SourceView }) {
         />
         <span className="min-w-0 flex-1 text-caption text-muted-foreground">
           {source.trusted ? 'Its checks get the run’s read-only repo token.' : 'Untrusted: a run with its packs gets no GitHub token.'}
-          {!trust && ` Only an owner of the business, or an admin of ${source.repo}, can change it.`}
+          {!trust && ` Only an owner of the account, or an admin of ${source.repo}, can change it.`}
         </span>
         <Button type="button" variant="ghost" size="compact" loading={busy === 'refresh'} onClick={() => run('refresh', source.refresh)}>
           Read again
