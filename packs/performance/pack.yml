@@ -1,5 +1,5 @@
 id: performance
-version: 6
+version: 7
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page''s weight, console errors, render-blocking third parties and image formats.'
@@ -16,6 +16,9 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 7
+    date: 2026-12-08
+    notes: "ttfb v4: the first request is no longer discarded as a warm-up. Its time is reported as the cold first byte, apart from the warm median of the three after it, and it fails over 800 ms: a function's cold start or a cold edge cache is what the first visitor after a quiet spell waits."
   - version: 6
     date: 2026-12-08
     notes: "ttfb v3: one warm-up request is discarded before the median of three, so a cold edge cache or function cold start doesn't decide it; the clock starts after the request's turn in the checker's queue for the site; the evidence names the CDN's cache status (x-vercel-cache, cf-cache-status, x-cache), age and x-vercel-id; the cache-busting request is called uncached only when the CDN says it missed, otherwise cache-busted (still HIT)."

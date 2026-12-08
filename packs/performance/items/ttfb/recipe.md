@@ -1,5 +1,5 @@
 ## Done when
-The check passes on production: the home page's first byte arrives in under 800 ms (the median of three requests after one discarded warm-up, redirects included), and the page is as fresh as the business needs. The home page answers within 800 ms both as the CDN caches it and for a request it hasn't seen (a cache-busting query), the origin's own speed. The evidence names the CDN's cache status: a busted request the CDN still answered from its cache (`cache-busted (still HIT)`) didn't reach the origin, so it says nothing about the origin's speed.
+The check passes on production: the home page's first byte arrives in under 800 ms on the first request, cold (a function's cold start or a cold edge cache included), and as the median of the three warm requests after it, redirects included, and the page is as fresh as the business needs. The home page answers within 800 ms both as the CDN caches it and for a request it hasn't seen (a cache-busting query), the origin's own speed. The evidence names the CDN's cache status: a busted request the CDN still answered from its cache (`cache-busted (still HIT)`) didn't reach the origin, so it says nothing about the origin's speed.
 
 ## Make what is missing
 Find where the time goes: compare the time with `curl -w '%{time_starttransfer}\n' -o /dev/null -s <url>` against a static file on the same host. Static fast and HTML slow means the server renders on every request.
@@ -7,6 +7,7 @@ Find where the time goes: compare the time with `curl -w '%{time_starttransfer}\
 - **Slow data:** cache CMS and API reads; run the database in the same region as the functions; add the indexes the query needs.
 - **Redirects:** link and register the final host so visitors don't pay for a `www` or `http` hop (`seo/canonical-host`).
 - **Middleware:** keep it short and free of network calls.
+- **Cold starts:** a slow first request alone is a cold function or a cold edge cache: prerender the page so the CDN serves it, trim what the function imports at start, or keep the function warm where the host offers it (Vercel's Fluid compute).
 
 ## Stacks
 - **Next 16 with cacheComponents:** no `export const revalidate` (see `nextjs/no-segment-config`); cache in the data function.
