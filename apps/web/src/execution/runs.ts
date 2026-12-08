@@ -6,7 +6,9 @@ import { resolveItem } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
-import type { CheckRequest, CheckSource, Executor } from './executor.ts'
+import { batchesOf } from './batches.ts'
+import { INSTALL_ITEMS } from './sandbox.ts'
+import type { CheckRequest, CheckSource, Executor, Prepared } from './executor.ts'
 
 const { asset, business, checkRun, installationRepo, result } = schema
 
@@ -98,6 +100,8 @@ export async function requestFor(
   trusted: boolean
   /** Private sources the installation grants, by source id: the repo to make a clone token for. */
   privateSources: Map<string, number>
+  /** Each followed item's check kind, by key: how long it takes is guessed from it. */
+  kinds: Map<string, string | undefined>
 }> {
   const [row] = await db
     .select({ run: checkRun, business })
@@ -147,7 +151,7 @@ export async function requestFor(
       expected,
       assets: assets.map(a => {
         const url = a.url ? validUrl(a.url) : undefined
-        return { id: a.slug, kind: a.kind, ...(url ? { url } : {}), ...(a.repo ? { repo: a.repo } : {}) }
+        return { id: a.slug, kind: a.kind, ...(url ? { url } : {}), ...(a.repo ? { repo: a.repo } : {}), ...(a.appDir ? { appDir: a.appDir } : {}) }
       }),
       ...(row.run.items.length ? { items: row.run.items } : {}),
       ...(row.run.assets.length ? { onlyAssets: row.run.assets } : {}),
@@ -157,6 +161,11 @@ export async function requestFor(
     installationId: row.business.installationId,
     trusted: [...used.values()].every(source => source.trusted),
     privateSources,
+    kinds: new Map(
+      catalog
+        .filter(({ pack }) => followed.has(pack.id))
+        .flatMap(({ pack }) => pack.entries.map(item => [item.key, (item as { check?: { kind?: string } }).check?.kind] as const)),
+    ),
   }
 }
 
@@ -172,65 +181,136 @@ export interface AssetOutcome {
 /** The most of one asset's stderr an outcome carries (outcomes pass between workflow steps). */
 const ASSET_STDERR_MAX = 8_000
 
+/** An asset a run checks, and its items in batches: one step and one sandbox each (see batches.ts). */
+export interface AssetPlan {
+  asset: string
+  batches: string[][]
+  /**
+   * Set up once, in a step of its own, before its batches: a repo with several batches, or whose dependencies are
+   * installed (an install and the checks after it don't fit one step).
+   */
+  prepare: boolean
+}
+
 /**
- * Moves a queued run to running and returns the assets it checks, in order: those it names (every asset when it
- * names none) with at least one cell to fill. Empty when the run already ended (it failed to start, say).
+ * Moves a queued run to running and returns the assets it checks, in order, with their items in batches: those it
+ * names (every asset when it names none) with at least one cell to fill. Empty when the run already ended (it failed
+ * to start, say).
  */
-export async function beginCheckRun(db: Db, runId: string): Promise<string[]> {
-  const { request } = await requestFor(db, runId)
+export async function beginCheckRun(db: Db, runId: string): Promise<AssetPlan[]> {
+  const { request, kinds } = await requestFor(db, runId)
   const [begun] = await db
     .update(checkRun)
     .set({ state: 'running', startedAt: new Date() })
     .where(and(eq(checkRun.id, runId), eq(checkRun.state, 'queued')))
     .returning({ id: checkRun.id })
   if (!begun) return []
-  const withCells = new Set((request.expected ?? []).map(cell => cell.asset))
-  return request.assets.map(a => a.id).filter(id => withCells.has(id) && (!request.onlyAssets?.length || request.onlyAssets.includes(id)))
+  return request.assets
+    .filter(a => !request.onlyAssets?.length || request.onlyAssets.includes(a.id))
+    .map(a => {
+      const cells = (request.expected ?? []).filter(cell => cell.asset === a.id).map(cell => cell.item)
+      const items = request.items?.length ? cells.filter(item => request.items?.includes(item)) : cells
+      const batches = batchesOf(items, kinds)
+      const clone = a.kind === 'repo' && Boolean(a.repo)
+      return { asset: a.id, batches, prepare: clone && (batches.length > 1 || items.some(item => INSTALL_ITEMS.has(item))) }
+    })
+    .filter(plan => plan.batches.length > 0)
+}
+
+type TokenFor = (installationId: number, repoIds: number[]) => Promise<string>
+
+/**
+ * The request that checks one asset (`items` of it, or all its cells), with the run's tokens: a read-only installation
+ * token for its repos unless a pack source isn't trusted, and a private source's clone token for that repo only.
+ */
+async function assetRequest(db: Db, runId: string, assetSlug: string, token: TokenFor | undefined, items?: string[]) {
+  const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, runId)
+  // An untrusted pack source's checks run with no token at all.
+  const githubToken = trusted && token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
+  for (const source of request.sources ?? []) {
+    const repoId = privateSources.get(source.id)
+    if (repoId && token && installationId) source.token = await token(installationId, [repoId])
+  }
+  // Only this asset's cells (of these items): a line about another cell (check code printing one) is dropped.
+  const only = items?.length ? new Set(items) : undefined
+  const cells = (request.expected ?? []).filter(cell => cell.asset === assetSlug && (!only || only.has(cell.item)))
+  const named = items?.length ? items : request.items
+  return {
+    request: {
+      ...request,
+      expected: cells,
+      onlyAssets: [assetSlug],
+      ...(named?.length ? { items: named } : {}),
+      ...(githubToken ? { githubToken } : {}),
+    } satisfies CheckRequest,
+    assets,
+    cells,
+  }
 }
 
 /**
- * Checks one asset of a running run and stores each result as it arrives. Never throws for the checks themselves: a
- * sandbox that fails or runs out of time is the asset's outcome, and the results it stored stay. `token` gives a
- * read-only installation token for the business's repos (absent: repo checks see only public repos). `signal` ends
- * the asset's checks before its Function is killed.
+ * Sets an asset up once for its batches (its clone, its dependencies) where the executor can, and returns what its
+ * batches start from; undefined where there is nothing to set up. Throws when setting up fails: the batches then set
+ * themselves up.
+ */
+export async function prepareRunAsset(
+  db: Db,
+  runId: string,
+  assetSlug: string,
+  items: string[],
+  executor: Executor,
+  token?: TokenFor,
+  signal?: AbortSignal,
+): Promise<Prepared | undefined> {
+  if (!executor.prepare) return undefined
+  const { request } = await assetRequest(db, runId, assetSlug, token, items)
+  return executor.prepare(request, signal)
+}
+
+/** One batch of an asset: `items` of it (all its cells when absent), started from what `prepareRunAsset` made. */
+export interface Batch {
+  items?: string[]
+  prepared?: Prepared
+  /** How the outcome names it: `camasys (batch 2 of 3)`. */
+  label?: string
+}
+
+/**
+ * Checks one asset of a running run, or a batch of its items, and stores each result as it arrives. Never throws for
+ * the checks themselves: a sandbox that fails or runs out of time is the outcome, and the results it stored stay.
+ * `token` gives a read-only installation token for the business's repos (absent: repo checks see only public repos).
+ * `signal` ends the checks before their Function is killed.
  */
 export async function checkRunAsset(
   db: Db,
   runId: string,
   assetSlug: string,
   executor: Executor,
-  token?: (installationId: number, repoIds: number[]) => Promise<string>,
+  token?: TokenFor,
   signal?: AbortSignal,
+  batch: Batch = {},
 ): Promise<AssetOutcome> {
+  const name = batch.label ?? assetSlug
   const [run] = await db.select({ state: checkRun.state }).from(checkRun).where(eq(checkRun.id, runId))
   // A run failed meanwhile (the stale sweep, say) isn't brought back by a late step.
-  if (run?.state !== 'running') return { asset: assetSlug, exitCode: 1, error: 'the run had already ended', stderr: '' }
-  const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, runId)
+  if (run?.state !== 'running') return { asset: name, exitCode: 1, error: 'the run had already ended', stderr: '' }
   try {
-    // An untrusted pack source's checks run with no token at all.
-    const githubToken = trusted && token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
-    // A private source's clone gets a token of its own, for that repo only.
-    for (const source of request.sources ?? []) {
-      const repoId = privateSources.get(source.id)
-      if (repoId && token && installationId) source.token = await token(installationId, [repoId])
-    }
-    // Only this asset's cells: a line about a waived or unrelated cell (check code printing one) is dropped.
-    const cells = (request.expected ?? []).filter(cell => cell.asset === assetSlug)
+    const { request, assets, cells } = await assetRequest(db, runId, assetSlug, token, batch.items)
     const expected = new Set(cells.map(cell => `${cell.asset}:${cell.item}`))
     const ours = (line: string) => {
       const value = parseLine(line) as { type?: string; asset?: string; item?: string } | undefined
       return value?.type !== 'result' || expected.has(`${value.asset}:${resolveItem(String(value.item))}`)
     }
     const { exitCode, stderr } = await executor.run(
-      { ...request, expected: cells, onlyAssets: [assetSlug], ...(githubToken ? { githubToken } : {}) },
+      { ...request, ...(batch.prepared ? { prepared: batch.prepared } : {}) },
       async line => {
         if (ours(line)) await ingestLine(db, runId, assets, line)
       },
       signal,
     )
-    return { asset: assetSlug, exitCode, stderr: stderr.trim().slice(-ASSET_STDERR_MAX), ...(signal?.aborted ? { error: ranOutOfTime } : {}) }
+    return { asset: name, exitCode, stderr: stderr.trim().slice(-ASSET_STDERR_MAX), ...(signal?.aborted ? { error: ranOutOfTime } : {}) }
   } catch (error) {
-    return { asset: assetSlug, exitCode: 1, error: signal?.aborted ? ranOutOfTime : message(error).slice(0, 1000), stderr: '' }
+    return { asset: name, exitCode: 1, error: signal?.aborted ? ranOutOfTime : message(error).slice(0, 1000), stderr: '' }
   }
 }
 
@@ -268,16 +348,22 @@ export async function finishCheckRun(db: Db, runId: string, outcomes: AssetOutco
  * A whole run in this process, one asset after another: what the workflow does in steps, for tests and local
  * development. `signal` bounds the whole run.
  */
-export async function executeCheckRun(
-  db: Db,
-  runId: string,
-  executor: Executor,
-  token?: (installationId: number, repoIds: number[]) => Promise<string>,
-  signal?: AbortSignal,
-): Promise<void> {
+export async function executeCheckRun(db: Db, runId: string, executor: Executor, token?: TokenFor, signal?: AbortSignal): Promise<void> {
   try {
     const outcomes: AssetOutcome[] = []
-    for (const slug of await beginCheckRun(db, runId)) outcomes.push(await checkRunAsset(db, runId, slug, executor, token, signal))
+    for (const { asset, batches } of await beginCheckRun(db, runId))
+      for (const [i, items] of batches.entries())
+        outcomes.push(
+          await checkRunAsset(
+            db,
+            runId,
+            asset,
+            executor,
+            token,
+            signal,
+            batches.length > 1 ? { items, label: `${asset} (batch ${i + 1} of ${batches.length})` } : {},
+          ),
+        )
     await finishCheckRun(db, runId, outcomes)
   } catch (error) {
     await failRun(db, runId, error)

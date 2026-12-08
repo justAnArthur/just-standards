@@ -52,7 +52,9 @@ const withSlow = (calls: CheckRequest[]) => {
 /** What the workflow does, in steps: begin, one asset at a time with a budget of its own, finish. */
 const runInSteps = async (db: Awaited<ReturnType<typeof setUp>>['db'], runId: string, executor: ReturnType<typeof withSlow>, budgetMs = 50) => {
   const outcomes: AssetOutcome[] = []
-  for (const slug of await beginCheckRun(db, runId)) outcomes.push(await checkRunAsset(db, runId, slug, executor, undefined, AbortSignal.timeout(budgetMs)))
+  for (const { asset, batches } of await beginCheckRun(db, runId))
+    for (const items of batches)
+      outcomes.push(await checkRunAsset(db, runId, asset, executor, undefined, AbortSignal.timeout(budgetMs), batches.length > 1 ? { items } : {}))
   await finishCheckRun(db, runId, outcomes)
   return outcomes
 }
@@ -90,7 +92,7 @@ test('a slow asset runs out of its own time; the others finish and its stored re
 test('a step that was stopped is its asset’s outcome; with nothing stored the run fails, saying why', async () => {
   const { db, businessId } = await setUp(['one'])
   const runId = await startCheckRun(db, 'u', 'acme', 'fake')
-  expect(await beginCheckRun(db, runId)).toEqual(['one'])
+  expect((await beginCheckRun(db, runId)).map(plan => plan.asset)).toEqual(['one'])
   await finishCheckRun(db, runId, [{ asset: 'one', exitCode: 1, error: 'its step stopped: Step "checkAsset" exceeded max retries', stderr: '' }])
   expect(await checkRunOf(db, businessId, runId)).toMatchObject({ state: 'failed', error: 'its step stopped: Step "checkAsset" exceeded max retries' })
 })

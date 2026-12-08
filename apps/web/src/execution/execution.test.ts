@@ -3,8 +3,10 @@ import { eq } from 'drizzle-orm'
 import { activeWaivers, adoptionOf, liftWaiver, setAssetStandards, setWaiver, syncMemberships, upsertInstallation } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
+import { GithubError } from '../github/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
+import { beginCheckRun, checkRunAsset, prepareRunAsset } from './runs.ts'
 import {
   checkRunOf,
   checkRunsOf,
@@ -14,7 +16,9 @@ import {
   FakeExecutor,
   fakeState,
   RunInProgress,
+  readToken,
   requestFor,
+  SandboxExecutor,
   startCheckRun,
 } from './index.ts'
 
@@ -252,4 +256,75 @@ test('a re-check of one cell checks that asset and item only', async () => {
   await executeCheckRun(db, runId, new FakeExecutor())
   const results = await db.select().from(schema.result)
   expect(results.map(r => [r.assetId, r.item])).toEqual([['a', 'brand/icons']])
+})
+
+test('a monorepo’s app folder reaches the run; its items come in batches, set up once and checked a batch at a time', async () => {
+  const { db, business } = await setUp()
+  await db.insert(schema.installationRepo).values({ id: 51, installationId: 1, fullName: 'acme/camasys', private: true })
+  await db
+    .insert(schema.asset)
+    .values({ id: 'r', businessId: business.id, slug: 'camasys', kind: 'repo', name: 'camasys', repoId: 51, repo: 'acme/camasys', appDir: 'frontend/apps/www' })
+  await db.insert(schema.adoption).values([
+    { businessId: business.id, pack: 'code-quality' },
+    { businessId: business.id, pack: 'repo' },
+  ])
+  const runId = await startCheckRun(db, 'u', 'acme', 'fake', [], ['camasys'])
+  expect((await requestFor(db, runId)).request.assets.find(a => a.id === 'camasys')).toMatchObject({ appDir: 'frontend/apps/www' })
+
+  const plans = await beginCheckRun(db, runId)
+  expect(plans.map(plan => [plan.asset, plan.prepare])).toEqual([['camasys', true]])
+  const { batches } = plans[0]!
+  expect(batches.length).toBeGreaterThan(1)
+
+  const seen: CheckRequest[] = []
+  const fake = new FakeExecutor()
+  const executor = {
+    run: (request: CheckRequest, onLine: (line: string) => Promise<void> | void) => (seen.push(request), fake.run(request, onLine)),
+    prepare: async (request: CheckRequest) => (seen.push(request), { base: 'snap_camasys', checkouts: ['camasys'], notes: '' }),
+  }
+  const token = async () => 'ghs_run'
+  const prepared = await prepareRunAsset(db, runId, 'camasys', batches.flat(), executor, token)
+  expect(prepared?.base).toBe('snap_camasys')
+  // the setup sees every item of every batch (a full clone for gitleaks, an install for tsc) and the token to clone with
+  expect(seen[0]?.items?.sort()).toEqual(batches.flat().sort())
+  expect(seen[0]?.githubToken).toBe('ghs_run')
+
+  for (const items of batches) {
+    const outcome = await checkRunAsset(db, runId, 'camasys', executor, token, undefined, { items, prepared, label: 'camasys (batch)' })
+    expect(outcome).toMatchObject({ asset: 'camasys (batch)', exitCode: 0 })
+  }
+  // each batch starts from the setup, with only its items and their cells
+  for (const [i, request] of seen.slice(1).entries()) {
+    expect(request.prepared?.base).toBe('snap_camasys')
+    expect(request.items).toEqual(batches[i])
+    expect(request.expected?.every(cell => batches[i]!.includes(cell.item))).toBe(true)
+  }
+  const stored = await db.select().from(schema.result)
+  expect(stored.map(r => r.item).sort()).toEqual(batches.flat().sort())
+})
+
+test('the run’s token reads packages where the GitHub App may; an installation that refuses Packages still gets one without', async () => {
+  const asked: Record<string, string>[] = []
+  const api = (grantsPackages: boolean) =>
+    ({
+      installationToken: async (_id: number, narrow: { permissions?: Record<string, string> }) => {
+        asked.push(narrow.permissions ?? {})
+        if (narrow.permissions?.packages && !grantsPackages) throw new GithubError(422, 'The permissions requested are not granted to this installation.')
+        return narrow.permissions?.packages ? 'ghs_with_packages' : 'ghs_contents'
+      },
+    }) as unknown as Parameters<typeof readToken>[0]
+  expect(await readToken(api(true))(1, [51])).toBe('ghs_with_packages')
+  expect(await readToken(api(false))(1, [51])).toBe('ghs_contents')
+  expect(asked).toEqual([
+    { contents: 'read', metadata: 'read', packages: 'read' },
+    { contents: 'read', metadata: 'read', packages: 'read' },
+    { contents: 'read', metadata: 'read' },
+  ])
+})
+
+test('the sandbox executor is given the judge’s sign-in from the environment', () => {
+  const executor = executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1', CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token' }))
+  expect(executor).toBeInstanceOf(SandboxExecutor)
+  expect((executor as unknown as { options: { claude?: object } }).options.claude).toEqual({ CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token' })
+  expect((executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { claude?: object } }).options.claude).toBeUndefined()
 })

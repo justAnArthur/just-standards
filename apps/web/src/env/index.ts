@@ -52,6 +52,12 @@ export const Env = z.object({
   /** The sandbox snapshot `node scripts/sandbox-snapshot.ts` printed, and the Chromium path inside it. */
   SANDBOX_SNAPSHOT_ID: z.string().optional(),
   SANDBOX_CHROMIUM: z.string().optional(),
+  /**
+   * What `claude -p`, the AI checks' judge, signs in with in the sandbox: a long-lived token from `claude setup-token`
+   * (a Claude subscription), or an Anthropic API key. Without either, every AI check is an error that says so.
+   */
+  CLAUDE_CODE_OAUTH_TOKEN: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
   /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
   FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
 

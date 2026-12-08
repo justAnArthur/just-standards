@@ -3,7 +3,19 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CheckRequest } from './executor.ts'
-import { checkCommands, ENGINE_DIR, engineSyncScript, lineSplitter, sourceCommands, workspaceFiles } from './sandbox.ts'
+import {
+  checkCommands,
+  checkoutDir,
+  checkoutPlan,
+  cloneCommand,
+  ENGINE_DIR,
+  engineSyncScript,
+  installScript,
+  lineSplitter,
+  redact,
+  sourceCommands,
+  workspaceFiles,
+} from './sandbox.ts'
 
 const STANDARDS = join(import.meta.dir, '../../../../engine/cli/standards.ts')
 
@@ -92,12 +104,9 @@ describe('check commands', () => {
     ])
   })
 
-  test('one run per named item: the CLI takes a single --item', () => {
-    const commands = checkCommands(request({ items: ['website/robots', 'repo/readme'] }))
-    expect(commands.map(args => args.slice(-2))).toEqual([
-      ['--item', 'website/robots'],
-      ['--item', 'repo/readme'],
-    ])
+  test('every named item in one run, so items sharing work (the linter and tsc) share it', () => {
+    const commands = checkCommands(request({ items: ['code-quality/lint', 'code-quality/typecheck'], onlyAssets: ['code'] }))
+    expect(commands.map(args => args.slice(4))).toEqual([['--item', 'code-quality/lint', '--item', 'code-quality/typecheck', '--asset', 'code']])
   })
 })
 
@@ -163,5 +172,159 @@ describe('engine sync', () => {
 
   test('refuses anything but a commit, so nothing else reaches the script', () => {
     expect(() => engineSyncScript('main; rm -rf /')).toThrow('not a commit')
+  })
+})
+
+describe('repo checkouts', () => {
+  const mono = (patch: Partial<CheckRequest> = {}) =>
+    request({
+      assets: [
+        { id: 'site', kind: 'website', url: 'https://acme.example.com' },
+        { id: 'camasys', kind: 'repo', repo: 'acme/camasys', appDir: 'frontend/apps/www' },
+        { id: 'www', kind: 'repo', repo: 'acme/www' },
+      ],
+      expected: [
+        { asset: 'site', item: 'seo/robots', version: 1 },
+        { asset: 'camasys', item: 'code-quality/lint', version: 1 },
+        { asset: 'camasys', item: 'code-quality/secrets-history', version: 1 },
+        { asset: 'www', item: 'repo/readme', version: 1 },
+      ],
+      ...patch,
+    })
+
+  test('a cloned repo’s path is its checkout, or the app folder in it; one not cloned keeps none, and the engine reads it', async () => {
+    const files = workspaceFiles(mono(), ['camasys'])
+    const { assets } = JSON.parse(files[0]!.content) as { assets: { id: string; path?: string }[] }
+    expect(assets.map(asset => [asset.id, asset.path])).toEqual([
+      ['site', undefined],
+      ['camasys', '/vercel/sandbox/.worktrees/std-camasys/frontend/apps/www'],
+      ['www', undefined],
+    ])
+    expect(JSON.parse(workspaceFiles(mono(), ['www'])[0]!.content).assets[2].path).toBe('/vercel/sandbox/.worktrees/std-www')
+    const dir = await mkdtemp(join(tmpdir(), 'standards-ws-'))
+    try {
+      await mkdir(join(dir, 'businesses'), { recursive: true })
+      await writeFile(join(dir, files[0]!.path), files[0]!.content)
+      const cli = Bun.spawn(['bun', STANDARDS, 'workspace', '--workspace', dir, '--json'], { stdout: 'pipe', stderr: 'pipe' })
+      const [out, code] = await Promise.all([new Response(cli.stdout).text(), cli.exited])
+      expect(code).toBe(0)
+      expect(JSON.parse(out).businesses[0].assets[1]).toMatchObject({ id: 'camasys', path: '/vercel/sandbox/.worktrees/std-camasys/frontend/apps/www' })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('the checkout is under .worktrees/std-<asset>, the engine’s own: the linter and tsc run in it, on its install', () => {
+    // packs/code-quality/repo-run.ts checks a folder in place when it matches this
+    expect(checkoutDir('camasys')).toMatch(/\/\.worktrees\/std-[^/]+$/)
+  })
+
+  test('each repo asset is cloned: with its history only for gitleaks, installed only for the linter and tsc', () => {
+    expect(checkoutPlan(mono()).map(plan => [plan.asset.id, plan.history, plan.install])).toEqual([
+      ['camasys', true, true],
+      ['www', false, false],
+    ])
+    // a batch of camasys without gitleaks or tsc: a shallow clone, nothing installed
+    expect(checkoutPlan(mono({ onlyAssets: ['camasys'], items: ['repo/readme'] })).map(plan => [plan.asset.id, plan.history, plan.install])).toEqual([
+      ['camasys', false, false],
+    ])
+    expect(checkoutPlan(mono({ onlyAssets: ['site'] }))).toEqual([])
+  })
+
+  test('the clone: shallow, or every branch with its history; the token in a header of that command alone', () => {
+    const [camasys, www] = checkoutPlan(mono())
+    const full = cloneCommand(camasys!, 'ghs_run')
+    expect(full.args.slice(2)).toEqual([
+      'clone',
+      '--quiet',
+      '--no-single-branch',
+      'https://github.com/acme/camasys.git',
+      '/vercel/sandbox/.worktrees/std-camasys',
+    ])
+    expect(full.args[1]).toBe(`http.extraHeader=AUTHORIZATION: basic ${Buffer.from('x-access-token:ghs_run').toString('base64')}`)
+    expect(full.args.some(arg => arg.includes('ghs_run'))).toBe(false)
+    expect(full.secret).toBe('ghs_run')
+    // without a token (an untrusted pack source took it away): a public repo still clones
+    expect(cloneCommand(www!, undefined).args).toEqual([
+      'clone',
+      '--quiet',
+      '--depth',
+      '1',
+      '--no-tags',
+      'https://github.com/acme/www.git',
+      '/vercel/sandbox/.worktrees/std-www',
+    ])
+  })
+
+  test('secrets are cut out of what the run keeps', () => {
+    expect(redact('fatal: token fake-github-token refused; test-oauth-token-2 too', ['fake-github-token', 'test-oauth-token-2', undefined])).toBe(
+      'fatal: token … refused; … too',
+    )
+  })
+})
+
+describe('install', () => {
+  /** A monorepo whose lockfile is at frontend/, and a `pnpm` on PATH that says where and how it ran, and what ~/.npmrc held. */
+  const setUpRepo = async (pnpm: string) => {
+    const root = await mkdtemp(join(tmpdir(), 'install-'))
+    const repo = join(root, 'repo')
+    await mkdir(join(repo, 'frontend', 'apps', 'www'), { recursive: true })
+    await writeFile(join(repo, 'frontend', 'pnpm-lock.yaml'), "lockfileVersion: '9.0'\n")
+    await mkdir(join(root, 'bin'))
+    await mkdir(join(root, 'home'))
+    await writeFile(join(root, 'bin', 'pnpm'), pnpm)
+    await Bun.$`chmod +x ${join(root, 'bin', 'pnpm')}`
+    const install = (token?: string) =>
+      Bun.spawnSync(['bash', '-uo', 'pipefail', '-c', installScript(repo, join(repo, 'frontend', 'apps', 'www'), 30)], {
+        env: { PATH: `${join(root, 'bin')}:${process.env.PATH}`, HOME: join(root, 'home'), TMPDIR: root, ...(token ? { NODE_AUTH_TOKEN: token } : {}) },
+      })
+    return { root, repo, install }
+  }
+
+  test('at the nearest lockfile above the app folder, with its package manager, scripts off; GitHub Packages read through a user .npmrc naming the variable', async () => {
+    const { root, repo, install } = await setUpRepo(`#!/bin/sh
+echo "$PWD $*" > "$TMPDIR/ran"
+cat "$HOME/.npmrc" > "$TMPDIR/npmrc"
+mkdir -p node_modules
+`)
+    try {
+      const done = install('ghs_secret_token')
+      expect(done.exitCode).toBe(0)
+      expect(done.stderr.toString()).toContain('installed with `pnpm install --frozen-lockfile --ignore-scripts` in /frontend')
+      expect(await Bun.file(join(root, 'ran')).text()).toBe(`${join(repo, 'frontend')} install --frozen-lockfile --ignore-scripts\n`)
+      // the variable's name, never the token; gone after the install
+      expect(await Bun.file(join(root, 'npmrc')).text()).toBe('//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n')
+      expect(await Bun.file(join(root, 'home', '.npmrc')).exists()).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test('a failed install says why and leaves no node_modules, so the check that needed it says so itself', async () => {
+    const { root, repo, install } = await setUpRepo(`#!/bin/sh
+mkdir -p node_modules/half
+echo "ERR_PNPM_FETCH_401 GET https://npm.pkg.github.com/@acme%2Fui: Unauthorized - 401" >&2
+exit 1
+`)
+    try {
+      const done = install()
+      expect(done.exitCode).toBe(1)
+      expect(done.stderr.toString()).toContain('`pnpm install --frozen-lockfile --ignore-scripts` in /frontend failed or took over 30 s: ERR_PNPM_FETCH_401')
+      expect(await Bun.file(join(repo, 'frontend', 'node_modules', 'half')).exists()).toBe(false)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  test('no lockfile up to the repo root: nothing installed, and no failure', async () => {
+    const { root, repo, install } = await setUpRepo('#!/bin/sh\nexit 1\n')
+    try {
+      await rm(join(repo, 'frontend', 'pnpm-lock.yaml'))
+      const done = install()
+      expect(done.exitCode).toBe(0)
+      expect(done.stderr.toString()).toContain('no lockfile')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })
