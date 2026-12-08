@@ -69,6 +69,12 @@ export const Env = z.object({
    * never handed to a run whose pack source isn't trusted.
    */
   GH_PACKAGES_TOKEN: z.string().optional(),
+  /**
+   * A shared secret the checks send as `x-standards-check` on every request to a checked site's own origin, never to
+   * another host: a site owner's Vercel WAF rule that bypasses requests carrying it keeps the edge from challenging the
+   * checker (403s, inflated TTFB). See packs/README.md.
+   */
+  CHECK_BYPASS_TOKEN: z.string().optional(),
   /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
   FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
 
