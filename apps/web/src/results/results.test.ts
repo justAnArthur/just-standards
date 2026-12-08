@@ -119,3 +119,34 @@ test('the grid groups its rows by project: each repo with the websites added und
     { name: 'Other websites', assets: ['blog'] },
   ])
 })
+
+test('a new run counts its progress from 0, not from the cells earlier runs stored', async () => {
+  const db = await memoryDb()
+  await db.insert(schema.business).values({ id: 'b', slug: 'acme', name: 'Acme' })
+  await db.insert(schema.asset).values({ id: 'a', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' })
+  const packs = builtinPacks().filter(pack => pack.id === 'brand')
+  const items = packs.flatMap(pack => pack.entries.filter(item => item.applies_to.includes('website')).map(item => item.key))
+  const line = (run: string, item: string, minute: number) =>
+    JSON.stringify({
+      type: 'result',
+      business: 'acme',
+      asset: 'acme-site',
+      item,
+      item_version: 1,
+      state: 'pass',
+      evidence: 'ok',
+      checked_at: t(minute).toISOString(),
+      ms: 1,
+    })
+  const assets = new Map([['acme-site', 'a']])
+  const owner = { id: 'b', slug: 'acme', name: 'Acme' }
+
+  // The first run checks every cell.
+  await db.insert(schema.checkRun).values({ id: 'r1', businessId: 'b', executor: 'fake', state: 'done', createdAt: t(0), startedAt: t(0) })
+  for (const item of items) await ingestLine(db, 'r1', assets, line('r1', item, 1))
+  // A second run starts: the stored cells are the first run's, so none is done yet.
+  await db.insert(schema.checkRun).values({ id: 'r2', businessId: 'b', executor: 'fake', state: 'running', createdAt: t(10), startedAt: t(10) })
+  expect((await gridOf(db, owner, { packs, waivers: [] })).run?.progress).toEqual({ done: 0, total: items.length })
+  await ingestLine(db, 'r2', assets, line('r2', items[0]!, 11))
+  expect((await gridOf(db, owner, { packs, waivers: [] })).run?.progress).toEqual({ done: 1, total: items.length })
+})

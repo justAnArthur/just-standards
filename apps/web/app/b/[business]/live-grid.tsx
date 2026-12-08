@@ -3,6 +3,7 @@ import { Progress } from '@justanarthur/modo-ui/components/feedback/progress'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import type { Grid } from '../../../src/results/index.ts'
+import { runProgress } from '../../../src/results/progress.ts'
 import { runChecksAction } from '../../actions.ts'
 import { Submit } from '../../_ui/submit.tsx'
 import { usePaneHref } from './panes.tsx'
@@ -21,18 +22,16 @@ function RunStatus({ slug, grid }: { slug: string; grid: Grid }) {
   const checked = counted.filter(cell => cell.state !== 'unchecked').length
   const failing = grid.cells.filter(cell => cell.state === 'fail').length
   const { run } = grid
-  if (run && live(grid))
+  if (run && live(grid)) {
+    // Counted from this run's results only: the cells it re-checks keep their old results until it reaches them.
+    const progress = runProgress(run.state as 'queued' | 'running', run.progress)
     return (
       <div role="status" data-testid="run-status" className="flex flex-col gap-1.5">
-        <Progress
-          value={total ? checked : null}
-          max={Math.max(total, 1)}
-          label={run.state === 'queued' ? 'Starting a sandbox…' : `Checking · ${checked} of ${total} cells`}
-          showValue={run.state === 'running'}
-        />
+        <Progress value={progress.value} label={progress.label} showValue={progress.value !== null} />
         <span className="text-caption text-muted-foreground">Cells fill in as their checks finish. You can leave this page; the run goes on.</span>
       </div>
     )
+  }
   if (run?.state === 'failed')
     return (
       <div role="alert" data-testid="run-status" className="flex flex-wrap items-center gap-3 rounded-box bg-destructive-wash py-1 pr-1 pl-3">
