@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { alias, authorize, type Cell, cellsOf, checkCell } from '../checks/index.ts'
+import { alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
 import { ConfigError, type Preview, resolveKey, type RunRecord, type Workspace } from '../workspace/index.ts'
 
@@ -88,7 +88,10 @@ export async function checkPreview(ws: Workspace, record: RunRecord, sha: string
   const url = await previewUrl(asset.repo, sha)
   if (!url) return { ...base, results: code, note: `no preview deployment of ${sha.slice(0, 7)} yet` }
   const headers: Record<string, string> = asset.vercel_bypass ? { [BYPASS_HEADER]: await secretOf(ws.dir, asset.vercel_bypass) } : {}
-  if (await isProtected(url, headers)) {
+  // the preview is the checked site now: its firewall's bypass rule sees CHECK_HEADER, when CHECK_BYPASS_TOKEN is set
+  checkedSite(url)
+  const token = headersFor(url)?.[CHECK_HEADER]
+  if (await isProtected(url, { ...(token ? { [CHECK_HEADER]: token } : {}), ...headers })) {
     const note = asset.vercel_bypass
       ? `${url} still asks to sign in: check the ${asset.vercel_bypass} secret`
       : `${url} is protected: set vercel_bypass on ${asset.id} to a secret holding the project's Protection Bypass for Automation`

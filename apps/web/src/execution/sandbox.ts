@@ -65,6 +65,8 @@ export interface SandboxExecutorOptions {
   psiKey?: string
   /** GH_PACKAGES_TOKEN: a classic PAT that reads GitHub Packages, used before the request's App packages token. */
   packagesToken?: string
+  /** CHECK_BYPASS_TOKEN: the checks send it to the checked sites' origins as `x-standards-check`, for their WAF bypass rule. */
+  checkBypassToken?: string
 }
 
 /**
@@ -353,11 +355,19 @@ export class SandboxExecutor implements Executor {
 
   async run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    const { snapshotId, chromium, claude = {}, psiKey } = this.options
+    const { snapshotId, chromium, claude = {}, psiKey, checkBypassToken } = this.options
     const { sandbox, stop } = await this.boot(request.prepared?.base ?? snapshotId, request.runId, signal)
     signal?.addEventListener('abort', stop, { once: true })
     const packagesToken = packagesTokenOf(request, this.options.packagesToken)
-    const secrets = [request.githubToken, request.packagesToken, this.options.packagesToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY, psiKey]
+    const secrets = [
+      request.githubToken,
+      request.packagesToken,
+      this.options.packagesToken,
+      claude.CLAUDE_CODE_OAUTH_TOKEN,
+      claude.ANTHROPIC_API_KEY,
+      psiKey,
+      checkBypassToken,
+    ]
     try {
       let checkouts = request.prepared?.checkouts ?? []
       let notes: string[] = []
@@ -376,6 +386,7 @@ export class SandboxExecutor implements Executor {
       if (claude.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = claude.CLAUDE_CODE_OAUTH_TOKEN
       if (claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
       if (psiKey) env.PSI_KEY = psiKey
+      if (checkBypassToken) env.CHECK_BYPASS_TOKEN = checkBypassToken
 
       let exitCode = 0
       let stderr = notes.length ? `${notes.join('\n')}\n` : ''
