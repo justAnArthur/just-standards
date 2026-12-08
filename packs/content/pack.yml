@@ -1,5 +1,5 @@
 id: content
-version: 3
+version: 4
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -19,6 +19,9 @@ items:
   - no-placeholder
   - promo-freshness
 changelog:
+  - version: 4
+    date: 2026-12-08
+    notes: "facts v3: a way to reach the business is a phone number or an e-mail address; a business that publishes no phone is no longer failed for it, and one with neither fails before the AI. broken-images (fix): a quoted CSS url() is read to its closing quote, so next/image's blur placeholder (a data: SVG holding quotes and its own url(#b)) is no longer fetched as a broken image."
   - version: 3
     date: 2026-12-06
     notes: "Strict: a pass means a real solution, each item has a junk fixture, recipes name the owning layer and forbidden shortcuts, must items have verify.md. Stricter checks (item version 2): broken-images decodes each image (a 1×1 placeholder, an HTML page or an empty SVG fails) and reads inline backgrounds, up to 400 images; charset reads every crawled page; contact-reachable follows contact links (the page must answer and offer a phone, e-mail or form) and rejects placeholder addresses; no-placeholder knows a template's sample copy, placeholder images, image texts, the page description and empty pages; not-found asks a nested path too and wants visible text and a visible link home; html-valid validates six pages; promo-freshness fails a past campaign year or end date in code before the AI; hero is a script: a visible h1 and call to action, then an AI judging only the heading, the line under it and the buttons; facts compares the JSON-LD name, phone and addresses with the visible text (local-business/nap-consistent's check) before the AI. Dropped footer-year: a copyright year has no visitor value and invited getFullYear() code; nothing replaces it (stale content is promo-freshness's)."

@@ -170,7 +170,7 @@ export const Check = z.discriminatedUnion('kind', [
    *
    * Judging is declarative where it can be: `expect` (see BrowserExpect). What a list can't say goes in `script`, the
    * item's own module:
-   *   export async function probe(page, visit): unknown  // optional; runs in the settled page, may click; kept as visit.probe
+   *   export async function probe(page, visit, ctx): unknown  // optional; runs in the settled page, may click; kept as visit.probe
    *   export default async function (visits: Visit[], ctx: Context): Outcome
    * Both may be given; the outcome fails when either does.
    *

@@ -20,13 +20,20 @@ const isPixel = (attrs: Record<string, string>) =>
   (attrs.width !== undefined && attrs.height !== undefined && Number(attrs.width) <= PLACEHOLDER_PX && Number(attrs.height) <= PLACEHOLDER_PX) ||
   /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attrs.style ?? '')
 
+/**
+ * A CSS `url()`. A quoted one runs to its closing quote, so next/image's blur placeholder, a `data:` SVG holding `'` and its
+ * own `url(%23b)`, is one value and the inner `url()` is never read as a source.
+ */
+const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^'"()\s]+))\s*\)/gi
+
 /** Background images set inline: `style="background-image: url(/hero.jpg)"`. */
 async function backgrounds(html: string, base: string) {
   const urls: string[] = []
   for (const element of await select(html, '[style*="url(" i]')) {
-    for (const match of (element.attrs.style ?? '').matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi)) {
-      const written = (match[2] as string).trim()
-      if (/^data:/i.test(written)) continue
+    for (const match of (element.attrs.style ?? '').matchAll(CSS_URL)) {
+      const written = (match[1] ?? match[2] ?? match[3] ?? '').trim()
+      // an inline placeholder (next/image's blur SVG) is no request, and `url(#id)` points inside the document
+      if (!written || /^(data|blob):/i.test(written) || written.startsWith('#')) continue
       try {
         urls.push(new URL(written, base).href)
       } catch {
