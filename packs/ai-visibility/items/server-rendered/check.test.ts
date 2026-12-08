@@ -1,6 +1,10 @@
-import { afterAll, describe, expect, test } from 'bun:test'
-import { html, site } from 'just-standards/sdk/testing/web'
-import serverRendered, { MIN_WORDS, pageProblems, served } from './check.ts'
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { closeBrowser } from 'just-standards/sdk'
+import { browserAvailable, checkItem, serve } from 'just-standards/sdk/testing/browser'
+import { html } from 'just-standards/sdk/testing/web'
+import { MIN_WORDS, pageProblems, renderedProblem, served } from './check.ts'
+
+setDefaultTimeout(90_000)
 
 const words = (n: number, prefix = 'slovo') => Array.from({ length: n }, (_, i) => `${prefix}${i}`).join(' ')
 const pages: Record<string, string> = {
@@ -10,6 +14,14 @@ const pages: Record<string, string> = {
   '/streamed': `<html><body><div hidden id="S:0"><h1>Vans</h1><p>${words(130)}</p></div><script>$RC("B:0","S:0")</script></body></html>`,
   '/chrome-only': `<html><body><header><h1>Logo</h1></header><main></main><footer>${words(300)}</footer></body></html>`,
 }
+
+// a Next 16 page's React Server Components payload: class names, prop keys and the page's own text, as flight data
+const flight = (text: string) =>
+  Array.from(
+    { length: 120 },
+    (_, i) =>
+      `<script>self.__next_f.push([1,"${i}:[\\"$\\",\\"div\\",null,{\\"className\\":\\"flex items-center gap-${i} px-${i} text-sm font-medium tw${i}a tw${i}b\\",\\"children\\":\\"${i ? '' : text}\\"}]\\n"])</script>`,
+  ).join('')
 
 describe('one page', () => {
   test('an app shell fails: no h1, no words', async () => {
@@ -36,41 +48,81 @@ describe('one page', () => {
     const page = `<html><body><main><h1>Fleet</h1><p>${text}</p></main><script>self.__next_f.push([1,"${text}"])</script></body></html>`
     expect((await pageProblems(page)).problems).toEqual([])
   })
+
+  test("a Next page's flight data (class names, prop keys) is not text only scripts show", async () => {
+    const page = `<html><body><main><h1>UTEG</h1><p>${words(150, 'uteg')}</p></main>${flight(words(150, 'uteg'))}</body></html>`
+    expect((await pageProblems(page)).problems).toEqual([])
+    // hydrated, the DOM shows the same text; the flight scripts are still there and still not text
+    expect(await renderedProblem(page, page)).toBeUndefined()
+  })
 })
+
+describe('served against rendered', () => {
+  const servedPage = `<html><body><main><h1>Fleet</h1><p>${words(130, 'intro')}</p><div id="cars"></div></main></body></html>`
+  test('copy a browser shows that the HTML lacks fails, even past the word count', async () => {
+    const rendered = servedPage.replace('<div id="cars"></div>', `<div id="cars">${words(400, 'car')}</div>`)
+    expect(await renderedProblem(servedPage, rendered)).toBe(
+      'a browser shows 531 distinct words, 25 % of them in the HTML as served: JavaScript draws the content',
+    )
+  })
+  test('a banner or widget a script adds to a server-rendered page passes', async () => {
+    const rendered = servedPage.replace('</main>', `</main><div role="dialog">${words(40, 'cookie')}</div>`)
+    expect(await renderedProblem(servedPage, rendered)).toBeUndefined()
+  })
+})
+
+const available = await browserAvailable('ai-visibility/server-rendered')
 
 // the cheapest hacks: an h1 and 120 words of lorem ipsum in the shell, the real content in a JSON blob a script draws
 const lorem = `Lorem ipsum dolor sit amet, consectetur adipiscing elit. ${words(130, 'ipsum')}`
+const draw = `<script>document.getElementById('root').innerHTML = JSON.parse(document.getElementById('__NEXT_DATA__').textContent).props.paragraphs.map(p => '<p>' + p + '</p>').join('')</script>`
 const content = (page: string) =>
   JSON.stringify({ props: { paragraphs: Array.from({ length: 40 }, (_, i) => `The ${page} page: ${words(10, `${page}x${i}y`)}`) } })
-const shell = (page: string) =>
+const shell = (page: string, intro = `<p>${lorem}</p>`) =>
   html(
     `<title>Acme</title>`,
-    `<main><h1>Acme</h1><p>${lorem}</p></main><div id="root"></div><script id="__NEXT_DATA__" type="application/json">${content(page)}</script>`,
+    `<main><h1>Acme</h1>${intro}<div id="root"></div></main><script id="__NEXT_DATA__" type="application/json">${content(page)}</script>${draw}`,
   )
-const junk = site({ '/': shell('home'), '/fleet': shell('fleet'), '/prices': shell('prices') })
+const junk = serve({ '/': shell('home'), '/fleet': shell('fleet'), '/prices': shell('prices') })
+// an h1 and a real intro past the word count in the HTML, each page's copy drawn after hydration
+const hydrated = serve({
+  '/': shell('home', `<p>${words(130, 'home')}</p>`),
+  '/fleet': shell('fleet', `<p>${words(130, 'fleet')}</p>`),
+  '/prices': shell('prices', `<p>${words(130, 'price')}</p>`),
+})
 // the same shell with real-looking words on every page: the pages' own content never reaches the HTML
 const sameShell = html('<title>Acme</title>', `<main><h1>Acme car rental</h1><p>${words(150, 'rent')}</p></main>`)
-const repeated = site({ '/': sameShell, '/fleet': sameShell, '/prices': sameShell })
-const good = site({
-  '/': html('<title>Acme</title>', `<main><h1>Acme</h1><p>${words(150, 'home')}</p></main>`),
-  '/fleet': html('<title>Fleet</title>', `<main><h1>Fleet</h1><p>${words(150, 'fleet')}</p></main>`),
-  '/prices': html('<title>Prices</title>', `<main><h1>Prices</h1><p>${words(150, 'price')}</p></main>`),
-})
-afterAll(() => [junk, repeated, good].forEach(s => s.server.stop(true)))
-
-test('pages each serving their own content, the same to crawlers, pass', async () => {
-  expect(await serverRendered(good.ctx())).toMatchObject({ state: 'pass' })
+const repeated = serve({ '/': sameShell, '/fleet': sameShell, '/prices': sameShell })
+// server-rendered pages carrying Next's flight data, as a Payload + Next 16 site serves them
+const page = (title: string, prefix: string) =>
+  html(`<title>${title}</title>`, `<main><h1>${title}</h1><p>${words(150, prefix)}</p></main>${flight(words(150, prefix))}`)
+const good = serve({ '/': page('Acme', 'home'), '/fleet': page('Fleet', 'fleet'), '/prices': page('Prices', 'price') })
+afterAll(async () => {
+  for (const s of [junk, hydrated, repeated, good]) s.stop()
+  await closeBrowser()
 })
 
-test('junk: an h1 and lorem ipsum in the shell, the real content in a script, fails', async () => {
-  const outcome = await serverRendered(junk.ctx())
-  expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('the served text is filler ("Lorem ipsum")')
-  expect(outcome.evidence).toContain('JavaScript draws the content')
-})
+describe.skipIf(!available)('server-rendered', () => {
+  test('pages each serving their own content, with an RSC payload, the same to crawlers, pass', async () => {
+    expect(await checkItem('ai-visibility/server-rendered', good.url('/'))).toMatchObject({ state: 'pass' })
+  })
 
-test('junk: one shell of real-looking words on every page fails', async () => {
-  const outcome = await serverRendered(repeated.ctx())
-  expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('3 pages serve the same main text')
+  test('junk: an h1 and lorem ipsum in the shell, the real content in a script, fails', async () => {
+    const outcome = await checkItem('ai-visibility/server-rendered', junk.url('/'))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('the served text is filler ("Lorem ipsum")')
+    expect(outcome.evidence).toContain('JavaScript draws the content')
+  })
+
+  test('junk: an h1 and an intro in the HTML, the copy drawn after hydration, fails', async () => {
+    const outcome = await checkItem('ai-visibility/server-rendered', hydrated.url('/'))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('of them in the HTML as served: JavaScript draws the content')
+  })
+
+  test('junk: one shell of real-looking words on every page fails', async () => {
+    const outcome = await checkItem('ai-visibility/server-rendered', repeated.url('/'))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('3 pages serve the same main text')
+  })
 })

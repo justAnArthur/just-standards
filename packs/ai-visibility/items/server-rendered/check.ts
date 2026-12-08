@@ -1,13 +1,12 @@
-import { type Context, crawl, type Outcome, pathOf, sameForUa } from 'just-standards/sdk'
+import type { Page } from 'playwright-core'
+import { type Context, crawl, get, type Outcome, pathOf, sameForUa, sameUrl, type Visit } from 'just-standards/sdk'
 import { short, some } from 'just-standards/sdk/site'
 
 /** Words of visible text the main content needs as served: a short landing page has a few hundred, an empty app shell a handful. */
 export const MIN_WORDS = 120
 /** Pages of the crawl read: the home page and a sample of the sitemap and of the links. */
 const PAGES = 8
-/** Script-carried text this many times the served text, mostly not in it: the content is drawn by JavaScript. */
-const SCRIPT_FACTOR = 2
-/** Under this share of the script-carried words in the served text, the served text isn't the content. */
+/** Under this share of the words a browser shows in the HTML as served, JavaScript draws the content. */
 const SHOWN_SHARE = 0.5
 /** Pages whose main text shares more than this are one shell, not pages. */
 const SAME_TEXT = 0.9
@@ -75,43 +74,7 @@ export async function served(html: string) {
   return { h1, where: content === main && hasMain ? 'main' : 'the body outside header, nav and footer', words: words(content), text: content }
 }
 
-/**
- * The human text a page carries in its inline scripts (JSON props, a store's initial state, a React Server Components
- * payload): string values of four words or more. JSON-LD is left out: it describes the page, it doesn't draw it.
- */
-export async function scriptText(html: string) {
-  const parts: string[] = []
-  let open = false
-  let current = ''
-  await new HTMLRewriter()
-    .on('script:not([src])', {
-      element(element) {
-        open = !/ld\+json/i.test(element.getAttribute('type') ?? '')
-        current = ''
-      },
-      text(chunk) {
-        if (!open) return
-        current += chunk.text
-        if (!chunk.lastInTextNode) return
-        open = false
-        for (const match of current.matchAll(/"((?:[^"\\]|\\.){20,})"/g)) {
-          let value = match[1] as string
-          try {
-            value = JSON.parse(`"${value}"`) as string
-          } catch {
-            // not a JSON string: taken as written
-          }
-          if (/<[a-z]/i.test(value) || /^[\w./:-]+$/.test(value)) continue
-          if (value.split(/\s+/).filter(word => /\p{L}{2,}/u.test(word)).length >= 4) parts.push(value)
-        }
-      },
-    })
-    .transform(new Response(html))
-    .text()
-  return parts.join(' ')
-}
-
-/** What a crawler that runs no JavaScript loses on a page: no h1, too few words, filler, or text only its scripts draw. */
+/** What a crawler that runs no JavaScript loses on a page, read from the HTML as served: no h1, too few words, or filler. */
 export async function pageProblems(html: string) {
   const page = await served(html)
   const problems: string[] = []
@@ -119,17 +82,27 @@ export async function pageProblems(html: string) {
   if (page.words < MIN_WORDS) problems.push(`${page.words} words of visible text in ${page.where}, under ${MIN_WORDS}: the content comes only with JavaScript`)
   const filler = page.text.match(FILLER)?.[0]
   if (filler) problems.push(`the served text is filler ("${short(filler)}"), not the content`)
-  const carried = wordSet(await scriptText(html))
-  const visible = wordSet(await textOf(html, 'body', HIDDEN))
-  if (carried.size >= MIN_WORDS / 2 && carried.size > SCRIPT_FACTOR * visible.size) {
-    let shown = 0
-    for (const word of carried) if (visible.has(word)) shown++
-    const share = shown / carried.size
-    if (share < SHOWN_SHARE)
-      problems.push(`its scripts carry ${carried.size} distinct words of text, ${Math.round(share * 100)} % of them in the HTML: JavaScript draws the content`)
-  }
   return { page, problems }
 }
+
+/**
+ * What JavaScript adds to the page: the words of the page a browser shows (its DOM once rendered) that the HTML as
+ * served lacks. Both are read the same way, `<script>` contents left out, so a React Server Components payload or a
+ * JSON blob never counts as text: only what the browser puts on the page does.
+ */
+export async function renderedProblem(servedHtml: string, renderedHtml: string) {
+  const shown = wordSet(await textOf(renderedHtml, 'body', HIDDEN))
+  if (shown.size < MIN_WORDS / 2) return undefined
+  const served = wordSet(await textOf(servedHtml, 'body', HIDDEN))
+  let inHtml = 0
+  for (const word of shown) if (served.has(word)) inHtml++
+  const share = inHtml / shown.size
+  if (share >= SHOWN_SHARE) return undefined
+  return `a browser shows ${shown.size} distinct words, ${Math.round(share * 100)} % of them in the HTML as served: JavaScript draws the content`
+}
+
+/** The page as the browser rendered it, after hydration and client-side rendering. */
+export const probe = (page: Page) => page.content()
 
 /** The share of the larger set's words two sets share. */
 function overlap(a: Set<string>, b: Set<string>) {
@@ -142,9 +115,10 @@ function overlap(a: Set<string>, b: Set<string>) {
 
 /**
  * Every crawled page's HTML as served, before any JavaScript runs, carries an h1 and its own main content (not filler,
- * not one shell repeated on every page, not text its scripts draw later), and crawlers get the page a browser gets.
+ * not one shell repeated on every page), the visited pages' text in a browser is mostly in that HTML already (not drawn
+ * by JavaScript), and crawlers get the page a browser gets.
  */
-export default async function serverRendered({ asset }: Context): Promise<Outcome> {
+export default async function serverRendered(visits: Visit[], { asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const crawled = await crawl(asset.url, PAGES)
   const home = crawled[0]
@@ -161,6 +135,19 @@ export default async function serverRendered({ asset }: Context): Promise<Outcom
   const [first, ...rest] = texts
   if (first?.size && rest.length >= 2 && rest.every(other => overlap(first, other) > SAME_TEXT))
     failures.push(`${texts.length} pages serve the same main text: the HTML is a shell, each page's own content comes with JavaScript`)
+  // what the browser shows against what was served
+  for (const visit of visits) {
+    if (visit.status !== 200 || typeof visit.probe !== 'string') continue
+    const known = pages.find(page => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))
+    const servedHtml =
+      known?.html ??
+      (await get(visit.final).then(
+        response => response.text(),
+        () => undefined,
+      ))
+    const problem = servedHtml === undefined ? undefined : await renderedProblem(servedHtml, visit.probe)
+    if (problem) failures.unshift(`${pathOf(visit.final)}: ${problem}`)
+  }
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages)` }
   try {
     const difference = await sameForUa(['googlebot', 'gptbot'], home.final)
@@ -168,5 +155,8 @@ export default async function serverRendered({ asset }: Context): Promise<Outcom
   } catch (error) {
     return { state: 'error', evidence: (error as Error).message }
   }
-  return { state: 'pass', evidence: `every page's HTML as served has an h1 and its own content, and crawlers get what a browser gets (${pages.length} pages)` }
+  return {
+    state: 'pass',
+    evidence: `every page's HTML as served has an h1 and its own content, a browser shows what the HTML already says, and crawlers get what a browser gets (${pages.length} pages, ${visits.length} in a browser)`,
+  }
 }
