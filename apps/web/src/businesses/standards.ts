@@ -184,13 +184,15 @@ export async function sourceReader(
 /**
  * Who reads a source repo for a user adding it or reading it again: the account's own installation when it grants it;
  * else the one it was read through before; else another account here whose installation grants it (the repo is that
- * account's on GitHub), when the user owns both: an installation token reads one GitHub account's repos only, and a
- * user who owns both may share one's packs with the other. Only that repo's token is ever made, and only to read it.
+ * account's on GitHub), when the user is an owner of that account: an installation token reads one GitHub account's
+ * repos only, and its owner consents to share the repo's packs. In this account the user needs only what adding a
+ * source needs (any member); trusting it stays an owner's (or the repo's admin's) call. Only that repo's token is ever
+ * made, and only to read it.
  */
 async function readerFor(
   db: Db,
   userId: string,
-  owned: { id: string; installationId: number | null; role: Role },
+  owned: { id: string; installationId: number | null },
   repo: string,
   before?: string | null,
 ): Promise<SourceReader | undefined> {
@@ -200,7 +202,6 @@ async function readerFor(
     const kept = await sourceReader(db, { repo, readerAccountId: before }, null)
     if (kept) return kept
   }
-  if (owned.role !== 'owner') return undefined
   const others = await db
     .select({ accountId: githubAccount.id, installationId: githubInstallation.id, repoId: installationRepo.id, fullName: installationRepo.fullName })
     .from(installationRepo)
@@ -219,7 +220,7 @@ function unreadable(repo: string, error: unknown): Error {
   const status = (error as { status?: number }).status
   if (status === 404 || status === 401 || status === 403)
     return new Error(
-      `can't read ${repo}: if it is private, give the GitHub App access to it on GitHub (a repo of another account here needs an owner of both to add it), then add it again`,
+      `can't read ${repo}: if it is private, give the GitHub App access to it on GitHub (a repo of another account here needs an owner of that account to add it), then add it again`,
     )
   return error instanceof Error ? error : new Error(String(error))
 }
@@ -228,7 +229,7 @@ function unreadable(repo: string, error: unknown): Error {
 async function readChecked(
   db: Db,
   userId: string,
-  owned: { id: string; installationId: number | null; role: Role },
+  owned: { id: string; installationId: number | null },
   input: string,
   api: GithubApi,
   token: SourceToken | undefined,

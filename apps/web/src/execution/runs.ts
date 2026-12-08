@@ -153,7 +153,7 @@ export async function requestFor(
   // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
   const sources: CheckSource[] = [...used.values()].map(source => ({ id: source.id, repo: source.repo, sha: source.sha }))
   // A private source is cloned through the installation that read it: the account's own, or another account's that an
-  // owner of both added it through. Its token reads that repo only and goes to the clone, never to the checks.
+  // owner of that account added it through. Its token reads that repo only and goes to the clone, never to the checks.
   const rows = new Map((await sourcesOf(db, row.business.accountId)).map(source => [source.id, source]))
   const privateSources = new Map<string, { installationId: number; repoId: number }>()
   for (const source of used.values()) {

@@ -590,18 +590,43 @@ describe('a pack source of another account here', () => {
     }
   })
 
-  test('is refused to a member who isn’t an owner of the account adding it', async () => {
-    const { github, token, tokens } = await withPersonal('owner')
+  /** arthur a member (not an owner) of utegsk, with this role in justanarthur. */
+  const memberOfUteg = async (personalRole: 'owner' | 'member' | undefined) => {
+    const set = await withPersonal(personalRole)
     await syncMemberships(
       db,
       'arthur',
-      new Map<number, 'owner' | 'member'>([
-        [7, 'member'],
-        [8, 'owner'],
-      ]),
+      new Map<number, 'owner' | 'member'>(
+        personalRole
+          ? [
+              [7, 'member'],
+              [8, personalRole],
+            ]
+          : [[7, 'member']],
+      ),
     )
-    await expect(addPackSource(db, github, 'arthur', 'utegsk', 'justAnArthur/standards-justanarthur', token)).rejects.toThrow(/can't read/)
-    expect(tokens).toEqual([])
+    return set
+  }
+
+  test('a member of the account adding it may, when an owner of the account it belongs to; trusting it stays an owner’s', async () => {
+    const { github, token, tokens } = await memberOfUteg('owner')
+    const source = await addPackSource(db, github, 'arthur', 'utegsk', 'justAnArthur/standards-justanarthur', token)
+    expect(source).toMatchObject({ private: true, trusted: false, readerAccountId: (await accountFor(db, 'arthur', 'justanarthur')).id })
+    expect(tokens).toEqual([[8, 88]])
+    // A member of utegsk who isn't an admin of the repo can't trust it: its checks get no token yet.
+    await expect(setSourceTrusted(db, github, 'arthur', 'utegsk', source.id, true)).rejects.toThrow(/only an owner of the account/)
+    expect((await sourcesOf(db, source.accountId))[0]?.trusted).toBe(false)
+  })
+
+  test('a member of the account adding it who isn’t an owner of the account it belongs to is refused, clearly', async () => {
+    for (const role of [undefined, 'member'] as const) {
+      const { github, token, tokens } = await memberOfUteg(role)
+      await expect(addPackSource(db, github, 'arthur', 'utegsk', 'justAnArthur/standards-justanarthur', token)).rejects.toThrow(
+        /can't read justAnArthur\/standards-justanarthur: if it is private, give the GitHub App access to it/,
+      )
+      expect(tokens).toEqual([])
+      await db.delete(schema.membership)
+    }
   })
 })
 
