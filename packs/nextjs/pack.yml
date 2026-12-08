@@ -1,5 +1,5 @@
 id: nextjs
-version: 5
+version: 6
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
@@ -21,6 +21,9 @@ items:
   - next-image
   - { id: next-script, since: 2 }
 changelog:
+  - version: 6
+    date: 2026-12-08
+    notes: "metadata-api v3: the topmost layout of each route tree counts as a root layout when it gets its <html> from an import: a factory (payload-www's createRootLayoutExports), an imported layout re-exported, or a rendered *Layout component (Payload's RootLayout); such a layout without its own metadata passes when every page under it exports metadata or generateMetadata (Payload's admin). A layout rendering no <html> at all fails. A multi-line `title: { default, template }` is a title. Hand-written head tags still fail."
   - version: 5
     date: 2026-12-06
     notes: "cache-components v4: segment config counts only in route segment files (page, layout, route, template, default), not in a helper module under app/ that exports `revalidate`; a guard `if (!posts) return []` before generateStaticParams's real return is no longer an empty generateStaticParams."
