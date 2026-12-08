@@ -1,5 +1,5 @@
 id: ops
-version: 2
+version: 3
 strict: true
 title: Operations
 description: 'What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.'
@@ -12,6 +12,9 @@ items:
   # runtime
   - no-console-errors
 changelog:
+  - version: 3
+    date: 2026-12-08
+    notes: "domain-expiry: a registry that publishes no expiry date (EURid for .eu: no RDAP, and its WHOIS lists the domain without one) makes the item not applicable, naming the registrar to keep auto-renewal on with, instead of an error; WHOIS falls back to the TLD's known server (whois.eu) when IANA's doesn't answer."
   - version: 2
     date: 2026-12-06
     notes: "analytics reads request bodies (a GA4 page_view batched in a POST), knows Mixpanel, Segment and Pirsch besides the ten tools, and counts a request only on a tool's own collector or a first-party proxy speaking its protocol (GA4 v=2&tid=G-…&en=page_view, Plausible {\"n\":\"pageview\"}…); a site's own /api/event answering 200 is no pageview."
