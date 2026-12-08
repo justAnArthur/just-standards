@@ -226,15 +226,26 @@ export function ProjectGrid({
             <span className="text-body text-foreground">
               {pickedCells.length} failing {pickedOn}
             </span>
-            <WorkerPicker
-              workers={workers}
-              defaultValue={business.worker}
-              count={pickedCells.length}
-              size="compact"
-              onFix={worker => onFix?.(pickedCells, worker)}
-              disabled={fixDisabled}
-              disabledReason={fixDisabledReason}
-            />
+            {workers.length === 0 ? (
+              // No worker to name: a plain Fix N, off, with the reason, never "Fix N with undefined".
+              <Tooltip content={fixDisabledReason ?? 'No worker to fix with yet.'}>
+                <span tabIndex={0} className="inline-flex rounded-lg outline-none focus-visible:ring-1 focus-visible:ring-focus-ring">
+                  <Button variant="primary" size="compact" disabled>
+                    {pickedCells.length > 1 ? `Fix ${pickedCells.length}` : 'Fix'}
+                  </Button>
+                </span>
+              </Tooltip>
+            ) : (
+              <WorkerPicker
+                workers={workers}
+                defaultValue={business.worker}
+                count={pickedCells.length}
+                size="compact"
+                onFix={worker => onFix?.(pickedCells, worker)}
+                disabled={fixDisabled}
+                disabledReason={fixDisabledReason}
+              />
+            )}
             <Button variant="ghost" size="compact" onClick={() => setPicked([])}>
               Clear
             </Button>

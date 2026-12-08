@@ -17,7 +17,14 @@ export interface Grid {
   /** The rows by project: each repo with its websites, then the websites of no repo. */
   projects: Project[]
   /** The latest check run, if any. */
-  run?: { id: string; state: 'queued' | 'running' | 'done' | 'failed'; error: string | null; createdAt: string }
+  run?: {
+    id: string
+    state: 'queued' | 'running' | 'done' | 'failed'
+    error: string | null
+    createdAt: string
+    /** The cells this run checks, and how many of them it has checked so far: results from earlier runs don't count. */
+    progress: { done: number; total: number }
+  }
 }
 
 /** What the grid shows: the packs some asset follows, and the items assets switched off, as the engine's waivers. */
@@ -61,6 +68,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
   const runItems = new Set(run?.items ?? [])
   const runAssets = new Set(run?.assets ?? [])
   const cells: CellStatus[] = []
+  const progress = { done: 0, total: 0 }
   for (const row of assets)
     for (const pack of packs)
       for (const item of pack.entries) {
@@ -72,6 +80,13 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
           continue
         }
         const found = byKey.get(`${row.id}:${item.key}`)
+        // The run checks this cell, and has, when its result is from this run (not one stored before it).
+        const inRun = run && (runItems.size === 0 || runItems.has(item.key)) && (runAssets.size === 0 || runAssets.has(row.slug))
+        const fresh = Boolean(found && run && found.cell.checkedAt >= (run.startedAt ?? run.createdAt))
+        if (inRun) {
+          progress.total++
+          if (fresh) progress.done++
+        }
         // Not applicable here (a feature the asset lacks, or implied by an item that passes): set aside like a waiver,
         // with the engine's reason. The grid's states have no "n/a" of their own.
         if (found?.cell.state === 'na') {
@@ -84,8 +99,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
           })
           continue
         }
-        const fresh = found && run && found.cell.checkedAt >= (run.startedAt ?? run.createdAt)
-        const checking = live && (runItems.size === 0 || runItems.has(item.key)) && (runAssets.size === 0 || runAssets.has(row.slug)) && !fresh
+        const checking = live && inRun && !fresh
         cells.push({
           asset: row.slug,
           item: item.key,
@@ -113,7 +127,7 @@ export async function gridOf(db: Db, owner: { id: string; slug: string; name: st
     packs,
     cells,
     projects: projectsOf(assets),
-    ...(run ? { run: { id: run.id, state: run.state, error: run.error, createdAt: run.createdAt.toISOString() } } : {}),
+    ...(run ? { run: { id: run.id, state: run.state, error: run.error, createdAt: run.createdAt.toISOString(), progress } } : {}),
   }
 }
 
