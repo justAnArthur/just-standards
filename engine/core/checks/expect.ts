@@ -98,14 +98,20 @@ export function local(url: string) {
   }
 }
 
-/** At most this many requests to one origin at a time: a burst reads as an attack to a site's firewall. */
-const PER_ORIGIN = env().STANDARDS_PER_ORIGIN
+/** A checked site's own origin (or the preview standing in for it): the one the checks crawl, and must be polite to. */
+const isSite = (origin: string) => sites.has(origin) || previews.has(origin)
+
+/**
+ * At most this many requests to one origin at a time, across every check of the process: a burst reads as an attack to a
+ * site's firewall. A checked site gets STANDARDS_PER_SITE, any other host (PageSpeed, npm, OSV) STANDARDS_PER_ORIGIN.
+ */
+const limitOf = (origin: string) => (isSite(origin) ? env().STANDARDS_PER_SITE : env().STANDARDS_PER_ORIGIN)
 const queues = new Map<string, { active: number; waiting: (() => void)[] }>()
 
 async function slot(origin: string) {
   const queue = queues.get(origin) ?? { active: 0, waiting: [] }
   queues.set(origin, queue)
-  if (queue.active >= PER_ORIGIN) await new Promise<void>(resolve => queue.waiting.push(resolve))
+  if (queue.active >= limitOf(origin)) await new Promise<void>(resolve => queue.waiting.push(resolve))
   queue.active++
   return () => {
     queue.active--
@@ -113,14 +119,81 @@ async function slot(origin: string) {
   }
 }
 
-export async function get(url: string, init: RequestInit = {}) {
+/** `ms` stretched or shrunk at random, between half and one and a half times: requests a fixed gap apart read as a bot. */
+export const jittered = (ms: number) => Math.round(ms * (0.5 + Math.random()))
+
+/** When the next request to each checked site may start. */
+const nextStart = new Map<string, number>()
+
+/** Waits until a request to `origin` may start: requests to a checked site start STANDARDS_SITE_GAP_MS apart, jittered. */
+async function paced(origin: string) {
+  const gap = env().STANDARDS_SITE_GAP_MS
+  if (!gap || !isSite(origin)) return
+  const now = Date.now()
+  const at = Math.max(now, nextStart.get(origin) ?? 0)
+  nextStart.set(origin, at + jittered(gap))
+  if (at > now) await Bun.sleep(at - now)
+}
+
+/** A firewall turning the checker away, worth asking once more later: a 403 marked as a challenge, or a 429. */
+export function turnedAway(response: Pick<Response, 'status' | 'headers'>) {
+  if (response.status === 429) return true
+  return response.status === 403 && [response.headers.get('x-vercel-mitigated'), response.headers.get('cf-mitigated')].includes('challenge')
+}
+
+/** How long to wait before asking again: the site's Retry-After (up to 30 s), else STANDARDS_RETRY_MS, jittered. */
+function backoffOf(response: Response) {
+  const seconds = Number(response.headers.get('retry-after'))
+  if (Number.isFinite(seconds) && seconds > 0) return Math.min(seconds, 30) * 1000
+  return jittered(env().STANDARDS_RETRY_MS)
+}
+
+/** Answers that were asked a second time (or whose site already turned a second ask away), by their headers. */
+const retriedHeaders = new WeakSet<Headers>()
+/** Sites that turned the checker away even when asked again: asking each of their pages twice would only add waiting. */
+const stillTurnedAway = new Set<string>()
+
+/** Whether an answer with these headers was asked for again after a firewall turned the checker away. */
+export const wasRetried = (headers: Headers) => retriedHeaders.has(headers)
+
+/**
+ * Fetches `url` as `get` does, and times it: `ms` runs from when the request is sent, after its turn in the origin's
+ * queue and its pacing, to its response's headers (redirects included). A checked site that turns the checker away
+ * (`turnedAway`) is asked once more, after a backoff; that second answer is the one returned.
+ */
+export async function timed(url: string, init: RequestInit = {}): Promise<{ response: Response; ms: number }> {
   const target = local(url)
-  const release = await slot(new URL(target).origin)
-  try {
-    return await send(target, init)
-  } finally {
-    release()
+  const origin = new URL(target).origin
+  const method = (init.method ?? 'GET').toUpperCase()
+  const retryable = isSite(origin) && (method === 'GET' || method === 'HEAD')
+  for (let attempt = 0; ; attempt++) {
+    const release = await slot(origin)
+    let response: Response
+    let ms: number
+    try {
+      await paced(origin)
+      const started = performance.now()
+      response = await send(target, init)
+      ms = performance.now() - started
+    } finally {
+      release()
+    }
+    if (!retryable || !turnedAway(response)) {
+      if (attempt > 0) stillTurnedAway.delete(origin)
+      return { response, ms }
+    }
+    if (attempt > 0 || stillTurnedAway.has(origin)) {
+      if (attempt > 0) stillTurnedAway.add(origin)
+      retriedHeaders.add(response.headers)
+      return { response, ms }
+    }
+    await response.body?.cancel()
+    await Bun.sleep(backoffOf(response))
   }
+}
+
+export async function get(url: string, init: RequestInit = {}) {
+  return (await timed(url, init)).response
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])

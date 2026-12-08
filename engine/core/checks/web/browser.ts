@@ -26,8 +26,6 @@ export type Viewport = keyof typeof VIEWPORTS
 
 const IDLE_MS = 1500
 const MAX_CONTEXTS = 4
-/** Pages of one site loading at once: firewalls (Vercel's, Cloudflare's) challenge bursts from one address. */
-const PER_SITE = 2
 const GOTO_TIMEOUT_MS = 30_000
 const IDLE_TIMEOUT_MS = 8000
 /** After the network is quiet: consent banners and tags that start on a timer. */
@@ -286,13 +284,16 @@ const hostOf = (url: string) => {
 
 const loading = new Map<string, { open: number; waiting: (() => void)[] }>()
 
-/** Runs `fn` with at most PER_SITE others on the same site. */
+/**
+ * Runs `fn` with at most STANDARDS_PER_SITE pages of the same site loading at once: firewalls (Vercel's, Cloudflare's)
+ * challenge bursts from one address.
+ */
 async function politely<T>(url: string, fn: () => Promise<T>) {
   const key = siteOf(hostOf(url))
   const slot = loading.get(key) ?? { open: 0, waiting: [] }
   loading.set(key, slot)
   // a finished visit hands its place to the next waiting one, so the count never drops between them
-  if (slot.open >= PER_SITE) await new Promise<void>(go => slot.waiting.push(go))
+  if (slot.open >= env().STANDARDS_PER_SITE) await new Promise<void>(go => slot.waiting.push(go))
   else slot.open++
   try {
     return await fn()

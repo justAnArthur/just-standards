@@ -34,7 +34,14 @@ export const Env = z.object({
   STANDARDS_OBSERVATORY_RETRY_MS: ms(5_000),
   STANDARDS_NU_GAP_MS: ms(1_000),
   STANDARDS_NU_RETRY_MS: ms(5_000),
+  /** Requests at once to one host that isn't a checked site (PageSpeed, npm, OSV). */
   STANDARDS_PER_ORIGIN: z.coerce.number().int().positive().default(4),
+  /** Requests at once to a checked site, across every check of a run: more reads as an attack to its firewall. */
+  STANDARDS_PER_SITE: z.coerce.number().int().positive().default(2),
+  /** The gap between the starts of two requests to a checked site, jittered by half either way; 0 for none. */
+  STANDARDS_SITE_GAP_MS: ms(100),
+  /** How long to wait before asking a checked site again after its firewall turned the checker away (403 challenge, 429). */
+  STANDARDS_RETRY_MS: ms(3_000),
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
 
   /** A GitHub token (gh reads it itself): checks also ask GitHub Packages with it, for a repo's private npm packages. */
