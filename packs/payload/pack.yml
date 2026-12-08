@@ -1,5 +1,5 @@
 id: payload
-version: 4
+version: 5
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -11,6 +11,9 @@ items:
   - migrations
   - redirects
 changelog:
+  - version: 5
+    date: 2026-12-08
+    notes: "migrations v3: only a schema migration needs its migrate:create snapshot: one with DDL outside down() (CREATE/ALTER/DROP TABLE, TYPE or INDEX, ADD/DROP/RENAME COLUMN, ADD CONSTRAINT). A data migration (local API, or SQL UPDATE/INSERT) needs none, as migrate:create writes none for it. The migrate step is also found in the `ci` script, and through a wrapper the script runs (`node scripts/migrate-locked.mjs`) that spawns payload migrate."
   - version: 4
     date: 2026-12-06
     notes: "media-storage v3: the upload collections are the object literals with their own `upload:` key, so a payload.config.ts with users and pages no longer asks the adapter to store them; nested options (`media: { prefix }`) no longer hide the next key, `[Media.slug]` resolves to the collection, and two adapters for two collections pass together."

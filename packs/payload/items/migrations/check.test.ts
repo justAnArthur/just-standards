@@ -55,8 +55,55 @@ test('junk: a hand-written migration without its schema snapshot, or missing fro
     {},
   )
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('20260202_extra.ts has no schema snapshot')
+  expect(outcome.evidence).toContain('20260202_extra.ts changes the schema but has no schema snapshot')
   expect(outcome.evidence).toContain("src/migrations/index.ts doesn't list 20260202_extra.ts")
+})
+
+const LOCAL_API =
+  "import type { MigrateUpArgs } from '@payloadcms/db-postgres'\nexport async function up({ payload }: MigrateUpArgs): Promise<void> {\n  await payload.update({ collection: 'pages', where: { slug: { equals: 'home' } }, data: { title: 'Create a table of prices' } })\n}\nexport async function down() {}\n"
+const SQL_DATA =
+  'import { type MigrateUpArgs, type MigrateDownArgs, sql } from \'@payloadcms/db-postgres\'\nexport async function up({ db }: MigrateUpArgs): Promise<void> {\n  await db.execute(sql`UPDATE "pages" SET "slug" = NULL WHERE "slug" = \'\'`)\n  await db.execute(sql`INSERT INTO "redirects" ("from", "to") VALUES (\'/a\', \'/b\')`)\n}\nexport async function down({ db }: MigrateDownArgs): Promise<void> {\n  await db.execute(sql`ALTER TABLE "pages" DROP COLUMN IF EXISTS "legacy"`)\n}\n'
+const withData = {
+  ...migration,
+  'src/migrations/20260301_home_title.ts': LOCAL_API,
+  'src/migrations/20260302_empty_slugs.ts': SQL_DATA,
+  'src/migrations/index.ts':
+    "import * as m1 from './20260101_init'\nimport * as m2 from './20260301_home_title'\nimport * as m3 from './20260302_empty_slugs'\nexport const migrations = [m1, m2, m3] // 20260101_init 20260301_home_title 20260302_empty_slugs\n",
+}
+const prodMigrations = { 'src/payload.config.ts': "import { migrations } from './migrations'\npostgresAdapter({ prodMigrations: migrations })" }
+
+test('a data-only migration (local API, or SQL UPDATE/INSERT) needs no schema snapshot', async () => {
+  expect(await run({ ...withData, ...prodMigrations })).toEqual({
+    state: 'pass',
+    evidence: '3 committed migrations (3 with changes), run on deploy by prodMigrations',
+  })
+})
+
+test('junk: a schema migration without its snapshot fails beside data-only ones', async () => {
+  const { 'src/migrations/20260101_init.json': _snapshot, ...unsnapshotted } = withData
+  const outcome = await run({ ...unsnapshotted, ...prodMigrations })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toBe('20260101_init.ts changes the schema but has no schema snapshot beside it: write schema migrations with payload migrate:create')
+})
+
+test('a wrapper script that runs payload migrate counts: by its arguments, or by the file it runs', async () => {
+  const byArgs = await run(migration, { ci: 'node scripts/migrate-locked.mjs payload migrate && pnpm run build', build: 'next build' })
+  expect(byArgs.evidence).toBe('1 committed migrations (1 with changes), run on deploy by the ci script')
+  const wrapper =
+    "// takes a lease, then runs payload migrate\nimport { spawn } from 'node:child_process'\nspawn('pnpm', ['exec', 'payload', 'migrate'], { stdio: 'inherit' })\n"
+  const byFile = await run(
+    { ...migration, 'scripts/migrate-locked.mjs': wrapper },
+    { build: 'node --conditions=react-server ./scripts/migrate-locked.mjs && next build' },
+  )
+  expect(byFile.evidence).toBe('1 committed migrations (1 with changes), run on deploy by the build script')
+})
+
+test('junk: a wrapper that only mentions payload migrate in a comment runs nothing', async () => {
+  const outcome = await run(
+    { ...migration, 'scripts/migrate-locked.mjs': "// runs payload migrate one day\nconsole.log('payload', 'generate')\n" },
+    { build: 'node scripts/migrate-locked.mjs && next build' },
+  )
+  expect(outcome.evidence).toContain('nothing the deploy runs applies them')
 })
 
 test('junk: prodMigrations set to an empty list runs nothing', async () => {
