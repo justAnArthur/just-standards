@@ -1,24 +1,24 @@
-// A business's websites and context: the sites its checks visit, and what it is about.
+// A business's websites and context: the sites its checks visit, and what it is about. A member's default worker.
 import { and, eq, isNull } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
-import { businessFor } from './businesses.ts'
+import { accountFor, businessFor, slugOf } from './businesses.ts'
 
 const { asset } = schema
 
-/** Whether the business's changed repos are checked every night. */
+/** Whether the business's repo is checked every night it changed. */
 export async function setNightly(db: Db, userId: string, slug: string, on: boolean): Promise<void> {
   const owned = await businessFor(db, userId, slug)
   // It spends sandbox time every night: an owner's call.
-  if (owned.role !== 'owner') throw new Error('only an owner of the business turns the nightly check on or off')
+  if (owned.role !== 'owner') throw new Error('only an owner of the account turns the nightly check on or off')
   await db.update(schema.business).set({ nightly: on }).where(eq(schema.business.id, owned.id))
 }
 
 /**
- * The member's own worker that fixes for the business when they pick none (`<machine id>:<worker id>`, or null): one
- * of their own machines' presets. Each member has their own; a fix runs on the machine of whoever starts it.
+ * The member's own worker that fixes for the account's businesses when they pick none (`<machine id>:<worker id>`, or
+ * null): one of their own machines' presets. Each member has their own; a fix runs on the machine of whoever starts it.
  */
-export async function setDefaultWorker(db: Db, userId: string, slug: string, value: string | null): Promise<void> {
-  const owned = await businessFor(db, userId, slug)
+export async function setDefaultWorker(db: Db, userId: string, accountSlug: string, value: string | null): Promise<void> {
+  const owned = await accountFor(db, userId, accountSlug)
   if (value) {
     const [machineId, workerId] = value.split(':')
     const [row] = await db
@@ -38,15 +38,15 @@ export async function setDefaultWorker(db: Db, userId: string, slug: string, val
   await db
     .update(schema.membership)
     .set({ defaultWorker: value })
-    .where(and(eq(schema.membership.businessId, owned.id), eq(schema.membership.userId, userId)))
+    .where(and(eq(schema.membership.accountId, owned.id), eq(schema.membership.userId, userId)))
 }
 
-/** The member's default worker for the business, if it is still one of their live presets. */
-export async function defaultWorkerOf(db: Db, userId: string, businessId: string): Promise<string | null> {
+/** The member's default worker for the account's businesses, if it is still one of their live presets. */
+export async function defaultWorkerOf(db: Db, userId: string, accountId: string): Promise<string | null> {
   const [row] = await db
     .select({ value: schema.membership.defaultWorker })
     .from(schema.membership)
-    .where(and(eq(schema.membership.businessId, businessId), eq(schema.membership.userId, userId)))
+    .where(and(eq(schema.membership.accountId, accountId), eq(schema.membership.userId, userId)))
   return row?.value ?? null
 }
 
@@ -75,31 +75,18 @@ export function siteUrl(input: string): string {
   return url.origin + (url.pathname === '/' ? '' : url.pathname)
 }
 
-const slugOf = (host: string) =>
-  host
-    .toLowerCase()
-    .replace(/^www\./, '')
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-|-$/g, '')
-
-/**
- * Adds a website asset for `url`, named after its host, as the site of the repo asset `parentId` when given; the same
- * URL twice is one asset.
- */
-export async function addWebsite(db: Db, userId: string, slug: string, input: string, parentId?: string): Promise<void> {
+/** Adds a website asset for `url` to the business, named after its host; the same URL twice is one asset. */
+export async function addWebsite(db: Db, userId: string, slug: string, input: string): Promise<void> {
   const owned = await businessFor(db, userId, slug)
   const url = siteUrl(input)
   const host = new URL(url).host
   const rows = await db.select().from(asset).where(eq(asset.businessId, owned.id))
-  if (parentId && !rows.some(row => row.id === parentId && row.kind === 'repo')) throw new Error('a website belongs to one of this business’s repos')
   if (rows.some(row => row.kind === 'website' && row.url === url)) throw new Error(`${host} is already one of this business’s websites`)
   const taken = new Set(rows.map(row => row.slug))
   const base = `${slugOf(host)}-site`
   let assetSlug = base
   for (let n = 2; taken.has(assetSlug); n++) assetSlug = `${base}-${n}`
-  await db
-    .insert(asset)
-    .values({ id: crypto.randomUUID(), businessId: owned.id, slug: assetSlug, kind: 'website', name: host, url, parentId: parentId ?? null })
+  await db.insert(asset).values({ id: crypto.randomUUID(), businessId: owned.id, slug: assetSlug, kind: 'website', name: host, url })
 }
 
 /** Changes a website asset's URL. */

@@ -13,7 +13,7 @@ import { GithubError, type GithubApi, type GithubPull } from '../github/index.ts
 import { withoutImages } from '../transcript/index.ts'
 import { FixError, repoOfAsset } from './runs.ts'
 
-const { fixRun, approval, asset, business, installationRepo, membership } = schema
+const { fixRun, approval, asset, business, githubAccount, installationRepo, membership } = schema
 
 /** The GitHub calls a merge makes, so tests can stand in for GitHub. */
 export type PullsApi = Pick<GithubApi, 'installationToken' | 'repo' | 'pull' | 'pullFiles' | 'checkRuns' | 'mergePull' | 'deleteBranch'>
@@ -34,13 +34,14 @@ const repoOf = (url: string) => url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w
 
 /**
  * The run, its record and PR, and how the App reaches the repo. The PR must be in the run's asset's repo (a website's
- * project), whatever the record says.
+ * business's), whatever the record says.
  */
 async function runPr(db: Db, businessId: string, runId: string) {
   const [found] = await db
-    .select({ run: fixRun, asset, installationId: business.installationId })
+    .select({ run: fixRun, asset, installationId: githubAccount.installationId })
     .from(fixRun)
     .innerJoin(business, eq(business.id, fixRun.businessId))
+    .innerJoin(githubAccount, eq(githubAccount.id, business.accountId))
     .innerJoin(asset, eq(asset.id, fixRun.assetId))
     .where(and(eq(fixRun.id, runId), eq(fixRun.businessId, businessId)))
   if (!found) throw new FixError('no such run')
@@ -50,7 +51,7 @@ async function runPr(db: Db, businessId: string, runId: string) {
   const repo = await repoOfAsset(db, found.asset)
   if (!repo || repoOf(pr.url)?.toLowerCase() !== repo.toLowerCase() || !pr.url.endsWith(`/pull/${pr.number}`))
     throw new FixError('its pull request isn’t in the asset’s repo')
-  if (!found.installationId) throw new FixError('the GitHub App isn’t installed for this business any more')
+  if (!found.installationId) throw new FixError('the GitHub App isn’t installed on this business’s account any more')
   const [granted] = await db
     .select({ id: installationRepo.id })
     .from(installationRepo)
@@ -128,7 +129,8 @@ export async function mayApprove(db: Db, userId: string, businessId: string, ite
   const [member] = await db
     .select({ role: membership.role, canApprove: membership.canApprove })
     .from(membership)
-    .where(and(eq(membership.businessId, businessId), eq(membership.userId, userId)))
+    .innerJoin(business, eq(business.accountId, membership.accountId))
+    .where(and(eq(business.id, businessId), eq(membership.userId, userId)))
   if (!member) return false
   if (member.role === 'owner') return true
   if (startedBy === userId) return false

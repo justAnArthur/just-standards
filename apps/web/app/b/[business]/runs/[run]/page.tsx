@@ -1,9 +1,9 @@
 import Badge from '@justanarthur/modo-ui/components/data-display/badge'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { businessFor, NotAllowed } from '../../../../../src/businesses/index.ts'
 import { checkRunOf, failStale } from '../../../../../src/execution/index.ts'
 import { plural, signedInPage } from '../../../../_ui/session.ts'
+import { loadBusiness } from '../../load.ts'
 import { Shell } from '../../../../_ui/shell.tsx'
 import { duration, EXECUTOR, RUN_STATE, when } from '../../run-facts.ts'
 import { RefreshWhile } from './refresh.tsx'
@@ -14,10 +14,7 @@ export const dynamic = 'force-dynamic'
 export default async function RunPage({ params }: { params: Promise<{ business: string; run: string }> }) {
   const { user, database, nav } = await signedInPage()
   const { business: slug, run: runId } = await params
-  const business = await businessFor(database, user.id, slug).catch(error => {
-    if (error instanceof NotAllowed) notFound()
-    throw error
-  })
+  const business = await loadBusiness(database, user.id, slug, 'runs')
   await failStale(database, business.id)
   const run = await checkRunOf(database, business.id, runId)
   if (!run) notFound()

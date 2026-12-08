@@ -15,9 +15,10 @@ type Run = { id: string; on: number; trigger?: 'manual' | 'recheck' | 'nightly';
  */
 async function history(runs: (Run & { cells: Record<string, State> })[]) {
   const db = await memoryDb()
+  await db.insert(schema.githubAccount).values({ id: 'acct', slug: 'acme', name: 'Acme' })
   await db.insert(schema.business).values([
-    { id: 'b', slug: 'acme', name: 'Acme' },
-    { id: 'other', slug: 'other', name: 'Other' },
+    { id: 'b', accountId: 'acct', slug: 'acme', name: 'Acme' },
+    { id: 'other', accountId: 'acct', slug: 'other', name: 'Other' },
   ])
   await db.insert(schema.asset).values([
     { id: 'site', businessId: 'b', slug: 'acme-site', kind: 'website', name: 'acme.com', url: 'https://acme.com' },

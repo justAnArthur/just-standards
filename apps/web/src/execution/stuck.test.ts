@@ -22,12 +22,14 @@ import {
 const setUp = async (sites = ['one', 'two', 'three']) => {
   const db = await memoryDb()
   await db.insert(schema.user).values({ id: 'u', name: 'u', email: 'u@example.com' })
-  const id = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
+  const account = await upsertInstallation(db, { id: 1, account: { id: 1, login: 'acme', type: 'Organization' }, suspended_at: null }, true)
   await syncMemberships(db, 'u', new Map([[1, 'owner']]))
   await db.insert(schema.adoption).values([
-    { businessId: id, pack: 'brand' },
-    { businessId: id, pack: 'seo' },
+    { accountId: account, pack: 'brand' },
+    { accountId: account, pack: 'seo' },
   ])
+  const id = 'biz'
+  await db.insert(schema.business).values({ id, accountId: account, slug: 'acme', name: 'acme' })
   await db
     .insert(schema.asset)
     .values(sites.map(slug => ({ id: slug, businessId: id, slug, kind: 'website' as const, name: slug, url: `https://${slug}.example.com` })))

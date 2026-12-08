@@ -20,10 +20,10 @@ for (const viewport of [
       .getByRole('checkbox', { name: `${org}/${org}-www` })
       .click()
     await page.getByRole('button', { name: 'Save and continue' }).click()
-    await expect(page).toHaveURL(new RegExp(`/b/${org}$`))
+    await expect(page).toHaveURL(new RegExp(`/b/${org}-www$`))
 
-    // The team: the owner, an invite with a refusal first.
-    await page.goto(`/b/${org}/settings#team`)
+    // The team is the account's: the owner, an invite with a refusal first.
+    await page.goto(`/a/${org}/settings#team`)
     const team = page.locator('section[aria-labelledby=team]')
     await expect(team.getByRole('list', { name: 'Members' })).toContainText(`${org}-owner`)
     await team.getByLabel('Invite by GitHub login').fill('not a login!')
@@ -33,10 +33,15 @@ for (const viewport of [
     await team.getByRole('button', { name: 'Invite' }).click()
     await expect(team.getByRole('list', { name: 'Invites' })).toContainText(`@${mate}`)
 
-    // Who owns what, and the nightly check.
-    await team.getByRole('combobox', { name: `Owner of ${org}-www` }).click()
+    await expectAccessible(page)
+    await shoot(page, 'team-0-account')
+
+    // Who owns what, and the nightly check: the business's.
+    await page.goto(`/b/${org}-www/settings`)
+    const owners = page.locator('section[aria-labelledby=owners]')
+    await owners.getByRole('combobox', { name: `Owner of ${org}-www` }).click()
     await page.getByRole('option', { name: `${org}-owner` }).click()
-    await expect(team.getByRole('combobox', { name: `Owner of ${org}-www` })).toContainText(`${org}-owner`)
+    await expect(owners.getByRole('combobox', { name: `Owner of ${org}-www` })).toContainText(`${org}-owner`)
     await expect(page.getByRole('listbox')).toHaveCount(0)
     const nightly = page.getByRole('switch', { name: 'Check changed repos every night' })
     await expect(nightly).toBeChecked()
@@ -50,8 +55,8 @@ for (const viewport of [
     const matePage = await theirs.newPage()
     await signIn(matePage, baseURL, info, mate, `gho_${mate}-org`)
     await matePage.goto('/dashboard')
-    await expect(matePage.getByRole('list', { name: 'Businesses' })).toContainText(org)
-    await matePage.goto(`/b/${org}/settings#team`)
+    await expect(matePage.locator('tbody tr[data-testid="business-row"]')).toContainText(`${org}-www`)
+    await matePage.goto(`/a/${org}/settings#team`)
     await expect(matePage.locator('section[aria-labelledby=team]').getByRole('list', { name: 'Members' })).toContainText('invited')
     await expect(matePage.getByText('Only an owner invites people and removes them.')).toBeVisible()
     await expectAccessible(matePage)
@@ -59,7 +64,7 @@ for (const viewport of [
     await theirs.close()
 
     // The owner sees them joined, and can remove them.
-    await page.reload()
+    await page.goto(`/a/${org}/settings#team`)
     await expect(page.getByRole('list', { name: 'Members' })).toContainText(`@${mate} · invited`)
     await page.getByRole('button', { name: new RegExp(`^Remove ${mate}`) }).click()
     await expect(page.getByRole('list', { name: 'Members' })).not.toContainText(mate)

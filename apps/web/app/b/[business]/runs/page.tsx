@@ -1,7 +1,6 @@
-import { notFound } from 'next/navigation'
-import { businessFor, NotAllowed } from '../../../../src/businesses/index.ts'
 import { checkRunsOf, failStale } from '../../../../src/execution/index.ts'
 import { signedInPage } from '../../../_ui/session.ts'
+import { loadBusiness } from '../load.ts'
 import { Shell } from '../../../_ui/shell.tsx'
 import { RunsList } from '../runs-list.tsx'
 import { BusinessTabs } from '../tabs.tsx'
@@ -12,10 +11,7 @@ export const dynamic = 'force-dynamic'
 export default async function RunsPage({ params }: { params: Promise<{ business: string }> }) {
   const { user, database, nav } = await signedInPage()
   const { business: slug } = await params
-  const business = await businessFor(database, user.id, slug).catch(error => {
-    if (error instanceof NotAllowed) notFound()
-    throw error
-  })
+  const business = await loadBusiness(database, user.id, slug, 'runs')
   await failStale(database, business.id)
   return (
     <Shell

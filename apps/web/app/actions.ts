@@ -8,8 +8,10 @@ import { ZodError, z } from 'zod'
 import {
   addPackSource,
   addWebsite,
+  addWebsiteBusiness,
   adoptionOf,
   assetsOf,
+  businessesOf,
   businessFor,
   inviteMember,
   liftWaiver,
@@ -25,6 +27,7 @@ import {
   setAssetOwner,
   setCanApprove,
   setAssetStandards,
+  setBusinessPacks,
   setContext,
   setDefaultWorker,
   setNightly,
@@ -39,7 +42,7 @@ import { db } from '../src/db/index.ts'
 import { answerQuestion, approveAndMerge, startFix, stopFix } from '../src/fixes/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
-import { checkRunWorkflow, executorKind, failRun, RunInProgress, startCheckRun } from '../src/execution/index.ts'
+import { checkRunWorkflow, executorKind, failRun, RunInProgress, runScope, startCheckRun, startCheckRuns } from '../src/execution/index.ts'
 
 export async function signInWithGithub() {
   const { url } = await (
@@ -71,13 +74,26 @@ const signedIn = async () => {
   return user
 }
 
-/** Step 3: the business's name and the repos it owns, from one form per business. */
-export async function pickReposAction(slug: string, form: FormData) {
+/**
+ * Step 3: the repos of one account to check, each a business of its own. One new business goes on to its setup; more
+ * go to the table, filtered to the account.
+ */
+export async function pickReposAction(accountSlug: string, form: FormData) {
   const user = await signedIn()
-  const database = await db()
-  const name = form.get('name')
-  if (typeof name === 'string' && name.trim()) await renameBusiness(database, user.id, slug, name)
-  await pickRepos(database, user.id, slug, form.getAll('repo').map(Number))
+  const made = await pickRepos(await db(), user.id, accountSlug, form.getAll('repo').map(Number))
+  revalidatePath('/', 'layout')
+  redirect(made.length === 1 ? `/b/${made[0]}` : `/dashboard?account=${encodeURIComponent(accountSlug)}`)
+}
+
+/** A business of a website alone, under the account: on to its setup. */
+export async function addWebsiteBusinessAction(accountSlug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  let slug: string
+  try {
+    slug = await addWebsiteBusiness(await db(), user.id, accountSlug, String(form.get('url') ?? ''))
+  } catch (error) {
+    return refusal(error)
+  }
   revalidatePath('/', 'layout')
   redirect(`/b/${slug}`)
 }
@@ -93,24 +109,39 @@ export async function renameAction(slug: string, _previous: FormResult, form: Fo
   return { saved: true }
 }
 
-export async function setPacksAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+/** The account's packs: every business of it follows them unless it switches some. */
+export async function setPacksAction(accountSlug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   const packs = form.getAll('pack').map(String)
   if (!packs.length) return { error: 'Pick at least one pack.' }
   try {
-    await setPacks(await db(), user.id, slug, packs)
+    await setPacks(await db(), user.id, accountSlug, packs)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`)
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
-/** A website for the business, as the site of the repo asset `parentId` when given. */
-export async function addWebsiteAction(slug: string, parentId: string | undefined, _previous: FormResult, form: FormData): Promise<FormResult> {
+/** The packs one business follows, kept as its switches of its account's packs. */
+export async function setBusinessPacksAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  const packs = form.getAll('pack').map(String)
+  if (!packs.length) return { error: 'Pick at least one pack.' }
+  try {
+    await setBusinessPacks(await db(), user.id, slug, packs)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+/** A website of the business. */
+export async function addWebsiteAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await addWebsite(await db(), user.id, slug, String(form.get('url') ?? ''), parentId)
+    await addWebsite(await db(), user.id, slug, String(form.get('url') ?? ''))
   } catch (error) {
     return refusal(error)
   }
@@ -189,53 +220,53 @@ export async function setAssetStandardsAction(slug: string, assetId: string, _pr
   return { saved: true }
 }
 
-/** Reads a private source through the business's installation, for that repo only. */
+/** Reads a private source through the account's installation, for that repo only. */
 const sourceToken: SourceToken = (installationId, repoId) =>
   github().installationToken(installationId, { repositoryIds: [repoId], permissions: { contents: 'read', metadata: 'read' } })
 
-export async function addPackSourceAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+export async function addPackSourceAction(accountSlug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await addPackSource(await db(), github(), user.id, slug, String(form.get('repo') ?? ''), sourceToken)
+    await addPackSource(await db(), github(), user.id, accountSlug, String(form.get('repo') ?? ''), sourceToken)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`)
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
-export async function refreshPackSourceAction(slug: string, sourceId: string): Promise<FormResult> {
+export async function refreshPackSourceAction(accountSlug: string, sourceId: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await refreshPackSource(await db(), github(), user.id, slug, sourceId, sourceToken)
+    await refreshPackSource(await db(), github(), user.id, accountSlug, sourceId, sourceToken)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`)
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
 // A refusal comes back as a result: a thrown one reaches the browser as React's minified error #441, its words lost.
-export async function removePackSourceAction(slug: string, sourceId: string): Promise<FormResult> {
+export async function removePackSourceAction(accountSlug: string, sourceId: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await removePackSource(await db(), user.id, slug, sourceId)
+    await removePackSource(await db(), user.id, accountSlug, sourceId)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`)
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
-export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean): Promise<FormResult> {
+export async function setSourceTrustedAction(accountSlug: string, sourceId: string, trusted: boolean): Promise<FormResult> {
   const user = await signedIn()
   try {
     // A member who is an admin of the source's repo may too: GitHub is asked now, with their token.
-    await setSourceTrusted(await db(), github(), user.id, slug, sourceId, trusted, async () => githubToken(await headers()))
+    await setSourceTrusted(await db(), github(), user.id, accountSlug, sourceId, trusted, async () => githubToken(await headers()))
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`)
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
@@ -268,36 +299,36 @@ export async function liftWaiverAction(slug: string, assetId: string | null, ite
 }
 
 /** An owner invites a GitHub user, as a member or an owner. */
-export async function inviteAction(slug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+export async function inviteAction(accountSlug: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await inviteMember(await db(), github(), user.id, slug, String(form.get('login') ?? ''), form.get('role') === 'owner' ? 'owner' : 'member')
+    await inviteMember(await db(), github(), user.id, accountSlug, String(form.get('login') ?? ''), form.get('role') === 'owner' ? 'owner' : 'member')
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`, 'layout')
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
-export async function removeInviteAction(slug: string, inviteId: string): Promise<FormResult> {
+export async function removeInviteAction(accountSlug: string, inviteId: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await removeInvite(await db(), user.id, slug, inviteId)
+    await removeInvite(await db(), user.id, accountSlug, inviteId)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`, 'layout')
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
-export async function removeMemberAction(slug: string, memberId: string): Promise<FormResult> {
+export async function removeMemberAction(accountSlug: string, memberId: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await removeMember(await db(), user.id, slug, memberId)
+    await removeMember(await db(), user.id, accountSlug, memberId)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`, 'layout')
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
@@ -380,21 +411,21 @@ export async function decidePairingAction(code: string, approve: boolean, form?:
 }
 
 /** The worker that fixes for the business when none is picked: `<machine id>:<worker id>`, or none. */
-export async function setDefaultWorkerAction(slug: string, value: string): Promise<FormResult> {
+export async function setDefaultWorkerAction(accountSlug: string, value: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await setDefaultWorker(await db(), user.id, slug, typeof value === 'string' && value ? value : null)
+    await setDefaultWorker(await db(), user.id, accountSlug, typeof value === 'string' && value ? value : null)
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}`, 'layout')
+  revalidatePath('/', 'layout')
   return { saved: true }
 }
 
-/** Press Run: records a check run and starts its workflow; the grid polls until it ends. */
 /** The most items one Re-check names: each is its own engine run in the sandbox. */
 const RECHECK_MAX = 5
 
+/** Press Run: records a check run of the business and starts its workflow; the grid polls until it ends. */
 export async function runChecksAction(slug: string, items: unknown = [], assets: unknown = []) {
   const user = await signedIn()
   const e = env()
@@ -435,6 +466,21 @@ export async function runChecksAction(slug: string, items: unknown = [], assets:
     if (!(error instanceof RunInProgress)) throw error
   }
   revalidatePath(`/b/${slug}`)
+}
+
+/**
+ * Run checks over several businesses, from the table: every one the user sees (`all`), or the ones named. Each gets
+ * its own run; one with a run under way is left to it.
+ */
+export async function runBusinessesAction(wanted: 'all' | string[]) {
+  const user = await signedIn()
+  const kind = executorKind(env())
+  const database = await db()
+  const named = wanted === 'all' ? 'all' : Array.isArray(wanted) ? wanted.filter((slug): slug is string => typeof slug === 'string') : []
+  const slugs = runScope(await businessesOf(database, user.id), named)
+  for (const outcome of await startCheckRuns(database, user.id, slugs, kind))
+    if ('runId' in outcome) await start(checkRunWorkflow, [outcome.runId, kind]).catch(error => failRun(database, outcome.runId, error))
+  revalidatePath('/dashboard')
 }
 
 /** Fix: hands the items of one asset to a preset on one of the person's machines. The pane turns to the run. */
@@ -493,13 +539,13 @@ export async function mergeFixAction(slug: string, runId: string, method: 'merge
 }
 
 /** Settings: which items' fixes a member may approve and merge, comma-separated. */
-export async function setCanApproveAction(slug: string, memberId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+export async function setCanApproveAction(accountSlug: string, memberId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await setCanApprove(await db(), user.id, slug, memberId, String(form.get('patterns') ?? '').split(','))
+    await setCanApprove(await db(), user.id, accountSlug, memberId, String(form.get('patterns') ?? '').split(','))
   } catch (error) {
     return refusal(error)
   }
-  revalidatePath(`/b/${slug}/settings`)
+  revalidatePath('/', 'layout')
   return { saved: true }
 }

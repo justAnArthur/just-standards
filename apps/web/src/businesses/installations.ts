@@ -1,10 +1,10 @@
-// Installations into businesses: each account or org the App is installed on is one business, and webhooks keep its
-// installation and repos current.
+// Installations into accounts: each GitHub account or org the App is installed on is one account here, and webhooks
+// keep its installation and repos current.
 import { and, eq, inArray, isNotNull, isNull, notInArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi, Installation, Repo, WebhookEvent } from '../github/index.ts'
 
-const { account, asset, business, githubInstallation, installationRepo, membership, webhookDelivery } = schema
+const { account, asset, githubAccount, githubInstallation, installationRepo, membership, webhookDelivery } = schema
 
 type RepoRow = Pick<Repo, 'id' | 'full_name' | 'private'> & Partial<Pick<Repo, 'archived' | 'default_branch' | 'homepage'>>
 
@@ -33,9 +33,9 @@ const isUniqueViolation = (error: unknown) =>
   (error as { code?: string; cause?: { code?: string } })?.code === '23505' || (error as { cause?: { code?: string } })?.cause?.code === '23505'
 
 /**
- * The installation's row and its business. The business is found by installation, else by account (a reinstall gets
- * a new installation id: the business, its members and assets carry over), else created, named after the account.
- * Concurrent first sightings (the redirect after install and the `created` webhook) settle on one business.
+ * The installation's row and its account. The account is found by installation, else by GitHub account (a reinstall
+ * gets a new installation id: the account, its members and businesses carry over), else created, named after the
+ * GitHub account. Concurrent first sightings (the redirect after install and the `created` webhook) settle on one.
  * `fromGithub`: the installation was just read from GitHub's API, so it exists (a webhook payload may be stale).
  */
 export async function upsertInstallation(db: Db, installation: Installation, fromGithub: boolean): Promise<string> {
@@ -51,17 +51,17 @@ export async function upsertInstallation(db: Db, installation: Installation, fro
     .values(values)
     .onConflictDoUpdate({ target: githubInstallation.id, set: fromGithub ? { ...values, deletedAt: null } : values })
 
-  const own = async () => (await db.select({ id: business.id }).from(business).where(eq(business.installationId, installation.id)))[0]?.id
+  const own = async () => (await db.select({ id: githubAccount.id }).from(githubAccount).where(eq(githubAccount.installationId, installation.id)))[0]?.id
   const found = await own()
   if (found) return found
 
   const [previous] = await db
-    .select({ id: business.id })
-    .from(business)
-    .innerJoin(githubInstallation, eq(githubInstallation.id, business.installationId))
+    .select({ id: githubAccount.id })
+    .from(githubAccount)
+    .innerJoin(githubInstallation, eq(githubInstallation.id, githubAccount.installationId))
     .where(and(eq(githubInstallation.accountId, installation.account.id), isNotNull(githubInstallation.deletedAt)))
   if (previous) {
-    await db.update(business).set({ installationId: installation.id }).where(eq(business.id, previous.id))
+    await db.update(githubAccount).set({ installationId: installation.id }).where(eq(githubAccount.id, previous.id))
     return previous.id
   }
 
@@ -70,10 +70,10 @@ export async function upsertInstallation(db: Db, installation: Installation, fro
     const slug = n === 1 ? base : `${base}-${n}`
     try {
       const inserted = await db
-        .insert(business)
+        .insert(githubAccount)
         .values({ id: crypto.randomUUID(), slug, name: installation.account.login, installationId: installation.id })
-        .onConflictDoNothing({ target: business.installationId })
-        .returning({ id: business.id })
+        .onConflictDoNothing({ target: githubAccount.installationId })
+        .returning({ id: githubAccount.id })
       return inserted[0]?.id ?? (await own())!
     } catch (error) {
       if (!isUniqueViolation(error)) throw error
@@ -85,8 +85,8 @@ export async function upsertInstallation(db: Db, installation: Installation, fro
 /** Reads the installation and every repo it grants from GitHub; repos it no longer grants are marked removed. */
 export async function syncInstallation(db: Db, api: GithubApi, installationId: number): Promise<string> {
   const installation = await api.installation(installationId)
-  const businessId = await upsertInstallation(db, installation, true)
-  if (installation.suspended_at) return businessId
+  const accountId = await upsertInstallation(db, installation, true)
+  if (installation.suspended_at) return accountId
   const repos = await api.installationRepos(installationId)
   await upsertRepos(db, installationId, repos, true)
   const kept = repos.map(repo => repo.id)
@@ -101,15 +101,15 @@ export async function syncInstallation(db: Db, api: GithubApi, installationId: n
       ),
     )
   await db.update(githubInstallation).set({ syncedAt: new Date() }).where(eq(githubInstallation.id, installationId))
-  return businessId
+  return accountId
 }
 
 /**
- * Whoever installed the App owns its business, if they have signed in here: on a personal account only its own user
- * can install, and on an org only an owner (or a member allowed to manage Apps). Without this, the business appeared
+ * Whoever installed the App owns its account, if they have signed in here: on a personal account only its own user
+ * can install, and on an org only an owner (or a member allowed to manage Apps). Without this, the account appeared
  * only after the installer opened the onboarding page.
  */
-async function ownByInstaller(db: Db, businessId: string, installation: Installation, senderId: number): Promise<void> {
+async function ownByInstaller(db: Db, accountId: string, installation: Installation, senderId: number): Promise<void> {
   if (installation.account.type === 'User' && installation.account.id !== senderId) return
   const [installer] = await db
     .select({ userId: account.userId })
@@ -118,8 +118,8 @@ async function ownByInstaller(db: Db, businessId: string, installation: Installa
   if (!installer) return
   await db
     .insert(membership)
-    .values({ businessId, userId: installer.userId, role: 'owner' })
-    .onConflictDoUpdate({ target: [membership.businessId, membership.userId], set: { role: 'owner' } })
+    .values({ accountId, userId: installer.userId, role: 'owner' })
+    .onConflictDoUpdate({ target: [membership.accountId, membership.userId], set: { role: 'owner' } })
 }
 
 /** Records a delivery id; false when it was already applied (a redelivery or a replay). */
@@ -145,8 +145,8 @@ export async function applyWebhook(db: Db, api: GithubApi, delivery: WebhookEven
       }
       // GitHub's API is the truth for what exists now; a sync reads it (and a 404 means it is gone).
       if (delivery.action === 'created' || delivery.action === 'new_permissions_accepted' || delivery.action === 'unsuspend') {
-        const businessId = await syncInstallation(db, api, id)
-        if (delivery.action === 'created' && delivery.sender) await ownByInstaller(db, businessId, delivery.installation, delivery.sender.id)
+        const accountId = await syncInstallation(db, api, id)
+        if (delivery.action === 'created' && delivery.sender) await ownByInstaller(db, accountId, delivery.installation, delivery.sender.id)
         return
       }
       await upsertInstallation(db, delivery.installation, false)

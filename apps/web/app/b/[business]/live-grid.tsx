@@ -7,7 +7,7 @@ import { runProgress } from '../../../src/results/progress.ts'
 import { runChecksAction } from '../../actions.ts'
 import { Submit } from '../../_ui/submit.tsx'
 import { usePaneHref } from './panes.tsx'
-import { ProjectGrid } from './project-grid.tsx'
+import { GroupedGrid } from './grouped-grid.tsx'
 import Link from 'next/link'
 
 const POLL_MS = 1500
@@ -106,11 +106,11 @@ export function LiveGrid({ slug, initial, active }: { slug: string; initial: Gri
       </h2>
       <RunStatus slug={slug} grid={grid} />
       {grid.business.assets.length > 0 && (
-        <ProjectGrid
+        <GroupedGrid
           business={grid.business}
           packs={grid.packs}
           cells={grid.cells}
-          projects={grid.projects}
+          groups={grid.groups}
           workers={[]}
           active={active}
           onOpenCell={cell => router.push(paneHref('cell', `${cell.asset}:${cell.item}`), { scroll: false })}

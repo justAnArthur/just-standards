@@ -9,7 +9,8 @@ import { signedInPage } from '../../_ui/session.ts'
 import { Shell } from '../../_ui/shell.tsx'
 import { Step, Steps } from '../../_ui/steps.tsx'
 import { WaitingForGithub } from '../../_ui/waiting.tsx'
-import { pickReposAction } from '../../actions.ts'
+import { addWebsiteBusinessAction, pickReposAction } from '../../actions.ts'
+import { AddWebsite } from '../../b/[business]/forms.tsx'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,8 +19,8 @@ const REFRESH_MS = 60 * 60_000
 
 /**
  * Steps 2 and 3: GitHub sends people here after installing the App (`installation_id`, `setup_action`). Every
- * installation the user's GitHub token reaches becomes (or joins them to) a business; each one is named and its repos
- * are picked here. Back before GitHub has the installation, the page waits for it.
+ * installation the user's GitHub token reaches becomes (or joins them to) an account; its repos are picked here, each
+ * one a business. Back before GitHub has the installation, the page waits for it.
  */
 export default async function PickRepos({ searchParams }: { searchParams: Promise<{ installation_id?: string; setup_action?: string }> }) {
   const session = await signedInPage()
@@ -54,8 +55,8 @@ export default async function PickRepos({ searchParams }: { searchParams: Promis
     }
     await syncMemberships(database, user.id, roles)
   }
-  // The sidebar's businesses are read before the sync above: read them again.
-  const { businesses, nav } = await signedInPage()
+  // The sidebar's accounts are read before the sync above: read them again.
+  const { accounts, nav } = await signedInPage()
   const install = installUrl()
   const requested = params.setup_action === 'request'
   const waiting = Boolean(token && fresh && !requested && !reached.has(fresh))
@@ -75,17 +76,21 @@ export default async function PickRepos({ searchParams }: { searchParams: Promis
     </>
   )
 
-  if (businesses.length === 0 || waiting || requested)
+  if (accounts.length === 0 || waiting || requested)
     return (
       <Shell login={user.login} businesses={nav} crumbs={crumbs}>
-        <Steps title="Install the GitHub App" lead="Each account or organization it's installed on becomes a business." alerts={alerts}>
+        <Steps
+          title="Install the GitHub App"
+          lead="Each account or organization it's installed on becomes an account here; each repo you pick in it, a business."
+          alerts={alerts}
+        >
           {waiting || requested ? (
             <>
               <Step number={STEP.signIn} title={TITLE.signIn} state="done" summary={`Signed in as @${user.login}`} />
               <Step number={STEP.install} title={TITLE.install} state="current">
                 {requested ? (
                   <p role="status" className="text-body text-muted-foreground">
-                    GitHub sent the request to the organization's owners. Once one of them approves it, the business shows up here.
+                    GitHub sent the request to the organization's owners. Once one of them approves it, the account shows up here.
                   </p>
                 ) : (
                   <WaitingForGithub install={install} />
@@ -109,27 +114,34 @@ export default async function PickRepos({ searchParams }: { searchParams: Promis
           </p>
           <h1 className="text-display text-foreground">{TITLE.repos}</h1>
           <p className="text-body text-muted-foreground">
-            Each account the App is installed on is a business. Its assets are the repos you pick; you add its websites next.
+            Each repo you pick is a business of its own, under its account; you add its websites next. A website with no repo can be a business too.
           </p>
         </header>
         {alerts}
         {await Promise.all(
-          businesses.map(async business => (
-            <RepoPicker
-              key={business.id}
-              slug={business.slug}
-              name={business.name}
-              account={business.account}
-              repos={(await reposOf(database, business.id)).map(repo => ({
-                id: repo.id,
-                fullName: repo.fullName,
-                private: repo.private,
-                archived: repo.archived,
-                picked: repo.picked,
-              }))}
-              manage={install}
-              action={pickReposAction.bind(null, business.slug)}
-            />
+          accounts.map(async account => (
+            <div key={account.id} className="flex flex-col gap-3">
+              <RepoPicker
+                slug={account.slug}
+                account={account.login}
+                repos={(await reposOf(database, account.id)).map(repo => ({
+                  id: repo.id,
+                  fullName: repo.fullName,
+                  private: repo.private,
+                  archived: repo.archived,
+                  picked: repo.picked,
+                  ...(repo.business ? { business: repo.business } : {}),
+                }))}
+                manage={install}
+                action={pickReposAction.bind(null, account.slug)}
+              />
+              <details className="px-1">
+                <summary className="cursor-pointer text-caption text-muted-foreground">A website with no repo in @{account.login}</summary>
+                <div className="pt-2">
+                  <AddWebsite add={addWebsiteBusinessAction.bind(null, account.slug)} suggested={[]} label="Its URL, as a business of its own" />
+                </div>
+              </details>
+            </div>
           )),
         )}
         {install && (

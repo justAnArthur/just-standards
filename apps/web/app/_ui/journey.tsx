@@ -1,5 +1,5 @@
-// The journey's steps every setup screen shows, numbered once: the account's (sign in, install the App) and then a
-// business's (repos, standards, websites and context, a machine, the first run).
+// The journey's steps every setup screen shows, numbered once: the account's (sign in, install the App, pick repos) and
+// then a business's (standards, websites and context, a machine, the first run).
 import type { ReactNode } from 'react'
 import { LinkButton } from './link-button.tsx'
 import type { StepState } from './setup-state.ts'
@@ -10,7 +10,7 @@ export const STEP = { signIn: 1, install: 2, repos: 3, standards: 4, details: 5,
 export const TITLE = {
   signIn: 'Sign in with GitHub',
   install: 'Install the GitHub App',
-  repos: 'Name the business and pick its repos',
+  repos: 'Pick repos: a business each',
   standards: 'Pick standards',
   details: 'Assets: websites and standards',
   machine: 'Connect your machine',
@@ -28,8 +28,8 @@ export function InstallBody({ install }: { install?: string }) {
   return (
     <>
       <p className="text-body text-muted-foreground">
-        The App reads the repos you pick, and later opens pull requests for Fix runs. Install it on your account or an organization: each one becomes a
-        business.
+        The App reads the repos you pick, and later opens pull requests for Fix runs. Install it on your account or an organization: each one becomes an account
+        here, and each repo you pick in it a business.
       </p>
       <div className="flex flex-wrap gap-2">
         <LinkButton href={install} external size="compact" trailingIcon="arrow-right">

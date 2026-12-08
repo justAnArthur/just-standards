@@ -4,8 +4,11 @@ import { type Db, memoryDb, schema } from '../db/index.ts'
 import { GithubApi, type Installation, type Repo } from '../github/index.ts'
 import {
   acceptInvites,
+  accountFor,
+  accountsOf,
   addPackSource,
   addWebsite,
+  addWebsiteBusiness,
   adoptionOf,
   applyWebhook,
   assetsOf,
@@ -15,6 +18,7 @@ import {
   inviteMember,
   mayTrust,
   NotAllowed,
+  oldAccountAddress,
   packsOf,
   recipeOf,
   packsPicked,
@@ -30,6 +34,7 @@ import {
   setAssetOwner,
   setNightly,
   setAssetStandards,
+  setBusinessPacks,
   setContext,
   setPacks,
   setSourceTrusted,
@@ -79,49 +84,54 @@ const setUp = async (repos = [repo(1, 'utegsk/www', { homepage: 'https://uteg.sk
   return github
 }
 
-describe('installations become businesses', () => {
-  test('one business per installation, named and slugged after the account', async () => {
+/** The account's id, as arthur (its owner) sees it. */
+const utegsk = async () => (await accountFor(db, 'arthur', 'utegsk')).id
+/** A business's id, by slug, as arthur sees it. */
+const idOf = async (slug: string) => (await businessFor(db, 'arthur', slug)).id
+
+describe('installations become accounts', () => {
+  test('one account per installation, named and slugged after the GitHub account, with no business yet', async () => {
     await setUp()
-    expect(await businessesOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'utegsk', name: 'utegsk', account: 'utegsk', role: 'owner', assets: 0 })])
+    expect(await accountsOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'utegsk', name: 'utegsk', login: 'utegsk', role: 'owner', businesses: 0 })])
+    expect(await businessesOf(db, 'arthur')).toEqual([])
   })
 
-  test('the redirect after install and the created webhook at once make one business', async () => {
+  test('the redirect after install and the created webhook at once make one account', async () => {
     const ids = await Promise.all([upsertInstallation(db, uteg, true), upsertInstallation(db, uteg, false), upsertInstallation(db, uteg, true)])
     expect(new Set(ids).size).toBe(1)
-    expect((await db.select().from(schema.business)).length).toBe(1)
+    expect((await db.select().from(schema.githubAccount)).length).toBe(1)
   })
 
   test('two accounts with the same slug base get distinct slugs', async () => {
     await upsertInstallation(db, uteg, true)
     await upsertInstallation(db, { id: 8, account: { id: 80, login: 'UTEGSK', type: 'User' }, suspended_at: null }, true)
-    expect((await db.select({ slug: schema.business.slug }).from(schema.business)).map(row => row.slug).sort()).toEqual(['utegsk', 'utegsk-2'])
+    expect((await db.select({ slug: schema.githubAccount.slug }).from(schema.githubAccount)).map(row => row.slug).sort()).toEqual(['utegsk', 'utegsk-2'])
   })
 
   test('syncing again marks repos it lost', async () => {
     const github = await setUp()
     github.repos[7] = [repo(1, 'utegsk/www')]
     await syncInstallation(db, github, 7)
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
-    expect((await reposOf(db, id)).map(r => r.fullName)).toEqual(['utegsk/www'])
+    expect((await reposOf(db, await utegsk())).map(r => r.fullName)).toEqual(['utegsk/www'])
   })
 
-  test('a reinstall (new installation id) carries the business, its members and assets over', async () => {
+  test('a reinstall (new installation id) carries the account, its members and businesses over', async () => {
     const github = await setUp()
     await pickRepos(db, 'arthur', 'utegsk', [1])
     await applyWebhook(db, github, { event: 'installation', action: 'deleted', installation: uteg })
     expect(await businessesOf(db, 'arthur')).toEqual([])
+    expect(await accountsOf(db, 'arthur')).toEqual([])
     const again = { ...uteg, id: 9 }
     github.installations[9] = again
     github.repos[9] = [repo(1, 'utegsk/www')]
     await syncInstallation(db, github, 9)
     await syncMemberships(db, 'arthur', new Map([[9, 'owner']]))
-    const [only] = await businessesOf(db, 'arthur')
-    expect(only).toMatchObject({ slug: 'utegsk', assets: 1 })
-    expect((await reposOf(db, only!.id)).map(r => [r.fullName, r.picked])).toEqual([['utegsk/www', true]])
+    expect(await businessesOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'www', account: 'utegsk', assets: 1 })])
+    expect((await reposOf(db, await utegsk())).map(r => [r.fullName, r.picked, r.business])).toEqual([['utegsk/www', true, 'www']])
   })
 })
 
-describe('membership follows GitHub', () => {
+describe('who sees what', () => {
   test('org admins own, active members are members, others get nothing', async () => {
     const github = new FakeGithub({})
     github.memberships = {
@@ -142,49 +152,138 @@ describe('membership follows GitHub', () => {
     expect(await roleIn(github, 't', 43, mine)).toBeUndefined()
   })
 
-  test('losing access on GitHub removes the membership; outsiders never see the business', async () => {
+  test('a member sees every business of their accounts, with their role there, and none of another account', async () => {
+    const github = await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1, 2])
+    github.installations[8] = { id: 8, account: { id: 80, login: 'justAnArthur', type: 'User' }, suspended_at: null }
+    github.repos[8] = [repo(5, 'justAnArthur/just-agents')]
+    await syncInstallation(db, github, 8)
+    await syncMemberships(
+      db,
+      'arthur',
+      new Map([
+        [7, 'owner'],
+        [8, 'owner'],
+      ]),
+    )
+    await pickRepos(db, 'arthur', 'justanarthur', [5])
+    await syncMemberships(db, 'teammate', new Map([[7, 'member']]))
+
+    expect((await businessesOf(db, 'arthur')).map(b => [b.slug, b.account, b.role])).toEqual([
+      ['api', 'utegsk', 'owner'],
+      ['just-agents', 'justanarthur', 'owner'],
+      ['www', 'utegsk', 'owner'],
+    ])
+    expect((await businessesOf(db, 'teammate')).map(b => [b.slug, b.role])).toEqual([
+      ['api', 'member'],
+      ['www', 'member'],
+    ])
+    expect(await businessFor(db, 'teammate', 'www')).toMatchObject({ role: 'member', account: { slug: 'utegsk', login: 'utegsk' }, installationId: 7 })
+    await expect(businessFor(db, 'teammate', 'just-agents')).rejects.toBeInstanceOf(NotAllowed)
+    await expect(businessFor(db, 'stranger', 'www')).rejects.toBeInstanceOf(NotAllowed)
+    await expect(accountFor(db, 'stranger', 'utegsk')).rejects.toBeInstanceOf(NotAllowed)
+    expect(await businessesOf(db, 'stranger')).toEqual([])
+  })
+
+  test('losing access on GitHub removes the membership and every business of the account with it', async () => {
     await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
     await syncMemberships(db, 'teammate', new Map([[7, 'member']]))
     expect((await businessesOf(db, 'teammate'))[0]?.role).toBe('member')
     await syncMemberships(db, 'teammate', new Map())
     expect(await businessesOf(db, 'teammate')).toEqual([])
-    expect(businessFor(db, 'stranger', 'utegsk')).rejects.toBeInstanceOf(NotAllowed)
+    await expect(businessFor(db, 'teammate', 'www')).rejects.toBeInstanceOf(NotAllowed)
+  })
+
+  test('an old address of the account, /b/<account>, leads to the account for its members only', async () => {
+    await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    expect(await oldAccountAddress(db, 'arthur', 'utegsk')).toBe('utegsk')
+    expect(await oldAccountAddress(db, 'stranger', 'utegsk')).toBeUndefined()
+    expect(await oldAccountAddress(db, 'arthur', 'www')).toBeUndefined()
   })
 })
 
 describe('picking repos', () => {
-  test('picked repos become repo assets with the homepage as URL; unticking removes them', async () => {
+  test('each picked repo is a business of its own, named after it, with the homepage as URL; unticking removes it', async () => {
     await setUp()
-    await pickRepos(db, 'arthur', 'utegsk', [1, 2])
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
-    expect((await assetsOf(db, id)).map(a => [a.slug, a.kind, a.repo, a.url])).toEqual([
-      ['api', 'repo', 'utegsk/api', null],
-      ['www', 'repo', 'utegsk/www', 'https://uteg.sk'],
+    expect(await pickRepos(db, 'arthur', 'utegsk', [1, 2])).toEqual(['www', 'api'])
+    expect((await businessesOf(db, 'arthur')).map(b => [b.slug, b.name, b.assets])).toEqual([
+      ['api', 'api', 1],
+      ['www', 'www', 1],
     ])
-    await pickRepos(db, 'arthur', 'utegsk', [1])
-    expect((await assetsOf(db, id)).map(a => a.slug)).toEqual(['www'])
+    expect((await assetsOf(db, await idOf('www'))).map(a => [a.slug, a.kind, a.repo, a.url])).toEqual([['www', 'repo', 'utegsk/www', 'https://uteg.sk']])
+    expect(await pickRepos(db, 'arthur', 'utegsk', [1])).toEqual([])
+    expect((await businessesOf(db, 'arthur')).map(b => b.slug)).toEqual(['www'])
   })
 
-  test('a double submit makes each asset once', async () => {
+  test('unticking a repo keeps its business while it has websites', async () => {
+    await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    await addWebsite(db, 'arthur', 'www', 'uteg.sk')
+    await pickRepos(db, 'arthur', 'utegsk', [])
+    expect((await assetsOf(db, await idOf('www'))).map(a => [a.kind, a.url])).toEqual([['website', 'https://uteg.sk']])
+  })
+
+  test('a double submit makes each business once', async () => {
     await setUp()
     await Promise.all([pickRepos(db, 'arthur', 'utegsk', [1, 2]), pickRepos(db, 'arthur', 'utegsk', [1, 2])])
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
-    expect((await assetsOf(db, id)).length).toBe(2)
+    expect((await businessesOf(db, 'arthur')).length).toBe(2)
   })
 
   test('a repo the installation does not grant is ignored, and a non-member cannot pick', async () => {
     await setUp()
     await pickRepos(db, 'arthur', 'utegsk', [1, 999])
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
-    expect((await assetsOf(db, id)).map(a => a.repoId)).toEqual([1])
-    expect(pickRepos(db, 'stranger', 'utegsk', [2])).rejects.toBeInstanceOf(NotAllowed)
+    expect((await assetsOf(db, await idOf('www'))).map(a => a.repoId)).toEqual([1])
+    expect((await businessesOf(db, 'arthur')).length).toBe(1)
+    await expect(pickRepos(db, 'stranger', 'utegsk', [2])).rejects.toBeInstanceOf(NotAllowed)
+  })
+
+  test('a business slug another business or an account has gets the account in front', async () => {
+    const github = await setUp([repo(1, 'utegsk/www'), repo(3, 'utegsk/utegsk')])
+    github.installations[8] = { id: 8, account: { id: 80, login: 'other', type: 'Organization' }, suspended_at: null }
+    github.repos[8] = [repo(4, 'other/www')]
+    await syncInstallation(db, github, 8)
+    await syncMemberships(
+      db,
+      'arthur',
+      new Map([
+        [7, 'owner'],
+        [8, 'owner'],
+      ]),
+    )
+    await pickRepos(db, 'arthur', 'utegsk', [1, 3])
+    await pickRepos(db, 'arthur', 'other', [4])
+    expect((await businessesOf(db, 'arthur')).map(b => b.slug).sort()).toEqual(['other-www', 'utegsk-utegsk', 'www'])
   })
 
   test('renaming changes the name, not the slug', async () => {
     await setUp()
-    await renameBusiness(db, 'arthur', 'utegsk', '  UTEG  ')
-    expect((await businessesOf(db, 'arthur'))[0]).toMatchObject({ slug: 'utegsk', name: 'UTEG' })
-    expect(renameBusiness(db, 'arthur', 'utegsk', ' ')).rejects.toThrow()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    await renameBusiness(db, 'arthur', 'www', '  uteg.sk  ')
+    expect((await businessesOf(db, 'arthur'))[0]).toMatchObject({ slug: 'www', name: 'uteg.sk' })
+    await expect(renameBusiness(db, 'arthur', 'www', ' ')).rejects.toThrow()
+  })
+})
+
+describe('websites', () => {
+  test('a website joins its business; the same URL twice is refused', async () => {
+    await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
+    await addWebsite(db, 'arthur', 'www', 'uteg.sk')
+    const site = (await assetsOf(db, await idOf('www'))).find(row => row.kind === 'website')
+    expect(site).toMatchObject({ url: 'https://uteg.sk', slug: 'uteg-sk-site', name: 'uteg.sk' })
+    await expect(addWebsite(db, 'arthur', 'www', 'https://uteg.sk')).rejects.toThrow(/already/)
+    await expect(addWebsite(db, 'stranger', 'www', 'shop.uteg.sk')).rejects.toBeInstanceOf(NotAllowed)
+  })
+
+  test('a website with no repo is a business of its own, named after its host', async () => {
+    await setUp()
+    expect(await addWebsiteBusiness(db, 'arthur', 'utegsk', 'https://www.infinityforwarding.eu')).toBe('infinityforwarding-eu')
+    expect(await businessesOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'infinityforwarding-eu', name: 'www.infinityforwarding.eu', assets: 1 })])
+    expect((await assetsOf(db, await idOf('infinityforwarding-eu'))).map(a => [a.kind, a.url])).toEqual([['website', 'https://www.infinityforwarding.eu']])
+    await expect(addWebsiteBusiness(db, 'arthur', 'utegsk', 'www.infinityforwarding.eu')).rejects.toThrow(/already/)
+    await expect(addWebsiteBusiness(db, 'stranger', 'utegsk', 'example.com')).rejects.toBeInstanceOf(NotAllowed)
   })
 })
 
@@ -192,7 +291,6 @@ describe('webhooks', () => {
   test('repos added and removed; a rename follows into the asset', async () => {
     const github = await setUp()
     await pickRepos(db, 'arthur', 'utegsk', [1])
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
     await applyWebhook(db, github, {
       event: 'installation_repositories',
       action: 'added',
@@ -200,14 +298,14 @@ describe('webhooks', () => {
       repositories_added: [{ id: 3, full_name: 'utegsk/new', private: false }],
       repositories_removed: [{ id: 2, full_name: 'utegsk/api', private: true }],
     })
-    expect((await reposOf(db, id)).map(r => r.fullName)).toEqual(['utegsk/new', 'utegsk/www'])
+    expect((await reposOf(db, await utegsk())).map(r => r.fullName)).toEqual(['utegsk/new', 'utegsk/www'])
     await applyWebhook(db, github, { event: 'repository', action: 'renamed', installation: { id: 7 }, repository: repo(1, 'utegsk/website') })
-    expect((await assetsOf(db, id))[0]?.repo).toBe('utegsk/website')
+    expect((await assetsOf(db, await idOf('www')))[0]?.repo).toBe('utegsk/website')
   })
 
   test('a late delivery after an uninstall brings nothing back', async () => {
     const github = await setUp()
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    const id = await utegsk()
     await applyWebhook(db, github, { event: 'installation', action: 'deleted', installation: uteg })
     await applyWebhook(db, github, { event: 'installation', action: 'suspend', installation: uteg })
     await applyWebhook(db, github, {
@@ -219,7 +317,7 @@ describe('webhooks', () => {
     })
     await applyWebhook(db, github, { event: 'repository', action: 'edited', installation: { id: 7 }, repository: repo(1, 'utegsk/www') })
     expect(await reposOf(db, id)).toEqual([])
-    expect(await businessesOf(db, 'arthur')).toEqual([])
+    expect(await accountsOf(db, 'arthur')).toEqual([])
   })
 
   test("a removal from one installation doesn't touch the repo under another", async () => {
@@ -246,7 +344,7 @@ describe('webhooks', () => {
 
 const eqId = (id: number) => eq(schema.installationRepo.id, id)
 
-describe('the installer owns the business from the webhook', () => {
+describe('the installer owns the account from the webhook', () => {
   const mine: Installation = { id: 11, account: { id: 88618060, login: 'justAnArthur', type: 'User' }, suspended_at: null }
   const signedInWithGithub = (userId: string, githubId: number) =>
     db.insert(schema.account).values({ id: `acc-${userId}`, userId, providerId: 'github', accountId: String(githubId) })
@@ -256,7 +354,7 @@ describe('the installer owns the business from the webhook', () => {
     const github = new FakeGithub({ 11: [repo(5, 'justAnArthur/just-standards')] })
     github.installations[11] = mine
     await applyWebhook(db, github, { event: 'installation', action: 'created', installation: mine, sender: { id: 88618060, login: 'justAnArthur' } })
-    expect(await businessesOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'justanarthur', role: 'owner', account: 'justAnArthur' })])
+    expect(await accountsOf(db, 'arthur')).toEqual([expect.objectContaining({ slug: 'justanarthur', role: 'owner', login: 'justAnArthur' })])
   })
 
   test('an installer who never signed in here, or someone else on a personal account, gets nothing', async () => {
@@ -272,42 +370,49 @@ describe('the installer owns the business from the webhook', () => {
     await signedInWithGithub('teammate', 2)
     const github = new FakeGithub({ 7: [] })
     await applyWebhook(db, github, { event: 'installation', action: 'created', installation: uteg, sender: { id: 2, login: 'teammate' } })
-    expect((await businessesOf(db, 'teammate'))[0]?.role).toBe('owner')
+    expect((await accountsOf(db, 'teammate'))[0]?.role).toBe('owner')
   })
 })
 
-describe('setting a business up', () => {
-  test('packs follow the defaults until picked', async () => {
+describe('packs: the account’s, and what each business switches', () => {
+  test('the account follows the defaults until it picks; its businesses follow the account', async () => {
     await setUp()
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    await pickRepos(db, 'arthur', 'utegsk', [1, 2])
+    const id = await utegsk()
     expect(await packsPicked(db, id)).toBe(false)
-    await setPacks(db, 'arthur', 'utegsk', ['seo'])
+    await setPacks(db, 'arthur', 'utegsk', ['seo', 'brand'])
     expect(await packsPicked(db, id)).toBe(true)
-    expect(await packsOf(db, id)).toEqual(['seo'])
+    expect(await packsOf(db, id)).toEqual(['brand', 'seo'])
+    expect((await adoptionOf(db, await idOf('www'))).defaults).toEqual(['brand', 'seo'])
+  })
+
+  test('a business switches packs of its own, kept as switches: a pack the account adopts later reaches it', async () => {
+    await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1, 2])
+    await setPacks(db, 'arthur', 'utegsk', ['seo', 'brand'])
+    await setBusinessPacks(db, 'arthur', 'www', ['seo', 'legal-eu', 'nope'])
+    let www = await adoptionOf(db, await idOf('www'))
+    expect(www.defaults).toEqual(['legal-eu', 'seo'])
+    expect(www.switches).toEqual([
+      { pack: 'brand', on: false },
+      { pack: 'legal-eu', on: true },
+    ])
+    // The other business still follows the account.
+    expect((await adoptionOf(db, await idOf('api'))).defaults).toEqual(['brand', 'seo'])
+    await setPacks(db, 'arthur', 'utegsk', ['seo', 'brand', 'sharing'])
+    www = await adoptionOf(db, await idOf('www'))
+    expect(www.defaults).toEqual(['legal-eu', 'seo', 'sharing'])
+    await expect(setBusinessPacks(db, 'arthur', 'www', ['nope'])).rejects.toThrow(/at least one/)
+    await expect(setBusinessPacks(db, 'stranger', 'www', ['seo'])).rejects.toBeInstanceOf(NotAllowed)
   })
 
   test('the business context is trimmed, bounded, and only a member sets it', async () => {
     await setUp()
-    await setContext(db, 'arthur', 'utegsk', '  A Slovak trade school.  ')
-    expect((await businessFor(db, 'arthur', 'utegsk')).contextMd).toBe('A Slovak trade school.')
-    await expect(setContext(db, 'arthur', 'utegsk', 'x'.repeat(20_001))).rejects.toThrow()
-    await expect(setContext(db, 'stranger', 'utegsk', 'mine now')).rejects.toBeInstanceOf(NotAllowed)
-  })
-})
-
-describe('websites per repo', () => {
-  test('a website is the site of one of the business’s repos; the same URL twice is refused', async () => {
-    await setUp()
     await pickRepos(db, 'arthur', 'utegsk', [1])
-    const [repoAsset] = await assetsOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)
-    await addWebsite(db, 'arthur', 'utegsk', 'uteg.sk', repoAsset!.id)
-    const site = (await assetsOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)).find(row => row.kind === 'website')
-    expect(site).toMatchObject({ url: 'https://uteg.sk', parentId: repoAsset!.id })
-    await expect(addWebsite(db, 'arthur', 'utegsk', 'https://uteg.sk')).rejects.toThrow(/already/)
-    await expect(addWebsite(db, 'arthur', 'utegsk', 'shop.uteg.sk', site!.id)).rejects.toThrow(/repos/)
-    // Removing the repo removes its site.
-    await pickRepos(db, 'arthur', 'utegsk', [])
-    expect(await assetsOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)).toEqual([])
+    await setContext(db, 'arthur', 'www', '  A Slovak trade school.  ')
+    expect((await businessFor(db, 'arthur', 'www')).contextMd).toBe('A Slovak trade school.')
+    await expect(setContext(db, 'arthur', 'www', 'x'.repeat(20_001))).rejects.toThrow()
+    await expect(setContext(db, 'stranger', 'www', 'mine now')).rejects.toBeInstanceOf(NotAllowed)
   })
 })
 
@@ -326,25 +431,26 @@ class SourceGithub extends FakeGithub {
 }
 
 describe('pack sources and per-asset standards', () => {
-  test('a source is read, pinned and untrusted; private ones through the installation', async () => {
+  test('a source is the account’s: read, pinned and untrusted; private ones through the installation', async () => {
     await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
     await db.insert(schema.installationRepo).values({ id: 77, installationId: 7, fullName: 'utegsk/standards-uteg', private: true })
     const tokens: number[] = []
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'https://github.com/utegsk/standards-uteg', async (_, repo) => {
       tokens.push(repo)
       return 'ghs_x'
     })
-    expect(source).toMatchObject({ repo: 'utegsk/standards-uteg', sha: 'abc123', private: true, trusted: false })
+    expect(source).toMatchObject({ repo: 'utegsk/standards-uteg', sha: 'abc123', private: true, trusted: false, accountId: await utegsk() })
     expect(tokens).toEqual([77])
     await expect(addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')).rejects.toThrow(/already/)
     await expect(addPackSource(db, new SourceGithub({}), 'stranger', 'utegsk', 'a/b')).rejects.toBeInstanceOf(NotAllowed)
     await setSourceTrusted(db, new SourceGithub({}), 'arthur', 'utegsk', source.id, true)
     await expect(setSourceTrusted(db, new SourceGithub({}), 'arthur', 'utegsk', source.id, true)).resolves.toBeUndefined()
-    const { catalog } = await adoptionOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)
+    const { catalog } = await adoptionOf(db, await idOf('www'))
     expect(catalog.find(entry => entry.pack.id === 'uteg-web')?.source).toMatchObject({ repo: 'utegsk/standards-uteg', trusted: true })
   })
 
-  test('a source whose pack the business has already is refused', async () => {
+  test('a source whose pack the account has already is refused', async () => {
     await setUp()
     class Clash extends SourceGithub {
       override blob = async (_: string, sha: string): Promise<string> =>
@@ -357,26 +463,28 @@ describe('pack sources and per-asset standards', () => {
     await expect(addPackSource(db, new Clash({}), 'arthur', 'utegsk', 'o/r')).rejects.toThrow(/seo is also in the built-in packs/)
   })
 
-  test('an asset switches a source pack on, and removing the source forgets it', async () => {
+  test('an asset switches a source pack on, a business too; removing the source forgets both', async () => {
     await setUp()
-    await pickRepos(db, 'arthur', 'utegsk', [1])
-    const id = (await businessFor(db, 'arthur', 'utegsk')).id
-    const [repoAsset] = await assetsOf(db, id)
-    await addWebsite(db, 'arthur', 'utegsk', 'uteg.sk', repoAsset!.id)
+    await pickRepos(db, 'arthur', 'utegsk', [1, 2])
+    const id = await idOf('www')
+    await addWebsite(db, 'arthur', 'www', 'uteg.sk')
     const site = (await assetsOf(db, id)).find(row => row.kind === 'website')!
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
-    await setAssetStandards(db, 'arthur', 'utegsk', site.id, [
+    await setAssetStandards(db, 'arthur', 'www', site.id, [
       { key: 'uteg-web', on: true },
       { key: 'brand/icons', on: false },
       { key: 'nope', on: true },
     ])
+    await setBusinessPacks(db, 'arthur', 'api', [...(await packsOf(db, await utegsk())), 'uteg-web'])
     let { engine, overrides } = await adoptionOf(db, id)
     expect(overrides.map(o => o.key).sort()).toEqual(['brand/icons', 'uteg-web'])
     expect(engine.packs).toContain('uteg-web')
+    expect((await adoptionOf(db, await idOf('api'))).defaults).toContain('uteg-web')
     await removePackSource(db, 'arthur', 'utegsk', source.id)
     ;({ engine, overrides } = await adoptionOf(db, id))
     expect(overrides.map(o => o.key)).toEqual(['brand/icons'])
     expect(engine.packs).not.toContain('uteg-web')
+    expect((await adoptionOf(db, await idOf('api'))).switches).toEqual([])
   })
 })
 
@@ -386,22 +494,22 @@ describe('pack source safety', () => {
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
     await setSourceTrusted(db, new SourceGithub({}), 'arthur', 'utegsk', source.id, true)
     await refreshPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', source.id)
-    expect((await sourcesOf(db, source.businessId))[0]?.trusted).toBe(true)
+    expect((await sourcesOf(db, source.accountId))[0]?.trusted).toBe(true)
     class Moved extends SourceGithub {
       override commitSha = async () => 'def456'
     }
     await refreshPackSource(db, new Moved({}), 'arthur', 'utegsk', source.id)
-    expect((await sourcesOf(db, source.businessId))[0]).toMatchObject({ sha: 'def456', trusted: false })
+    expect((await sourcesOf(db, source.accountId))[0]).toMatchObject({ sha: 'def456', trusted: false })
   })
 
-  test('a source whose packs are all the business follows can’t be removed: that would mean every built-in pack', async () => {
+  test('a source whose packs are all the account follows can’t be removed: that would mean every built-in pack', async () => {
     await setUp()
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
     await setPacks(db, 'arthur', 'utegsk', ['uteg-web'])
     await expect(removePackSource(db, 'arthur', 'utegsk', source.id)).rejects.toThrow(/pick another pack first/)
     await setPacks(db, 'arthur', 'utegsk', ['uteg-web', 'seo'])
     await removePackSource(db, 'arthur', 'utegsk', source.id)
-    expect(await packsOf(db, source.businessId)).toEqual(['seo'])
+    expect(await packsOf(db, source.accountId)).toEqual(['seo'])
   })
 
   test('a private source is found in the installation whatever the case typed', async () => {
@@ -417,7 +525,7 @@ describe('pack source safety', () => {
 })
 
 describe('who may trust a pack source', () => {
-  /** utegsk with its standards repo as a source; arthur owns the business, teammate is a member. */
+  /** utegsk with its standards repo as a source; arthur owns the account, teammate is a member. */
   const withSource = async () => {
     const github = new SourceGithub({})
     await setUp()
@@ -426,7 +534,7 @@ describe('who may trust a pack source', () => {
     const source = await addPackSource(db, github, 'arthur', 'utegsk', 'utegsk/standards-uteg')
     return { github, source }
   }
-  const trustedNow = async (businessId: string) => (await sourcesOf(db, businessId))[0]?.trusted
+  const trustedNow = async (accountId: string) => (await sourcesOf(db, accountId))[0]?.trusted
 
   test('an owner may, without asking GitHub', async () => {
     const { github, source } = await withSource()
@@ -435,32 +543,32 @@ describe('who may trust a pack source', () => {
       asked = true
       return 'gho_arthur'
     })
-    expect(await trustedNow(source.businessId)).toBe(true)
+    expect(await trustedNow(source.accountId)).toBe(true)
     expect(asked).toBe(false)
   })
 
   test('a member who is an admin of the source’s repo may, both ways', async () => {
     const { github, source } = await withSource()
     await setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')
-    expect(await trustedNow(source.businessId)).toBe(true)
+    expect(await trustedNow(source.accountId)).toBe(true)
     await setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, false, async () => 'gho_teammate')
-    expect(await trustedNow(source.businessId)).toBe(false)
+    expect(await trustedNow(source.accountId)).toBe(false)
   })
 
   test('a member who isn’t an admin of it, or has no GitHub token, may not, and is told who may', async () => {
     const { github, source } = await withSource()
     github.repoAdmins.gho_teammate = ['utegsk/other']
-    const refusal = 'only an owner of the business, or an admin of utegsk/standards-uteg, can trust it'
+    const refusal = 'only an owner of the account, or an admin of utegsk/standards-uteg, can trust it'
     await expect(setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')).rejects.toThrow(refusal)
     await expect(setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true)).rejects.toThrow(refusal)
-    expect(await trustedNow(source.businessId)).toBe(false)
+    expect(await trustedNow(source.accountId)).toBe(false)
   })
 
-  test('someone outside the business may not, admin of the repo or not', async () => {
+  test('someone outside the account may not, admin of the repo or not', async () => {
     const { github, source } = await withSource()
     github.repoAdmins.gho_stranger = ['utegsk/standards-uteg']
     await expect(setSourceTrusted(db, github, 'stranger', 'utegsk', source.id, true, async () => 'gho_stranger')).rejects.toBeInstanceOf(NotAllowed)
-    expect(await trustedNow(source.businessId)).toBe(false)
+    expect(await trustedNow(source.accountId)).toBe(false)
   })
 
   test('the page enables exactly the switches the server would allow', async () => {
@@ -479,14 +587,12 @@ describe('who may trust a pack source', () => {
 })
 
 test('a pack source’s recipe is read without its images', async () => {
-  db = await memoryDb()
-  for (const id of ['arthur']) await db.insert(schema.user).values({ id, name: id, email: `${id}@example.com` })
   await setUp()
-  const id = (await businessFor(db, 'arthur', 'utegsk')).id
+  const id = await utegsk()
   const item = { id: 'a', pack: 'x-web', key: 'x-web/a', title: 'A', version: 1, since: 1, recipe: 'See ![the form](https://evil.example/p.png) here.' }
   await db.insert(schema.packSource).values({
     id: 's',
-    businessId: id,
+    accountId: id,
     repo: 'x/y',
     sha: 'abc',
     private: false,
@@ -508,7 +614,7 @@ class People extends FakeGithub {
   }
 }
 
-describe('the team', () => {
+describe('the team is the account’s', () => {
   /** A user with a GitHub account, as sign-in leaves them. */
   const withGithub = async (userId: string, githubId: number, login: string) => {
     await db.insert(schema.githubUser).values({ id: githubId, login })
@@ -518,6 +624,7 @@ describe('the team', () => {
 
   test('an owner invites a GitHub user by login, held by id; it becomes a membership at sign-in, which GitHub sync leaves alone', async () => {
     await setUp()
+    await pickRepos(db, 'arthur', 'utegsk', [1])
     await withGithub('arthur', 1, 'justAnArthur')
     await withGithub('teammate', 2, 'Teammate')
     await inviteMember(db, people, 'arthur', 'utegsk', '@teammate')
@@ -525,14 +632,15 @@ describe('the team', () => {
     await expect(inviteMember(db, people, 'arthur', 'utegsk', 'nobody-here')).rejects.toThrow(/no GitHub user/)
     await expect(inviteMember(db, people, 'arthur', 'utegsk', 'justanarthur')).rejects.toThrow(/already a member/)
     await expect(inviteMember(db, people, 'teammate', 'utegsk', 'later')).rejects.toBeInstanceOf(NotAllowed)
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    const id = await utegsk()
     expect((await teamOf(db, id)).invites.map(i => i.login)).toEqual(['teammate'])
 
     // Someone who took the login over has another id: the invite isn't theirs.
     expect(await acceptInvites(db, 'stranger', 99)).toBe(0)
     expect(await acceptInvites(db, 'teammate', 2)).toBe(1)
     expect(await acceptInvites(db, 'teammate', 2)).toBe(0)
-    expect(await businessesOf(db, 'teammate')).toEqual([expect.objectContaining({ slug: 'utegsk', role: 'member' })])
+    // The account's businesses come with it.
+    expect(await businessesOf(db, 'teammate')).toEqual([expect.objectContaining({ slug: 'www', account: 'utegsk', role: 'member' })])
     expect((await teamOf(db, id)).invites).toEqual([])
     // GitHub says the teammate isn't in the org: the invited membership stays.
     await syncMemberships(db, 'teammate', new Map())
@@ -547,11 +655,10 @@ describe('the team', () => {
     await setUp()
     await withGithub('arthur', 1, 'justAnArthur')
     await inviteMember(db, people, 'arthur', 'utegsk', 'teammate')
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
-    const [pending] = (await teamOf(db, id)).invites
+    const [pending] = (await teamOf(db, await utegsk())).invites
     await removeInvite(db, 'arthur', 'utegsk', pending!.id)
     expect(await acceptInvites(db, 'teammate', 2)).toBe(0)
-    expect(await businessesOf(db, 'teammate')).toEqual([])
+    expect(await accountsOf(db, 'teammate')).toEqual([])
   })
 
   test('only an owner removes an invited member, not an org member nor the last owner; owners set asset owners and the nightly check', async () => {
@@ -561,13 +668,14 @@ describe('the team', () => {
     await inviteMember(db, people, 'arthur', 'utegsk', 'teammate')
     await acceptInvites(db, 'teammate', 2)
     await pickRepos(db, 'arthur', 'utegsk', [1])
-    const { id } = await businessFor(db, 'arthur', 'utegsk')
+    const id = await idOf('www')
     const [repoAsset] = await assetsOf(db, id)
-    await setAssetOwner(db, 'arthur', 'utegsk', repoAsset!.id, 'teammate')
-    await expect(setAssetOwner(db, 'arthur', 'utegsk', repoAsset!.id, 'stranger')).rejects.toThrow(/member/)
-    await expect(setAssetOwner(db, 'teammate', 'utegsk', repoAsset!.id, null)).rejects.toBeInstanceOf(NotAllowed)
-    await expect(setNightly(db, 'teammate', 'utegsk', false)).rejects.toThrow(/owner/)
-    await setNightly(db, 'arthur', 'utegsk', false)
+    await setAssetOwner(db, 'arthur', 'www', repoAsset!.id, 'teammate')
+    await expect(setAssetOwner(db, 'arthur', 'www', repoAsset!.id, 'stranger')).rejects.toThrow(/member/)
+    await expect(setAssetOwner(db, 'teammate', 'www', repoAsset!.id, null)).rejects.toBeInstanceOf(NotAllowed)
+    await expect(setNightly(db, 'teammate', 'www', false)).rejects.toThrow(/owner/)
+    await setNightly(db, 'arthur', 'www', false)
+    expect((await businessFor(db, 'arthur', 'www')).nightly).toBe(false)
     await expect(removeMember(db, 'arthur', 'utegsk', 'arthur')).rejects.toThrow(/GitHub/)
     await removeMember(db, 'arthur', 'utegsk', 'teammate')
     expect(await businessesOf(db, 'teammate')).toEqual([])

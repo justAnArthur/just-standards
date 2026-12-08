@@ -1,12 +1,12 @@
-// The nightly check: each business that wants it gets one run, of the repos pushed to since they were last checked
-// and those repos' websites. Started with no user, from the cron.
+// The nightly check: each business that wants it gets one run, of its repo and websites when the repo was pushed to
+// since it was last checked. Started with no user, from the cron.
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
 import { failStale, RunInProgress } from './runs.ts'
 
-const { asset, business, checkRun, githubInstallation } = schema
+const { asset, business, checkRun, githubAccount, githubInstallation } = schema
 
 /** Per business: the run it got and on which assets, or why it got none. */
 export type NightlyOutcome = { business: string; runId: string; assets: string[]; error?: string } | { business: string; skipped: string }
@@ -36,9 +36,10 @@ export async function startNightlyRun(db: Db, businessId: string, executor: 'san
 }
 
 /**
- * The asset slugs a business's nightly run checks: its repo assets pushed to after the last run that checked them
- * (done, every item, on every asset or on that one; any trigger), or never checked, plus their websites. Empty when
- * nothing changed. `pushes` is when GitHub last saw a push, by repo id; a repo it doesn't list is left alone.
+ * The asset slugs a business's nightly run checks: when its repo was pushed to after the last run that checked it
+ * (done, every item, on every asset or on the repo; any trigger), or was never checked, the repo and its websites.
+ * Empty when nothing changed, and for a business of websites alone. `pushes` is when GitHub last saw a push, by repo
+ * id; a repo it doesn't list is left alone.
  */
 function changedAssets(
   assets: (typeof asset.$inferSelect)[],
@@ -50,27 +51,23 @@ function changedAssets(
     const run = runs.find(r => !r.assets.length || r.assets.includes(slug))
     return run && (run.startedAt ?? run.createdAt)
   }
-  const changed = new Set(
-    assets
-      .filter(a => {
-        if (a.kind !== 'repo' || !a.repoId || !pushes.has(a.repoId)) return false
-        const checked = lastChecked(a.slug)
-        const pushed = pushes.get(a.repoId)
-        return !checked || (pushed != null && pushed > checked)
-      })
-      .map(a => a.id),
-  )
-  return assets.filter(a => changed.has(a.id) || (a.parentId && changed.has(a.parentId))).map(a => a.slug)
+  const changed = assets.some(a => {
+    if (a.kind !== 'repo' || !a.repoId || !pushes.has(a.repoId)) return false
+    const checked = lastChecked(a.slug)
+    const pushed = pushes.get(a.repoId)
+    return !checked || (pushed != null && pushed > checked)
+  })
+  return changed ? assets.map(a => a.slug) : []
 }
 
-/** Why a business gets no nightly run, before GitHub is asked; undefined when it may get one. */
+/** Why a business gets no nightly run, before GitHub is asked; undefined when it may get one. Its account's installation counts. */
 const notTonight = (b: { nightly: boolean; installationId: number | null; deletedAt: Date | null; suspendedAt: Date | null }) =>
   !b.nightly ? 'nightly is off' : !b.installationId || b.deletedAt ? 'no installation' : b.suspendedAt ? 'installation suspended' : undefined
 
 /**
  * Decides and records the night's runs: per business with `nightly` on, a live installation and assets, one run of
- * its changed repos and their websites. A business's failure (GitHub refusing, say) is reported and the rest go on.
- * The runs are only recorded: the caller starts their workflows.
+ * its repo and websites when the repo changed. GitHub is asked once per installation. A business's failure (GitHub
+ * refusing, say) is reported and the rest go on. The runs are only recorded: the caller starts their workflows.
  */
 export async function nightlyRuns(
   db: Db,
@@ -84,14 +81,25 @@ export async function nightlyRuns(
       id: business.id,
       slug: business.slug,
       nightly: business.nightly,
-      installationId: business.installationId,
+      installationId: githubAccount.installationId,
       deletedAt: githubInstallation.deletedAt,
       suspendedAt: githubInstallation.suspendedAt,
     })
     .from(business)
-    .leftJoin(githubInstallation, eq(githubInstallation.id, business.installationId))
+    .innerJoin(githubAccount, eq(githubAccount.id, business.accountId))
+    .leftJoin(githubInstallation, eq(githubInstallation.id, githubAccount.installationId))
     .orderBy(business.slug)
   const outcomes: NightlyOutcome[] = []
+  // One read of an installation's repos serves every business under it.
+  const pushesOf = new Map<number, Promise<Map<number, Date | null>>>()
+  const pushes = (installationId: number) => {
+    if (!pushesOf.has(installationId))
+      pushesOf.set(
+        installationId,
+        api.installationRepos(installationId).then(repos => new Map(repos.map(repo => [repo.id, repo.pushed_at ? new Date(repo.pushed_at) : null]))),
+      )
+    return pushesOf.get(installationId)!
+  }
   for (const b of businesses) {
     const skip = (skipped: string) => outcomes.push({ business: b.slug, skipped })
     const why = notTonight(b)
@@ -110,8 +118,7 @@ export async function nightlyRuns(
         .from(checkRun)
         .where(and(eq(checkRun.businessId, b.id), eq(checkRun.state, 'done'), sql`cardinality(${checkRun.items}) = 0`))
         .orderBy(desc(checkRun.createdAt))
-      const repos = await api.installationRepos(b.installationId)
-      const changed = changedAssets(assets, runs, new Map(repos.map(repo => [repo.id, repo.pushed_at ? new Date(repo.pushed_at) : null])))
+      const changed = changedAssets(assets, runs, await pushes(b.installationId))
       if (!changed.length) {
         skip('no repo changed')
         continue

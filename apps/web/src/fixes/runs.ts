@@ -45,12 +45,17 @@ type Checkout = { repo: string; path: string }
 const hasCheckout = (row: Pick<Machine, 'checkouts'>, repo: string) =>
   (row.checkouts as Checkout[]).some(checkout => checkout.repo.toLowerCase() === repo.toLowerCase())
 
-/** The repo an asset's fix runs in: its own, or its project's for a website. */
+/** The repo an asset's fix runs in: its own, or its business's for a website. */
 export async function repoOfAsset(db: Db, row: typeof asset.$inferSelect): Promise<string | undefined> {
   if (row.repo) return row.repo
-  if (!row.parentId) return undefined
-  const [parent] = await db.select({ repo: asset.repo }).from(asset).where(eq(asset.id, row.parentId))
-  return parent?.repo ?? undefined
+  // A website's code is its business's repo.
+  const [repo] = await db
+    .select({ repo: asset.repo })
+    .from(asset)
+    .where(and(eq(asset.businessId, row.businessId), eq(asset.kind, 'repo')))
+    .orderBy(asset.name)
+    .limit(1)
+  return repo?.repo ?? undefined
 }
 
 /**
@@ -405,7 +410,7 @@ export async function answerQuestion(db: Db, userId: string, runId: string, requ
 
 /**
  * Stops a run: one still queued at once, a running one at its runner's next report. Who started it may, and so may an
- * owner of the business (a run left behind by someone who is gone).
+ * owner of the business's account (a run left behind by someone who is gone).
  */
 export async function stopFix(db: Db, userId: string, runId: string, now = new Date()): Promise<void> {
   const [run] = await db.select().from(fixRun).where(eq(fixRun.id, runId))
@@ -414,7 +419,8 @@ export async function stopFix(db: Db, userId: string, runId: string, now = new D
     const [member] = await db
       .select({ role: membership.role })
       .from(membership)
-      .where(and(eq(membership.businessId, run.businessId), eq(membership.userId, userId)))
+      .innerJoin(business, eq(business.accountId, membership.accountId))
+      .where(and(eq(business.id, run.businessId), eq(membership.userId, userId)))
     if (member?.role !== 'owner') throw new FixError('only who started a fix, or an owner, stops it')
   }
   if (run.state === 'queued') return endRun(db, runId, 'stopped', 'stopped before its machine picked it up', now)

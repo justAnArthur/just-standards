@@ -89,7 +89,7 @@ export const githubInstallation = pgTable('github_installation', {
   accountLogin: text('account_login').notNull(),
   accountType: text('account_type', { enum: ['User', 'Organization'] }).notNull(),
   suspendedAt: timestamp('suspended_at'),
-  /** Set when the App is uninstalled; the business and its history stay. */
+  /** Set when the App is uninstalled; the account, its businesses and their history stay. */
   deletedAt: timestamp('deleted_at'),
   /** When its repos were last read from GitHub. */
   syncedAt: timestamp('synced_at'),
@@ -124,9 +124,14 @@ export const webhookDelivery = pgTable('webhook_delivery', {
   receivedAt: created(),
 })
 
-// Businesses: one per GitHub account or org the App is installed on, renamable; its people and its assets.
+// Accounts: one per GitHub account or org the App is installed on, with its people, its packs and pack sources.
+// Businesses: one project each (a repo and its websites, or a website alone) under an account, with its assets.
 
-export const business = pgTable('business', {
+/**
+ * A GitHub account or org the App is installed on, as an account here: its installation, its members and their roles,
+ * the packs and pack sources its businesses follow by default. (Better Auth's `account` is a sign-in, not this.)
+ */
+export const githubAccount = pgTable('github_account', {
   id: text('id').primaryKey(),
   /** The URL segment, from the account login at creation. */
   slug: text('slug').notNull().unique(),
@@ -134,10 +139,6 @@ export const business = pgTable('business', {
   installationId: bigint('installation_id', { mode: 'number' })
     .unique()
     .references(() => githubInstallation.id, { onDelete: 'set null' }),
-  /** What the business does, in its own words, added to fix prompts. */
-  contextMd: text('context_md').default('').notNull(),
-  /** Check the repos that changed since the last run, every night. */
-  nightly: boolean('nightly').default(true).notNull(),
   createdAt: created(),
   updatedAt: updated(),
 })
@@ -145,9 +146,9 @@ export const business = pgTable('business', {
 export const membership = pgTable(
   'membership',
   {
-    businessId: text('business_id')
+    accountId: text('account_id')
       .notNull()
-      .references(() => business.id, { onDelete: 'cascade' }),
+      .references(() => githubAccount.id, { onDelete: 'cascade' }),
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
@@ -156,13 +157,34 @@ export const membership = pgTable(
     source: text('source', { enum: ['github', 'invite'] })
       .default('github')
       .notNull(),
-    /** The member's own worker that fixes for the business when they pick none: `<machine id>:<worker id>`. */
+    /** The member's own worker that fixes for the account's businesses when they pick none: `<machine id>:<worker id>`. */
     defaultWorker: text('default_worker'),
     /** Items (`pack/item`, `pack/*`, `*`) whose fixes this member may approve. */
     canApprove: text('can_approve').array().default([]).notNull(),
     createdAt: created(),
   },
-  table => [primaryKey({ columns: [table.businessId, table.userId] })],
+  table => [primaryKey({ columns: [table.accountId, table.userId] })],
+)
+
+/** A business: one project, usually a repo and its websites, under an account. Its members are the account's. */
+export const business = pgTable(
+  'business',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => githubAccount.id, { onDelete: 'cascade' }),
+    /** The URL segment, unique across accounts: the repo's name at creation, the account's login in front on a clash. */
+    slug: text('slug').notNull().unique(),
+    name: text('name').notNull(),
+    /** What the business does, in its own words, added to fix prompts. */
+    contextMd: text('context_md').default('').notNull(),
+    /** Check its repo every night when it changed since the last run. */
+    nightly: boolean('nightly').default(true).notNull(),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  table => [index('business_account_idx').on(table.accountId)],
 )
 
 export const asset = pgTable(
@@ -189,33 +211,49 @@ export const asset = pgTable(
     appDir: text('app_dir'),
     /** The member who answers for the asset: failing cells are theirs to see to. */
     ownerId: text('owner_id').references((): AnyPgColumn => user.id, { onDelete: 'set null' }),
-    /** A website's project: the repo asset it is the site of. Removing the repo removes its sites. */
-    parentId: text('parent_id').references((): AnyPgColumn => asset.id, { onDelete: 'cascade' }),
     createdAt: created(),
     updatedAt: updated(),
   },
   table => [uniqueIndex('asset_business_slug_idx').on(table.businessId, table.slug), uniqueIndex('asset_business_repo_idx').on(table.businessId, table.repoId)],
 )
 
-// Standards and results: the packs a business adopts, check runs, their results (append-only) and each cell's state.
+// Standards and results: the packs an account adopts and each business switches, check runs, their results
+// (append-only) and each cell's state.
 
 export const adoption = pgTable(
   'adoption',
   {
-    businessId: text('business_id')
+    accountId: text('account_id')
       .notNull()
-      .references(() => business.id, { onDelete: 'cascade' }),
-    /** A pack id: a built-in pack, or one of the business's pack sources'. Every asset inherits it unless it says otherwise. */
+      .references(() => githubAccount.id, { onDelete: 'cascade' }),
+    /** A pack id: a built-in pack, or one of the account's pack sources'. Every business inherits it unless it says otherwise. */
     pack: text('pack').notNull(),
     /** The pack version followed; the latest when null. */
     version: integer('version'),
     createdAt: created(),
   },
+  table => [primaryKey({ columns: [table.accountId, table.pack] })],
+)
+
+/**
+ * What one business changes about its account's packs: a pack switched on or off for it. Without a row the business
+ * follows the account's packs.
+ */
+export const businessPack = pgTable(
+  'business_pack',
+  {
+    businessId: text('business_id')
+      .notNull()
+      .references(() => business.id, { onDelete: 'cascade' }),
+    pack: text('pack').notNull(),
+    on: boolean('on').notNull(),
+    updatedAt: updated(),
+  },
   table => [primaryKey({ columns: [table.businessId, table.pack] })],
 )
 
 /**
- * What one asset changes about the business's standards: a pack (`seo`) or an item (`seo/canonical`) switched on or
+ * What one asset changes about its business's standards: a pack (`seo`) or an item (`seo/canonical`) switched on or
  * off for it. Without a row the asset inherits: the business's packs, every item of them.
  */
 export const assetStandard = pgTable(
@@ -233,16 +271,16 @@ export const assetStandard = pgTable(
 )
 
 /**
- * A business's pack source: a git repo of packs, pinned to a commit. Its packs and items were read from that commit's
+ * An account's pack source: a git repo of packs, pinned to a commit. Its packs and items were read from that commit's
  * `pack.yml` and `item.yml` files as data; its check code only ever runs in a sandbox.
  */
 export const packSource = pgTable(
   'pack_source',
   {
     id: text('id').primaryKey(),
-    businessId: text('business_id')
+    accountId: text('account_id')
       .notNull()
-      .references(() => business.id, { onDelete: 'cascade' }),
+      .references(() => githubAccount.id, { onDelete: 'cascade' }),
     /** `owner/name` on GitHub. */
     repo: text('repo').notNull(),
     /** The commit its packs were read from, and the run clones. */
@@ -257,7 +295,7 @@ export const packSource = pgTable(
     readAt: timestamp('read_at').notNull(),
     createdAt: created(),
   },
-  table => [uniqueIndex('pack_source_business_repo_idx').on(table.businessId, table.repo)],
+  table => [uniqueIndex('pack_source_account_repo_idx').on(table.accountId, table.repo)],
 )
 
 /**
@@ -284,16 +322,16 @@ export const waiver = pgTable(
 )
 
 /**
- * An owner's invite of a GitHub user into a business: it lets them sign in, and becomes their membership the first
+ * An owner's invite of a GitHub user into an account: it lets them sign in, and becomes their membership the first
  * time they do. Removing it before then takes it back.
  */
 export const invite = pgTable(
   'invite',
   {
     id: text('id').primaryKey(),
-    businessId: text('business_id')
+    accountId: text('account_id')
       .notNull()
-      .references(() => business.id, { onDelete: 'cascade' }),
+      .references(() => githubAccount.id, { onDelete: 'cascade' }),
     /** The invited GitHub user's id: it survives renames, and a login someone else takes later doesn't match it. */
     githubId: bigint('github_id', { mode: 'number' }).notNull(),
     /** Their login when invited, lower-case, for showing. */
@@ -305,7 +343,7 @@ export const invite = pgTable(
     createdAt: created(),
     acceptedAt: timestamp('accepted_at'),
   },
-  table => [uniqueIndex('invite_business_github_idx').on(table.businessId, table.githubId), index('invite_github_idx').on(table.githubId)],
+  table => [uniqueIndex('invite_account_github_idx').on(table.accountId, table.githubId), index('invite_github_idx').on(table.githubId)],
 )
 
 export const checkRun = pgTable(

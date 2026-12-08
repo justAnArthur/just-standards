@@ -7,6 +7,8 @@ export const Env = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** Set by Vercel: which kind of deployment this is. Unset locally. */
   VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
+  /** Set to 1 once each preview gets its own Neon branch: until then previews share production's database. */
+  PREVIEW_DB_BRANCHED: z.literal('1').optional(),
   /** The commit this deployment was built from: a sandbox run checks with the engine at it. */
   VERCEL_GIT_COMMIT_SHA: z.string().optional(),
   /** Set by Vercel: this deployment's host, its branch's host, and the production host. */
@@ -84,3 +86,6 @@ export function appUrl(e: Env): string {
 
 /** Where production lives, for the OAuth proxy; undefined off Vercel. */
 export const productionUrl = (e: Env) => (e.VERCEL_PROJECT_PRODUCTION_URL ? `https://${e.VERCEL_PROJECT_PRODUCTION_URL}` : undefined)
+
+/** Whether this build may change the database: never a preview that shares production's database. */
+export const mayMigrate = (e: Env) => e.VERCEL_ENV !== 'preview' || e.PREVIEW_DB_BRANCHED === '1'

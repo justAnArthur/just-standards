@@ -5,10 +5,10 @@ import { type Db, schema } from '../db/index.ts'
 import aliases from './aliases.json' with { type: 'json' }
 import type { Aliases } from './generate.ts'
 
-const { adoption, assetStandard, cell, checkRun, result, waiver } = schema
+const { adoption, assetStandard, businessPack, cell, checkRun, result, waiver } = schema
 
 /** What a pass rewrote, by table. */
-export type Renamed = Record<'adoption' | 'assetStandard' | 'waiver' | 'cell' | 'result' | 'checkRun', number>
+export type Renamed = Record<'adoption' | 'businessPack' | 'assetStandard' | 'waiver' | 'cell' | 'result' | 'checkRun', number>
 
 const packOf = (key: string) => key.split('/')[0]!
 
@@ -20,17 +20,24 @@ export const resolveItem = (key: string): string => (aliases as Aliases).items[k
  * the packs its items moved to, and an asset's switch of a gone pack becomes the same switch of those items.
  */
 export async function applyAliases(db: Db, known: string[], { items, packs }: Aliases = aliases as Aliases): Promise<Renamed> {
-  const renamed: Renamed = { adoption: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 }
+  const renamed: Renamed = { adoption: 0, businessPack: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 }
   const now = new Set(known)
   const gone = Object.keys(packs).filter(pack => !now.has(pack))
   const old = Object.keys(items)
   await db.transaction(async tx => {
-    // A business that adopted a gone pack adopts the packs its items moved to.
+    // An account that adopted a gone pack adopts the packs its items moved to.
     for (const row of gone.length ? await tx.select().from(adoption).where(inArray(adoption.pack, gone)) : []) {
       const into = [...new Set(packs[row.pack]!.map(packOf))].filter(pack => now.has(pack))
-      for (const pack of into) await tx.insert(adoption).values({ businessId: row.businessId, pack }).onConflictDoNothing()
-      await tx.delete(adoption).where(and(eq(adoption.businessId, row.businessId), eq(adoption.pack, row.pack)))
+      for (const pack of into) await tx.insert(adoption).values({ accountId: row.accountId, pack }).onConflictDoNothing()
+      await tx.delete(adoption).where(and(eq(adoption.accountId, row.accountId), eq(adoption.pack, row.pack)))
       renamed.adoption++
+    }
+    // A business's switch of a gone pack is the same switch of the packs its items went to.
+    for (const row of gone.length ? await tx.select().from(businessPack).where(inArray(businessPack.pack, gone)) : []) {
+      const into = [...new Set(packs[row.pack]!.map(packOf))].filter(pack => now.has(pack))
+      for (const pack of into) await tx.insert(businessPack).values({ businessId: row.businessId, pack, on: row.on }).onConflictDoNothing()
+      await tx.delete(businessPack).where(and(eq(businessPack.businessId, row.businessId), eq(businessPack.pack, row.pack)))
+      renamed.businessPack++
     }
     // An asset's switches: a moved item's key follows it; a gone pack switched off switches its items off, switched on
     // switches on the packs they went to.

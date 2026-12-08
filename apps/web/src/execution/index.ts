@@ -14,8 +14,11 @@ export {
   prepareRunAsset,
   RunInProgress,
   requestFor,
+  runScope,
+  type ScopedRun,
   STALE_MS,
   startCheckRun,
+  startCheckRuns,
   stepBudgetMs,
 } from './runs.ts'
 export { SandboxExecutor } from './sandbox.ts'
