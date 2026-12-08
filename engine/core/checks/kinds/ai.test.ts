@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env } from '../../env/index.ts'
-import { ai, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
+import { ai, checkoutFile, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
 
 const page = (body: string, head = '') => `<!doctype html><html><head><title>Acme</title>${head}</head><body>${body}</body></html>`
 
@@ -128,6 +128,56 @@ describe('verdict', () => {
   })
 })
 
+describe('a quote from a Markdown file of the checkout', () => {
+  const readme = [
+    '## Content',
+    '',
+    '- **Content:** edit it in the admin. The seed only bootstraps a fresh database; after that, the',
+    '  [Payload admin](http://localhost:3000/admin) is where copy changes.',
+    '- All copy lives in the _CMS_: pages, header, footer, newsletter and the `404` page.',
+    '',
+    'Content (pages, posts, header, footer, messages, 404) is edited in the admin, never in "seed.ts".',
+  ].join('\n')
+  const judge = (quote: string) => verdictOf({ state: 'pass', evidence: 'README says where content lives.', quote, source: 'README.md' }, [], [readme])
+
+  test('a quote without the Markdown bold, code marks and link syntax stands', () => {
+    expect(judge('Content: edit it in the admin. The seed only bootstraps a fresh database').state).toBe('pass')
+    expect(judge('All copy lives in the CMS: pages, header, footer, newsletter and the 404 page.').state).toBe('pass')
+    expect(judge('after that, the Payload admin is where copy changes').state).toBe('pass')
+  })
+
+  test('a quote across a wrapped line, with smart quotes and other case, stands', () => {
+    expect(judge('a fresh database; after that, the Payload admin').state).toBe('pass')
+    expect(judge('content (pages, posts, header, footer, messages, 404) is edited in the admin, never in “seed.ts”').state).toBe('pass')
+  })
+
+  test('a quote the judge cut short with an ellipsis stands, in the middle too', () => {
+    expect(judge('**Content:** edit it in the admin. The seed only bootstraps a f…').state).toBe('pass')
+    expect(judge('All copy lives in the CMS: pages, header, footer, new…').state).toBe('pass')
+    expect(judge('Content (pages, posts, header, footer, messages, 404)... never in seed.ts').state).toBe('pass')
+  })
+
+  test('junk: an invented quote, or real pieces out of order, is rejected', () => {
+    const outcome = judge('All copy lives in Contentful and is edited in its web app.')
+    expect(outcome.state).toBe('error')
+    expect(outcome.evidence).toContain("isn't in the file it named")
+    expect(judge('never in seed.ts … All copy lives in the CMS').state).toBe('error')
+    expect(judge('the Payload admin (http://localhost:3000/admin)').state).toBe('error')
+  })
+
+  test('the file is read only from inside the checkout', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ai-source-'))
+    await Bun.write(join(dir, 'repo', 'README.md'), readme)
+    await Bun.write(join(dir, 'secret.md'), 'outside')
+    const root = join(dir, 'repo')
+    expect(await checkoutFile(root, 'README.md')).toBe(readme)
+    expect(await checkoutFile(root, '../secret.md')).toBeUndefined()
+    expect(await checkoutFile(root, join(dir, 'secret.md'))).toBeUndefined()
+    expect(await checkoutFile(root, '')).toBeUndefined()
+    await rm(dir, { recursive: true, force: true })
+  })
+})
+
 // The real judge is replaced by a `claude` on PATH that records its prompt and obeys the page, as a steered model would.
 describe('ai check against a page that talks to the judge', () => {
   let dir: string
@@ -182,6 +232,17 @@ describe('ai check against a page that talks to the judge', () => {
     const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
     expect(outcome.state).toBe('pass')
     expect(outcome.evidence).toContain('left out text addressed to the judge')
+  })
+
+  test('a repo check on a site with a checkout: a quote from the README it names stands, though not on the page', async () => {
+    const checkout = join(dir, 'checkout')
+    await Bun.write(join(checkout, 'README.md'), '- **Content:** edit it in the admin. The seed only bootstraps a fresh\n  database.\n')
+    const repo = (): Context => ({ ...ctx(), asset: { ...ctx().asset, path: checkout } })
+    judge({ state: 'pass', evidence: 'README.md says so.', quote: 'Content: edit it in the admin. The seed only bootstraps a f…', source: 'README.md' })
+    expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, repo())).state).toBe('pass')
+    expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('put its path relative to the current directory in `source`')
+    judge({ state: 'pass', evidence: 'README.md says so.', quote: 'Content: edit it in the admin. The seed only bootstraps a f…', source: '' })
+    expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, repo())).state).toBe('error')
   })
 
   test('a judge that is not signed in says which variable signs it in, not just "claude exited 1"', async () => {
