@@ -17,7 +17,7 @@ import {
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
 import type { CliPack } from '../grid/index.ts'
-import { businessFor } from './businesses.ts'
+import { businessFor, type Role } from './businesses.ts'
 
 const { adoption, asset, assetStandard, installationRepo, packSource } = schema
 
@@ -182,11 +182,43 @@ export async function refreshPackSource(db: Db, api: GithubApi, userId: string, 
     .where(eq(packSource.id, source.id))
 }
 
-/** Trusting a source hands its check code the run's repo token: only a business owner may. */
-export async function setSourceTrusted(db: Db, userId: string, slug: string, sourceId: string, trusted: boolean): Promise<void> {
+/**
+ * Whether the user may trust (or untrust) a source of `repo`: an owner of the business, or a member who is an admin of
+ * the source's repo on GitHub, asked with their user token. No token, no admin.
+ */
+export async function mayTrust(api: GithubApi, role: Role, repo: string, userToken: () => Promise<string | undefined>): Promise<boolean> {
+  if (role === 'owner') return true
+  const token = await userToken()
+  return token ? api.repoAdmin(token, repo) : false
+}
+
+/** The sources the user may trust, for the page: a GitHub hiccup leaves a switch off, the server still decides. */
+export async function trustableSources(
+  api: GithubApi,
+  role: Role,
+  sources: { id: string; repo: string }[],
+  userToken: () => Promise<string | undefined>,
+): Promise<Set<string>> {
+  if (role === 'owner') return new Set(sources.map(source => source.id))
+  const token = sources.length ? await userToken() : undefined
+  if (!token) return new Set()
+  const admin = await Promise.all(sources.map(source => api.repoAdmin(token, source.repo).catch(() => false)))
+  return new Set(sources.filter((_, i) => admin[i]).map(source => source.id))
+}
+
+/** Trusting a source hands its check code the run's repo token: only an owner, or an admin of the source's repo, may. */
+export async function setSourceTrusted(
+  db: Db,
+  api: GithubApi,
+  userId: string,
+  slug: string,
+  sourceId: string,
+  trusted: boolean,
+  userToken: () => Promise<string | undefined> = async () => undefined,
+): Promise<void> {
   const owned = await businessFor(db, userId, slug)
-  if (owned.role !== 'owner') throw new Error('only an owner of the business can trust a pack source')
   const source = await ownSource(db, owned.id, sourceId)
+  if (!(await mayTrust(api, owned.role, source.repo, userToken))) throw new Error(`only an owner of the business, or an admin of ${source.repo}, can trust it`)
   await db.update(packSource).set({ trusted }).where(eq(packSource.id, source.id))
 }
 

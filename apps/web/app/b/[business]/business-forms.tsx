@@ -21,14 +21,16 @@ import { groupsFor, packGroups } from './standards-view.ts'
 
 interface BusinessFormsInput {
   slug: string
-  business: { id: string; contextMd: string; role: 'owner' | 'member' }
+  business: { id: string; contextMd: string }
   assets: Awaited<ReturnType<typeof assetsOf>>
   sources: Awaited<ReturnType<typeof sourcesOf>>
   standards: Awaited<ReturnType<typeof adoptionOf>>
   grid: Grid
+  /** The sources the user may trust (trustableSources): every one for an owner, those whose repo they admin for a member. */
+  trustable: Set<string>
 }
 
-export function businessForms({ slug, business, assets, sources, standards, grid }: BusinessFormsInput) {
+export function businessForms({ slug, business, assets, sources, standards, grid, trustable }: BusinessFormsInput) {
   const { catalog, defaults: adopted, overrides } = standards
   const repos = assets.filter(asset => asset.kind === 'repo')
   const websites = assets.filter(asset => asset.kind === 'website')
@@ -84,8 +86,8 @@ export function businessForms({ slug, business, assets, sources, standards, grid
             readAt: source.readAt.toISOString(),
             refresh: refreshPackSourceAction.bind(null, slug, source.id),
             remove: removePackSourceAction.bind(null, slug, source.id),
-            // Only an owner may trust a source: a member sees the switch, off to them.
-            trust: business.role === 'owner' ? setSourceTrustedAction.bind(null, slug, source.id) : undefined,
+            // Only an owner, or an admin of the source's repo, may trust it: anyone else sees the switch, off to them.
+            trust: trustable.has(source.id) ? setSourceTrustedAction.bind(null, slug, source.id) : undefined,
           }))}
           add={addPackSourceAction.bind(null, slug)}
         />

@@ -106,6 +106,17 @@ export class GithubApi {
     }
   }
 
+  /** Whether the signed-in user is an admin of a repo (`owner/name`), by their user token; not when they can't see it. */
+  async repoAdmin(userToken: string, repo: string): Promise<boolean> {
+    try {
+      const { permissions } = await this.request<{ permissions?: { admin?: boolean } }>(`/repos/${repo}`, userToken)
+      return permissions?.admin === true
+    } catch (error) {
+      if (error instanceof GithubError && (error.status === 404 || error.status === 403)) return false
+      throw error
+    }
+  }
+
   installation(id: number): Promise<Installation> {
     return this.request<Installation>(`/app/installations/${id}`, this.jwt())
   }

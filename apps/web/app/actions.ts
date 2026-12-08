@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { start } from 'workflow/api'
-import { auth, currentUser } from '../src/auth/index.ts'
+import { auth, currentUser, githubToken } from '../src/auth/index.ts'
 import { ZodError, z } from 'zod'
 import {
   addPackSource,
@@ -218,7 +218,8 @@ export async function removePackSourceAction(slug: string, sourceId: string): Pr
 export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await setSourceTrusted(await db(), user.id, slug, sourceId, trusted)
+    // A member who is an admin of the source's repo may too: GitHub is asked now, with their token.
+    await setSourceTrusted(await db(), github(), user.id, slug, sourceId, trusted, async () => githubToken(await headers()))
   } catch (error) {
     return refusal(error)
   }

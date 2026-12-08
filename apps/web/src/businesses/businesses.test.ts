@@ -13,6 +13,7 @@ import {
   businessFor,
   firstDelivery,
   inviteMember,
+  mayTrust,
   NotAllowed,
   packsOf,
   recipeOf,
@@ -35,6 +36,7 @@ import {
   syncInstallation,
   syncMemberships,
   teamOf,
+  trustableSources,
   upsertInstallation,
 } from './index.ts'
 
@@ -53,12 +55,15 @@ const uteg: Installation = { id: 7, account: { id: 70, login: 'utegsk', type: 'O
 class FakeGithub extends GithubApi {
   installations: Record<number, Installation> = { 7: uteg }
   memberships: Record<string, { state: 'active' | 'pending'; role: 'admin' | 'member' }> = {}
+  /** The repos each user token is an admin of. */
+  repoAdmins: Record<string, string[]> = {}
   constructor(public repos: Record<number, Repo[]>) {
     super('http://unused')
   }
   override installation = async (id: number) => this.installations[id] ?? { ...uteg, id }
   override installationRepos = async (id: number) => this.repos[id] ?? []
   override orgMembership = async (token: string, _org: string) => this.memberships[token]
+  override repoAdmin = async (token: string, repo: string) => (this.repoAdmins[token] ?? []).includes(repo)
 }
 
 let db: Db
@@ -333,8 +338,8 @@ describe('pack sources and per-asset standards', () => {
     expect(tokens).toEqual([77])
     await expect(addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')).rejects.toThrow(/already/)
     await expect(addPackSource(db, new SourceGithub({}), 'stranger', 'utegsk', 'a/b')).rejects.toBeInstanceOf(NotAllowed)
-    await setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)
-    await expect(setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)).resolves.toBeUndefined()
+    await setSourceTrusted(db, new SourceGithub({}), 'arthur', 'utegsk', source.id, true)
+    await expect(setSourceTrusted(db, new SourceGithub({}), 'arthur', 'utegsk', source.id, true)).resolves.toBeUndefined()
     const { catalog } = await adoptionOf(db, (await businessFor(db, 'arthur', 'utegsk')).id)
     expect(catalog.find(entry => entry.pack.id === 'uteg-web')?.source).toMatchObject({ repo: 'utegsk/standards-uteg', trusted: true })
   })
@@ -379,7 +384,7 @@ describe('pack source safety', () => {
   test('reading a trusted source at a new commit takes the trust away; the same commit keeps it', async () => {
     await setUp()
     const source = await addPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', 'utegsk/standards-uteg')
-    await setSourceTrusted(db, 'arthur', 'utegsk', source.id, true)
+    await setSourceTrusted(db, new SourceGithub({}), 'arthur', 'utegsk', source.id, true)
     await refreshPackSource(db, new SourceGithub({}), 'arthur', 'utegsk', source.id)
     expect((await sourcesOf(db, source.businessId))[0]?.trusted).toBe(true)
     class Moved extends SourceGithub {
@@ -408,6 +413,68 @@ describe('pack source safety', () => {
       return 'ghs_x'
     })
     expect(tokens).toEqual([78])
+  })
+})
+
+describe('who may trust a pack source', () => {
+  /** utegsk with its standards repo as a source; arthur owns the business, teammate is a member. */
+  const withSource = async () => {
+    const github = new SourceGithub({})
+    await setUp()
+    await syncMemberships(db, 'teammate', new Map([[7, 'member']]))
+    github.repoAdmins = { gho_teammate: ['utegsk/standards-uteg'], gho_arthur: [] }
+    const source = await addPackSource(db, github, 'arthur', 'utegsk', 'utegsk/standards-uteg')
+    return { github, source }
+  }
+  const trustedNow = async (businessId: string) => (await sourcesOf(db, businessId))[0]?.trusted
+
+  test('an owner may, without asking GitHub', async () => {
+    const { github, source } = await withSource()
+    let asked = false
+    await setSourceTrusted(db, github, 'arthur', 'utegsk', source.id, true, async () => {
+      asked = true
+      return 'gho_arthur'
+    })
+    expect(await trustedNow(source.businessId)).toBe(true)
+    expect(asked).toBe(false)
+  })
+
+  test('a member who is an admin of the source’s repo may, both ways', async () => {
+    const { github, source } = await withSource()
+    await setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')
+    expect(await trustedNow(source.businessId)).toBe(true)
+    await setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, false, async () => 'gho_teammate')
+    expect(await trustedNow(source.businessId)).toBe(false)
+  })
+
+  test('a member who isn’t an admin of it, or has no GitHub token, may not, and is told who may', async () => {
+    const { github, source } = await withSource()
+    github.repoAdmins.gho_teammate = ['utegsk/other']
+    const refusal = 'only an owner of the business, or an admin of utegsk/standards-uteg, can trust it'
+    await expect(setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true, async () => 'gho_teammate')).rejects.toThrow(refusal)
+    await expect(setSourceTrusted(db, github, 'teammate', 'utegsk', source.id, true)).rejects.toThrow(refusal)
+    expect(await trustedNow(source.businessId)).toBe(false)
+  })
+
+  test('someone outside the business may not, admin of the repo or not', async () => {
+    const { github, source } = await withSource()
+    github.repoAdmins.gho_stranger = ['utegsk/standards-uteg']
+    await expect(setSourceTrusted(db, github, 'stranger', 'utegsk', source.id, true, async () => 'gho_stranger')).rejects.toBeInstanceOf(NotAllowed)
+    expect(await trustedNow(source.businessId)).toBe(false)
+  })
+
+  test('the page enables exactly the switches the server would allow', async () => {
+    const { github, source } = await withSource()
+    const sources = [source, { id: 'other', repo: 'utegsk/other' }]
+    expect(await trustableSources(github, 'owner', sources, async () => undefined)).toEqual(new Set([source.id, 'other']))
+    expect(await trustableSources(github, 'member', sources, async () => 'gho_teammate')).toEqual(new Set([source.id]))
+    expect(await trustableSources(github, 'member', sources, async () => undefined)).toEqual(new Set())
+    for (const { id, repo } of sources) expect(await mayTrust(github, 'member', repo, async () => 'gho_teammate')).toBe(id === source.id)
+    // GitHub failing leaves the switch off rather than the page broken.
+    github.repoAdmin = async () => {
+      throw new Error('GitHub is down')
+    }
+    expect(await trustableSources(github, 'member', sources, async () => 'gho_teammate')).toEqual(new Set())
   })
 })
 

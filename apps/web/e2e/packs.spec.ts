@@ -115,10 +115,15 @@ for (const viewport of [
     await shoot(page, 'packs-4-checked')
   })
 
-test('a pack source row: an owner trusts it, a member cannot, and a refused removal says why', async ({ page, browser, baseURL }, info) => {
+test('a pack source row: an owner trusts it, a member cannot unless an admin of its repo, and a refused removal says why', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
   test.setTimeout(90_000)
   const org = 'packstrust'
   const mate = 'mate-packstrust'
+  const admin = 'admin-packstrust'
   await signIn(page, baseURL, info, `${org}-owner`, `gho_${org}`)
   await page.goto('/onboarding/repos')
   const picker = page.getByRole('region', { name: `@${org}` })
@@ -127,7 +132,10 @@ test('a pack source row: an owner trusts it, a member cannot, and a refused remo
   await expect(page).toHaveURL(new RegExp(`/b/${org}$`))
 
   const sources = (on: Page) => step(on, /Pick standards/).getByRole('region', { name: 'Pack sources' })
-  const source = (on: Page) => sources(on).getByRole('listitem').filter({ has: on.getByRole('link', { name: 'stubpacks/standards-stub' }) })
+  const source = (on: Page) =>
+    sources(on)
+      .getByRole('listitem')
+      .filter({ has: on.getByRole('link', { name: 'stubpacks/standards-stub' }) })
   const trusted = (on: Page) => source(on).getByRole('switch', { name: 'Trusted' })
   await sources(page).getByLabel('Add a pack source').fill('https://github.com/stubpacks/standards-stub')
   await sources(page).getByRole('button', { name: 'Add source' }).click()
@@ -150,18 +158,38 @@ test('a pack source row: an owner trusts it, a member cannot, and a refused remo
   await expect(source(page).getByRole('button', { name: 'Read again' })).toBeEnabled()
   await expect(source(page).getByRole('alert')).toHaveCount(0)
 
-  // A member sees the switch, off to them, with why: only an owner trusts a source.
+  // A member sees the switch, off to them, with why: only an owner, or an admin of the source's repo, trusts it.
   await page.goto(`/b/${org}/settings#team`)
-  await page.getByLabel('Invite by GitHub login').fill(`@${mate}`)
-  await page.getByRole('button', { name: 'Invite' }).click()
-  await expect(page.getByRole('list', { name: 'Invites' })).toContainText(`@${mate}`)
+  for (const login of [mate, admin]) {
+    await page.getByLabel('Invite by GitHub login').fill(`@${login}`)
+    await page.getByRole('button', { name: 'Invite', exact: true }).click()
+    await expect(page.getByRole('list', { name: 'Invites' })).toContainText(`@${login}`)
+  }
   const theirs = await browser.newContext()
   const matePage = await theirs.newPage()
   await signIn(matePage, baseURL, info, mate, `gho_${mate}-org`)
   await matePage.goto(`/b/${org}?change=standards`)
   await expect(trusted(matePage)).toBeDisabled()
-  await expect(source(matePage)).toContainText('Only an owner of the business can change it.')
+  await expect(source(matePage)).toContainText('Only an owner of the business, or an admin of stubpacks/standards-stub, can change it.')
   await theirs.close()
+
+  // A member who is an admin of the source's repo on GitHub trusts it, and untrusts it.
+  const adminContext = await browser.newContext()
+  const adminPage = await adminContext.newPage()
+  await signIn(adminPage, baseURL, info, admin, `gho_${admin}-repoadmin`)
+  await adminPage.goto(`/b/${org}?change=standards`)
+  await expect(trusted(adminPage)).toBeEnabled()
+  await expect(source(adminPage)).not.toContainText('can change it')
+  await trusted(adminPage).click()
+  await expect(source(adminPage)).toContainText('Its checks get the run’s read-only repo token.')
+  await expect(source(adminPage).getByRole('alert')).toHaveCount(0)
+  await adminPage.reload()
+  await expect(trusted(adminPage)).toBeChecked()
+  await trusted(adminPage).click()
+  await expect(source(adminPage)).toContainText('Untrusted: a run with its packs gets no GitHub token.')
+  await adminPage.reload()
+  await expect(trusted(adminPage)).not.toBeChecked()
+  await adminContext.close()
 
   // The business follows only the source's pack: removing the source is refused, in words.
   await page.goto(`/b/${org}?change=standards`)

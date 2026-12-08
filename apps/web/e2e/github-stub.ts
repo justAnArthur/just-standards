@@ -1,7 +1,7 @@
 // `bun e2e/github-stub.ts <port>`: the slice of GitHub's API the app calls. Each user token reaches one org that
 // installed the App on three repos: `gho_stub` reaches utegsk, `gho_<name>` reaches `<name>` (a test's own org, so
 // tests don't share a business). Installation tokens are `ghs_<installation id>`. One public pack source,
-// stubpacks/standards-stub, serves a pack of two website items.
+// stubpacks/standards-stub, serves a pack of two website items; a user token ending in `-repoadmin` is an admin of it.
 import { createHash } from 'node:crypto'
 
 const port = Number(process.argv[2] ?? 3108)
@@ -49,10 +49,14 @@ const sourceFiles: Record<string, string> = {
 }
 const blobSha = (path: string) => Buffer.from(path).toString('hex')
 
-/** The pack source's API: the repo, its one commit, its files. */
-function source(url: URL): Response | undefined {
+/** The pack source's API: the repo (with the user's permissions on it, as GitHub gives them), its one commit, its files. */
+function source(request: Request, url: URL): Response | undefined {
   const base = `/repos/${SOURCE}`
-  if (url.pathname.toLowerCase() === base.toLowerCase()) return Response.json({ id: 900, full_name: SOURCE, private: false, default_branch: 'main' })
+  if (url.pathname.toLowerCase() === base.toLowerCase()) {
+    const token = bearer(request)
+    const permissions = token.startsWith('gho_') ? { permissions: { admin: token.endsWith('-repoadmin'), push: false, pull: true } } : {}
+    return Response.json({ id: 900, full_name: SOURCE, private: false, default_branch: 'main', ...permissions })
+  }
   if (url.pathname === `${base}/commits/main`) return Response.json({ sha: SHA })
   if (url.pathname === `${base}/git/trees/${SHA}`)
     return Response.json({ truncated: false, tree: Object.keys(sourceFiles).map(path => ({ path, type: 'blob', sha: blobSha(path) })) })
@@ -112,7 +116,7 @@ Bun.serve({
     const url = new URL(request.url)
     const pull = await pullRequests(request, url)
     if (pull) return pull
-    const fromSource = source(url)
+    const fromSource = source(request, url)
     if (fromSource) return fromSource
     const user = url.pathname.match(/^\/users\/([A-Za-z0-9-]+)$/)
     if (user) return Response.json({ id: userId(user[1]!), login: user[1] })
