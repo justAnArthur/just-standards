@@ -46,6 +46,36 @@ test('a real operator block: the facts are extracted, valid, and handed to the j
   expect(factsBlock(facts)).toStartWith('```json\n{')
 })
 
+// Infinity Forwarding's footer on its German and English sites, as Next 16 serves it: inline spans with no space between,
+// each label translated with the Slovak one in brackets
+const infinityFooter = (labels: [string, string, string]) =>
+  `<footer class="bg-ink"><div class="grid gap-8"><address class="not-italic">Infinity Forwarding<br/>Jarošova 2961/1<br/>831 03 Bratislava – Nové Mesto</address><a href="mailto:office@infinityforwarding.eu">office@infinityforwarding.eu</a><a href="tel:+421948729488">+421 948 729 488</a></div><p class="text-xs"><span>© Infinity Forwarding, s. r. o.</span><span class="before:content-[&#x27;·&#x27;]">${labels[0]} 52910822</span><span>${labels[1]} 2121209057</span><span>${labels[2]} SK2121209057</span></p></footer>`
+const infinity = (lang: string, labels: [string, string, string]) =>
+  html('<title>Infinity Forwarding</title>', `<main><h1>Sea freight from China</h1></main>${infinityFooter(labels)}`, lang)
+
+test('a translated ID label with the original in brackets is read: "Company ID (IČO) 52910822", "Firmennummer (IČO) 52910822"', async () => {
+  for (const [lang, labels] of [
+    ['en', ['Company ID (IČO)', 'Tax ID (DIČ)', 'VAT ID']],
+    ['de', ['Firmennummer (IČO)', 'Steuernummer (DIČ)', 'UID']],
+  ] as [string, [string, string, string]][]) {
+    const facts = await factsOf('Infinity Forwarding', [{ url: `https://infinityforwarding.eu/${lang}`, html: infinity(lang, labels) }])
+    expect([lang, facts.ids, facts.dic, facts.vat]).toEqual([lang, ['IČO 52910822'], ['2121209057'], ['SK2121209057']])
+    expect(facts.registered).toEqual(['Infinity Forwarding s. r. o.: IČO 52910822'])
+    expect([lang, factGaps(facts)]).toEqual([lang, []])
+  }
+})
+
+test("each ID is tied to the company named before it, so a sister company's IČO is not taken for the operator's", async () => {
+  const contact = html(
+    '<title>Kontakt</title>',
+    `<main><h2>Fakturačné údaje</h2><div><h3>Slovensko</h3><p>Infinity Forwarding, s. r. o.<br/>Jarošova 2961/1, 831 03 Bratislava – Nové Mesto</p><p>IČO: 52910822 · DIČ: 2121209057</p></div><div><h3>Česko</h3><p>Infinity Forwarding CZ, s.r.o.<br/>Nové sady 988/2, 602 00 Brno – Staré Brno</p><p>IČO: 19112050 · DIČ: CZ19112050</p></div></main>`,
+    'sk',
+  )
+  const facts = await factsOf('Infinity Forwarding', [{ url: 'https://infinityforwarding.eu/kontakt', html: contact }])
+  expect(facts.ids).toEqual(['IČO 52910822', 'IČO 19112050'])
+  expect(facts.registered).toEqual(['Slovensko Infinity Forwarding s. r. o.: IČO 52910822', '2121209057 Česko Infinity Forwarding CZ s.r.o.: IČO 19112050'])
+})
+
 test('junk: a made-up IČO and VAT number in a footer that has every label', async () => {
   const junk = serve({ '/': page(FOOTER.replace('31 322 832', '12345678').replace('SK2020317068', 'SK1234567890')) })
   const outcome = await run(junk)
