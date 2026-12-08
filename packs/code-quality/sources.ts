@@ -3,7 +3,7 @@
 
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { env } from 'just-standards/sdk'
+import { env, hostEnv } from 'just-standards/sdk'
 
 export const SOURCE = /\.[cm]?[jt]sx?$/
 export const TS = /\.[cm]?tsx?$/
@@ -15,7 +15,7 @@ export const isOwnSource = (path: string) => SOURCE.test(path) && !GENERATED.tes
 
 /** The tracked files in `dir`, relative to it. */
 export async function trackedIn(dir: string) {
-  const listed = Bun.spawnSync(['git', 'ls-files'], { cwd: dir })
+  const listed = Bun.spawnSync(['git', 'ls-files'], { cwd: dir, env: hostEnv() })
   return listed.stdout.toString().split('\n').filter(Boolean)
 }
 

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCheck } from './index.ts'
 import { forgetPsi } from './psi.ts'
+import { setEnv } from '../../env/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 
 // A site: three pages in the sitemap, one with a duplicate title, one without a canonical; a DNS and a PSI endpoint.
@@ -163,5 +164,53 @@ describe('http', () => {
       requests: [{ path: '/b', headers: { 'user-agent': 'GPTBot/1.0' }, expect: [{ status: 200 }, { select: 'h1', max_count: 1 }] }],
     })
     expect(outcome).toEqual({ state: 'fail', evidence: `2 h1 on http://localhost:${server.port}/b, expected at most 1` })
+  })
+})
+
+describe("a website's check_bypass secret", () => {
+  // two sites, each recording the bypass header it was sent
+  const seen: string[] = []
+  const siteNamed = (who: string) =>
+    Bun.serve({
+      port: 0,
+      fetch(request) {
+        seen.push(`${who}=${request.headers.get('x-standards-check') ?? ''}`)
+        return new Response('<html><head><title>x</title></head></html>', { headers: { 'content-type': 'text/html' } })
+      },
+    })
+  const first = siteNamed('first')
+  const second = siteNamed('second')
+  let wsDir = ''
+  beforeAll(async () => {
+    wsDir = await mkdtemp(join(tmpdir(), 'standards-bypass-'))
+    await Bun.write(join(wsDir, 'secrets.yml'), 'second-bypass: second-from-secrets-yml\n')
+  })
+  afterAll(async () => {
+    first.stop(true)
+    second.stop(true)
+    await rm(wsDir, { recursive: true, force: true })
+  })
+  const check = { kind: 'http', requests: [{ path: '/', expect: [{ status: 200 }] }] }
+
+  test("goes to its own site's origin, read from the environment the engine is given, else from secrets.yml", async () => {
+    const restore = setEnv({ STANDARDS_SECRET_FIRST_BYPASS: 'first-from-env' })
+    try {
+      seen.length = 0
+      const one = asset({ id: 'first', url: `http://localhost:${first.port}`, check_bypass: 'first-bypass' })
+      const two = asset({ id: 'second', url: `http://localhost:${second.port}`, check_bypass: 'second-bypass' })
+      expect((await run(check, one, wsDir)).state).toBe('pass')
+      expect((await run(check, two, wsDir)).state).toBe('pass')
+      expect(seen).toEqual(['first=first-from-env', 'second=second-from-secrets-yml'])
+    } finally {
+      restore()
+    }
+  })
+
+  test('a secret that is named but not given is an error that says where to put it', async () => {
+    const outcome = await run(check, asset({ id: 'third', check_bypass: 'third-bypass' }), wsDir)
+    expect(outcome).toEqual({
+      state: 'error',
+      evidence: `no secret third-bypass: set STANDARDS_SECRET_THIRD_BYPASS or put it in ${join(wsDir, 'secrets.yml')}`,
+    })
   })
 })

@@ -1,4 +1,5 @@
 // What a file really is, read from its bytes rather than its Content-Type: images, videos, PDFs, pages.
+import { toolEnv } from '../../env/index.ts'
 
 export type Sniffed = 'png' | 'jpeg' | 'gif' | 'webp' | 'avif' | 'ico' | 'svg' | 'mp4' | 'webm' | 'pdf' | 'html' | 'json' | 'text' | 'empty' | 'unknown'
 
@@ -176,6 +177,7 @@ export async function ffprobe(bytes: Uint8Array): Promise<Omit<VideoInfo, 'conta
   if (!bin) return undefined
   const proc = Bun.spawn([bin, '-v', 'error', '-show_entries', 'format=duration:stream=codec_name,width,height', '-of', 'json', '-i', 'pipe:0'], {
     stdin: new Blob([bytes]),
+    env: toolEnv(),
     stdout: 'pipe',
     stderr: 'ignore',
   })

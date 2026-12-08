@@ -1,7 +1,9 @@
 // The npm registry: a package's latest release, from STANDARDS_NPM_REGISTRY (npmjs.org unless set), or from the
-// registry a repo's .npmrc maps its scope to (GitHub Packages for private packages).
+// registry a repo's .npmrc maps its scope to (GitHub Packages for private packages). A sandbox run reads the private
+// ones before the checks (`prefetchScoped`), so the token that may read them never reaches the checks' process.
 import { get } from '../../core/checks/index.ts'
 import { env } from '../../core/env/index.ts'
+import { run } from '../../core/shell/index.ts'
 
 const latest = new Map<string, Promise<string>>()
 
@@ -41,7 +43,31 @@ const scoped = new Map<string, Promise<string>>()
  * packument (it answers 405 to `/latest`). Rejects with `Unreadable` when there is no token or the registry refuses
  * it, with another error when the registry can't be asked.
  */
-export function scopedLatest(name: string, registry: string, token: string | undefined): Promise<string> {
+export async function scopedLatest(name: string, registry: string, token: string | undefined): Promise<string> {
+  const known = (await prefetched())[`${registry} ${name}`]
+  if (known) return known
+  return askScoped(name, registry, token)
+}
+
+/** What the file STANDARDS_NPM_LATEST names holds, `<registry> <name>` → version, read once; empty when unset or unreadable. */
+const prefetchedFiles = new Map<string, Promise<Record<string, string>>>()
+function prefetched(): Promise<Record<string, string>> {
+  const path = env().STANDARDS_NPM_LATEST
+  if (!path) return Promise.resolve({})
+  let read = prefetchedFiles.get(path)
+  if (!read) {
+    read = Bun.file(path)
+      .json()
+      .then(
+        value => value as Record<string, string>,
+        () => ({}),
+      )
+    prefetchedFiles.set(path, read)
+  }
+  return read
+}
+
+function askScoped(name: string, registry: string, token: string | undefined): Promise<string> {
   const github = new URL(registry).host === GITHUB_PACKAGES
   if (!token)
     return Promise.reject(new Unreadable(github ? 'no GitHub token to ask GitHub Packages with (GH_TOKEN is unset)' : `no token to ask ${registry} with`))
@@ -71,4 +97,49 @@ export function scopedLatest(name: string, registry: string, token: string | und
     scoped.set(key, version)
   }
   return version
+}
+
+/** A manifest's dependency names as a registry knows them: `npm:` aliases by the package they install. */
+const dependencyNames = (manifest: Record<string, unknown>) =>
+  ['dependencies', 'devDependencies', 'optionalDependencies'].flatMap(field =>
+    Object.entries((manifest[field] ?? {}) as Record<string, string>).map(([name, range]) =>
+      typeof range === 'string' && range.startsWith('npm:') ? (range.slice(4).match(/^(@?[^@]+)/)?.[1] ?? name) : name,
+    ),
+  )
+
+/**
+ * The latest version of every dependency of the repo at `dir` that one of its `.npmrc` files maps to a scoped registry
+ * (GitHub Packages), asked with `token`, keyed `<registry> <name>`: what `scopedLatest` reads from STANDARDS_NPM_LATEST.
+ * Reads the repo's files as data and runs none of its code. A package the token can't read is left out: the check
+ * then says why itself.
+ */
+export async function prefetchScoped(dir: string, token: string): Promise<Record<string, string>> {
+  const listed = await run(['git', 'ls-files', '--', '.npmrc', '**/.npmrc', 'package.json', '**/package.json'], dir)
+  const files = listed.stdout.split('\n').filter(file => file && !/(^|\/)node_modules\//.test(file))
+  const scopes = new Map<string, string>()
+  const names = new Set<string>()
+  for (const file of files) {
+    const text = await Bun.file(`${dir}/${file}`)
+      .text()
+      .catch(() => '')
+    if (file.endsWith('.npmrc')) for (const [scope, url] of scopeRegistries(text)) scopes.set(scope, url)
+    else {
+      try {
+        for (const name of dependencyNames(JSON.parse(text) as Record<string, unknown>)) names.add(name)
+      } catch {
+        // not JSON: the check says so itself
+      }
+    }
+  }
+  const found: Record<string, string> = {}
+  for (const name of names) {
+    const registry = name.startsWith('@') ? scopes.get(name.split('/')[0]!.toLowerCase()) : undefined
+    if (!registry) continue
+    try {
+      found[`${registry} ${name}`] = await askScoped(name, registry, token)
+    } catch {
+      // unreadable with this token, or the registry failed: the check asks again and says which
+    }
+  }
+  return found
 }

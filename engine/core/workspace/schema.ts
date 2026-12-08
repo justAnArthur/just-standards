@@ -425,6 +425,12 @@ export const Asset = z.object({
   stack: z.string().optional(),
   /** The name of a secret in the workspace's `secrets.yml` that holds the Vercel project's Protection Bypass for Automation, for checking PR previews */
   vercel_bypass: z.string().optional(),
+  /**
+   * The name of the secret this website's firewall lets the checker through with: sent as `x-standards-check` and
+   * `x-vercel-protection-bypass` on every request to the site's own origin (and its preview's), never to another host.
+   * Read from STANDARDS_SECRET_<NAME>, else the workspace's `secrets.yml`. See packs/README.md.
+   */
+  check_bypass: z.string().optional(),
 })
 export type Asset = z.infer<typeof Asset>
 

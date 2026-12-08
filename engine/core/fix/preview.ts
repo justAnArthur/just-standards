@@ -1,19 +1,9 @@
 import { existsSync } from 'node:fs'
-import { join } from 'node:path'
 import { alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
-import { ConfigError, type Preview, resolveKey, type RunRecord, type Workspace } from '../workspace/index.ts'
+import { type Preview, resolveKey, type RunRecord, secretOf, type Workspace } from '../workspace/index.ts'
 
 const BYPASS_HEADER = 'x-vercel-protection-bypass'
-
-/** A value from the workspace's `secrets.yml` (git-ignored), a flat map of name to value. */
-export async function secretOf(wsDir: string, name: string) {
-  const file = Bun.file(join(wsDir, 'secrets.yml'))
-  const secrets = (await file.exists()) ? (Bun.YAML.parse(await file.text()) as Record<string, unknown> | null) : null
-  const value = secrets?.[name]
-  if (typeof value !== 'string' || !value) throw new ConfigError(`no secret ${name} in ${join(wsDir, 'secrets.yml')}`)
-  return value
-}
 
 async function api<T>(path: string): Promise<T | undefined> {
   const answered = await run([ghBin(), 'api', path])
@@ -88,8 +78,8 @@ export async function checkPreview(ws: Workspace, record: RunRecord, sha: string
   const url = await previewUrl(asset.repo, sha)
   if (!url) return { ...base, results: code, note: `no preview deployment of ${sha.slice(0, 7)} yet` }
   const headers: Record<string, string> = asset.vercel_bypass ? { [BYPASS_HEADER]: await secretOf(ws.dir, asset.vercel_bypass) } : {}
-  // the preview is the checked site now: its firewall's bypass rule sees CHECK_HEADER, when CHECK_BYPASS_TOKEN is set
-  checkedSite(url)
+  // the preview is the checked site now: its firewall's bypass rule sees CHECK_HEADER, when the asset names a check_bypass
+  checkedSite(url, asset.check_bypass ? await secretOf(ws.dir, asset.check_bypass) : undefined)
   const token = headersFor(url)?.[CHECK_HEADER]
   if (await isProtected(url, { ...(token ? { [CHECK_HEADER]: token } : {}), ...headers })) {
     const note = asset.vercel_bypass
