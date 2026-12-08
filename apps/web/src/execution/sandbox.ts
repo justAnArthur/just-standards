@@ -21,8 +21,11 @@ export const INSTALL_ITEMS = new Set(['code-quality/lint', 'code-quality/typeche
 /** The longest an install may take while an asset is set up, in seconds: the rest of its step clones and snapshots. */
 export const INSTALL_MAX_S = 140
 
-/** How long a prepared asset's snapshot is kept should its run never release it. */
-const PREPARED_TTL_MS = 3 * 60 * 60_000
+/**
+ * How long a prepared asset's snapshot is kept should its run never release it: a day, the shortest expiration Vercel
+ * takes (0, never, is the only shorter value). A run releases it as soon as its batches are done.
+ */
+export const PREPARED_TTL_MS = 24 * 60 * 60_000
 
 /**
  * The sandbox reaches the public internet only: no private, loopback, link-local (cloud metadata) or CGNAT ranges.
@@ -60,7 +63,15 @@ export interface SandboxExecutorOptions {
   claude?: { CLAUDE_CODE_OAUTH_TOKEN?: string; ANTHROPIC_API_KEY?: string }
   /** The PageSpeed Insights key the speed checks read as PSI_KEY. */
   psiKey?: string
+  /** GH_PACKAGES_TOKEN: a classic PAT that reads GitHub Packages, used before the request's App packages token. */
+  packagesToken?: string
 }
+
+/**
+ * The token GitHub Packages is read with (the install's and deps-current's NODE_AUTH_TOKEN): the deployment's PAT, else
+ * the run's App packages token. None for a run without a repo token, one with a pack source that isn't trusted.
+ */
+export const packagesTokenOf = (request: CheckRequest, pat: string | undefined) => (request.githubToken ? (pat ?? request.packagesToken) : undefined)
 
 /** Every occurrence of each secret in `text`, replaced. */
 export const redact = (text: string, secrets: (string | undefined)[]) =>
@@ -327,14 +338,14 @@ export class SandboxExecutor implements Executor {
       checkouts.push(plan.asset.id)
       if (!plan.install) continue
       // GitHub Packages reads a private package with its own repo's access: the packages token, not the repo token.
-      const token = request.packagesToken ?? request.githubToken
+      const token = packagesTokenOf(request, this.options.packagesToken) ?? request.githubToken
       const installed = await sandbox.runCommand({
         cmd: 'bash',
         args: ['-uo', 'pipefail', '-c', installScript(plan.dir, assetPath(plan.asset))],
         ...(token ? { env: { NODE_AUTH_TOKEN: token, NPM_TOKEN: token, GITHUB_TOKEN: token } } : {}),
         signal,
       })
-      const told = redact(await said(installed), [token]).trim()
+      const told = redact(await said(installed), [token, request.githubToken]).trim()
       if (told) notes.push(`${plan.asset.id}: ${told}`)
     }
     return { checkouts, notes }
@@ -345,7 +356,8 @@ export class SandboxExecutor implements Executor {
     const { snapshotId, chromium, claude = {}, psiKey } = this.options
     const { sandbox, stop } = await this.boot(request.prepared?.base ?? snapshotId, request.runId, signal)
     signal?.addEventListener('abort', stop, { once: true })
-    const secrets = [request.githubToken, request.packagesToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY, psiKey]
+    const packagesToken = packagesTokenOf(request, this.options.packagesToken)
+    const secrets = [request.githubToken, request.packagesToken, this.options.packagesToken, claude.CLAUDE_CODE_OAUTH_TOKEN, claude.ANTHROPIC_API_KEY, psiKey]
     try {
       let checkouts = request.prepared?.checkouts ?? []
       let notes: string[] = []
@@ -360,7 +372,7 @@ export class SandboxExecutor implements Executor {
       const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR, PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright' }
       if (chromium) env.STANDARDS_CHROMIUM = chromium
       if (request.githubToken) env.GH_TOKEN = request.githubToken
-      if (request.packagesToken) env.NODE_AUTH_TOKEN = request.packagesToken
+      if (packagesToken) env.NODE_AUTH_TOKEN = packagesToken
       if (claude.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = claude.CLAUDE_CODE_OAUTH_TOKEN
       if (claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
       if (psiKey) env.PSI_KEY = psiKey

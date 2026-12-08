@@ -12,6 +12,8 @@ import {
   engineSyncScript,
   installScript,
   lineSplitter,
+  PREPARED_TTL_MS,
+  packagesTokenOf,
   redact,
   sourceCommands,
   workspaceFiles,
@@ -327,4 +329,15 @@ exit 1
       await rm(root, { recursive: true, force: true })
     }
   })
+})
+
+test('a prepared snapshot expires in a day: Vercel takes 0 (never) or at least a day, and the run releases it sooner', () => {
+  expect(PREPARED_TTL_MS).toBe(86_400_000)
+})
+
+test('GitHub Packages is read with the deployment’s PAT before the App’s packages token, and with neither for an untrusted run', () => {
+  const trusted = request({ githubToken: 'ghs_repo', packagesToken: 'ghs_packages' })
+  expect(packagesTokenOf(trusted, 'ghp_pat')).toBe('ghp_pat')
+  expect(packagesTokenOf(trusted, undefined)).toBe('ghs_packages')
+  expect(packagesTokenOf(request(), 'ghp_pat')).toBeUndefined()
 })

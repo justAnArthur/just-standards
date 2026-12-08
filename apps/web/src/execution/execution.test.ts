@@ -377,3 +377,9 @@ test('Run checks covers every business with assets, or the named ones among them
   expect(request.business.id).toBe('shop')
   expect(request.assets.map(a => a.id)).toEqual(['shop-site'])
 })
+
+test('the sandbox executor is given the GitHub Packages PAT from the environment', () => {
+  const options = (e: Record<string, string>) => (executorFor('sandbox', env(e)) as unknown as { options: { packagesToken?: string } }).options
+  expect(options({ SANDBOX_SNAPSHOT_ID: 'snap_1', GH_PACKAGES_TOKEN: 'ghp_test_packages' }).packagesToken).toBe('ghp_test_packages')
+  expect(options({ SANDBOX_SNAPSHOT_ID: 'snap_1' }).packagesToken).toBeUndefined()
+})

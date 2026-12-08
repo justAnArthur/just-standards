@@ -62,6 +62,13 @@ export const Env = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   /** A PageSpeed Insights API key for the speed checks (cwv, lighthouse): without it they share Google's keyless quota. */
   PSI_KEY: z.string().optional(),
+  /**
+   * A classic personal access token with read:packages, owned by the account whose private npm packages a repo
+   * installs: GitHub Packages' npm registry refuses GitHub App installation tokens (403), even with Packages: read.
+   * Where set, the sandbox install and deps-current read GitHub Packages with it instead of the App's packages token;
+   * never handed to a run whose pack source isn't trusted.
+   */
+  GH_PACKAGES_TOKEN: z.string().optional(),
   /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
   FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
 
