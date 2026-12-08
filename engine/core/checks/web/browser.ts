@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
-import { headersFor, local, rewriting } from '../expect.ts'
+import { CHECK_HEADER, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { env } from '../../env/index.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
@@ -314,20 +314,25 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
     shared => ({ ...device, userAgent: userAgent(shared.version(), options.viewport), reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' }),
     async context => {
       const result: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
-      // On a preview check: production URLs are read from the preview, and the preview gets its bypass header.
+      // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
+      // CHECK_BYPASS_TOKEN set, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
       if (rewriting()) {
         await context.route('**/*', async route => {
           const request = route.request()
           const target = local(request.url())
-          const extra = headersFor(target)
+          const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
           const headers = { ...request.headers(), ...extra }
-          if (target === request.url() || new URL(target).protocol === new URL(request.url()).protocol) {
+          const sameScheme = target === request.url() || new URL(target).protocol === new URL(request.url()).protocol
+          // Playwright carries a continued request's headers on to its redirects, wherever they lead: a page with
+          // CHECK_HEADER is only continued when its redirects stay where the header goes, else handed its first answer.
+          if (sameScheme && (!extra?.[CHECK_HEADER] || (await staysWith(target, headers)))) {
             return route.continue({ url: target === request.url() ? undefined : target, headers })
           }
-          // Chromium only rewrites a request to the same scheme: https production → an http preview is fetched here.
+          // Chromium only rewrites a request to the same scheme: https production → an http preview is fetched here. With
+          // CHECK_HEADER, a redirect is handed to Chromium unfollowed: its next hop goes out without the header.
           try {
-            await route.fulfill({ response: await route.fetch({ url: target, headers }) })
+            await route.fulfill({ response: await route.fetch({ url: target, headers, ...(extra?.[CHECK_HEADER] ? { maxRedirects: 0 } : {}) }) })
           } catch {
             await route.abort().catch(() => {})
           }
