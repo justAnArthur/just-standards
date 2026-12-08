@@ -83,6 +83,14 @@ export function legalNames(text: string) {
   return [...new Set(found.map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim()))]
 }
 
+/** How far before a company ID its company's name may be written: "Infinity Forwarding, s. r. o., Jarošova 2961/1, 831 03 Bratislava, IČO …". */
+const NAME_REACH = 160
+
+/** The company name with a legal form written last before `index` (where a company ID is), within NAME_REACH characters. */
+export function legalNameBefore(text: string, index: number) {
+  return legalNames(text.slice(Math.max(0, index - NAME_REACH), index)).at(-1)
+}
+
 /** The operator's name as the site states it: JSON-LD `legalName` (or an organization's `name`), else names with a legal form in the visible text. */
 export async function operatorNames(html: string) {
   const { nodes } = await jsonLdNodes(html)
@@ -169,14 +177,15 @@ const VAT: Record<string, RegExp> = {
 
 /**
  * A company register ID after its label, `IČO 31 322 832`, `HRB 12345`, `CVR-nr. 10150817`, `KvK 12345678`,
- * `RCS Paris B 123 456 789`, `Org.nr 556123-4567`: the label (without "nr", "number"), then the number.
+ * `RCS Paris B 123 456 789`, `Org.nr 556123-4567`: the label (without "nr", "number"), then the number. A label translated
+ * with the original in brackets, `Company ID (IČO) 52910822`, `Firmennummer (IČO) 52910822`, is read by the original.
  */
 const ID = new RegExp(
   [
     String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|V-tal|Y-tunnus|Reg\.?\s?no|`,
     String.raw`Company (?:registration )?(?:number|no)|Registration (?:number|no)|Cégjegyzékszám)`,
     String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB])?`,
-    String.raw`\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12})(?!\d)`,
+    String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12})(?!\d)`,
   ].join(''),
   'giu',
 )
