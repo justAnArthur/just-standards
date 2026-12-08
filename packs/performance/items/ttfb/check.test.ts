@@ -24,13 +24,13 @@ const server = Bun.serve({
 afterAll(() => server.stop(true))
 const url = `http://localhost:${server.port}/`
 
-test('a fast page passes with the median of three after a warm-up, naming how the CDN answered', async () => {
+test('a fast page passes, naming its cold first byte, the warm median of three and how the CDN answered', async () => {
   delay = 0
   const outcome = await check(contextOf({ url }))
   expect(outcome).toEqual({
     state: 'pass',
     evidence: expect.stringMatching(
-      /^http:\/\/localhost:\d+\/: first byte after median \d+ ms of \d+, \d+, \d+ ms after a warm-up \(x-vercel-cache: HIT, age 5, x-vercel-id fra1::iad1\); \d+ ms uncached \(x-vercel-cache: MISS/,
+      /^http:\/\/localhost:\d+\/: first byte after \d+ ms cold \(x-vercel-cache: HIT, age 5, x-vercel-id fra1::iad1\); median \d+ ms of \d+, \d+, \d+ ms warm \(x-vercel-cache: HIT, age 5, x-vercel-id fra1::iad1\); \d+ ms uncached \(x-vercel-cache: MISS/,
     ),
   })
 })
@@ -44,13 +44,27 @@ test('a slow page fails, and a redirect is followed and named', async () => {
   expect(outcome.evidence).toContain('over 800 ms')
 })
 
-test('the warm-up takes the cold start: one slow first answer does not fail the page', async () => {
+test('junk: a cold start over 800 ms fails, though the warm requests after it are fast', async () => {
   served = 0
-  coldStart = 2000
+  coldStart = 900
+  const outcome = await check(contextOf({ url }))
+  coldStart = 0
+  expect(served).toBe(5) // the cold one, three warm, the busted one
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toMatch(/the first request's first byte took \d+ ms cold .*over 800 ms: a cold start or a cold cache is a visitor's wait too/)
+  expect(outcome.evidence).toMatch(/median \d+ ms of \d+, \d+, \d+ ms warm/)
+})
+
+test('a cold first byte under 800 ms passes, and is reported apart from the warm median', async () => {
+  served = 0
+  coldStart = 300
   const outcome = await check(contextOf({ url }))
   coldStart = 0
   expect(outcome.state).toBe('pass')
-  expect(served).toBe(5) // the warm-up, three timed, the busted one
+  const cold = Number(outcome.evidence.match(/(\d+) ms cold/)?.[1])
+  const median = Number(outcome.evidence.match(/median (\d+) ms/)?.[1])
+  expect(cold).toBeGreaterThanOrEqual(300)
+  expect(median).toBeLessThan(300)
 })
 
 test('a query the CDN still answers from its cache is called cache-busted (still HIT), never uncached', async () => {

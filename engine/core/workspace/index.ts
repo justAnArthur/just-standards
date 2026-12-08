@@ -2,6 +2,7 @@ export { allowWorker, clone, initWorkspace, removeBusiness, removeWorker, setBus
 export { aliasesOf, BUNDLED_PACKS, ConfigError, expandHome, loadPacks, loadWorkspace, resolveKey } from './load.ts'
 export type { LoadedItem, Workspace } from './load.ts'
 export { readSources, syncSources } from './pack-sources.ts'
+export { secretOf } from './secrets.ts'
 export { Category, Check, Feature, FixMode, Item, Layer, PackKind, Scope, Severity, Strength, Tag } from './schema.ts'
 export type {
   Asset,

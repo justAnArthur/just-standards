@@ -54,60 +54,70 @@ describe('http paths', () => {
   })
 })
 
-describe('CHECK_BYPASS_TOKEN', () => {
-  // the checked site on localhost; 127.0.0.1 on another port stands in for every other host (PSI, W3C, a third party)
+describe("an asset's bypass secret", () => {
+  // checked sites on localhost; 127.0.0.1 on another port stands in for every other host (PSI, W3C, a third party)
   const seen: string[] = []
+  const said = (who: string, request: Request) => {
+    const token = request.headers.get(CHECK_HEADER) ?? ''
+    const vercel = token && request.headers.get(VERCEL_BYPASS_HEADER) === token ? '+vercel' : ''
+    seen.push(`${who}${new URL(request.url).pathname}=${token}${vercel}`)
+  }
   const other = loopback({
     fetch(request) {
-      seen.push(`other${new URL(request.url).pathname}=${request.headers.get(CHECK_HEADER) ?? ''}${request.headers.get(VERCEL_BYPASS_HEADER) ? '+vercel' : ''}`)
+      said('other', request)
       return new Response('elsewhere')
     },
   })
   const elsewhere = `http://127.0.0.1:${other.port}`
-  const site = loopback({
-    fetch(request) {
-      const path = new URL(request.url).pathname
-      seen.push(
-        `site${path}=${request.headers.get(CHECK_HEADER) ?? ''}${request.headers.get(VERCEL_BYPASS_HEADER) === request.headers.get(CHECK_HEADER) && request.headers.get(CHECK_HEADER) ? '+vercel' : ''}`,
-      )
-      if (path === '/away') return Response.redirect(`${elsewhere}/landing`, 302)
-      if (path === '/here') return Response.redirect('/', 301)
-      return new Response('home')
-    },
-  })
+  const siteNamed = (who: string) =>
+    loopback({
+      fetch(request) {
+        said(who, request)
+        const path = new URL(request.url).pathname
+        if (path === '/away') return Response.redirect(`${elsewhere}/landing`, 302)
+        if (path === '/here') return Response.redirect('/', 301)
+        return new Response('home')
+      },
+    })
+  const site = siteNamed('site')
+  const second = siteNamed('second')
+  const plain = siteNamed('plain')
   const home = `http://localhost:${site.port}`
   afterAll(() => {
-    other.stop(true)
-    site.stop(true)
+    for (const server of [other, site, second, plain]) server.stop(true)
   })
 
   test("get sends it to the checked site's origin, and not to another origin, a redirect to one included", async () => {
-    const restore = setEnv({ CHECK_BYPASS_TOKEN: 'test-bypass-token' })
-    checkedSite(`${home}/`)
-    try {
-      seen.length = 0
-      expect(await (await get(`${home}/here`)).text()).toBe('home')
-      const away = await get(`${home}/away`)
-      expect(away.url).toBe(`${elsewhere}/landing`)
-      expect(await away.text()).toBe('elsewhere')
-      await (await get(`${elsewhere}/api`)).text()
-      expect(seen).toEqual([
-        'site/here=test-bypass-token+vercel',
-        'site/=test-bypass-token+vercel',
-        'site/away=test-bypass-token+vercel',
-        'other/landing=',
-        'other/api=',
-      ])
-    } finally {
-      restore()
-    }
+    checkedSite(`${home}/`, 'test-bypass-token')
+    seen.length = 0
+    expect(await (await get(`${home}/here`)).text()).toBe('home')
+    const away = await get(`${home}/away`)
+    expect(away.url).toBe(`${elsewhere}/landing`)
+    expect(await away.text()).toBe('elsewhere')
+    await (await get(`${elsewhere}/api`)).text()
+    expect(seen).toEqual([
+      'site/here=test-bypass-token+vercel',
+      'site/=test-bypass-token+vercel',
+      'site/away=test-bypass-token+vercel',
+      'other/landing=',
+      'other/api=',
+    ])
   })
 
-  test('without the token, nothing is sent', async () => {
+  test("each site gets its own asset's secret, never another site's; a site without one gets none", async () => {
+    checkedSite(`${home}/`, 'test-bypass-token')
+    checkedSite(`http://localhost:${second.port}/`, 'second-site-secret')
+    checkedSite(`http://localhost:${plain.port}/`)
+    seen.length = 0
+    for (const port of [site.port, second.port, plain.port]) await (await get(`http://localhost:${port}/`)).text()
+    expect(seen).toEqual(['site/=test-bypass-token+vercel', 'second/=second-site-secret+vercel', 'plain/='])
+  })
+
+  test('another asset on the same origin without a secret does not take the first one away', async () => {
     checkedSite(`${home}/`)
     seen.length = 0
     await (await get(`${home}/`)).text()
-    expect(seen).toEqual(['site/='])
+    expect(seen).toEqual(['site/=test-bypass-token+vercel'])
   })
 })
 

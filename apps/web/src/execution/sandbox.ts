@@ -68,21 +68,49 @@ export interface SandboxExecutorOptions {
   claude?: { CLAUDE_CODE_OAUTH_TOKEN?: string; ANTHROPIC_API_KEY?: string }
   /** The PageSpeed Insights key the speed checks read as PSI_KEY. */
   psiKey?: string
-  /** GH_PACKAGES_TOKEN: a classic PAT that reads GitHub Packages, used before the request's App packages token. */
+  /**
+   * GH_PACKAGES_TOKEN: a classic PAT that reads GitHub Packages, used before the request's App packages token. It goes
+   * to the install and the step that reads the private packages' latest versions, never to the checks.
+   */
   packagesToken?: string
-  /** CHECK_BYPASS_TOKEN: the checks send it to the checked sites' origins as `x-standards-check`, for their WAF bypass rule. */
-  checkBypassToken?: string
 }
 
 /**
- * The token GitHub Packages is read with (the install's and deps-current's NODE_AUTH_TOKEN): the deployment's PAT, else
- * the run's App packages token. None for a run without a repo token, one with a pack source that isn't trusted.
+ * The token GitHub Packages is read with (the install's NODE_AUTH_TOKEN, and the step before the checks that reads the
+ * private packages' latest versions for deps-current): the deployment's PAT, else the run's App packages token. None for
+ * a run without a repo token, one with a pack source that isn't trusted. Never in the checks' environment.
  */
 export const packagesTokenOf = (request: CheckRequest, pat: string | undefined) => (request.githubToken ? (pat ?? request.packagesToken) : undefined)
 
 /** Every occurrence of each secret in `text`, replaced. */
 export const redact = (text: string, secrets: (string | undefined)[]) =>
   secrets.reduce<string>((out, secret) => (secret && secret.length >= 8 ? out.replaceAll(secret, '…') : out), text)
+
+/**
+ * The workspace secret a website's bypass secret is handed to the engine as (`check_bypass` on the asset), and the
+ * variable the engine reads it from (its `secretVar`): in the engine process's environment, never in a file.
+ */
+export const CHECK_BYPASS_SECRET = 'check-bypass'
+export const CHECK_BYPASS_VAR = 'STANDARDS_SECRET_CHECK_BYPASS'
+
+/**
+ * Where the latest versions of a checkout's private packages are written before the checks (`engine/cli/npm-latest.ts`,
+ * the one step besides the install that holds the packages token), and deps-current reads them (STANDARDS_NPM_LATEST).
+ */
+export const NPM_LATEST = `${WORKSPACE_DIR}/.state/npm-latest.json`
+/** The items that read the latest versions of a repo's dependencies: their asset's private ones are read before the checks. */
+export const NPM_LATEST_ITEMS = new Set(['code-quality/deps-current'])
+
+/**
+ * The bypass secret this request's engine gets: the website's own, when the request checks that one website alone, from
+ * a fresh sandbox where no repo was cloned or installed, so no repo's code ever runs beside it. Otherwise none.
+ */
+export function checkBypassOf(request: CheckRequest): string | undefined {
+  const [only, ...more] = request.onlyAssets ?? []
+  if (!only || more.length || request.prepared || checkoutPlan(request).length) return undefined
+  const asset = request.assets.find(a => a.id === only)
+  return asset?.kind === 'website' && asset.url ? asset.checkBypass : undefined
+}
 
 /** Where a run clones a pack source, inside the workspace. */
 export const sourcePath = (id: string) => `.state/pack-sources/${id}`
@@ -129,13 +157,22 @@ export const assetPath = (asset: CheckAsset) => (asset.appDir ? `${checkoutDir(a
 export function workspaceFiles(request: CheckRequest, checkouts: readonly string[] = []): { path: string; content: string }[] {
   const { business, assets, sources = [] } = request
   const cloned = new Set(checkouts)
+  // the asset names its secret; the value is in the engine's environment only
+  const bypassed = checkBypassOf(request) ? request.onlyAssets?.[0] : undefined
   const yml = {
     id: business.id,
     name: business.name,
     packs: business.packs,
     assets: assets.map(asset => {
       const { id, kind, url, repo } = asset
-      return { id, kind, ...(url ? { url } : {}), ...(repo ? { repo } : {}), ...(cloned.has(id) ? { path: assetPath(asset) } : {}) }
+      return {
+        id,
+        kind,
+        ...(url ? { url } : {}),
+        ...(repo ? { repo } : {}),
+        ...(cloned.has(id) ? { path: assetPath(asset) } : {}),
+        ...(id === bypassed ? { check_bypass: CHECK_BYPASS_SECRET } : {}),
+      }
     }),
     ...(business.waivers?.length ? { waivers: business.waivers } : {}),
   }
@@ -253,6 +290,37 @@ export function checkCommands(request: CheckRequest): string[][] {
   return assets.map(asset => [...base, ...items, ...(asset ? ['--asset', asset] : [])])
 }
 
+/**
+ * The environment of the engine's `standards check` process: the run's read-only repo token for gh, the judge's
+ * sign-in, the PageSpeed key and, for a website checked alone, its bypass secret. Never the packages token: GitHub
+ * Packages was read before the checks. The engine passes none of these on to a checked repo's code (`toolEnv`), nor its
+ * engine-only ones to git or gh (`hostEnv`).
+ */
+export function checkEnv(request: CheckRequest, options: Pick<SandboxExecutorOptions, 'chromium' | 'claude' | 'psiKey'>): Record<string, string> {
+  const { chromium, claude = {}, psiKey } = options
+  const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR, PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright', STANDARDS_NPM_LATEST: NPM_LATEST }
+  if (chromium) env.STANDARDS_CHROMIUM = chromium
+  if (request.githubToken) env.GH_TOKEN = request.githubToken
+  if (claude.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = claude.CLAUDE_CODE_OAUTH_TOKEN
+  if (claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
+  if (psiKey) env.PSI_KEY = psiKey
+  const bypass = checkBypassOf(request)
+  if (bypass) env[CHECK_BYPASS_VAR] = bypass
+  return env
+}
+
+/** The install's environment: the packages token, by every name a package manager reads it under, and nothing else of the run's. */
+export const installEnv = (token: string | undefined): Record<string, string> =>
+  token ? { NODE_AUTH_TOKEN: token, NPM_TOKEN: token, GITHUB_TOKEN: token } : {}
+
+/** The engine step that reads the latest versions of a checkout's private packages into NPM_LATEST, with the packages token alone. */
+export const npmLatestCommand = (plan: CheckoutPlan, token: string) => ({
+  cmd: 'bun',
+  args: [`${ENGINE_DIR}/engine/cli/npm-latest.ts`, plan.dir, NPM_LATEST],
+  cwd: ENGINE_DIR,
+  env: { NODE_AUTH_TOKEN: token },
+})
+
 /** Splits a stream of text chunks into lines, whatever the chunk boundaries; empty lines are dropped. */
 export function lineSplitter() {
   let rest = ''
@@ -344,13 +412,20 @@ export class SandboxExecutor implements Executor {
         continue
       }
       checkouts.push(plan.asset.id)
-      if (!plan.install) continue
       // GitHub Packages reads a private package with its own repo's access: the packages token, not the repo token.
-      const token = packagesTokenOf(request, this.options.packagesToken) ?? request.githubToken
+      const packages = packagesTokenOf(request, this.options.packagesToken)
+      // Before the install, so nothing of the repo's has run yet; the checks then read the versions, not the token.
+      if (packages && itemsOf(request, plan.asset.id).some(item => NPM_LATEST_ITEMS.has(item))) {
+        const read = await sandbox.runCommand({ ...npmLatestCommand(plan, packages), signal })
+        if (read.exitCode !== 0)
+          notes.push(`${plan.asset.id}: couldn't read its private packages' latest versions: ${redact(await said(read), [packages]).trim()}`)
+      }
+      if (!plan.install) continue
+      const token = packages ?? request.githubToken
       const installed = await sandbox.runCommand({
         cmd: 'bash',
         args: ['-uo', 'pipefail', '-c', installScript(plan.dir, assetPath(plan.asset))],
-        ...(token ? { env: { NODE_AUTH_TOKEN: token, NPM_TOKEN: token, GITHUB_TOKEN: token } } : {}),
+        env: installEnv(token),
         signal,
       })
       const told = redact(await said(installed), [token, request.githubToken]).trim()
@@ -361,10 +436,9 @@ export class SandboxExecutor implements Executor {
 
   async run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    const { snapshotId, chromium, claude = {}, psiKey, checkBypassToken } = this.options
+    const { snapshotId, claude = {}, psiKey } = this.options
     const { sandbox, stop } = await this.boot(request.prepared?.base ?? snapshotId, request.runId, signal)
     signal?.addEventListener('abort', stop, { once: true })
-    const packagesToken = packagesTokenOf(request, this.options.packagesToken)
     const secrets = [
       request.githubToken,
       request.packagesToken,
@@ -372,7 +446,7 @@ export class SandboxExecutor implements Executor {
       claude.CLAUDE_CODE_OAUTH_TOKEN,
       claude.ANTHROPIC_API_KEY,
       psiKey,
-      checkBypassToken,
+      ...request.assets.map(asset => asset.checkBypass),
     ]
     try {
       let checkouts = request.prepared?.checkouts ?? []
@@ -385,14 +459,7 @@ export class SandboxExecutor implements Executor {
       const files = workspaceFiles(request, checkouts).map(({ path, content }) => ({ path: `${WORKSPACE_DIR}/${path}`, content }))
       await sandbox.writeFiles(files, { signal })
 
-      const env: Record<string, string> = { STANDARDS_WORKSPACE: WORKSPACE_DIR, PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright' }
-      if (chromium) env.STANDARDS_CHROMIUM = chromium
-      if (request.githubToken) env.GH_TOKEN = request.githubToken
-      if (packagesToken) env.NODE_AUTH_TOKEN = packagesToken
-      if (claude.CLAUDE_CODE_OAUTH_TOKEN) env.CLAUDE_CODE_OAUTH_TOKEN = claude.CLAUDE_CODE_OAUTH_TOKEN
-      if (claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
-      if (psiKey) env.PSI_KEY = psiKey
-      if (checkBypassToken) env.CHECK_BYPASS_TOKEN = checkBypassToken
+      const env = checkEnv(request, this.options)
 
       let exitCode = 0
       let stderr = notes.length ? `${notes.join('\n')}\n` : ''

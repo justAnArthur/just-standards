@@ -18,19 +18,26 @@ const twin = (origin: string) => {
   return url.origin
 }
 
-/** The header a site owner's firewall rule bypasses its challenge for: its value is CHECK_BYPASS_TOKEN. */
+/** The header a site owner's firewall rule bypasses its challenge for: its value is the asset's own `check_bypass` secret. */
 export const CHECK_HEADER = 'x-standards-check'
 /**
  * Vercel's Protection Bypass for Automation header: a Vercel-hosted site whose project's automation bypass secret is the
- * same token lets the checker past its deployment protection and platform challenges, which a WAF rule can't skip.
+ * same value lets the checker past its deployment protection and platform challenges, which a WAF rule can't skip.
  */
 export const VERCEL_BYPASS_HEADER = 'x-vercel-protection-bypass'
 
-/** The origins of the sites being checked: only they get CHECK_HEADER, never PageSpeed, W3C, npm or a third party. */
-const sites = new Set<string>()
+/**
+ * The origins of the sites being checked, each with its own bypass secret if its asset names one: only that origin
+ * gets it, never another checked site, PageSpeed, W3C, npm or a third party.
+ */
+const sites = new Map<string, string | undefined>()
 
-/** Marks the origin of `url`, with and without `www.`, as a checked site's: with CHECK_BYPASS_TOKEN set, requests to it carry CHECK_HEADER. */
-export function checkedSite(url: string) {
+/**
+ * Marks the origin of `url`, with and without `www.`, as a checked site's: with `secret` (its asset's `check_bypass`),
+ * requests to it carry CHECK_HEADER. A site marked again without a secret keeps the one it has: another asset at the
+ * same address (a repo's homepage) doesn't take a website's away mid-run. An empty secret is none.
+ */
+export function checkedSite(url: string, secret?: string) {
   let origin: string
   try {
     origin = new URL(url).origin
@@ -38,15 +45,13 @@ export function checkedSite(url: string) {
     return
   }
   if (!/^https?:/.test(origin)) return
-  sites.add(origin)
-  sites.add(twin(origin))
+  for (const at of [origin, twin(origin)]) sites.set(at, secret ?? sites.get(at))
 }
 
-const bypassToken = () => env().CHECK_BYPASS_TOKEN
-
 /**
- * The extra headers a request to `url` carries: what `authorize` set for its origin and, on a checked site, CHECK_HEADER
- * (unless `token` is false: the browser's subresources, whose redirects it can't see before they are followed).
+ * The extra headers a request to `url` carries: what `authorize` set for its origin and, on a checked site with a
+ * bypass secret, CHECK_HEADER (unless `token` is false: the browser's subresources, whose redirects it can't see before
+ * they are followed).
  */
 export function headersFor(url: string, { token = true } = {}) {
   let origin: string
@@ -55,9 +60,9 @@ export function headersFor(url: string, { token = true } = {}) {
   } catch {
     return undefined
   }
-  const value = token ? bypassToken() : undefined
+  const value = token ? sites.get(origin) : undefined
   const extra = extraHeaders.get(origin)
-  if (!value || !sites.has(origin)) return extra
+  if (!value) return extra
   return { [CHECK_HEADER]: value, [VERCEL_BYPASS_HEADER]: value, ...extra }
 }
 
@@ -81,7 +86,7 @@ export function alias(production: string, preview: string) {
 }
 
 /** Whether any request is redirected to a preview or carries extra headers: the browser then routes every request through `local` and `headersFor`. */
-export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || (sites.size > 0 && !!bypassToken())
+export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || [...sites.values()].some(Boolean)
 
 /** Whether `url` is on a preview being checked: previews send `x-robots-tag: noindex` of their own. */
 export const isPreview = (url: string) => {

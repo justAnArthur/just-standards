@@ -59,5 +59,6 @@ export {
   sourcesOf,
   trustableSources,
 } from './standards.ts'
+export { BYPASS_MAX, BYPASS_MIN, bypassSecret, bypassSetFor, checkBypassOf, clearCheckBypass, seal, setCheckBypass, unseal } from './secrets.ts'
 export { activeWaivers, liftWaiver, setWaiver, today, type WaiverRow, waiversOf } from './waivers.ts'
 export { acceptInvites, inviteMember, type Member, type PendingInvite, removeInvite, removeMember, setAssetOwner, setCanApprove, teamOf } from './team.ts'

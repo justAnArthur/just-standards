@@ -133,22 +133,36 @@ Anything not listed is the engine's internals and may change without notice.
 
 The checker is polite to a checked site by itself: every check of a run shares one queue per site, so at most `STANDARDS_PER_SITE` (2) requests and browser page loads reach it at once, each request starting `STANDARDS_SITE_GAP_MS` (100 ms, jittered by half either way) after the last. A request the site's firewall turns away (a 403 marked as a challenge, or a 429) is asked once more after its `Retry-After` or `STANDARDS_RETRY_MS` (3 s, jittered); one turned away again is reported as *challenged after retry*, and the site's later refusals in that run aren't asked twice.
 
-A site's firewall can challenge the checker: checks then fail with "the host's firewall challenged the checker", and timing checks (`performance/ttfb`) measure the challenge, not the site. With `CHECK_BYPASS_TOKEN` set (in the environment of `standards check`; on the web app, its own environment variable, which it hands to the sandbox and redacts from what a run keeps), every request the checks make to a checked site carries the header
+A site's firewall can challenge the checker: checks then fail with "the host's firewall challenged the checker", and timing checks (`performance/ttfb`) measure the challenge, not the site. Each website has its own bypass secret: an asset names it with `check_bypass`, and every request the checks make to that site carries it as
 
 ```http
-x-standards-check: <CHECK_BYPASS_TOKEN>
+x-standards-check: <the site's secret>
+x-vercel-protection-bypass: <the site's secret>
 ```
 
-It goes only to the asset's own origin (with and without `www.`), through `get` and the browser's page loads, never to another host: not PageSpeed, W3C Nu, npm, GitHub or a third party the page loads. A redirect to another origin goes out without it, and so do the browser's subresources (scripts, images), whose redirects it can't see before they are followed.
+```yaml
+# businesses/acme.yml
+assets:
+  - id: site
+    kind: website
+    url: https://acme.example.com
+    check_bypass: acme-bypass        # a secret's name, not its value
+```
 
-The token is one shared secret per account (per deployment of the web app): every site owner whose site it checks adds the same value. Make one with `openssl rand -base64 32`, and give it to site owners like a password. To let the checker through on Vercel, in the project's **Firewall** tab add a **Custom Rule**:
+The value comes from `STANDARDS_SECRET_<NAME>` in the environment of `standards check` (`STANDARDS_SECRET_ACME_BYPASS` here), else from the workspace's git-ignored `secrets.yml` (`acme-bypass: <value>`). In the web app, an owner sets it under the business's **Settings → Assets**, on each website; it is kept encrypted, never shown again, and handed only to the engine process that checks that website alone, in a sandbox where no repo is cloned or installed.
 
-- **If** `Request Header` `x-standards-check` `Equals` the token,
+It goes only to its own asset's origin (with and without `www.`), and to that site's preview when a fix is checked, through `get` and the browser's page loads, never to another host: not another checked site, PageSpeed, W3C Nu, npm, GitHub or a third party the page loads. A redirect to another origin goes out without it, and so do the browser's subresources (scripts, images), whose redirects it can't see before they are followed. The engine keeps it from every program it starts: a checked repo's tools get `toolEnv` (no tokens at all), git and gh `hostEnv` (no secret, no registry or API key), and the AI judge only its sign-in.
+
+Each site owner sets their own value, and holds the key to their own site only. Make one of 32 letters and digits (the settings' **Generate** button, or `openssl rand -hex 16`). To let the checker through on Vercel, in the project's **Firewall** tab add a **Custom Rule**:
+
+- **If** `Request Header` `x-standards-check` `Equals` the site's secret,
 - **Then** `Bypass`,
 
-and publish the change. The rule skips the firewall's challenges, rate limits and managed rules for those requests only. Cloudflare's equivalent is a WAF custom rule `http.request.headers["x-standards-check"][0] eq "<token>"` with the action *Skip*. To rotate the token, add a rule for the new value, change `CHECK_BYPASS_TOKEN`, then delete the old rule.
+and publish the change. The rule skips the firewall's challenges, rate limits and managed rules for those requests only. Cloudflare's equivalent is a WAF custom rule `http.request.headers["x-standards-check"][0] eq "<secret>"` with the action *Skip*. To rotate it, add a rule for the new value, save the new secret on the asset, then delete the old rule.
 
-On Vercel, the platform's own challenges (traffic from cloud addresses such as the checker's sandbox) aren't skipped by a WAF rule. The checker therefore also sends the token as `x-vercel-protection-bypass`: set the project's **Protection Bypass for Automation** secret (Settings → Deployment Protection) to the same token, which must then be exactly 32 characters.
+On Vercel, the platform's own challenges (traffic from cloud addresses such as the checker's sandbox) aren't skipped by a WAF rule. The checker therefore also sends the secret as `x-vercel-protection-bypass`: set the project's **Protection Bypass for Automation** secret (Settings → Deployment Protection) to the same value, which must then be exactly 32 characters.
+
+The deployment-wide `CHECK_BYPASS_TOKEN` of earlier versions is no longer read: one value shared by every site would let each site owner past every other site's firewall, and it sat in the environment of every check. Give each website its own secret as above, update its firewall rule and Vercel bypass to that value, then remove `CHECK_BYPASS_TOKEN`.
 
 ## Loading a source
 

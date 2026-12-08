@@ -217,6 +217,20 @@ export const asset = pgTable(
   table => [uniqueIndex('asset_business_slug_idx').on(table.businessId, table.slug), uniqueIndex('asset_business_repo_idx').on(table.businessId, table.repoId)],
 )
 
+/**
+ * A website's secrets, apart from `asset` so a plain select of assets never carries them: `checkBypass` is the
+ * firewall bypass secret its checks send to the site's own origin, sealed (AES-256-GCM, `businesses/secrets.ts`).
+ * Written by an owner, never read back to a page: a run unseals it for that asset's own checks only.
+ */
+export const assetSecret = pgTable('asset_secret', {
+  assetId: text('asset_id')
+    .primaryKey()
+    .references(() => asset.id, { onDelete: 'cascade' }),
+  checkBypass: text('check_bypass').notNull(),
+  updatedBy: text('updated_by').references((): AnyPgColumn => user.id, { onDelete: 'set null' }),
+  updatedAt: updated(),
+})
+
 // Standards and results: the packs an account adopts and each business switches, check runs, their results
 // (append-only) and each cell's state.
 

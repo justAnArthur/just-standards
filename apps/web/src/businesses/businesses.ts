@@ -4,7 +4,7 @@ import { and, asc, count, eq, inArray, isNull, notInArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi, Installation } from '../github/index.ts'
 
-const { asset, business, githubAccount, githubInstallation, installationRepo, membership } = schema
+const { asset, assetSecret, business, githubAccount, githubInstallation, installationRepo, membership } = schema
 
 export class NotAllowed extends Error {}
 
@@ -186,9 +186,16 @@ export async function reposOf(db: Db, accountId: string) {
   return repos.map(repo => ({ ...repo, picked: picked.has(repo.id), business: picked.get(repo.id) }))
 }
 
-/** A business's assets: its repo first, then its websites, by name. */
-export const assetsOf = (db: Db, businessId: string) =>
-  db.select().from(asset).where(eq(asset.businessId, businessId)).orderBy(asc(asset.kind), asc(asset.name))
+/** A business's assets: its repo first, then its websites, by name; of a website's bypass secret, only whether it is set. */
+export async function assetsOf(db: Db, businessId: string) {
+  const rows = await db
+    .select({ asset, secret: assetSecret.assetId })
+    .from(asset)
+    .leftJoin(assetSecret, eq(assetSecret.assetId, asset.id))
+    .where(eq(asset.businessId, businessId))
+    .orderBy(asc(asset.kind), asc(asset.name))
+  return rows.map(row => ({ ...row.asset, checkBypassSet: row.secret !== null }))
+}
 
 /** A URL segment from a name: lower case, letters, digits and single hyphens. */
 export const slugOf = (name: string) =>

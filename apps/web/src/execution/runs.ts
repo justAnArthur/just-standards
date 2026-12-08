@@ -1,7 +1,7 @@
 // A check run's life: started by a member (one at a time per business), executed by an Executor, its results
 // ingested as they arrive, then done or failed.
 import { and, count, desc, eq, inArray, isNull, max, sql } from 'drizzle-orm'
-import { adoptionOf, businessFor, siteUrl, sourceReader, sourcesOf } from '../businesses/index.ts'
+import { adoptionOf, businessFor, checkBypassOf, siteUrl, sourceReader, sourcesOf } from '../businesses/index.ts'
 import { resolveItem } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
@@ -264,6 +264,11 @@ async function assetRequest(db: Db, runId: string, assetSlug: string, token: Tok
     const reader = privateSources.get(source.id)
     if (reader && token) source.token = await token(reader.installationId, [reader.repoId])
   }
+  // A website's bypass secret goes to its own checks alone: not to another asset's request, nor to a repo's.
+  const assetId = assets.get(assetSlug)
+  const checked = request.assets.find(a => a.id === assetSlug)
+  const checkBypass = checked?.kind === 'website' && assetId ? await checkBypassOf(db, assetId) : undefined
+  if (checked && checkBypass) checked.checkBypass = checkBypass
   // Only this asset's cells (of these items): a line about another cell (check code printing one) is dropped.
   const only = items?.length ? new Set(items) : undefined
   const cells = (request.expected ?? []).filter(cell => cell.asset === assetSlug && (!only || only.has(cell.item)))

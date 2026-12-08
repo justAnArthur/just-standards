@@ -78,11 +78,11 @@ export const Env = z.object({
    */
   GH_PACKAGES_TOKEN: z.string().optional(),
   /**
-   * A shared secret the checks send as `x-standards-check` on every request to a checked site's own origin, never to
-   * another host: a site owner's Vercel WAF rule that bypasses requests carrying it keeps the edge from challenging the
-   * checker (403s, inflated TTFB). See packs/README.md.
+   * Encrypts what the database keeps of each website's bypass secret (asset settings → Firewall bypass): AES-256-GCM
+   * under a key derived from it. At least 32 characters (`openssl rand -base64 32`); production and its previews need
+   * the same value, since previews may read production's database. Saving a secret in production refuses without it.
    */
-  CHECK_BYPASS_TOKEN: z.string().optional(),
+  ASSET_SECRETS_KEY: secret.optional(),
   /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
   FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
 

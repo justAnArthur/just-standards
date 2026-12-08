@@ -3917,7 +3917,7 @@
  },
  {
   "id": "performance",
-  "version": 6,
+  "version": 7,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page's weight, console errors, render-blocking third parties and image formats.",
   "kind": "outcome",
@@ -4245,10 +4245,10 @@
    },
    {
     "id": "ttfb",
-    "version": 3,
-    "title": "Home page answers within 800 ms, cached and uncached",
+    "version": 4,
+    "title": "Home page answers within 800 ms, cold, cached and uncached",
     "label": "TTFB",
-    "why": "nothing renders before the first byte; a slow server or an uncached page delays every other metric",
+    "why": "nothing renders before the first byte; a cold start, a slow server or an uncached page delays every other metric",
     "applies_to": [
      "website",
      "webapp"
@@ -4286,6 +4286,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-08",
+    "notes": "ttfb v4: the first request is no longer discarded as a warm-up. Its time is reported as the cold first byte, apart from the warm median of the three after it, and it fails over 800 ms: a function's cold start or a cold edge cache is what the first visitor after a quiet spell waits."
+   },
    {
     "version": 6,
     "date": "2026-12-08",

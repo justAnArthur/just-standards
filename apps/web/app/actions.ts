@@ -13,6 +13,7 @@ import {
   assetsOf,
   businessesOf,
   businessFor,
+  clearCheckBypass,
   inviteMember,
   liftWaiver,
   setWaiver,
@@ -26,6 +27,7 @@ import {
   setAppFolder,
   setAssetOwner,
   setCanApprove,
+  setCheckBypass,
   setAssetStandards,
   setBusinessPacks,
   setContext,
@@ -168,6 +170,30 @@ export async function setAppFolderAction(slug: string, assetId: string, _previou
     return refusal(error)
   }
   revalidatePath(`/b/${slug}`)
+  return { saved: true }
+}
+
+/** A website's firewall bypass secret, set or replaced by an owner; what was typed is never sent back. */
+export async function setCheckBypassAction(slug: string, assetId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setCheckBypass(await db(), user.id, slug, assetId, String(form.get('secret') ?? ''))
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
+  return { saved: true }
+}
+
+/** Removes a website's firewall bypass secret: its checks go out without one. */
+export async function clearCheckBypassAction(slug: string, assetId: string): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await clearCheckBypass(await db(), user.id, slug, assetId)
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`, 'layout')
   return { saved: true }
 }
 
