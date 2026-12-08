@@ -29,16 +29,16 @@ function GroupHead({ row, login, now, run }: { row: BusinessRow; login: string; 
     <>
       <Link
         href={`/b/${row.slug}`}
-        className="truncate text-body weight-medium text-foreground outline-none hover:underline focus-visible:ring-1 focus-visible:ring-focus-ring"
+        className="min-w-0 max-w-32 truncate text-body weight-medium text-foreground outline-none hover:underline sm:max-w-none focus-visible:ring-1 focus-visible:ring-focus-ring"
       >
         {row.name}
       </Link>
-      <span className="text-caption text-muted-foreground">@{login}</span>
-      <span className="ml-auto flex items-center gap-2 pl-3">
+      <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">@{login}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-2 pl-3">
         <span className="text-caption weight-medium tabular-nums text-foreground" title="Passing, of the cells checked or to check">
           {row.coverage === null ? '–' : `${Math.round(row.coverage * 100)}%`}
         </span>
-        <span className="text-caption text-muted-foreground" data-testid="business-run">
+        <span className="hidden whitespace-nowrap text-caption text-muted-foreground sm:inline" data-testid="business-run">
           {!row.run ? 'Not checked yet' : live ? 'Checking…' : row.run.state === 'failed' ? 'Last run failed' : `Checked ${ago(row.run.createdAt, now)}`}
         </span>
         <Button variant="ghost" size="icon-compact" aria-label={`Run checks of ${row.name}`} disabled={live} onClick={() => run([row.slug])}>

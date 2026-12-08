@@ -343,16 +343,17 @@ export function GroupedGrid({
                   <tr key={`business:${head.business || head.name}`} data-testid="business-row" data-business={head.business || undefined}>
                     <th scope="rowgroup" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', group > 0 && 'border-t')}>
                       {/* One line: the name (or the caller's head) on the left, what it adds after it. */}
-                      <span className="flex h-10 items-center gap-2 whitespace-nowrap bg-hover pr-3 pl-4">
-                        {groupRed.length > 0 && boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${head.name}`, assets[0]!.id)}
+                      <span className="flex h-10 max-w-72 items-center gap-2 whitespace-nowrap pr-3 pl-4 sm:max-w-none">
+                        {groupRed.length > 0 ? (
+                          boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${head.name}`, assets[0]!.id)
+                        ) : (
+                          <span aria-hidden className="size-4 shrink-0" />
+                        )}
                         {groupHead ? groupHead(head) : <span className="truncate text-body weight-medium text-foreground">{head.name}</span>}
                       </span>
                     </th>
-                    {/* The rest of the head row is one band: the cells are on the asset rows under it. */}
-                    <td
-                      colSpan={columns.reduce((sum, { items }) => sum + items.length, 0) + 1}
-                      className={cn('border-border bg-hover', group > 0 && 'border-t')}
-                    />
+                    {/* The rest of the head row is one empty span: the cells are on the asset rows under it. */}
+                    <td colSpan={columns.reduce((sum, { items }) => sum + items.length, 0) + 1} className={cn('border-border', group > 0 && 'border-t')} />
                   </tr>,
                   ...assets.map((asset, index) => {
                     const red = redOf([asset.id])
@@ -364,7 +365,11 @@ export function GroupedGrid({
                       <tr key={asset.id} className="group/row" data-kind={asset.kind}>
                         <th scope="row" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', divider)}>
                           <div className={cn(fill, 'flex h-9 items-center gap-2 whitespace-nowrap pr-3 pl-8')}>
-                            {red.length > 0 && boxOf(red, `Pick the ${red.length} failing cells on ${assetName(asset)}`, asset.id)}
+                            {red.length > 0 ? (
+                              boxOf(red, `Pick the ${red.length} failing cells on ${assetName(asset)}`, asset.id)
+                            ) : (
+                              <span aria-hidden className="size-4 shrink-0" />
+                            )}
                             <span className="max-w-36 truncate text-body text-foreground sm:max-w-none" title={assetName(asset)}>
                               {assetName(asset)}
                             </span>
