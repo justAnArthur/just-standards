@@ -13,6 +13,7 @@ const nu = Bun.serve({
     posted.push({ type: request.headers.get('content-type'), agent: request.headers.get('user-agent'), at: Date.now() })
     const body = await request.text()
     if (body.includes('HUGE')) return new Response('Bad Gateway', { status: 502 })
+    if (body.includes('BUSY')) return new Response('Too Many Requests', { status: 429 })
     const lines = body.split('\n')
     const messages = lines.flatMap((line, i) => [
       ...(line.includes('<center>') ? [{ type: 'error', lastLine: i + 1, message: 'The “center” element is obsolete.' }] : []),
@@ -101,6 +102,21 @@ test('the same error is shown once with its count and the markup it points at; a
     state: 'error',
     evidence: 'not validated: / (the Nu checker answered 502, 0 KB of HTML); nothing was validated',
   })
+})
+
+test("the public checker's 429 is an error that says it was rate-limited, never a fail", async () => {
+  const busy = site({ '/': page('<p>BUSY</p>'), '/a': page('<p>BUSY</p>') })
+  servers.push(busy)
+  expect(await check(busy.url.origin)).toEqual({
+    state: 'error',
+    evidence: `rate-limited by ${nu.url.host}, which allows one page a second at most; install vnu (or set STANDARDS_VNU_JAR) to check locally; not validated: / (rate-limited: the public Nu checker answered 429, 0 KB of HTML), /a (rate-limited: the public Nu checker answered 429, 0 KB of HTML); nothing was validated`,
+  })
+  const some = site({ '/': page('<p>ok</p>'), '/a': page('<p>BUSY</p>') })
+  servers.push(some)
+  const outcome = await check(some.url.origin)
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toStartWith(`rate-limited by ${nu.url.host}`)
+  expect(outcome.evidence).toContain('no errors on /, but not validated: /a (rate-limited')
 })
 
 test('requests to the public checker are a gap apart', async () => {

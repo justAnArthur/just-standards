@@ -30,6 +30,9 @@ export interface Message {
   hiliteLength?: number
 }
 
+/** Why a page the public checker refused to read wasn't validated. */
+export const RATE_LIMITED = 'rate-limited: the public Nu checker answered 429'
+
 /** The local checker, preferred over the public one: `vnu` on the PATH, else `java -jar $STANDARDS_VNU_JAR`. */
 export function localChecker(): string[] | undefined {
   const vnu = Bun.which('vnu')
@@ -59,7 +62,8 @@ async function remote(html: string): Promise<Message[]> {
   }
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Error(`the Nu checker answered ${response.status}`)
+    // the public checker's own rate limit says nothing about the page: never a fail, always an error that says so
+    throw new Error(response.status === 429 ? RATE_LIMITED : `the Nu checker answered ${response.status}`)
   }
   return ((await response.json()) as { messages?: Message[] }).messages ?? []
 }
@@ -162,8 +166,10 @@ export default async function htmlValid({ asset }: Context): Promise<Outcome> {
   if (total) return { state: 'fail', evidence: `${total} HTML errors by ${by} (${counts}): ${listed(errors, SHOWN)}${note}` }
   // a page the checker couldn't read proves nothing either way
   if (unchecked.length) {
+    const limited = results.some(result => result === RATE_LIMITED)
+    const why = limited ? `rate-limited by ${by}, which allows one page a second at most; install vnu (or set STANDARDS_VNU_JAR) to check locally; ` : ''
     const checkedNote = checked.length ? `no errors on ${checked.map(page => pathOf(page.final)).join(', ')}, but ` : ''
-    return { state: 'error', evidence: `${checkedNote}${notes.join('; ')}${checked.length ? '' : '; nothing was validated'}` }
+    return { state: 'error', evidence: `${why}${checkedNote}${notes.join('; ')}${checked.length ? '' : '; nothing was validated'}` }
   }
   return { state: 'pass', evidence: `no HTML errors by ${by} on ${checked.map(page => pathOf(page.final)).join(', ')}${note}` }
 }
