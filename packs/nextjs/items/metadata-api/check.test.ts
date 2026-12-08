@@ -62,3 +62,43 @@ test('junk: head tags moved out of app/ into a shared component still fail', asy
   expect(outcome.state).toBe('fail')
   for (const hit of ['src/components/Seo.tsx:2', 'src/components/Seo.tsx:3', 'src/components/Seo.tsx:4']) expect(outcome.evidence).toContain(hit)
 })
+
+// payload-www's root layout factory renders <html>; Payload's admin layout renders it through RootLayout, its pages export generateMetadata
+const factoryLayout = (metadata: string) =>
+  `import { createRootLayoutExports } from '@justanarthur/payload-www/render-pages'\nimport type { Metadata } from 'next'\n${metadata}\nconst { default: RootLayout, generateStaticParams } = createRootLayoutExports({}, {})\nexport { generateStaticParams }\nexport default RootLayout\n`
+const payloadAdmin = {
+  'src/app/(payload)/layout.tsx':
+    "import { RootLayout } from '@payloadcms/next/layouts'\nconst Layout = ({ children }) => <RootLayout config={config}>{children}</RootLayout>\nexport default Layout\n",
+  'src/app/(payload)/admin/[[...segments]]/page.tsx':
+    "import { generatePageMetadata } from '@payloadcms/next/views'\nexport const generateMetadata = ({ params }) => generatePageMetadata({ config, params })\nexport default () => null\n",
+}
+const siteMetadata =
+  "export const metadata: Metadata = {\n  title: {\n    default: 'UTEG',\n    template: '%s · UTEG',\n  },\n  description: 'Tools that improve how your business runs',\n}"
+
+test('a root layout from an imported factory (payload-www) or layout (Payload admin) passes, with a multi-line title', async () => {
+  const outcome = await run({ 'src/app/(frontend)/[locale]/layout.tsx': factoryLayout(siteMetadata), ...payloadAdmin })
+  expect(outcome).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining('<html> from createRootLayoutExports from @justanarthur/payload-www/render-pages'),
+  })
+  expect(outcome.evidence).toContain('src/app/(payload)/layout.tsx (<html> from RootLayout from @payloadcms/next/layouts; metadata in every page under it)')
+  const reexported = { 'app/layout.tsx': `export { default } from '@acme/site/layout'\n${siteMetadata.replace(': Metadata', '')}\n` }
+  expect((await run(reexported)).state).toBe('pass')
+})
+
+test('junk: a factory layout does not excuse head tags by hand, an empty title, or no metadata anywhere', async () => {
+  const head = await run({
+    'src/app/(frontend)/[locale]/layout.tsx': factoryLayout(siteMetadata),
+    'src/components/Head.tsx': 'export const Head = () => <head>\n  <title>UTEG</title>\n</head>\n',
+  })
+  expect(head.state).toBe('fail')
+  expect(head.evidence).toContain('src/components/Head.tsx:1')
+  const blank = await run({ 'app/layout.tsx': factoryLayout("export const metadata = { title: { default: '' }, description: 'Tools' }") })
+  expect(blank).toEqual({ state: 'fail', evidence: 'app/layout.tsx: its metadata has no title' })
+  const none = await run({ 'app/layout.tsx': factoryLayout(''), 'app/page.tsx': 'export default () => <h1>Hi</h1>\n' })
+  expect(none).toEqual({ state: 'fail', evidence: 'app/layout.tsx exports neither metadata nor generateMetadata' })
+  const local = await run({
+    'app/layout.tsx': "export const metadata = { title: 'Acme', description: 'Bikes' }\nexport default ({ children }) => <div>{children}</div>\n",
+  })
+  expect(local).toEqual({ state: 'fail', evidence: 'app/layout.tsx renders no <html>, itself or through an imported layout' })
+})
