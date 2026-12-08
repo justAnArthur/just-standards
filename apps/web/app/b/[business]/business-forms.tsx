@@ -21,7 +21,7 @@ import { groupsFor, packGroups } from './standards-view.ts'
 
 interface BusinessFormsInput {
   slug: string
-  business: { id: string; contextMd: string }
+  business: { id: string; contextMd: string; role: 'owner' | 'member' }
   assets: Awaited<ReturnType<typeof assetsOf>>
   sources: Awaited<ReturnType<typeof sourcesOf>>
   standards: Awaited<ReturnType<typeof adoptionOf>>
@@ -84,7 +84,8 @@ export function businessForms({ slug, business, assets, sources, standards, grid
             readAt: source.readAt.toISOString(),
             refresh: refreshPackSourceAction.bind(null, slug, source.id),
             remove: removePackSourceAction.bind(null, slug, source.id),
-            trust: setSourceTrustedAction.bind(null, slug, source.id),
+            // Only an owner may trust a source: a member sees the switch, off to them.
+            trust: business.role === 'owner' ? setSourceTrustedAction.bind(null, slug, source.id) : undefined,
           }))}
           add={addPackSourceAction.bind(null, slug)}
         />

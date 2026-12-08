@@ -203,16 +203,27 @@ export async function refreshPackSourceAction(slug: string, sourceId: string): P
   return { saved: true }
 }
 
-export async function removePackSourceAction(slug: string, sourceId: string) {
+// A refusal comes back as a result: a thrown one reaches the browser as React's minified error #441, its words lost.
+export async function removePackSourceAction(slug: string, sourceId: string): Promise<FormResult> {
   const user = await signedIn()
-  await removePackSource(await db(), user.id, slug, sourceId)
+  try {
+    await removePackSource(await db(), user.id, slug, sourceId)
+  } catch (error) {
+    return refusal(error)
+  }
   revalidatePath(`/b/${slug}`)
+  return { saved: true }
 }
 
-export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean) {
+export async function setSourceTrustedAction(slug: string, sourceId: string, trusted: boolean): Promise<FormResult> {
   const user = await signedIn()
-  await setSourceTrusted(await db(), user.id, slug, sourceId, trusted)
+  try {
+    await setSourceTrusted(await db(), user.id, slug, sourceId, trusted)
+  } catch (error) {
+    return refusal(error)
+  }
   revalidatePath(`/b/${slug}`)
+  return { saved: true }
 }
 
 /** Waives an item on one asset (or every asset, `assetId` null): it isn't checked until the date. */
