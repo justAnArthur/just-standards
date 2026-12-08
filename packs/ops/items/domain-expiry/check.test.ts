@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
-import domainExpiry, { judge, rdapExpiry, registrable, whois, whoisExpiry, whoisServer } from './check.ts'
+import domainExpiry, { judge, rdapExpiry, registrable, WHOIS_SERVERS, whois, whoisExpiry, whoisServer } from './check.ts'
 
 const now = new Date('2026-11-21T00:00:00Z')
 
@@ -73,4 +73,73 @@ test("junk: a date in a remark, a reseller's later date, and an expiry no regist
     new Date('2026-12-01T00:00:00Z'),
   )
   expect(judge('a.sk', { expires: new Date('2099-01-01'), source: 'WHOIS x' }, now)).toMatchObject({ state: 'error' })
+})
+
+// EURid's port-43 answer for a .eu domain (disclaimer cut): the record, its registrar, and no expiry date at all.
+const EURID = `% The WHOIS service offered by EURid and the access to the records
+% in the EURid WHOIS database are provided for information purposes only.
+%
+% WHOIS infinityforwarding.eu
+Domain: infinityforwarding.eu
+Script: LATIN
+
+Registrant:
+        NOT DISCLOSED!
+        Visit www.eurid.eu for the web-based WHOIS.
+
+Technical:
+        Organisation: Websupport s. r. o.
+        Language: en
+
+Registrar:
+        Name: WebSupport s.r.o.
+        Website: https://www.websupport.sk/
+
+Name servers:
+        ns1.websupport.sk
+`
+
+describe('.eu: no RDAP, and a WHOIS that publishes no expiry', () => {
+  const site = { asset: { id: 'site', kind: 'website', url: 'https://www.infinityforwarding.eu/' } } as Context
+  const noRdap = async () => undefined
+  const asked: string[] = []
+  const eurid = async (server: string, query: string) => {
+    asked.push(`${server} ${query}`)
+    if (server === 'whois.iana.org') return 'domain:       EU\nwhois:        whois.eu\n'
+    return query === 'infinityforwarding.eu' ? EURID : '% WHOIS gone.eu\nStatus: AVAILABLE\n'
+  }
+
+  test('a registered .eu domain is not applicable, with why and who knows the date; never an error', async () => {
+    expect(await domainExpiry(site, now, eurid, noRdap)).toEqual({
+      state: 'na',
+      evidence:
+        'the .eu registry publishes no expiry date: WHOIS whois.eu lists infinityforwarding.eu without one, and .eu has no RDAP. Its registrar, WebSupport s.r.o., knows when it lapses: keep auto-renewal on there',
+    })
+    expect(asked).toEqual(['whois.iana.org eu', 'whois.eu infinityforwarding.eu'])
+  })
+
+  test('junk: an answer without the domain’s record (not registered) is still an error, not a pass or n/a', async () => {
+    const gone = { asset: { id: 'site', kind: 'website', url: 'https://gone.eu/' } } as Context
+    expect(await domainExpiry(gone, now, eurid, noRdap)).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('WHOIS whois.eu states no expiry for gone.eu'),
+    })
+  })
+
+  test('IANA’s WHOIS not answering falls back to the server known for the TLD, port 43', async () => {
+    const ianaDown = async (server: string, query: string) => {
+      if (server === 'whois.iana.org') throw new Error('no answer from whois.iana.org within 10 s')
+      return eurid(server, query)
+    }
+    expect(WHOIS_SERVERS.eu).toBe('whois.eu')
+    expect(await whoisServer('eu', ianaDown)).toBe('whois.eu')
+    expect((await domainExpiry(site, now, ianaDown, noRdap)).state).toBe('na')
+    // a TLD with no known server still says IANA's failure
+    expect(whoisServer('zz', ianaDown)).rejects.toThrow('whois.iana.org')
+  })
+
+  test('a .eu-style WHOIS that does state a date is judged on it', async () => {
+    const dated = async (server: string, query: string) => (server === 'whois.iana.org' ? 'whois: whois.eu\n' : `Domain: ${query}\nExpiry Date: 2027-03-01\n`)
+    expect(await domainExpiry(site, now, dated, noRdap)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('until 2027-03-01') })
+  })
 })
