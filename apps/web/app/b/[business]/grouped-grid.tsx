@@ -341,18 +341,18 @@ export function GroupedGrid({
                 const groupRed = redOf(assets.map(asset => asset.id))
                 return [
                   <tr key={`business:${head.business || head.name}`} data-testid="business-row" data-business={head.business || undefined}>
-                    <th scope="rowgroup" className={cn(sticky, 'left-0 z-10 h-9 border-r pr-3 pl-4 text-left align-bottom', group > 0 && 'border-t')}>
-                      {/* What the head adds wraps under the name on a phone, so the sticky column doesn't cover the cells. */}
-                      <span className="flex min-h-9 max-w-60 flex-wrap items-center gap-x-2 gap-y-0.5 py-1 sm:max-w-none sm:flex-nowrap">
+                    <th scope="rowgroup" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', group > 0 && 'border-t')}>
+                      {/* One line: the name (or the caller's head) on the left, what it adds after it. */}
+                      <span className="flex h-10 items-center gap-2 whitespace-nowrap bg-hover pr-3 pl-4">
                         {groupRed.length > 0 && boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${head.name}`, assets[0]!.id)}
-                        <span className="whitespace-nowrap text-body weight-medium text-foreground">{head.name}</span>
-                        {groupHead?.(head)}
+                        {groupHead ? groupHead(head) : <span className="truncate text-body weight-medium text-foreground">{head.name}</span>}
                       </span>
                     </th>
-                    {columns.map(({ pack, items }, index) => (
-                      <td key={pack.id} colSpan={items.length} className={cn('border-border', index > 0 && 'border-l', group > 0 && 'border-t')} />
-                    ))}
-                    <td className={cn('border-border', group > 0 && 'border-t')} />
+                    {/* The rest of the head row is one band: the cells are on the asset rows under it. */}
+                    <td
+                      colSpan={columns.reduce((sum, { items }) => sum + items.length, 0) + 1}
+                      className={cn('border-border bg-hover', group > 0 && 'border-t')}
+                    />
                   </tr>,
                   ...assets.map((asset, index) => {
                     const red = redOf([asset.id])

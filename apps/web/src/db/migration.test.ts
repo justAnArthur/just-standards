@@ -105,7 +105,7 @@ describe('0012: a business per project', () => {
     expect(await all(db, 'select id, slug, name, installation_id from github_account order by slug')).toEqual([
       { id: 'acc-gone', slug: 'gone', name: 'gone', installation_id: 9 },
       { id: 'acc-arthur', slug: 'justanarthur', name: 'justAnArthur', installation_id: 8 },
-      { id: 'acc-uteg', slug: 'utegsk', name: 'UTEG', installation_id: 7 },
+      { id: 'acc-uteg', slug: 'utegsk', name: 'utegsk', installation_id: 7 }, // 0013 names an account after its login
     ])
     expect(await all(db, 'select account_id, user_id, role, source, default_worker from membership order by account_id, user_id')).toEqual([
       { account_id: 'acc-arthur', user_id: 'arthur', role: 'owner', source: 'github', default_worker: null },

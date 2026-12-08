@@ -17,35 +17,35 @@ import { runBusinessesAction } from '../actions.ts'
 import { GroupedGrid } from '../b/[business]/grouped-grid.tsx'
 
 const POLL_MS = 1500
-const ALL = ''
+const ALL = 'all'
 
 const liveRun = (row: BusinessRow) => row.run?.state === 'queued' || row.run?.state === 'running'
 
-/** A business's head: its account, its score, its last run, and its own Run. */
+/** A business's head, on one line: its name (to its page) and account, then its score, its last run and its own Run. */
 function GroupHead({ row, login, now, run }: { row: BusinessRow; login: string; now: number; run: (slugs: string[]) => void }) {
   const Play = useIcon('play')
-  const Open = useIcon('arrow-right')
   const live = liveRun(row)
   return (
-    <span className="flex flex-wrap items-center gap-x-2 whitespace-nowrap">
-      <span className="rounded-md border border-border px-1.5 text-caption text-muted-foreground">@{login}</span>
-      <span className="text-caption tabular-nums text-muted-foreground" title="Passing, of the cells checked or to check">
-        {row.coverage === null ? '–' : `${Math.round(row.coverage * 100)}%`}
-      </span>
-      <span className="text-caption text-muted-foreground" data-testid="business-run">
-        {!row.run ? 'Not checked yet' : live ? 'Checking…' : row.run.state === 'failed' ? 'Last run failed' : `Checked ${ago(row.run.createdAt, now)}`}
-      </span>
+    <>
       <Link
         href={`/b/${row.slug}`}
-        aria-label={`Open ${row.name}`}
-        className="flex size-6 items-center justify-center rounded-lg text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-focus-ring"
+        className="truncate text-body weight-medium text-foreground outline-none hover:underline focus-visible:ring-1 focus-visible:ring-focus-ring"
       >
-        <Open size={14} aria-hidden />
+        {row.name}
       </Link>
-      <Button variant="ghost" size="icon-compact" aria-label={`Run checks of ${row.name}`} disabled={live} onClick={() => run([row.slug])}>
-        <Play />
-      </Button>
-    </span>
+      <span className="text-caption text-muted-foreground">@{login}</span>
+      <span className="ml-auto flex items-center gap-2 pl-3">
+        <span className="text-caption weight-medium tabular-nums text-foreground" title="Passing, of the cells checked or to check">
+          {row.coverage === null ? '–' : `${Math.round(row.coverage * 100)}%`}
+        </span>
+        <span className="text-caption text-muted-foreground" data-testid="business-run">
+          {!row.run ? 'Not checked yet' : live ? 'Checking…' : row.run.state === 'failed' ? 'Last run failed' : `Checked ${ago(row.run.createdAt, now)}`}
+        </span>
+        <Button variant="ghost" size="icon-compact" aria-label={`Run checks of ${row.name}`} disabled={live} onClick={() => run([row.slug])}>
+          <Play />
+        </Button>
+      </span>
+    </>
   )
 }
 
@@ -89,7 +89,7 @@ export function DashboardTable({ initial, accounts, active, activeItem }: Dashbo
   const [pending, startTransition] = useTransition()
   const account = params.get('account') ?? ALL
   const failing = params.get('failing') === '1'
-  const shown = shownOf(dashboard, { account: account || undefined, failing })
+  const shown = shownOf(dashboard, { account: account === ALL ? undefined : account, failing })
   const live = dashboard.businesses.some(liveRun)
   const wasLive = useRef(live)
   const [now, setNow] = useState(() => Date.now())
@@ -144,7 +144,11 @@ export function DashboardTable({ initial, accounts, active, activeItem }: Dashbo
       </h2>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {accounts.length > 1 && (
-          <Select size="compact" value={account} onValueChange={next => router.replace(withParam('account', String(next ?? '')), { scroll: false })}>
+          <Select
+            size="compact"
+            value={account}
+            onValueChange={next => router.replace(withParam('account', next && next !== ALL ? String(next) : ''), { scroll: false })}
+          >
             <Select.Trigger variant="bordered" aria-label="Account" className="w-48" />
             <Select.Content>
               <Select.Item value={ALL}>Every account</Select.Item>

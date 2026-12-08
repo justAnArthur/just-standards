@@ -127,9 +127,7 @@ export default async function Dashboard({
       <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 py-5 sm:px-6">
         <header className="flex flex-col gap-1">
           <h1 className="text-display text-foreground">Businesses</h1>
-          <p className="text-body text-muted-foreground">
-            Every business you see, across your accounts: each one its repo and websites against the items of its standards.
-          </p>
+          <p className="text-body text-muted-foreground">Each business is a repo and its websites, checked against your standards.</p>
         </header>
         <DashboardTable
           initial={dashboard}
