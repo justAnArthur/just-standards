@@ -1,7 +1,7 @@
 // Standards: an account's pack sources and default packs, the catalog they make with the built-in packs, the packs
 // each business switches on or off of its account's, and what each asset switches on or off of its business's.
 import type { LoadedPack } from '@justanarthur/modo-ui-standards'
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import {
   builtinPacks,
   builtinRecipe,
@@ -19,7 +19,7 @@ import type { GithubApi } from '../github/index.ts'
 import type { CliPack } from '../grid/index.ts'
 import { accountFor, businessFor, type Role } from './businesses.ts'
 
-const { adoption, asset, assetStandard, business, businessPack, installationRepo, packSource } = schema
+const { adoption, asset, assetStandard, business, businessPack, githubAccount, githubInstallation, installationRepo, membership, packSource } = schema
 
 export type PackSourceRow = typeof packSource.$inferSelect
 
@@ -134,49 +134,118 @@ export async function setAssetStandards(db: Db, userId: string, slug: string, as
   })
 }
 
-/** The installation token that reads a source repo, when the account's installation grants it; else none (public). */
+/** The installation token that reads a source repo, when an installation here grants it; else none (public). */
 export type SourceToken = (installationId: number, repoId: number) => Promise<string>
 
-async function tokenFor(db: Db, installationId: number | null, repo: string, token?: SourceToken): Promise<string | undefined> {
-  if (!installationId || !token) return undefined
-  // GitHub's names are case-insensitive: `Acme/Packs` is `acme/packs`.
-  const granted = (
-    await db
-      .select({ id: installationRepo.id, fullName: installationRepo.fullName })
-      .from(installationRepo)
-      .where(and(eq(installationRepo.installationId, installationId), isNull(installationRepo.removedAt)))
-  ).find(row => row.fullName.toLowerCase() === repo.toLowerCase())
-  return granted ? token(installationId, granted.id) : undefined
+/** The installation that reads a source repo, the repo's id in it, and the account it is, when not the source's own. */
+export interface SourceReader {
+  installationId: number
+  repoId: number
+  readerAccountId: string | null
+}
+
+/** The repo's id when the installation grants it. GitHub's names are case-insensitive: `Acme/Packs` is `acme/packs`. */
+async function grantedIn(db: Db, installationId: number, repo: string): Promise<number | undefined> {
+  const rows = await db
+    .select({ id: installationRepo.id, fullName: installationRepo.fullName })
+    .from(installationRepo)
+    .where(and(eq(installationRepo.installationId, installationId), isNull(installationRepo.removedAt)))
+  return rows.find(row => row.fullName.toLowerCase() === repo.toLowerCase())?.id
+}
+
+/** The live installation of another account here, by its id: none once it is uninstalled or suspended. */
+async function installationOf(db: Db, accountId: string): Promise<number | undefined> {
+  const [row] = await db
+    .select({ id: githubInstallation.id })
+    .from(githubAccount)
+    .innerJoin(githubInstallation, eq(githubInstallation.id, githubAccount.installationId))
+    .where(and(eq(githubAccount.id, accountId), isNull(githubInstallation.deletedAt), isNull(githubInstallation.suspendedAt)))
+  return row?.id
+}
+
+/**
+ * Who reads a source repo at run time: the installation of the account it was read through when added (or read again),
+ * else the source's own account's. None when neither grants it now: a public repo, or one the run can't clone.
+ */
+export async function sourceReader(
+  db: Db,
+  source: Pick<PackSourceRow, 'repo' | 'readerAccountId'>,
+  ownInstallationId: number | null,
+): Promise<SourceReader | undefined> {
+  if (source.readerAccountId) {
+    const installationId = await installationOf(db, source.readerAccountId)
+    const repoId = installationId && (await grantedIn(db, installationId, source.repo))
+    return installationId && repoId ? { installationId, repoId, readerAccountId: source.readerAccountId } : undefined
+  }
+  const repoId = ownInstallationId ? await grantedIn(db, ownInstallationId, source.repo) : undefined
+  return ownInstallationId && repoId ? { installationId: ownInstallationId, repoId, readerAccountId: null } : undefined
+}
+
+/**
+ * Who reads a source repo for a user adding it or reading it again: the account's own installation when it grants it;
+ * else the one it was read through before; else another account here whose installation grants it (the repo is that
+ * account's on GitHub), when the user owns both: an installation token reads one GitHub account's repos only, and a
+ * user who owns both may share one's packs with the other. Only that repo's token is ever made, and only to read it.
+ */
+async function readerFor(
+  db: Db,
+  userId: string,
+  owned: { id: string; installationId: number | null; role: Role },
+  repo: string,
+  before?: string | null,
+): Promise<SourceReader | undefined> {
+  const own = await sourceReader(db, { repo, readerAccountId: null }, owned.installationId)
+  if (own) return own
+  if (before) {
+    const kept = await sourceReader(db, { repo, readerAccountId: before }, null)
+    if (kept) return kept
+  }
+  if (owned.role !== 'owner') return undefined
+  const others = await db
+    .select({ accountId: githubAccount.id, installationId: githubInstallation.id, repoId: installationRepo.id, fullName: installationRepo.fullName })
+    .from(installationRepo)
+    .innerJoin(githubInstallation, eq(githubInstallation.id, installationRepo.installationId))
+    .innerJoin(githubAccount, eq(githubAccount.installationId, githubInstallation.id))
+    .innerJoin(membership, and(eq(membership.accountId, githubAccount.id), eq(membership.userId, userId), eq(membership.role, 'owner')))
+    .where(
+      and(ne(githubAccount.id, owned.id), isNull(installationRepo.removedAt), isNull(githubInstallation.deletedAt), isNull(githubInstallation.suspendedAt)),
+    )
+  const found = others.find(row => row.fullName.toLowerCase() === repo.toLowerCase())
+  return found ? { installationId: found.installationId, repoId: found.repoId, readerAccountId: found.accountId } : undefined
 }
 
 /** A friendlier refusal for GitHub's 404 on a repo it won't show: private and not granted, or not there. */
 function unreadable(repo: string, error: unknown): Error {
   const status = (error as { status?: number }).status
   if (status === 404 || status === 401 || status === 403)
-    return new Error(`can't read ${repo}: if it is private, give the GitHub App access to it on GitHub, then add it again`)
+    return new Error(
+      `can't read ${repo}: if it is private, give the GitHub App access to it on GitHub (a repo of another account here needs an owner of both to add it), then add it again`,
+    )
   return error instanceof Error ? error : new Error(String(error))
 }
 
-/** Reads a source and checks its packs against the account's others; the row to store. */
+/** Reads a source and checks its packs against the account's others; the row to store, and who read it. */
 async function readChecked(
   db: Db,
-  owned: { id: string; installationId: number | null },
+  userId: string,
+  owned: { id: string; installationId: number | null; role: Role },
   input: string,
   api: GithubApi,
   token: SourceToken | undefined,
-  except?: string,
+  except?: Pick<PackSourceRow, 'id' | 'readerAccountId'>,
 ) {
   const { repo, ref } = sourceRepo(input)
-  const read = await readSource(api, repo, ref, await tokenFor(db, owned.installationId, repo, token)).catch(error => {
+  const reader = token ? await readerFor(db, userId, owned, repo, except?.readerAccountId) : undefined
+  const read = await readSource(api, repo, ref, reader && token ? await token(reader.installationId, reader.repoId) : undefined).catch(error => {
     throw unreadable(repo, error)
   })
-  const others = (await catalogOf(db, owned.id)).filter(({ source }) => !source || source.id !== except)
+  const others = (await catalogOf(db, owned.id)).filter(({ source }) => !source || source.id !== except?.id)
   const clash = clashes(
     read,
     others.map(({ pack, source }) => ({ id: pack.id, from: source ? source.repo : 'the built-in packs' })),
   )
   if (clash.length) throw new Error(`${read.repo} can't be added: pack ${clash.join('; pack ')}`)
-  return { read, ref: ref ?? null }
+  return { read, ref: ref ?? null, readerAccountId: reader?.readerAccountId ?? null }
 }
 
 /** Adds a pack source by its GitHub repo, read and pinned now; untrusted until marked trusted. */
@@ -185,7 +254,7 @@ export async function addPackSource(db: Db, api: GithubApi, userId: string, acco
   const { repo } = sourceRepo(input)
   const known = (await sourcesOf(db, owned.id)).find(source => source.repo.toLowerCase() === repo.toLowerCase())
   if (known) throw new Error(`${known.repo} is already a pack source here`)
-  const { read, ref } = await readChecked(db, owned, input, api, token)
+  const { read, ref, readerAccountId } = await readChecked(db, userId, owned, input, api, token)
   const [row] = await db
     .insert(packSource)
     .values({
@@ -195,6 +264,7 @@ export async function addPackSource(db: Db, api: GithubApi, userId: string, acco
       ref,
       sha: read.sha,
       private: read.private,
+      readerAccountId,
       packs: read.packs,
       readAt: new Date(),
     })
@@ -206,12 +276,12 @@ export async function addPackSource(db: Db, api: GithubApi, userId: string, acco
 export async function refreshPackSource(db: Db, api: GithubApi, userId: string, accountSlug: string, sourceId: string, token?: SourceToken): Promise<void> {
   const owned = await accountFor(db, userId, accountSlug)
   const source = await ownSource(db, owned.id, sourceId)
-  const { read } = await readChecked(db, owned, source.ref ? `${source.repo}/tree/${source.ref}` : source.repo, api, token, source.id)
+  const { read, readerAccountId } = await readChecked(db, userId, owned, source.ref ? `${source.repo}/tree/${source.ref}` : source.repo, api, token, source)
   // New code under a trusted source isn't trusted yet: an owner looks again.
   const moved = read.sha !== source.sha
   await db
     .update(packSource)
-    .set({ sha: read.sha, private: read.private, packs: read.packs, readAt: new Date(), ...(moved ? { trusted: false } : {}) })
+    .set({ sha: read.sha, private: read.private, readerAccountId, packs: read.packs, readAt: new Date(), ...(moved ? { trusted: false } : {}) })
     .where(eq(packSource.id, source.id))
 }
 

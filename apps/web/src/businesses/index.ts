@@ -53,6 +53,8 @@ export {
   setBusinessPacks,
   setPacks,
   setSourceTrusted,
+  type SourceReader,
+  sourceReader,
   type SourceToken,
   sourcesOf,
   trustableSources,

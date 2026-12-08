@@ -288,6 +288,11 @@ export const packSource = pgTable(
     /** The ref it was read at: a branch, tag or commit; the default branch when null. */
     ref: text('ref'),
     private: boolean('private').notNull(),
+    /**
+     * The account whose installation reads it, when that isn't this one: a private repo of another installed account
+     * that the owner who added it owns too. Null: this account's installation, or none (public).
+     */
+    readerAccountId: text('reader_account_id').references(() => githubAccount.id, { onDelete: 'set null' }),
     /** Trusted sources' checks get the run's read-only repo token; a run with an untrusted one gets no token. */
     trusted: boolean('trusted').default(false).notNull(),
     /** The packs as read: each with its items (no recipes). */

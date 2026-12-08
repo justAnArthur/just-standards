@@ -166,6 +166,57 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   expect(seen?.packagesToken).toBe('ghs_packages')
 })
 
+test('a source read through another account is cloned with that installation’s token; the checks keep the run’s own', async () => {
+  const { db, account, business } = await setUp()
+  const other = await upsertInstallation(db, { id: 2, account: { id: 2, login: 'arthur', type: 'User' }, suspended_at: null }, true)
+  await db.insert(schema.installationRepo).values([
+    { id: 51, installationId: 1, fullName: 'acme/www', private: true },
+    { id: 60, installationId: 2, fullName: 'arthur/standards', private: true },
+  ])
+  await db.insert(schema.asset).values({ id: 'r', businessId: business.id, slug: 'www', kind: 'repo', name: 'www', repoId: 51, repo: 'acme/www' })
+  const item = {
+    id: 'x',
+    pack: 'mine',
+    key: 'mine/x',
+    version: 1,
+    since: 1,
+    title: 'X',
+    why: 'w',
+    applies_to: ['website'],
+    category: 'legal',
+    check: { kind: 'http' },
+  }
+  await db.insert(schema.packSource).values({
+    id: 's',
+    accountId: account,
+    readerAccountId: other,
+    repo: 'arthur/standards',
+    sha: 'abc123',
+    private: true,
+    trusted: true,
+    packs: [{ id: 'mine', version: 1, title: 'Mine', changelog: [], items: [item] }],
+    readAt: new Date(),
+  })
+  await db.insert(schema.adoption).values({ accountId: account, pack: 'mine' })
+  const tokens: [number, number[]][] = []
+  const token = async (installationId: number, repos: number[]) => (tokens.push([installationId, repos]), `ghs_${installationId}_${repos.join('-')}`)
+  let seen: CheckRequest | undefined
+  const spy = { run: async (request: CheckRequest) => ((seen = request), { exitCode: 0, stderr: '' }) }
+
+  await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
+  expect(seen?.sources).toEqual([{ id: 's', repo: 'arthur/standards', sha: 'abc123', token: 'ghs_2_60' }])
+  expect(seen?.githubToken).toBe('ghs_1_51')
+  expect(tokens.sort()).toEqual([
+    [1, [51]],
+    [2, [60]],
+  ])
+
+  // Once the other installation stops granting it, the run clones it with no token (and the clone says why).
+  await db.update(schema.installationRepo).set({ removedAt: new Date() }).where(eq(schema.installationRepo.id, 60))
+  await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
+  expect(seen?.sources).toEqual([{ id: 's', repo: 'arthur/standards', sha: 'abc123' }])
+})
+
 test('a result for a cell the run doesn’t check is dropped', async () => {
   const { db, business } = await setUp()
   await setAssetStandards(db, 'u', 'acme', 'a', [{ key: 'brand/icons', on: false }])
