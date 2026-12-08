@@ -396,6 +396,14 @@ test('the sandbox executor is given the PageSpeed key from the environment', () 
   expect((executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { psiKey?: string } }).options.psiKey).toBeUndefined()
 })
 
+test('the sandbox executor boots in SANDBOX_REGION, iad1 when unset', () => {
+  const region = (e: Record<string, string>) =>
+    (executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1', ...e })) as unknown as { options: { region?: string } }).options.region
+  expect(region({})).toBe('iad1')
+  expect(region({ SANDBOX_REGION: 'fra1' })).toBe('fra1')
+  expect(() => region({ SANDBOX_REGION: 'Frankfurt' })).toThrow('SANDBOX_REGION')
+})
+
 test('the sandbox executor is given the check bypass token from the environment', () => {
   const executor = executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1', CHECK_BYPASS_TOKEN: 'test-bypass-token' }))
   expect((executor as unknown as { options: { checkBypassToken?: string } }).options.checkBypassToken).toBe('test-bypass-token')

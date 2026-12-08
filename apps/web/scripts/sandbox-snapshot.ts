@@ -5,7 +5,9 @@
 // VERCEL_OIDC_TOKEN from `vercel env pull`. It boots the default image (vercel/sandbox/universal: Ubuntu, with Bun and
 // passwordless sudo), installs Bun if missing, gh, Chromium with its system libraries, Claude Code (`claude -p` judges
 // the AI checks), gitleaks (secrets-history), pnpm and yarn through corepack (a repo's install), and the engine at --ref
-// in /opt/just-standards; smoke-tests them; then snapshots the sandbox, which stops it. The snapshot never expires.
+// in /opt/just-standards, and vnu (the Nu Html Checker, html-valid) with a Java runtime; smoke-tests them; then snapshots
+// the sandbox, which stops it. The snapshot never expires. It is built in SANDBOX_REGION (iad1 when unset): a snapshot
+// boots only in its own region, so the app's SANDBOX_REGION must match.
 // Node (24+, which runs TypeScript), not Bun: the SDK needs Node's undici, which Bun replaces with one it can't load.
 import { parseArgs } from 'node:util'
 import { type Command, Sandbox } from '@vercel/sandbox'
@@ -19,12 +21,24 @@ const GITLEAKS_SHA256 = {
   arm64: 'e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080',
 }
 const BROWSERS_DIR = '/opt/ms-playwright'
+/**
+ * vnu, the Nu Html Checker html-valid runs locally instead of the rate-limited public service: the vnu-jar npm package at
+ * this version, checked against its registry integrity (SHA-512) before it is unpacked. Java 11 or newer runs it.
+ */
+const VNU = '26.11.28'
+const VNU_SHA512 = 'Y45W9C1/HXmfPIxBEh2fY+H5sJMUmwrF5qFxB2AzFTWO8Nj1mOy4lBT8zcB2WpeUvJolQoXGexsgi//n+benPA=='
+const VNU_DIR = '/opt/vnu'
 const REPO = 'https://github.com/justAnArthur/just-standards'
 
 const Env = z.object({
   VERCEL_TOKEN: z.string().optional(),
   VERCEL_TEAM_ID: z.string().optional(),
   VERCEL_PROJECT_ID: z.string().optional(),
+  /** The region the snapshot lives in: the app's SANDBOX_REGION, where its sandboxes boot. */
+  SANDBOX_REGION: z
+    .string()
+    .regex(/^[a-z]{3}\d$/)
+    .default('iad1'),
 })
 const e = Env.parse(process.env)
 const credentials =
@@ -48,8 +62,8 @@ async function sh(sandbox: Sandbox, title: string, script: string, sudo = false)
   return stdout.trim()
 }
 
-const sandbox = await Sandbox.create({ timeout: 45 * 60_000, resources: { vcpus: 4 }, ...credentials })
-console.log(`sandbox ${sandbox.name}`)
+const sandbox = await Sandbox.create({ timeout: 45 * 60_000, resources: { vcpus: 4 }, region: e.SANDBOX_REGION, ...credentials })
+console.log(`sandbox ${sandbox.name} in ${sandbox.region}`)
 try {
   await sh(
     sandbox,
@@ -103,6 +117,25 @@ try {
     true,
   )
 
+  // vnu-jar's own registry tarball, checked against its integrity; `vnu` on the PATH is what html-valid looks for.
+  await sh(
+    sandbox,
+    'vnu',
+    `if ! java -version 2>&1 | grep -qE 'version "(1[1-9]|[2-9][0-9])'; then
+       if command -v apt-get >/dev/null; then apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q openjdk-21-jre-headless
+       else dnf install -y -q java-21-amazon-corretto-headless; fi
+     fi
+     tarball="$(mktemp)"
+     curl -fsSL -o "$tarball" "https://registry.npmjs.org/vnu-jar/-/vnu-jar-${VNU}.tgz"
+     sum="$(openssl dgst -sha512 -binary "$tarball" | base64 -w0)"
+     [ "$sum" = "${VNU_SHA512}" ] || { echo "vnu-jar ${VNU}: integrity $sum, expected ${VNU_SHA512}" >&2; exit 1; }
+     mkdir -p ${VNU_DIR} && tar -xzf "$tarball" -C ${VNU_DIR} --strip-components 3 package/build/dist/vnu.jar && rm -f "$tarball"
+     chmod a+r ${VNU_DIR}/vnu.jar
+     printf '#!/bin/sh\nexec java -jar ${VNU_DIR}/vnu.jar "$@"\n' > /usr/local/bin/vnu && chmod a+rx /usr/local/bin/vnu
+     /usr/local/bin/vnu --version`,
+    true,
+  )
+
   // A repo's install uses its own package manager: pnpm and yarn at the version its packageManager names.
   await sh(sandbox, 'corepack', 'command -v corepack >/dev/null || npm install -g corepack; corepack enable && corepack --version', true)
 
@@ -133,6 +166,8 @@ try {
     'smoke test',
     `bun ${ENGINE_DIR}/engine/cli/standards.ts --help | head -3
      command -v gitleaks
+     printf '<!doctype html><html lang="en"><title>t</title><center>x</center></html>' > /tmp/vnu-smoke.html
+     vnu --format json --stdout --exit-zero-always /tmp/vnu-smoke.html | grep -q 'center' && echo 'vnu reports errors' && rm -f /tmp/vnu-smoke.html
      mkdir -p /tmp/smoke/businesses && STANDARDS_WORKSPACE=/tmp/smoke bun ${ENGINE_DIR}/engine/cli/standards.ts validate --json | tail -3
      cd ${ENGINE_DIR} && bun -e "import { chromium } from 'playwright-core'; const b = await chromium.launch({ executablePath: '${chromium}' }); console.log('chromium', b.version()); await b.close()"
      rm -rf /tmp/smoke`,
@@ -144,6 +179,7 @@ try {
   await sandbox.delete().catch(() => undefined)
   console.log(`\nSANDBOX_SNAPSHOT_ID=${snapshot.snapshotId}`)
   console.log(`SANDBOX_CHROMIUM=${chromium}`)
+  console.log(`SANDBOX_REGION=${sandbox.region}`)
 } catch (error) {
   await sandbox.stop().catch(() => undefined)
   throw error

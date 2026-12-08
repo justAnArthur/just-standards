@@ -55,6 +55,14 @@ export const Env = z.object({
   SANDBOX_SNAPSHOT_ID: z.string().optional(),
   SANDBOX_CHROMIUM: z.string().optional(),
   /**
+   * The Vercel region sandboxes run in, and the snapshot is built in: a snapshot boots only in its own region, so change
+   * both together (rebuild the snapshot with the same SANDBOX_REGION). iad1, the SDK's default, unless set.
+   */
+  SANDBOX_REGION: z
+    .string()
+    .regex(/^[a-z]{3}\d$/, 'a Vercel region id, such as iad1 or fra1')
+    .default('iad1'),
+  /**
    * What `claude -p`, the AI checks' judge, signs in with in the sandbox: a long-lived token from `claude setup-token`
    * (a Claude subscription), or an Anthropic API key. Without either, every AI check is an error that says so.
    */
