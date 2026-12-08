@@ -1,7 +1,7 @@
 import { start } from 'workflow/api'
 import { db } from '../../../../src/db/index.ts'
 import { env } from '../../../../src/env/index.ts'
-import { checkRunWorkflow, cronRefusal, executorKind, failRun, nightlyRuns } from '../../../../src/execution/index.ts'
+import { checkRunWorkflow, cronRefusal, executorKind, failRun, failStale, nightlyRuns } from '../../../../src/execution/index.ts'
 import { github } from '../../../../src/github/index.ts'
 
 export const dynamic = 'force-dynamic'
@@ -15,6 +15,8 @@ export async function GET(request: Request) {
   if (refusal) return new Response(refusal === 503 ? 'the cron is not configured: set CRON_SECRET' : 'unauthorized', { status: refusal })
   const kind = executorKind(e)
   const database = await db()
+  // Every business's runs that stopped reporting end now, not only those of businesses that get a run tonight.
+  await failStale(database)
   // Each run's workflow starts as soon as it is recorded: a timeout later leaves no run queued with nothing behind it.
   const report = await nightlyRuns(database, github(), kind, async runId => {
     try {
