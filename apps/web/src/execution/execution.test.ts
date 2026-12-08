@@ -333,6 +333,12 @@ test('the sandbox executor is given the judge’s sign-in from the environment',
   expect((executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { claude?: object } }).options.claude).toBeUndefined()
 })
 
+test('the sandbox executor is given the PageSpeed key from the environment', () => {
+  const executor = executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1', PSI_KEY: 'test-psi-key' }))
+  expect((executor as unknown as { options: { psiKey?: string } }).options.psiKey).toBe('test-psi-key')
+  expect((executorFor('sandbox', env({ SANDBOX_SNAPSHOT_ID: 'snap_1' })) as unknown as { options: { psiKey?: string } }).options.psiKey).toBeUndefined()
+})
+
 test('Run checks covers every business with assets, or the named ones among them; each gets its own run', async () => {
   const { db, account } = await setUp()
   await db.insert(schema.business).values([

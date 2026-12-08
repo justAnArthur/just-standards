@@ -60,6 +60,8 @@ export const Env = z.object({
    */
   CLAUDE_CODE_OAUTH_TOKEN: z.string().optional(),
   ANTHROPIC_API_KEY: z.string().optional(),
+  /** A PageSpeed Insights API key for the speed checks (cwv, lighthouse): without it they share Google's keyless quota. */
+  PSI_KEY: z.string().optional(),
   /** How long the fake executor waits between results, in ms, so the grid visibly fills. */
   FAKE_EXECUTOR_DELAY_MS: z.coerce.number().int().nonnegative().default(40),
 

@@ -23,6 +23,7 @@ export function executorFor(kind: 'sandbox' | 'fake', e: Env, { timeoutMs }: { t
     ...(timeoutMs ? { timeoutMs } : {}),
     ...(e.SANDBOX_CHROMIUM ? { chromium: e.SANDBOX_CHROMIUM } : {}),
     ...(e.VERCEL_GIT_COMMIT_SHA ? { engineRef: e.VERCEL_GIT_COMMIT_SHA } : {}),
+    ...(e.PSI_KEY ? { psiKey: e.PSI_KEY } : {}),
     ...(e.CLAUDE_CODE_OAUTH_TOKEN || e.ANTHROPIC_API_KEY
       ? {
           claude: {

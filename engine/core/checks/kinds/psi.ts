@@ -21,13 +21,17 @@ interface Answer {
   error?: { message: string }
 }
 
-/** The optional `psi-key` in the workspace's `secrets.yml`: without one, PageSpeed Insights works at a lower rate limit. */
+/**
+ * The optional `psi-key` in the workspace's `secrets.yml`, else PSI_KEY from the environment (how the web app's sandbox
+ * passes it): without one, PageSpeed Insights works at a lower rate limit.
+ */
 async function keyOf(wsDir: string | undefined) {
-  if (!wsDir) return undefined
+  const fromEnv = process.env.PSI_KEY || undefined
+  if (!wsDir) return fromEnv
   const file = Bun.file(join(wsDir, 'secrets.yml'))
-  if (!(await file.exists())) return undefined
+  if (!(await file.exists())) return fromEnv
   const value = (Bun.YAML.parse(await file.text()) as Record<string, unknown> | null)?.['psi-key']
-  return typeof value === 'string' && value ? value : undefined
+  return typeof value === 'string' && value ? value : fromEnv
 }
 
 /** cwv-field and lighthouse read the same run: one call per page and strategy per process. */
@@ -66,7 +70,10 @@ export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<O
     answer = asked.answer
     if (!asked.ok || answer.error) {
       if (!key && /quota/i.test(answer.error?.message ?? '')) {
-        return { state: 'error', evidence: "PageSpeed Insights' shared keyless quota is used up: put a psi-key in the workspace's secrets.yml" }
+        return {
+          state: 'error',
+          evidence: "PageSpeed Insights' shared keyless quota is used up: put a psi-key in the workspace's secrets.yml (or PSI_KEY in the environment)",
+        }
       }
       return { state: 'error', evidence: `PageSpeed Insights: ${answer.error?.message ?? asked.status}` }
     }
