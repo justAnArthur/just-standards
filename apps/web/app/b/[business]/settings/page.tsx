@@ -1,5 +1,8 @@
+import { headers } from 'next/headers'
 import Link from 'next/link'
-import { adoptionOf, assetsOf, CONTEXT_MAX, teamOf, today } from '../../../../src/businesses/index.ts'
+import { githubToken } from '../../../../src/auth/index.ts'
+import { adoptionOf, assetsOf, CONTEXT_MAX, mayManageBypass, teamOf, today } from '../../../../src/businesses/index.ts'
+import { github } from '../../../../src/github/index.ts'
 import { failStale } from '../../../../src/execution/index.ts'
 import { gridOf } from '../../../../src/results/index.ts'
 import { LINK, Section } from '../../../_ui/section.tsx'
@@ -30,7 +33,9 @@ export default async function SettingsPage({ params }: { params: Promise<{ busin
     teamOf(database, business.accountId),
   ])
   const grid = await gridOf(database, business, standards.grid)
-  const { forms } = businessForms({ slug, business, assets, standards, grid, secrets: true })
+  // a GitHub hiccup leaves the form closed; the server still decides on save
+  const manage = await mayManageBypass(database, github(), business, async () => githubToken(await headers())).catch(() => false)
+  const { forms } = businessForms({ slug, business, assets, standards, grid, secrets: { manage } })
   const { account } = business
   const accountSettings = `/a/${account.slug}/settings`
   const titles = new Map(standards.catalog.flatMap(({ pack }) => pack.entries.map(item => [item.key, item.title] as const)))

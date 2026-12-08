@@ -159,19 +159,19 @@ function generatedSecret() {
 }
 
 /**
- * A website's firewall bypass secret: set or replaced by an owner, never shown again once saved (the page only knows
+ * A website's firewall bypass secret: set or replaced by an owner or an admin of the business's repo, never shown again once saved (the page only knows
  * whether it is set). A generated one is shown until it is saved, so it can be copied into the site's firewall.
  */
 export function BypassSecretForm({
   site,
   set,
-  owner,
+  manage,
   save,
   clear,
 }: {
   site: string
   set: boolean
-  owner: boolean
+  manage: boolean
   save: FormAction
   clear: () => Promise<FormResult>
 }) {
@@ -197,7 +197,7 @@ export function BypassSecretForm({
         <p className="m-0 text-caption text-muted-foreground" id={`${id}-state`}>
           {set ? 'Set. It is never shown again: enter a new one to replace it.' : 'Not set: its checks go out without one.'}
         </p>
-        {owner && (
+        {manage && (
           <div className="flex flex-wrap gap-2">
             <Input
               variant="bordered"
@@ -251,9 +251,9 @@ export function BypassSecretForm({
         {(result.error ?? removed.error) && <Field.Error>{result.error ?? removed.error}</Field.Error>}
       </Field>
       <p id={`${id}-help`} className="m-0 text-caption text-muted-foreground">
-        {owner ? '' : 'Only an owner of the account sets it. '}Its checks send it as x-standards-check and x-vercel-protection-bypass to {site} only. Give the
-        site a firewall rule that skips challenges for that header with this value; on Vercel, set the project’s Protection Bypass for Automation to it (exactly
-        32 characters, as Generate makes).
+        {manage ? '' : 'Only an owner of the account, or an admin of its repo, sets it. '}Its checks send it as x-standards-check and x-vercel-protection-bypass
+        to {site} only. Give the site a firewall rule that skips challenges for that header with this value; on Vercel, set the project’s Protection Bypass for
+        Automation to it (exactly 32 characters, as Generate makes).
       </p>
       <Saved result={result} />
     </form>

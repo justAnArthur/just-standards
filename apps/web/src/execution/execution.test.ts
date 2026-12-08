@@ -12,7 +12,7 @@ import {
 } from '../businesses/index.ts'
 import { memoryDb, schema } from '../db/index.ts'
 import { env } from '../env/index.ts'
-import { GithubError } from '../github/index.ts'
+import { GithubApi, GithubError } from '../github/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
 import { beginCheckRun, checkRunAsset, prepareRunAsset } from './runs.ts'
@@ -425,8 +425,9 @@ test("a website's bypass secret reaches its own checks only: not another website
     { id: 'r', businessId: business.id, slug: 'www', kind: 'repo', name: 'www', repo: 'acme/www', url: 'https://acme.com' },
   ])
   await db.insert(schema.adoption).values({ accountId: account, pack: 'repo' })
-  await setCheckBypass(db, 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
-  await setCheckBypass(db, 'u', 'acme', 'b', 'shop-site-bypass-secret-0123456789')
+  const github = new GithubApi('http://unused')
+  await setCheckBypass(db, github, 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
+  await setCheckBypass(db, github, 'u', 'acme', 'b', 'shop-site-bypass-secret-0123456789')
   // what the database keeps is sealed: neither value is in it
   const kept = JSON.stringify(await db.select().from(schema.assetSecret))
   expect(kept).not.toContain('acme-site-bypass')
