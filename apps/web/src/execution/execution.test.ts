@@ -142,10 +142,13 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   })
   await db.insert(schema.adoption).values({ accountId: account, pack: 'uteg-rental' })
   const tokens: number[][] = []
-  const token = async (_: number, repos: number[]) => {
-    tokens.push(repos)
-    return `ghs_${repos.join('-')}`
-  }
+  const token = Object.assign(
+    async (_: number, repos: number[]) => {
+      tokens.push(repos)
+      return `ghs_${repos.join('-')}`
+    },
+    { packages: async () => 'ghs_packages' },
+  )
   let seen: CheckRequest | undefined
   const spy = { run: async (request: CheckRequest) => ((seen = request), { exitCode: 0, stderr: '' }) }
 
@@ -154,11 +157,13 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   expect(seen?.sources).toEqual([{ id: 's', repo: 'acme/standards', sha: 'abc123', token: 'ghs_50' }])
   expect(seen?.expected).toContainEqual({ asset: 'acme-site', item: 'uteg-rental/prices', version: 3 })
   expect(seen?.githubToken).toBeUndefined()
+  expect(seen?.packagesToken).toBeUndefined()
   expect(tokens).toEqual([[50]])
 
   await db.update(schema.packSource).set({ trusted: true })
   await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
   expect(seen?.githubToken).toBe('ghs_51')
+  expect(seen?.packagesToken).toBe('ghs_packages')
 })
 
 test('a result for a cell the run doesn’t check is dropped', async () => {
@@ -307,22 +312,23 @@ test('a monorepo’s app folder reaches the run; its items come in batches, set 
   expect(stored.map(r => r.item).sort()).toEqual(batches.flat().sort())
 })
 
-test('the run’s token reads packages where the GitHub App may; an installation that refuses Packages still gets one without', async () => {
-  const asked: Record<string, string>[] = []
+test('the run’s repo token reads only its repos; the packages token reads only packages, of every repo, where the GitHub App may', async () => {
+  const asked: { repositoryIds?: number[]; permissions?: Record<string, string> }[] = []
   const api = (grantsPackages: boolean) =>
     ({
-      installationToken: async (_id: number, narrow: { permissions?: Record<string, string> }) => {
-        asked.push(narrow.permissions ?? {})
+      installationToken: async (_id: number, narrow: { repositoryIds?: number[]; permissions?: Record<string, string> }) => {
+        asked.push(narrow)
         if (narrow.permissions?.packages && !grantsPackages) throw new GithubError(422, 'The permissions requested are not granted to this installation.')
-        return narrow.permissions?.packages ? 'ghs_with_packages' : 'ghs_contents'
+        return narrow.permissions?.packages ? 'ghs_packages' : 'ghs_contents'
       },
     }) as unknown as Parameters<typeof readToken>[0]
-  expect(await readToken(api(true))(1, [51])).toBe('ghs_with_packages')
-  expect(await readToken(api(false))(1, [51])).toBe('ghs_contents')
+  expect(await readToken(api(true))(1, [51])).toBe('ghs_contents')
+  expect(await readToken(api(true)).packages(1)).toBe('ghs_packages')
+  expect(await readToken(api(false)).packages(1)).toBeUndefined()
   expect(asked).toEqual([
-    { contents: 'read', metadata: 'read', packages: 'read' },
-    { contents: 'read', metadata: 'read', packages: 'read' },
-    { contents: 'read', metadata: 'read' },
+    { repositoryIds: [51], permissions: { contents: 'read', metadata: 'read' } },
+    { permissions: { packages: 'read' } },
+    { permissions: { packages: 'read' } },
   ])
 })
 

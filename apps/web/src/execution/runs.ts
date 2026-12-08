@@ -243,7 +243,10 @@ export async function beginCheckRun(db: Db, runId: string): Promise<AssetPlan[]>
     .filter(plan => plan.batches.length > 0)
 }
 
-type TokenFor = (installationId: number, repoIds: number[]) => Promise<string>
+/** A read-only token for `repoIds`; `packages`, where it can, one that reads only the installation's packages. */
+type TokenFor = ((installationId: number, repoIds: number[]) => Promise<string>) & {
+  packages?: (installationId: number) => Promise<string | undefined>
+}
 
 /**
  * The request that checks one asset (`items` of it, or all its cells), with the run's tokens: a read-only installation
@@ -253,6 +256,7 @@ async function assetRequest(db: Db, runId: string, assetSlug: string, token: Tok
   const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, runId)
   // An untrusted pack source's checks run with no token at all.
   const githubToken = trusted && token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
+  const packagesToken = githubToken && installationId ? await token?.packages?.(installationId) : undefined
   for (const source of request.sources ?? []) {
     const repoId = privateSources.get(source.id)
     if (repoId && token && installationId) source.token = await token(installationId, [repoId])
@@ -268,6 +272,7 @@ async function assetRequest(db: Db, runId: string, assetSlug: string, token: Tok
       onlyAssets: [assetSlug],
       ...(named?.length ? { items: named } : {}),
       ...(githubToken ? { githubToken } : {}),
+      ...(packagesToken ? { packagesToken } : {}),
     } satisfies CheckRequest,
     assets,
     cells,

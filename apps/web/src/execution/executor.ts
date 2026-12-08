@@ -42,6 +42,12 @@ export interface CheckRequest {
   onlyAssets?: string[]
   /** A read-only installation token for the run's repos; absent when a pack source of the run isn't trusted. */
   githubToken?: string
+  /**
+   * An installation token that reads only packages, of every repo the installation grants: a private npm package on
+   * GitHub Packages is read with its own repo's access (`@utegsk/ui` from utegsk/ui), which `githubToken` doesn't
+   * cover. Absent with `githubToken`, or where the GitHub App has no Packages: read.
+   */
+  packagesToken?: string
   /** What `prepare` made for this asset: its checks start from there, with nothing to set up. */
   prepared?: Prepared
 }

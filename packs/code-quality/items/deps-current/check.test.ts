@@ -117,7 +117,7 @@ const priv = Bun.serve({
 })
 afterAll(() => priv.stop(true))
 
-const monorepo = async (token: string | undefined) => {
+const monorepo = async (token: string | undefined, packagesToken?: string) => {
   const dir = await gitRepo({
     'frontend/.npmrc': `# private packages\n@dc-priv:registry=${priv.url.origin}/\n`,
     'frontend/package.json': JSON.stringify({ name: 'mono', private: true, workspaces: ['apps/www'] }),
@@ -126,10 +126,12 @@ const monorepo = async (token: string | undefined) => {
     'frontend/package-lock.json': lockOf({ 'dc-react': '19.0.0', '@dc-priv/ui': '2.1.0', '@dc-priv/hidden': '1.0.0' }),
   })
   dirs.push(dir)
-  const undo = setEnv({ GH_TOKEN: '', GITHUB_TOKEN: '' })
+  const undo = setEnv({ GH_TOKEN: '', GITHUB_TOKEN: '', NODE_AUTH_TOKEN: '' })
   delete process.env.GITHUB_TOKEN
   if (token) process.env.GH_TOKEN = token
   else delete process.env.GH_TOKEN
+  if (packagesToken) process.env.NODE_AUTH_TOKEN = packagesToken
+  else delete process.env.NODE_AUTH_TOKEN
   try {
     return await depsCurrent(contextOf({ path: `${dir}/frontend/apps/www` }))
   } finally {
@@ -142,6 +144,12 @@ test('a scoped package is asked of the registry the .npmrc above the app folder 
     state: 'pass',
     evidence: `all 3 direct dependencies are within 1 major of npm latest, as locked; 1 private package skipped (@dc-priv/hidden): ${priv.url.origin} refused the token (403)`,
   })
+})
+
+test('a packages token in NODE_AUTH_TOKEN is asked before the repo token in GH_TOKEN', async () => {
+  const outcome = await monorepo('ghs_repo_only', 'ghs_run')
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('1 private package skipped (@dc-priv/hidden)')
 })
 
 test('without a token, every private package is skipped with why, and the public ones are still compared', async () => {

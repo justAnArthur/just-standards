@@ -40,6 +40,12 @@ export const Env = z.object({
   /** A GitHub token (gh reads it itself): checks also ask GitHub Packages with it, for a repo's private npm packages. */
   GH_TOKEN: z.string().optional(),
   GITHUB_TOKEN: z.string().optional(),
+  /**
+   * npm's own variable for a registry token: where it is set, checks ask GitHub Packages with it before GH_TOKEN. A
+   * sandbox run sets it to a token that reads only packages, of every repo the GitHub App is installed on: a private
+   * package's access comes from its own repo, which the run's repo token doesn't cover.
+   */
+  NODE_AUTH_TOKEN: z.string().optional(),
 
   /**
    * What `claude -p` (an AI check's judge) signs in with where no one logged in, a sandbox: a long-lived token from
