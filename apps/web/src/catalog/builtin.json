@@ -428,7 +428,7 @@
  },
  {
   "id": "ai-visibility",
-  "version": 3,
+  "version": 4,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
@@ -526,7 +526,7 @@
    },
    {
     "id": "server-rendered",
-    "version": 2,
+    "version": 3,
     "title": "The content is in the HTML as served",
     "label": "server-rendered",
     "why": "most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines",
@@ -560,8 +560,16 @@
     "tools": [],
     "owner_role": "engineering",
     "check": {
-     "kind": "script",
-     "file": "check.ts"
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 3,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
     },
     "category": "ai",
     "fix": "auto",
@@ -616,6 +624,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-08",
+    "notes": "server-rendered v3: no longer reads the text inside `<script>` tags (Next's React Server Components flight data, JSON props) as text only scripts show, which failed server-rendered Next 16 sites on class names and prop keys. It now renders the home page and three sitemap pages in a browser and fails a page whose rendered text is mostly missing from the HTML as served (copy drawn after hydration), besides the served HTML's h1, word count, filler and same-shell checks. The check is a browser check now."
+   },
    {
     "version": 3,
     "date": "2026-12-06",
@@ -2908,7 +2921,7 @@
  },
  {
   "id": "nextjs",
-  "version": 5,
+  "version": 6,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -3230,7 +3243,7 @@
    },
    {
     "id": "metadata-api",
-    "version": 2,
+    "version": 3,
     "title": "Metadata through the Metadata API",
     "label": "metadata API",
     "why": "head tags written by hand in the App Router get duplicated or dropped; metadata and generateMetadata merge layouts and pages",
@@ -3425,6 +3438,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-08",
+    "notes": "metadata-api v3: the topmost layout of each route tree counts as a root layout when it gets its <html> from an import: a factory (payload-www's createRootLayoutExports), an imported layout re-exported, or a rendered *Layout component (Payload's RootLayout); such a layout without its own metadata passes when every page under it exports metadata or generateMetadata (Payload's admin). A layout rendering no <html> at all fails. A multi-line `title: { default, template }` is a title. Hand-written head tags still fail."
+   },
    {
     "version": 5,
     "date": "2026-12-06",
@@ -3854,14 +3872,14 @@
  },
  {
   "id": "performance",
-  "version": 4,
+  "version": 5,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page's weight, console errors, render-blocking third parties and image formats.",
   "kind": "outcome",
   "items": [
    {
     "id": "modern-images",
-    "version": 2,
+    "version": 3,
     "title": "Content images are AVIF or WebP, and not oversized",
     "label": "modern images",
     "why": "images are most of a page's bytes; AVIF and WebP are a third to half the size of JPEG and PNG, and an image delivered at twice the size it is shown costs four times the pixels",
@@ -4223,6 +4241,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-08",
+    "notes": "modern-images v3: images are fetched with a browser's Accept header (image/avif, image/webp) and judged by that response's bytes and Content-Type, so Next's image optimizer and CDNs that negotiate the format pass; a static JPEG or PNG served as is still fails."
+   },
    {
     "version": 4,
     "date": "2026-12-06",
