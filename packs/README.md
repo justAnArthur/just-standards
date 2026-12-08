@@ -109,7 +109,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | Import | What it gives |
 |---|---|
 | `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
-| `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub |
+| `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub; `above(co, names)`: files above a monorepo app's folder (its workspace's lockfile, `.npmrc`) |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
 | `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
@@ -118,7 +118,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
 | `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
 | `just-standards/sdk/probe` | For a browser `probe`: `closeBanner(page)` (the cookie banner out of the way), `scrollThrough(page)` (lazy content loaded) |
-| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`) |
+| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`); `scopeRegistries(npmrc)`, `scopedLatest(name, registry, token)` and `Unreadable`: a scope's private registry (GitHub Packages with `GH_TOKEN`) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
 | `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |

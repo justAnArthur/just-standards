@@ -44,7 +44,7 @@ import { env } from '../core/env/index.ts'
 const USAGE = `standards <command> [options]
 
   check [business…]                  run the checks and save the results
-        --item <pack/item>  --asset <id>
+        --item <pack/item>…  --asset <id>  (--item again for several items)
   status [business…]                 the saved state of every cell
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -88,7 +88,7 @@ const { values: flags, positionals } = parseArgs({
   options: {
     workspace: { type: 'string' },
     json: { type: 'boolean' },
-    item: { type: 'string' },
+    item: { type: 'string', multiple: true },
     asset: { type: 'string' },
     branch: { type: 'string' },
     worker: { type: 'string' },
@@ -141,13 +141,14 @@ function printResult(result: Result) {
 }
 
 async function check(ws: Workspace, ids: string[]) {
+  const named = new Set((flags.item ?? []).map(item => resolveKey(ws, item)))
   for (const business of pick(ws, ids)) {
     const cells = cellsOf(business, ws).filter(
       cell =>
-        (!flags.item || cell.item.key === resolveKey(ws, flags.item)) &&
+        (!named.size || named.has(cell.item.key)) &&
         (!flags.asset || cell.asset.id === flags.asset) &&
         // A probe a firewall reads as an attack runs only when named, or where the business allows it.
-        (!cell.item.intrusive || business.intrusive || (!!flags.item && resolveKey(ws, flags.item) === cell.item.key)),
+        (!cell.item.intrusive || business.intrusive || named.has(cell.item.key)),
     )
     if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
     await checkBusiness(ws, business, cells, printResult)

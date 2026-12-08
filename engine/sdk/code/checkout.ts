@@ -42,3 +42,21 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
 }
 
 export const isOutcome = (value: Checkout | Outcome): value is Outcome => 'state' in value
+
+/**
+ * Files with one of `names` in the folders above a local checkout's folder, up to its repo's root, nearest first, as
+ * paths from the checkout (`../../pnpm-lock.yaml`) that its `read` takes: a monorepo app's lockfile and `.npmrc` sit at
+ * the workspace root, outside the app's folder. None for a remote checkout, or one at its repo's root.
+ */
+export async function above(co: Checkout, names: readonly string[]): Promise<string[]> {
+  if (!co.local) return []
+  const prefix = await run(['git', 'rev-parse', '--show-prefix'], co.where)
+  const depth = prefix.ok ? prefix.stdout.trim().split('/').filter(Boolean).length : 0
+  const found: string[] = []
+  for (let up = 1; up <= depth; up++)
+    for (const name of names) {
+      const path = `${'../'.repeat(up)}${name}`
+      if (await Bun.file(join(co.where, path)).exists()) found.push(path)
+    }
+  return found
+}

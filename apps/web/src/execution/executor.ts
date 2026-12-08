@@ -5,6 +5,8 @@ export interface CheckAsset {
   kind: 'website' | 'repo'
   url?: string
   repo?: string
+  /** A repo's app folder in a monorepo (`frontend/apps/www`), relative to its root: the checkout's path points there. */
+  appDir?: string
 }
 
 /** An item an asset skips: the engine's waiver, here for items switched off for one asset. */
@@ -40,9 +42,28 @@ export interface CheckRequest {
   onlyAssets?: string[]
   /** A read-only installation token for the run's repos; absent when a pack source of the run isn't trusted. */
   githubToken?: string
+  /** What `prepare` made for this asset: its checks start from there, with nothing to set up. */
+  prepared?: Prepared
+}
+
+/** An asset set up once for all its batches: the engine at its commit, the pack sources, its repo cloned and installed. */
+export interface Prepared {
+  /** Where batches start from: the executor's own id (a sandbox snapshot). */
+  base: string
+  /** The repo assets cloned in it: their checkout is a local path. */
+  checkouts: string[]
+  /** What setting up said that a person should know (a clone or an install that failed), for the run's log. */
+  notes: string
 }
 
 export interface Executor {
   /** Runs the checks and calls onLine for each NDJSON line standards prints, in order. Resolves when the CLI exits. */
   run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal): Promise<{ exitCode: number; stderr: string }>
+  /**
+   * Sets an asset up once (engine, pack sources, its checkout and dependencies), for several `run`s of its items to start
+   * from. Absent where there is nothing to set up (the fake).
+   */
+  prepare?(request: CheckRequest, signal?: AbortSignal): Promise<Prepared>
+  /** Throws away what `prepare` made; never throws. */
+  release?(prepared: Prepared): Promise<void>
 }

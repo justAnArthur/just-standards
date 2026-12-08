@@ -41,6 +41,8 @@ export const manifest = {
     deployments: 'read',
     statuses: 'read',
     members: 'read',
+    // a repo's private npm packages on GitHub Packages, for code-quality/deps-current and the install before tsc
+    packages: 'read',
   },
   default_events: ['push', 'pull_request', 'repository', 'deployment_status'],
 }

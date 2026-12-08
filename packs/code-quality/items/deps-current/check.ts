@@ -1,9 +1,9 @@
-import type { Context, Outcome } from 'just-standards/sdk'
-import { checkout, isOutcome } from 'just-standards/sdk/checkout'
+import { type Context, env, type Outcome } from 'just-standards/sdk'
+import { above, type Checkout, checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { npmLatest } from 'just-standards/sdk/npm'
+import { npmLatest, scopedLatest, scopeRegistries, Unreadable } from 'just-standards/sdk/npm'
 import { pool } from 'just-standards/sdk/site'
-import { lockfilesOf, manifestsOf, readLockfile } from '../../lockfiles.ts'
+import { lockfilesFor, manifestsOf, readLockfile } from '../../lockfiles.ts'
 
 const SHOWN = 6
 /** Release lines behind npm latest that still pass: one. */
@@ -56,6 +56,18 @@ const floorOf = (range: string) =>
     .slice(0, 3)
     .join('.')
 
+/**
+ * The registry each scope's packages come from, by the repo's `.npmrc` files: its own, and those above an app's folder
+ * in a monorepo. The nearest mapping of a scope wins.
+ */
+export async function registriesOf(co: Checkout) {
+  const own = co.files.filter(file => /(^|\/)\.npmrc$/.test(file)).sort((a, b) => a.split('/').length - b.split('/').length)
+  const scopes = new Map<string, string>()
+  for (const file of [...(await above(co, ['.npmrc'])).reverse(), ...own])
+    for (const [scope, url] of scopeRegistries((await co.read(file)) ?? '')) scopes.set(scope, url)
+  return scopes
+}
+
 /** Direct dependencies not more than one major behind npm latest, read from the lockfile; no unpinned ranges. */
 export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
@@ -74,7 +86,7 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   if (direct.length === 0) return { state: 'na', evidence: `${co.where} declares no npm dependencies` }
 
   const locked = new Map<string, string[]>()
-  for (const file of lockfilesOf(co.files)) {
+  for (const file of await lockfilesFor(co)) {
     const read = await readLockfile(co, file, [])
     if (typeof read === 'string') return { state: 'error', evidence: read }
     for (const pkg of read) locked.set(pkg.name, [...(locked.get(pkg.name) ?? []), pkg.version])
@@ -83,20 +95,32 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   const loose = direct.filter(dep => unpinned(dep.range) && !dep.range.startsWith('catalog'))
   const pinned = direct.filter(dep => !loose.includes(dep))
   const names = [...new Set(pinned.filter(dep => dep.name !== NODE_TYPES).map(dep => dep.name))]
+  const registries = await registriesOf(co)
+  const token = env().GH_TOKEN ?? env().GITHUB_TOKEN
   const latest = new Map<string, string>()
   const failed: string[] = []
+  // Packages a private registry won't show the run's token: skipped, with why, not failed lookups.
+  const skipped = new Map<string, string>()
   await pool(names, 8, async name => {
+    const registry = name.startsWith('@') ? registries.get(name.split('/')[0]!.toLowerCase()) : undefined
     try {
-      latest.set(name, await npmLatest(name))
-    } catch {
-      failed.push(name)
+      latest.set(name, registry ? await scopedLatest(name, registry, token) : await npmLatest(name))
+    } catch (error) {
+      if (error instanceof Unreadable) skipped.set(name, error.message)
+      else failed.push(name)
     }
   })
-  if (failed.length > MAX_FAILED || (names.length && failed.length === names.length))
+  const asked = names.length - skipped.size
+  if (failed.length > MAX_FAILED || (asked && failed.length === asked))
     return {
       state: 'error',
-      evidence: `the npm registry could not be asked about ${failed.length} of ${names.length} dependencies (${listed(failed, 3, ', ')}); too little was compared`,
+      evidence: `the npm registry could not be asked about ${failed.length} of ${asked} dependencies (${listed(failed, 3, ', ')}); too little was compared`,
     }
+  const unread = skipped.size
+    ? `; ${skipped.size} private ${skipped.size === 1 ? 'package' : 'packages'} skipped (${listed([...skipped.keys()], 3, ', ')}): ${[...new Set(skipped.values())].join('; ')}`
+    : ''
+  if (names.length && !asked && !loose.length)
+    return { state: 'na', evidence: `every pinned dependency is a private package that couldn't be looked up${unread}` }
 
   const stale: string[] = []
   let fromRange = 0
@@ -123,13 +147,13 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   }
   const unique = (list: string[]) => [...new Set(list)]
   const problems = [...unique(stale), ...unique(loose.map(dep => `${dep.name} "${dep.range}" pins no version (${dep.manifest})`))]
-  const skipped = `${failed.length ? `; ${failed.length} could not be looked up (${listed(failed, 3, ', ')})` : ''}${nodeTypes ? `; ${nodeTypes}` : ''}`
+  const notes = `${failed.length ? `; ${failed.length} could not be looked up (${listed(failed, 3, ', ')})` : ''}${unread}${nodeTypes ? `; ${nodeTypes}` : ''}`
   const total = unique(direct.map(dep => dep.name)).length
   if (problems.length)
     return {
       state: 'fail',
-      evidence: `${problems.length} of ${total} direct dependencies are more than ${ALLOWED} major behind npm latest or unpinned: ${listed(problems, SHOWN)}${skipped}`,
+      evidence: `${problems.length} of ${total} direct dependencies are more than ${ALLOWED} major behind npm latest or unpinned: ${listed(problems, SHOWN)}${notes}`,
     }
   const note = fromRange ? `; ${fromRange} read from their ranges (no lockfile pins them)` : ''
-  return { state: 'pass', evidence: `all ${total} direct dependencies are within ${ALLOWED} major of npm latest, as locked${note}${skipped}` }
+  return { state: 'pass', evidence: `all ${total} direct dependencies are within ${ALLOWED} major of npm latest, as locked${note}${notes}` }
 }

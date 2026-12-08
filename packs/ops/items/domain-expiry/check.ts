@@ -106,9 +106,34 @@ export function whoisExpiry(text: string) {
   return Number.isNaN(date.getTime()) ? undefined : date
 }
 
-/** The registry's WHOIS server for a TLD, as IANA names it. */
+/** Registries without RDAP whose WHOIS server is known here, for when IANA's WHOIS doesn't answer. */
+export const WHOIS_SERVERS: Record<string, string> = { eu: 'whois.eu' }
+
+/** The registry's WHOIS server for a TLD, as IANA names it, else as WHOIS_SERVERS knows it. */
 export async function whoisServer(tld: string, ask = whois) {
-  return (await ask(IANA_WHOIS, tld)).match(/^whois:\s*(\S+)/im)?.[1]
+  try {
+    const named = (await ask(IANA_WHOIS, tld)).match(/^whois:\s*(\S+)/im)?.[1]
+    if (named) return named
+  } catch (error) {
+    if (!WHOIS_SERVERS[tld]) throw error
+  }
+  return WHOIS_SERVERS[tld]
+}
+
+/**
+ * Whether a WHOIS answer holds the domain's record (`Domain: infinityforwarding.eu`, `Domain Name: EXAMPLE.COM`): a
+ * registry that answers with the record but no expiry field doesn't publish one (EURid for .eu).
+ */
+export function hasRecord(text: string, domain: string) {
+  return new RegExp(`^[ \\t]*domain(?: name)?[ \\t]*:[ \\t]*${domain.replace(/\./g, '\\.')}[ \\t]*$`, 'im').test(text)
+}
+
+/** The registrar a WHOIS answer names: `Registrar: X`, or EURid's block (`Registrar:` then `Name: X`). */
+export function registrarOf(text: string) {
+  const name =
+    text.match(/^[ \t]*registrar[ \t]*:[ \t]*(\S.*?)[ \t]*$/im)?.[1] ??
+    text.match(/^[ \t]*registrar[ \t]*:[ \t]*\r?\n[ \t]*name[ \t]*:[ \t]*(\S.*?)[ \t]*$/im)?.[1]
+  return name
 }
 
 export interface Found {
@@ -116,12 +141,20 @@ export interface Found {
   source: string
 }
 
-/** The domain's expiry: from the registry's RDAP, else its WHOIS (SK-NIC and others run no RDAP); a string says why there is none. */
-export async function expiryOf(domain: string, ask = whois): Promise<Found | string> {
+/** A registry that publishes no expiry date: the domain exists, and only its registrar knows when it lapses. */
+export interface Withheld {
+  withheld: string
+}
+
+/**
+ * The domain's expiry: from the registry's RDAP, else its WHOIS (SK-NIC, EURid and others run no RDAP). Withheld when the
+ * registry answers with the domain's record but publishes no expiry; a string says why there is none.
+ */
+export async function expiryOf(domain: string, ask = whois, rdap = rdapBase): Promise<Found | Withheld | string> {
   const tld = domain.split('.').at(-1) as string
   const notes: string[] = []
   try {
-    const base = await rdapBase(tld)
+    const base = await rdap(tld)
     if (base) {
       const url = `${base.replace(/\/?$/, '/')}domain/${domain}`
       const response = await get(url, { headers: { accept: 'application/rdap+json' } })
@@ -140,8 +173,15 @@ export async function expiryOf(domain: string, ask = whois): Promise<Found | str
   try {
     const server = await whoisServer(tld, ask)
     if (!server) return `${notes.join('; ')}; IANA names no WHOIS server for .${tld}`
-    const expires = whoisExpiry(await ask(server, domain))
+    const answer = await ask(server, domain)
+    const expires = whoisExpiry(answer)
     if (expires) return { expires, source: `WHOIS ${server}` }
+    if (hasRecord(answer, domain)) {
+      const registrar = registrarOf(answer)
+      return {
+        withheld: `the .${tld} registry publishes no expiry date: WHOIS ${server} lists ${domain} without one, and .${tld} has no RDAP. ${registrar ? `Its registrar, ${registrar}, knows when it lapses` : 'Its registrar knows when it lapses'}: keep auto-renewal on there`,
+      }
+    }
     notes.push(`WHOIS ${server} states no expiry for ${domain}`)
   } catch (error) {
     notes.push(`WHOIS failed (${(error as Error).message})`)
@@ -162,7 +202,7 @@ export function judge(domain: string, { expires, source }: Found, now = new Date
 }
 
 /** The site's domain is registered for 60 more days or longer. */
-export default async function domainExpiry({ asset }: Context, now = new Date(), ask = whois): Promise<Outcome> {
+export default async function domainExpiry({ asset }: Context, now = new Date(), ask = whois, rdap = rdapBase): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const host = new URL(asset.url).hostname
   if (host === 'localhost' || /^[\d.]+$|:/.test(host)) return { state: 'error', evidence: `${host} is not a registered domain` }
@@ -172,7 +212,8 @@ export default async function domainExpiry({ asset }: Context, now = new Date(),
       state: 'na',
       evidence: `${host} is a subdomain of ${name.platform}: the platform's domain, not one the business registers; give the site its own domain to have it checked`,
     }
-  const found = await expiryOf(name.domain, ask)
+  const found = await expiryOf(name.domain, ask, rdap)
   if (typeof found === 'string') return { state: 'error', evidence: `the expiry of ${name.domain} could not be read: ${found}` }
+  if ('withheld' in found) return { state: 'na', evidence: found.withheld }
   return judge(name.domain, found, now)
 }

@@ -969,7 +969,7 @@
  },
  {
   "id": "code-quality",
-  "version": 2,
+  "version": 3,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1592,6 +1592,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 3,
+    "date": "2026-12-08",
+    "notes": "deps-current asks a scope's packages of the registry the repo's .npmrc maps it to (GitHub Packages, with the run's GitHub token) and skips, with why, a private package the token can't read instead of counting it as a failed lookup. deps-current and vulns read the lockfile and .npmrc above an app's folder in a monorepo (frontend/apps/www installs from frontend/pnpm-lock.yaml), and a pnpm 11+ lockfile by its project document, not pnpm's own."
+   },
    {
     "version": 2,
     "date": "2026-12-06",
@@ -3474,7 +3479,7 @@
  },
  {
   "id": "ops",
-  "version": 2,
+  "version": 3,
   "title": "Operations",
   "description": "What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.",
   "kind": "outcome",
@@ -3634,6 +3639,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 3,
+    "date": "2026-12-08",
+    "notes": "domain-expiry: a registry that publishes no expiry date (EURid for .eu: no RDAP, and its WHOIS lists the domain without one) makes the item not applicable, naming the registrar to keep auto-renewal on with, instead of an error; WHOIS falls back to the TLD's known server (whois.eu) when IANA's doesn't answer."
+   },
    {
     "version": 2,
     "date": "2026-12-06",

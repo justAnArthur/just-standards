@@ -1,6 +1,6 @@
 // Which executor this deployment uses, and the installation token a run gets.
 import { type Env, isProduction } from '../env/index.ts'
-import type { GithubApi } from '../github/index.ts'
+import { type GithubApi, GithubError } from '../github/index.ts'
 import type { Executor } from './executor.ts'
 import { FakeExecutor } from './fake.ts'
 import { SandboxExecutor } from './sandbox.ts'
@@ -23,9 +23,29 @@ export function executorFor(kind: 'sandbox' | 'fake', e: Env, { timeoutMs }: { t
     ...(timeoutMs ? { timeoutMs } : {}),
     ...(e.SANDBOX_CHROMIUM ? { chromium: e.SANDBOX_CHROMIUM } : {}),
     ...(e.VERCEL_GIT_COMMIT_SHA ? { engineRef: e.VERCEL_GIT_COMMIT_SHA } : {}),
+    ...(e.CLAUDE_CODE_OAUTH_TOKEN || e.ANTHROPIC_API_KEY
+      ? {
+          claude: {
+            ...(e.CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN: e.CLAUDE_CODE_OAUTH_TOKEN } : {}),
+            ...(e.ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY: e.ANTHROPIC_API_KEY } : {}),
+          },
+        }
+      : {}),
   })
 }
 
-/** A token that can only read the run's repos (contents and metadata), for an hour. */
-export const readToken = (api: GithubApi) => (installationId: number, repoIds: number[]) =>
-  api.installationToken(installationId, { repositoryIds: repoIds, permissions: { contents: 'read', metadata: 'read' } })
+const READ = { contents: 'read', metadata: 'read' } as const
+
+/**
+ * A token that can only read the run's repos (contents and metadata) and, where the GitHub App has Packages: read, their
+ * private npm packages on GitHub Packages, for an hour. An installation that hasn't granted Packages refuses the whole
+ * token (422): it is asked again without, and the packages are skipped with why.
+ */
+export const readToken = (api: GithubApi) => async (installationId: number, repoIds: number[]) => {
+  try {
+    return await api.installationToken(installationId, { repositoryIds: repoIds, permissions: { ...READ, packages: 'read' } })
+  } catch (error) {
+    if (!(error instanceof GithubError) || error.status !== 422) throw error
+    return api.installationToken(installationId, { repositoryIds: repoIds, permissions: READ })
+  }
+}

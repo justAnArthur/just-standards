@@ -104,3 +104,48 @@ test('@types/node follows the Node the app runs on, not npm latest', async () =>
   expect(unknown.state).toBe('pass')
   expect(unknown.evidence).toEndWith('@types/node not compared (no engines.node or .nvmrc says which Node it types)')
 })
+
+// A private registry a monorepo's .npmrc maps its scope to (GitHub Packages in life): it shows `@dc-priv/ui` to the
+// run's token, and refuses `@dc-priv/hidden`.
+const priv = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const name = decodeURIComponent(new URL(request.url).pathname.slice(1))
+    if (request.headers.get('authorization') !== 'Bearer ghs_run') return new Response('{"error":"unauthorized"}', { status: 401 })
+    return name === '@dc-priv/ui' ? Response.json({ name, 'dist-tags': { latest: '3.0.0' } }) : new Response('{}', { status: 403 })
+  },
+})
+afterAll(() => priv.stop(true))
+
+const monorepo = async (token: string | undefined) => {
+  const dir = await gitRepo({
+    'frontend/.npmrc': `# private packages\n@dc-priv:registry=${priv.url.origin}/\n`,
+    'frontend/package.json': JSON.stringify({ name: 'mono', private: true, workspaces: ['apps/www'] }),
+    'frontend/apps/www/package.json': JSON.stringify({ dependencies: { 'dc-react': '^19.0.0', '@dc-priv/ui': '^2.0.0', '@dc-priv/hidden': '^1.0.0' } }),
+    // the lockfile is the workspace's, above the app's folder
+    'frontend/package-lock.json': lockOf({ 'dc-react': '19.0.0', '@dc-priv/ui': '2.1.0', '@dc-priv/hidden': '1.0.0' }),
+  })
+  dirs.push(dir)
+  const undo = setEnv({ GH_TOKEN: '', GITHUB_TOKEN: '' })
+  delete process.env.GITHUB_TOKEN
+  if (token) process.env.GH_TOKEN = token
+  else delete process.env.GH_TOKEN
+  try {
+    return await depsCurrent(contextOf({ path: `${dir}/frontend/apps/www` }))
+  } finally {
+    undo()
+  }
+}
+
+test('a scoped package is asked of the registry the .npmrc above the app folder names, with the run’s token; one it refuses is skipped, not failed', async () => {
+  expect(await monorepo('ghs_run')).toEqual({
+    state: 'pass',
+    evidence: `all 3 direct dependencies are within 1 major of npm latest, as locked; 1 private package skipped (@dc-priv/hidden): ${priv.url.origin} refused the token (403)`,
+  })
+})
+
+test('without a token, every private package is skipped with why, and the public ones are still compared', async () => {
+  const outcome = await monorepo(undefined)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain(`2 private packages skipped (@dc-priv/ui, @dc-priv/hidden): no token to ask ${priv.url.origin} with`)
+})

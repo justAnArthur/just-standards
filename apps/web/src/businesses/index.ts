@@ -13,7 +13,19 @@ export {
   syncMemberships,
 } from './businesses.ts'
 export { applyWebhook, firstDelivery, forgetDelivery, staleInstallations, syncInstallation, upsertInstallation } from './installations.ts'
-export { addWebsite, CONTEXT_MAX, defaultWorkerOf, removeWebsite, setContext, setDefaultWorker, setNightly, setWebsiteUrl, siteUrl } from './details.ts'
+export {
+  addWebsite,
+  appFolder,
+  CONTEXT_MAX,
+  defaultWorkerOf,
+  removeWebsite,
+  setAppFolder,
+  setContext,
+  setDefaultWorker,
+  setNightly,
+  setWebsiteUrl,
+  siteUrl,
+} from './details.ts'
 export {
   addPackSource,
   adoptionOf,

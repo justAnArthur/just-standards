@@ -9,13 +9,14 @@ import {
   refreshPackSourceAction,
   removePackSourceAction,
   removeWebsiteAction,
+  setAppFolderAction,
   setAssetStandardsAction,
   setContextAction,
   setPacksAction,
   setSourceTrustedAction,
   setWebsiteUrlAction,
 } from '../../actions.ts'
-import { AddWebsite, ContextForm, WebsiteRow } from './forms.tsx'
+import { AddWebsite, AppFolderForm, ContextForm, WebsiteRow } from './forms.tsx'
 import { AssetStandards, DefaultsForm, SourcesPanel } from './standards.tsx'
 import { groupsFor, packGroups } from './standards-view.ts'
 
@@ -109,6 +110,7 @@ export function businessForms({ slug, business, assets, sources, standards, grid
                 <h3 className="m-0 text-subtitle text-foreground">{repo.name}</h3>
                 <span className="text-caption text-muted-foreground">{repo.repo}</span>
               </header>
+              <AppFolderForm repo={repo.slug} appDir={repo.appDir ?? ''} save={setAppFolderAction.bind(null, slug, repo.id)} />
               {standardsFor(repo)}
               <div className="flex flex-col gap-2 border-border border-l-2 pl-3">
                 <h4 className="m-0 text-caption weight-medium text-muted-foreground">Websites of {repo.name}</h4>

@@ -1,7 +1,7 @@
 import { type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { type Locked, lockfilesOf, manifestsOf, productionRoots, readLockfile } from '../../lockfiles.ts'
+import { type Locked, lockfilesFor, manifestsOf, productionRoots, readLockfile } from '../../lockfiles.ts'
 
 /** OSV's own limit on queries in one `querybatch` request. */
 const BATCH = 1000
@@ -231,7 +231,7 @@ export default async function dependencyVulns(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
   const manifests = await manifestsOf(co)
-  const lockfiles = lockfilesOf(co.files)
+  const lockfiles = await lockfilesFor(co)
   if (lockfiles.length === 0) {
     if (manifests.length === 0) return { state: 'na', evidence: `${co.where} has no package.json: no npm dependencies to audit` }
     const asked = manifests.filter(m => Object.keys({ ...m.dependencies, ...m.devDependencies, ...m.optionalDependencies }).length > 0)

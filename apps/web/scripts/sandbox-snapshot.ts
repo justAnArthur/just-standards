@@ -3,14 +3,17 @@
 //
 // The owner runs it, from apps/web, with Vercel credentials: VERCEL_TOKEN, VERCEL_TEAM_ID and VERCEL_PROJECT_ID, or a
 // VERCEL_OIDC_TOKEN from `vercel env pull`. It boots the default image (vercel/sandbox/universal: Ubuntu, with Bun and
-// passwordless sudo), installs Bun if missing, gh, Chromium with its system libraries, and the engine at --ref in
-// /opt/just-standards; smoke-tests them; then snapshots the sandbox, which stops it. The snapshot never expires.
+// passwordless sudo), installs Bun if missing, gh, Chromium with its system libraries, Claude Code (`claude -p` judges
+// the AI checks), gitleaks (secrets-history), pnpm and yarn through corepack (a repo's install), and the engine at --ref
+// in /opt/just-standards; smoke-tests them; then snapshots the sandbox, which stops it. The snapshot never expires.
 // Node (24+, which runs TypeScript), not Bun: the SDK needs Node's undici, which Bun replaces with one it can't load.
 import { parseArgs } from 'node:util'
 import { type Command, Sandbox } from '@vercel/sandbox'
 import { z } from 'zod'
 
 const ENGINE_DIR = '/opt/just-standards'
+/** gitleaks, pinned: secrets-history scans a repo's history with it. */
+const GITLEAKS = '8.30.1'
 const BROWSERS_DIR = '/opt/ms-playwright'
 const REPO = 'https://github.com/justAnArthur/just-standards'
 
@@ -66,6 +69,31 @@ try {
      gh --version`,
     true,
   )
+
+  // Claude Code's own installer puts it in the user's ~/.local/bin; linked onto every PATH. It signs in with
+  // CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY, which a run passes in: none is kept in the snapshot.
+  await sh(
+    sandbox,
+    'Claude Code',
+    `command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
+     claude="$(command -v claude || echo "$HOME/.local/bin/claude")"
+     sudo ln -sf "$(readlink -f "$claude")" /usr/local/bin/claude
+     /usr/local/bin/claude --version`,
+  )
+
+  await sh(
+    sandbox,
+    'gitleaks',
+    `if ! command -v gitleaks >/dev/null; then
+       arch="$(uname -m)"; [ "$arch" = aarch64 ] && arch=arm64; [ "$arch" = x86_64 ] && arch=x64
+       curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS}/gitleaks_${GITLEAKS}_linux_$arch.tar.gz" | tar -xz -C /usr/local/bin gitleaks
+     fi
+     gitleaks version`,
+    true,
+  )
+
+  // A repo's install uses its own package manager: pnpm and yarn at the version its packageManager names.
+  await sh(sandbox, 'corepack', 'command -v corepack >/dev/null || npm install -g corepack; corepack enable && corepack --version', true)
 
   // apps/ is the web app: the engine needs none of it, and its dependencies are large.
   const user = await sh(sandbox, 'the default user', 'id -un')

@@ -21,6 +21,7 @@ import {
   removeMember,
   removeWebsite,
   renameBusiness,
+  setAppFolder,
   setAssetOwner,
   setCanApprove,
   setAssetStandards,
@@ -121,6 +122,17 @@ export async function setWebsiteUrlAction(slug: string, assetId: string, _previo
   const user = await signedIn()
   try {
     await setWebsiteUrl(await db(), user.id, slug, assetId, String(form.get('url') ?? ''))
+  } catch (error) {
+    return refusal(error)
+  }
+  revalidatePath(`/b/${slug}`)
+  return { saved: true }
+}
+
+export async function setAppFolderAction(slug: string, assetId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
+  const user = await signedIn()
+  try {
+    await setAppFolder(await db(), user.id, slug, assetId, String(form.get('appDir') ?? ''))
   } catch (error) {
     return refusal(error)
   }

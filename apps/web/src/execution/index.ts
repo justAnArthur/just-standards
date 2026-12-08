@@ -1,15 +1,17 @@
 // Where checks run: the Executor interface, its sandbox and fake implementations, and a check run's life.
 export { executorFor, executorKind, readToken } from './choose.ts'
-export type { CheckAsset, CheckRequest, Executor } from './executor.ts'
+export type { CheckAsset, CheckRequest, Executor, Prepared } from './executor.ts'
 export { FakeExecutor, fakeState } from './fake.ts'
 export {
   type AssetOutcome,
+  type AssetPlan,
   beginCheckRun,
   checkRunAsset,
   executeCheckRun,
   failRun,
   failStale,
   finishCheckRun,
+  prepareRunAsset,
   RunInProgress,
   requestFor,
   STALE_MS,
