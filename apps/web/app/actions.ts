@@ -173,11 +173,12 @@ export async function setAppFolderAction(slug: string, assetId: string, _previou
   return { saved: true }
 }
 
-/** A website's firewall bypass secret, set or replaced by an owner; what was typed is never sent back. */
+/** A website's firewall bypass secret, set or replaced by an owner or an admin of the business's repo; what was typed is never sent back. */
 export async function setCheckBypassAction(slug: string, assetId: string, _previous: FormResult, form: FormData): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await setCheckBypass(await db(), user.id, slug, assetId, String(form.get('secret') ?? ''))
+    // A member who is an admin of the business's repo may too: GitHub is asked now, with their token.
+    await setCheckBypass(await db(), github(), user.id, slug, assetId, String(form.get('secret') ?? ''), async () => githubToken(await headers()))
   } catch (error) {
     return refusal(error)
   }
@@ -189,7 +190,7 @@ export async function setCheckBypassAction(slug: string, assetId: string, _previ
 export async function clearCheckBypassAction(slug: string, assetId: string): Promise<FormResult> {
   const user = await signedIn()
   try {
-    await clearCheckBypass(await db(), user.id, slug, assetId)
+    await clearCheckBypass(await db(), github(), user.id, slug, assetId, async () => githubToken(await headers()))
   } catch (error) {
     return refusal(error)
   }

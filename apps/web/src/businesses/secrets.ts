@@ -1,12 +1,14 @@
 // A website's firewall bypass secret: what its checks send as `x-standards-check` and `x-vercel-protection-bypass` to
 // the site's own origin, so its WAF rule and Vercel's automation bypass let the checker through. One per website, set
 // by an owner, kept sealed (AES-256-GCM under a key derived from ASSET_SECRETS_KEY, bound to its asset) and never shown
-// again: a page learns only whether it is set. A run unseals it for that website's own checks, nothing else.
+// again: a page learns only whether it is set. An owner of the account sets it, or an admin of the business's repo
+// (who runs the site, though only a member here), asked of GitHub with their own token as pack-source trust is. A run unseals it for that website's own checks, nothing else.
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import { type Env, env, isProduction } from '../env/index.ts'
-import { businessFor } from './businesses.ts'
+import type { GithubApi } from '../github/index.ts'
+import { businessFor, type OwnedBusiness } from './businesses.ts'
 
 const { asset, assetSecret } = schema
 
@@ -54,10 +56,33 @@ export function bypassSecret(input: string): string {
   return value
 }
 
-/** The website `assetId` of the business, for an owner: only an owner sets or removes what lets the checker past its firewall. */
-async function ownersWebsite(db: Db, userId: string, slug: string, assetId: string) {
+/** The business's repos (`owner/name`): an admin of one may set its websites' bypass secrets. */
+async function reposOfBusiness(db: Db, businessId: string) {
+  const rows = await db
+    .select({ repo: asset.repo })
+    .from(asset)
+    .where(and(eq(asset.businessId, businessId), eq(asset.kind, 'repo')))
+  return rows.flatMap(row => (row.repo ? [row.repo] : []))
+}
+
+/**
+ * Whether the user may set or remove the business's websites' bypass secrets: an owner of the account, or a member who
+ * is an admin of one of the business's repos on GitHub, asked with their user token. No token, no admin.
+ */
+export async function mayManageBypass(db: Db, api: GithubApi, owned: Pick<OwnedBusiness, 'id' | 'role'>, userToken: () => Promise<string | undefined>) {
+  if (owned.role === 'owner') return true
+  const repos = await reposOfBusiness(db, owned.id)
+  const token = repos.length ? await userToken() : undefined
+  if (!token) return false
+  for (const repo of repos) if (await api.repoAdmin(token, repo).catch(() => false)) return true
+  return false
+}
+
+/** The website `assetId` of the business, for a user who may manage its bypass secret (`mayManageBypass`). */
+async function managedWebsite(db: Db, api: GithubApi, userId: string, slug: string, assetId: string, userToken: () => Promise<string | undefined>) {
   const owned = await businessFor(db, userId, slug)
-  if (owned.role !== 'owner') throw new Error('only an owner of the account sets a website’s bypass secret')
+  if (!(await mayManageBypass(db, api, owned, userToken)))
+    throw new Error('only an owner of the account, or an admin of the business’s repo, sets a website’s bypass secret')
   const [row] = await db
     .select({ id: asset.id })
     .from(asset)
@@ -67,8 +92,16 @@ async function ownersWebsite(db: Db, userId: string, slug: string, assetId: stri
 }
 
 /** Sets (or replaces) a website's bypass secret, sealed. */
-export async function setCheckBypass(db: Db, userId: string, slug: string, assetId: string, input: string): Promise<void> {
-  const id = await ownersWebsite(db, userId, slug, assetId)
+export async function setCheckBypass(
+  db: Db,
+  api: GithubApi,
+  userId: string,
+  slug: string,
+  assetId: string,
+  input: string,
+  userToken: () => Promise<string | undefined> = async () => undefined,
+): Promise<void> {
+  const id = await managedWebsite(db, api, userId, slug, assetId, userToken)
   const sealed = seal(bypassSecret(input), id)
   await db
     .insert(assetSecret)
@@ -77,8 +110,15 @@ export async function setCheckBypass(db: Db, userId: string, slug: string, asset
 }
 
 /** Removes a website's bypass secret: its checks go out without one. */
-export async function clearCheckBypass(db: Db, userId: string, slug: string, assetId: string): Promise<void> {
-  const id = await ownersWebsite(db, userId, slug, assetId)
+export async function clearCheckBypass(
+  db: Db,
+  api: GithubApi,
+  userId: string,
+  slug: string,
+  assetId: string,
+  userToken: () => Promise<string | undefined> = async () => undefined,
+): Promise<void> {
+  const id = await managedWebsite(db, api, userId, slug, assetId, userToken)
   await db.delete(assetSecret).where(eq(assetSecret.assetId, id))
 }
 

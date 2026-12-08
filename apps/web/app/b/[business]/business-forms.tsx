@@ -28,13 +28,13 @@ type Standards = Awaited<ReturnType<typeof adoptionOf>>
 
 interface BusinessFormsInput {
   slug: string
-  /** `role`: only an owner sets a website's bypass secret. */
-  business: { id: string; name: string; contextMd: string; role: 'owner' | 'member' }
+  business: { id: string; name: string; contextMd: string }
   assets: Awaited<ReturnType<typeof assetsOf>>
   standards: Standards
   grid: Grid
   /** Each website's firewall bypass secret too: on the settings page, not in the setup steps. */
-  secrets?: boolean
+  /** `manage`: whether the user may set them (`mayManageBypass`: an owner, or an admin of the business's repo). */
+  secrets?: { manage: boolean }
 }
 
 export function businessForms({ slug, business, assets, standards, grid, secrets }: BusinessFormsInput) {
@@ -103,7 +103,7 @@ export function businessForms({ slug, business, assets, standards, grid, secrets
                     <BypassSecretForm
                       site={site.name}
                       set={site.checkBypassSet}
-                      owner={business.role === 'owner'}
+                      manage={secrets.manage}
                       save={setCheckBypassAction.bind(null, slug, site.id)}
                       clear={clearCheckBypassAction.bind(null, slug, site.id)}
                     />
