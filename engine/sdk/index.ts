@@ -14,7 +14,7 @@ export { crawl, hostOf, outOfIndex, pathOf, sampled, sitemapOf, sitemapLocs, sit
 export { BROWSER_UA, CRAWLER_UA, sameForUa } from '../core/checks/index.ts'
 export type { Page } from '../core/checks/index.ts'
 export { installDeps, managerOf } from '../core/checks/index.ts'
-export { get, local, sameUrl } from '../core/checks/index.ts'
+export { get, local, sameUrl, timed } from '../core/checks/index.ts'
 export { decode, select } from '../core/checks/index.ts'
 export type { Element } from '../core/checks/index.ts'
 export { expandHome } from '../core/workspace/index.ts'

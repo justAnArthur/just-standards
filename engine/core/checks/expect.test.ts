@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { assertValue, CHECK_HEADER, checkedSite, get } from './expect.ts'
+import { assertValue, CHECK_HEADER, checkedSite, get, timed, turnedAway, wasRetried } from './expect.ts'
 import { setEnv } from '../env/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -100,5 +100,143 @@ describe('CHECK_BYPASS_TOKEN', () => {
     seen.length = 0
     await (await get(`${home}/`)).text()
     expect(seen).toEqual(['site/='])
+  })
+})
+
+describe('politeness to a checked site', () => {
+  let open = 0
+  let most = 0
+  const starts: number[] = []
+  /** What /flaky answers, in order: the first ask, then the retry. */
+  let answers: Response[] = []
+  let asked = 0
+  const site = loopback({
+    async fetch(request) {
+      const path = new URL(request.url).pathname
+      if (path === '/flaky') {
+        asked++
+        return answers.shift() ?? new Response('ok')
+      }
+      starts.push(performance.now())
+      open++
+      most = Math.max(most, open)
+      await Bun.sleep(path === '/slow' ? 300 : 20)
+      open--
+      return new Response('ok')
+    },
+  })
+  const home = `http://localhost:${site.port}`
+  const other = loopback({
+    fetch() {
+      asked++
+      return new Response('slow down', { status: 429 })
+    },
+  })
+  afterAll(() => {
+    site.stop(true)
+    other.stop(true)
+  })
+  const challenge = () => new Response('challenge', { status: 403, headers: { 'x-vercel-mitigated': 'challenge' } })
+
+  test('at most STANDARDS_PER_SITE requests to it at once, from every check together', async () => {
+    const restore = setEnv({ STANDARDS_SITE_GAP_MS: '0' })
+    checkedSite(`${home}/`)
+    try {
+      most = 0
+      await Promise.all(Array.from({ length: 6 }, () => get(`${home}/a`).then(response => response.text())))
+      expect(most).toBe(2)
+      const wider = setEnv({ STANDARDS_PER_SITE: '3' })
+      most = 0
+      await Promise.all(Array.from({ length: 6 }, () => get(`${home}/a`).then(response => response.text())))
+      wider()
+      expect(most).toBe(3)
+    } finally {
+      restore()
+    }
+  })
+
+  test('requests to it start a jittered gap apart', async () => {
+    const restore = setEnv({ STANDARDS_SITE_GAP_MS: '40', STANDARDS_PER_SITE: '4' })
+    checkedSite(`${home}/`)
+    try {
+      starts.length = 0
+      await Promise.all(Array.from({ length: 4 }, () => get(`${home}/a`).then(response => response.text())))
+      // three gaps of 20 to 60 ms each
+      expect(starts.at(-1)! - starts[0]!).toBeGreaterThanOrEqual(55)
+    } finally {
+      restore()
+    }
+  })
+
+  test("timed's clock starts after the request's turn in the queue: waiting behind other checks isn't counted", async () => {
+    const restore = setEnv({ STANDARDS_SITE_GAP_MS: '0', STANDARDS_PER_SITE: '1' })
+    checkedSite(`${home}/`)
+    try {
+      const busy = get(`${home}/slow`).then(response => response.text())
+      const started = performance.now()
+      const { response, ms } = await timed(`${home}/a`)
+      await response.text()
+      await busy
+      expect(performance.now() - started).toBeGreaterThanOrEqual(280)
+      expect(ms).toBeLessThan(200)
+    } finally {
+      restore()
+    }
+  })
+
+  test('a challenge (403 marked challenge) or a 429 is asked once more after a backoff; a second refusal is marked retried', async () => {
+    const restore = setEnv({ STANDARDS_SITE_GAP_MS: '0', STANDARDS_RETRY_MS: '20' })
+    checkedSite(`${home}/`)
+    try {
+      asked = 0
+      answers = [challenge()]
+      const passed = await get(`${home}/flaky`)
+      expect([passed.status, asked, wasRetried(passed.headers)]).toEqual([200, 2, false])
+
+      asked = 0
+      answers = [new Response('slow down', { status: 429, headers: { 'retry-after': '0' } }), challenge()]
+      const refused = await get(`${home}/flaky`)
+      expect([refused.status, asked, wasRetried(refused.headers)]).toEqual([403, 2, true])
+
+      // the site turned a second ask away: its next refusal isn't asked again, only marked
+      asked = 0
+      answers = [challenge()]
+      const next = await get(`${home}/flaky`)
+      expect([next.status, asked, wasRetried(next.headers)]).toEqual([403, 1, true])
+
+      // a page it answers clears that, and a deny (not a challenge) is never asked again
+      answers = []
+      await (await get(`${home}/flaky`)).text()
+      asked = 0
+      answers = [new Response('no', { status: 403, headers: { 'x-vercel-mitigated': 'deny' } })]
+      expect((await get(`${home}/flaky`)).status).toBe(403)
+      expect(asked).toBe(1)
+    } finally {
+      restore()
+    }
+  })
+
+  test('another host (PageSpeed, the Nu checker) and a POST are never asked again', async () => {
+    const restore = setEnv({ STANDARDS_RETRY_MS: '20' })
+    checkedSite(`${home}/`)
+    try {
+      asked = 0
+      expect((await get(`http://127.0.0.1:${other.port}/`)).status).toBe(429)
+      expect(asked).toBe(1)
+      asked = 0
+      answers = [challenge()]
+      expect((await get(`${home}/flaky`, { method: 'POST', body: 'x' })).status).toBe(403)
+      expect(asked).toBe(1)
+      answers = []
+    } finally {
+      restore()
+    }
+  })
+
+  test('turnedAway: a 429, or a 403 marked as a challenge', () => {
+    expect(turnedAway(new Response('', { status: 429 }))).toBe(true)
+    expect(turnedAway(new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } }))).toBe(true)
+    expect(turnedAway(new Response('', { status: 403 }))).toBe(false)
+    expect(turnedAway(new Response('', { status: 200, headers: { 'x-vercel-mitigated': 'challenge' } }))).toBe(false)
   })
 })
