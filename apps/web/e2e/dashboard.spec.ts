@@ -30,7 +30,7 @@ for (const viewport of VIEWPORTS)
     await second.getByRole('button', { name: 'Save and continue' }).click()
     await expect(page).toHaveURL(new RegExp(`/b/${two}-www$`))
 
-    // Every business, by name, each a head row (name, account, score, last run) over its repo row.
+    // Every business on one row: name, account, score, last run, and its assets' cells.
     await page.goto('/dashboard')
     const heads = page.locator('tbody tr[data-testid="business-row"]')
     await expect(heads).toHaveCount(3)
@@ -39,7 +39,7 @@ for (const viewport of VIEWPORTS)
     await expect(heads.nth(2)).toContainText(`${two}-www`)
     await expect(heads.nth(2)).toContainText(`@${two}`)
     await expect(heads.first().getByTestId('business-run')).toHaveText('Not checked yet')
-    await expect(page.locator('tbody tr[data-kind="repo"]')).toHaveCount(3)
+    await expect(page.locator('tbody tr[data-kind]')).toHaveCount(0)
     await expect(page.getByText(/over 3 assets in 3 businesses/)).toBeVisible()
 
     // Run checks for all: a run per business, the table fills.
@@ -79,7 +79,7 @@ for (const viewport of VIEWPORTS)
     }
 
     // A cell opens its pane here, and the pane names its business's cell.
-    await page.locator('tbody tr[data-kind="repo"]').first().getByRole('button').first().click()
+    await page.locator('tbody tr[data-testid="business-row"]').first().locator('td').getByRole('button').first().click()
     await expect(page).toHaveURL(new RegExp(`cell=${one}-api(%2F|/)${one}-api(%3A|:)`))
     await expect(page.getByRole('dialog')).toBeVisible()
     await shoot(page, 'table-2-cell')

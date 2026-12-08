@@ -35,6 +35,14 @@ import type { Group } from '../../../src/results/groups.ts'
 
 const isRed = (cell: CellStatus) => shownState(cell) === 'fail'
 
+/** Which of a business's cells for one item speaks for it on its one row: the worst. */
+const WORST_FIRST = ['fail', 'error', 'running', 'checking', 'pr-open', 'stale', 'unchecked', 'pass-older', 'waived', 'pass']
+const rank = (cell: CellStatus) => {
+  const at = WORST_FIRST.indexOf(shownState(cell))
+  return at === -1 ? WORST_FIRST.length : at
+}
+const worstOf = (cells: CellStatus[]) => cells.reduce<CellStatus | undefined>((worst, cell) => (!worst || rank(cell) < rank(worst) ? cell : worst), undefined)
+
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /** The groups with their assets, in order; assets no group names go last, in a group of their own. */
@@ -122,6 +130,8 @@ interface GroupedGridProps {
   groups: Group[]
   /** More for a group's head row, after its name: where the business stands, its last run, a way to run it. */
   groupHead?: (group: Group) => ReactNode
+  /** One row per business: its repo's and websites' cells on one line, the worst where two assets share an item. */
+  flat?: boolean
   workers: Worker[]
   selected?: string[]
   defaultSelected?: string[]
@@ -152,6 +162,7 @@ export function GroupedGrid({
   cells,
   groups: grouped,
   groupHead,
+  flat = false,
   workers,
   selected,
   defaultSelected = [],
@@ -271,7 +282,7 @@ export function GroupedGrid({
                     'top-0 left-0 z-30 min-w-52 border-r border-b pr-3 pl-4 text-left align-bottom text-caption weight-normal text-muted-foreground',
                   )}
                 >
-                  <span className="flex h-9 items-center">Business and asset</span>
+                  <span className="flex h-9 items-center">{flat ? 'Business' : 'Business and asset'}</span>
                 </th>
                 {columns.map(({ pack, items }, index) => {
                   const coverage = coverageOf(cellsOfPack(cells, pack.id))
@@ -337,84 +348,142 @@ export function GroupedGrid({
               </tr>
             </thead>
             <tbody>
-              {groups.map(({ group: head, assets }, group) => {
-                const groupRed = redOf(assets.map(asset => asset.id))
-                return [
-                  <tr key={`business:${head.business || head.name}`} data-testid="business-row" data-business={head.business || undefined}>
-                    <th scope="rowgroup" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', group > 0 && 'border-t')}>
-                      {/* One line: the name (or the caller's head) on the left, what it adds after it. */}
-                      <span className="flex h-10 max-w-72 items-center gap-2 whitespace-nowrap pr-3 pl-4 sm:max-w-none">
-                        {groupRed.length > 0 ? (
-                          boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${head.name}`, assets[0]!.id)
-                        ) : (
-                          <span aria-hidden className="size-4 shrink-0" />
-                        )}
-                        {groupHead ? groupHead(head) : <span className="truncate text-body weight-medium text-foreground">{head.name}</span>}
-                      </span>
-                    </th>
-                    {/* The rest of the head row is one empty span: the cells are on the asset rows under it. */}
-                    <td colSpan={columns.reduce((sum, { items }) => sum + items.length, 0) + 1} className={cn('border-border', group > 0 && 'border-t')} />
-                  </tr>,
-                  ...assets.map((asset, index) => {
-                    const red = redOf([asset.id])
-                    const rowCells = cells.filter(cell => cell.asset === asset.id)
-                    const fill = cn('group-hover/row:bg-hover', activeAsset === asset.id && 'bg-hover')
-                    // The next business's head draws the line between businesses.
-                    const divider = index < assets.length - 1 && 'border-b'
-                    return (
-                      <tr key={asset.id} className="group/row" data-kind={asset.kind}>
-                        <th scope="row" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', divider)}>
-                          <div className={cn(fill, 'flex h-9 items-center gap-2 whitespace-nowrap pr-3 pl-8')}>
-                            {red.length > 0 ? (
-                              boxOf(red, `Pick the ${red.length} failing cells on ${assetName(asset)}`, asset.id)
-                            ) : (
-                              <span aria-hidden className="size-4 shrink-0" />
-                            )}
-                            <span className="max-w-36 truncate text-body text-foreground sm:max-w-none" title={assetName(asset)}>
-                              {assetName(asset)}
-                            </span>
-                            <span className="rounded-md border border-border px-1.5 text-caption text-muted-foreground">{KIND_LABEL[asset.kind]}</span>
-                            {asset.stack && <span className="ml-auto text-caption text-muted-foreground">{asset.stack}</span>}
-                          </div>
-                        </th>
-                        {columns.flatMap(({ items }, pack) =>
-                          items.map((item, index) => {
-                            const cell: CellStatus = byKey.get(cellKey(asset.id, item.key)) ?? {
-                              asset: asset.id,
-                              item: item.key,
-                              title: item.title,
-                              state: 'unchecked',
-                            }
-                            return (
-                              <td
-                                key={item.key}
-                                className={cn(fill, activeItem === item.key && 'bg-hover', 'border-border p-0', divider, itemEdge(pack, index, items.length))}
-                              >
-                                <div className="flex h-9 w-7 items-center justify-center">
-                                  {byKey.has(cellKey(asset.id, item.key)) ? (
-                                    <StateCell
-                                      cell={cell}
-                                      asset={assetName(asset)}
-                                      selected={picked.includes(cellKey(asset.id, item.key))}
-                                      onClick={event => press(cell, event)}
-                                      now={now}
-                                    />
-                                  ) : (
-                                    <span aria-hidden className="size-1 rounded-full bg-border" />
-                                  )}
-                                </div>
-                              </td>
-                            )
-                          }),
-                        )}
-                        <td className={cn(fill, 'border-border py-0 pr-4 pl-3 text-body', divider)}>
-                          <CoverageMeter value={coverageOf(rowCells).value} label={`${assetName(asset)} coverage`} />
-                        </td>
-                      </tr>
-                    )
-                  }),
-                ]
-              })}
+              {flat &&
+                groups.map(({ group: head, assets }, group) => {
+                  const ids = assets.map(asset => asset.id)
+                  const groupRed = redOf(ids)
+                  const groupCells = cells.filter(cell => ids.includes(cell.asset))
+                  const lit = activeAsset !== undefined && ids.includes(activeAsset)
+                  const fill = cn('group-hover/row:bg-hover', lit && 'bg-hover')
+                  const divider = group < groups.length - 1 && 'border-b'
+                  return (
+                    <tr
+                      key={`business:${head.business || head.name}`}
+                      className="group/row"
+                      data-testid="business-row"
+                      data-business={head.business || undefined}
+                    >
+                      <th scope="row" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', divider)}>
+                        <span className={cn(fill, 'flex h-10 max-w-72 items-center gap-2 whitespace-nowrap pr-3 pl-4 sm:max-w-none')}>
+                          {groupRed.length > 0 ? (
+                            boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${head.name}`, assets[0]!.id)
+                          ) : (
+                            <span aria-hidden className="size-4 shrink-0" />
+                          )}
+                          {groupHead ? groupHead(head) : <span className="truncate text-body weight-medium text-foreground">{head.name}</span>}
+                        </span>
+                      </th>
+                      {columns.flatMap(({ items }, pack) =>
+                        items.map((item, index) => {
+                          const cell = worstOf(groupCells.filter(cell => cell.item === item.key))
+                          const asset = cell && assets.find(asset => asset.id === cell.asset)
+                          return (
+                            <td
+                              key={item.key}
+                              className={cn(fill, activeItem === item.key && 'bg-hover', 'border-border p-0', divider, itemEdge(pack, index, items.length))}
+                            >
+                              <div className="flex h-10 w-7 items-center justify-center">
+                                {cell && asset ? (
+                                  <StateCell
+                                    cell={cell}
+                                    asset={assetName(asset)}
+                                    selected={picked.includes(cellKey(cell.asset, cell.item))}
+                                    onClick={event => press(cell, event)}
+                                    now={now}
+                                  />
+                                ) : (
+                                  <span aria-hidden className="size-1 rounded-full bg-border" />
+                                )}
+                              </div>
+                            </td>
+                          )
+                        }),
+                      )}
+                      <td className={cn(fill, 'border-border py-0 pr-4 pl-3 text-body', divider)}>
+                        <CoverageMeter value={coverageOf(groupCells).value} label={`${head.name} coverage`} />
+                      </td>
+                    </tr>
+                  )
+                })}
+              {!flat &&
+                groups.map(({ group: head, assets }, group) => {
+                  const groupRed = redOf(assets.map(asset => asset.id))
+                  return [
+                    <tr key={`business:${head.business || head.name}`} data-testid="business-row" data-business={head.business || undefined}>
+                      <th scope="rowgroup" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', group > 0 && 'border-t')}>
+                        {/* One line: the name (or the caller's head) on the left, what it adds after it. */}
+                        <span className="flex h-10 max-w-72 items-center gap-2 whitespace-nowrap pr-3 pl-4 sm:max-w-none">
+                          {groupRed.length > 0 ? (
+                            boxOf(groupRed, `Pick the ${groupRed.length} failing cells in ${head.name}`, assets[0]!.id)
+                          ) : (
+                            <span aria-hidden className="size-4 shrink-0" />
+                          )}
+                          {groupHead ? groupHead(head) : <span className="truncate text-body weight-medium text-foreground">{head.name}</span>}
+                        </span>
+                      </th>
+                      {/* The rest of the head row is one empty span: the cells are on the asset rows under it. */}
+                      <td colSpan={columns.reduce((sum, { items }) => sum + items.length, 0) + 1} className={cn('border-border', group > 0 && 'border-t')} />
+                    </tr>,
+                    ...assets.map((asset, index) => {
+                      const red = redOf([asset.id])
+                      const rowCells = cells.filter(cell => cell.asset === asset.id)
+                      const fill = cn('group-hover/row:bg-hover', activeAsset === asset.id && 'bg-hover')
+                      // The next business's head draws the line between businesses.
+                      const divider = index < assets.length - 1 && 'border-b'
+                      return (
+                        <tr key={asset.id} className="group/row" data-kind={asset.kind}>
+                          <th scope="row" className={cn(sticky, 'left-0 z-10 border-r p-0 text-left weight-normal', divider)}>
+                            <div className={cn(fill, 'flex h-9 items-center gap-2 whitespace-nowrap pr-3 pl-8')}>
+                              {red.length > 0 ? (
+                                boxOf(red, `Pick the ${red.length} failing cells on ${assetName(asset)}`, asset.id)
+                              ) : (
+                                <span aria-hidden className="size-4 shrink-0" />
+                              )}
+                              <span className="max-w-36 truncate text-body text-foreground sm:max-w-none" title={assetName(asset)}>
+                                {assetName(asset)}
+                              </span>
+                              <span className="rounded-md border border-border px-1.5 text-caption text-muted-foreground">{KIND_LABEL[asset.kind]}</span>
+                              {asset.stack && <span className="ml-auto text-caption text-muted-foreground">{asset.stack}</span>}
+                            </div>
+                          </th>
+                          {columns.flatMap(({ items }, pack) =>
+                            items.map((item, index) => {
+                              const cell: CellStatus = byKey.get(cellKey(asset.id, item.key)) ?? {
+                                asset: asset.id,
+                                item: item.key,
+                                title: item.title,
+                                state: 'unchecked',
+                              }
+                              return (
+                                <td
+                                  key={item.key}
+                                  className={cn(fill, activeItem === item.key && 'bg-hover', 'border-border p-0', divider, itemEdge(pack, index, items.length))}
+                                >
+                                  <div className="flex h-9 w-7 items-center justify-center">
+                                    {byKey.has(cellKey(asset.id, item.key)) ? (
+                                      <StateCell
+                                        cell={cell}
+                                        asset={assetName(asset)}
+                                        selected={picked.includes(cellKey(asset.id, item.key))}
+                                        onClick={event => press(cell, event)}
+                                        now={now}
+                                      />
+                                    ) : (
+                                      <span aria-hidden className="size-1 rounded-full bg-border" />
+                                    )}
+                                  </div>
+                                </td>
+                              )
+                            }),
+                          )}
+                          <td className={cn(fill, 'border-border py-0 pr-4 pl-3 text-body', divider)}>
+                            <CoverageMeter value={coverageOf(rowCells).value} label={`${assetName(asset)} coverage`} />
+                          </td>
+                        </tr>
+                      )
+                    }),
+                  ]
+                })}
             </tbody>
           </table>
         </div>

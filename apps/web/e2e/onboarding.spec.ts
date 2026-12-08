@@ -146,12 +146,12 @@ for (const viewport of VIEWPORTS)
     await expectAccessible(page)
     await shoot(page, '9-settings')
 
-    // The table of every business: its row, with its account, score and last run, over its repo and website.
+    // The table of every business: one row for it, with its account, score and last run, and its repo's and website's cells.
     await page.goto('/dashboard')
     const head = page.locator('tbody tr[data-testid="business-row"]', { hasText: `Renamed ${viewport.name}` })
     await expect(head).toContainText(`@${org}`)
     await expect(head.getByTestId('business-run')).toContainText('Checked')
-    await expect(page.locator('tbody tr[data-kind]')).toHaveCount(2)
+    await expect(page.locator('tbody tr[data-kind]')).toHaveCount(0)
     await expectAccessible(page)
     await shoot(page, '10-dashboard')
   })
