@@ -328,6 +328,30 @@ describe('ai check against a page that talks to the judge', () => {
     expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, app())).state).toBe('error')
   })
 
+  test("junk: a repo with no checkout (its clone failed) is an error, and the judge isn't asked to guess in an empty folder", async () => {
+    await rm(join(dir, 'prompt.txt'), { force: true })
+    judge({ state: 'fail', evidence: 'No checkout here; the fail reflects missing evidence.', quote: '' })
+    const repo: Context = { ...ctx(), asset: { id: 'camasys', kind: 'repo', repo: 'utegsk/camasys' } }
+    const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Where does the content live?', pages: ['/'] }, repo)
+    expect(outcome).toEqual({
+      state: 'error',
+      evidence: "this check reads the repo and needs a local checkout: give asset camasys a path (github.com/utegsk/camasys wasn't checked out)",
+    })
+    // nor a site check with no page fetched and no checkout
+    const nothing: Context = { ...ctx(), asset: { id: 'site', kind: 'website' } }
+    expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, nothing)).state).toBe('error')
+    expect(await Bun.file(join(dir, 'prompt.txt')).exists()).toBe(false)
+  })
+
+  test('a judge that couldn\'t read its inputs answers "couldn\'t check", an error, never a fail', async () => {
+    judge({ state: "couldn't check", evidence: 'The README the check names is not in the checkout folder.', quote: '' })
+    const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
+    expect(outcome).toEqual({ state: 'error', evidence: "the judge couldn't check: The README the check names is not in the checkout folder." })
+    expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('answer "couldn\'t check" and say what you couldn\'t read')
+    const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    expect(JSON.parse(args[args.indexOf('--json-schema') + 1]!).properties.state.enum).toEqual(['pass', 'fail', "couldn't check"])
+  })
+
   test('a judge that is not signed in says which variable signs it in, not just "claude exited 1"', async () => {
     const saved = { oauth: process.env.CLAUDE_CODE_OAUTH_TOKEN, key: process.env.ANTHROPIC_API_KEY }
     delete process.env.CLAUDE_CODE_OAUTH_TOKEN
