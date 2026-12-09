@@ -4,7 +4,7 @@ export type { Context } from './context.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
 export { alias, authorize, CHECK_HEADER, checkedSite, get, headersFor, isPreview, local, sameUrl, timed, turnedAway, wasRetried } from './expect.ts'
-export { ai, cleanEnv, closeBrowser, http, readable, remoteFile, runCheck } from './kinds/index.ts'
+export { ai, cleanEnv, closeBrowser, http, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export {
   BROWSER_UA,
   CRAWLER_UA,

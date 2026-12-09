@@ -279,6 +279,25 @@ echo "installed with \\\`$cmd\\\` in \${where:-the repo root}" >&2`
 }
 
 /**
+ * What the setup log says first when the run has no GitHub token because a pack source isn't trusted, naming it: without
+ * it a private repo neither clones nor reads on GitHub, and its checks say they couldn't check. Undefined otherwise.
+ */
+export function tokenNote(request: CheckRequest): string | undefined {
+  const untrusted = request.untrustedSources ?? []
+  if (request.githubToken || !untrusted.length) return undefined
+  const named = untrusted.join(', ')
+  return `this run has no GitHub token: it includes the untrusted pack source${untrusted.length > 1 ? 's' : ''} ${named}, so private repos are neither cloned nor read on GitHub. Mark ${untrusted.length > 1 ? 'them' : 'it'} trusted to check them.`
+}
+
+/** The setup log's line for a repo that didn't clone: with a token its checks read it on GitHub, without one they can't. */
+export function cloneNote(plan: CheckoutPlan, request: CheckRequest, said: string): string {
+  const then = request.githubToken
+    ? 'so its checks read it on GitHub'
+    : "and the run has no GitHub token to read it there either, so its checks that read it say they couldn't check"
+  return `couldn't clone ${plan.asset.repo}, ${then}: ${said}`
+}
+
+/**
  * The `standards check` invocations for a request: one for every item, or one per named item and asset, since the
  * CLI takes a single `--item` and `--asset`.
  */
@@ -403,12 +422,13 @@ export class SandboxExecutor implements Executor {
       if (done.exitCode !== 0) return { error: `couldn't get a pack source: ${redact(await said(done), [secret])}` }
     }
     const checkouts: string[] = []
-    const notes: string[] = []
+    const untrusted = tokenNote(request)
+    const notes: string[] = untrusted ? [untrusted] : []
     for (const plan of checkoutPlan(request)) {
       const { args, secret } = cloneCommand(plan, request.githubToken)
       const cloned = await sandbox.runCommand({ cmd: 'git', args, signal })
       if (cloned.exitCode !== 0) {
-        notes.push(`couldn't clone ${plan.asset.repo}, so its checks read it on GitHub: ${redact(await said(cloned), [secret]).trim()}`)
+        notes.push(cloneNote(plan, request, redact(await said(cloned), [secret]).trim()))
         continue
       }
       checkouts.push(plan.asset.id)

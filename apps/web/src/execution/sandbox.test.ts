@@ -13,6 +13,7 @@ import {
   checkoutDir,
   checkoutPlan,
   cloneCommand,
+  cloneNote,
   ENGINE_DIR,
   engineSyncScript,
   installEnv,
@@ -24,6 +25,7 @@ import {
   packagesTokenOf,
   redact,
   sourceCommands,
+  tokenNote,
   workspaceFiles,
 } from './sandbox.ts'
 
@@ -264,6 +266,24 @@ describe('repo checkouts', () => {
       'https://github.com/acme/www.git',
       '/vercel/sandbox/.worktrees/std-www',
     ])
+  })
+
+  test('the setup log names the untrusted pack source that took the token away, and a failed clone says its checks cannot read it', () => {
+    const untrusted = request({ untrustedSources: ['someone/packs'] })
+    expect(tokenNote(untrusted)).toBe(
+      'this run has no GitHub token: it includes the untrusted pack source someone/packs, so private repos are neither cloned nor read on GitHub. Mark it trusted to check them.',
+    )
+    expect(tokenNote(request({ untrustedSources: ['a/one', 'b/two'] }))).toContain('the untrusted pack sources a/one, b/two')
+    // a trusted run, or one with a token, has nothing to explain
+    expect(tokenNote(request())).toBeUndefined()
+    expect(tokenNote(request({ untrustedSources: ['someone/packs'], githubToken: 'ghs_run' }))).toBeUndefined()
+
+    const [camasys] = checkoutPlan(mono({ untrustedSources: ['someone/packs'] }))
+    const said = "fatal: could not read Username for 'https://github.com': No such device or address"
+    expect(cloneNote(camasys!, untrusted, said)).toBe(
+      `couldn't clone acme/camasys, and the run has no GitHub token to read it there either, so its checks that read it say they couldn't check: ${said}`,
+    )
+    expect(cloneNote(camasys!, mono({ githubToken: 'ghs_run' }), 'fatal: x')).toBe("couldn't clone acme/camasys, so its checks read it on GitHub: fatal: x")
   })
 
   test('secrets are cut out of what the run keeps', () => {

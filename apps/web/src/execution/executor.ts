@@ -47,6 +47,8 @@ export interface CheckRequest {
   onlyAssets?: string[]
   /** A read-only installation token for the run's repos; absent when a pack source of the run isn't trusted. */
   githubToken?: string
+  /** The run's pack sources not marked trusted, as `owner/name`: why it has no `githubToken`, told in its setup log. */
+  untrustedSources?: string[]
   /**
    * An installation token that reads only packages, of every repo the installation grants: a private npm package on
    * GitHub Packages is read with its own repo's access (`@utegsk/ui` from utegsk/ui), which `githubToken` doesn't

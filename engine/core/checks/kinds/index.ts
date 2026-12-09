@@ -34,5 +34,5 @@ export async function runCheck(ctx: Context): Promise<Outcome> {
 
 export { ai, cleanEnv, readable } from './ai.ts'
 export { closeBrowser } from './browser.ts'
-export { remoteFile } from './github.ts'
+export { remoteFile, remoteFiles } from './github.ts'
 export { http } from './http.ts'
