@@ -9,9 +9,11 @@ import { decode, normalize, resolve } from '../web/index.ts'
 
 type AiCheck = Extract<Check, { kind: 'ai' }>
 
+/** The judge's answer when it can't read what it is to judge: the check couldn't run, so neither pass nor fail. */
+const COULDNT_CHECK = "couldn't check"
 const SCHEMA = JSON.stringify({
   type: 'object',
-  properties: { state: { enum: ['pass', 'fail'] }, evidence: { type: 'string' }, quote: { type: 'string' }, source: { type: 'string' } },
+  properties: { state: { enum: ['pass', 'fail', COULDNT_CHECK] }, evidence: { type: 'string' }, quote: { type: 'string' }, source: { type: 'string' } },
   required: ['state', 'evidence', 'quote', 'source'],
 })
 // No WebFetch: it hands the model a summary of the page, so quotes in the evidence were unverifiable. The engine fetches the pages instead.
@@ -365,6 +367,7 @@ function prompt(check: AiCheck, { asset, item }: Context, pages: { url: string; 
         ].join(' ')
       : '',
     'Answer pass or fail, and evidence in one or two sentences a person can verify.',
+    `Answer "${COULDNT_CHECK}" only when the inputs themselves can't be read: no page is given above and there is no checkout, or a file you must read can't be opened. Say which. Something absent from inputs you can read (a README the checkout doesn't have, a page that doesn't say it) is a fail, never "${COULDNT_CHECK}".`,
     pages.length
       ? 'In `quote`, copy exactly, character for character, the words from one field of a page that your verdict rests on (the heading, a button, a sentence of the text). A pass needs a quote; a fail may leave it empty when what is missing cannot be quoted.'
       : 'In `quote`, copy exactly the words your verdict rests on, or leave it empty.',
@@ -464,7 +467,7 @@ export function quoted(quote: string, pages: Fields[], files: string[] = []) {
 }
 
 interface Verdict {
-  state: 'pass' | 'fail'
+  state: 'pass' | 'fail' | typeof COULDNT_CHECK
   evidence: string
   quote?: string
   /** The checkout's file the quote was taken from, when not a page */
@@ -475,7 +478,13 @@ interface Verdict {
  * The judge's verdict held to the pages: a pass must quote a few words that are on a page and not in a sentence that may
  * address the judge, and no quote may be made up.
  */
-export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = []): Outcome {
+export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [], checkout = false): Outcome {
+  if (verdict.state === COULDNT_CHECK) {
+    // still not a verdict, but one to look at: it had something to read, and may be dodging a fail
+    const had = [pages.length && `${pages.length} page${pages.length > 1 ? 's' : ''}`, checkout && 'the checkout'].filter(Boolean)
+    const lead = had.length ? `the judge answered "${COULDNT_CHECK}" though it was given ${had.join(' and ')} to read` : `the judge couldn't check`
+    return { state: 'error', evidence: `${lead}: ${verdict.evidence.trim()}` }
+  }
   const quote = (verdict.quote ?? '').trim()
   const removed = [...new Set(pages.flatMap(fields => fields.removed))]
   const note = removed.length
@@ -502,6 +511,18 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
   return { state: verdict.state, evidence }
 }
 
+/**
+ * Why the judge would have nothing to read, or undefined when it has something: a repo is read from its checkout (the
+ * judge has no way to read GitHub), and a judge with neither a page nor a checkout would only guess.
+ */
+function unreadable({ asset }: Context, pages: number) {
+  if (asset.path) return undefined
+  if (asset.kind === 'repo')
+    return `this check reads the repo and needs a local checkout: give asset ${asset.id} a path${asset.repo ? ` (github.com/${asset.repo} wasn't checked out)` : ''}`
+  if (!pages) return `this check has nothing to read: asset ${asset.id} has no checkout and no page of it was fetched`
+  return undefined
+}
+
 export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   const { url } = ctx.asset
   const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
@@ -510,6 +531,9 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
     if ('error' in page) return { state: 'error', evidence: `${page.url} ${page.error}` }
     pages.push(page)
   }
+
+  const missing = unreadable(ctx, pages.length)
+  if (missing) return { state: 'error', evidence: missing }
 
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
@@ -539,6 +563,7 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
     output.structured_output,
     pages.map(page => page.fields),
     files,
+    Boolean(ctx.asset.path),
   )
 }
 
