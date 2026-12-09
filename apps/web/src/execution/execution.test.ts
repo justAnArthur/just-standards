@@ -168,12 +168,15 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   expect(seen?.expected).toContainEqual({ asset: 'acme-site', item: 'uteg-rental/prices', version: 3 })
   expect(seen?.githubToken).toBeUndefined()
   expect(seen?.packagesToken).toBeUndefined()
+  // named, so the setup log says which source took the token away
+  expect(seen?.untrustedSources).toEqual(['acme/standards'])
   expect(tokens).toEqual([[50]])
 
   await db.update(schema.packSource).set({ trusted: true })
   await executeCheckRun(db, await startCheckRun(db, 'u', 'acme', 'fake'), spy, token)
   expect(seen?.githubToken).toBe('ghs_51')
   expect(seen?.packagesToken).toBe('ghs_packages')
+  expect(seen?.untrustedSources).toBeUndefined()
 })
 
 test('a source read through another account is cloned with that installation’s token; the checks keep the run’s own', async () => {

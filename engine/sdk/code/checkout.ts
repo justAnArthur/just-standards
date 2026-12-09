@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { type Context, remoteFile } from '../../core/checks/index.ts'
+import { type Context, remoteFile, remoteFiles } from '../../core/checks/index.ts'
 import { run } from '../../core/shell/index.ts'
 import { expandHome, type Outcome } from '../../core/workspace/index.ts'
 
@@ -36,9 +36,13 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
   }
   if (!asset.repo) return { state: 'error', evidence: `asset ${asset.id} has neither a path nor a repo` }
   const repo = asset.repo
-  const tree = await run(['gh', 'api', `repos/${repo}/git/trees/HEAD?recursive=1`, '--jq', '.tree[] | select(.type == "blob") | .path'])
-  if (!tree.ok) return { state: 'error', evidence: `can't list github.com/${repo}: ${tree.stderr}` }
-  return { where: `github.com/${repo}`, local: false, files: tree.stdout.split('\n').filter(Boolean), read: path => remoteFile(repo, path) }
+  let files: string[]
+  try {
+    files = await remoteFiles(repo)
+  } catch (error) {
+    return { state: 'error', evidence: (error as Error).message }
+  }
+  return { where: `github.com/${repo}`, local: false, files, read: path => remoteFile(repo, path) }
 }
 
 export const isOutcome = (value: Checkout | Outcome): value is Outcome => 'state' in value

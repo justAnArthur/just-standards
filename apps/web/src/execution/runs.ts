@@ -152,6 +152,7 @@ export async function requestFor(
   const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
   // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
   const sources: CheckSource[] = [...used.values()].map(source => ({ id: source.id, repo: source.repo, sha: source.sha }))
+  const untrusted = [...used.values()].filter(source => !source.trusted).map(source => source.repo)
   // A private source is cloned through the installation that read it: the account's own, or another account's that an
   // owner of that account added it through. Its token reads that repo only and goes to the clone, never to the checks.
   const rows = new Map((await sourcesOf(db, row.business.accountId)).map(source => [source.id, source]))
@@ -177,6 +178,7 @@ export async function requestFor(
       runId,
       business: { id: row.business.slug, name: row.business.name, packs, ...(waivers.length ? { waivers } : {}) },
       ...(sources.length ? { sources } : {}),
+      ...(untrusted.length ? { untrustedSources: untrusted } : {}),
       expected,
       assets: assets.map(a => {
         const url = a.url ? validUrl(a.url) : undefined
@@ -188,7 +190,7 @@ export async function requestFor(
     assets: new Map(assets.map(a => [a.slug, a.id])),
     repoIds: assets.flatMap(a => (a.repoId && grantedIds.has(a.repoId) ? [a.repoId] : [])),
     installationId: row.installationId,
-    trusted: [...used.values()].every(source => source.trusted),
+    trusted: untrusted.length === 0,
     privateSources,
     kinds: new Map(
       catalog

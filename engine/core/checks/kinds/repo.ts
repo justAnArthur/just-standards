@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { assertValue } from '../expect.ts'
 import { type Asset, type Check, expandHome, type Outcome, type RepoExpect } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
-import { remoteFile } from './github.ts'
+import { remoteFile, remoteFiles } from './github.ts'
 import { run } from '../../shell/index.ts'
 
 type RepoCheck = Extract<Check, { kind: 'repo' }>
@@ -10,7 +10,7 @@ type RepoCheck = Extract<Check, { kind: 'repo' }>
 const MAX_GREP_BYTES = 1_000_000
 const SHOWN = 5
 
-/** Reads the local checkout when the asset has one, otherwise the default branch on GitHub. */
+/** Reads the local checkout when the asset has one, otherwise the default branch on GitHub; a repo it can't read there throws. */
 function source(asset: Asset) {
   if (asset.path) {
     const root = expandHome(asset.path)
@@ -31,17 +31,15 @@ function source(asset: Asset) {
     local: false,
     read: (path: string) => remoteFile(repo, path),
     tracked: async (path: string) => (await remoteFile(repo, path)) !== undefined,
-    files: async () => {
-      const tree = await run(['gh', 'api', `repos/${repo}/git/trees/HEAD?recursive=1`, '--jq', '.tree[] | select(.type == "blob") | .path'])
-      return tree.ok ? tree.stdout.split('\n').filter(Boolean) : []
-    },
+    files: () => remoteFiles(repo),
   }
 }
 
 type Source = ReturnType<typeof source>
 
 async function grepFiles(expect: Extract<RepoExpect, { grep: string }>, src: Source) {
-  if (!src.local) return `grep needs a local checkout; ${src.where} has none`
+  // a grep can't be told on GitHub: not a failure of the repo, a check that couldn't run
+  if (!src.local) throw new Error(`grep needs a local checkout; ${src.where} has none`)
   const glob = new Bun.Glob(expect.in)
   const pattern = new RegExp(expect.grep, 'm')
   const hits: string[] = []
@@ -82,9 +80,14 @@ export async function repo(check: RepoCheck, { asset }: Context): Promise<Outcom
     return { state: 'error', evidence: `${src.where} is not a git checkout` }
   }
   const failures: string[] = []
-  for (const expect of check.expect) {
-    const failure = await expectOne(expect, src)
-    if (failure) failures.push(failure)
+  try {
+    for (const expect of check.expect) {
+      const failure = await expectOne(expect, src)
+      if (failure) failures.push(failure)
+    }
+  } catch (error) {
+    // a repo that can't be read is a check that couldn't run, never a missing file
+    return { state: 'error', evidence: (error as Error).message }
   }
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
   return { state: 'pass', evidence: src.where }
