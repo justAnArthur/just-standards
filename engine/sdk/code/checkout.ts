@@ -40,7 +40,7 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
   try {
     files = await remoteFiles(repo)
   } catch (error) {
-    return { state: 'error', evidence: (error as Error).message }
+    return { state: 'error', evidence: error instanceof Error ? error.message : String(error) }
   }
   return { where: `github.com/${repo}`, local: false, files, read: path => remoteFile(repo, path) }
 }

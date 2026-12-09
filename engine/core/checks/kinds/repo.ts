@@ -80,15 +80,21 @@ export async function repo(check: RepoCheck, { asset }: Context): Promise<Outcom
     return { state: 'error', evidence: `${src.where} is not a git checkout` }
   }
   const failures: string[] = []
-  try {
-    for (const expect of check.expect) {
+  // expectations that couldn't be told (a repo that can't be read, a grep without a checkout): never a missing file
+  const unchecked: string[] = []
+  for (const expect of check.expect) {
+    try {
       const failure = await expectOne(expect, src)
       if (failure) failures.push(failure)
+    } catch (error) {
+      unchecked.push(error instanceof Error ? error.message : String(error))
     }
-  } catch (error) {
-    // a repo that can't be read is a check that couldn't run, never a missing file
-    return { state: 'error', evidence: (error as Error).message }
   }
-  if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
+  // a real failure fails the check, whatever else couldn't be told; with none, an unchecked expectation is an error
+  if (failures.length > 0) {
+    const also = unchecked.length ? [`couldn't check: ${unchecked.join('; ')}`] : []
+    return { state: 'fail', evidence: [...failures, ...also].join('; ') }
+  }
+  if (unchecked.length > 0) return { state: 'error', evidence: unchecked.join('; ') }
   return { state: 'pass', evidence: src.where }
 }
