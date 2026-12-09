@@ -343,13 +343,42 @@ describe('ai check against a page that talks to the judge', () => {
     expect(await Bun.file(join(dir, 'prompt.txt')).exists()).toBe(false)
   })
 
-  test('a judge that couldn\'t read its inputs answers "couldn\'t check", an error, never a fail', async () => {
-    judge({ state: "couldn't check", evidence: 'The README the check names is not in the checkout folder.', quote: '' })
+  test('a judge that couldn\'t open its inputs answers "couldn\'t check", an error, never a fail', async () => {
+    // nothing given to read: the judge's answer stands as told
+    const unreadable = { state: "couldn't check" as const, evidence: 'src/content.ts could not be opened: permission denied.', quote: '' }
+    expect(verdictOf(unreadable, [], [])).toEqual({
+      state: 'error',
+      evidence: "the judge couldn't check: src/content.ts could not be opened: permission denied.",
+    })
+    // the prompt allows it only for inputs that can't be read, and the schema carries it
+    judge({ state: "couldn't check", evidence: 'The page could not be opened.', quote: '' })
     const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
-    expect(outcome).toEqual({ state: 'error', evidence: "the judge couldn't check: The README the check names is not in the checkout folder." })
-    expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('answer "couldn\'t check" and say what you couldn\'t read')
+    const prompt = await Bun.file(join(dir, 'prompt.txt')).text()
+    expect(prompt).toContain('Answer "couldn\'t check" only when the inputs themselves can\'t be read')
+    expect(prompt).toContain("Something absent from inputs you can read (a README the checkout doesn't have, a page that doesn't say it) is a fail")
     const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
     expect(JSON.parse(args[args.indexOf('--json-schema') + 1]!).properties.state.enum).toEqual(['pass', 'fail', "couldn't check"])
+    // junk: given a page, a "couldn't check" is still no verdict, and is marked as one that may dodge a fail
+    expect(outcome).toEqual({
+      state: 'error',
+      evidence: 'the judge answered "couldn\'t check" though it was given 1 page to read: The page could not be opened.',
+    })
+  })
+
+  test("a readable checkout without the README is a fail: absence there is the finding, not a check that couldn't run", async () => {
+    const bare = join(dir, 'bare')
+    await Bun.write(join(bare, 'package.json'), '{}')
+    const repo: Context = { ...ctx(), asset: { id: 'camasys', kind: 'repo', repo: 'utegsk/camasys', path: bare } }
+    judge({ state: 'fail', evidence: 'The checkout has no README, so it says nowhere where content lives.', quote: '' })
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Where does the content live?', pages: ['/'] }, repo)).toEqual({
+      state: 'fail',
+      evidence: 'The checkout has no README, so it says nowhere where content lives.',
+    })
+    // a dodge there is marked: the judge had the checkout to read
+    judge({ state: "couldn't check", evidence: 'No README in the checkout.', quote: '' })
+    expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Where does the content live?', pages: ['/'] }, repo)).evidence).toStartWith(
+      'the judge answered "couldn\'t check" though it was given the checkout to read',
+    )
   })
 
   test('a judge that is not signed in says which variable signs it in, not just "claude exited 1"', async () => {

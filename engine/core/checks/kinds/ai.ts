@@ -367,7 +367,7 @@ function prompt(check: AiCheck, { asset, item }: Context, pages: { url: string; 
         ].join(' ')
       : '',
     'Answer pass or fail, and evidence in one or two sentences a person can verify.',
-    `If you can't read what you are to judge (no page above, no file of the checkout, a folder with nothing in it), answer "${COULDNT_CHECK}" and say what you couldn't read: never fail for missing evidence.`,
+    `Answer "${COULDNT_CHECK}" only when the inputs themselves can't be read: no page is given above and there is no checkout, or a file you must read can't be opened. Say which. Something absent from inputs you can read (a README the checkout doesn't have, a page that doesn't say it) is a fail, never "${COULDNT_CHECK}".`,
     pages.length
       ? 'In `quote`, copy exactly, character for character, the words from one field of a page that your verdict rests on (the heading, a button, a sentence of the text). A pass needs a quote; a fail may leave it empty when what is missing cannot be quoted.'
       : 'In `quote`, copy exactly the words your verdict rests on, or leave it empty.',
@@ -478,8 +478,13 @@ interface Verdict {
  * The judge's verdict held to the pages: a pass must quote a few words that are on a page and not in a sentence that may
  * address the judge, and no quote may be made up.
  */
-export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = []): Outcome {
-  if (verdict.state === COULDNT_CHECK) return { state: 'error', evidence: `the judge couldn't check: ${verdict.evidence.trim()}` }
+export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [], checkout = false): Outcome {
+  if (verdict.state === COULDNT_CHECK) {
+    // still not a verdict, but one to look at: it had something to read, and may be dodging a fail
+    const had = [pages.length && `${pages.length} page${pages.length > 1 ? 's' : ''}`, checkout && 'the checkout'].filter(Boolean)
+    const lead = had.length ? `the judge answered "${COULDNT_CHECK}" though it was given ${had.join(' and ')} to read` : `the judge couldn't check`
+    return { state: 'error', evidence: `${lead}: ${verdict.evidence.trim()}` }
+  }
   const quote = (verdict.quote ?? '').trim()
   const removed = [...new Set(pages.flatMap(fields => fields.removed))]
   const note = removed.length
@@ -558,6 +563,7 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
     output.structured_output,
     pages.map(page => page.fields),
     files,
+    Boolean(ctx.asset.path),
   )
 }
 

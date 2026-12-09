@@ -6,11 +6,11 @@ import type { Context } from '../context.ts'
 import { github } from './github.ts'
 import { repo } from './repo.ts'
 import { checkout } from '../../../sdk/code/checkout.ts'
-import { Check } from '../../workspace/index.ts'
 
 // A fake `gh` (STANDARDS_GH_BIN): answers the repository query with a private or a public repo, by the repo's name.
 // acme/open reads on GitHub (a README, no LICENSE); acme/locked is a private repo the token doesn't reach (404 for it
-// and every file in it); acme/notoken is any repo where gh has no token at all.
+// and every file in it); acme/bare reads but has no README; acme/limited reads, then is rate limited or answers 502;
+// acme/notoken is any repo where gh has no token at all.
 let dir = ''
 const bin = process.env.STANDARDS_GH_BIN
 beforeAll(async () => {
@@ -26,6 +26,11 @@ case "$*" in
   *repos/acme/open/contents/README.md*) echo '# Open'; exit 0 ;;
   *repos/acme/open/*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
   *repos/acme/open*) echo 'acme/open'; exit 0 ;;
+  *repos/acme/bare/readme*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
+  *repos/acme/bare*) echo 'acme/bare'; exit 0 ;;
+  *repos/acme/limited/git/trees*) echo 'gh: Bad Gateway (HTTP 502)' >&2; exit 1 ;;
+  *repos/acme/limited/*) echo 'gh: API rate limit exceeded (HTTP 403)' >&2; exit 1 ;;
+  *repos/acme/limited*) echo 'acme/limited'; exit 0 ;;
 esac
 case "$*" in
   *name=secret*) private=true ;;
@@ -62,22 +67,38 @@ test('without public_only a private repo is held to it too', async () => {
 })
 
 describe('a repo read on GitHub, without a checkout', () => {
-  const check = (expect: unknown[]) => Check.parse({ kind: 'repo', expect }) as Extract<Check, { kind: 'repo' }>
-  const readme = check([{ file: 'README.md' }])
-  const banner = check([{ glob: '.github/banner.{svg,png}' }])
+  const readme = { kind: 'repo' as const, expect: [{ file: 'README.md' }] }
+  const license = { kind: 'repo' as const, expect: [{ file: 'LICENSE' }] }
+  const banner = { kind: 'repo' as const, expect: [{ glob: '.github/banner.{svg,png}', min: 1, except: [] }] }
+  const env = { kind: 'repo' as const, expect: [{ untracked: '.env' }] }
+  const todo = { grep: 'TODO', in: '**/*', none: false }
+  const readmeField = { kind: 'github' as const, public_only: false, expect: [{ field: 'readme' as const }] }
 
   test('a repo it can read: a file that is there passes, one that is not fails', async () => {
     expect(await repo(readme, ctx('acme/open'))).toMatchObject({ state: 'pass' })
-    expect(await repo(check([{ file: 'LICENSE' }]), ctx('acme/open'))).toMatchObject({ state: 'fail' })
+    expect(await repo(license, ctx('acme/open'))).toMatchObject({ state: 'fail' })
     expect(await repo(banner, ctx('acme/open'))).toEqual({ state: 'fail', evidence: 'no tracked file matches .github/banner.{svg,png}' })
   })
 
+  test('the readme field of a readable repo without a README fails', async () => {
+    expect(await github(readmeField, ctx('acme/bare'))).toMatchObject({ state: 'fail' })
+  })
+
   test('junk: a private repo the token does not reach is an error, not a missing README or an empty tree', async () => {
-    for (const c of [readme, banner, check([{ untracked: '.env' }])]) {
-      const outcome = await repo(c, ctx('acme/locked'))
+    for (const check of [readme, banner, env]) {
+      const outcome = await repo(check, ctx('acme/locked'))
       expect(outcome.state).toBe('error')
       expect(outcome.evidence).toContain("couldn't read github.com/acme/locked on GitHub")
     }
+  })
+
+  test('junk: a rate limit or a server error on a readable repo is an error, not a missing file or an empty tree', async () => {
+    for (const check of [readme, banner]) {
+      const outcome = await repo(check, ctx('acme/limited'))
+      expect(outcome.state).toBe('error')
+      expect(outcome.evidence).toMatch(/rate limit exceeded \(HTTP 403\)|Bad Gateway \(HTTP 502\)/)
+    }
+    expect(await github(readmeField, ctx('acme/limited'))).toMatchObject({ state: 'error' })
   })
 
   test('junk: a run with no GitHub token is an error that says so, for every kind that reads the repo', async () => {
@@ -85,12 +106,20 @@ describe('a repo read on GitHub, without a checkout', () => {
       expect(outcome.state).toBe('error')
       expect(outcome.evidence).toContain('gh auth login')
     }
-    const field = await github({ kind: 'github', public_only: false, expect: [{ field: 'readme' }] } as Extract<Check, { kind: 'github' }>, ctx('acme/notoken'))
-    expect(field.state).toBe('error')
+    expect(await github(readmeField, ctx('acme/notoken'))).toMatchObject({ state: 'error' })
     expect(await checkout(ctx('acme/notoken'))).toMatchObject({ state: 'error' })
   })
 
   test('a grep is an error without a checkout: it could not run, the repo did not fail it', async () => {
-    expect(await repo(check([{ grep: 'TODO' }]), ctx('acme/open'))).toMatchObject({ state: 'error' })
+    expect(await repo({ kind: 'repo', expect: [todo] }, ctx('acme/open'))).toMatchObject({ state: 'error' })
+  })
+
+  test('a grep that could not run keeps a real failure beside it: a missing file still fails the check', async () => {
+    const outcome = await repo({ kind: 'repo', expect: [todo, { file: 'LICENSE' }] }, ctx('acme/open'))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('LICENSE')
+    expect(outcome.evidence).toContain("couldn't check: grep needs a local checkout")
+    // with nothing else wrong, the grep alone makes it an error
+    expect(await repo({ kind: 'repo', expect: [todo, { file: 'README.md' }] }, ctx('acme/open'))).toMatchObject({ state: 'error' })
   })
 })
