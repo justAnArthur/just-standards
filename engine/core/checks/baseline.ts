@@ -21,9 +21,13 @@ export class BaselineError extends Error {}
 const ANY = '*'
 const MAX_LISTED = 12
 
+/** Repo-relative, so `./src/a.ts` and `src/a.ts` are one file. */
+const relative = (path: string) => path.replace(/^(\.\/)+/, '')
+
 export function countFindings(findings: Finding[]): Counts {
   const counts: Counts = {}
-  for (const { file, rule = ANY } of findings) {
+  for (const { file: path, rule = ANY } of findings) {
+    const file = relative(path)
     const rules = (counts[file] ??= {})
     rules[rule] = (rules[rule] ?? 0) + 1
   }
@@ -49,16 +53,22 @@ export async function readBaseline(root: string): Promise<Baseline> {
 }
 
 /**
- * The baseline on the default branch (`origin/HEAD`), or undefined when that branch has none yet: the first baseline
- * may hold anything, every later one is held to it. A checkout without a default branch can't be held, so it throws.
+ * The baseline on the default branch (`origin/HEAD`), or undefined when that branch has none yet: an item's first
+ * entry may hold anything, every later one is held to it. A checkout whose default branch isn't known or fetched can't
+ * be held, so it throws (in CI: fetch the default branch and `git remote set-head origin <branch>`).
  */
 export async function defaultBranchBaseline(root: string): Promise<Baseline | undefined> {
   const head = await run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], root)
   if (!head.ok) throw new BaselineError(`${root} has no default branch to hold its baseline to (git remote set-head origin --auto)`)
-  const prefix = await run(['git', 'rev-parse', '--show-prefix'], root)
   const branch = head.stdout.trim()
-  const shown = await run(['git', 'show', `${branch}:${prefix.stdout.trim()}${BASELINE}`], root)
-  if (!shown.ok) return undefined
+  const resolved = await run(['git', 'rev-parse', '--verify', '--quiet', `${branch}^{commit}`], root)
+  if (!resolved.ok) throw new BaselineError(`${branch}, the default branch, isn't fetched in ${root}: fetch it to hold the baseline to it`)
+  const prefix = await run(['git', 'rev-parse', '--show-prefix'], root)
+  const path = `${branch}:${prefix.stdout.trim()}${BASELINE}`
+  // the branch exists: no file there is "no baseline yet", any other failure to read it is an error
+  if (!(await run(['git', 'cat-file', '-e', path], root)).ok) return undefined
+  const shown = await run(['git', 'show', path], root)
+  if (!shown.ok) throw new BaselineError(`can't read ${path}: ${shown.stderr.trim()}`)
   return parse(shown.stdout, `${BASELINE} on ${branch}`)
 }
 
@@ -80,9 +90,9 @@ function listed(entries: string[]) {
   return entries.length > MAX_LISTED ? `${shown}; and ${entries.length - MAX_LISTED} more` : shown
 }
 
-/** The first line of each new finding in a file and rule that grew: what to look at, not the whole count. */
+/** The lines of every finding in a file and rule that grew: the new ones are among them. */
 function where(findings: Finding[], { file, rule }: { file: string; rule: string }) {
-  const lines = findings.filter(f => f.file === file && (f.rule ?? ANY) === rule && f.line).map(f => f.line)
+  const lines = findings.filter(f => relative(f.file) === file && (f.rule ?? ANY) === rule && f.line).map(f => f.line)
   return lines.length ? `:${lines.join(',')}` : ''
 }
 
@@ -97,7 +107,9 @@ export async function ratchet(item: LoadedItem, asset: Asset, outcome: Outcome):
     const counts = countFindings(outcome.state === 'fail' ? (outcome.findings ?? []) : [])
     const recorded = (await readBaseline(root)).items[item.key] ?? {}
     const base = await defaultBranchBaseline(root)
-    const grown = base ? above(recorded, base.items[item.key] ?? {}) : []
+    // the default branch's entry for this item holds the PR's; with none yet (the item is being adopted) the first may hold anything
+    const before = base?.items[item.key]
+    const grown = before ? above(recorded, before) : []
     if (grown.length)
       return {
         state: 'fail',

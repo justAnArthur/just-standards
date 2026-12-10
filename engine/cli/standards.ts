@@ -154,8 +154,21 @@ function printResult(result: Result) {
 
 async function check(ws: Workspace, ids: string[]) {
   const items = (flags.item ?? []).map(item => resolveKey(ws, item))
-  for (const business of pick(ws, ids)) {
-    const cells = selectCells(business, ws, { items, asset: flags.asset })
+  // Every selection is made before anything runs. A business named on the command line must have what is asked for;
+  // with none named, the ones that don't are skipped and said, unless none has it.
+  const selections = pick(ws, ids).map(business => {
+    try {
+      return { business, cells: selectCells(business, ws, { items, asset: flags.asset }) }
+    } catch (error) {
+      if (!(error instanceof SelectionError)) throw error
+      return { business, error }
+    }
+  })
+  const missed = selections.flatMap(selection => (selection.error ? [selection.error] : []))
+  if (missed.length && (ids.length > 0 || missed.length === selections.length)) throw missed[0]
+  for (const error of missed) console.error(`skipped: ${error.message}`)
+  for (const { business, cells } of selections) {
+    if (!cells) continue
     if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
     await checkBusiness(ws, business, cells, printResult)
   }

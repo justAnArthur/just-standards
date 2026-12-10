@@ -4,18 +4,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkCell, selectCells } from './cells.ts'
 import { BASELINE, writeBaseline } from './baseline.ts'
-import { loadWorkspace, type Workspace } from '../workspace/index.ts'
+import { Item, loadWorkspace, type Workspace } from '../workspace/index.ts'
 
-// A ratchet item that counts TODO lines in src/, one finding per line, under the rule `todo`.
-const CHECK = `import type { Context, Finding, Outcome } from 'just-standards/sdk'
+// Ratchet items that count a word's lines in src/, one finding per line: TODO under the rule `todo`, FIXME with no rule.
+const counting = (word: string, rule: string | undefined) => `import type { Context, Finding, Outcome } from 'just-standards/sdk'
 export default async ({ asset }: Context): Promise<Outcome> => {
   const findings: Finding[] = []
   for (const file of ['src/a.ts', 'src/b.ts']) {
     const handle = Bun.file(\`\${asset.path}/\${file}\`)
     if (!(await handle.exists())) continue
-    ;(await handle.text()).split('\\n').forEach((text, i) => { if (text.includes('TODO')) findings.push({ file, rule: 'todo', line: i + 1 }) })
+    ;(await handle.text()).split('\\n').forEach((text, i) => { if (text.includes('${word}')) findings.push({ file, ${rule ? `rule: '${rule}', ` : ''}line: i + 1 }) })
   }
-  return findings.length ? { state: 'fail', evidence: \`\${findings.length} TODOs\`, findings } : { state: 'pass', evidence: 'no TODO' }
+  return findings.length ? { state: 'fail', evidence: \`\${findings.length} ${word}s\`, findings } : { state: 'pass', evidence: 'no ${word}' }
 }
 `
 
@@ -41,24 +41,29 @@ async function setup() {
 
   const src = join(tmp, 'source')
   await Bun.write(join(src, 'standards.yml'), 'sdk: 1\n')
-  await Bun.write(join(src, 'packs/house/pack.yml'), 'id: house\nversion: 1\ntitle: House\nitems: [todos]\n')
-  await Bun.write(
-    join(src, 'packs/house/items/todos/item.yml'),
-    'id: todos\nversion: 1\ntitle: No TODOs\nwhy: because\napplies_to: [repo]\ncategory: code\nratchet: true\ncheck: { kind: script }\n',
-  )
-  await Bun.write(join(src, 'packs/house/items/todos/check.ts'), CHECK)
+  await Bun.write(join(src, 'packs/house/pack.yml'), 'id: house\nversion: 1\ntitle: House\nitems: [todos, fixmes, broken]\n')
+  const item = async (id: string, check: string) => {
+    await Bun.write(
+      join(src, `packs/house/items/${id}/item.yml`),
+      `id: ${id}\nversion: 1\ntitle: ${id}\nwhy: because\napplies_to: [repo]\ncategory: code\nratchet: true\ncheck: { kind: script }\n`,
+    )
+    await Bun.write(join(src, `packs/house/items/${id}/check.ts`), check)
+  }
+  await item('todos', counting('TODO', 'todo'))
+  await item('fixmes', counting('FIXME', undefined))
+  await item('broken', "export default async () => ({ state: 'fail', evidence: 'the build failed' })\n")
   const dir = join(tmp, 'ws')
   await Bun.write(join(dir, 'packs.yml'), `- { id: house, path: ${src} }\n`)
   await Bun.write(
     join(dir, 'businesses/acme.yml'),
-    `id: acme\nname: Acme\nassets:\n  - { id: code, kind: repo, repo: acme/app, path: ${repo} }\npacks: [house]\n`,
+    `id: acme\nname: Acme\nassets:\n  - { id: code, kind: repo, repo: acme/app, path: ${repo} }\n  - { id: app, kind: repo, repo: acme/app, path: ${repo}/app }\npacks: [house]\n`,
   )
   ws = await loadWorkspace(dir)
 }
 
-const check = async () => {
+const check = async (item = 'house/todos', asset = 'code') => {
   const business = ws.businesses[0]!
-  const [cell] = selectCells(business, ws, { items: ['house/todos'] })
+  const [cell] = selectCells(business, ws, { items: [item], asset })
   return checkCell(business, cell!, ws.dir)
 }
 
@@ -121,5 +126,71 @@ describe('ratchet', () => {
     const result = await check()
     expect(result.state).toBe('error')
     expect(result.evidence).toContain('is not a baseline')
+  })
+  test('an item adopted later starts its own baseline, though the default branch has one for another item', async () => {
+    // the last test left junk in the baseline: back to the committed one
+    sh(repo, 'checkout', '-q', '--', BASELINE)
+    await Bun.write(join(repo, 'src/a.ts'), 'const a = 1 // TODO one\nconst b = 2 // TODO two // FIXME\n')
+    await writeBaseline(repo, 'house/fixmes', [{ file: './src/a.ts', line: 2 }])
+    const result = await check('house/fixmes')
+    expect(result.state).toBe('pass')
+    expect(result.evidence).toContain('1 known there to fix')
+    // the rule-less finding is counted under `*`, and `./` is the same file
+    expect(JSON.parse(await Bun.file(join(repo, BASELINE)).text()).items['house/fixmes']).toEqual({ 'src/a.ts': { '*': 1 } })
+  })
+
+  test('junk: deleting the baseline turns every known finding into a new one', async () => {
+    await Bun.write(join(repo, BASELINE), '{"version":1,"items":{}}')
+    const result = await check()
+    expect(result.state).toBe('fail')
+    // src/a.ts's 2 and src/b.ts's 1, all known before
+    expect(result.evidence).toContain('3 new past the baseline')
+    sh(repo, 'checkout', '-q', '--', BASELINE)
+  })
+
+  test('a fail that names no findings stays a fail', async () => {
+    const result = await check('house/broken')
+    expect(result.state).toBe('fail')
+    expect(result.evidence).toBe('the build failed')
+  })
+
+  test('an app in a subfolder keeps its baseline there and is held to the default branch at that path', async () => {
+    await Bun.write(join(repo, 'app/src/a.ts'), '// TODO app\n')
+    await writeBaseline(join(repo, 'app'), 'house/todos', [{ file: 'src/a.ts', rule: 'todo', line: 1 }])
+    sh(repo, 'add', '-A')
+    sh(repo, 'commit', '-qm', 'app baseline')
+    sh(repo, 'push', '-q', 'origin', 'HEAD:main')
+    expect((await check('house/todos', 'app')).state).toBe('pass')
+    await writeBaseline(join(repo, 'app'), 'house/todos', [
+      { file: 'src/a.ts', rule: 'todo', line: 1 },
+      { file: 'src/a.ts', rule: 'todo', line: 2 },
+    ])
+    await Bun.write(join(repo, 'app/src/a.ts'), '// TODO app\n// TODO again\n')
+    const grown = await check('house/todos', 'app')
+    expect(grown.state).toBe('fail')
+    expect(grown.evidence).toContain('src/a.ts (todo) 1 → 2')
+  })
+
+  test('junk: a default branch that is not fetched is an error, not "no baseline yet"', async () => {
+    sh(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/gone')
+    const result = await check()
+    expect(result.state).toBe('error')
+    expect(result.evidence).toContain("origin/gone, the default branch, isn't fetched")
+    sh(repo, 'remote', 'set-head', 'origin', '--auto')
+  })
+
+  test('only a script check can be a ratchet', () => {
+    const parsed = Item.safeParse({
+      id: 'x',
+      version: 1,
+      title: 'x',
+      why: 'y',
+      applies_to: ['repo'],
+      category: 'code',
+      ratchet: true,
+      check: { kind: 'repo', expect: [{ glob: '**/.env', max: 0 }] },
+    })
+    expect(parsed.success).toBe(false)
+    expect(JSON.stringify(parsed.error?.issues)).toContain('a ratchet item needs a script check')
   })
 })
