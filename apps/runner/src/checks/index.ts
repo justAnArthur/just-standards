@@ -38,6 +38,10 @@ export interface CheckContext {
   psiKey?: string
   /** The runner's environment, of which the checks get an allowlisted part (`checkEnv`). */
   environment?: Record<string, string | undefined>
+  /** The time now, in ms: the clock that says when the app hasn't heard from the run for too long. */
+  now?: () => number
+  /** How long a stopped check gets to exit, with all it started, before its folder is removed. */
+  killWaitMs?: number
   /** Where SIGTERM and SIGINT are heard, and how the runner exits after cleaning up on one: the process's own. */
   signals?: { on(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown; off(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown }
   exit?: (code: number) => void
@@ -156,8 +160,10 @@ const exists = (path: string) =>
 
 /**
  * The runner's variables a check's process gets, and nothing else of its environment: where programs are, the home
- * and user (where Claude Code, gh and git keep their sign-in), the temp folder, the locale, Claude Code's own login
- * variables and config folder, and where a browser is. The run's own tokens are added to these.
+ * and user (where Claude Code, gh and git keep their sign-in), the temp folder, the locale, Claude Code's config
+ * folder, and where a browser is. The run's own tokens are added to these. No API key or token of the runner's
+ * (ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN): the repo's own code (an eslint config) runs in these processes and
+ * could read it. Claude items use the user's own login, in Claude Code's config folder and the keychain.
  */
 export const CHECK_ENV = [
   'PATH',
@@ -172,8 +178,6 @@ export const CHECK_ENV = [
   'XDG_CACHE_HOME',
   'XDG_DATA_HOME',
   'CLAUDE_CONFIG_DIR',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'ANTHROPIC_API_KEY',
   'PLAYWRIGHT_BROWSERS_PATH',
   'STANDARDS_CHROMIUM',
   'NODE_EXTRA_CA_CERTS',
@@ -218,6 +222,7 @@ export async function cleanLeftovers(dataDir: string, checkouts: Checkout[], hom
  */
 function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void, onEnd: () => void) {
   const flushMs = ctx.flushMs ?? 1000
+  const now = ctx.now ?? Date.now
   /** Lines not yet taken by the app: the first is line `delivered` of the run. */
   const queue: string[] = []
   let delivered = 0
@@ -225,7 +230,7 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
   let maxChars = BATCH_CHARS
   let inFlight = false
   let lastSent = 0
-  let lastOk = Date.now()
+  let lastOk = now()
   let stopped = false
   let failure: string | undefined
   let disconnected = false
@@ -253,16 +258,17 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
         let chars = 0
         while (count < queue.length && count < maxLines && (count === 0 || chars + queue[count]!.length <= maxChars)) chars += queue[count++]!.length
         const batch = queue.slice(0, count)
-        lastSent = Date.now()
+        lastSent = now()
         try {
           const reply = await ctx.client.reportCheck(ctx.token, job.id, { from: delivered, lines: batch })
           queue.splice(0, batch.length)
           delivered += batch.length
-          lastOk = Date.now()
+          lastOk = now()
           if (reply.stop) stop('the app ended the run: stopping its checks')
         } catch (error) {
-          lastOk = error instanceof ApiError && error.status > 0 ? Date.now() : lastOk
           if (error instanceof ReportOutOfStep) {
+            // The app answered where it is: it hears the run. Nothing else short of a success says so.
+            lastOk = now()
             // The app took lines whose answer was lost: they leave the queue, and the rest go from where it is.
             const taken = error.reported - delivered
             if (taken < 0 || taken > queue.length) {
@@ -293,7 +299,7 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
             return true
           }
           say(`couldn’t report: ${error instanceof Error ? error.message : String(error)}`)
-          if (Date.now() - lastOk > GIVE_UP_MS) stop('the app hasn’t heard from this run in 2 minutes: stopping it')
+          if (now() - lastOk > GIVE_UP_MS) stop('the app hasn’t heard from this run in 2 minutes: stopping it')
           return false
         }
       } while (queue.length && !stopped && !failure)
@@ -308,7 +314,7 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
     while (ticking) {
       await ctx.sleep(flushMs)
       if (!ticking) break
-      if (queue.length || Date.now() - lastSent >= QUIET_MS) await send()
+      if (queue.length || now() - lastSent >= QUIET_MS) await send()
     }
   })()
 
@@ -370,10 +376,13 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   ]
   const clean = (text: string) => redact(text, secrets)
   let proc: Proc | undefined
+  /** The last check started: what it started may outlive it, writing into the run's folder. */
+  let last: Proc | undefined
   let timedOut = false
   let cleaned: Promise<void> | undefined
   const cleanUp = () =>
     (cleaned ??= (async () => {
+      if (last && !(await last.gone(ctx.killWaitMs ?? KILL_WAIT_MS))) say('its checks were still exiting: cleaning up anyway')
       for (const step of undo.reverse()) await step().catch(error => say(`couldn’t clean up: ${String(error)}`))
       await rm(dir, { recursive: true, force: true }).catch(error => say(`couldn’t remove ${dir}: ${String(error)}`))
     })())
@@ -454,7 +463,7 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
           ...((await exists(npmLatest)) ? { STANDARDS_NPM_LATEST: npmLatest } : {}),
         })
         say(`checking ${asset.id}`)
-        proc = ctx.spawn(argv, { cwd: ws, env, onlyEnv: true, group: true })
+        proc = last = ctx.spawn(argv, { cwd: ws, env, onlyEnv: true, group: true })
         for await (const line of proc.lines) report.push(line)
         const code = await proc.exited
         const stderr = clean([...notes, (await proc.stderr).trim()].filter(Boolean).join('\n')).slice(-STDERR_MAX)
@@ -483,6 +492,9 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   }
   if (report.disconnected) throw new Disconnected()
 }
+
+/** A stopped check gets this long to exit, with all it started, before the run's folder is removed under it. */
+const KILL_WAIT_MS = 5000
 
 /** What a website's log says when this machine has no PageSpeed key of its own: the app never sends its key. */
 export const NO_PSI_KEY =

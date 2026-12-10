@@ -14,6 +14,8 @@ export interface Proc {
   kill(): void
   exited: Promise<number | null>
   stderr: Promise<string>
+  /** Waits at most `ms` for it to have exited, and for a group, everything in it; whether it did. */
+  gone(ms: number): Promise<boolean>
 }
 /**
  * `env` is added to the runner's own environment, or is the whole of it with `onlyEnv`. With `group`, the process
@@ -385,6 +387,28 @@ export const bunSpawn: Spawn = (argv, { cwd, env, onlyEnv = false, group = false
     },
     exited: child.exited.then(code => (child.signalCode ? null : code)),
     stderr: new Response(child.stderr).text(),
+    gone: async ms => {
+      const until = Date.now() + ms
+      const left = () => until - Date.now()
+      const exited = await Promise.race([child.exited.then(() => true), Bun.sleep(ms).then(() => false)])
+      if (!exited) return false
+      while (group && alive(-child.pid)) {
+        if (left() <= 0) return false
+        await Bun.sleep(Math.min(50, left()))
+      }
+      return true
+    },
+  }
+}
+
+/** Whether a process (a negative pid: a process group) is still there. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // EPERM: it is there, run by someone else.
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
 
