@@ -1,46 +1,11 @@
 import { dirname, join } from 'node:path'
-import { type Context, remoteFile, remoteFiles } from '../../core/checks/index.ts'
-import { run } from '../../core/shell/index.ts'
-import { expandHome, type Outcome } from '../../core/workspace/index.ts'
+import type { Context } from '../../core/checks/index.ts'
+import type { Outcome } from '../../core/workspace/index.ts'
+// one checkout for every SDK: the shared one reads bytes as well as text
+import { type Checkout, checkout, isOutcome } from './checkout.ts'
+export { type Checkout, checkout, isOutcome }
 
-/** The asset's tracked files: its local checkout, else its default branch on GitHub (no grep there: too many requests). */
-export interface Checkout {
-  where: string
-  local: boolean
-  files: string[]
-  read: (path: string) => Promise<string | undefined>
-}
-
-const MAX_BYTES = 1_000_000
 const SHOWN = 5
-
-export async function checkout({ asset }: Context): Promise<Checkout | Outcome> {
-  if (asset.path) {
-    const root = expandHome(asset.path)
-    const listed = await run(['git', 'ls-files'], root)
-    if (!listed.ok) return { state: 'error', evidence: `${root} is not a git checkout` }
-    return {
-      where: root,
-      local: true,
-      files: listed.stdout.split('\n').filter(Boolean),
-      read: async path => {
-        const file = Bun.file(join(root, path))
-        return (await file.exists()) && file.size <= MAX_BYTES ? file.text() : undefined
-      },
-    }
-  }
-  if (!asset.repo) return { state: 'error', evidence: `asset ${asset.id} has neither a path nor a repo` }
-  const repo = asset.repo
-  let files: string[]
-  try {
-    files = await remoteFiles(repo)
-  } catch (error) {
-    return { state: 'error', evidence: error instanceof Error ? error.message : String(error) }
-  }
-  return { where: `github.com/${repo}`, local: false, files, read: path => remoteFile(repo, path) }
-}
-
-export const isOutcome = (value: Checkout | Outcome): value is Outcome => 'state' in value
 
 export interface NextApp {
   /** '' for the repo root, else the folder: `apps/web` */

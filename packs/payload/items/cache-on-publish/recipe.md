@@ -21,7 +21,10 @@ data's own business, not this item's.
 
 ## Forbidden shortcuts
 - `export const revalidate = 1800`, `cacheLife('minutes'|'hours')` or `{ revalidate: N }` under a day on CMS reads.
-- A `cacheTag` that no hook clears, or a `revalidateTag` only in a comment.
+- A bare `'use cache'` with no `cacheLife`: Next's default profile refreshes every 15 minutes.
+- A `cacheTag` that no `revalidateTag`/`updateTag` clears: a collection slug of the same name, a `revalidatePath`, or a
+  call in a comment doesn't clear it.
+- Depending on payload-www without its revalidate plugin running (`withWWWConfig`), or with `revalidate: false`.
 - `export const dynamic = 'force-dynamic'` to dodge staleness: every visitor then waits for the CMS.
 
 ## Don't

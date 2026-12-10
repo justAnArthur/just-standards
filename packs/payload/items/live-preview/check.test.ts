@@ -14,7 +14,7 @@ const run = async (files: Record<string, string>, deps: Record<string, string> =
 
 const config = {
   'src/payload.config.ts': "export default buildConfig({ admin: { livePreview: { url: ({ data }) => `/${data.slug}`, collections: ['pages'] } } })\n",
-  'src/collections/Pages.ts': "export const Pages = { slug: 'pages', versions: { drafts: { autosave: { interval: 375 } } } }\n",
+  'src/collections/Pages.ts': "export const Pages = { slug: 'pages', fields: [], versions: { drafts: { autosave: { interval: 375 } } } }\n",
 }
 const refresh = {
   'src/components/LivePreviewListener.tsx':
@@ -54,11 +54,38 @@ test('useLivePreview renders what is typed and needs no autosave', async () => {
   expect((await run({ ...withoutCollection, ...client })).state).toBe('pass')
 })
 
-test('junk: RefreshRouteOnSave with drafts that never autosave updates only on save, and fails', async () => {
-  const outcome = await run({
-    'src/payload.config.ts': config['src/payload.config.ts'],
-    'src/collections/Pages.ts': "export const Pages = { slug: 'pages', versions: { drafts: true } }\n// versions: { drafts: { autosave: true } }\n",
+test('a collection that sets its own livePreview is the one previewed; a dbName renames its versions table', async () => {
+  const own = await run({
+    'src/collections/Pages.ts':
+      "export const Pages = { slug: 'pages', fields: [], admin: { livePreview: { url: '/preview' } }, versions: { drafts: { autosave: true } } }\n",
     ...refresh,
   })
-  expect(outcome.evidence).toContain("no collection's drafts autosave")
+  expect(own.state).toBe('pass')
+  const renamed = await run({
+    'src/payload.config.ts': config['src/payload.config.ts'],
+    'src/payload.config.extra.ts': "pages.dbName = 'pg'\n",
+    'src/migrations/20261208_initial.ts': 'CREATE TABLE "_pg_v" (\n  "id" serial,\n  "autosave" boolean\n);\n',
+    ...refresh,
+  })
+  expect(renamed.state).toBe('pass')
+})
+
+test('junk: RefreshRouteOnSave with previewed drafts that never autosave fails, though another collection autosaves', async () => {
+  const outcome = await run({
+    'src/payload.config.ts': config['src/payload.config.ts'],
+    'src/collections/Pages.ts': "export const Pages = { slug: 'pages', fields: [], versions: { drafts: true } }\n// versions: { drafts: { autosave: true } }\n",
+    'src/collections/Notes.ts': "export const Notes = { slug: 'notes', fields: [], versions: { drafts: { autosave: true } } }\n",
+    'src/migrations/20261208_initial.ts': 'CREATE TABLE "_notes_v" (\n  "autosave" boolean\n);\nCREATE TABLE "_pages_v" (\n  "id" serial\n);\n',
+    ...refresh,
+  })
+  expect(outcome.evidence).toContain("pages doesn't autosave drafts")
+})
+
+test('junk: useLivePreview imported but never called is no client-side preview', async () => {
+  const { 'src/collections/Pages.ts': _, ...withoutCollection } = config
+  const unused = {
+    'src/components/Page.tsx':
+      "import { useLivePreview } from '@payloadcms/live-preview-react'\nimport { RefreshRouteOnSave } from '@payloadcms/live-preview-react'\nexport const Page = () => <RefreshRouteOnSave />\n",
+  }
+  expect((await run({ ...withoutCollection, ...unused })).evidence).toContain("pages doesn't autosave drafts")
 })

@@ -1,29 +1,41 @@
 import type { Context } from 'just-standards/sdk'
+import { imageSize, sniff } from 'just-standards/sdk/image'
 import { closing } from 'just-standards/sdk/next'
 import { codeOf, perPayloadApp, withoutComments } from 'just-standards/sdk/payload'
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const kebab = (slug: string) => slug.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()
-const IMAGE_FILE = /\.(png|jpe?g|webp|avif|svg|gif)$/i
+const PICTURE = new Set(['png', 'jpeg', 'webp', 'avif', 'gif', 'svg'])
+/** Narrower than this is an icon or a pixel, not a picture of the block. */
+const MIN_WIDTH = 160
 
 /** The `{…}` that encloses `at`, by brace depth: the object a `slug:` key is in. */
 function enclosing(code: string, at: number) {
   let depth = 0
   for (let i = at; i >= 0; i--) {
     if (code[i] === '}') depth++
-    else if (code[i] === '{' && depth-- === 0) return code.slice(i, (closing(code, i) ?? code.length - 1) + 1)
+    else if (code[i] === '{' && depth-- === 0) {
+      const end = closing(code, i)
+      return code.slice(i, end === -1 ? code.length : end + 1)
+    }
   }
   return undefined
 }
 
+interface Source {
+  path: string
+  text: string
+}
+
 /**
- * Every block an editor can add shows a picture in the block picker: `imageURL` on the Block, pointing at a file the
- * site serves. A block's slugs are read from the generated payload-types.ts (each `blockType`), and only blocks this
- * repo defines are judged: a toolkit's blocks carry the toolkit's pictures.
+ * Every block an editor can add shows a picture in the block picker: `imageURL` on the Block, pointing at a picture of
+ * it the site serves, one per block. Block slugs are read from the generated payload-types.ts (each `blockType`); a
+ * block is this repo's own when its config is here: `slug: 'x'` in an object with `fields`, or a block factory's call
+ * (`block('x', …)`, a function whose first parameter is `slug`). A toolkit's blocks carry the toolkit's pictures.
  */
 export default (ctx: Context) =>
   perPayloadApp(ctx, async (app, co) => {
-    const code = await Promise.all(codeOf(app).map(async path => ({ path, text: withoutComments((await co.read(path)) ?? '') })))
+    const code: Source[] = await Promise.all(codeOf(app).map(async path => ({ path, text: withoutComments((await co.read(path)) ?? '') })))
     const types = app.files.find(path => /(^|\/)payload-types\.ts$/.test(path))
     const usesBlocks = code.some(({ text }) => /\btype\s*:\s*['"]blocks['"]/.test(text))
     if (!types)
@@ -31,53 +43,87 @@ export default (ctx: Context) =>
         ? { fail: "the config has blocks fields, but payload-types.ts isn't committed, so its blocks can't be listed: run payload generate:types" }
         : { pass: 'no blocks' }
     const slugs = [...new Set([...((await co.read(types)) ?? '').matchAll(/\bblockType\s*:\s*'([^']+)'/g)].map(match => match[1]!))]
-    // defined here: its slug is a string in this repo's code, not only in the toolkit's
-    const own = slugs.filter(slug => code.some(({ text }) => new RegExp(`(['"\`])${escape(slug)}\\1`).test(text)))
+
+    const factories = [
+      ...new Set(code.flatMap(({ text }) => [...text.matchAll(/(?:const|function)\s+([A-Za-z_$][\w$]*)\s*=?\s*(?:<[^>]*>)?\s*\(\s*slug\b/g)].map(m => m[1]!))),
+    ]
+    /** Where a block's config is: the object holding its slug, or the factory call that makes it. */
+    const configOf = (slug: string) => {
+      for (const source of code) {
+        for (const match of source.text.matchAll(new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`, 'g'))) {
+          const object = enclosing(source.text, match.index)
+          if (object && /\bfields\s*:/.test(object)) return { source, object }
+        }
+        for (const factory of factories)
+          if (new RegExp(`\\b${escape(factory)}\\s*\\(\\s*(['"\`])${escape(slug)}\\1`).test(source.text)) return { source, object: undefined }
+      }
+      return undefined
+    }
+    const own = slugs.flatMap(slug => {
+      const config = configOf(slug)
+      return config ? [{ slug, ...config }] : []
+    })
     if (own.length === 0) return { pass: slugs.length ? `the ${slugs.length} blocks come from a toolkit` : 'no blocks' }
 
     const prefix = app.root ? `${app.root}/` : ''
-    const served = (url: string) => /^https:\/\//.test(url) || (url.startsWith('/') && IMAGE_FILE.test(url) && co.files.includes(`${prefix}public${url}`))
-    // `imageURL: \`/blocks/${slug}.png\`` in a block factory: every slug the factory makes gets its file
+    /** Why a file isn't a picture of a block, or its content hash when it is one: its bytes are its identity. */
+    const pictures = new Map<string, { problem?: string; hash?: string }>()
+    const judge = async (file: string) => {
+      const known = pictures.get(file)
+      if (known) return known
+      let verdict: { problem?: string; hash?: string }
+      const bytes = co.files.includes(file) ? await co.bytes?.(file) : undefined
+      if (!bytes) verdict = { problem: co.files.includes(file) ? 'unreadable' : 'no such file' }
+      else if (!PICTURE.has(sniff(bytes))) verdict = { problem: `not a picture (${sniff(bytes)})` }
+      else {
+        const size = imageSize(bytes)
+        verdict = size && size.width < MIN_WIDTH ? { problem: `${size.width}px wide, an icon rather than the block` } : { hash: String(Bun.hash(bytes)) }
+      }
+      pictures.set(file, verdict)
+      return verdict
+    }
+    const served = (url: string) => (url.startsWith('/') ? `${prefix}public${url.split(/[?#]/)[0]}` : undefined)
+    // `imageURL: \`/blocks/${slug}.webp\`` in a block factory: every slug the factory makes gets its own file
     const templates = code.flatMap(({ text }) => [...text.matchAll(/\bimageURL\s*:\s*`([^`]*\$\{[^}]+\}[^`]*)`/g)].map(match => match[1]!))
-    const fromTemplate = (slug: string) => templates.flatMap(template => [slug, kebab(slug)].map(name => template.replace(/\$\{[^}]+\}/g, name))).find(served)
 
     const missing: string[] = []
     const broken: string[] = []
-    /** each block's picture, to catch one placeholder shown for every block */
-    const pictures = new Map<string, string>()
-    for (const slug of own) {
-      const templated = fromTemplate(slug)
-      if (templated) pictures.set(slug, templated)
-      let found = Boolean(templated)
-      for (const { path, text } of code) {
-        if (found) break
-        for (const match of text.matchAll(new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`, 'g'))) {
-          const object = enclosing(text, match.index)
-          const url = object?.match(/\bimageURL\s*:\s*(['"`])([^'"`]*)\1/)?.[2]
-          const named = object?.match(/\bimageURL\s*:\s*([A-Za-z_$][\w$.]*)/)?.[1]
-          if (url !== undefined) {
-            if (served(url)) {
-              found = true
-              pictures.set(slug, url)
-            } else broken.push(`${slug} (${path}: ${url || 'empty'})`)
-          } else if (named && named !== 'undefined') {
-            // an imported picture: `import hero from './hero.png'`, `imageURL: hero.src`
-            const local = named.split('.')[0]!
-            if (new RegExp(`import\\s+${escape(local)}\\s+from\\s+['"][^'"]+\\.(png|jpe?g|webp|avif|svg|gif)['"]`).test(text)) found = true
-          }
-          if (found) break
+    const shown = new Map<string, string[]>()
+    for (const { slug, source, object } of own) {
+      let file: string | undefined
+      let wrong: string | undefined
+      const literal = object?.match(/\bimageURL\s*:\s*(['"`])([^'"`]*)\1/)?.[2]
+      const named = object?.match(/\bimageURL\s*:\s*([A-Za-z_$][\w$]*)(\.src)?\b/)?.[1]
+      if (literal !== undefined) {
+        file = served(literal)
+        if (!file) wrong = literal ? `${literal} is not a file the site serves` : 'imageURL is empty'
+      } else if (named && named !== 'undefined') {
+        // an imported picture: `import hero from './hero.png'`, `imageURL: hero.src`
+        const from = source.text.match(new RegExp(`import\\s+${escape(named)}\\s+from\\s+['"]([^'"]+)['"]`))?.[1]
+        const base = source.path.split('/').slice(0, -1).join('/')
+        file = from?.startsWith('.') ? new URL(from, `file:///${base}/`).pathname.slice(1) : undefined
+        if (!file) wrong = `imageURL: ${named} is not an imported picture`
+      } else {
+        for (const template of templates) {
+          const candidates = [slug, kebab(slug)].flatMap(name => served(template.replace(/\$\{[^}]+\}/g, name)) ?? [])
+          file = candidates.find(candidate => co.files.includes(candidate)) ?? file ?? candidates[0]
+          if (file && co.files.includes(file)) break
         }
       }
-      if (!found && !broken.some(entry => entry.startsWith(`${slug} `))) missing.push(slug)
+      if (!file && !wrong) {
+        missing.push(slug)
+        continue
+      }
+      const verdict = file && !wrong ? await judge(file) : { problem: wrong }
+      if (verdict.problem) broken.push(`${slug} (${file ?? source.path}: ${verdict.problem})`)
+      else shown.set(verdict.hash!, [...(shown.get(verdict.hash!) ?? []), slug])
     }
-    const byPicture = new Map<string, string[]>()
-    for (const [slug, url] of pictures) byPicture.set(url, [...(byPicture.get(url) ?? []), slug])
-    const shared = [...byPicture].filter(([, many]) => many.length > 1).map(([url, many]) => `${many.join(', ')} all show ${url}`)
+    const shared = [...shown.values()].filter(many => many.length > 1).map(many => many.join(', '))
     const problems = [
-      ...(shared.length ? [`blocks share one picture, so the picker can't tell them apart: ${shared.join('; ')}`] : []),
       ...(missing.length ? [`${missing.length} of ${own.length} blocks have no picture in the block picker (imageURL): ${missing.join(', ')}`] : []),
-      ...(broken.length ? [`imageURL points at no file under public/: ${broken.join(', ')}`] : []),
+      ...(broken.length ? [`imageURL is no picture the site serves: ${broken.join(', ')}`] : []),
+      ...(shared.length ? [`blocks show the same picture, so the picker can't tell them apart: ${shared.join('; ')}`] : []),
     ]
     if (problems.length) return { fail: problems.join('; ') }
-    return { pass: `all ${own.length} blocks show a picture in the block picker` }
+    return { pass: `all ${own.length} blocks show their own picture in the block picker` }
   })

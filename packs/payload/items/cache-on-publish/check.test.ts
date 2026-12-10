@@ -1,65 +1,133 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
-import { contextOf, gitRepo } from 'just-standards/sdk/testing/next'
+import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
 import check from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
 const run = async (files: Record<string, string>, deps: Record<string, string> = {}) => {
   const manifest = { dependencies: { next: '16.0.0', payload: '3.94.0', ...deps } }
-  const dir = await gitRepo({ 'package.json': JSON.stringify(manifest), ...files })
+  const dir = await gitRepo({ 'package.json': JSON.stringify(manifest), 'src/payload.config.ts': 'export default buildConfig({})\n', ...files })
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
 
 const query = (life: string, tag = "cacheTag('pages')") =>
-  `import config from '@payload-config'\nimport { getPayload } from 'payload'\nexport async function pages() {\n  'use cache'\n  ${tag}\n  cacheLife(${life})\n  const payload = await getPayload({ config })\n  return payload.find({ collection: 'pages' })\n}\n`
+  `import config from '@payload-config'\nimport { getPayload } from 'payload'\nexport async function pages() {\n  'use cache'\n  ${tag}\n  ${life}\n  const payload = await getPayload({ config })\n  return payload.find({ collection: 'pages' })\n}\n`
+const weeks = "cacheLife('weeks')"
 const hook =
-  "import { revalidateTag } from 'next/cache'\nexport const refresh = () => revalidateTag('pages', 'max')\nexport const Pages = { hooks: { afterChange: [refresh] } }\n"
+  "import { revalidateTag } from 'next/cache'\nexport const refresh = () => revalidateTag('pages', 'max')\nexport const Pages = { slug: 'pages', fields: [], hooks: { afterChange: [refresh] } }\n"
+const toolkit = { '@justanarthur/payload-www': '2.9.0' }
+const toolkitConfig = (options = '') =>
+  `import { createWWWConfig } from '@justanarthur/payload-www/config'\nconst { withWWWConfig } = createWWWConfig(${options})\nexport default buildConfig(withWWWConfig({}))\n`
 
-test('cached CMS reads with a tag a hook clears pass', async () => {
-  expect(await run({ 'src/lib/pages.ts': query("'weeks'"), 'src/collections/Pages.ts': hook })).toEqual({
+test('cached CMS reads with a tag a hook clears pass, constants included', async () => {
+  expect(await run({ 'src/lib/pages.ts': query(weeks), 'src/collections/Pages.ts': hook })).toEqual({
     state: 'pass',
-    evidence: 'CMS content is cached until a change clears it: 1 file clearing tags (src/collections/Pages.ts)',
+    evidence: 'CMS content is cached until a change clears it: revalidateTag/updateTag in src/collections/Pages.ts',
   })
+  const constant = await run({
+    'src/lib/tags.ts': "export const PAGES_TAG = 'pages'\n",
+    'src/lib/pages.ts': query(weeks, 'cacheTag(PAGES_TAG)'),
+    'src/collections/Pages.ts': "import { revalidateTag } from 'next/cache'\nexport const refresh = () => revalidateTag(PAGES_TAG, 'max')\n",
+  })
+  expect(constant.state).toBe('pass')
 })
 
-test('the toolkit that tags its reads and clears them on change passes', async () => {
+test('the toolkit passes when its revalidate plugin runs', async () => {
   const outcome = await run(
-    { 'src/app/page.tsx': "import { queryDocBySlug } from '@justanarthur/payload-www'\nexport default () => null\n" },
-    { '@justanarthur/payload-www': '2.9.0' },
+    { 'src/payload.config.ts': toolkitConfig(), 'src/app/page.tsx': "import { queryDocBySlug } from '@justanarthur/payload-www'\nexport default () => null\n" },
+    toolkit,
   )
-  expect(outcome).toEqual({ state: 'pass', evidence: 'CMS content is cached until a change clears it: @justanarthur/payload-www' })
+  expect(outcome).toEqual({ state: 'pass', evidence: "CMS content is cached until a change clears it: @justanarthur/payload-www's revalidate plugin" })
 })
 
-test('fails a timer shorter than a day on CMS reads: segment revalidate, cacheLife profile or seconds', async () => {
+test('fails a timer shorter than a day: a route segment rendering CMS content, a cacheLife profile, seconds, or no cacheLife at all', async () => {
   const segment = await run({
-    'src/app/[slug]/page.tsx': "import { getPayload } from 'payload'\nexport const revalidate = 1800\nexport default async function Page() { return null }\n",
+    'src/lib/pages.ts': query(weeks),
     'src/collections/Pages.ts': hook,
+    'src/app/[slug]/page.tsx': "import { pages } from '@/lib/pages'\nexport const revalidate = 1800\nexport default async function Page() { return pages() }\n",
   })
   expect(segment.evidence).toContain('src/app/[slug]/page.tsx:2 revalidate = 1800')
-  expect((await run({ 'src/lib/pages.ts': query("'hours'"), 'src/collections/Pages.ts': hook })).evidence).toContain("cacheLife('hours')")
-  expect((await run({ 'src/lib/pages.ts': query('{ revalidate: 1_800 }'), 'src/collections/Pages.ts': hook })).evidence).toContain('revalidate: 1800')
+  const evidence = async (life: string) => (await run({ 'src/lib/pages.ts': query(life), 'src/collections/Pages.ts': hook })).evidence
+  expect(await evidence("cacheLife('hours')")).toContain("cacheLife('hours')")
+  expect(await evidence('cacheLife({ revalidate: 1_800 })')).toContain('revalidate: 1800')
+  expect(await evidence('')).toContain("'use cache' with no cacheLife (15 minutes)")
+})
+
+test('a day or more, written as a product, passes', async () => {
+  const outcome = await run({
+    'src/lib/pages.ts': query('cacheLife({ revalidate: 60 * 60 * 24 * 7 })'),
+    'src/collections/Pages.ts': hook,
+    'src/app/page.tsx': "import { pages } from '@/lib/pages'\nexport const revalidate = 60 * 60 * 24\nexport default () => pages()\n",
+  })
+  expect(outcome.state).toBe('pass')
 })
 
 test("a timer on data that isn't the CMS is that data's business", async () => {
-  const outcome = await run({
-    'src/app/tracking/page.tsx': "export const revalidate = 300\nexport default async function Page() { return fetch('https://carrier.example/api') }\n",
+  expect(
+    await run({
+      'src/app/tracking/page.tsx': "export const revalidate = 300\nexport default async function Page() { return fetch('https://carrier.example/api') }\n",
+    }),
+  ).toEqual({
+    state: 'pass',
+    evidence: 'no code reads the CMS',
   })
-  expect(outcome).toEqual({ state: 'pass', evidence: 'CMS content is read per request, with no cache to go stale' })
+  const collection = await run({
+    'src/lib/pages.ts': query(weeks),
+    'src/collections/Pages.ts': hook,
+    'src/collections/Rates.ts':
+      "import type { CollectionConfig } from 'payload'\nexport const rates = () => fetch('https://fx.example', { next: { revalidate: 300 } })\n",
+  })
+  expect(collection.state).toBe('pass')
 })
 
-test('junk: a cached CMS read with no tag, a tag no hook clears, or caching with nothing that clears fails', async () => {
-  expect((await run({ 'src/lib/pages.ts': query("'weeks'", ''), 'src/collections/Pages.ts': hook })).evidence).toContain(
+test('junk: a cached CMS read with no tag, or a tag no revalidateTag clears, fails', async () => {
+  expect((await run({ 'src/lib/pages.ts': query(weeks, ''), 'src/collections/Pages.ts': hook })).evidence).toContain(
     "cached CMS reads with no cache tag, so publishing can't clear them: src/lib/pages.ts",
   )
-  expect((await run({ 'src/lib/pages.ts': query("'weeks'", "cacheTag('llms-txt')"), 'src/collections/Pages.ts': hook })).evidence).toContain(
-    "cache tags no hook clears: 'llms-txt' (src/lib/pages.ts)",
+  expect((await run({ 'src/lib/pages.ts': query(weeks, "cacheTag('llms-txt')"), 'src/collections/Pages.ts': hook })).evidence).toContain(
+    "cache tags no revalidateTag or updateTag clears: 'llms-txt' (src/lib/pages.ts)",
   )
-  expect((await run({ 'src/lib/pages.ts': query("'max'") })).evidence).toContain('cache tags no hook clears')
+  expect((await run({ 'src/lib/pages.ts': query(weeks) })).evidence).toContain("'pages' (src/lib/pages.ts)")
 })
 
-test('junk: a revalidateTag only in a comment clears nothing', async () => {
-  const outcome = await run({ 'src/lib/pages.ts': query("'weeks'"), 'src/collections/Pages.ts': "// revalidateTag('pages')\nexport const Pages = {}\n" })
-  expect(outcome.state).toBe('fail')
+test("junk: the tag named elsewhere (a collection slug), revalidatePath, a comment, or an unknown constant doesn't clear it", async () => {
+  const evidence = async (files: Record<string, string>) => (await run({ 'src/lib/pages.ts': query(weeks), ...files })).evidence
+  const slugAndPath =
+    "import { revalidatePath } from 'next/cache'\nexport const Pages = { slug: 'pages', hooks: { afterChange: [() => revalidatePath('/x')] } }\n"
+  expect(await evidence({ 'src/collections/Pages.ts': slugAndPath })).toContain("'pages' (src/lib/pages.ts)")
+  expect(await evidence({ 'src/collections/Pages.ts': "// revalidateTag('pages')\nexport const Pages = {}\n" })).toContain("'pages' (src/lib/pages.ts)")
+  const unknown = await run({ 'src/lib/pages.ts': query(weeks, 'cacheTag(NEVER)'), 'src/collections/Pages.ts': hook })
+  expect(unknown.evidence).toContain("NEVER (src/lib/pages.ts: a tag this check can't resolve to a string)")
+})
+
+test('junk: the toolkit as a dependency without its plugin, or with it switched off, fails', async () => {
+  const read = { 'src/app/page.tsx': "import { queryDocBySlug } from '@justanarthur/payload-www'\nexport default () => null\n" }
+  const message = "the config doesn't run its revalidate plugin"
+  expect((await run(read, toolkit)).evidence).toContain(message)
+  expect((await run({ ...read, 'src/payload.config.ts': toolkitConfig('{ revalidate: false }') }, toolkit)).evidence).toContain(message)
+})
+
+test('a helper that wraps revalidateTag clears what its callers pass; tags spread per document clear per document', async () => {
+  const helper = await run({
+    'src/lib/paths.ts': "export const PATHS_TAG = 'site-paths'\n" + query(weeks, 'cacheTag(PATHS_TAG)'),
+    'src/payload.config.ts':
+      "import { revalidateTag } from 'next/cache'\nconst refresh = (tag: string) => ({ context }) => {\n  if (context.disableRevalidate) return\n  revalidateTag(tag, 'max')\n}\nexport default buildConfig({ collections: [{ slug: 'pages', hooks: { afterChange: [refresh(PATHS_TAG)] } }] })\n",
+  })
+  expect(helper.state).toBe('pass')
+  const spread = await run({
+    'src/lib/links.ts': query(weeks, 'cacheTag(\n    ...ids.map((id) => `pages:${id}`),\n  )'),
+    'src/collections/Pages.ts': "import { revalidateTag } from 'next/cache'\nexport const refresh = ({ doc }) => revalidateTag(`pages:${doc.id}`, 'max')\n",
+  })
+  expect(spread.state).toBe('pass')
+})
+
+test('junk: a helper that wraps revalidateTag but is never called with the tag leaves it uncleared', async () => {
+  const outcome = await run({
+    'src/lib/paths.ts': query(weeks, "cacheTag('site-paths')"),
+    'src/payload.config.ts':
+      "import { revalidateTag } from 'next/cache'\nconst refresh = (tag: string) => () => revalidateTag(tag, 'max')\nexport default buildConfig({ hooks: [refresh('other')] })\n",
+  })
+  expect(outcome.evidence).toContain("'site-paths' (src/lib/paths.ts)")
 })
