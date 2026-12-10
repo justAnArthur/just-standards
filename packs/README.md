@@ -59,6 +59,17 @@ layer: site                       # site | toolkit | ui | cms-content | infra | 
 aliases: [website/og-image]       # keys it had before it moved
 ```
 
+**Ratchet items.** An item with `ratchet: true` adopts a repo's existing debt without waiving it. Its check returns `findings` (`{ file, rule?, line? }`, from `just-standards/sdk`) with a fail. `standards baseline <business> <asset>` records them, file by file and rule by rule, in the asset's `.standards/baseline.json`, which the repo commits. After that, the cell fails:
+- a finding the baseline doesn't cover;
+- a baseline that allows more than the code has, until it's tightened;
+- a baseline that grew against the one on the default branch (`origin/HEAD`), so adding an entry in a PR is never a quiet waiver.
+
+What a ratchet item must and mustn't do:
+- **Its check is a script that fails only through its findings.** A fail whose findings the baseline covers becomes a pass. A fail that names no findings stays a fail.
+- **It needs a local checkout whose default branch is fetched** (`origin/HEAD`). In CI, `actions/checkout` sets neither: fetch the default branch and run `git remote set-head origin <branch>`, or the cell is an error.
+- **Findings are counted by path.** Debt moved to a renamed file is new under its new path, so a rename and its baseline entry land on the default branch apart from new work.
+- **Each item's first entry may hold anything.** An item already in the default branch's baseline is held to it.
+
 **Severity rules**, so they stop drifting:
 - `must`: illegal (EU consumer, privacy and accessibility law), a security exposure, broken for visitors, or losing money (the booking path, field Core Web Vitals).
 - `should`: what a good site does, with a measurable effect.

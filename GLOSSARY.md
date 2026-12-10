@@ -46,7 +46,15 @@ _Avoid_: playbook, fix guide
 
 **Cell**:
 One **Item** on one **Asset**: the unit the grid shows and a **Fix run** works on. Not applicable when the asset lacks the feature the item is for.
-_Avoid_: finding, result row
+_Avoid_: result row
+
+**Finding**:
+One thing a **Check** counted against an **Asset**: a file, and the rule or measure it broke there. A **Cell** fails with many findings or none; a finding is never a cell.
+_Avoid_: violation, issue
+
+**Baseline**:
+A repo's `.standards/baseline.json`: per ratchet **Item**, the **Findings** it already had when it adopted the item, by file and rule. The cell fails only what is new, and the baseline may only shrink against the default branch's.
+_Avoid_: allowlist, ignore file
 
 **Waiver**:
 A **Business**'s recorded decision that a **Cell** doesn't apply, with a reason and an expiry.
