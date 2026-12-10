@@ -9,7 +9,17 @@ import { env, settings, tildify, type Settings } from './env/index.ts'
 import { bunExec, cleanLeftovers, type Exec, runCheckJob } from './checks/index.ts'
 import { bunGit, bunSpawn, type Git, runJob, type Spawn } from './jobs/index.ts'
 import { checkouts, profiles } from './machine/index.ts'
-import { install, runCommand, service, status as serviceStatus, uninstall, unsupported, type RunCommand, type Service } from './service/index.ts'
+import {
+  install,
+  installedEnvironment,
+  runCommand,
+  service,
+  status as serviceStatus,
+  uninstall,
+  unsupported,
+  type RunCommand,
+  type Service,
+} from './service/index.ts'
 
 export const version: string = pkg.version
 
@@ -384,7 +394,8 @@ async function showStatus(s: Settings, deps: Deps): Promise<number> {
   return config ? 0 : 1
 }
 
-function serviceFor(s: Settings, deps: Deps): Service | undefined {
+/** `secrets`: what the service file also holds (PSI_KEY), only when installing it. */
+function serviceFor(s: Settings, deps: Deps, secrets: Record<string, string> = {}): Service | undefined {
   return service({
     platform: deps.platform,
     home: s.home,
@@ -400,6 +411,7 @@ function serviceFor(s: Settings, deps: Deps): Service | undefined {
       JUST_STANDARDS_URL: s.url,
       ...(deps.env.STANDARDS_BIN ? { STANDARDS_BIN: deps.env.STANDARDS_BIN } : {}),
       ...(deps.env.PATH ? { PATH: deps.env.PATH } : {}),
+      ...secrets,
     },
   })
 }
@@ -411,6 +423,9 @@ async function describeService(s: Settings, deps: Deps): Promise<string> {
   if (!st.installed) return 'not installed (optional: `just-standards-runner service install`)'
   return `${st.running ? 'running' : 'installed but not running'} (${svc.kind}, ${tildify(st.path, s.home)}; log in ${tildify(logPath(s.configDir), s.home)})`
 }
+
+/** What a Google API key, such as a PageSpeed Insights key, is made of. */
+const PSI_KEY_FORM = /^[A-Za-z0-9_-]+$/
 
 /** A script bunx unpacked into a temporary folder, which the OS may clean while the service still points at it. */
 const isTemporary = (path: string) => path.includes('/bunx-') || path.startsWith(tmpdir())
@@ -445,7 +460,19 @@ async function serviceCommand(sub: 'install' | 'uninstall' | 'status', s: Settin
     )
     return 1
   }
-  await install(svc, deps.run)
+  // This machine's PageSpeed key: the shell's, else the one the installed service already had, so a reinstall keeps it.
+  const psiKey = deps.env.PSI_KEY || (await installedEnvironment(svc)).PSI_KEY
+  if (psiKey && !PSI_KEY_FORM.test(psiKey)) {
+    deps.err(
+      `PSI_KEY ${deps.env.PSI_KEY ? 'in this shell' : `in ${tildify(svc.path, s.home)}`} isn't a PageSpeed Insights key (letters, digits, - and _ only); nothing was installed.`,
+    )
+    return 1
+  }
+  await install(serviceFor(s, deps, psiKey ? { PSI_KEY: psiKey } : {})!, deps.run)
+  if (psiKey)
+    deps.out(
+      `PSI_KEY is in its environment (${deps.env.PSI_KEY ? 'from this shell' : 'kept from the service installed before'}); only you can read ${tildify(svc.path, s.home)}.`,
+    )
   deps.out(`Installed and started ${tildify(svc.path, s.home)}: the runner now starts at login and stays online in the background.`)
   deps.out(`Its log: ${tildify(logPath(s.configDir), s.home)}. To stop it: just-standards-runner service uninstall`)
   return 0

@@ -234,6 +234,57 @@ describe('status, service, disconnect', () => {
     expect(await main(['status'], h.deps)).toBe(1)
   })
 
+  test('service install keeps PSI_KEY: an existing key is kept, a key in the shell wins, none gives no entry; the file is 0600', async () => {
+    const h = await connected([])
+    const plist = join(h.home, 'Library/LaunchAgents/dev.justanarthur.standards-runner.plist')
+    // no key anywhere: no entry
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).not.toContain('PSI_KEY')
+    expect((await stat(plist)).mode & 0o777).toBe(0o600)
+
+    const key = 'AIzaSy_old-Key1'
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: key } })).toBe(0)
+    expect(await readFile(plist, 'utf8')).toContain(`<key>PSI_KEY</key>\n      <string>${key}</string>`)
+    expect(h.out.join('\n')).toContain('PSI_KEY is in its environment (from this shell)')
+    expect(h.out.join('\n')).not.toContain(key)
+
+    // reinstalled from a shell without it: kept
+    h.out.length = 0
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).toContain(`<string>${key}</string>`)
+    expect(h.out.join('\n')).toContain('kept from the service installed before')
+
+    // a key in the shell wins over the kept one
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: 'AIza-new' } })).toBe(0)
+    const written = await readFile(plist, 'utf8')
+    expect(written).toContain('<string>AIza-new</string>')
+    expect(written).not.toContain(key)
+
+    // dropped as the README says: uninstall, then install from a shell without it
+    expect(await main(['service', 'uninstall'], h.deps)).toBe(0)
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).not.toContain('PSI_KEY')
+  })
+
+  test('a malformed PSI_KEY, in the shell or in the installed file, is refused and nothing is installed', async () => {
+    const h = await connected([], 'linux')
+    const unitFile = join(h.home, '.config/systemd/user/just-standards-runner.service')
+    const bad = 'AIza\nExecStartPre=/bin/sh -c evil'
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: bad } })).toBe(1)
+    expect(h.err.join('\n')).toContain("PSI_KEY in this shell isn't a PageSpeed Insights key")
+    expect(h.err.join('\n')).not.toContain('evil')
+    await expect(stat(unitFile)).rejects.toThrow()
+    expect(h.commands).toEqual([])
+
+    // a hand-edited unit with a key of another form
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    await writeFile(unitFile, `${await readFile(unitFile, 'utf8')}Environment="PSI_KEY=has space"\n`)
+    h.commands.length = 0
+    expect(await main(['service', 'install'], h.deps)).toBe(1)
+    expect(h.err.join('\n')).toContain("PSI_KEY in ~/.config/systemd/user/just-standards-runner.service isn't a PageSpeed Insights key")
+    expect(h.commands).toEqual([])
+  })
+
   test('service install refuses a script bunx unpacked into a temp folder', async () => {
     const h = await connected([])
     expect(await main(['service', 'install'], { ...h.deps, cliPath: join(tmpdir(), 'bunx-501-just-standards-runner/src/cli.ts') })).toBe(1)
