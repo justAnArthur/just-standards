@@ -69,6 +69,42 @@ export function cellsOf(business: Business, ws: Workspace): Cell[] {
   )
 }
 
+/** A selection `check` can't honour: an asset the business doesn't have, or an item none of its chosen assets has. */
+export class SelectionError extends Error {}
+
+export interface Selection {
+  /** item keys, already resolved from aliases; empty means every adopted item */
+  items?: string[]
+  asset?: string
+}
+
+/**
+ * The cells a check runs: the business's cells narrowed to the named items and asset. A name that selects nothing is an
+ * error, never an empty run: a mistyped or unadopted item must not read as "nothing failed".
+ */
+export function selectCells(business: Business, ws: Workspace, { items = [], asset }: Selection): Cell[] {
+  if (asset && !business.assets.some(a => a.id === asset)) throw new SelectionError(`${business.id} has no asset ${asset}`)
+  const named = new Set(items)
+  const cells = cellsOf(business, ws).filter(
+    cell =>
+      (!named.size || named.has(cell.item.key)) &&
+      (!asset || cell.asset.id === asset) &&
+      // A probe a firewall reads as an attack runs only when named, or where the business allows it.
+      (!cell.item.intrusive || business.intrusive || named.has(cell.item.key)),
+  )
+  const where = asset ? `${business.id}/${asset}` : business.id
+  for (const key of named) {
+    if (cells.some(cell => cell.item.key === key)) continue
+    const adopted = cellsOf(business, ws).some(cell => cell.item.key === key)
+    throw new SelectionError(
+      adopted
+        ? `${key} doesn't apply to ${where}: none of its assets is of a kind the item checks`
+        : `${business.id} doesn't adopt ${key}: add its pack to businesses/${business.id}.yml, or the pack at a version that has it`,
+    )
+  }
+  return cells
+}
+
 /** An item with `applies_when` applies only where the asset's checkout has that dependency in that range. */
 function usesDependency(item: LoadedItem, asset: Asset) {
   const when = item.applies_when

@@ -1,5 +1,5 @@
-export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, resultOf, statusOf } from './cells.ts'
-export type { Cell, CellStatus } from './cells.ts'
+export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, resultOf, selectCells, SelectionError, statusOf } from './cells.ts'
+export type { Cell, CellStatus, Selection } from './cells.ts'
 export type { Context } from './context.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
