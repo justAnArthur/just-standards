@@ -3,9 +3,9 @@
 // your working tree) with its locked dependencies installed, `standards check --json` per asset, every line reported
 // to the web app as it comes. Everything the run made (its workspace, worktrees, clones, node_modules) is removed at
 // the end, however it ends. Only the public CLI is used: nothing of the engine is imported.
-import { mkdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { type Api, ApiError, type CheckJob, type CheckOutcome, type Checkout, Disconnected } from '../api/index.ts'
+import { type Api, ApiError, type CheckJob, type CheckOutcome, type Checkout, Disconnected, ReportOutOfStep } from '../api/index.ts'
 import { expandHome } from '../env/index.ts'
 import type { Proc, Spawn } from '../jobs/index.ts'
 
@@ -34,6 +34,13 @@ export interface CheckContext {
   flushMs?: number
   /** The longest the run may take here; its checks are stopped then. */
   maxMs?: number
+  /** This machine's own PageSpeed Insights key (the runner's PSI_KEY); the app never sends its own. */
+  psiKey?: string
+  /** The runner's environment, of which the checks get an allowlisted part (`checkEnv`). */
+  environment?: Record<string, string | undefined>
+  /** Where SIGTERM and SIGINT are heard, and how the runner exits after cleaning up on one: the process's own. */
+  signals?: { on(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown; off(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown }
+  exit?: (code: number) => void
 }
 
 /** A report stays under this many lines and characters: the app takes 500 lines and 4 MB a request. */
@@ -147,66 +154,149 @@ const exists = (path: string) =>
     () => false,
   )
 
-/** Reports a run's lines in batches at a pace, one report at a time; stops the run when the app says it ended. */
-function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void, onStop: () => void) {
+/**
+ * The runner's variables a check's process gets, and nothing else of its environment: where programs are, the home
+ * and user (where Claude Code, gh and git keep their sign-in), the temp folder, the locale, Claude Code's own login
+ * variables and config folder, and where a browser is. The run's own tokens are added to these.
+ */
+export const CHECK_ENV = [
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'TMPDIR',
+  'LANG',
+  'LC_ALL',
+  'XDG_CONFIG_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_DATA_HOME',
+  'CLAUDE_CONFIG_DIR',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'ANTHROPIC_API_KEY',
+  'PLAYWRIGHT_BROWSERS_PATH',
+  'STANDARDS_CHROMIUM',
+  'NODE_EXTRA_CA_CERTS',
+] as const
+
+/** A check's environment: the allowlisted variables of `environment`, then `run`'s (the run's tokens and keys). */
+export function checkEnv(environment: Record<string, string | undefined>, run: Record<string, string>): Record<string, string> {
+  const kept: Record<string, string> = {}
+  for (const name of CHECK_ENV) {
+    const value = environment[name]
+    if (value) kept[name] = value
+  }
+  return { ...kept, ...run }
+}
+
+/**
+ * What a runner killed mid-run left behind, removed when it starts: every check run's folder, and the worktrees of
+ * this machine's checkouts that pointed into them (pruned, now their folders are gone). Worktrees anywhere else, such
+ * as a fix run's, are left alone. Returns how many checkouts were pruned.
+ */
+export async function cleanLeftovers(dataDir: string, checkouts: Checkout[], home: string, exec: Exec): Promise<number> {
+  const root = join(dataDir, 'checks')
+  const runs = await readdir(root).catch(() => [])
+  for (const run of runs) await rm(join(root, run), { recursive: true, force: true })
+  let pruned = 0
+  for (const checkout of checkouts) {
+    const repoDir = expandHome(checkout.path, home)
+    const listed = await exec(['git', '-C', repoDir, 'worktree', 'list', '--porcelain'])
+    const ours = listed.stdout.split('\n').some(line => line.startsWith(`worktree ${root}/`))
+    if (!ours) continue
+    await exec(['git', '-C', repoDir, 'worktree', 'prune'])
+    pruned++
+  }
+  return pruned
+}
+
+/**
+ * Reports a run's lines in batches at a pace, one report at a time. A line leaves the queue only once the app took
+ * it: a report whose answer was lost is sent again, and the app answers where it is (ReportOutOfStep), so nothing is
+ * stored twice or skipped. A batch the app finds too large is split. Stops the run when the app says it ended
+ * (`stopped`: no finish), and fails it when a line can't be reported at all (`failure`: the finish says why).
+ */
+function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void, onEnd: () => void) {
   const flushMs = ctx.flushMs ?? 1000
+  /** Lines not yet taken by the app: the first is line `delivered` of the run. */
   const queue: string[] = []
-  /** Lines the app has: the next report's first line is this one of the run. */
   let delivered = 0
+  let maxLines = BATCH_LINES
+  let maxChars = BATCH_CHARS
   let inFlight = false
   let lastSent = 0
   let lastOk = Date.now()
   let stopped = false
+  let failure: string | undefined
   let disconnected = false
 
   const stop = (why: string) => {
-    if (!stopped) say(why)
+    if (!stopped && !failure) say(why)
     stopped = true
     queue.length = 0
-    onStop()
+    onEnd()
+  }
+  const fail = (why: string) => {
+    if (!stopped && !failure) say(why)
+    failure ??= why
+    queue.length = 0
+    onEnd()
   }
 
   /** Sends what is queued (or nothing, to say the run is alive). False when the app couldn't be reached. */
   async function send(): Promise<boolean> {
-    if (inFlight || stopped) return true
+    if (inFlight || stopped || failure) return true
     inFlight = true
     try {
       do {
-        const batch: string[] = []
+        let count = 0
         let chars = 0
-        while (queue.length && batch.length < BATCH_LINES && (batch.length === 0 || chars + queue[0]!.length <= BATCH_CHARS)) {
-          const next = queue.shift()!
-          chars += next.length
-          batch.push(next)
-        }
+        while (count < queue.length && count < maxLines && (count === 0 || chars + queue[count]!.length <= maxChars)) chars += queue[count++]!.length
+        const batch = queue.slice(0, count)
         lastSent = Date.now()
         try {
           const reply = await ctx.client.reportCheck(ctx.token, job.id, { from: delivered, lines: batch })
+          queue.splice(0, batch.length)
           delivered += batch.length
           lastOk = Date.now()
           if (reply.stop) stop('the app ended the run: stopping its checks')
         } catch (error) {
+          lastOk = error instanceof ApiError && error.status > 0 ? Date.now() : lastOk
+          if (error instanceof ReportOutOfStep) {
+            // The app took lines whose answer was lost: they leave the queue, and the rest go from where it is.
+            const taken = error.reported - delivered
+            if (taken < 0 || taken > queue.length) {
+              fail(`the app is at line ${error.reported} of this run, where the runner can't follow it`)
+              return true
+            }
+            queue.splice(0, taken)
+            delivered = error.reported
+            continue
+          }
           if (error instanceof Disconnected) {
             disconnected = true
             stop('this machine was disconnected: stopping the run')
             return true
           }
-          // Not this machine's run any more, or a batch the app refuses (too large, unreadable): sending it again won't help.
+          // Not this machine's run any more: nothing more to report.
           if (error instanceof ApiError && error.status === 404) {
             stop(`the app refused the run: ${error.message}`)
             return true
           }
-          if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429) {
-            say(`the app refused ${batch.length} lines (${error.message}); they are left out`)
-            delivered += batch.length
+          if (error instanceof ApiError && (error.status === 413 || error.status === 400) && batch.length > 1) {
+            maxLines = Math.max(1, Math.ceil(batch.length / 2))
+            maxChars = Math.max(1, Math.ceil(chars / 2))
             continue
           }
-          queue.unshift(...batch)
+          if (error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 429) {
+            fail(`the app refused a report of this run (${error.message}): its checks were stopped`)
+            return true
+          }
           say(`couldn’t report: ${error instanceof Error ? error.message : String(error)}`)
           if (Date.now() - lastOk > GIVE_UP_MS) stop('the app hasn’t heard from this run in 2 minutes: stopping it')
           return false
         }
-      } while (queue.length && !stopped)
+      } while (queue.length && !stopped && !failure)
       return true
     } finally {
       inFlight = false
@@ -226,14 +316,17 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
     get stopped() {
       return stopped
     },
+    get failure() {
+      return failure
+    },
     get disconnected() {
       return disconnected
     },
     push(line: string) {
-      if (stopped || !line.trim()) return
+      if (stopped || failure || !line.trim()) return
       if (line.length > LINE_MAX) return say(`a line of ${line.length} characters was left out`)
       queue.push(line)
-      if (queue.length >= BATCH_LINES) void send()
+      if (queue.length >= maxLines) void send()
     },
     /** Stops the pace and sends what is left, retrying for a while. */
     async close() {
@@ -241,7 +334,7 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
       await ticker
       for (let attempt = 0, wait = 1000; ; attempt++) {
         while (inFlight) await ctx.sleep(50)
-        if ((await send()) || stopped) return
+        if ((await send()) || stopped || failure) return
         if (attempt >= FINAL_ATTEMPTS) return say(`gave up reporting ${queue.length} lines`)
         await ctx.sleep(wait)
         wait = Math.min(wait * 2, 15_000)
@@ -252,27 +345,48 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
 
 /**
  * Runs a claimed check run to its end, reporting as it goes. A failure is the run's outcome; it throws only Disconnected,
- * after cleaning up, when the app disconnected this machine.
+ * after cleaning up, when the app disconnected this machine. Stopped by SIGTERM or SIGINT (the service stopped, Ctrl-C),
+ * it kills its checks and removes what it made before the runner exits.
  */
 export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<void> {
   const say = (line: string) => ctx.log(`check run ${job.id.slice(0, 8)}: ${line}`)
   const { request } = job
-  const secrets = [
-    request.githubToken,
-    request.packagesToken,
-    job.psiKey,
-    ...(request.sources ?? []).map(source => source.token),
-    ...request.assets.map(asset => asset.checkBypass),
-  ]
-  const clean = (text: string) => redact(text, secrets)
+  const environment = ctx.environment ?? process.env
   const dir = checkRunDir(ctx.dataDir, job.id)
   const ws = join(dir, 'workspace')
   const npmLatest = join(ws, '.state', 'npm-latest.json')
   /** What the run made outside its folder (worktrees of this machine's checkouts), undone at the end. */
   const undo: (() => Promise<unknown>)[] = []
   const outcomes: CheckOutcome[] = []
+  // Private packages are read with the App's packages token, else this machine's own gh sign-in.
+  const packagesRead = request.packagesToken ?? (await ghToken(ctx))
+  const secrets = [
+    request.githubToken,
+    request.packagesToken,
+    packagesRead,
+    ctx.psiKey,
+    ...(request.sources ?? []).map(source => source.token),
+    ...request.assets.map(asset => asset.checkBypass),
+  ]
+  const clean = (text: string) => redact(text, secrets)
   let proc: Proc | undefined
   let timedOut = false
+  let cleaned: Promise<void> | undefined
+  const cleanUp = () =>
+    (cleaned ??= (async () => {
+      for (const step of undo.reverse()) await step().catch(error => say(`couldn’t clean up: ${String(error)}`))
+      await rm(dir, { recursive: true, force: true }).catch(error => say(`couldn’t remove ${dir}: ${String(error)}`))
+    })())
+  const signals = ctx.signals ?? process
+  const onSignal = (signal: 'SIGTERM' | 'SIGINT') => () => {
+    say(`${signal}: stopping its checks and cleaning up`)
+    proc?.kill()
+    void cleanUp().then(() => (ctx.exit ?? process.exit)(signal === 'SIGINT' ? 130 : 143))
+  }
+  const onTerm = onSignal('SIGTERM')
+  const onInt = onSignal('SIGINT')
+  signals.on('SIGTERM', onTerm)
+  signals.on('SIGINT', onInt)
   const report = reporter(job, ctx, say, () => proc?.kill())
   const deadline = setTimeout(() => {
     timedOut = true
@@ -297,7 +411,7 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
       const order = assetsInOrder(request)
       say(`checking ${order.map(asset => asset.id).join(', ')}`)
       for (const asset of order) {
-        if (report.stopped) break
+        if (report.stopped || report.failure) break
         if (timedOut) {
           outcomes.push({ asset: asset.id, exitCode: 1, error: 'the run ran out of time on this machine before this asset was checked', stderr: '' })
           continue
@@ -305,7 +419,7 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
         const notes: string[] = []
         if (asset.kind === 'repo' && asset.repo) {
           const plan = job.checkouts.find(c => c.asset === asset.id) ?? { asset: asset.id, history: false, install: false, npmLatest: false }
-          const path = await checkoutOf(job, asset, plan, dir, npmLatest, ctx, notes, undo)
+          const path = await checkoutOf(job, asset, plan, dir, npmLatest, packagesRead, ctx, notes, undo)
           if (path) paths.set(asset.id, path)
           // Its setup used up the run's time: there is none left to check it in.
           if (timedOut) {
@@ -318,6 +432,7 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
             continue
           }
         }
+        if (asset.kind === 'website' && !ctx.psiKey) notes.push(NO_PSI_KEY)
         const bypass = asset.kind === 'website' && asset.url ? asset.checkBypass : undefined
         await writeFile(join(ws, 'businesses', `${request.business.id}.yml`), businessFile(request, paths, bypass ? asset.id : undefined))
         const argv = [
@@ -331,20 +446,23 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
           '--asset',
           asset.id,
         ]
-        const env: Record<string, string> = {
+        // An allowlisted environment: none of the runner's other variables reach a check.
+        const env = checkEnv(environment, {
           ...(request.githubToken ? { GH_TOKEN: request.githubToken } : {}),
-          ...(job.psiKey ? { PSI_KEY: job.psiKey } : {}),
+          ...(ctx.psiKey ? { PSI_KEY: ctx.psiKey } : {}),
           ...(bypass ? { [CHECK_BYPASS_VAR]: bypass } : {}),
           ...((await exists(npmLatest)) ? { STANDARDS_NPM_LATEST: npmLatest } : {}),
-        }
+        })
         say(`checking ${asset.id}`)
-        proc = ctx.spawn(argv, { cwd: ws, env })
+        proc = ctx.spawn(argv, { cwd: ws, env, onlyEnv: true, group: true })
         for await (const line of proc.lines) report.push(line)
         const code = await proc.exited
         const stderr = clean([...notes, (await proc.stderr).trim()].filter(Boolean).join('\n')).slice(-STDERR_MAX)
+        // Whatever it started and left running (a browser) goes with it.
+        proc.kill()
         proc = undefined
         if (report.stopped) break
-        const error = timedOut ? 'the run ran out of time on this machine; the results it stored are kept' : undefined
+        const error = report.failure ?? (timedOut ? 'the run ran out of time on this machine; the results it stored are kept' : undefined)
         outcomes.push({ asset: asset.id, exitCode: code ?? 1, ...(error ? { error } : {}), stderr })
         say(`${asset.id}: ${error ?? `exited with ${code ?? 'a signal'}`}`)
       }
@@ -359,10 +477,22 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
     clearTimeout(deadline)
     await report.close()
     if (!report.stopped) await finish(job, ctx, outcomes, say)
-    for (const step of undo.reverse()) await step().catch(error => say(`couldn’t clean up: ${String(error)}`))
-    await rm(dir, { recursive: true, force: true }).catch(error => say(`couldn’t remove ${dir}: ${String(error)}`))
+    await cleanUp()
+    signals.off('SIGTERM', onTerm)
+    signals.off('SIGINT', onInt)
   }
   if (report.disconnected) throw new Disconnected()
+}
+
+/** What a website's log says when this machine has no PageSpeed key of its own: the app never sends its key. */
+export const NO_PSI_KEY =
+  'no PSI key on this machine: the PageSpeed items use the shared keyless quota and say so when it is used up. Set PSI_KEY in the runner’s environment to give them a key.'
+
+/** This machine's own gh sign-in token, to read private packages with when the App gives none; undefined without one. */
+async function ghToken(ctx: CheckContext): Promise<string | undefined> {
+  const asked = await ctx.exec(['gh', 'auth', 'token'])
+  const token = asked.stdout.trim()
+  return asked.code === 0 && token ? token : undefined
 }
 
 /** Tells the app how the run ended, retrying for a while: without it the app fails the run when it stops hearing from it. */
@@ -408,6 +538,7 @@ async function checkoutOf(
   plan: CheckJob['checkouts'][number],
   dir: string,
   npmLatest: string,
+  packagesRead: string | undefined,
   ctx: CheckContext,
   notes: string[],
   undo: (() => Promise<unknown>)[],
@@ -461,15 +592,16 @@ async function checkoutOf(
   }
   // Before the install, so nothing of the repo's has run yet: the checks then read the versions, not the token.
   const script = npmLatestScript(ctx.standards)
-  if (plan.npmLatest && request.packagesToken) {
+  if (plan.npmLatest && packagesRead) {
     if (!script) notes.push(`${asset.id}: couldn't read its private packages' latest versions: ${ctx.standards.join(' ')} has no npm-latest.ts beside it`)
     else {
       await mkdir(dirname(npmLatest), { recursive: true })
-      const read = await ctx.exec([process.execPath, script, into, npmLatest], { env: { NODE_AUTH_TOKEN: request.packagesToken } })
+      const read = await ctx.exec([process.execPath, script, into, npmLatest], { env: { NODE_AUTH_TOKEN: packagesRead } })
       if (read.code !== 0) notes.push(`${asset.id}: couldn't read its private packages' latest versions: ${read.stderr.trim()}`)
     }
   }
   const app = asset.appDir ? join(into, asset.appDir) : into
+  // With the App's packages token when there is one; otherwise the install reads with this machine's own npm config.
   if (plan.install) notes.push(...(await install(into, app, request.packagesToken, ctx)).map(note => `${asset.id}: ${note}`))
   return app
 }
@@ -515,20 +647,41 @@ async function install(root: string, app: string, token: string | undefined, ctx
   }
 }
 
-/** The real programs, with a hard limit; a program that isn't there is exit code 127. */
+/**
+ * The real programs, each leading a process group of its own, with a hard limit: at the limit the whole group is
+ * killed (a package manager's children too). A program that isn't there is exit code 127.
+ */
 export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000 } = {}) => {
+  let child: ReturnType<typeof Bun.spawn<'ignore', 'pipe', 'pipe'>>
   try {
-    const child = Bun.spawn(argv, {
+    child = Bun.spawn(argv, {
       ...(cwd ? { cwd } : {}),
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
-      timeout: timeoutMs,
+      detached: true,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
     })
-    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
-    return { code: child.signalCode ? 124 : code, stdout, stderr: child.signalCode ? `${stderr}\n(stopped after ${Math.round(timeoutMs / 1000)} s)` : stderr }
   } catch (error) {
     return { code: 127, stdout: '', stderr: error instanceof Error ? error.message : String(error) }
+  }
+  const group = (signal: 'SIGTERM' | 'SIGKILL') => {
+    try {
+      process.kill(-child.pid, signal)
+    } catch {
+      // Nothing of it is left.
+    }
+  }
+  let timedOut = false
+  const limit = setTimeout(() => {
+    timedOut = true
+    group('SIGTERM')
+    setTimeout(() => group('SIGKILL'), 5000).unref()
+  }, timeoutMs)
+  try {
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+    return timedOut ? { code: 124, stdout, stderr: `${stderr}\n(stopped after ${Math.round(timeoutMs / 1000)} s)` } : { code, stdout, stderr }
+  } finally {
+    clearTimeout(limit)
   }
 }
