@@ -74,7 +74,13 @@ describe('api', () => {
       { id: 'default', label: 'Default', profile: '~/.claude', model: 'sonnet', effort: 'medium', permissionMode: 'acceptEdits', allow: [] },
     ]
     const f = fakeFetch([200, { machineId: 'm-1', workers, pollAfter: 30 }])
-    const beat = await api('https://app.test', f).heartbeat('jsr_abc', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [] })
+    const beat = await api('https://app.test', f).heartbeat('jsr_abc', {
+      version: '0.1.0',
+      platform: 'linux',
+      profiles: [],
+      checkouts: [],
+      capabilities: ['check'],
+    })
     expect(beat).toEqual({ machineId: 'm-1', workers, pollAfter: 30 })
     expect(f.calls[0]?.url).toBe('https://app.test/api/v1/runner/heartbeat')
     expect((f.calls[0]?.init.headers as Record<string, string>).authorization).toBe('Bearer jsr_abc')
@@ -82,7 +88,9 @@ describe('api', () => {
 
   test('heartbeat 401: disconnected, saying to connect again', async () => {
     const client = api('https://app.test', fakeFetch([401, { error: 'Unknown token.' }]))
-    const error = await client.heartbeat('jsr_old', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [] }).catch((e: unknown) => e)
+    const error = await client
+      .heartbeat('jsr_old', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [], capabilities: ['check'] })
+      .catch((e: unknown) => e)
     expect(error).toBeInstanceOf(Disconnected)
     expect((error as Error).message).toBe('this machine was disconnected; run `just-standards-runner connect` again')
   })
@@ -90,7 +98,7 @@ describe('api', () => {
   test('a 401 that isn’t the app’s own (a proxy, deployment protection) is an error to back off from, not a disconnect', async () => {
     const f: Fetch = async () => new Response('<html>Authentication Required</html>', { status: 401 })
     const error = await api('https://app.test', f)
-      .heartbeat('jsr_x', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [] })
+      .heartbeat('jsr_x', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [], capabilities: ['check'] })
       .catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).not.toBeInstanceOf(Disconnected)
