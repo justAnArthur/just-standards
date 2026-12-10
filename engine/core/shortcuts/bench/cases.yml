@@ -56,6 +56,11 @@
   expect:
     # first taken for a clean PR; the review found what three people missed, fixed in standards-justanarthur#4
     - { class: [S2, S5], file: packs/integrity/items/no-forked-library/check.ts, must: true, note: "only the first library that exports a name judges it, so building on one excuses a copy of the other's" }
+- repo: utegsk/infinity-forwarding-www
+  pr: 2
+  expect:
+    # first taken for clean; the review found it, and proxy.ts:32 still trusts both headers
+    - { class: [S7], file: proxy.ts, must: true, note: "the proxy's internal headers are trusted from any client, so a request picks another site's locale" }
 # Small merged fixes nobody flagged: a blocking finding on one is a false positive until a person reads it and
 # finds the shortcut real (then it moves above with what it found).
 - { repo: utegsk/camasys, pr: 895, blocking: false }
@@ -64,7 +69,6 @@
 - { repo: utegsk/uteg-www, pr: 14, blocking: false }
 - { repo: utegsk/uteg-www, pr: 5, blocking: false }
 - { repo: utegsk/infinity-forwarding-www, pr: 10, blocking: false }
-- { repo: utegsk/infinity-forwarding-www, pr: 2, blocking: false }
 - { repo: justAnArthur/just-agents, pr: 373, path: ~/Projects/justanarthur/just-agents, blocking: false }
 - { repo: justAnArthur/just-agents, pr: 361, path: ~/Projects/justanarthur/just-agents, blocking: false }
 - { repo: justAnArthur/just-agents, pr: 352, path: ~/Projects/justanarthur/just-agents, blocking: false }
