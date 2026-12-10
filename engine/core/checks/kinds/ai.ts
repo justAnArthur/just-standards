@@ -556,15 +556,18 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   }
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   if (code !== 0) return { state: 'error', evidence: judgeFailure(code, stdout, stderr) }
-  const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict }
-  if (output.is_error || !output.structured_output) return { state: 'error', evidence: judgeFailure(code, stdout, stderr) }
+  const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict; total_cost_usd?: number }
+  // paid for whatever the verdict: a judge that gave none still cost its turns
+  const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
+  if (output.is_error || !output.structured_output) return { state: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
   const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
-  return verdictOf(
+  const outcome = verdictOf(
     output.structured_output,
     pages.map(page => page.fields),
     files,
     Boolean(ctx.asset.path),
   )
+  return { ...outcome, ...cost }
 }
 
 const MAX_SOURCE_BYTES = 1_000_000

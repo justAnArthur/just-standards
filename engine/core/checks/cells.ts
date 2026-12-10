@@ -153,6 +153,7 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string):
     evidence,
     checked_at: new Date().toISOString(),
     ms: Math.round(performance.now() - started),
+    ...(checked.cost_usd ? { cost_usd: checked.cost_usd } : {}),
   }
 }
 
