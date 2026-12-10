@@ -58,3 +58,29 @@ test('junk: badges and code padding the length, or commands the repo doesn’t h
   const wrong = GOOD.replace('bun run dev', 'npm run start:prod').replace('bun run build', 'yarn deploy').replace('bun run test', 'pnpm verify')
   expect((await run({ 'package.json': manifest, 'README.md': wrong })).evidence).toContain("scripts package.json doesn't have: start:prod, deploy, verify")
 })
+
+test("a monorepo app folder without its own README is described by the repo's", async () => {
+  const dir = await gitRepo({ 'README.md': GOOD, 'package.json': manifest, 'apps/www/package.json': manifest, 'apps/www/src/page.ts': 'x' })
+  dirs.push(dir)
+  const outcome = await check(contextOf({ path: `${dir}/apps/www` }))
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('../../README.md')
+})
+
+test('junk: an app folder with no README anywhere up to the repo root fails', async () => {
+  const dir = await gitRepo({ 'package.json': manifest, 'apps/www/package.json': manifest })
+  dirs.push(dir)
+  expect((await check(contextOf({ path: `${dir}/apps/www` }))).state).toBe('fail')
+})
+
+test('a README under .github/ is still held to the root package.json', async () => {
+  const outcome = await run({ '.github/README.md': GOOD.replace('bun run dev', 'bun run nope'), 'package.json': manifest })
+  expect(outcome.evidence).toContain("scripts package.json doesn't have: nope")
+})
+
+test("junk: an untracked README above the app folder isn't the repo's", async () => {
+  const dir = await gitRepo({ 'package.json': manifest, 'apps/www/package.json': manifest, '.gitignore': 'README.md\n' })
+  dirs.push(dir)
+  await Bun.write(`${dir}/README.md`, GOOD)
+  expect((await check(contextOf({ path: `${dir}/apps/www` }))).state).toBe('fail')
+})

@@ -139,7 +139,7 @@ export default async function htmlValid({ asset }: Context): Promise<Outcome> {
     try {
       results = await local(
         checker,
-        pages.map(page => page.html),
+        pages.map(page => page.sent),
       )
     } catch (error) {
       return { state: 'error', evidence: `${(error as Error).message}; nothing was validated` }
@@ -147,14 +147,14 @@ export default async function htmlValid({ asset }: Context): Promise<Outcome> {
   } else {
     // one page at a time, a second apart
     results = []
-    for (const page of pages) results.push(await remote(page.html).catch((error: Error) => error.message))
+    for (const page of pages) results.push(await remote(page.sent).catch((error: Error) => error.message))
   }
   for (const [i, result] of results.entries()) {
     const broken = typeof result !== 'string' && result.find(message => message.type === 'non-document-error')
     if (broken) results[i] = `${by} could not check it: ${broken.message}`
   }
 
-  const kb = (page: Page) => `${Math.round(Buffer.byteLength(page.html) / 1024)} KB`
+  const kb = (page: Page) => `${Math.round(Buffer.byteLength(page.sent) / 1024)} KB`
   const unchecked = pages.flatMap((page, i) => (typeof results[i] === 'string' ? [`${pathOf(page.final)} (${results[i]}, ${kb(page)} of HTML)`] : []))
   const checked = pages.filter((_, i) => typeof results[i] !== 'string')
   const errorsOf = (i: number) => (typeof results[i] === 'string' ? [] : (results[i] as Message[]).filter(m => m.type === 'error'))

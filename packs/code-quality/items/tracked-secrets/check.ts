@@ -46,15 +46,30 @@ export function entropy(value: string) {
 }
 
 /** A database URL with a password, to a host that isn't the developer's own machine or a compose service. */
-const DB_URL = /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?):\/\/[^:\s/'"@]+:([^@\s'"]+)@([^/:\s'"]+)/
+const DB_URL = /\b(?:postgres(?:ql)?(?:\+\w+)?|mysql(?:\+\w+)?|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?):\/\/[^:\s/'"@]*:([^@\s'"]+)@([^/\s'"?#]+)/g
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|db|database|postgres|mysql|mongo|redis|host\.docker\.internal)$/
+/** Names reserved for examples and tests (RFC 2606, RFC 6761): no real database answers there. */
+const RESERVED_HOST = /^([\w-]+\.)*(example\.(com|net|org)|example|test|invalid|localhost)$/i
+/** Passwords that say they are made up. A human one (`Summer2024!`) is not, whatever host it is written with. */
+const FAKE_PASSWORD = /^(p|pw|pwd|pass|passw(or)?d|secret|test|testing|user|u|x+|dev|local|fake|dummy|example)$/i
+/** Whether every host of a database URL (`a.example.com,b.example.com`) is a reserved name, none a real one. */
+export const reservedHosts = (authority: string) => hostsOf(authority).every(host => RESERVED_HOST.test(host))
+/** The hosts of a URL's authority after its `@`, without ports: `a:5432,b:5432` is `a` and `b`. */
+const hostsOf = (authority: string) => authority.split(',').map(host => host.replace(/:\d*$/, ''))
+/** A made-up credential anywhere: an obvious fake password on reserved hosts only. */
+const madeUp = (password: string, hosts: string) => reservedHosts(hosts) && FAKE_PASSWORD.test(password)
+
+/** The database URLs on a line whose password may be real: not a placeholder, not local, not an obvious fake on reserved hosts. */
+export const passwordUrls = (line: string) =>
+  [...line.matchAll(DB_URL)].filter(
+    ([, password = '', hosts = '']) => !PLACEHOLDER.test(password) && !hostsOf(hosts).every(host => LOCAL_HOST.test(host)) && !madeUp(password, hosts),
+  )
 
 /** What on one line looks like a secret, by rule id; never the value. */
 export function secretsIn(line: string, config: boolean): string[] {
   if (ALLOWED.test(line)) return []
   const found = RULES.filter(rule => rule.pattern.test(line)).map(rule => rule.id)
-  const db = line.match(DB_URL)
-  if (db && !PLACEHOLDER.test(db[1] as string) && !LOCAL_HOST.test(db[2] as string)) found.push('database-url-password')
+  if (passwordUrls(line).length) found.push('database-url-password')
   if (config && found.length === 0) {
     // NAME=value, NAME: value, "name": "value"
     const pair = line.match(/^\s*(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
@@ -109,7 +124,14 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
       for (const rule of secretsIn(line, config)) {
         const at = `${path}:${i + 1}`
         if (rule === 'google-api-key' && isFirebaseWebKey(line, text)) publicKeys.push(at)
-        else if (fixture && (rule === 'high-entropy-value' || (rule === 'private-key' && fakePem(lines, i)))) fixtures.push(at)
+        else if (
+          fixture &&
+          (rule === 'high-entropy-value' ||
+            (rule === 'private-key' && fakePem(lines, i)) ||
+            // a test's database URL on reserved hosts only: a value no real database answers to
+            (rule === 'database-url-password' && passwordUrls(line).every(([, , hosts = '']) => reservedHosts(hosts))))
+        )
+          fixtures.push(at)
         else hits.push(`${rule} in ${at}`)
       }
     }

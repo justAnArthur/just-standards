@@ -1,5 +1,5 @@
 id: i18n
-version: 4
+version: 5
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
@@ -12,6 +12,9 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 5
+    date: 2026-12-10
+    notes: "switcher v4, locales-reachable v3, copy-language v3, hreflang v3, unknown-locale v3 (fix): the home page and crawled pages are read as visitors see them, with React's inline swaps of finished Suspense boundaries applied."
   - version: 4
     date: 2026-12-08
     notes: "switcher v3: a site with one host per language passes when its switcher links the page's counterpart on another language's host. A link to another host is a switcher link only when the page's (or the home page's) hreflang alternates put that link's language on that host; a link labelled with a language to any other site still is not. Links to each language's home beside a link to the page's counterpart (the fallback shown before the switcher hydrates) are no longer a problem; only links home are."

@@ -48,9 +48,9 @@ export default async function charset(ctx: Context): Promise<Outcome> {
   if (!Array.isArray(pages)) return pages
   const failures = homeProblem ? [`${pathOf(ctx.asset.url as string)}: ${homeProblem}`] : []
   for (const page of pages.slice(1)) {
-    const problem = page.html.includes('\uFFFD')
+    const problem = page.sent.includes('\uFFFD')
       ? 'the bytes of the page are not valid UTF-8 (a character decoded as U+FFFD)'
-      : charsetProblem(page.headers.get('content-type') ?? '', new TextEncoder().encode(page.html))
+      : charsetProblem(page.headers.get('content-type') ?? '', new TextEncoder().encode(page.sent))
     if (problem) failures.push(`${pathOf(page.url)}: ${problem}`)
   }
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages checked)` }

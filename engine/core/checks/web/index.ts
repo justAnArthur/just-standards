@@ -24,7 +24,7 @@ export type { ImageSize, Sniffed, VideoInfo } from './media.ts'
 export { jsonLdNodes, NESTED, nodesOfType, normalize, propertyText, shownOn, visibleText } from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
-export { decode, select } from './html.ts'
+export { decode, select, streamed } from './html.ts'
 export type { Element } from './html.ts'
 export { siteOf, trackingCookie } from './trackers.ts'
 export type {

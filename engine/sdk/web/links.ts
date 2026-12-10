@@ -2,6 +2,7 @@
 // a way to hand the right pages to an AI check.
 import { ai, type Context, get } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
+import { streamed } from '../../core/checks/web/index.ts'
 import { anchorsOf } from './site.ts'
 
 export interface Link {
@@ -154,7 +155,7 @@ export async function htmlOf(url: string) {
       await response.body?.cancel()
       return undefined
     }
-    return { html: await response.text(), final: response.url || url }
+    return { html: streamed(await response.text()), final: response.url || url }
   } catch {
     return undefined
   }

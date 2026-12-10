@@ -1,7 +1,7 @@
 [
  {
   "id": "accessibility",
-  "version": 3,
+  "version": 4,
   "title": "Accessibility",
   "description": "What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor's setting, and an accessibility statement.",
   "kind": "outcome",
@@ -74,7 +74,7 @@
    },
    {
     "id": "alt-text",
-    "version": 2,
+    "version": 3,
     "title": "Images have alt text",
     "label": "image alt",
     "why": "on every page, alt text is what a screen reader says and what image search and AI read instead of the picture; an image without it is a blank to all three",
@@ -122,7 +122,7 @@
    },
    {
     "id": "html-lang",
-    "version": 2,
+    "version": 3,
     "title": "Every page declares the language it is written in",
     "label": "lang",
     "why": "screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice",
@@ -410,6 +410,11 @@
   ],
   "changelog": [
    {
+    "version": 4,
+    "date": "2026-12-10",
+    "notes": "alt-text v3, html-lang v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
+   },
+   {
     "version": 3,
     "date": "2026-12-06",
     "notes": "keyboard takes one target per radio group (its checked radio, else the first) and skips a spam honeypot out of the Tab order or off the page; html-lang judges only a declared language the detector knows, by a clear margin, and never between Norwegian, Danish and Swedish or Czech and Slovak, so a short lang=\"nb\" page no longer fails as Danish."
@@ -435,7 +440,7 @@
  },
  {
   "id": "ai-visibility",
-  "version": 5,
+  "version": 6,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
@@ -589,7 +594,7 @@
    },
    {
     "id": "answers",
-    "version": 2,
+    "version": 3,
     "title": "The site answers what its customers ask",
     "label": "answers",
     "why": "people ask AI assistants the questions they would ask at the counter; a site that answers them in plain text gets quoted, one that doesn't sends them elsewhere",
@@ -635,6 +640,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-10",
+    "notes": "answers v3 (fix): a streamed page (React moving a finished Suspense boundary out of <div hidden id=S:n> with its own inline script) is read as visitors see it. server-rendered still reads the HTML as sent."
+   },
    {
     "version": 5,
     "date": "2026-12-08",
@@ -990,7 +1000,7 @@
  },
  {
   "id": "code-quality",
-  "version": 3,
+  "version": 4,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1433,7 +1443,7 @@
    },
    {
     "id": "tracked-secrets",
-    "version": 1,
+    "version": 2,
     "title": "No secret in any tracked file",
     "label": "tracked secrets",
     "why": "A key committed under another name than `.env` (in `.env.example`, `config.json`, `.envrc`, a source file) leaks to everyone who can read the repo just the same, and `secrets/no-env` doesn't see it. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, and no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI). A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, never the value.",
@@ -1626,6 +1636,11 @@
   ],
   "changelog": [
    {
+    "version": 4,
+    "date": "2026-12-10",
+    "notes": "tracked-secrets v2 (fix): a database URL whose hosts are all reserved example names (example.com, .test, .invalid) and whose password is an obvious fake (p, pass, secret, test…) is not a secret; in a test file, any password on reserved hosts only counts as a made-up fixture. A real host anywhere in the URL, or a human password outside tests, still fails."
+   },
+   {
     "version": 3,
     "date": "2026-12-08",
     "notes": "deps-current asks a scope's packages of the registry the repo's .npmrc maps it to (GitHub Packages, with the run's GitHub token) and skips, with why, a private package the token can't read instead of counting it as a failed lookup. deps-current and vulns read the lockfile and .npmrc above an app's folder in a monorepo (frontend/apps/www installs from frontend/pnpm-lock.yaml), and a pnpm 11+ lockfile by its project document, not pnpm's own."
@@ -1646,14 +1661,14 @@
  },
  {
   "id": "content",
-  "version": 4,
+  "version": 5,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
   "items": [
    {
     "id": "not-found",
-    "version": 2,
+    "version": 3,
     "title": "Unknown pages answer 404 with a page that links home",
     "label": "404",
     "why": "a soft 404 (200 for a page that isn't there) gets junk URLs indexed, a 500 looks like an outage, and a dead end without a link home loses the visitor",
@@ -1701,7 +1716,7 @@
    },
    {
     "id": "facts",
-    "version": 3,
+    "version": 4,
     "title": "Name, address, contact and hours are stated in plain text",
     "label": "entity facts",
     "why": "AI assistants and local search quote a business's facts from its own site; facts that are missing, only in an image, or different in JSON-LD get answered wrong",
@@ -1750,7 +1765,7 @@
    },
    {
     "id": "charset",
-    "version": 2,
+    "version": 3,
     "title": "The page declares UTF-8 where browsers read it",
     "label": "charset",
     "why": "a page whose encoding isn't declared (or is declared after the first 1024 bytes) can render \"PoÅ¾iÄovÅˆa\" instead of \"Požičovňa\" in some browsers, crawlers and AI readers",
@@ -1798,7 +1813,7 @@
    },
    {
     "id": "html-valid",
-    "version": 2,
+    "version": 3,
     "title": "The pages' HTML has no errors by the W3C Nu Html Checker",
     "label": "valid HTML",
     "why": "Invalid markup is parsed differently by browsers, crawlers, link previews and screen readers: a stray element closes a list, a duplicate id breaks a label, a misplaced meta tag is ignored. The threshold is no error-level message on the home page and five more pages of the crawl (from the sitemap and from links); warnings and info messages don't count.",
@@ -1854,7 +1869,7 @@
    },
    {
     "id": "broken-images",
-    "version": 2,
+    "version": 3,
     "title": "Every image loads",
     "label": "broken images",
     "why": "a broken image is a hole in the page (a car with no photo, a missing logo) and tells visitors and crawlers the site is neglected",
@@ -1891,7 +1906,7 @@
    },
    {
     "id": "contact-reachable",
-    "version": 2,
+    "version": 3,
     "title": "Every page offers a way to get in touch",
     "label": "contact reachable",
     "why": "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone",
@@ -1940,7 +1955,7 @@
    },
    {
     "id": "hero",
-    "version": 2,
+    "version": 3,
     "title": "The first screen says what it is, for whom, and what to do",
     "label": "hero",
     "why": "visitors and AI summaries decide from the first screen; a vague hero loses both",
@@ -1979,7 +1994,7 @@
    },
    {
     "id": "no-placeholder",
-    "version": 2,
+    "version": 3,
     "title": "No placeholder or broken template text",
     "label": "placeholders",
     "why": "Lorem ipsum, a TODO, \"{{name}}\" or a price of \"NaN €\" on a live page reads as broken, and search and AI tools quote it",
@@ -2016,7 +2031,7 @@
    },
    {
     "id": "promo-freshness",
-    "version": 2,
+    "version": 3,
     "title": "No expired offer is shown as current",
     "label": "promo freshness",
     "why": "an offer that ended, a summer deal in November or a Black Friday from last year costs trust and invites complaints from customers who expect the price; consumer law treats an advertised price as an offer",
@@ -2062,6 +2077,11 @@
   ],
   "changelog": [
    {
+    "version": 5,
+    "date": "2026-12-10",
+    "notes": "hero v3, not-found v3, contact-reachable v3, promo-freshness v3 (fix): a streamed page is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied, not as its loading fallback. no-placeholder v3, broken-images v3, facts v4, html-valid v3, charset v3: html-valid and charset read the HTML as sent; page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
+   },
+   {
     "version": 4,
     "date": "2026-12-08",
     "notes": "facts v3: a way to reach the business is a phone number or an e-mail address; a business that publishes no phone is no longer failed for it, and one with neither fails before the AI. broken-images (fix): a quoted CSS url() is read to its closing quote, so next/image's blur placeholder (a data: SVG holding quotes and its own url(#b)) is no longer fetched as a broken image."
@@ -2087,14 +2107,14 @@
  },
  {
   "id": "i18n",
-  "version": 4,
+  "version": 5,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
   "items": [
    {
     "id": "copy-language",
-    "version": 2,
+    "version": 3,
     "title": "The copy is in the page's language, with its diacritics",
     "label": "copy language",
     "why": "untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience",
@@ -2142,7 +2162,7 @@
    },
    {
     "id": "hreflang",
-    "version": 2,
+    "version": 3,
     "title": "Language versions point at each other",
     "label": "hreflang",
     "why": "hreflang sends a searcher to the page in their language; one-way, broken or misspelled alternates are ignored, and the wrong language ranks",
@@ -2189,7 +2209,7 @@
    },
    {
     "id": "locales-reachable",
-    "version": 2,
+    "version": 3,
     "title": "Every language the site offers has a working home page",
     "label": "locales reachable",
     "why": "a language in the switcher or the hreflang alternates whose home is a 404, an error or a page in another language sends visitors and search engines to a dead end",
@@ -2233,7 +2253,7 @@
    },
    {
     "id": "switcher",
-    "version": 3,
+    "version": 4,
     "title": "The language switcher keeps the visitor on the same page",
     "label": "switcher keeps page",
     "why": "a visitor reading the fleet page who switches language and lands on the home page has to find their way back, and often doesn't",
@@ -2279,7 +2299,7 @@
    },
    {
     "id": "unknown-locale",
-    "version": 2,
+    "version": 3,
     "title": "A made-up language prefix answers 404",
     "label": "unknown locale",
     "why": "a route that renders any /xx/ as a page makes endless duplicate pages for crawlers (or a 500 when the translations are missing); it should be a 404",
@@ -2330,6 +2350,11 @@
   ],
   "changelog": [
    {
+    "version": 5,
+    "date": "2026-12-10",
+    "notes": "switcher v4, locales-reachable v3, copy-language v3, hreflang v3, unknown-locale v3 (fix): the home page and crawled pages are read as visitors see them, with React's inline swaps of finished Suspense boundaries applied."
+   },
+   {
     "version": 4,
     "date": "2026-12-08",
     "notes": "switcher v3: a site with one host per language passes when its switcher links the page's counterpart on another language's host. A link to another host is a switcher link only when the page's (or the home page's) hreflang alternates put that link's language on that host; a link labelled with a language to any other site still is not. Links to each language's home beside a link to the page's counterpart (the fallback shown before the switcher hydrates) are no longer a problem; only links home are."
@@ -2355,7 +2380,7 @@
  },
  {
   "id": "legal-eu",
-  "version": 6,
+  "version": 7,
   "title": "EU consumer law",
   "description": "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking.",
   "kind": "outcome",
@@ -2486,7 +2511,7 @@
    },
    {
     "id": "company",
-    "version": 2,
+    "version": 3,
     "title": "The site says which company runs it",
     "label": "company identity",
     "why": "e-commerce law (SK zákon 22/2004, EU Directive 2000/31/EC Art. 5) asks for the operator's name, seat, register entry, tax IDs and contact on the site; customers and AI answers check who they deal with",
@@ -2534,7 +2559,7 @@
    },
    {
     "id": "accessibility-statement",
-    "version": 2,
+    "version": 3,
     "title": "Every page links an accessibility statement with the standard, the conformance status and a contact",
     "label": "a11y statement",
     "why": "the EAA (Annex V) and its national laws (Slovakia's 351/2022, Germany's BFSG) ask a service to say how it meets the accessibility requirements, against which standard, and how to report a barrier; visitors and regulators look for it in the footer",
@@ -2586,7 +2611,7 @@
    },
    {
     "id": "adr",
-    "version": 2,
+    "version": 3,
     "title": "Out-of-court dispute resolution is explained",
     "label": "ADR info",
     "why": "traders must tell consumers which ADR body handles disputes (Directive 2013/11/EU Art. 13, SK zákon 108/2024 § 5 and 391/2015); the EU ODR platform closed on 20 July 2025 (Regulation 2024/3228), so a link to it is stale",
@@ -2638,7 +2663,7 @@
    },
    {
     "id": "privacy",
-    "version": 2,
+    "version": 3,
     "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
     "label": "privacy policy",
     "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
@@ -2690,7 +2715,7 @@
    },
    {
     "id": "terms",
-    "version": 3,
+    "version": 4,
     "title": "The home page links the terms, and a selling site's terms cover the price, cancellation and complaints",
     "label": "terms",
     "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; Slovak and EU consumer law make them binding only when they were available",
@@ -2743,6 +2768,11 @@
   ],
   "changelog": [
    {
+    "version": 7,
+    "date": "2026-12-10",
+    "notes": "company v3, accessibility-statement v3, privacy v3, terms v4 (fix): a streamed page is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied; a legal page whose text streams in is no longer taken for a soft 404. adr v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
+   },
+   {
     "version": 6,
     "date": "2026-12-08",
     "notes": "company (fix): an ID label translated with the original in brackets (`Company ID (IČO) 52910822`, `Firmennummer (IČO)`, `Tax ID (DIČ)`) is read; inline footer spans written with nothing between them no longer glue into one word; each valid ID is given to the judge with the company named before it (`registered`), so a sister company's IČO isn't taken for the operator's."
@@ -2778,14 +2808,14 @@
  },
  {
   "id": "local-business",
-  "version": 4,
+  "version": 5,
   "title": "Local business",
   "description": "What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.",
   "kind": "vertical",
   "items": [
    {
     "id": "hours-current",
-    "version": 2,
+    "version": 3,
     "title": "Opening hours and holiday notices are current",
     "label": "hours current",
     "why": "a Christmas-hours banner in March or summer hours in November tells people a branch is closed when it is open, or the other way round",
@@ -2877,7 +2907,7 @@
    },
    {
     "id": "locations-schema",
-    "version": 2,
+    "version": 3,
     "title": "Every location is a LocalBusiness in JSON-LD",
     "label": "locations schema",
     "why": "search engines and maps read a branch's address, phone, position and hours from LocalBusiness structured data (AutoRental for car rental); without it, a branch shows up with wrong or missing hours, or not at all",
@@ -2973,6 +3003,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-10",
+    "notes": "hours-current v3, locations-schema v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
+   },
    {
     "version": 4,
     "date": "2026-12-06",
@@ -4510,14 +4545,14 @@
  },
  {
   "id": "repo",
-  "version": 8,
+  "version": 9,
   "title": "Repo",
   "description": "What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.",
   "kind": "implementation",
   "items": [
    {
     "id": "readme",
-    "version": 2,
+    "version": 3,
     "title": "README written from the code",
     "label": "README",
     "why": "the README is the page people and AI tools read first; a thin, boilerplate or padded one hides what the repo does, and one naming commands the repo doesn't have sends them the wrong way",
@@ -4736,6 +4771,11 @@
   ],
   "changelog": [
    {
+    "version": 9,
+    "date": "2026-12-10",
+    "notes": "readme v3 (fix): an app folder in a monorepo with no README of its own is described by the repo root README git tracks, held to the root package.json and the app's own scripts."
+   },
+   {
     "version": 8,
     "date": "2026-12-08",
     "notes": "license (fix): the evidence names the default branch it read, and a LICENSE gh can't read (auth, rate limit) is an error instead of a missing file. A LICENSE on an unmerged branch still doesn't count."
@@ -4781,14 +4821,14 @@
  },
  {
   "id": "security",
-  "version": 6,
+  "version": 7,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
   "items": [
    {
     "id": "cookie-flags",
-    "version": 2,
+    "version": 3,
     "title": "Cookies carry Secure and SameSite, sessions HttpOnly",
     "label": "cookie flags",
     "why": "a cookie without Secure can be read on a hijacked http:// request, one without SameSite rides along on other sites' requests, and a session cookie script can read is what an injected script steals. Read from every Set-Cookie of the crawl sample, the redirect hops and the login pages, so a cookie set on an inner page or a locale redirect counts too",
@@ -5217,6 +5257,11 @@
   ],
   "changelog": [
    {
+    "version": 7,
+    "date": "2026-12-10",
+    "notes": "cookie-flags v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
+   },
+   {
     "version": 6,
     "date": "2026-12-08",
     "notes": "csp v4: a policy with a nonce and sha256/384/512 hashes lets an inline script run when it carries the nonce or its text hashes to a listed hash, as browsers do; the check no longer fails Next 16 pages whose one unmarked inline script is allowed by its hash. A hash-only policy is held to its hashes the same way. 'unsafe-inline' beside a nonce or hash still passes (CSP2+ browsers ignore it); the recipe now says so instead of forbidding it outright."
@@ -5252,7 +5297,7 @@
  },
  {
   "id": "seo",
-  "version": 4,
+  "version": 5,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -5422,7 +5467,7 @@
    },
    {
     "id": "internal-links",
-    "version": 2,
+    "version": 3,
     "title": "Internal links lead somewhere",
     "label": "internal links",
     "why": "a link to a 404 or through a chain of redirects is a dead end for visitors and wastes the crawl budget that should reach real pages",
@@ -5631,7 +5676,7 @@
    },
    {
     "id": "one-h1",
-    "version": 2,
+    "version": 3,
     "title": "One h1 per page",
     "label": "one h1",
     "why": "the h1 is what search engines, screen readers and AI summaries take as the page's subject; none or several blur it",
@@ -5742,7 +5787,7 @@
    },
    {
     "id": "breadcrumbs",
-    "version": 2,
+    "version": 3,
     "title": "Inner pages carry breadcrumbs",
     "label": "breadcrumbs",
     "why": "a BreadcrumbList shows the page's place in the site in search results instead of a raw URL, and tells crawlers how pages relate",
@@ -5787,7 +5832,7 @@
    },
    {
     "id": "organization",
-    "version": 2,
+    "version": 3,
     "title": "Who runs the site, in JSON-LD the page agrees with",
     "label": "organization",
     "why": "search engines and AI answers read who is behind the site and what it offers from schema.org data",
@@ -5881,7 +5926,7 @@
    },
    {
     "id": "faq",
-    "version": 1,
+    "version": 2,
     "title": "FAQ markup says what the page says",
     "label": "faq schema",
     "why": "search engines and AI answers quote FAQPage questions and answers as the site's own words; markup whose answers aren't on the page is spam to Google and a wrong answer in an AI summary",
@@ -5953,6 +5998,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-10",
+    "notes": "one-h1 v3, faq v2, internal-links v3, breadcrumbs v3, organization v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
+   },
    {
     "version": 4,
     "date": "2026-12-06",

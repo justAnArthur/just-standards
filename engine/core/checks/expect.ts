@@ -202,9 +202,23 @@ export async function timed(url: string, init: RequestInit = {}): Promise<{ resp
   }
 }
 
+/**
+ * The response, as sent. A checked site's page that follows its redirects to Vercel's sign-in throws: the checks would
+ * grade the sign-in page, not the site. A request that handles redirects itself (`redirect: 'manual'`) sees the 3xx.
+ */
 export async function get(url: string, init: RequestInit = {}) {
-  return (await timed(url, init)).response
+  const { response } = await timed(url, init)
+  if ((init.redirect ?? 'follow') === 'follow' && isSite(new URL(local(url)).origin) && VERCEL_LOGIN.test(response.url)) {
+    await response.body?.cancel()
+    throw new Error(
+      `${url} is behind Vercel Deployment Protection: the checks would grade its sign-in page; give them a protection bypass or check the public domain`,
+    )
+  }
+  return response
 }
+
+/** Where a deployment behind Vercel's protection sends a visitor without access. */
+const VERCEL_LOGIN = /^https:\/\/vercel\.com\/(sso-api|login|sso)(\/|\?|$)/
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
 const MAX_REDIRECTS = 20

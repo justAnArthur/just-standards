@@ -1,5 +1,5 @@
 id: adr
-version: 2
+version: 3
 title: Out-of-court dispute resolution is explained
 label: ADR info
 why: traders must tell consumers which ADR body handles disputes (Directive 2013/11/EU Art. 13, SK zákon 108/2024 § 5 and 391/2015); the EU ODR platform closed on 20 July 2025 (Regulation 2024/3228), so a link to it is stale
