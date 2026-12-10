@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 6
+version: 7
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -12,6 +12,9 @@ items:
   # content
   - answers
 changelog:
+  - version: 7
+    date: 2026-12-10
+    notes: "answers v4 (fix): an FAQ answer in a closed accordion panel marked hidden=\"until-found\" is on the page; one in a plain hidden panel is not."
   - version: 6
     date: 2026-12-10
     notes: "answers v3 (fix): a streamed page (React moving a finished Suspense boundary out of <div hidden id=S:n> with its own inline script) is read as visitors see it. server-rendered still reads the HTML as sent."

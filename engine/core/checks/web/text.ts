@@ -1,8 +1,8 @@
 import { decode, select } from './html.ts'
 
-/** Elements whose content a visitor never reads as the page's text, and elements hidden from everyone as served. */
+/** Elements whose content a visitor never reads as the page's text, and elements hidden from everyone as served. `hidden="until-found"` (a closed accordion panel) is text: find in page and search engines reach it, and a click shows it. */
 const UNSEEN =
-  'script, style, noscript, template, svg, head, [hidden], [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i]'
+  'script, style, noscript, template, svg, head, [hidden]:not([hidden="until-found" i]), [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i]'
 
 /** The text a visitor reads on a served page: no scripts, styles, head or hidden elements; entities decoded, spaces collapsed. */
 export async function visibleText(html: string) {
