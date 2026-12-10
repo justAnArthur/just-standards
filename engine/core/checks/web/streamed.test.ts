@@ -77,3 +77,16 @@ test('junk: noscript text is not markup', () => {
   const html = `<!--$?--><template id="B:0"></template><!--/$--><div hidden id="S:0"><p>a</p><noscript></div></noscript><p>b</p></div>${swap('B:0', 'S:0')}`
   expect(streamed(html)).toBe(`<!--$--><p>a</p><noscript></div></noscript><p>b</p><!--/$-->${swap('B:0', 'S:0')}`)
 })
+
+test('a line break inside a selected element reads as a space', async () => {
+  const { select } = await import('./html.ts')
+  const [h1] = await select('<h1>Slovensko aj Európa<br/><span>vlastným tempom</span></h1>', 'h1, meta[name="a,b"]')
+  expect(h1?.text).toBe('Slovensko aj Európa vlastným tempom')
+})
+
+test('a closed panel with hidden="until-found" is page text; plain hidden is not', async () => {
+  const { visibleText } = await import('./text.ts')
+  const text = await visibleText('<body><div hidden="until-found"><p>Answer one</p></div><div hidden><p>Answer two</p></div></body>')
+  expect(text).toContain('Answer one')
+  expect(text).not.toContain('Answer two')
+})
