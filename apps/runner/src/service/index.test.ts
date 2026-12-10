@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { install, service, status, uninstall, type RunCommand, type ServiceOptions } from './index.ts'
+import { install, installedEnvironment, service, status, uninstall, type RunCommand, type ServiceOptions } from './index.ts'
 
 const homes: string[] = []
 afterEach(async () => {
@@ -107,4 +107,41 @@ describe('systemd', () => {
 
 test('Windows has no service', async () => {
   expect(service(await options('win32'))).toBeUndefined()
+})
+
+describe('the file’s environment, read back', () => {
+  for (const platform of ['darwin', 'linux'] as const)
+    test(`${platform}: every value comes back as it was written, escaping undone`, async () => {
+      const o = await options(platform)
+      const odd = { STANDARDS_BIN: `/opt/a&b<c>"d'e%f\\g`, PSI_KEY: 'AIza_key-1' }
+      const svc = service({ ...o, environment: { ...o.environment, ...odd } })!
+      expect(await installedEnvironment(svc)).toEqual({})
+      await install(svc, fakeRun())
+      expect(await installedEnvironment(svc)).toEqual({ ...o.environment, ...odd })
+    })
+
+  for (const platform of ['darwin', 'linux'] as const)
+    test(`${platform}: a value with a control character refuses the install and writes nothing; status still works`, async () => {
+      const o = await options(platform)
+      const svc = service({ ...o, environment: { ...o.environment, STANDARDS_BIN: '/opt/x\nExecStartPre=/bin/evil' } })!
+      const run = fakeRun()
+      await expect(install(svc, run)).rejects.toThrow('STANDARDS_BIN has a control character')
+      expect(run.calls).toEqual([])
+      await expect(stat(svc.path)).rejects.toThrow()
+      expect((await status(svc, run)).installed).toBe(false)
+    })
+})
+
+test('a reinstall replaces the file with a new 0600 one: never the old file’s wider rights, no temp file left', async () => {
+  const o = await options('darwin')
+  const svc = service(o)!
+  await mkdir(join(o.home, 'Library', 'LaunchAgents'), { recursive: true })
+  await writeFile(svc.path, 'old')
+  await chmod(svc.path, 0o644)
+  const before = (await stat(svc.path)).ino
+  await install(svc, fakeRun())
+  const after = await stat(svc.path)
+  expect(after.ino).not.toBe(before)
+  expect(after.mode & 0o777).toBe(0o600)
+  expect(await readdir(join(o.home, 'Library', 'LaunchAgents'))).toEqual(['dev.justanarthur.standards-runner.plist'])
 })
