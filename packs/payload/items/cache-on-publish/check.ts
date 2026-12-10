@@ -93,6 +93,21 @@ function declarations(text: string): Declared[] {
   return out
 }
 
+const escaped = (name: string) => name.replace(/\$/g, '\\$')
+/** A use of `name` as a value: not a property (`client.name`), not part of a longer name, not an object key. */
+const usesOf = (text: string, name: string, call = false) =>
+  text.matchAll(new RegExp(`(?<![.\\w$])(?<!function\\s*\\*?\\s*)${escaped(name)}${call ? '\\s*\\(' : '\\b(?!\\s*:(?!:))'}`, 'g'))
+/** Where Payload runs a hook: inside `hooks: {…}` or an `afterChange: […]`-style entry. */
+const HOOK_SLOT = /\bhooks\s*[:=]\s*[{[]|\b(?:after|before)[A-Z]\w*\s*:\s*[[{]/g
+function inHookSlot(text: string, index: number) {
+  for (const match of text.matchAll(HOOK_SLOT)) {
+    const open = match.index + match[0].length - 1
+    const end = closing(text, open)
+    if (open < index && (end < 0 || index < end)) return true
+  }
+  return false
+}
+
 /**
  * Which parameter `name` at `at` stands for in the innermost function around it that binds it: the parameter itself,
  * a rest parameter it spreads (`...tags`), or a rest parameter a for-of loop iterates (`for (const tag of tags)`).
@@ -100,13 +115,19 @@ function declarations(text: string): Declared[] {
 function parameterOf(text: string, declared: Declared[], at: number, name: string, spread: boolean) {
   const line = lineAt(text, at)
   const around = declared.filter(({ span }) => span[0] <= line && line <= span[1]).sort((a, b) => b.span[0] - a.span[0])
+  // the innermost for-of loop whose body holds the call: a `{…}` block, or the one statement on the line after `)`
   const loop = spread
     ? undefined
-    : [
-        ...text
-          .slice(0, at)
-          .matchAll(new RegExp(`\\bfor\\s*\\(\\s*(?:const|let|var)\\s+${name.replace(/\$/g, '\\$')}\\s+of\\s+([A-Za-z_$][\\w$]*)\\s*\\)`, 'g')),
-      ].pop()
+    : [...text.matchAll(new RegExp(`\\bfor\\s*\\(\\s*(?:const|let|var)\\s+${escaped(name)}\\s+of\\s+([A-Za-z_$][\\w$]*)\\s*\\)`, 'g'))]
+        .filter(match => {
+          const header = closing(text, text.indexOf('(', match.index))
+          if (header < 0 || header > at) return false
+          const body = header + 1 + text.slice(header + 1).match(/^\s*/)![0].length
+          if (text[body] !== '{') return at >= body && lineAt(text, at) === lineAt(text, body)
+          const end = closing(text, body)
+          return at > body && (end < 0 || at < end)
+        })
+        .pop()
   const target = loop ? loop[1]! : name
   const rest = spread || Boolean(loop)
   for (const fn of around) {
@@ -120,14 +141,17 @@ function parameterOf(text: string, declared: Declared[], at: number, name: strin
 
 /** Local import specifiers a file makes (`./x`, `../x`, `@/x`, `~/x`) with the names they bind, resolved to code files. */
 function importsOf(path: string, text: string, files: Set<string>, root: string) {
-  const out: { file: string; names: string[] }[] = []
+  const out: { file: string; names: { imported: string; local: string }[] }[] = []
   const base = path.split('/').slice(0, -1)
   const local = `['"]((?:\\.{1,2}|@|~)/[^'"]+)['"]`
   const pattern = new RegExp(`\\bimport\\s+([^'";]*?)\\s*from\\s*${local}|\\bfrom\\s+${local}|\\bimport\\s*\\(\\s*${local}`, 'g')
   for (const match of text.matchAll(pattern)) {
     const spec = (match[2] ?? match[3] ?? match[4])!
     const clause = match[1] && !/^type\s/.test(match[1]) ? match[1].replace(/\*\s*as\s+[\w$]+/, '') : ''
-    const names = [...clause.matchAll(/(?:^|[{,])\s*(?!type\s)([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?/g)].map(m => (m[2] ?? m[1])!)
+    const names = [...clause.matchAll(/(?:^|[{,])\s*(?!type\s)([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?/g)].map((m, i) => ({
+      imported: i === 0 && !clause.trimStart().startsWith('{') ? 'default' : m[1]!,
+      local: (m[2] ?? m[1])!,
+    }))
     const parts = spec.startsWith('.') ? [...base, ...spec.split('/')] : [...(root ? root.split('/') : []), '*', ...spec.split('/').slice(1)]
     const stack: string[] = []
     for (const part of parts) {
@@ -175,6 +199,35 @@ export default (ctx: Context) =>
         else cleared.add(tag)
       }
     }
+    const innermost = (path: string, index: number) => {
+      const line = lineAt(texts.get(path) ?? '', index)
+      return declaredIn(path)
+        .filter(({ span }) => span[0] <= line && line <= span[1])
+        .sort((a, b) => b.span[0] - a.span[0])[0]
+    }
+    // the local names `name`, declared in `path`, goes by in each file: its own, and what files importing it call it
+    const namesOf = (path: string, name: string) => [
+      { path, local: name },
+      ...code.flatMap(user =>
+        importsOf(user.path, user.text, files, app.root)
+          .filter(({ file }) => file === path)
+          .flatMap(({ names }) => names.filter(({ imported }) => imported === name).map(({ local }) => ({ path: user.path, local }))),
+      ),
+    ]
+    // whether code at `index` runs on a change: it sits in a Payload hook entry, or is the value of a const (`const bust =
+    // bustTags(…)`) or the body of a function that is set as a hook, directly or through the functions that call it
+    const reachesHook = (path: string, index: number, seen = new Set<string>()): boolean => {
+      const text = texts.get(path) ?? ''
+      if (inHookSlot(text, index)) return true
+      const assigned = text.slice(0, index).match(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*(?:await\s+)?$/)?.[1]
+      return [assigned, innermost(path, index)?.name].some(name => name !== undefined && usedInHook(path, name, seen))
+    }
+    const usedInHook = (path: string, name: string, seen: Set<string>) => {
+      if (seen.has(`${path}#${name}`)) return false
+      seen.add(`${path}#${name}`)
+      return namesOf(path, name).some(({ path: user, local }) => [...usesOf(texts.get(user) ?? '', local)].some(use => reachesHook(user, use.index, seen)))
+    }
+
     // a helper's parameter, `const refresh = (tag) => … revalidateTag(tag)`, a rest parameter it loops over
     // (`for (const tag of tags)`) or spreads into another helper (`revalidateTags(...tags)`): it clears what its callers
     // pass, through any chain of helpers. Any other expression (`doc.collection`, `tags[x]`) clears nothing this check
@@ -186,15 +239,19 @@ export default (ctx: Context) =>
       const param = parameterOf(texts.get(path) ?? '', declaredIn(path), at, name, spread)
       if (!param || seen.has(`${param.fn}#${param.index}`)) return
       seen.add(`${param.fn}#${param.index}`)
-      for (const caller of code)
-        for (const call of caller.text.matchAll(new RegExp(`(?<!function\\s*\\*?\\s*)\\b${param.fn.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))) {
-          const args = callArguments(caller.text, call.index + call[0].length - 1)
+      // its callers: files that declare it or import it from its file, calling it by name (not `client.refresh(…)`)
+      for (const { path: caller, local } of namesOf(path, param.fn)) {
+        const text = texts.get(caller) ?? ''
+        for (const call of usesOf(text, local, true)) {
+          const args = callArguments(text, call.index + call[0].length - 1)
           for (const arg of param.rest ? args.slice(param.index) : args.slice(param.index, param.index + 1)) {
-            const { tags, unresolved } = tagsOf([arg], constantsFor(caller.text))
-            clear(tags)
-            for (const other of unresolved) clearedThrough(caller.path, call.index, other, seen)
+            const { tags, unresolved } = tagsOf([arg], constantsFor(text))
+            // a tag passed counts once the call runs on a change: an unused `const bust = bustTags('pages')` clears nothing
+            if (tags.length && reachesHook(caller, call.index)) clear(tags)
+            for (const other of unresolved) clearedThrough(caller, call.index, other, seen)
           }
         }
+      }
     }
     for (const { path, text } of code)
       for (const match of text.matchAll(/\b(revalidateTag|updateTag)\s*\(/g)) {
@@ -225,13 +282,34 @@ export default (ctx: Context) =>
       return result
     }
 
-    // the toolkit's createCacheHelpers tag what a read returns per document: in the file itself, or through a function
-    // imported from a file that uses them (`await tagDoc(found, CARS_SLUG)`)
-    const TAGS_PER_DOCUMENT = /\bcreateCacheHelpers\b/
-    const taggingHelpers = (path: string, text: string) =>
-      importsOf(path, text, files, app.root)
-        .filter(({ file }) => TAGS_PER_DOCUMENT.test(texts.get(file) ?? ''))
-        .flatMap(({ names }) => names)
+    // the toolkit's createCacheHelpers tag what a read returns per document: a call of the helpers they return
+    // (`helpers.cacheDoc(…)`, or a name destructured from them), or of a function whose body makes one, in the file
+    // itself or imported from it (`await tagDoc(found, CARS_SLUG)`). Anything else the file exports tags nothing.
+    const tagging = new Map<string, { calls: number[]; functions: string[] }>()
+    const taggingIn = (path: string) => {
+      const known = tagging.get(path)
+      if (known) return known
+      const text = texts.get(path) ?? ''
+      const objects = [...text.matchAll(/\b([A-Za-z_$][\w$]*)\s*(?:\?\?=|\|\|=|=)\s*createCacheHelpers\s*\(/g)].map(m => m[1]!)
+      const destructured = [...text.matchAll(/\{([^{}]*)\}\s*=\s*createCacheHelpers\s*\(/g)].flatMap(m =>
+        m[1]!.split(',').flatMap(
+          part =>
+            part
+              .split(':')
+              .pop()
+              ?.trim()
+              .match(/^[A-Za-z_$][\w$]*/) ?? [],
+        ),
+      )
+      const calls = [
+        ...objects.flatMap(object => [...text.matchAll(new RegExp(`(?<![.\\w$])${escaped(object)}\\s*\\??\\.\\s*[A-Za-z_$][\\w$]*\\s*\\(`, 'g'))]),
+        ...destructured.flatMap(name => [...usesOf(text, name, true)]),
+      ].map(call => call.index)
+      const functions = [...new Set(calls.flatMap(call => innermost(path, call)?.name ?? []))]
+      const found = { calls, functions }
+      tagging.set(path, found)
+      return found
+    }
     // the cache tags set between two lines: cacheTag's arguments, and a tagging helper's per-document tags
     const tagsBetween = (path: string, text: string, from: number, to: number) => {
       const within = (index: number) => from <= lineAt(text, index) && lineAt(text, index) <= to
@@ -243,12 +321,14 @@ export default (ctx: Context) =>
         tags.push(...found.tags)
         unresolved.push(...found.unresolved)
       }
-      const helpers = taggingHelpers(path, text)
-      if (
-        (TAGS_PER_DOCUMENT.test(text) && from <= 1 && to >= lineAt(text, text.length)) ||
-        helpers.some(name => [...text.matchAll(new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))].some(call => within(call.index)))
-      )
-        tags.push(PER_DOCUMENT)
+      const own = taggingIn(path)
+      const helpers = [
+        ...own.functions,
+        ...importsOf(path, text, files, app.root).flatMap(({ file, names }) =>
+          names.filter(({ imported }) => taggingIn(file).functions.includes(imported)).map(({ local }) => local),
+        ),
+      ]
+      if (own.calls.some(within) || helpers.some(name => [...usesOf(text, name, true)].some(call => within(call.index)))) tags.push(PER_DOCUMENT)
       return { tags, unresolved }
     }
 
