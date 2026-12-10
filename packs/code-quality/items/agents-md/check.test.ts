@@ -68,14 +68,36 @@ test('a workspace command runs the first word after its flags; the words after i
   const app = JSON.stringify({ name: '@acme/www', scripts: { 'migrate:create': 'payload migrate:create', build: 'next build' } })
   const doc = (line: string) => `## Commands\n\n\`\`\`sh\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\n${line}\n\`\`\`\n`
   const files = { 'package.json': root, 'apps/www/package.json': app, 'pnpm-lock.yaml': '' }
+  // (npm's -w takes the workspace's name; pnpm's -w is the workspace root and takes none)
   for (const line of [
     'pnpm --filter @acme/www migrate:create add_branch_hours',
     'pnpm --filter=@acme/www run migrate:create add_branch_hours',
     'pnpm -r build',
+    'pnpm -w build',
+    'npm -w @acme/www run migrate:create add_hours',
     'yarn workspace @acme/www migrate:create add_hours',
   ])
     expect((await run({ ...files, 'AGENTS.md': doc(line) })).state).toBe('pass')
   // junk: the arguments don't hide a script that doesn't exist
   const missing = await run({ ...files, 'AGENTS.md': doc('pnpm --filter @acme/www migrate:fresh add_branch_hours') })
   expect(missing).toMatchObject({ state: 'fail', evidence: expect.stringContaining('runs a script migrate:fresh that no package.json has') })
+})
+
+test("an app in a monorepo: `pnpm -w <script>` runs the root package.json's script", async () => {
+  const dir = await gitRepo({
+    'package.json': JSON.stringify({ scripts: { 'www:dev': 'pnpm --filter www dev', format: 'biome format' } }),
+    'pnpm-lock.yaml': '',
+    'apps/www/package.json': JSON.stringify({ scripts: { dev: 'next dev', build: 'next build', test: 'vitest run', lint: 'eslint .' } }),
+    'apps/www/AGENTS.md': '## Commands\n\n```sh\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\npnpm -w www:dev\npnpm -w format\n```\n',
+  })
+  dirs.push(dir)
+  expect((await check(contextOf({ path: `${dir}/apps/www` }))).state).toBe('pass')
+  const missing = await gitRepo({
+    'package.json': JSON.stringify({ scripts: {} }),
+    'pnpm-lock.yaml': '',
+    'apps/www/package.json': JSON.stringify({ scripts: { dev: 'next dev', build: 'next build', test: 'vitest run', lint: 'eslint .' } }),
+    'apps/www/AGENTS.md': '## Commands\n\n```sh\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\npnpm -w www:dev\n```\n',
+  })
+  dirs.push(missing)
+  expect(await check(contextOf({ path: `${missing}/apps/www` }))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('www:dev') })
 })

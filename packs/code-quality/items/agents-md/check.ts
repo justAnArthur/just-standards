@@ -1,6 +1,6 @@
 import { dirname, join, normalize } from 'node:path'
 import type { Context, Outcome } from 'just-standards/sdk'
-import { checkout, type Checkout, isOutcome } from 'just-standards/sdk/checkout'
+import { above, checkout, type Checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
 import { commandsOf, type Repo, shellLines, unresolved } from './commands.ts'
 
@@ -110,9 +110,13 @@ async function repoOf(co: Checkout, scripts: Record<string, string>, lockedWith:
   const allScripts = new Set(Object.keys(scripts))
   const scriptBodies = Object.values(scripts)
   const dependencies = new Set<string>()
-  for (const path of co.files.filter(file => /(^|\/)package\.json$/.test(file) && !file.includes('node_modules/'))) {
+  // an app in a monorepo: the root's package.json too, whose scripts `pnpm -w <script>` and `--filter` run
+  const own = co.files.filter(file => /(^|\/)package\.json$/.test(file) && !file.includes('node_modules/'))
+  const upper = await above(co, ['package.json'])
+  for (const path of [...own, ...upper]) {
     try {
-      const m = JSON.parse((await co.read(path)) ?? '{}') as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object }
+      const text = own.includes(path) ? await co.read(path) : await Bun.file(join(co.where, path)).text()
+      const m = JSON.parse(text ?? '{}') as { scripts?: Record<string, string>; dependencies?: object; devDependencies?: object }
       for (const [name, body] of Object.entries(m.scripts ?? {})) {
         allScripts.add(name)
         scriptBodies.push(body)

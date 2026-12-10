@@ -1,5 +1,5 @@
 id: code-quality
-version: 6
+version: 7
 title: Code quality
 description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
@@ -23,6 +23,9 @@ items:
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 7
+    date: 2026-12-10
+    notes: "agents-md v4 (fix): pnpm's -w (the workspace root) takes no value, so `pnpm -w www:dev` runs www:dev; an app in a monorepo resolves commands against the root package.json too."
   - version: 6
     date: 2026-12-10
     notes: "agents-md v3 (fix): a workspace command (`pnpm --filter @app/www migrate:create add_hours`) runs the first word after its flags and their values; the words after it are that script's arguments, not script names."
