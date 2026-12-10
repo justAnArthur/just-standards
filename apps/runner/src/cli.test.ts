@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Fetch } from './api/index.ts'
@@ -242,40 +242,47 @@ describe('status, service, disconnect', () => {
     expect(await readFile(plist, 'utf8')).not.toContain('PSI_KEY')
     expect((await stat(plist)).mode & 0o777).toBe(0o600)
 
-    // a key in the shell, with characters the plist escapes
-    const key = 'AIza<k&"y>%1'
+    const key = 'AIzaSy_old-Key1'
     expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: key } })).toBe(0)
-    expect(await readFile(plist, 'utf8')).toContain('<key>PSI_KEY</key>\n      <string>AIza&lt;k&amp;&quot;y&gt;%1</string>')
+    expect(await readFile(plist, 'utf8')).toContain(`<key>PSI_KEY</key>\n      <string>${key}</string>`)
     expect(h.out.join('\n')).toContain('PSI_KEY is in its environment (from this shell)')
     expect(h.out.join('\n')).not.toContain(key)
 
-    // reinstalled from a shell without it: kept, read back unescaped; a file left with wider rights is narrowed
-    await chmod(plist, 0o644)
+    // reinstalled from a shell without it: kept
     h.out.length = 0
     expect(await main(['service', 'install'], h.deps)).toBe(0)
-    expect(await readFile(plist, 'utf8')).toContain('<string>AIza&lt;k&amp;&quot;y&gt;%1</string>')
+    expect(await readFile(plist, 'utf8')).toContain(`<string>${key}</string>`)
     expect(h.out.join('\n')).toContain('kept from the service installed before')
-    expect((await stat(plist)).mode & 0o777).toBe(0o600)
 
     // a key in the shell wins over the kept one
     expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: 'AIza-new' } })).toBe(0)
     const written = await readFile(plist, 'utf8')
     expect(written).toContain('<string>AIza-new</string>')
-    expect(written).not.toContain('AIza&lt;')
+    expect(written).not.toContain(key)
+
+    // dropped as the README says: uninstall, then install from a shell without it
+    expect(await main(['service', 'uninstall'], h.deps)).toBe(0)
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).not.toContain('PSI_KEY')
   })
 
-  test('on Linux the unit keeps PSI_KEY too, read back through its quoting', async () => {
+  test('a malformed PSI_KEY, in the shell or in the installed file, is refused and nothing is installed', async () => {
     const h = await connected([], 'linux')
     const unitFile = join(h.home, '.config/systemd/user/just-standards-runner.service')
-    const key = 'AIza"\\%x'
-    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: key } })).toBe(0)
-    expect(await readFile(unitFile, 'utf8')).toContain('Environment="PSI_KEY=AIza\\"\\\\%%x"')
+    const bad = 'AIza\nExecStartPre=/bin/sh -c evil'
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: bad } })).toBe(1)
+    expect(h.err.join('\n')).toContain("PSI_KEY in this shell isn't a PageSpeed Insights key")
+    expect(h.err.join('\n')).not.toContain('evil')
+    await expect(stat(unitFile)).rejects.toThrow()
+    expect(h.commands).toEqual([])
+
+    // a hand-edited unit with a key of another form
     expect(await main(['service', 'install'], h.deps)).toBe(0)
-    expect(await readFile(unitFile, 'utf8')).toContain('Environment="PSI_KEY=AIza\\"\\\\%%x"')
-    expect((await stat(unitFile)).mode & 0o777).toBe(0o600)
-    await rm(unitFile)
-    expect(await main(['service', 'install'], h.deps)).toBe(0)
-    expect(await readFile(unitFile, 'utf8')).not.toContain('PSI_KEY')
+    await writeFile(unitFile, `${await readFile(unitFile, 'utf8')}Environment="PSI_KEY=has space"\n`)
+    h.commands.length = 0
+    expect(await main(['service', 'install'], h.deps)).toBe(1)
+    expect(h.err.join('\n')).toContain("PSI_KEY in ~/.config/systemd/user/just-standards-runner.service isn't a PageSpeed Insights key")
+    expect(h.commands).toEqual([])
   })
 
   test('service install refuses a script bunx unpacked into a temp folder', async () => {

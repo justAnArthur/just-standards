@@ -1,6 +1,6 @@
 // The opt-in background service: a launchd LaunchAgent on macOS, a systemd user unit on Linux. Commands go through an
 // injectable runner so tests check them without touching the real launchd or systemd.
-import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 export const label = 'dev.justanarthur.standards-runner'
@@ -45,7 +45,10 @@ export function service(o: ServiceOptions): Service | undefined {
     return {
       kind: 'launchd',
       path,
-      contents: plist(o),
+      // Built when read, by install alone: a value it can't hold refuses the install, not status or uninstall.
+      get contents() {
+        return plist(o)
+      },
       // bootout first so a re-install replaces a loaded agent; its failure (nothing loaded) is ignored.
       install: [
         ['launchctl', 'bootout', domain, path],
@@ -59,7 +62,9 @@ export function service(o: ServiceOptions): Service | undefined {
     return {
       kind: 'systemd',
       path: join(o.home, '.config', 'systemd', 'user', unitName),
-      contents: unit(o),
+      get contents() {
+        return unit(o)
+      },
       install: [
         ['systemctl', '--user', 'daemon-reload'],
         ['systemctl', '--user', 'enable', '--now', unitName],
@@ -76,12 +81,19 @@ export const unsupported = (platform: string) =>
 
 /**
  * Writes the service file and starts it; throws with the command's output when the last command fails. The file may
- * hold a secret (PSI_KEY), so it is readable by this user alone, also when it was there before with wider rights.
+ * hold a secret (PSI_KEY), so it is readable by this user alone: written to a new 0600 file beside it, then renamed
+ * over the old one, so its contents are never readable with an older file's wider rights.
  */
 export async function install(s: Service, run: RunCommand): Promise<void> {
   await mkdir(dirname(s.path), { recursive: true })
-  await writeFile(s.path, s.contents, { mode: 0o600 })
-  await chmod(s.path, 0o600)
+  const temporary = `${s.path}.${process.pid}.tmp`
+  try {
+    await writeFile(temporary, s.contents, { mode: 0o600, flag: 'wx' })
+    await rename(temporary, s.path)
+  } catch (error) {
+    await rm(temporary, { force: true })
+    throw error
+  }
   for (const [i, argv] of s.install.entries()) {
     const result = await run(argv)
     const optional = s.kind === 'launchd' && i === 0
@@ -148,9 +160,9 @@ function unitEnvironment(contents: string): Record<string, string> {
 }
 
 function plist(o: ServiceOptions): string {
-  const string = (value: string) => `<string>${xml(value)}</string>`
+  const string = (value: string) => `<string>${xml(plain(value))}</string>`
   const env = Object.entries(o.environment)
-    .map(([key, value]) => `      <key>${xml(key)}</key>\n      ${string(value)}`)
+    .map(([key, value]) => `      <key>${xml(plain(key, 'a variable name'))}</key>\n      ${string(plain(value, key))}`)
     .join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -191,7 +203,7 @@ ${env}
 
 function unit(o: ServiceOptions): string {
   const env = Object.entries(o.environment)
-    .map(([key, value]) => `Environment=${quote(`${key}=${value}`)}`)
+    .map(([key, value]) => `Environment=${quote(`${plain(key, 'a variable name')}=${plain(value, key)}`)}`)
     .join('\n')
   return `[Unit]
 Description=just-standards runner: keeps this machine connected to the just-standards web app
@@ -215,6 +227,16 @@ WantedBy=default.target
 /** systemd expands `%` specifiers in these settings: a literal one is doubled. */
 const percent = (value: string) => value.replace(/%/g, '%%')
 
+/**
+ * A value as a service file may hold it: no control characters, which would end a systemd setting and start another
+ * (a newline in a variable injecting lines into the unit), and which a plist can't hold.
+ */
+function plain(value: string, what = 'a value'): string {
+  if ([...value].some(c => c.charCodeAt(0) < 0x20 || c.charCodeAt(0) === 0x7f))
+    throw new Error(`${what} has a control character (a newline, a tab), which a service file can't hold; nothing was installed`)
+  return value
+}
+
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 /** `xml` undone, with the other entities a hand-edited plist may use. */
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
@@ -225,7 +247,7 @@ const unxml = (value: string) =>
       : (ENTITIES[name.toLowerCase()] ?? whole),
   )
 // systemd expands `%` specifiers even inside quotes.
-const quote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
+const quote = (value: string) => `"${plain(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
 /** `quote`'s inside undone. */
 const unquote = (value: string) => value.replace(/\\(.)|%%/g, (whole, escaped: string | undefined) => escaped ?? '%')
 
