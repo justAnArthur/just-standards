@@ -84,5 +84,5 @@ It never sends tokens or credentials, and outside a fix or check run it sends no
 | `RUNNER_CONFIG_DIR`  | `~/.config/just-standards-runner` | the config, the last heartbeat, the log |
 | `RUNNER_SCAN_ROOTS`  | `~/Projects`                      | comma-separated folders searched for checkouts |
 | `RUNNER_DATA_DIR`    | `~/.local/share/just-standards-runner` | fix runs' workspaces, records and logs; check runs' folders while they run |
-| `PSI_KEY`            | none                              | this machine's PageSpeed Insights key for check runs (for the service, set it in its plist or unit yourself: it isn't copied there) |
+| `PSI_KEY`            | none                              | this machine's PageSpeed Insights key for check runs. `service install` puts it in the service's environment: the shell's, else the one the installed service already had, so a reinstall keeps it. The plist or unit is then readable by you alone (0600) |
 | `STANDARDS_BIN`      | the `just-standards` installed with the runner | the just-standards CLI fix runs use: a path, or a name on PATH (e.g. a checkout's `engine/cli/standards.ts`) |
