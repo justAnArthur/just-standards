@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Fetch } from './api/index.ts'
@@ -232,6 +232,50 @@ describe('status, service, disconnect', () => {
     await expect(stat(plist)).rejects.toThrow()
     await expect(stat(join(h.configDir, 'config.json'))).rejects.toThrow()
     expect(await main(['status'], h.deps)).toBe(1)
+  })
+
+  test('service install keeps PSI_KEY: an existing key is kept, a key in the shell wins, none gives no entry; the file is 0600', async () => {
+    const h = await connected([])
+    const plist = join(h.home, 'Library/LaunchAgents/dev.justanarthur.standards-runner.plist')
+    // no key anywhere: no entry
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).not.toContain('PSI_KEY')
+    expect((await stat(plist)).mode & 0o777).toBe(0o600)
+
+    // a key in the shell, with characters the plist escapes
+    const key = 'AIza<k&"y>%1'
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: key } })).toBe(0)
+    expect(await readFile(plist, 'utf8')).toContain('<key>PSI_KEY</key>\n      <string>AIza&lt;k&amp;&quot;y&gt;%1</string>')
+    expect(h.out.join('\n')).toContain('PSI_KEY is in its environment (from this shell)')
+    expect(h.out.join('\n')).not.toContain(key)
+
+    // reinstalled from a shell without it: kept, read back unescaped; a file left with wider rights is narrowed
+    await chmod(plist, 0o644)
+    h.out.length = 0
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).toContain('<string>AIza&lt;k&amp;&quot;y&gt;%1</string>')
+    expect(h.out.join('\n')).toContain('kept from the service installed before')
+    expect((await stat(plist)).mode & 0o777).toBe(0o600)
+
+    // a key in the shell wins over the kept one
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: 'AIza-new' } })).toBe(0)
+    const written = await readFile(plist, 'utf8')
+    expect(written).toContain('<string>AIza-new</string>')
+    expect(written).not.toContain('AIza&lt;')
+  })
+
+  test('on Linux the unit keeps PSI_KEY too, read back through its quoting', async () => {
+    const h = await connected([], 'linux')
+    const unitFile = join(h.home, '.config/systemd/user/just-standards-runner.service')
+    const key = 'AIza"\\%x'
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, PSI_KEY: key } })).toBe(0)
+    expect(await readFile(unitFile, 'utf8')).toContain('Environment="PSI_KEY=AIza\\"\\\\%%x"')
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(unitFile, 'utf8')).toContain('Environment="PSI_KEY=AIza\\"\\\\%%x"')
+    expect((await stat(unitFile)).mode & 0o777).toBe(0o600)
+    await rm(unitFile)
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(unitFile, 'utf8')).not.toContain('PSI_KEY')
   })
 
   test('service install refuses a script bunx unpacked into a temp folder', async () => {

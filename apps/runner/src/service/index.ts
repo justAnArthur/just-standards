@@ -1,6 +1,6 @@
 // The opt-in background service: a launchd LaunchAgent on macOS, a systemd user unit on Linux. Commands go through an
 // injectable runner so tests check them without touching the real launchd or systemd.
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 export const label = 'dev.justanarthur.standards-runner'
@@ -74,10 +74,14 @@ export function service(o: ServiceOptions): Service | undefined {
 export const unsupported = (platform: string) =>
   `a background service isn't supported on ${platform}; keep \`just-standards-runner start\` running in a terminal instead`
 
-/** Writes the service file and starts it; throws with the command's output when the last command fails. */
+/**
+ * Writes the service file and starts it; throws with the command's output when the last command fails. The file may
+ * hold a secret (PSI_KEY), so it is readable by this user alone, also when it was there before with wider rights.
+ */
 export async function install(s: Service, run: RunCommand): Promise<void> {
   await mkdir(dirname(s.path), { recursive: true })
-  await writeFile(s.path, s.contents, { mode: 0o644 })
+  await writeFile(s.path, s.contents, { mode: 0o600 })
+  await chmod(s.path, 0o600)
   for (const [i, argv] of s.install.entries()) {
     const result = await run(argv)
     const optional = s.kind === 'launchd' && i === 0
@@ -115,6 +119,32 @@ export const runCommand: RunCommand = async argv => {
   } catch (error) {
     return { code: 127, stdout: '', stderr: error instanceof Error ? error.message : String(error) }
   }
+}
+
+/**
+ * The variables an installed service file starts the runner with, read back from it (unescaped as it was written);
+ * empty when there is no file.
+ */
+export async function installedEnvironment(s: Service): Promise<Record<string, string>> {
+  const contents = await readFile(s.path, 'utf8').catch(() => '')
+  return s.kind === 'launchd' ? plistEnvironment(contents) : unitEnvironment(contents)
+}
+
+function plistEnvironment(contents: string): Record<string, string> {
+  const dict = /<key>EnvironmentVariables<\/key>\s*<dict>([\s\S]*?)<\/dict>/.exec(contents)?.[1] ?? ''
+  const env: Record<string, string> = {}
+  for (const [, key, value] of dict.matchAll(/<key>([\s\S]*?)<\/key>\s*<string>([\s\S]*?)<\/string>/g)) env[unxml(key!)] = unxml(value!)
+  return env
+}
+
+function unitEnvironment(contents: string): Record<string, string> {
+  const env: Record<string, string> = {}
+  for (const [, quoted] of contents.matchAll(/^Environment="((?:[^"\\]|\\.)*)"$/gm)) {
+    const pair = unquote(quoted!)
+    const at = pair.indexOf('=')
+    if (at > 0) env[pair.slice(0, at)] = pair.slice(at + 1)
+  }
+  return env
 }
 
 function plist(o: ServiceOptions): string {
@@ -186,8 +216,18 @@ WantedBy=default.target
 const percent = (value: string) => value.replace(/%/g, '%%')
 
 const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/** `xml` undone, with the other entities a hand-edited plist may use. */
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const unxml = (value: string) =>
+  value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, name: string) =>
+    name[0] === '#'
+      ? String.fromCodePoint(name[1]?.toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10))
+      : (ENTITIES[name.toLowerCase()] ?? whole),
+  )
 // systemd expands `%` specifiers even inside quotes.
 const quote = (value: string) => `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
+/** `quote`'s inside undone. */
+const unquote = (value: string) => value.replace(/\\(.)|%%/g, (whole, escaped: string | undefined) => escaped ?? '%')
 
 const exists = (path: string) =>
   stat(path).then(
