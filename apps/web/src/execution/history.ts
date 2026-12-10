@@ -69,13 +69,15 @@ const columns = {
 }
 
 /** A row with its machine's columns as one field, and its error as its pages tell it. */
-const withMachine = <T extends { machineName: string | null; machinePlatform: string | null; error: string | null; sandboxReason: string | null }>({
+const withMachine = <
+  T extends { machineName: string | null; machinePlatform: string | null; executor: string; error: string | null; sandboxReason: string | null },
+>({
   machineName,
   machinePlatform,
   ...row
 }: T) => ({
   ...row,
-  error: sandboxError(row.error, row.sandboxReason),
+  error: sandboxError(row),
   machine: machineName ? { name: machineName, platform: machinePlatform ?? '' } : null,
 })
 

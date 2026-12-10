@@ -17,13 +17,13 @@ export const NOT_CLAIMED = 'your machine didn’t pick the run up; run it again 
 export const STOPPED_REPORTING = 'your machine’s runner stopped reporting: the machine went offline or the runner was stopped. The results it stored are kept.'
 export const RAN_TOO_LONG = 'it ran for an hour on your machine, the longest a check run may. The results it stored are kept.'
 
-/** Whether the person owns the GitHub account: only an owner's machine gets the websites' bypass secrets. */
-export async function ownsAccount(db: Db, accountId: string, userId: string): Promise<boolean> {
-  const [owner] = await db
-    .select({ userId: membership.userId })
+/** The person's role in the GitHub account, as of the last sync; undefined when they aren't in it. Only owners' machines get its App tokens and bypass secrets. */
+export async function roleIn(db: Db, accountId: string, userId: string): Promise<'owner' | 'member' | undefined> {
+  const [found] = await db
+    .select({ role: membership.role })
     .from(membership)
-    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId), eq(membership.role, 'owner')))
-  return Boolean(owner)
+    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId)))
+  return found?.role
 }
 
 /** What a website checked on a non-owner's machine, without its bypass secret, says in its log and failed cells. */
@@ -125,15 +125,17 @@ export async function staleMachineRuns(db: Db, runs: MachineRun[], now = Date.no
 }
 
 /**
- * A sandbox run's error as its pages show it: with why it went to Vercel Sandbox when it could have gone to a machine,
- * and, when Vercel Sandbox refused it for the plan's usage limit (402), that it is over that limit until it resets.
+ * A run's error as its pages show it. For a run on Vercel Sandbox alone (another executor's errors, such as Claude's
+ * own usage limit on a machine, are left as they are): with why it went there when it could have gone to a machine,
+ * and, when Vercel Sandbox refused it with a 402 (the plan's usage limit), until when, from Vercel's own reset time.
  */
-export function sandboxError(error: string | null, sandboxReason: string | null): string | null {
-  if (!error) return error
-  const overLimit = /\b402\b/.test(error) || /usage limit/i.test(error)
-  if (overLimit) {
-    const reset = /\breset[s]?\s+(?:on|at)\s+([^.;\n)]+)/i.exec(error)?.[1]?.trim() ?? /\b\d{4}-\d{2}-\d{2}(?:[T ][\d:]+Z?)?\b/.exec(error)?.[0]
-    const limit = `Vercel Sandbox is over its Hobby plan usage limit until ${reset ?? 'the limit resets (see the Vercel dashboard\u2019s Usage page)'}`
+export function sandboxError(run: { executor: string; error: string | null; sandboxReason: string | null }): string | null {
+  const { error, sandboxReason } = run
+  if (!error || run.executor !== 'sandbox') return error
+  if (/\bStatus code 402\b/.test(error)) {
+    const iso = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})\b/.exec(error)?.[0]
+    const resetAt = iso && !Number.isNaN(Date.parse(iso)) ? at(new Date(iso)) : undefined
+    const limit = `Vercel Sandbox is over its Hobby plan usage limit until ${resetAt ?? 'the limit resets (see the Vercel dashboard\u2019s Usage page)'}`
     return `${sandboxReason ? `${limit}, and this run went there because ${sandboxReason}.` : `${limit}.`}\n${error}`
   }
   return sandboxReason ? `It ran in Vercel Sandbox because ${sandboxReason}.\n${error}` : error
