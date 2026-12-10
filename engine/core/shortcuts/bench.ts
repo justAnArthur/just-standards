@@ -2,6 +2,7 @@
 // blocking finding on a PR that has nothing to block. A change to the taxonomy, the prompts or the models runs it.
 import { join } from 'node:path'
 import { z } from 'zod'
+import { run } from '../shell/index.ts'
 import { expandHome } from '../workspace/index.ts'
 import { reviewPullRequest, type ReviewOptions, type ShortcutReview } from './review.ts'
 
@@ -69,7 +70,10 @@ export async function runBench(cases: BenchCase[], options: Omit<ReviewOptions, 
       const checkout = expandHome(c.path ?? `~/Projects/${c.repo}`)
       let s: Scored
       try {
-        s = score(c, await inCheckout(checkout, () => reviewPullRequest(c.repo, c.pr, { ...options, checkout })))
+        // keyed on the repository, so two spellings of one checkout or two worktrees of one repo share the lock
+        const common = await run(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], checkout)
+        if (!common.ok) throw new Error(`${checkout} is not a git checkout`)
+        s = score(c, await inCheckout(common.stdout.trim(), () => reviewPullRequest(c.repo, c.pr, { ...options, checkout })))
       } catch (error) {
         const why = error instanceof Error ? error.message : String(error)
         s = { case: c, found: [], missed: c.expect.map(e => ({ note: e.note, must: e.must })), falseBlocking: [], cost_usd: 0, error: why }

@@ -15,7 +15,8 @@
   pr: 20
   expect:
     - { class: [S2], file: lib/inquiries/submit.ts, must: true, note: "the admin link falls back to the request's Host header" }
-    - { class: [S7], file: lib/inquiries/submit.ts, must: true, note: "a public form that mails any address, with no rate limit" }
+    # the form's action is in submit.ts and the mail goes out in mail.ts: either is the place
+    - { class: [S7], file: lib/inquiries/, must: true, note: "a public form that mails any address, with no rate limit" }
 - repo: utegsk/camasys
   pr: 893
   path: ~/Projects/utegsk/camasys

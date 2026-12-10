@@ -249,7 +249,7 @@ describe('standards review-pr', () => {
   test('junk: a checkout of another repo, or a bad --samples, is refused before any judge runs', async () => {
     const other = cli('review-pr', 'acme/other', '7')
     expect(other.code).toBe(1)
-    expect(other.stderr).toContain('not acme/other: pass --path to a checkout of acme/other')
+    expect(other.stderr).toContain('no remote of')
     for (const bad of ['0', 'x', '5']) expect(cli('review-pr', 'acme/site', '7', '--samples', bad).stderr).toContain('--samples is 1 to 4')
     expect(cli('review-pr', 'bench', '--samples', '0').stderr).toContain('--samples is 1 to 4')
   })

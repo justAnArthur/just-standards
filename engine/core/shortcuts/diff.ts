@@ -6,6 +6,8 @@ export interface DiffLine {
   text: string
   /** its line in the new file; a removed line's in the old one */
   line: number
+  /** where it is in the new file: a removed line's is the line that took its place */
+  at: number
   /** which hunk of its file it is in: a quote never spans two */
   hunk: number
 }
@@ -14,6 +16,8 @@ export interface DiffFile {
   path: string
   /** the diff's header says the file is new */
   added: boolean
+  /** the diff's header says the file is deleted: its lines exist only in the old one */
+  deleted: boolean
   lines: DiffLine[]
 }
 
@@ -38,13 +42,13 @@ export function parseDiff(diff: string): DiffFile[] {
       const kind = raw[0]
       if (kind === '\\') continue // `\ No newline at end of file`
       if (kind === '+') {
-        file.lines.push({ kind, text: raw.slice(1), line: line++, hunk })
+        file.lines.push({ kind, text: raw.slice(1), line, at: line++, hunk })
         newLeft--
       } else if (kind === '-') {
-        file.lines.push({ kind, text: raw.slice(1), line: old++, hunk })
+        file.lines.push({ kind, text: raw.slice(1), line: old++, at: line, hunk })
         oldLeft--
       } else {
-        file.lines.push({ kind: ' ', text: raw.slice(1), line: line++, hunk })
+        file.lines.push({ kind: ' ', text: raw.slice(1), line, at: line++, hunk })
         old++
         oldLeft--
         newLeft--
@@ -52,13 +56,14 @@ export function parseDiff(diff: string): DiffFile[] {
       continue
     }
     if (raw.startsWith('diff --git ')) {
-      file = { path: raw.match(/ b\/(.+)$/)?.[1] ?? '', added: false, lines: [] }
+      file = { path: raw.match(/ b\/(.+)$/)?.[1] ?? '', added: false, deleted: false, lines: [] }
       files.push(file)
       header = true
       continue
     }
     if (!file) continue
     if (header && raw.startsWith('new file mode')) file.added = true
+    else if (header && raw.startsWith('deleted file mode')) file.deleted = true
     else if (header && (raw.startsWith('--- ') || raw.startsWith('+++ '))) {
       const path = raw.slice(4).replace(/^[ab]\//, '')
       // a deleted file has no new path: it stays under the old one
@@ -82,8 +87,8 @@ const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
 export const MIN_QUOTE = 12
 
 /**
- * Where a quote sits in a file's diff: the line of the first changed line it covers, or undefined when the diff
- * doesn't hold it. The quote must lie in one hunk and cover at least one added or removed line: context alone is
+ * Where a quote sits in the new file: its first added line, or where the lines it removes were (in a deleted file, their
+ * old line); undefined when the diff doesn't hold it. The quote must lie in one hunk and cover at least one added or removed line: context alone is
  * code the PR didn't write. Whitespace is squashed on both sides.
  */
 export function locate(file: DiffFile, quote: string): number | undefined {
@@ -98,8 +103,9 @@ export function locate(file: DiffFile, quote: string): number | undefined {
       if (!joined.includes(wanted)) continue
       // a window that holds the quote without its last line is a wider one around an earlier match: not this quote
       const needsEnd = !squash(texts.slice(start, end).join(' ')).includes(wanted)
-      const changed = file.lines.slice(start, end + 1).find(l => l.kind !== ' ')
-      if (needsEnd && changed) return changed.line
+      const window = file.lines.slice(start, end + 1)
+      const changed = window.find(l => l.kind === '+') ?? window.find(l => l.kind === '-')
+      if (needsEnd && changed) return file.deleted ? changed.line : changed.at
       break
     }
   }
@@ -118,11 +124,12 @@ const GENERATED_PATH = [
   /\.min\.(js|css)$/,
 ]
 /** A generator's mark, as the opening comment of a new file. */
-const GENERATED_MARK = /^\s*(\/\/|#|\/\*+|\*|<!--|--)\s*(@generated(?![\w-])|(this file (is|was) )?(auto-?generated|automatically generated)\b|do not edit\b)/i
+const GENERATED_MARK = /^\s*(\/\/|#|\/\*+|\*|<!--|--)\s*(@generated(?![\w-])|(this file (is|was) )?(auto-?generated|automatically generated)\b)/i
 
 /**
- * A `git diff` with generated files left out: those a path says a generator writes, and new files whose opening
- * comment says one wrote them (an edit to an existing file is always reviewed, whatever it says). Returns the diff that
+ * A `git diff` with generated files left out of what the judges read: those a path says a generator writes, and new
+ * files whose opening comment says one wrote them (an edit to an existing file is always read, whatever it says).
+ * Findings are still grounded in the whole diff, so a file that only claims to be generated can't hide one. Returns the diff that
  * remains and the paths left out, for the reviewers and the report to name.
  */
 export function withoutGenerated(diff: string) {

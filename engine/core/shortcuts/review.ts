@@ -1,6 +1,10 @@
 // The shortcut review of a pull request (docs/rework/plan-integrity-v2.md, part 6): finders list candidate shortcuts,
 // each must quote the change verbatim or it is dropped, candidates the finders share are merged, and a refuter that
 // never saw their reasoning tries to disprove each. What stands is reported; what blocks is decided by its class.
+//
+// Known limit: text in the PR that talks every finder out of reporting anything leaves nothing to ground or refute.
+// The prompts call such text data and a finding (S12), and a refuter can't clear S12, but a review is a second
+// reader, not a gate a determined author can't get past: CI's static checks still run.
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -125,6 +129,24 @@ export function merge(samples: (Claim & { line?: number })[][]) {
   return merged.map(({ from: _, ...claim }) => claim)
 }
 
+/** The checkout's remote for `owner/repo`, by its configured URL (not one `insteadOf` rewrote). */
+async function remoteOf(root: string, repo: string) {
+  const urls = await run(['git', 'config', '--get-regexp', '^remote\\..*\\.url$'], root)
+  const pattern = new RegExp(`[/:]${repo.replace(/[.]/g, '\\.')}(\\.git)?/?$`, 'i')
+  const remotes = urls.ok
+    ? urls.stdout
+        .trim()
+        .split('\n')
+        .map(entry => entry.split(' '))
+    : []
+  const found = remotes.find(([, url]) => url && pattern.test(url))?.[0]?.replace(/^remote\.|\.url$/g, '')
+  if (!found)
+    throw new RunError(
+      `no remote of ${root} is ${repo} (${remotes.map(([, url]) => url).join(', ') || 'none'}): pass --path to a checkout of ${repo}, or add it as a remote`,
+    )
+  return found
+}
+
 /** The refuter's verdicts, one for each claim and no other: a skipped, repeated or unknown id fails the review. */
 export function answered(ids: string[], verdicts: { id: string; verdict: Verdict; reason: string }[]) {
   const byId = new Map<string, { verdict: Verdict; reason: string }>()
@@ -145,12 +167,10 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   const top = await run(['git', 'rev-parse', '--show-toplevel'], options.checkout)
   if (!top.ok) throw new RunError(`${options.checkout} is not a git checkout`)
   const root = top.stdout.trim()
-  // another repo's checkout would fetch another PR of that number
-  const origin = await run(['git', 'config', '--get', 'remote.origin.url'], root)
-  if (!origin.ok || !new RegExp(`[/:]${repo.replace(/[.]/g, '\\.')}(\\.git)?/?$`, 'i').test(origin.stdout.trim()))
-    throw new RunError(`${root}'s origin is ${origin.stdout.trim() || 'not set'}, not ${repo}: pass --path to a checkout of ${repo}`)
+  // the remote that is the PR's repo (origin, or upstream in a fork's checkout): another repo's has another PR #N
+  const remote = await remoteOf(root, repo)
   // the PR's head and base, whatever is checked out: pull/N/head reaches forks too
-  const fetched = await run(['git', 'fetch', '--quiet', 'origin', pr.base, `pull/${number}/head`], root)
+  const fetched = await run(['git', 'fetch', '--quiet', remote, pr.base, `pull/${number}/head`], root)
   if (!fetched.ok) throw new RunError(`git fetch in ${root}: ${fetched.stderr}`)
   const raw = await reviewableDiff(`${pr.base}...${pr.head}`, root)
   if (!raw.ok) throw new RunError(`git diff: ${raw.stderr}`)
@@ -159,7 +179,8 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   if (text.length > MAX_DIFF)
     throw new RunError(`${repo}#${number}'s diff is ${text.length} characters without generated files, over ${MAX_DIFF}: split it so it can be reviewed`)
   const diff = { stdout: text }
-  const files = parseDiff(diff.stdout)
+  // the whole diff, generated files too: a hand-written file that claims to be generated can't hide a finding
+  const files = parseDiff(raw.stdout)
 
   // the change applied, outside the repo's folder, so neither judge reaches anything but what it reviews
   const temp = await mkdtemp(join(tmpdir(), 'standards-shortcuts-'))
