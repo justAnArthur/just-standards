@@ -180,7 +180,9 @@ function scriptAfterFlags(pm: string, rest: string[]) {
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!
     if (word.startsWith('-')) {
-      if (WORKSPACE_FLAGS.test(word) && !word.includes('=') && !BARE_FLAGS.test(word)) i++
+      // pnpm's -w is --workspace-root, which takes no value; npm's -w is --workspace <name>
+      const bare = BARE_FLAGS.test(word) || (pm === 'pnpm' && (word === '-w' || word === '--workspace-root'))
+      if (WORKSPACE_FLAGS.test(word) && !word.includes('=') && !bare) i++
       continue
     }
     return word === 'run' ? words.slice(i + 1).find(next => !next.startsWith('-')) : word
