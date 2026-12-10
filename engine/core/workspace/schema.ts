@@ -393,6 +393,9 @@ const PROPOSE_TAGS = new Set<Tag>(['stack', 'structure'])
 export const Item = ItemFields.transform((item, ctx) => {
   const tags = item.tags.length ? item.tags : item.category ? [item.category] : []
   if (tags.length === 0) ctx.addIssue({ code: 'custom', path: ['tags'], message: 'give tags (or the older category)' })
+  // a ratchet compares what the check counted; only a script check counts, so only its fail can be held to a baseline
+  if (item.ratchet && item.check.kind !== 'script')
+    ctx.addIssue({ code: 'custom', path: ['ratchet'], message: 'a ratchet item needs a script check that returns its findings' })
   const category = item.category ?? (tags[0] as Tag)
   const fix = item.fix ?? (tags.some(tag => PROPOSE_TAGS.has(tag)) ? 'propose' : 'auto')
   return { ...item, tags, category, fix }
