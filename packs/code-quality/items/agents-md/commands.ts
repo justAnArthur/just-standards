@@ -170,6 +170,24 @@ export function commandsOf(line: string) {
 
 const WORKSPACE_FLAGS = /^(--filter|-F|--cwd|-C|--workspace|-w|--workspaces|--dir|-r|--recursive|--prefix)(=|$)/
 
+/** Workspace flags that take no value. */
+const BARE_FLAGS = /^(-r|--recursive|--workspaces|-ws)$/
+
+/** The script a workspace-scoped command runs: past the flags (and the values they take) and an optional `run`. */
+function scriptAfterFlags(pm: string, rest: string[]) {
+  const words = [...rest]
+  if (pm === 'yarn' && words[0] === 'workspace') words.splice(0, 2)
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!
+    if (word.startsWith('-')) {
+      if (WORKSPACE_FLAGS.test(word) && !word.includes('=') && !BARE_FLAGS.test(word)) i++
+      continue
+    }
+    return word === 'run' ? words.slice(i + 1).find(next => !next.startsWith('-')) : word
+  }
+  return undefined
+}
+
 /** Why one command doesn't resolve in the repo; undefined when it does. */
 export function unresolved(words: string[], repo: Repo): string | undefined {
   const [first = '', ...rest] = words
@@ -182,8 +200,9 @@ export function unresolved(words: string[], repo: Repo): string | undefined {
       return `\`${shown}\` uses ${first}, but the repo locks its dependencies with ${repo.lockedWith}`
     if (sub === undefined || INSTALLS.has(sub)) return undefined
     const scripts = scoped ? repo.allScripts : new Set(Object.keys(repo.scripts))
-    // with a workspace flag the script is the last plain word (`bun --filter web build`, `yarn workspace web build`)
-    const name = sub === 'run' ? args[1] : scoped ? args.at(-1) : sub
+    // with a workspace flag the script is the first word after the flags and their values (`bun --filter web build`,
+    // `yarn workspace web build`); the words after it are the script's arguments (`migrate:create add_hours`)
+    const name = scoped ? scriptAfterFlags(first, rest) : sub === 'run' ? args[1] : sub
     if (sub === 'run' || scoped)
       return name && scripts.has(name)
         ? undefined

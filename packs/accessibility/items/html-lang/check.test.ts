@@ -36,3 +36,17 @@ test('junk: lang="en" on a Slovak page, a made-up tag and the og:locale spelling
 test('junk: a right lang on the home page alone fails on the inner page', async () => {
   expect(await htmlLang(homeOnly.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/o-nas: lang="en"') })
 })
+
+// a Slovak fleet list: model names, short specs, and `od … €` (from) on every car
+const fleet = `<h1>Vozový park</h1>${Array.from({ length: 12 }, (_, i) => `<p>Škoda Octavia ${i} · 5 miest · manuál · od ${30 + i} € na deň · do 2 kufrov</p>`).join('')}`
+const polish =
+  '<h1>Wypożyczalnia samochodów</h1><p>Jesteśmy wypożyczalnią samochodów w Krakowie. Oferujemy auta dla rodzin i firm, które można odebrać już rano. Ceny są bez ukrytych opłat, a przy dłuższym wynajmie także rabaty. Możesz wybrać auto, które ci odpowiada, lub zadzwonić do nas, jak jest z ubezpieczeniem. Tylko u nas jest też obsługa przez całą dobę, czy to w dzień, czy w nocy.</p>'
+const slavic = site({ '/vozovy-park': html('', fleet, 'sk'), '/pl': html('', polish, 'sk') })
+afterAll(() => slavic.server.stop(true))
+
+test("a Slovak price list's `od … €` doesn't read as Polish; a Polish page declared sk still fails", async () => {
+  const outcome = await htmlLang(slavic.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).not.toContain('/vozovy-park')
+  expect(outcome.evidence).toContain('/pl: lang="sk", but the copy reads as Polish (pl)')
+})

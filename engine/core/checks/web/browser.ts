@@ -32,6 +32,7 @@ const IDLE_TIMEOUT_MS = 8000
 const SETTLE_MS = 1000
 /** A visit that takes longer (a page that never stops, a probe that hangs) is cut off: its context is closed. */
 const VISIT_TIMEOUT_MS = 90_000
+const CUT = 'cut off after'
 const CLOSE_TIMEOUT_MS = 5000
 /** Of a request's body, what a visit keeps. */
 const MAX_BODY_CHARS = 4096
@@ -306,8 +307,13 @@ async function politely<T>(url: string, fn: () => Promise<T>) {
 }
 
 /** Loads `url` in a fresh context and collects what `options` asks for. Never throws: a page that fails to load has `error`. */
-export function visit(url: string, options: VisitOptions): Promise<Visit> {
-  return politely(url, () => visitNow(url, options))
+export async function visit(url: string, options: VisitOptions): Promise<Visit> {
+  const first = await politely(url, () => visitNow(url, options))
+  if (!first.error?.startsWith(CUT)) return first
+  // A visit cut off by the deadline is tried once more: a page or a shared browser busy for a moment says nothing about
+  // the page. A second cut stands, and says it was the second.
+  const again = await politely(url, () => visitNow(url, options))
+  return again.error?.startsWith(CUT) ? { ...again, error: `${again.error}, twice` } : again
 }
 
 async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
@@ -342,6 +348,8 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
       }
       const page = await context.newPage()
       let cut = false
+      /** What the visit was doing, for a visit the deadline cuts off. */
+      let phase = 'loading the page'
       const deadline = setTimeout(() => {
         cut = true
         void context.close().catch(() => {})
@@ -394,6 +402,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         else if (headers['cf-mitigated'] === 'challenge') result.challenged = 'Cloudflare'
         if (result.challenged) return result
         site = siteOf(hostOf(result.final))
+        phase = 'waiting for the page to settle'
         await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {})
         await page.waitForTimeout(SETTLE_MS)
         await Promise.all(pending)
@@ -404,12 +413,15 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
           return tracking ? { name, domain, tracking } : { name, domain }
         })
         interacted = true
+        phase = 'running axe'
         if (options.axe) result.axe = await runAxe(page)
+        phase = 'reading the page'
         if (options.probe) result.probe = await options.probe(page, result)
+        phase = 'tabbing through the page'
         if (options.tabs) result.keyboard = await tabThrough(page, options.tabs)
         await Promise.all(pending)
       } catch (error) {
-        result.error = cut ? `cut off after ${VISIT_TIMEOUT_MS / 1000} s` : (error as Error).message.split('\n')[0]
+        result.error = cut ? `${CUT} ${VISIT_TIMEOUT_MS / 1000} s ${phase}` : (error as Error).message.split('\n')[0]
       } finally {
         clearTimeout(deadline)
       }

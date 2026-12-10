@@ -1,5 +1,5 @@
 id: i18n
-version: 5
+version: 6
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
@@ -12,6 +12,9 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 6
+    date: 2026-12-10
+    notes: "copy-language v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese. locales-reachable v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."
   - version: 5
     date: 2026-12-10
     notes: "switcher v4, locales-reachable v3, copy-language v3, hreflang v3, unknown-locale v3 (fix): the home page and crawled pages are read as visitors see them, with React's inline swaps of finished Suspense boundaries applied."

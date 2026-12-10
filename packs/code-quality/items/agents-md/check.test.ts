@@ -62,3 +62,20 @@ test('without a package.json, each task needs a command in code', async () => {
   const outcome = await run({ 'AGENTS.md': '```\nuv sync\nmake test\nruff check\nmake build\n```\n' })
   expect(outcome).toEqual({ state: 'fail', evidence: "AGENTS.md: doesn't show how to run" })
 })
+
+test('a workspace command runs the first word after its flags; the words after it are that script arguments', async () => {
+  const root = JSON.stringify({ scripts: { dev: 'turbo dev', build: 'turbo build', test: 'turbo test', lint: 'turbo lint' } })
+  const app = JSON.stringify({ name: '@acme/www', scripts: { 'migrate:create': 'payload migrate:create', build: 'next build' } })
+  const doc = (line: string) => `## Commands\n\n\`\`\`sh\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\n${line}\n\`\`\`\n`
+  const files = { 'package.json': root, 'apps/www/package.json': app, 'pnpm-lock.yaml': '' }
+  for (const line of [
+    'pnpm --filter @acme/www migrate:create add_branch_hours',
+    'pnpm --filter=@acme/www run migrate:create add_branch_hours',
+    'pnpm -r build',
+    'yarn workspace @acme/www migrate:create add_hours',
+  ])
+    expect((await run({ ...files, 'AGENTS.md': doc(line) })).state).toBe('pass')
+  // junk: the arguments don't hide a script that doesn't exist
+  const missing = await run({ ...files, 'AGENTS.md': doc('pnpm --filter @acme/www migrate:fresh add_branch_hours') })
+  expect(missing).toMatchObject({ state: 'fail', evidence: expect.stringContaining('runs a script migrate:fresh that no package.json has') })
+})

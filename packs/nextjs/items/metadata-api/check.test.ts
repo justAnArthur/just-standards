@@ -127,3 +127,18 @@ test('junk: a factory layout does not excuse head tags by hand, an empty title, 
   })
   expect(local).toEqual({ state: 'fail', evidence: 'app/layout.tsx renders no <html>, itself or through an imported layout' })
 })
+
+test("global-error's <title> passes: Next supports no metadata there; other head tags, or a <title> elsewhere, still fail", async () => {
+  const meta = "export const metadata = { title: 'Acme', description: 'Car rental in Bratislava.' }"
+  const globalError = (head: string) =>
+    `'use client'\nexport default function GlobalError() {\n  return <html lang="en"><body>${head}<h1>Something went wrong</h1></body></html>\n}\n`
+  const ok = await run({ 'src/app/layout.tsx': layout(meta), 'src/app/global-error.tsx': globalError('<title>Error</title>') })
+  expect(ok.state).toBe('pass')
+  const meta2 = await run({ 'src/app/layout.tsx': layout(meta), 'src/app/global-error.tsx': globalError('<meta name="robots" content="noindex" />') })
+  expect(meta2.state).toBe('fail')
+  const elsewhere = await run({
+    'src/app/layout.tsx': layout(meta),
+    'src/app/blog/global-error.tsx': globalError('<title>Error</title>'),
+  })
+  expect(elsewhere.state).toBe('fail')
+})
