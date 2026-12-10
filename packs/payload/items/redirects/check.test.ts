@@ -55,3 +55,33 @@ test('junk: a getRedirects helper nothing calls fails', async () => {
 test('junk: a redirect component no page renders fails', async () => {
   expect((await run({ ...plugin, ...reader, ...component })).state).toBe('fail')
 })
+
+test('a collections constant counts; a proxy gets the redirects from a route handler over HTTP and answers through a helper', async () => {
+  const outcome = await run({
+    'src/routing/redirects.ts':
+      "export const REDIRECT_TARGETS: ('pages' | 'posts')[] = ['pages', 'posts']\nexport const redirects = redirectsPlugin({ collections: REDIRECT_TARGETS })\n",
+    'src/routing/table.ts':
+      "export async function loadTable(payload) {\n  const { docs } = await payload.find({ collection: 'redirects', limit: 0 })\n  return docs\n}\n",
+    'src/app/(payload)/api/routing-table/route.ts':
+      "import { loadTable } from '@/routing/table'\nexport async function GET() {\n  return Response.json(await loadTable(payload))\n}\n",
+    'src/routing/tag.ts': "export const TABLE_PATH = '/api/routing-table'\n",
+    'src/routing/resolver.ts':
+      "import { TABLE_PATH } from './tag'\nexport async function getTable(origin: string) {\n  return (await fetch(new URL(TABLE_PATH, origin))).json()\n}\n",
+    'src/routing/respond.ts': 'export function redirectResponse(request, to, status) {\n  return NextResponse.redirect(new URL(to, request.url), status)\n}\n',
+    'src/proxy.ts':
+      "import { getTable } from '@/routing/resolver'\nimport { redirectResponse } from '@/routing/respond'\nexport async function proxy(request) {\n  const hit = (await getTable(request.nextUrl.origin)).find(r => r.from === request.nextUrl.pathname)\n  if (hit) return redirectResponse(request, hit.to, 301)\n}\n",
+  })
+  expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('src/proxy.ts answers with it through src/routing/respond.ts') })
+})
+
+test('junk: a route handler nobody fetches, and a proxy that answers but never gets the redirects, fail', async () => {
+  const outcome = await run({
+    ...plugin,
+    ...reader,
+    'src/app/api/table/route.ts':
+      "import { getRedirects } from '@/utilities/getRedirects'\nexport async function GET() {\n  return Response.json(await getRedirects())\n}\n",
+    'src/routing/respond.ts': 'export function redirectResponse(request, to) {\n  return NextResponse.redirect(new URL(to, request.url))\n}\n',
+    'src/proxy.ts': "import { redirectResponse } from '@/routing/respond'\nexport function proxy(request) {\n  return redirectResponse(request, '/')\n}\n",
+  })
+  expect(outcome.state).toBe('fail')
+})

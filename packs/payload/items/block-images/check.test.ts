@@ -53,7 +53,7 @@ test('fails naming the blocks with no picture', async () => {
     'src/blocks/cta.ts': block('Cta', 'cta'),
     'public/blocks/hero.png': png(480, 1),
   })
-  expect(outcome).toEqual({ state: 'fail', evidence: '1 of 2 blocks have no picture in the block picker (imageURL): cta' })
+  expect(outcome).toEqual({ state: 'fail', evidence: '1 of 2 blocks have no picture in the block picker (admin.images.thumbnail, or imageURL): cta' })
 })
 
 test('junk: a missing file, an empty or remote imageURL, a text file named .png, or a pixel fails', async () => {
@@ -123,5 +123,45 @@ test("junk: a tiny SVG, or a nested block's picture, isn't this block's picture"
       "export const Section: Block = { slug: 'section', fields: [{ name: 'inner', type: 'blocks', blocks: [{ slug: 'x', imageURL: '/blocks/x.png', fields: [] }] }] }\n",
     'public/blocks/x.png': png(480, 3),
   })
-  expect(nested.evidence).toContain('no picture in the block picker (imageURL): section')
+  expect(nested.evidence).toContain('no picture in the block picker (admin.images.thumbnail, or imageURL): section')
+})
+
+test("Payload 3's admin.images.thumbnail: a URL, { url, alt }, or a picture a shared helper builds", async () => {
+  const literal = await run({
+    ...types('hero', 'cta'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "admin: { images: { thumbnail: '/blocks/hero.png' } }, "),
+    'src/blocks/cta.ts': block('Cta', 'cta', "admin: { group: 'x', images: { thumbnail: { url: '/blocks/cta.png', alt: 'CTA' } } }, "),
+    'public/blocks/hero.png': png(480, 1),
+    'public/blocks/cta.png': png(480, 2),
+  })
+  expect(literal).toEqual({ state: 'pass', evidence: 'all 2 blocks show their own picture in the block picker' })
+  const helper = await run({
+    ...types('hero', 'cta'),
+    'src/blocks/admin.ts':
+      'export function blockAdmin(opts: { label: string; picture: string }): Block["admin"] {\n  return { images: { thumbnail: { url: dataUri(opts.picture), alt: opts.label } } }\n}\n',
+    'src/blocks/hero.ts': block('Hero', 'hero', "admin: blockAdmin({ label: 'Hero', picture: HERO.picture }), "),
+    'src/blocks/cta.ts': block('Cta', 'cta', "admin: blockAdmin({ label: 'CTA', picture: CTA.picture }), "),
+  })
+  expect(helper).toEqual({
+    state: 'pass',
+    evidence: "all 2 blocks show their own picture in the block picker; 2 of them made in code (a data URI), so their size wasn't measured",
+  })
+})
+
+test('junk: a helper that sets no thumbnail, a missing thumbnail file, or one built picture for two blocks fails', async () => {
+  const noThumb = await run({
+    ...types('hero'),
+    'src/blocks/admin.ts': "export function blockAdmin(opts: { label: string }) {\n  return { group: 'x', description: opts.label }\n}\n",
+    'src/blocks/hero.ts': block('Hero', 'hero', "admin: blockAdmin({ label: 'Hero' }), "),
+  })
+  expect(noThumb.state).toBe('fail')
+  const missing = await run({ ...types('hero'), 'src/blocks/hero.ts': block('Hero', 'hero', "admin: { images: { thumbnail: '/blocks/hero.png' } }, ") })
+  expect(missing.state).toBe('fail')
+  const shared = await run({
+    ...types('hero', 'cta'),
+    'src/blocks/admin.ts': 'export function blockAdmin(opts: { picture: string }) {\n  return { images: { thumbnail: dataUri(opts.picture) } }\n}\n',
+    'src/blocks/hero.ts': block('Hero', 'hero', 'admin: blockAdmin({ picture: SAME }), '),
+    'src/blocks/cta.ts': block('Cta', 'cta', 'admin: blockAdmin({ picture: SAME }), '),
+  })
+  expect(shared).toMatchObject({ state: 'fail', evidence: expect.stringContaining("can't tell them apart: hero, cta") })
 })
