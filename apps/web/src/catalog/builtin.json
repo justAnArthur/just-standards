@@ -440,7 +440,7 @@
  },
  {
   "id": "ai-visibility",
-  "version": 6,
+  "version": 7,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
@@ -594,7 +594,7 @@
    },
    {
     "id": "answers",
-    "version": 3,
+    "version": 4,
     "title": "The site answers what its customers ask",
     "label": "answers",
     "why": "people ask AI assistants the questions they would ask at the counter; a site that answers them in plain text gets quoted, one that doesn't sends them elsewhere",
@@ -640,6 +640,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-10",
+    "notes": "answers v4 (fix): an FAQ answer in a closed accordion panel marked hidden=\"until-found\" is on the page; one in a plain hidden panel is not."
+   },
    {
     "version": 6,
     "date": "2026-12-10",
@@ -1661,7 +1666,7 @@
  },
  {
   "id": "content",
-  "version": 5,
+  "version": 6,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -1716,7 +1721,7 @@
    },
    {
     "id": "facts",
-    "version": 4,
+    "version": 5,
     "title": "Name, address, contact and hours are stated in plain text",
     "label": "entity facts",
     "why": "AI assistants and local search quote a business's facts from its own site; facts that are missing, only in an image, or different in JSON-LD get answered wrong",
@@ -2076,6 +2081,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-10",
+    "notes": "facts v5 (fix): text in hidden=\"until-found\" panels and across line breaks is read as visitors read it."
+   },
    {
     "version": 5,
     "date": "2026-12-10",
@@ -5297,7 +5307,7 @@
  },
  {
   "id": "seo",
-  "version": 5,
+  "version": 6,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -5676,7 +5686,7 @@
    },
    {
     "id": "one-h1",
-    "version": 3,
+    "version": 4,
     "title": "One h1 per page",
     "label": "one h1",
     "why": "the h1 is what search engines, screen readers and AI summaries take as the page's subject; none or several blur it",
@@ -5832,7 +5842,7 @@
    },
    {
     "id": "organization",
-    "version": 3,
+    "version": 4,
     "title": "Who runs the site, in JSON-LD the page agrees with",
     "label": "organization",
     "why": "search engines and AI answers read who is behind the site and what it offers from schema.org data",
@@ -5926,7 +5936,7 @@
    },
    {
     "id": "faq",
-    "version": 2,
+    "version": 3,
     "title": "FAQ markup says what the page says",
     "label": "faq schema",
     "why": "search engines and AI answers quote FAQPage questions and answers as the site's own words; markup whose answers aren't on the page is spam to Google and a wrong answer in an AI summary",
@@ -5998,6 +6008,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-10",
+    "notes": "one-h1 v4, faq v3, organization v4 (fix): a line break inside an element reads as a space (an h1 \"Európa<br>vlastným\" is two words, as on screen), and a closed accordion panel marked hidden=\"until-found\" is page text; plain hidden stays unseen."
+   },
    {
     "version": 5,
     "date": "2026-12-10",

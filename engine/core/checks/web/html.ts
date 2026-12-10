@@ -16,6 +16,27 @@ export interface Element {
 }
 
 /** Every element matching `selector`, with its attributes and text, using Bun's HTMLRewriter. */
+/** `tag` inside each selector of a list: `h1, meta[a="b,c"]` and `br` give `h1 br, meta[a="b,c"] br`. */
+function within(selector: string, tag: string) {
+  const parts: string[] = []
+  let depth = 0
+  let quote = ''
+  let start = 0
+  for (let i = 0; i < selector.length; i++) {
+    const char = selector[i]!
+    if (quote) quote = char === quote ? '' : quote
+    else if (char === '"' || char === "'") quote = char
+    else if (char === '[' || char === '(') depth++
+    else if (char === ']' || char === ')') depth--
+    else if (char === ',' && depth === 0) {
+      parts.push(selector.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(selector.slice(start))
+  return parts.map(part => `${part.trim()} ${tag}`).join(', ')
+}
+
 export async function select(html: string, selector: string): Promise<Element[]> {
   const found: Element[] = []
   const rewriter = new HTMLRewriter().on(selector, {
@@ -26,6 +47,13 @@ export async function select(html: string, selector: string): Promise<Element[]>
     text(chunk) {
       const last = found.at(-1)
       if (last) last.text += chunk.text
+    },
+  })
+  // a line break inside the element is a space where it is read: `Európa<br>vlastným` is two words, as on screen
+  rewriter.on(within(selector, 'br'), {
+    element() {
+      const last = found.at(-1)
+      if (last) last.text += ' '
     },
   })
   await rewriter.transform(new Response(html)).text()

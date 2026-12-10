@@ -1,5 +1,5 @@
 id: faq
-version: 2
+version: 3
 title: FAQ markup says what the page says
 label: faq schema
 why: search engines and AI answers quote FAQPage questions and answers as the site's own words; markup whose answers aren't on the page is spam to Google and a wrong answer in an AI summary
