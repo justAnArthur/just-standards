@@ -259,10 +259,11 @@ export function functionSpan(text: string, at: number): [number, number] | undef
     else if (depth === 0 && char === '=' && text[i + 1] === '>') {
       const rest = text.slice(i + 2).match(/^\s*/)?.[0].length ?? 0
       const start = i + 2 + rest
-      // a curried arrow, `(a) => (b) => …`: the span runs to the end of the inner one
-      if (text[start] === '(' && /^\s*(:[^=;{]*)?=>/.test(text.slice(closing(text, start) + 1))) {
-        const inner = functionSpan(text, start)
-        if (inner) return [lineAt(text, at), inner[1]]
+      // a curried arrow, `(a) => (b) => …` or `(a) => async <T>(b) => …`: the span runs to the end of the inner one
+      const inner = text.slice(start).match(/^(?:async\s*)?(?:<[^<>()]*>\s*)?\(/)
+      if (inner && /^\s*(:[^=;{]*)?=>/.test(text.slice(closing(text, start + inner[0].length - 1) + 1))) {
+        const span = functionSpan(text, start)
+        if (span) return [lineAt(text, at), span[1]]
       }
       if ('{(['.includes(text[start] as string)) return [lineAt(text, at), lineAt(text, closing(text, start))]
       return [lineAt(text, at), lineAt(text, start)]
