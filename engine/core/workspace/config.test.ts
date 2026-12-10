@@ -106,6 +106,7 @@ describe('standards worker', () => {
       allow: [],
       // the defaults a worker preset gets: a cost cap per run and its reviewer's models
       max_cost_usd: 10,
+      context_window: 200_000,
       review: { must_model: 'claude-opus-5-5', model: 'claude-sonnet-5-5', effort: 'high' },
     })
 

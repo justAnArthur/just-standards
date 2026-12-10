@@ -195,6 +195,8 @@ describe('standards fix', () => {
     expect(init.argv.slice(-2)).toEqual(['--add-dir', join(import.meta.dir, '../../../packs/repo')])
     expect(init.argv).not.toContain('--permission-prompt-tool')
     expect(init.argv).not.toContain('--effort')
+    // the session compacts at the worker's context window, not at the model's 1M
+    expect(init.argv.slice(init.argv.indexOf('--autocompact'), init.argv.indexOf('--autocompact') + 2)).toEqual(['--autocompact', '200000'])
     expect(text.message.content[0].text).toContain('Bring Acme / widgets up to standard')
 
     expect(await git(worktree, 'branch', '--show-current')).toBe('standards/widgets-readme')

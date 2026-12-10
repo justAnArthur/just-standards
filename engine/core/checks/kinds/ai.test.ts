@@ -283,6 +283,20 @@ describe('ai check against a page that talks to the judge', () => {
     expect(outcome.evidence).toContain('left out text addressed to the judge')
   })
 
+  test('what the judge cost comes with its outcome, a verdict or not', async () => {
+    const answer = (output: object) => writeFileSync(join(dir, 'output.json'), JSON.stringify(output))
+    answer({ is_error: false, result: '', total_cost_usd: 0.0031, structured_output: { state: 'pass', evidence: 'Fine.', quote: 'Some text.' } })
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())).toMatchObject({ state: 'pass', cost_usd: 0.0031 })
+    // a made-up quote is no verdict, but its turns were paid for
+    answer({ is_error: false, result: '', total_cost_usd: 0.002, structured_output: { state: 'pass', evidence: 'Fine.', quote: 'Not on the page at all.' } })
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())).toMatchObject({ state: 'error', cost_usd: 0.002 })
+    answer({ is_error: true, result: 'Overloaded', total_cost_usd: 0.0007 })
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())).toMatchObject({ state: 'error', cost_usd: 0.0007 })
+    // a judge that reports no cost leaves none
+    judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())).not.toHaveProperty('cost_usd')
+  })
+
   test("the judge in a checkout loads none of its settings or MCP servers, and sees none of the run's secrets", async () => {
     const restore = setEnv({ GH_TOKEN: 'ghs_test_repo', NODE_AUTH_TOKEN: 'ghp_test_packages', STANDARDS_SECRET_CHECK_BYPASS: 'test-bypass-secret' })
     try {

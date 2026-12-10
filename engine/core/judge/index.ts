@@ -43,7 +43,8 @@ export interface JudgeOptions {
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 }
 
-export type Judged<T> = { ok: true; output: T; cost_usd?: number } | { ok: false; error: string }
+/** What a judge cost is paid whatever its verdict: a judge that gave none still cost its turns. */
+export type Judged<T> = { ok: true; output: T; cost_usd?: number } | { ok: false; error: string; cost_usd?: number }
 
 /** One judge's structured answer, or why there is none (not installed, not signed in, no answer). */
 export async function runJudge<T>({ cwd, model, schema, tools, prompt, effort }: JudgeOptions): Promise<Judged<T>> {
@@ -71,6 +72,7 @@ export async function runJudge<T>({ cwd, model, schema, tools, prompt, effort }:
   } catch {
     return { ok: false, error: judgeFailure(code, stdout, stderr) }
   }
-  if (output.is_error || !output.structured_output) return { ok: false, error: judgeFailure(code, stdout, stderr) }
-  return { ok: true, output: output.structured_output, cost_usd: output.total_cost_usd }
+  const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
+  if (output.is_error || !output.structured_output) return { ok: false, error: judgeFailure(code, stdout, stderr), ...cost }
+  return { ok: true, output: output.structured_output, ...cost }
 }

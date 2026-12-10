@@ -510,14 +510,16 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
   const judged = await runJudge<Verdict>({ cwd, model: check.model, schema: SCHEMA, tools: TOOLS, prompt: prompt(check, ctx, pages, nonce) })
-  if (!judged.ok) return { state: 'error', evidence: judged.error }
+  const cost = judged.cost_usd === undefined ? {} : { cost_usd: judged.cost_usd }
+  if (!judged.ok) return { state: 'error', evidence: judged.error, ...cost }
   const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source) : []
-  return verdictOf(
+  const outcome = verdictOf(
     judged.output,
     pages.map(page => page.fields),
     files,
     Boolean(ctx.asset.path),
   )
+  return { ...outcome, ...cost }
 }
 
 const MAX_SOURCE_BYTES = 1_000_000
