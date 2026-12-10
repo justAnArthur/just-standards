@@ -15,7 +15,8 @@ export interface Proc {
   exited: Promise<number | null>
   stderr: Promise<string>
 }
-export type Spawn = (argv: string[], options: { cwd: string }) => Proc
+/** `env` is added to the runner's own environment. */
+export type Spawn = (argv: string[], options: { cwd: string; env?: Record<string, string> }) => Proc
 
 export type Git = (argv: string[]) => Promise<{ code: number; stdout: string; stderr: string }>
 
@@ -343,8 +344,8 @@ export async function* linesOf(stream: ReadableStream<Uint8Array>): AsyncIterabl
 }
 
 /** The real processes. A stop is SIGTERM (the CLI ends its worker and records the run), then SIGKILL after 10 s. */
-export const bunSpawn: Spawn = (argv, { cwd }) => {
-  const child = Bun.spawn(argv, { cwd, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: process.env })
+export const bunSpawn: Spawn = (argv, { cwd, env }) => {
+  const child = Bun.spawn(argv, { cwd, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...env } })
   return {
     lines: linesOf(child.stdout),
     write: line => {
