@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { cellsOf, checkBusiness, statusOf } from './cells.ts'
+import { cellsOf, checkBusiness, selectCells, statusOf } from './cells.ts'
 import { loadWorkspace, type Result, type Workspace } from '../workspace/index.ts'
 import { fixPrompt } from '../fix/index.ts'
 
@@ -57,6 +57,26 @@ describe('cells', () => {
     // brand, content, accessibility, ai-visibility and ops
     expect(cells).toHaveLength(16)
     expect(cells.every(cell => cell.asset.id === 'site')).toBe(true)
+  })
+
+  test('a selection narrows to the named items and asset', () => {
+    const cells = selectCells(ws.businesses[0]!, ws, { items: ['seo/organization'], asset: 'site' })
+    expect(cells.map(cell => `${cell.asset.id} ${cell.item.key}`)).toEqual(['site seo/organization'])
+    expect(selectCells(ws.businesses[0]!, ws, {})).toHaveLength(16)
+  })
+
+  test('a named item the business does not adopt is an error, never an empty run', () => {
+    expect(() => selectCells(ws.businesses[0]!, ws, { items: ['code-quality/lint'] })).toThrow("acme doesn't adopt code-quality/lint")
+  })
+
+  test('an adopted item no chosen asset can have is an error', () => {
+    expect(() => selectCells(ws.businesses[0]!, ws, { items: ['seo/organization'], asset: 'repo' })).toThrow(
+      "seo/organization doesn't apply to acme/repo",
+    )
+  })
+
+  test('an asset the business does not have is an error', () => {
+    expect(() => selectCells(ws.businesses[0]!, ws, { asset: 'code' })).toThrow('acme has no asset code')
   })
 
   test('checks run, results are saved, and status reads them back', async () => {

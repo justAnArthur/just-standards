@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { cellsOf, type CellStatus, checkBusiness, closeBrowser } from '../core/checks/index.ts'
+import { type CellStatus, checkBusiness, closeBrowser, SelectionError, selectCells } from '../core/checks/index.ts'
 import {
   allowWorker,
   clone,
@@ -141,15 +141,9 @@ function printResult(result: Result) {
 }
 
 async function check(ws: Workspace, ids: string[]) {
-  const named = new Set((flags.item ?? []).map(item => resolveKey(ws, item)))
+  const items = (flags.item ?? []).map(item => resolveKey(ws, item))
   for (const business of pick(ws, ids)) {
-    const cells = cellsOf(business, ws).filter(
-      cell =>
-        (!named.size || named.has(cell.item.key)) &&
-        (!flags.asset || cell.asset.id === flags.asset) &&
-        // A probe a firewall reads as an attack runs only when named, or where the business allows it.
-        (!cell.item.intrusive || business.intrusive || named.has(cell.item.key)),
-    )
+    const cells = selectCells(business, ws, { items, asset: flags.asset })
     if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
     await checkBusiness(ws, business, cells, printResult)
   }
@@ -371,7 +365,7 @@ async function github(sub: string | undefined) {
 }
 
 main().catch(error => {
-  if (!(error instanceof ConfigError || error instanceof PromptError || error instanceof RunError)) throw error
+  if (!(error instanceof ConfigError || error instanceof PromptError || error instanceof RunError || error instanceof SelectionError)) throw error
   console.error(error.message)
   process.exit(1)
 })
