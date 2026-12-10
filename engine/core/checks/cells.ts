@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
 import { notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
+import { ratchet } from './baseline.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -69,6 +70,42 @@ export function cellsOf(business: Business, ws: Workspace): Cell[] {
   )
 }
 
+/** A selection `check` can't honour: an asset the business doesn't have, or an item none of its chosen assets has. */
+export class SelectionError extends Error {}
+
+export interface Selection {
+  /** item keys, already resolved from aliases; empty means every adopted item */
+  items?: string[]
+  asset?: string
+}
+
+/**
+ * The cells a check runs: the business's cells narrowed to the named items and asset. A name that selects nothing is an
+ * error, never an empty run: a mistyped or unadopted item must not read as "nothing failed".
+ */
+export function selectCells(business: Business, ws: Workspace, { items = [], asset }: Selection): Cell[] {
+  if (asset && !business.assets.some(a => a.id === asset)) throw new SelectionError(`${business.id} has no asset ${asset}`)
+  const named = new Set(items)
+  const cells = cellsOf(business, ws).filter(
+    cell =>
+      (!named.size || named.has(cell.item.key)) &&
+      (!asset || cell.asset.id === asset) &&
+      // A probe a firewall reads as an attack runs only when named, or where the business allows it.
+      (!cell.item.intrusive || business.intrusive || named.has(cell.item.key)),
+  )
+  const where = asset ? `${business.id}/${asset}` : business.id
+  for (const key of named) {
+    if (cells.some(cell => cell.item.key === key)) continue
+    const adopted = cellsOf(business, ws).some(cell => cell.item.key === key)
+    throw new SelectionError(
+      adopted
+        ? `${key} doesn't apply to ${where}: none of its assets is of a kind the item checks`
+        : `${business.id} doesn't adopt ${key}: add its pack to businesses/${business.id}.yml, or the pack at a version that has it`,
+    )
+  }
+  return cells
+}
+
 /** An item with `applies_when` applies only where the asset's checkout has that dependency in that range. */
 function usesDependency(item: LoadedItem, asset: Asset) {
   const when = item.applies_when
@@ -104,13 +141,16 @@ async function writeResults(ws: Workspace, business: string, results: Record<str
 export async function checkCell(business: Business, cell: Cell, wsDir?: string): Promise<Result> {
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
-  const outcome = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir }))
+  const checked = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir }))
+  // the findings are for the ratchet; the saved result keeps its evidence, which names them
+  const { state, evidence } = await ratchet(cell.item, cell.asset, checked)
   return {
     business: business.id,
     asset: cell.asset.id,
     item: cell.item.key,
     item_version: cell.item.version,
-    ...outcome,
+    state,
+    evidence,
     checked_at: new Date().toISOString(),
     ms: Math.round(performance.now() - started),
   }

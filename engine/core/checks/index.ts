@@ -1,5 +1,5 @@
-export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, resultOf, statusOf } from './cells.ts'
-export type { Cell, CellStatus } from './cells.ts'
+export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, resultOf, selectCells, SelectionError, statusOf } from './cells.ts'
+export type { Cell, CellStatus, Selection } from './cells.ts'
 export type { Context } from './context.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
@@ -60,3 +60,4 @@ export type {
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
 export type { Alternate, Locale, Site } from './web/index.ts'
 export { featureOf, notApplicable } from './features.ts'
+export { BASELINE, BaselineError, countFindings, ratchet, readBaseline, writeBaseline } from './baseline.ts'
