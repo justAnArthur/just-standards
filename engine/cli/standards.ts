@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
-import { join } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   BASELINE,
@@ -48,7 +50,8 @@ import {
   transcriptOf,
 } from '../core/fix/index.ts'
 import { adoptionWarnings, checkSources, importProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
-import { lines, RunError } from '../core/shell/index.ts'
+import { ghBin, lines, run, RunError } from '../core/shell/index.ts'
+import { renderReview, reviewPullRequest } from '../core/shortcuts/index.ts'
 import { env } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
@@ -57,6 +60,10 @@ const USAGE = `standards <command> [options]
         --item <pack/item>…  --asset <id>  (--item again for several items)
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
+  review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
+                                     disprove each; exits 1 when one that blocks the merge stands
+        --path <checkout>            a local checkout of the repo (default: the current folder)
+        --samples <n>                finder samples (default 2)  --post (comment the review on the PR)  --json
   status [business…]                 the saved state of every cell
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -113,6 +120,9 @@ const { values: flags, positionals } = parseArgs({
     category: { type: 'string' },
     update: { type: 'boolean' },
     warnings: { type: 'boolean' },
+    path: { type: 'string' },
+    samples: { type: 'string' },
+    post: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -255,6 +265,7 @@ async function main() {
     process.exit(verdict.code)
   }
   if (command === 'github') return github(rest[0])
+  if (command === 'review-pr') return reviewPr(rest)
   if (command === 'workspace' && rest[0] === 'init') {
     if (!rest[1]) throw new ConfigError('usage: standards workspace init <dir>')
     return line({ dir: await initWorkspace(rest[1]) })
@@ -401,6 +412,25 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
   if (sub === 'set') return line(await setBusiness(ws, arg))
   if (sub === 'remove' && arg) return removeBusiness(ws, arg)
   throw new ConfigError("usage: standards business set --json '<Business>' | business remove <id>")
+}
+
+async function reviewPr([repo, number]: string[]) {
+  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !number || !/^\d+$/.test(number))
+    throw new RunError('usage: standards review-pr <owner/repo> <number> [--path <checkout>] [--samples <n>] [--post] [--json]')
+  const samples = flags.samples ? Number(flags.samples) : undefined
+  if (samples !== undefined && !(Number.isInteger(samples) && samples >= 1 && samples <= 4)) throw new RunError('--samples is 1 to 4')
+  const review = await reviewPullRequest(repo, Number(number), { checkout: expandHome(flags.path ?? process.cwd()), samples })
+  const report = renderReview(review)
+  if (flags.json) line(review)
+  else console.log(report)
+  if (flags.post) {
+    const file = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'review.md')
+    await Bun.write(file, report)
+    const posted = await run([ghBin(), 'pr', 'comment', number, '--repo', repo, '--body-file', file])
+    await rm(dirname(file), { recursive: true, force: true })
+    if (!posted.ok) throw new RunError(`gh pr comment: ${posted.stderr}`)
+  }
+  if (review.blocking) process.exit(1)
 }
 
 async function github(sub: string | undefined) {
