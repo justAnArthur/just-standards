@@ -118,3 +118,24 @@ test("junk: a field's dbName that happens to sit next to the slug doesn't rename
   })
   expect(outcome.evidence).toContain("pages doesn't autosave drafts")
 })
+
+test('the previewed collections may come through constants: a named array, spread, or a slug constant', async () => {
+  const outcome = await run({
+    'src/preview.ts': "export const PAGES_SLUG = 'pages'\nexport const PREVIEW_COLLECTIONS = [PAGES_SLUG, 'posts'] as const\n",
+    'src/payload.config.ts':
+      'export default buildConfig({ admin: { livePreview: { url: ({ data }) => `/${data.slug}`, collections: [...PREVIEW_COLLECTIONS] } } })\n',
+    'src/collections/Pages.ts': "export const Pages = { slug: 'pages', fields: [], versions: { drafts: { autosave: { interval: 375 } } } }\n",
+    'src/collections/Posts.ts': "export const Posts = { slug: 'posts', fields: [], versions: { drafts: { autosave: { interval: 375 } } } }\n",
+    ...refresh,
+  })
+  expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('pages, posts autosave drafts') })
+})
+
+test('junk: a constant that names nothing is no list of collections', async () => {
+  const outcome = await run({
+    'src/payload.config.ts': 'export default buildConfig({ admin: { livePreview: { url: ({ data }) => `/${data.slug}`, collections: UNKNOWN } } })\n',
+    'src/collections/Pages.ts': "export const Pages = { slug: 'pages', fields: [], versions: { drafts: { autosave: { interval: 375 } } } }\n",
+    ...refresh,
+  })
+  expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('without naming the collections it previews') })
+})

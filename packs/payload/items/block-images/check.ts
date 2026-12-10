@@ -34,6 +34,53 @@ function topLevel(object: string) {
   return out
 }
 
+/** The value of `key:` among an object's own keys: an object, a call or a word, whole. */
+function valueOf(object: string, key: string) {
+  const at = topLevel(object).search(new RegExp(`\\b${key}\\s*:`))
+  if (at < 0) return undefined
+  const start = object.indexOf(':', at) + 1
+  const rest = object.slice(start)
+  const lead = rest.length - rest.trimStart().length
+  const open = rest.slice(lead).search(/[{(]/)
+  const head = rest.slice(lead).match(/^[\w$.]*\s*/)?.[0].length ?? 0
+  if (open === head && open >= 0) {
+    const end = closing(object, start + lead + open)
+    return end < 0 ? undefined : object.slice(start + lead, end + 1)
+  }
+  return rest
+    .slice(lead)
+    .match(/^[^,}\n]*/)?.[0]
+    .trim()
+}
+
+/**
+ * The picture Payload 3 shows in the block picker: `admin.images.thumbnail` (a URL, or `{ url, alt }`), written in the
+ * block or set by a helper the block calls (`admin: blockAdmin({ picture })`, a function whose result sets
+ * `images: { thumbnail }`). A URL string is returned to be judged like an `imageURL`; a picture built in code (a data
+ * URI a helper makes) is returned as the code that makes it, its identity.
+ */
+function thumbnailOf(object: string, helpers: Map<string, string>): { url: string } | { built: string } | undefined {
+  const admin = valueOf(object, 'admin')
+  if (!admin) return undefined
+  const literal = (thumbnail: string) => {
+    const url =
+      thumbnail.match(/^(['"`])([^'"`$]*)\1$/)?.[2] ?? (thumbnail.startsWith('{') ? valueOf(thumbnail, 'url')?.match(/^(['"`])([^'"`$]*)\1$/)?.[2] : undefined)
+    return url === undefined ? { built: thumbnail } : { url }
+  }
+  if (admin.startsWith('{')) {
+    const images = valueOf(admin, 'images')
+    const thumbnail = images?.startsWith('{') ? valueOf(images, 'thumbnail') : undefined
+    return thumbnail ? literal(thumbnail) : undefined
+  }
+  const call = admin.match(/^([A-Za-z_$][\w$]*)\s*\(/)
+  const body = call ? helpers.get(call[1]!) : undefined
+  if (!body || !/\bimages\s*:\s*\{[^}]*\bthumbnail\b/.test(body)) return undefined
+  // the argument the helper draws from (`picture:`), else the whole call: what tells one block's picture from another's
+  const args = admin.slice(admin.indexOf('(') + 1, -1).trim()
+  const picture = args.startsWith('{') ? (valueOf(args, 'picture') ?? valueOf(args, 'thumbnail') ?? valueOf(args, 'image')) : undefined
+  return { built: picture ?? args }
+}
+
 /** An SVG's width: its `width` attribute, else its viewBox's. */
 function svgWidth(bytes: Uint8Array) {
   const head = new TextDecoder().decode(bytes.subarray(0, 4096)).match(/<svg\b[^>]*>/)?.[0] ?? ''
@@ -47,7 +94,8 @@ interface Source {
 }
 
 /**
- * Every block an editor can add shows a picture in the block picker: `imageURL` on the Block, pointing at a picture of
+ * Every block an editor can add shows a picture in the block picker: `admin.images.thumbnail` (Payload 3; `imageURL`
+ * before it, deprecated) on the Block, pointing at a picture of
  * it the site serves, one per block. Block slugs are read from the generated payload-types.ts (each `blockType`); a
  * block is this repo's own when its config is here: `slug: 'x'` in an object with `fields`, or a block factory's call
  * (`block('x', …)`, a function whose first parameter is `slug`). A toolkit's blocks carry the toolkit's pictures.
@@ -84,6 +132,16 @@ export default (ctx: Context) =>
     })
     if (own.length === 0) return { pass: slugs.length ? `the ${slugs.length} blocks come from a toolkit` : 'no blocks' }
 
+    // functions that build a block's `admin`: `function blockAdmin(…) { … }` or `const blockAdmin = (…) => …`, their text
+    const helpers = new Map<string, string>()
+    for (const { text } of code)
+      for (const m of text.matchAll(/(?:function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(|const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:<[^>]*>)?\s*\()/g)) {
+        // the body opens after the parameters, which may have their own `{…}` types
+        const params = closing(text, m.index + m[0].length - 1)
+        const open = params < 0 ? -1 : text.indexOf('{', params)
+        const end = open < 0 ? -1 : closing(text, open)
+        if (end > 0) helpers.set((m[1] ?? m[2])!, text.slice(m.index, end + 1))
+      }
     const prefix = app.root ? `${app.root}/` : ''
     /** Why a file isn't a picture of a block, or its content hash when it is one: its bytes are its identity. */
     const pictures = new Map<string, { problem?: string; hash?: string }>()
@@ -109,12 +167,20 @@ export default (ctx: Context) =>
 
     const missing: string[] = []
     const broken: string[] = []
+    /** blocks whose picture is made in code (a data URI): set, but its bytes can't be read without running it */
+    const built: string[] = []
     const shown = new Map<string, string[]>()
     for (const { slug, source, object } of own) {
       let file: string | undefined
       let wrong: string | undefined
       const keys = object === undefined ? undefined : topLevel(object)
-      const literal = keys?.match(/\bimageURL\s*:\s*(['"`])([^'"`]*)\1/)?.[2]
+      const thumbnail = object === undefined ? undefined : thumbnailOf(object, helpers)
+      if (thumbnail && 'built' in thumbnail) {
+        built.push(slug)
+        shown.set(`built:${thumbnail.built}`, [...(shown.get(`built:${thumbnail.built}`) ?? []), slug])
+        continue
+      }
+      const literal = thumbnail?.url ?? keys?.match(/\bimageURL\s*:\s*(['"`])([^'"`]*)\1/)?.[2]
       const named = keys?.match(/\bimageURL\s*:\s*([A-Za-z_$][\w$]*)(\.src)?\b/)?.[1]
       if (literal !== undefined) {
         file = served(literal)
@@ -142,10 +208,13 @@ export default (ctx: Context) =>
     }
     const shared = [...shown.values()].filter(many => many.length > 1).map(many => many.join(', '))
     const problems = [
-      ...(missing.length ? [`${missing.length} of ${own.length} blocks have no picture in the block picker (imageURL): ${missing.join(', ')}`] : []),
+      ...(missing.length
+        ? [`${missing.length} of ${own.length} blocks have no picture in the block picker (admin.images.thumbnail, or imageURL): ${missing.join(', ')}`]
+        : []),
       ...(broken.length ? [`imageURL is no picture the site serves: ${broken.join(', ')}`] : []),
       ...(shared.length ? [`blocks show the same picture, so the picker can't tell them apart: ${shared.join('; ')}`] : []),
     ]
     if (problems.length) return { fail: problems.join('; ') }
-    return { pass: `all ${own.length} blocks show their own picture in the block picker` }
+    const unmeasured = built.length ? `; ${built.length} of them made in code (a data URI), so their size wasn't measured` : ''
+    return { pass: `all ${own.length} blocks show their own picture in the block picker${unmeasured}` }
   })

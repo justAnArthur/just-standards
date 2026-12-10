@@ -3806,14 +3806,14 @@
  },
  {
   "id": "payload",
-  "version": 6,
+  "version": 7,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
   "items": [
    {
     "id": "live-preview",
-    "version": 3,
+    "version": 4,
     "title": "Editors see a live preview that updates as they type",
     "label": "Live preview",
     "why": "editors who can't see a page before publishing publish to check, and visitors see the drafts",
@@ -3953,7 +3953,7 @@
    },
    {
     "id": "redirects",
-    "version": 2,
+    "version": 3,
     "title": "Editors can redirect moved URLs from the CMS",
     "label": "Redirects",
     "why": "pages get renamed and sites get migrated; without redirects editors can add, old links and backlinks end on a 404 and their ranking is lost",
@@ -4001,7 +4001,7 @@
    },
    {
     "id": "block-images",
-    "version": 1,
+    "version": 2,
     "title": "Every block shows a picture in the block picker",
     "label": "Block pictures",
     "why": "an editor choosing from a list of block names guesses which one is the banner and which the call to action, adds the wrong one and deletes it again; a picture of each block in the picker shows what it will look like before it is added",
@@ -4102,6 +4102,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-10",
+    "notes": "block-images v2 (fix): reads Payload 3's admin.images.thumbnail (a URL, { url, alt }, or a picture a shared helper such as blockAdmin({ picture }) builds) beside the deprecated imageURL; a picture made in code is counted, and the evidence says its size was not measured. live-preview v4 (fix): reads the previewed collections through constants (collections: [...PREVIEW_COLLECTIONS], a slug constant). redirects v3 (fix): reads redirectsPlugin collections through a constant, follows a route handler to the code that fetches its path, and passes a proxy that gets the redirects through one helper and answers through another."
+   },
    {
     "version": 6,
     "date": "2026-12-10",
