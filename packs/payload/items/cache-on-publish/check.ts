@@ -109,6 +109,14 @@ const usesOf = (text: string, name: string, call = false) =>
 const HOOK_SLOT = /\bhooks\s*[:=]\s*[{[]|\b(?:after|before)[A-Z]\w*\s*:\s*[[{]/g
 /** A hook a plugin adds to a config it is given: `hooks.afterChange.push(…)` or `hooks.afterChange = …`. */
 const HOOK_PATH = /\bhooks\s*\??\.\s*(?:after|before)[A-Z]\w*\s*(?:\??\.\s*(?:push|unshift)\s*(?=\()|(?:\?\?|\|\|)?=(?!=)\s*)/g
+/** Whether a function expression starts at `start`: `function …`, `async (…) =>`, `(…): T =>` or `x =>`. */
+function isFunction(text: string, start: number) {
+  const rest = text.slice(start)
+  if (/^(?:async\s+)?function\b/.test(rest) || /^(?:async\s+)?[A-Za-z_$][\w$]*\s*=>/.test(rest)) return true
+  const open = start + (rest.match(/^async\s*(?=\()/)?.[0].length ?? 0)
+  return text[open] === '(' && /^\s*(:[^=;{]*)?=>/.test(text.slice(closing(text, open) + 1))
+}
+
 function inHookSlot(text: string, index: number) {
   for (const match of text.matchAll(HOOK_SLOT)) {
     const open = match.index + match[0].length - 1
@@ -117,15 +125,16 @@ function inHookSlot(text: string, index: number) {
   }
   for (const match of text.matchAll(HOOK_PATH)) {
     // what is pushed or assigned as a hook: an argument of push/unshift, an element of the assigned list (spread
-    // included), or the one name assigned. Not any name on the line: `hooks.afterChange = hooks.afterChange.filter(…)`
+    // included), or the one name assigned. An inline function is hook code as a whole, like an entry of `hooks: {…}`;
+    // any other element counts only as itself, not any name inside it: `hooks.afterChange.filter(h => h !== bust)`
     const value = match.index + match[0].length
-    const entries =
+    const elements: [number, number][] =
       text[value] === '(' || text[value] === '['
-        ? argumentSpans(text, value).map(([start]) => start + (text.slice(start).match(/^\.\.\.\s*/)?.[0].length ?? 0))
+        ? argumentSpans(text, value).map(([start, end]) => [start + (text.slice(start).match(/^\.\.\.\s*/)?.[0].length ?? 0), end])
         : /^[A-Za-z_$][\w$]*\s*(;|\n|$)/.test(text.slice(value))
-          ? [value]
+          ? [[value, value + 1]]
           : []
-    if (entries.includes(index)) return true
+    for (const [start, end] of elements) if (index === start || (isFunction(text, start) && start <= index && index < end)) return true
   }
   return false
 }

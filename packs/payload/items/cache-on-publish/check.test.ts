@@ -409,3 +409,17 @@ test('junk: a name on a hooks.<slot> line that is not pushed or assigned as a ho
     ),
   ).toBe('pass')
 })
+
+test('an inline function a plugin pushes or assigns onto hooks.<slot> is hook code as a whole', async () => {
+  const state = async (collection: string) =>
+    (await run({ 'src/lib/pages.ts': query(weeks), 'src/lib/refresh.ts': refreshHelper, 'src/collections/Pages.ts': collection })).state
+  const from = "import { refresh } from '@/lib/refresh'\n"
+  expect(
+    await state(`${from}export const plugin = (hooks) => {\n  hooks.afterChange.push(async ({ doc }) => {\n    refresh('pages')\n    return doc\n  })\n}\n`),
+  ).toBe('pass')
+  expect(
+    await state(
+      `${from}export const plugin = (hooks) => {\n  hooks.afterChange = [...(hooks.afterChange ?? []), async ({ doc }) => {\n    refresh('pages')\n  }]\n}\n`,
+    ),
+  ).toBe('pass')
+})
