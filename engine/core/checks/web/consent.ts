@@ -153,11 +153,23 @@ function inFrame({ words, notice, frame }: { words: typeof WORDS; notice: string
   return found
 }
 
+/** How long a frame has to answer: one that hasn't by then has no document to show a banner in. */
+const FRAME_MS = 3000
+
 /** The visible buttons of a cookie banner, in the page and its frames, before any choice. */
 export async function consentButtons(page: Page): Promise<ConsentButton[]> {
   const frames = page.frames()
   const found = await Promise.all(
-    frames.map((frame, i) => frame.evaluate(inFrame, { words: WORDS, notice: NOTICE, frame: i }).catch(() => [] as ConsentButton[])),
+    frames.map((frame, i) => {
+      const read = frame.evaluate(inFrame, { words: WORDS, notice: NOTICE, frame: i }).catch(() => [] as ConsentButton[])
+      // A frame that never loads (a lazy iframe not yet in view) has no page to run in, and Playwright waits for one
+      // forever: it can't show a banner either, so it is given up on.
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const silent = new Promise<ConsentButton[]>(resolve => {
+        timer = setTimeout(() => resolve([]), FRAME_MS)
+      })
+      return Promise.race([read, silent]).finally(() => clearTimeout(timer))
+    }),
   )
   return found.flat()
 }

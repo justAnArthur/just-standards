@@ -1010,7 +1010,7 @@
  },
  {
   "id": "code-quality",
-  "version": 6,
+  "version": 7,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1289,7 +1289,7 @@
    },
    {
     "id": "agents-md",
-    "version": 3,
+    "version": 4,
     "title": "AGENTS.md says how to install, run, build, test and lint, with commands that exist",
     "label": "AGENTS.md",
     "why": "An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one that follows a stale doc runs scripts that no longer exist. The threshold is a root AGENTS.md or CLAUDE.md (with the files it imports) showing, as commands in code, how to install and how to run each of run, build, test and lint that package.json has a script for; and every command the root docs name resolving in the repo, without running any: a package manager's script in a package.json, the package manager the lockfile says, a program that is a dependency, a tracked file, a Makefile target, or a common system tool.",
@@ -1645,6 +1645,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-10",
+    "notes": "agents-md v4 (fix): pnpm's -w (the workspace root) takes no value, so `pnpm -w www:dev` runs www:dev; an app in a monorepo resolves commands against the root package.json too."
+   },
    {
     "version": 6,
     "date": "2026-12-10",
