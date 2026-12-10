@@ -374,6 +374,11 @@ const ItemFields = z.object({
   requires: z.array(ItemKey).default([]),
   /** It requests paths a firewall reads as an attack (`/.env`, `/.git/HEAD`): only checked when asked for by name, or for a business that allows it. */
   intrusive: z.boolean().default(false),
+  /**
+   * A ratchet: findings already in the repo's `.standards/baseline.json` don't fail the cell, new or grown ones do, and
+   * the baseline itself may only shrink against the default branch's. Its check must report `findings`.
+   */
+  ratchet: z.boolean().default(false),
   /** Whether a PR's preview can show it: `false` for what only production has (the TLS certificate, DNS, field data, the CDN). */
   preview: z.boolean().default(true),
   /** Programs a worker needs to fix it (`ffmpeg`, `rsvg-convert`); a fix run checks they are installed before it starts. */
@@ -480,9 +485,19 @@ export type Worker = z.infer<typeof Worker>
 /** `na`: the item doesn't apply to this asset (a single-language site and hreflang), which is not a pass. */
 export type State = 'pass' | 'fail' | 'error' | 'na'
 
+/** One thing a check counted against the asset: a file, and the rule or measure it broke there. */
+export interface Finding {
+  file: string
+  /** the measure within the item (`complexity`, `max-lines`); one item may count several */
+  rule?: string
+  line?: number
+}
+
 export interface Outcome {
   state: State
   evidence: string
+  /** What a failing check counted, file by file: the ratchet (`ratchet: true`) compares them with the repo's baseline. */
+  findings?: Finding[]
 }
 
 export interface Result extends Outcome {

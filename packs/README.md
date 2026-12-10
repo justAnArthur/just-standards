@@ -59,6 +59,13 @@ layer: site                       # site | toolkit | ui | cms-content | infra | 
 aliases: [website/og-image]       # keys it had before it moved
 ```
 
+**Ratchet items.** An item with `ratchet: true` adopts a repo's existing debt without waiving it. Its check returns `findings` (`{ file, rule?, line? }`, from `just-standards/sdk`) with a fail. `standards baseline <business> <asset>` records them, file by file and rule by rule, in the asset's `.standards/baseline.json`, which the repo commits. After that, the cell fails:
+- a finding the baseline doesn't cover;
+- a baseline that allows more than the code has, until it's tightened;
+- a baseline that grew against the one on the default branch (`origin/HEAD`), so adding an entry in a PR is never a quiet waiver.
+
+A ratchet item needs a local checkout, and a fail that names no findings stays a fail.
+
 **Severity rules**, so they stop drifting:
 - `must`: illegal (EU consumer, privacy and accessibility law), a security exposure, broken for visitors, or losing money (the booking path, field Core Web Vitals).
 - `should`: what a good site does, with a measurable effect.
