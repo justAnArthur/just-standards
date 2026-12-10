@@ -120,3 +120,18 @@ test('no checkout is an error', async () => {
   expect((await secretsHistory(contextOf({}))).state).toBe('error')
   expect((await secretsHistory(contextOf({ path: tmpdir() }))).state).toBe('error')
 })
+
+const random = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), byte => ALNUM[byte % ALNUM.length]).join('')
+
+gitleaksTest("an empty setting whose match ran into the next line's name is not a secret", async () => {
+  const dir = await repo([{ '.env.example': '# lead forms\nRECAPTCHA_SECRET_KEY=""\nBREVO_API_KEY=""\nSITE=sk\n' }])
+  const outcome = await secretsHistory(contextOf({ path: dir }))
+  expect(outcome.state).toBe('pass')
+})
+
+gitleaksTest('junk: a real generic key, or a value written on the line after its name, still fails', async () => {
+  const dir = await repo([{ '.env.example': `RECAPTCHA_SECRET_KEY="${random(40)}"\nBREVO_API_KEY=\n${random(40)}\n` }])
+  const outcome = await secretsHistory(contextOf({ path: dir }))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('generic-api-key in .env.example:1')
+})

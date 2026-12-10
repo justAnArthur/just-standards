@@ -49,6 +49,26 @@ async function hashOnly(leak: Leak, root: string) {
   return line !== undefined && !real.test(line)
 }
 
+/** A setting assigned nothing: `KEY=`, `KEY=""`, `key: ''`. */
+const EMPTY_VALUE = /^\s*(?:export\s+)?[\w.-]+\s*(?:=|:)\s*(?:""|''|``)?\s*,?\s*$/
+/** The next setting's name: `BREVO_API_KEY=`, `export TOKEN=`, `"key":`. */
+const NEXT_NAME = /^\s*(?:export\s+)?["']?[A-Za-z_][\w.-]*["']?\s*(?:=|:)/
+
+/**
+ * gitleaks' generic-api-key lets the space before a value run over a line break: an empty `RECAPTCHA_SECRET_KEY=""`
+ * takes the next line's `BREVO_API_KEY` for its secret. A finding on an empty setting followed by another setting's name
+ * is that, not a secret; a value on the next line that is a secret is found on its own line.
+ */
+export async function acrossLines(leak: Leak, root: string) {
+  if (leak.RuleID !== 'generic-api-key' || !leak.Commit) return false
+  const shown = await run(['git', 'show', `${leak.Commit}:${leak.File}`], root)
+  if (!shown.ok) return false
+  const lines = shown.stdout.split('\n')
+  const line = lines[leak.StartLine - 1]
+  const next = lines[leak.StartLine]
+  return line !== undefined && next !== undefined && EMPTY_VALUE.test(line) && NEXT_NAME.test(next)
+}
+
 /** `aws-access-token in config/prod.env:3 (commit 1a2b3c4)`: where it is, never what it is. */
 export const describe = (leak: Leak, prefix = '') =>
   `${leak.RuleID} in ${leak.File.slice(prefix.length)}:${leak.StartLine}${leak.Commit ? ` (commit ${leak.Commit.slice(0, 7)})` : ''}`
@@ -116,10 +136,11 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
     // A repo serving several assets is scanned whole; an asset in a subfolder answers for its own files.
     const found = ((await file.json()) as Leak[]).filter(leak => leak.File.startsWith(prefix))
     const hashes = await Promise.all(found.map(leak => hashOnly(leak, root)))
+    const spans = await Promise.all(found.map(leak => acrossLines(leak, root)))
     const ignoreFile = Bun.file(join(root, '.gitleaksignore'))
     const ignored = (await ignoreFile.exists()) ? ignoredIn(await ignoreFile.text()) : new Set<string>()
-    const listedIgnored = found.filter((leak, i) => !hashes[i] && isIgnored(leak, ignored))
-    const leaks = found.filter((leak, i) => !hashes[i] && !isIgnored(leak, ignored))
+    const listedIgnored = found.filter((leak, i) => !hashes[i] && !spans[i] && isIgnored(leak, ignored))
+    const leaks = found.filter((leak, i) => !hashes[i] && !spans[i] && !isIgnored(leak, ignored))
     const dismissed = hashes.filter(Boolean).length
     const hashAside = dismissed
       ? `; ${dismissed} matches of ${[...new Set(found.filter((_, i) => hashes[i]).map(leak => leak.RuleID))].join(', ')} on a bare 40-hex value (a commit hash, not a token) not counted`
@@ -128,7 +149,9 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
     const ignoreAside = listedIgnored.length
       ? `; should confirm rotated: ${listedIgnored.length} findings the repo's .gitleaksignore lists (${listed([...new Set(listedIgnored.map(leak => describe(leak, prefix)))], 3)})`
       : ''
-    const aside = `${hashAside}${ignoreAside}`
+    const spanned = spans.filter(Boolean).length
+    const spanAside = spanned ? `; ${spanned} generic-api-key matches of an empty setting that ran into the next line's name not counted` : ''
+    const aside = `${hashAside}${spanAside}${ignoreAside}`
     const commits = await run(['git', 'rev-list', '--count', '--all'], root)
     const where = `${prefix ? `${prefix} in ` : ''}${commits.ok ? `${commits.stdout.trim()} commits` : 'the history'} of ${root}`
     if (leaks.length === 0) return { state: 'pass', evidence: `gitleaks ${version} found no secrets in ${where}${aside}` }

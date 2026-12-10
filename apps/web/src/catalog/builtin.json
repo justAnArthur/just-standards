@@ -1005,7 +1005,7 @@
  },
  {
   "id": "code-quality",
-  "version": 4,
+  "version": 5,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1497,7 +1497,7 @@
    },
    {
     "id": "secrets-history",
-    "version": 3,
+    "version": 4,
     "title": "No secret in the repo's git history",
     "label": "secrets in history",
     "why": "A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit of every branch and tag (not only HEAD). The repo's own `.gitleaks.toml` is not applied, so its allowlist can't silence the scan; a finding that was rotated is listed in `.gitleaksignore` and named in the evidence as one to confirm.",
@@ -1640,6 +1640,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-10",
+    "notes": "secrets-history v4 (fix): a gitleaks generic-api-key match on an empty setting (KEY=\"\") that ran over the line break into the next setting's name is not counted, and the evidence says how many were left out. A value on its own line, or a real key, still fails."
+   },
    {
     "version": 4,
     "date": "2026-12-10",
