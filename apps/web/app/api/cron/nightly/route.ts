@@ -1,7 +1,7 @@
 import { start } from 'workflow/api'
 import { db } from '../../../../src/db/index.ts'
 import { env } from '../../../../src/env/index.ts'
-import { checkRunWorkflow, cronRefusal, executorKind, failRun, failStale, nightlyRuns } from '../../../../src/execution/index.ts'
+import { checkRunWorkflow, cronRefusal, executorKind, failRun, failStale, nightlyRuns, onMachine } from '../../../../src/execution/index.ts'
 import { github } from '../../../../src/github/index.ts'
 
 export const dynamic = 'force-dynamic'
@@ -20,6 +20,8 @@ export async function GET(request: Request) {
   // Each run's workflow starts as soon as it is recorded: a timeout later leaves no run queued with nothing behind it.
   const report = await nightlyRuns(database, github(), kind, async runId => {
     try {
+      // A run that went to an owner's machine is claimed by its runner: no workflow.
+      if (await onMachine(database, runId)) return undefined
       await start(checkRunWorkflow, [runId, kind])
       return undefined
     } catch (error) {

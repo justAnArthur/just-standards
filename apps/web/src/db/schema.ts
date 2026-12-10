@@ -398,11 +398,17 @@ export const checkRun = pgTable(
     error: text('error'),
     /** The tail of what the engine printed besides results (its stderr), for the run's page. */
     log: text('log'),
+    /** The machine a run with executor `machine` is bound to: only its runner claims it. */
+    machineId: text('machine_id').references((): AnyPgColumn => machine.id, { onDelete: 'set null' }),
+    /** When the machine's runner last reported on the run: a run whose runner went quiet is failed. */
+    lastReportAt: timestamp('last_report_at'),
+    /** NDJSON lines the runner has reported: a report resent after its answer was lost is not stored twice. */
+    reported: integer('reported').default(0).notNull(),
     createdAt: created(),
     startedAt: timestamp('started_at'),
     finishedAt: timestamp('finished_at'),
   },
-  table => [index('check_run_business_idx').on(table.businessId, table.createdAt)],
+  table => [index('check_run_business_idx').on(table.businessId, table.createdAt), index('check_run_machine_idx').on(table.machineId, table.state)],
 )
 
 export const result = pgTable(
@@ -462,6 +468,8 @@ export const machine = pgTable(
     profiles: jsonb('profiles').default([]).notNull(),
     /** Its git checkouts: `{ repo, path }[]`; the path is the machine's own. */
     checkouts: jsonb('checkouts').default([]).notNull(),
+    /** What its runner says it can do besides fixes: `check` runs check runs. An older runner sends none. */
+    capabilities: text('capabilities').array().default([]).notNull(),
     lastSeenAt: timestamp('last_seen_at'),
     revokedAt: timestamp('revoked_at'),
     createdAt: created(),

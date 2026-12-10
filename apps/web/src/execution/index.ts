@@ -11,6 +11,7 @@ export {
   failRun,
   failStale,
   finishCheckRun,
+  onMachine,
   prepareRunAsset,
   RunInProgress,
   requestFor,
@@ -22,6 +23,8 @@ export {
   stepBudgetMs,
 } from './runs.ts'
 export { SandboxExecutor } from './sandbox.ts'
+export { CHECK_CLAIM_MS, CHECK_REPORT_MS, CHECK_RUN_MS, checkMachineFor } from './machine.ts'
+export { CHECK_REPORT_LINES, type CheckJob, CheckRunRefused, type ClaimSecrets, claimCheckRun, finishMachineRun, reportCheckRun } from './runner.ts'
 export { checkRunWorkflow } from './workflow.ts'
 export { cronRefusal, type NightlyOutcome, nightlyRuns, startNightlyRun } from './nightly.ts'
 export { type CheckRunDetail, type CheckRunSummary, checkRunOf, checkRunsOf } from './history.ts'

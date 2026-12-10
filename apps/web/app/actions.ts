@@ -44,7 +44,7 @@ import { db } from '../src/db/index.ts'
 import { answerQuestion, approveAndMerge, startFix, stopFix } from '../src/fixes/index.ts'
 import { env } from '../src/env/index.ts'
 import { type DetailsChoice, detailsCookie } from './_ui/setup-state.ts'
-import { checkRunWorkflow, executorKind, failRun, RunInProgress, runScope, startCheckRun, startCheckRuns } from '../src/execution/index.ts'
+import { checkRunWorkflow, executorKind, failRun, onMachine, RunInProgress, runScope, startCheckRun, startCheckRuns } from '../src/execution/index.ts'
 
 export async function signInWithGithub() {
   const { url } = await (
@@ -453,7 +453,10 @@ export async function setDefaultWorkerAction(accountSlug: string, value: string)
 /** The most items one Re-check names: each is its own engine run in the sandbox. */
 const RECHECK_MAX = 5
 
-/** Press Run: records a check run of the business and starts its workflow; the grid polls until it ends. */
+/**
+ * Press Run: records a check run of the business and starts its workflow, unless it went to the person's machine; the
+ * grid polls until it ends.
+ */
 export async function runChecksAction(slug: string, items: unknown = [], assets: unknown = []) {
   const user = await signedIn()
   const e = env()
@@ -486,10 +489,12 @@ export async function runChecksAction(slug: string, items: unknown = [], assets:
   }
   try {
     const runId = await startCheckRun(database, user.id, slug, kind, checked, onlyAssets)
-    await start(checkRunWorkflow, [runId, kind]).catch(async error => {
-      await failRun(database, runId, error)
-      throw error
-    })
+    // A run on the person's machine is claimed by its runner: no workflow, no sandbox.
+    if (!(await onMachine(database, runId)))
+      await start(checkRunWorkflow, [runId, kind]).catch(async error => {
+        await failRun(database, runId, error)
+        throw error
+      })
   } catch (error) {
     if (!(error instanceof RunInProgress)) throw error
   }
@@ -507,7 +512,8 @@ export async function runBusinessesAction(wanted: 'all' | string[]) {
   const named = wanted === 'all' ? 'all' : Array.isArray(wanted) ? wanted.filter((slug): slug is string => typeof slug === 'string') : []
   const slugs = runScope(await businessesOf(database, user.id), named)
   for (const outcome of await startCheckRuns(database, user.id, slugs, kind))
-    if ('runId' in outcome) await start(checkRunWorkflow, [outcome.runId, kind]).catch(error => failRun(database, outcome.runId, error))
+    if ('runId' in outcome && !(await onMachine(database, outcome.runId)))
+      await start(checkRunWorkflow, [outcome.runId, kind]).catch(error => failRun(database, outcome.runId, error))
   revalidatePath('/dashboard')
 }
 

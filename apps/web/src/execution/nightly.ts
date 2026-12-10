@@ -4,7 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
-import { failStale, RunInProgress } from './runs.ts'
+import { RunInProgress, recordRun } from './runs.ts'
 
 const { asset, business, checkRun, githubAccount, githubInstallation } = schema
 
@@ -21,18 +21,14 @@ export function cronRefusal(authorization: string | null, secret: string | undef
   return authorization && timingSafeEqual(digest(authorization), digest(`Bearer ${secret}`)) ? undefined : 401
 }
 
-/** Records a queued nightly run on the assets, under the same lock and in-progress rule as startCheckRun. */
+/**
+ * Records a queued nightly run on the assets, under the same lock and in-progress rule as startCheckRun: on a machine
+ * of an owner of the business's account that is online and runs checks, else on `executor`.
+ */
 export async function startNightlyRun(db: Db, businessId: string, executor: 'sandbox' | 'fake', assets: string[]): Promise<string> {
-  // A run that stopped reporting no longer blocks the night's.
-  await failStale(db, businessId)
-  return db.transaction(async tx => {
-    await tx.select({ id: business.id }).from(business).where(eq(business.id, businessId)).for('update')
-    const [latest] = await tx.select().from(checkRun).where(eq(checkRun.businessId, businessId)).orderBy(desc(checkRun.createdAt)).limit(1)
-    if (latest && (latest.state === 'queued' || latest.state === 'running')) throw new RunInProgress('a check run is already under way')
-    const id = crypto.randomUUID()
-    await tx.insert(checkRun).values({ id, businessId, executor, state: 'queued', assets, trigger: 'nightly', startedBy: null })
-    return id
-  })
+  const [row] = await db.select({ accountId: business.accountId }).from(business).where(eq(business.id, businessId))
+  if (!row) throw new Error(`no business ${businessId}`)
+  return recordRun(db, businessId, { accountId: row.accountId }, { executor, items: [], assets, trigger: 'nightly', startedBy: null })
 }
 
 /**

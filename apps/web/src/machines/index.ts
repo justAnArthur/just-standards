@@ -1,5 +1,6 @@
 // Machines: pairing a person's computer running just-standards-runner, its heartbeat, and its worker presets.
 export {
+  CAPABILITIES,
   heartbeat,
   HeartbeatBody,
   HEARTBEAT_S,

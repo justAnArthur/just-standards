@@ -5,7 +5,7 @@ import { checkRunOf, failStale } from '../../../../../src/execution/index.ts'
 import { plural, signedInPage } from '../../../../_ui/session.ts'
 import { loadBusiness } from '../../load.ts'
 import { Shell } from '../../../../_ui/shell.tsx'
-import { duration, EXECUTOR, RUN_STATE, when } from '../../run-facts.ts'
+import { duration, RUN_STATE, ranOn, when } from '../../run-facts.ts'
 import { RefreshWhile } from './refresh.tsx'
 
 export const dynamic = 'force-dynamic'
@@ -25,7 +25,7 @@ export default async function RunPage({ params }: { params: Promise<{ business: 
   const facts: [string, string][] = [
     ['Started by', run.startedBy ?? 'someone no longer here'],
     ['Checks', run.items.length ? run.items.join(', ') : 'every item the assets follow'],
-    ['Ran on', EXECUTOR[run.executor]],
+    ['Ran on', ranOn(run)],
     ['Target', run.target === 'prod' ? 'production' : run.target],
     ['Queued', when(run.createdAt)],
     ['Started', run.startedAt ? when(run.startedAt) : 'not yet'],
