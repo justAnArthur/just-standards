@@ -27,8 +27,9 @@ afterEach(async () => {
 
 const result = (asset: string, item: string) => JSON.stringify({ type: 'result', asset, item, state: 'pass', evidence: 'ok' })
 
-const job = (over: Partial<CheckJob['request']> = {}, checkouts: CheckJob['checkouts'] = []): CheckJob => ({
+const job = (over: Partial<CheckJob['request']> = {}, checkouts: CheckJob['checkouts'] = [], ownCredentials = false): CheckJob => ({
   id: 'run-1234-5678',
+  ownCredentials,
   request: {
     business: { id: 'acme', name: 'Acme', packs: ['seo', 'code-quality'] },
     sources: [{ id: 'src-1', repo: 'acme/packs', sha: 'abc1234', token: 'ghs_source_token_1' }],
@@ -190,7 +191,7 @@ test('websites first and alone with their bypass secret, then each repo on a fre
 
   // the pack source, with its own token in git's environment, never in its arguments
   expect(h.exec[0]!.argv).toEqual(['git', 'clone', '--quiet', '--no-checkout', 'https://github.com/acme/packs.git', join(ws, '.state/pack-sources/src-1')])
-  expect(h.exec[0]!.env).toEqual(gitAuthEnv('ghs_source_token_1'))
+  expect(h.exec[0]!.env).toEqual({ GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv('ghs_source_token_1') })
   expect(JSON.stringify(h.exec.map(e => e.argv))).not.toContain('ghs_')
 
   // the website: checked first, with its bypass secret and nothing of a repo set up yet
@@ -535,4 +536,62 @@ test('a program past its limit is killed with everything it started', async () =
   const child = Number((await readFile(pidFile, 'utf8')).trim())
   await Bun.sleep(50)
   expect(() => process.kill(child, 0)).toThrow()
+})
+
+/** A member's run: no App token of any kind, no bypass secret; the machine reads with its own sign-in. */
+const membersJob = (checkouts: CheckJob['checkouts'] = [{ asset: 'site', history: false, install: false, npmLatest: false }]) =>
+  job(
+    {
+      sources: [{ id: 'src-1', repo: 'acme/packs', sha: 'abc1234' }],
+      githubToken: undefined,
+      packagesToken: undefined,
+      assets: [
+        { id: 'site', kind: 'repo', repo: 'acme/site', appDir: 'apps/web' },
+        { id: 'www', kind: 'website', url: 'https://acme.sk' },
+      ],
+    },
+    checkouts,
+    true,
+  )
+
+const signedIn = { code: 0, stdout: 'gho_member_token_1\n', stderr: '' }
+const authOf = (env: Record<string, string> | undefined) =>
+  env?.GIT_CONFIG_VALUE_0 ? Buffer.from(env.GIT_CONFIG_VALUE_0.split(' ').at(-1)!, 'base64').toString() : undefined
+
+test('a member’s run clones the repo and private pack source with the machine’s own gh sign-in, and checks get no GH_TOKEN', async () => {
+  const { h, ctx } = await harness([fakeProc([]), fakeProc([])], { local: false, gh: signedIn })
+  await runCheckJob(membersJob(), ctx)
+  const clones = h.exec.filter(e => e.argv[1] === 'clone')
+  expect(clones.map(e => e.argv.find(a => a.endsWith('.git')))).toEqual(['https://github.com/acme/packs.git', 'https://github.com/acme/site.git'])
+  expect(clones.map(e => authOf(e.env))).toEqual(['x-access-token:gho_member_token_1', 'x-access-token:gho_member_token_1'])
+  // gh in the checks reads with the person's own login: no token is put in their environment
+  for (const spawned of h.spawned) expect(spawned.env).not.toHaveProperty('GH_TOKEN')
+  expect(h.finished[0]?.map(o => [o.asset, o.exitCode, o.error])).toEqual([
+    ['www', 0, undefined],
+    ['site', 0, undefined],
+  ])
+  expect(JSON.stringify([h.finished, h.logs])).not.toContain('gho_member_token_1')
+})
+
+test('a repo the member’s own GitHub access can’t read isn’t checked, and its outcome says so; the rest go on', async () => {
+  const { h, ctx } = await harness([fakeProc([])], { local: false, gh: signedIn, failing: ['acme/site.git'] })
+  await runCheckJob(membersJob(), ctx)
+  expect(h.events).not.toContain('check site')
+  expect(h.events).toContain('check www')
+  const site = h.finished[0]!.find(o => o.asset === 'site')!
+  expect(site).toMatchObject({ exitCode: 1, error: expect.stringMatching(/^your GitHub account can't read acme\/site: fatal: /) })
+})
+
+test('a private pack source the member can’t read fails the run with why, naming a missing gh sign-in', async () => {
+  const { h, ctx } = await harness([], { local: false, failing: ['acme/packs.git'] })
+  await runCheckJob(membersJob(), ctx)
+  expect(h.spawned).toEqual([])
+  expect(h.finished[0]).toEqual([
+    {
+      asset: 'setup',
+      exitCode: 1,
+      error: expect.stringContaining("your GitHub account can't read the pack source acme/packs (this machine has no gh sign-in: run `gh auth login`)"),
+      stderr: '',
+    },
+  ])
 })
