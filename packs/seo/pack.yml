@@ -1,5 +1,5 @@
 id: seo
-version: 5
+version: 6
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -21,6 +21,9 @@ items:
   - { id: organization, since: 2 }
   - { id: faq, since: 3 }
 changelog:
+  - version: 6
+    date: 2026-12-10
+    notes: "one-h1 v4, faq v3, organization v4 (fix): a line break inside an element reads as a space (an h1 \"Európa<br>vlastným\" is two words, as on screen), and a closed accordion panel marked hidden=\"until-found\" is page text; plain hidden stays unseen."
   - version: 5
     date: 2026-12-10
     notes: "one-h1 v3, faq v2, internal-links v3, breadcrumbs v3, organization v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
