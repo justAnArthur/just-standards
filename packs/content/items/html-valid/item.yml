@@ -1,5 +1,5 @@
 id: html-valid
-version: 2
+version: 3
 title: The pages' HTML has no errors by the W3C Nu Html Checker
 label: valid HTML
 why: >-

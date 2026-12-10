@@ -1,5 +1,5 @@
 id: local-business
-version: 4
+version: 5
 strict: true
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
@@ -11,6 +11,9 @@ items:
   - locations-schema
   - map-link
 changelog:
+  - version: 5
+    date: 2026-12-10
+    notes: "hours-current v3, locations-schema v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
   - version: 4
     date: 2026-12-06
     notes: "nap-consistent merged into content/facts (its key is an alias there): the name, phone and address in the JSON-LD must be what the page shows, on any site with facts, not only one with locations."

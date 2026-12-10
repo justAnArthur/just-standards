@@ -1,5 +1,5 @@
 id: tracked-secrets
-version: 1
+version: 2
 title: No secret in any tracked file
 label: tracked secrets
 why: >-

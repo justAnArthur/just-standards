@@ -15,7 +15,8 @@ const RENDERED_SHORT = 4
 const RENDER_BUDGET_MS = 40_000
 const RENDER_TIMEOUT_MS = 20_000
 
-// Not `[hidden]`: Next.js streams suspended content into `<div hidden>` and moves it with a script; a crawler still reads it.
+// Not `[hidden]`: read as sent, a streamed page holds its content in `<div hidden id="S:n">` until a script moves it,
+// and a crawler that runs no script still reads that text.
 const HIDDEN = 'script, style, noscript, template, svg, iframe, head'
 const CHROME = 'header, nav, footer, aside, [role="banner"], [role="navigation"], [role="contentinfo"], dialog'
 const FILLER = /\blorem ipsum\b|\bdolor sit amet\b|\bconsectetur adipiscing\b/i
@@ -126,8 +127,8 @@ export async function probe(page: Page, visit: Visit, { asset }: Context): Promi
   const shortPages: NonNullable<Rendered['short']> = []
   for (const crawled of await crawl(asset.url, PAGES)) {
     if (shortPages.length >= RENDERED_SHORT || Date.now() - started > RENDER_BUDGET_MS) break
-    if (crawled.status !== 200 || !crawled.html || sameUrl(crawled.final, visit.final)) continue
-    if ((await served(crawled.html)).words >= MIN_WORDS) continue
+    if (crawled.status !== 200 || !crawled.sent || sameUrl(crawled.final, visit.final)) continue
+    if ((await served(crawled.sent)).words >= MIN_WORDS) continue
     const tab = await page.context().newPage()
     try {
       await tab.goto(crawled.final, { waitUntil: 'load', timeout: RENDER_TIMEOUT_MS })
@@ -161,7 +162,7 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   const crawled = await crawl(asset.url, PAGES)
   const home = crawled[0]
   if (!home || home.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${home?.status || `nothing (${home?.error})`}` }
-  const pages = crawled.filter(page => page.status === 200 && page.html)
+  const pages = crawled.filter(page => page.status === 200 && page.sent)
   const probes = visits.flatMap(visit => (visit.status === 200 && visit.probe ? [{ visit, rendered: visit.probe as Rendered }] : []))
   const renderedOf = (page: { url: string; final: string }) =>
     probes.find(({ visit }) => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))?.rendered.html ??
@@ -169,7 +170,7 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   const failures: string[] = []
   const texts: Set<string>[] = []
   for (const page of pages) {
-    const { page: read, problems } = await pageProblems(page.html)
+    const { page: read, problems } = await pageProblems(page.sent)
     // a page short in the HTML and short in a browser too is a short page, not one JavaScript draws
     const rendered = read.words < MIN_WORDS ? renderedOf(page) : undefined
     const shortForAll = rendered !== undefined && (await served(rendered)).words < MIN_WORDS
@@ -184,7 +185,7 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   for (const { visit, rendered } of probes) {
     const known = pages.find(page => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))
     const servedHtml =
-      known?.html ??
+      known?.sent ??
       (await get(visit.final).then(
         response => response.text(),
         () => undefined,

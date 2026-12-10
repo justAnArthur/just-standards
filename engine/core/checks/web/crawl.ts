@@ -1,5 +1,5 @@
 import { get, local, sameUrl } from '../expect.ts'
-import { select } from './html.ts'
+import { select, streamed } from './html.ts'
 
 const CHILD_SITEMAPS = 5
 /** Whether a page is listed is answered from the whole sitemap, not the first children. */
@@ -69,8 +69,10 @@ export interface Page {
   final: string
   status: number
   headers: Headers
-  /** Empty for a page that isn't HTML. */
+  /** The HTML as React's inline scripts leave it (`streamed`), as visitors see it; empty for a page that isn't HTML. */
   html: string
+  /** The HTML as the server sent it, before any script runs: what a crawler that runs none reads. */
+  sent: string
   error?: string
   /** How the crawl came to it: the home page, the sitemap, or a link on another page. */
   via?: 'home' | 'sitemap' | 'link'
@@ -81,11 +83,11 @@ export interface Page {
 async function fetchPage(url: string, via: Page['via']): Promise<Page> {
   try {
     const response = await get(url)
-    const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
-    if (!html) await response.body?.cancel()
-    return { url, final: response.url || url, status: response.status, headers: response.headers, html, via }
+    const sent = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
+    if (!sent) await response.body?.cancel()
+    return { url, final: response.url || url, status: response.status, headers: response.headers, html: streamed(sent), sent, via }
   } catch (error) {
-    return { url, final: url, status: 0, headers: new Headers(), html: '', error: (error as Error).message, via }
+    return { url, final: url, status: 0, headers: new Headers(), html: '', sent: '', error: (error as Error).message, via }
   }
 }
 

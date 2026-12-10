@@ -1,5 +1,5 @@
 id: security
-version: 6
+version: 7
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -21,6 +21,9 @@ items:
   # transport
   - { id: tls, since: 3 }
 changelog:
+  - version: 7
+    date: 2026-12-10
+    notes: "cookie-flags v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
   - version: 6
     date: 2026-12-08
     notes: "csp v4: a policy with a nonce and sha256/384/512 hashes lets an inline script run when it carries the nonce or its text hashes to a listed hash, as browsers do; the check no longer fails Next 16 pages whose one unmarked inline script is allowed by its hash. A hash-only policy is held to its hashes the same way. 'unsafe-inline' beside a nonce or hash still passes (CSP2+ browsers ignore it); the recipe now says so instead of forbidding it outright."

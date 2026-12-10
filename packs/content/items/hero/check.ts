@@ -1,4 +1,4 @@
-import { ai, type Context, decode, type Outcome } from 'just-standards/sdk'
+import { ai, type Context, decode, type Outcome, streamed } from 'just-standards/sdk'
 import { homePage, short } from 'just-standards/sdk/site'
 
 /**
@@ -97,7 +97,7 @@ Fail when any of the three is missing, or only implied through jargon or slogans
 export default async function hero(ctx: Context): Promise<Outcome> {
   const response = await homePage(ctx)
   if (!(response instanceof Response)) return response
-  const screen = await firstScreen(await response.text())
+  const screen = await firstScreen(streamed(await response.text()))
   const hiddenNote = screen.hiddenHeadings.length ? ` (an h1 a visitor doesn't see doesn't count: "${short(screen.hiddenHeadings[0] as string)}")` : ''
   if (!screen.heading) return { state: 'fail', evidence: `the home page has no visible h1 as served${hiddenNote}` }
   if (screen.actions.length === 0)

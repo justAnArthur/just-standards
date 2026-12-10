@@ -1,5 +1,5 @@
 id: hreflang
-version: 2
+version: 3
 title: Language versions point at each other
 label: hreflang
 why: hreflang sends a searcher to the page in their language; one-way, broken or misspelled alternates are ignored, and the wrong language ranks

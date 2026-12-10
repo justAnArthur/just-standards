@@ -12,6 +12,7 @@ import {
   shownOn,
   Unverifiable,
   visibleText,
+  streamed,
 } from '../web/index.ts'
 import type { Check, HttpExpect, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -151,7 +152,9 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
       const after = wasRetried(response.headers) ? ' after retry' : ''
       return { state: 'error', evidence: `${url} answered ${response.status}: the host's firewall challenged the checker${after} (${mitigated})` }
     }
-    const body = await response.text()
+    // a page's HTML is read as visitors see it: React's streamed content swapped into place
+    const text = await response.text()
+    const body = /html/.test(response.headers.get('content-type') ?? '') ? streamed(text) : text
     for (const expect of request.expect) {
       let failure: string | undefined
       try {

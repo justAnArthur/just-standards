@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 5
+version: 6
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -12,6 +12,9 @@ items:
   # content
   - answers
 changelog:
+  - version: 6
+    date: 2026-12-10
+    notes: "answers v3 (fix): a streamed page (React moving a finished Suspense boundary out of <div hidden id=S:n> with its own inline script) is read as visitors see it. server-rendered still reads the HTML as sent."
   - version: 5
     date: 2026-12-08
     notes: "server-rendered v4: a page that serves under 120 words is rendered in the browser too (on the home page's visit), and passes when the browser shows under 120 words of content as well: a short page whose text is all in the HTML (a tracking form, a thank-you page) is short for everyone, not drawn by JavaScript. Served short and longer in a browser still fails."
