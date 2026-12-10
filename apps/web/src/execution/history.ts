@@ -1,6 +1,7 @@
 // Check runs as their pages show them: who started each, where it ran, when, how long, and what its results came to.
 import { and, count, desc, eq, inArray } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
+import { sandboxError } from './machine.ts'
 
 const { checkRun, machine, result, user } = schema
 
@@ -10,6 +11,8 @@ export interface CheckRunSummary {
   executor: 'sandbox' | 'fake' | 'machine'
   /** The machine a run on one ran on, by name and platform; null for another executor, or once the machine is removed. */
   machine: { name: string; platform: string } | null
+  /** Why it went to Vercel Sandbox though its starter has a machine (see routeCheckRun); null otherwise. */
+  sandboxReason: string | null
   target: string
   /** Why it ran: Run checks, a re-check, or the nightly check. */
   trigger: 'manual' | 'recheck' | 'nightly'
@@ -17,6 +20,7 @@ export interface CheckRunSummary {
   items: string[]
   /** Who pressed Run checks; null once their account is gone. */
   startedBy: string | null
+  /** Why it failed or what went wrong; for a sandbox run, with why it went there and the sandbox's usage limit (sandboxError). */
   error: string | null
   createdAt: Date
   startedAt: Date | null
@@ -57,15 +61,23 @@ const columns = {
   items: checkRun.items,
   startedBy: user.name,
   error: checkRun.error,
+  sandboxReason: checkRun.sandboxReason,
   log: checkRun.log,
   createdAt: checkRun.createdAt,
   startedAt: checkRun.startedAt,
   finishedAt: checkRun.finishedAt,
 }
 
-/** A row with its machine's columns as one field. */
-const withMachine = <T extends { machineName: string | null; machinePlatform: string | null }>({ machineName, machinePlatform, ...row }: T) => ({
+/** A row with its machine's columns as one field, and its error as its pages tell it. */
+const withMachine = <
+  T extends { machineName: string | null; machinePlatform: string | null; executor: string; error: string | null; sandboxReason: string | null },
+>({
+  machineName,
+  machinePlatform,
+  ...row
+}: T) => ({
   ...row,
+  error: sandboxError(row),
   machine: machineName ? { name: machineName, platform: machinePlatform ?? '' } : null,
 })
 

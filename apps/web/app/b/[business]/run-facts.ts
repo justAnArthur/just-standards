@@ -8,9 +8,12 @@ export const RUN_STATE: Record<CheckRunSummary['state'], { label: string; color:
   failed: { label: 'Failed', color: 'red' },
 }
 
-/** Where a run ran: `Vercel Sandbox`, or `your Mac (studio)` for a run on a member's machine. */
-export function ranOn(run: Pick<CheckRunSummary, 'executor' | 'machine'>): string {
-  if (run.executor === 'sandbox') return 'Vercel Sandbox'
+/**
+ * Where a run ran: `Vercel Sandbox`, with why when its starter has a machine (`Vercel Sandbox: nightly runs always use
+ * Vercel Sandbox`), or `your Mac (studio)` for a run on a person's machine.
+ */
+export function ranOn(run: Pick<CheckRunSummary, 'executor' | 'machine' | 'sandboxReason'>): string {
+  if (run.executor === 'sandbox') return run.sandboxReason ? `Vercel Sandbox, because ${run.sandboxReason}` : 'Vercel Sandbox'
   if (run.executor === 'fake') return 'Made-up results (local development)'
   if (!run.machine) return 'a machine since removed'
   return `your ${run.machine.platform === 'darwin' ? 'Mac' : 'machine'} (${run.machine.name})`

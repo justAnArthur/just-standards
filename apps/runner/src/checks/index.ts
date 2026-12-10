@@ -364,12 +364,17 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   /** What the run made outside its folder (worktrees of this machine's checkouts), undone at the end. */
   const undo: (() => Promise<unknown>)[] = []
   const outcomes: CheckOutcome[] = []
-  // Private packages are read with the App's packages token, else this machine's own gh sign-in.
-  const packagesRead = request.packagesToken ?? (await ghToken(ctx))
+  // This machine's own gh sign-in: what a member's run reads repos and private pack sources with, and what private
+  // packages are read with when the App gives no packages token.
+  const own = request.packagesToken && !job.ownCredentials ? undefined : await ghToken(ctx)
+  const packagesRead = request.packagesToken ?? own
+  /** How repos are read: the App's token on an owner's run, the person's own sign-in on a member's. */
+  const reader: Reader = job.ownCredentials ? { token: own, own: true } : { token: request.githubToken, own: false }
   const secrets = [
     request.githubToken,
     request.packagesToken,
     packagesRead,
+    own,
     ctx.psiKey,
     ...(request.sources ?? []).map(source => source.token),
     ...request.assets.map(asset => asset.checkBypass),
@@ -404,7 +409,7 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   try {
     await rm(dir, { recursive: true, force: true })
     await mkdir(join(ws, 'businesses'), { recursive: true })
-    const gotSources = await packSources(job, ws, ctx)
+    const gotSources = await packSources(job, ws, ctx, reader)
     if (gotSources !== true) outcomes.push({ asset: 'setup', exitCode: 1, error: clean(gotSources), stderr: '' })
     else {
       if (request.sources?.length)
@@ -428,7 +433,13 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
         const notes: string[] = []
         if (asset.kind === 'repo' && asset.repo) {
           const plan = job.checkouts.find(c => c.asset === asset.id) ?? { asset: asset.id, history: false, install: false, npmLatest: false }
-          const path = await checkoutOf(job, asset, plan, dir, npmLatest, packagesRead, ctx, notes, undo)
+          const path = await checkoutOf(job, asset, plan, dir, npmLatest, packagesRead, reader, ctx, notes, undo)
+          // A member's own GitHub access can't read it: said, never checked without it.
+          if (typeof path === 'object') {
+            outcomes.push({ asset: asset.id, exitCode: 1, error: clean(path.cantRead), stderr: clean(notes.join('\n')) })
+            say(`${asset.id}: ${clean(path.cantRead)}`)
+            continue
+          }
           if (path) paths.set(asset.id, path)
           // Its setup used up the run's time: there is none left to check it in.
           if (timedOut) {
@@ -524,25 +535,41 @@ async function finish(job: CheckJob, ctx: CheckContext, outcomes: CheckOutcome[]
 }
 
 /** Clones each pack source at its commit into the workspace, a private one with its token. True, or why not. */
-async function packSources(job: CheckJob, ws: string, ctx: CheckContext): Promise<true | string> {
+async function packSources(job: CheckJob, ws: string, ctx: CheckContext, reader: Reader): Promise<true | string> {
   for (const source of job.request.sources ?? []) {
     const into = join(ws, '.state', 'pack-sources', source.id)
+    // A private source's clone token on an owner's run; the person's own sign-in on a member's.
+    const token = source.token ?? (reader.own ? reader.token : undefined)
     const cloned = await ctx.exec(['git', 'clone', '--quiet', '--no-checkout', `https://github.com/${source.repo}.git`, into], {
-      env: gitAuthEnv(source.token),
+      env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(token) },
       timeoutMs: CLONE_MS,
     })
-    if (cloned.code !== 0) return `couldn't get the pack source ${source.repo}: ${cloned.stderr.trim()}`
+    if (cloned.code !== 0)
+      return reader.own
+        ? cantRead(`the pack source ${source.repo}`, reader, cloned.stderr)
+        : `couldn't get the pack source ${source.repo}: ${cloned.stderr.trim()}`
     const checked = await ctx.exec(['git', '-C', into, 'checkout', '--quiet', '--detach', source.sha])
     if (checked.code !== 0) return `couldn't check out ${source.repo} at ${source.sha}: ${checked.stderr.trim()}`
   }
   return true
 }
 
+/** How a run reads GitHub: `own` on a member's run, with their gh sign-in's token (none without one). */
+interface Reader {
+  token: string | undefined
+  own: boolean
+}
+
+/** Why a member's run can't go on with something: their own GitHub access couldn't read it. */
+const cantRead = (what: string, reader: Reader, stderr: string) =>
+  `your GitHub account can't read ${what}${reader.token ? '' : ' (this machine has no gh sign-in: run `gh auth login`)'}: ${stderr.trim() || 'git failed'}`
+
 /**
  * A fresh checkout of a repo asset's default branch in the run's folder, set up as its items need, and the path the
  * engine checks it at (its app folder in a monorepo); undefined when it couldn't be checked out, said in `notes` (its
  * checks then read the repo on GitHub, as in a sandbox). A worktree of this machine's checkout when there is one,
  * fetched first: your working tree is never touched. A clone otherwise, with all its history for an item that reads it.
+ * On a member's run both use their own sign-in, and a repo it can't read is `cantRead`: the asset isn't checked.
  */
 async function checkoutOf(
   job: CheckJob,
@@ -551,10 +578,11 @@ async function checkoutOf(
   dir: string,
   npmLatest: string,
   packagesRead: string | undefined,
+  reader: Reader,
   ctx: CheckContext,
   notes: string[],
   undo: (() => Promise<unknown>)[],
-): Promise<string | undefined> {
+): Promise<string | undefined | { cantRead: string }> {
   const { request } = job
   const repo = asset.repo!
   // The engine checks `.worktrees/std-<asset>` in place: its linter and tsc run on the dependencies installed here.
@@ -590,9 +618,13 @@ async function checkoutOf(
   if (!ready) {
     const depth = plan.history ? ['--no-single-branch'] : ['--depth', '1', '--no-tags']
     const cloned = await ctx.exec(['git', 'clone', '--quiet', ...depth, `https://github.com/${repo}.git`, into], {
-      env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(request.githubToken) },
+      env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(reader.token) },
       timeoutMs: CLONE_MS,
     })
+    if (cloned.code !== 0 && reader.own) {
+      await rm(into, { recursive: true, force: true })
+      return { cantRead: cantRead(repo, reader, cloned.stderr) }
+    }
     if (cloned.code !== 0) {
       const then = request.githubToken
         ? 'so its checks read it on GitHub'

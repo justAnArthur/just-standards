@@ -1,6 +1,6 @@
 // Check runs on a member's own machine: which machine takes a run when one starts, and when a run bound to a machine
 // is given up. Its runner claims, reports and finishes the run through runner.ts.
-import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import { ONLINE_MS } from '../machines/index.ts'
 
@@ -17,37 +17,57 @@ export const NOT_CLAIMED = 'your machine didn’t pick the run up; run it again 
 export const STOPPED_REPORTING = 'your machine’s runner stopped reporting: the machine went offline or the runner was stopped. The results it stored are kept.'
 export const RAN_TOO_LONG = 'it ran for an hour on your machine, the longest a check run may. The results it stored are kept.'
 
-/** Whether the person owns the GitHub account: only an owner's machine gets the account's check runs and bypass secrets. */
-export async function ownsAccount(db: Db, accountId: string, userId: string): Promise<boolean> {
-  const [owner] = await db
-    .select({ userId: membership.userId })
+/** The person's role in the GitHub account, as of the last sync; undefined when they aren't in it. Only owners' machines get its App tokens and bypass secrets. */
+export async function roleIn(db: Db, accountId: string, userId: string): Promise<'owner' | 'member' | undefined> {
+  const [found] = await db
+    .select({ role: membership.role })
     .from(membership)
-    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId), eq(membership.role, 'owner')))
-  return Boolean(owner)
+    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId)))
+  return found?.role
 }
 
+/** What a website checked on a non-owner's machine, without its bypass secret, says in its log and failed cells. */
+export const NO_BYPASS_ON_MEMBER =
+  "no firewall bypass on a member's machine: the site's firewall may block these checks; an owner's run or Vercel Sandbox has it"
+
+/** Why a nightly run goes to Vercel Sandbox: no one started it, so no one's machine takes it. */
+export const NIGHTLY_ON_SANDBOX = 'nightly runs always use Vercel Sandbox'
+
+/** The runner version that runs checks, and how to get it. */
+const CHECK_RUNNER = 'just-standards-runner 0.7 or later (`bun add -g just-standards-runner@latest`, then restart it)'
+
+const at = (date: Date) => `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
+
 /**
- * The machine a run someone started in the app goes to: one of theirs that is online and says it runs checks, the most
- * recently seen, and only while they own the business's account (a run hands its machine the websites' bypass
- * secrets, which only owners may hold). Undefined otherwise: the run goes to Vercel Sandbox. A nightly run, which no
- * one starts, never gets one.
+ * Where a run someone started in the app goes: to the most recently seen of their machines that is online and says it
+ * runs checks, whether they own the business's account or are a member (a member's machine gets no bypass secrets:
+ * see claimCheckRun), unless a pack source isn't trusted (only trusted code runs on a person's machine). Otherwise
+ * to Vercel Sandbox, with why when they have a machine: its runner too old to run checks, no machine online, or the
+ * untrusted sources by name. A nightly run, which no one starts, never comes here.
  */
-export async function checkMachineFor(db: Db, accountId: string, userId: string, now = new Date()): Promise<string | undefined> {
-  if (!(await ownsAccount(db, accountId, userId))) return undefined
-  const [found] = await db
-    .select({ id: machine.id })
+export async function routeCheckRun(
+  db: Db,
+  userId: string,
+  untrusted: string[],
+  now = new Date(),
+): Promise<{ machineId: string } | { sandboxReason?: string }> {
+  const theirs = await db
+    .select({ id: machine.id, name: machine.name, lastSeenAt: machine.lastSeenAt, capabilities: machine.capabilities })
     .from(machine)
-    .where(
-      and(
-        eq(machine.userId, userId),
-        isNull(machine.revokedAt),
-        gte(machine.lastSeenAt, new Date(now.getTime() - ONLINE_MS)),
-        sql`'check' = any(${machine.capabilities})`,
-      ),
-    )
+    .where(and(eq(machine.userId, userId), isNull(machine.revokedAt)))
     .orderBy(desc(machine.lastSeenAt))
-    .limit(1)
-  return found?.id
+  // No machine at all: Vercel Sandbox, as for anyone without one.
+  if (!theirs.length) return {}
+  if (untrusted.length)
+    return { sandboxReason: `this business uses pack sources that aren't trusted (${untrusted.join(', ')}), and only trusted code runs on your machine` }
+  const online = theirs.filter(m => m.lastSeenAt && m.lastSeenAt.getTime() >= now.getTime() - ONLINE_MS)
+  const runsChecks = online.find(m => m.capabilities.includes('check'))
+  if (runsChecks) return { machineId: runsChecks.id }
+  if (online.length) return { sandboxReason: `the runner on ${online[0]!.name} doesn't run checks: they need ${CHECK_RUNNER}` }
+  const last = theirs[0]!
+  return {
+    sandboxReason: `no machine of yours that runs checks is online (${last.name} was ${last.lastSeenAt ? `last seen ${at(last.lastSeenAt)}` : 'never seen'}): start ${CHECK_RUNNER}`,
+  }
 }
 
 /** A live run bound to a machine, as the stale sweep sees it. */
@@ -102,4 +122,21 @@ export async function staleMachineRuns(db: Db, runs: MachineRun[], now = Date.no
     }
   }
   return stale
+}
+
+/**
+ * A run's error as its pages show it. For a run on Vercel Sandbox alone (another executor's errors, such as Claude's
+ * own usage limit on a machine, are left as they are): with why it went there when it could have gone to a machine,
+ * and, when Vercel Sandbox refused it with a 402 (the plan's usage limit), until when, from Vercel's own reset time.
+ */
+export function sandboxError(run: { executor: string; error: string | null; sandboxReason: string | null }): string | null {
+  const { error, sandboxReason } = run
+  if (!error || run.executor !== 'sandbox') return error
+  if (/\bStatus code 402\b/.test(error)) {
+    const iso = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})\b/.exec(error)?.[0]
+    const resetAt = iso && !Number.isNaN(Date.parse(iso)) ? at(new Date(iso)) : undefined
+    const limit = `Vercel Sandbox is over its Hobby plan usage limit until ${resetAt ?? 'the limit resets (see the Vercel dashboard\u2019s Usage page)'}`
+    return `${sandboxReason ? `${limit}, and this run went there because ${sandboxReason}.` : `${limit}.`}\n${error}`
+  }
+  return sandboxReason ? `It ran in Vercel Sandbox because ${sandboxReason}.\n${error}` : error
 }
