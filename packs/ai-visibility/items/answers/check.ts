@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf } from 'just-standards/sdk'
+import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
 import { reachable } from 'just-standards/sdk/links'
 import { askAbout, findPages } from 'just-standards/sdk/pages'
 import { short, some } from 'just-standards/sdk/site'
@@ -42,7 +42,7 @@ export default async function answers(ctx: Context): Promise<Outcome> {
   const problems: string[] = []
   for (const url of pages) {
     const html = await get(url).then(
-      response => response.text(),
+      async response => streamed(await response.text()),
       () => '',
     )
     const missing = await unshownAnswers(html)

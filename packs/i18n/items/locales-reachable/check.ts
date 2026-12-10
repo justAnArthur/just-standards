@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, get, type Outcome, streamed } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { detectLanguage } from 'just-standards/sdk/language'
 import { visibleText } from 'just-standards/sdk/text'
@@ -37,7 +37,7 @@ async function homeOf(locale: Locale): Promise<Answer> {
     await response.body?.cancel()
     return { problem: `${locale.code} (${locale.home}, from ${locale.via.join(', ')}) answered ${response.status}${where}` }
   }
-  const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
+  const html = /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
   const lang = html ? await langOf(html) : undefined
   if (lang && primary(lang) !== locale.language) return { problem: `${locale.code} (${locale.home}) serves a page in <html lang="${lang}">${where}` }
   return { text: html ? await visibleText(html) : '' }

@@ -5,7 +5,7 @@ import { env, toolEnv } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
-import { decode, normalize, resolve } from '../web/index.ts'
+import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
 type AiCheck = Extract<Check, { kind: 'ai' }>
 
@@ -326,7 +326,7 @@ async function fetchPage(url: string): Promise<Page> {
   try {
     const response = await get(url)
     if (!response.ok) return { url, error: `answered ${response.status}` }
-    return { url, fields: await fieldsOf(await response.text(), response.url || url) }
+    return { url, fields: await fieldsOf(streamed(await response.text()), response.url || url) }
   } catch (error) {
     return { url, error: `did not respond (${(error as Error).message})` }
   }

@@ -98,3 +98,35 @@ test('junk: a real key outside fixtures still fails, even named like a fixture v
   expect(outcome.state).toBe('fail')
   expect(fakePem(pem(KEY_BODY()).split('\n'), 0)).toBe(false)
 })
+
+test("a made-up database password on reserved example hosts isn't a secret; a real host or a human password is", () => {
+  // written at run time, so no line of this file is a credential a scanner flags
+  const fake = 'pass'
+  const human = ['Summer', '2024!'].join('')
+  const dsn = (scheme: string, password: string, rest: string) => [scheme, '://app:', password, '@', rest].join('')
+  for (const url of ['postgres://u:p@db.example.com:6432/site', 'postgres://user:pass@db.example.com/x', 'mysql://app:secret@mysql.test/app'])
+    expect(secretsIn(`const url = '${url}'`, false)).toEqual([])
+  for (const url of [
+    `postgres://app:${random(24)}@db.example.com:5432/app`,
+    `postgres://app:${human}@db.example.com/app`,
+    `postgres://app:${fake}@db.uteg.net:5432/app`,
+    `postgres://app:${fake}@prod-db.acme.io,db.example.com/app`,
+    `postgres://app:${fake}@db.example.com:5432,prod-db.acme.io:5432/app`,
+    `postgres://app:${'p'}@ss@prod.acme.io@x.example.com/app`,
+    `${dsn('postgres', fake, 'db.example.com/x')}', b = '${dsn('postgres', random(10), 'prod.acme.io/y')}`,
+    `redis://:${random(10)}@cache.acme.io:6379`,
+    dsn('postgresql+psycopg2', random(10), 'db.acme.io/app'),
+  ])
+    expect(secretsIn(`DATABASE_URL=${url}`, true)).toEqual(['database-url-password'])
+})
+
+test("a test file's database URL on reserved hosts is a fixture, any password; on a real host it is a finding", async () => {
+  const outcome = await check({
+    'src/db.test.ts': "poolConnection('postgres://u:se#cret@db.example.com/site')\n",
+    'src/real.test.ts': `poolConnection('postgres://u:${'se#cret'}@db.acme.io/site')\n`,
+  })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('database-url-password in src/real.test.ts:1')
+  expect(outcome.evidence).not.toContain('src/db.test.ts:1 ')
+  expect(outcome.evidence).toContain('made-up values in test fixtures not counted (src/db.test.ts:1')
+})

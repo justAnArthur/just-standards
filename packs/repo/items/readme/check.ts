@@ -1,9 +1,11 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { checkout, isOutcome } from 'just-standards/sdk/checkout'
+import { above, checkout, isOutcome } from 'just-standards/sdk/checkout'
 
 /** Where GitHub looks for the README, in its order. */
 const PLACES = ['', '.github/', 'docs/']
 const README = /^readme(\.(md|markdown|mdx|rst|txt|adoc))?$/i
+/** The README file names a monorepo's root may hold, for an app folder without its own. */
+const README_NAMES = ['README.md', 'readme.md', 'Readme.md', 'README', 'README.markdown', 'README.mdx', 'README.rst', 'README.txt', 'README.adoc']
 export const MIN_PROSE = 400
 /** Text a template writes, not the repo's own. */
 const SCAFFOLD =
@@ -66,8 +68,11 @@ export function filler(prose: string, text: string) {
 export default async function readme(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
-  const path = PLACES.map(dir => co.files.find(file => file.startsWith(dir) && README.test(file.slice(dir.length)))).find(Boolean)
-  if (!path) return { state: 'fail', evidence: `no README in ${co.where}` }
+  // an app folder in a monorepo is described by the repo's own README when it has none of its own
+  const path =
+    PLACES.map(dir => co.files.find(file => file.startsWith(dir) && README.test(file.slice(dir.length)))).find(Boolean) ??
+    (await tracked(co, await above(co, README_NAMES)))
+  if (!path) return { state: 'fail', evidence: `no README in ${co.where} or the folders above it` }
   const text = (await co.read(path)) ?? ''
   const prose = proseOf(text)
   const problems: string[] = []
@@ -79,13 +84,16 @@ export default async function readme(ctx: Context): Promise<Outcome> {
   const headings = text.match(/^#{1,3}\s+\S|^[^\n]+\n(=+|-+)\s*$/gm)?.length ?? 0
   if (headings < 2) problems.push(`${headings} section heading${headings === 1 ? '' : 's'}: say what it is and how to run it under their own headings`)
 
-  // written from the code: the commands it names are the repo's, and a repo with scripts says how to run them
-  let scripts: Record<string, string> = {}
-  try {
-    scripts = (JSON.parse((await co.read('package.json')) ?? '{}') as { scripts?: Record<string, string> }).scripts ?? {}
-  } catch {
-    // no package.json, or not JSON: no scripts to hold the README to
-  }
+  // written from the code: the commands it names are the repo's, and a repo with scripts says how to run them; a
+  // borrowed root README is held to the root package.json and the app's own
+  const manifests = path.startsWith('../') ? [`${path.slice(0, path.lastIndexOf('/') + 1)}package.json`, 'package.json'] : ['package.json']
+  const scripts: Record<string, string> = {}
+  for (const manifest of manifests)
+    try {
+      Object.assign(scripts, (JSON.parse((await co.read(manifest)) ?? '{}') as { scripts?: Record<string, string> }).scripts)
+    } catch {
+      // no package.json, or not JSON: no scripts to hold the README to
+    }
   const names = Object.keys(scripts)
   if (names.length) {
     const named = [...text.matchAll(RUNS)].map(match => match[1] as string).filter(name => !BUILT_IN.has(name) && !/\.(m?[jt]sx?|cjs|json)$/.test(name))
@@ -103,4 +111,13 @@ export default async function readme(ctx: Context): Promise<Outcome> {
     state: 'pass',
     evidence: `${path}: ${prose.length} characters of prose in ${headings} sections${names.length ? ', naming the repo’s own scripts' : ''}`,
   }
+}
+
+/** The first of `paths` (from `above`) that git tracks: an ignored or untracked README above the app isn't the repo's. */
+async function tracked(co: { where: string }, paths: string[]) {
+  for (const path of paths) {
+    const listed = Bun.spawnSync(['git', 'ls-files', '--error-unmatch', path], { cwd: co.where, stdout: 'ignore', stderr: 'ignore' })
+    if (listed.exitCode === 0) return path
+  }
+  return undefined
 }

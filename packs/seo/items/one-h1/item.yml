@@ -1,5 +1,5 @@
 id: one-h1
-version: 2
+version: 3
 title: One h1 per page
 label: one h1
 why: the h1 is what search engines, screen readers and AI summaries take as the page's subject; none or several blur it

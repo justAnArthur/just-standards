@@ -1,5 +1,5 @@
 id: organization
-version: 2
+version: 3
 title: Who runs the site, in JSON-LD the page agrees with
 label: organization
 why: search engines and AI answers read who is behind the site and what it offers from schema.org data
