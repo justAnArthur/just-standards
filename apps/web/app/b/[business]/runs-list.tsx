@@ -2,7 +2,7 @@
 import Badge from '@justanarthur/modo-ui/components/data-display/badge'
 import Link from 'next/link'
 import type { CheckRunSummary } from '../../../src/execution/index.ts'
-import { duration, RUN_STATE, when } from './run-facts.ts'
+import { duration, RUN_STATE, ranOn, when } from './run-facts.ts'
 
 export function RunsList({ slug, runs }: { slug: string; runs: CheckRunSummary[] }) {
   return (
@@ -30,6 +30,7 @@ export function RunsList({ slug, runs }: { slug: string; runs: CheckRunSummary[]
                   <span className="text-caption text-muted-foreground group-hover:text-foreground">
                     {run.items.length ? `${run.items.length === 1 ? run.items[0] : `${run.items.length} items`}` : 'every item'}
                     {run.startedBy ? ` · by ${run.startedBy}` : ''}
+                    {` · on ${ranOn(run)}`}
                     {took ? ` · ${took}` : ''}
                   </span>
                   <span className="ml-auto text-caption tabular-nums text-muted-foreground group-hover:text-foreground">

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnded } from '../api/index.ts'
-import { lineOf, type Proc, proposalOf, runJob, type Spawn, workerHere } from './index.ts'
+import { bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn, workerHere } from './index.ts'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -34,6 +34,7 @@ function fakeProc(lines: (string | Promise<string>)[], code: number | null = 0):
     },
     exited: Promise.resolve(code),
     stderr: Promise.resolve(''),
+    gone: async () => true,
   }
   return proc
 }
@@ -232,4 +233,33 @@ test('a preset that bypasses permissions does so only where the machine allows i
   expect(here.note).toContain('just-standards-runner bypass on')
   const careful = { id: 'default', permission_mode: 'acceptEdits' }
   expect(workerHere(careful, false)).toEqual({ worker: careful })
+})
+
+test('a killed process group is gone only once everything it started has exited, with only the env it was given', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-group-'))
+  try {
+    const pidFile = join(home, 'child.pid')
+    // the child outlives a SIGTERM for a moment, as a browser closing down does
+    const proc = bunSpawn(
+      ['sh', '-c', `sh -c 'trap "sleep 0.3; exit" TERM; while :; do sleep 0.05; done' & echo $! > ${pidFile}; echo "$HOME|$SECRET"; wait`],
+      {
+        cwd: home,
+        env: { PATH: process.env.PATH ?? '', HOME: home },
+        onlyEnv: true,
+        group: true,
+      },
+    )
+    const lines: string[] = []
+    for await (const line of proc.lines) {
+      lines.push(line)
+      break
+    }
+    expect(lines).toEqual([`${home}|`])
+    const child = Number((await readFile(pidFile, 'utf8')).trim())
+    proc.kill()
+    expect(await proc.gone(5000)).toBe(true)
+    expect(() => process.kill(child, 0)).toThrow()
+  } finally {
+    await rm(home, { recursive: true, force: true })
+  }
 })

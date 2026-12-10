@@ -14,8 +14,14 @@ export interface Proc {
   kill(): void
   exited: Promise<number | null>
   stderr: Promise<string>
+  /** Waits at most `ms` for it to have exited, and for a group, everything in it; whether it did. */
+  gone(ms: number): Promise<boolean>
 }
-export type Spawn = (argv: string[], options: { cwd: string }) => Proc
+/**
+ * `env` is added to the runner's own environment, or is the whole of it with `onlyEnv`. With `group`, the process
+ * leads a process group of its own, and a kill reaches everything it started (a browser, a linter).
+ */
+export type Spawn = (argv: string[], options: { cwd: string; env?: Record<string, string>; onlyEnv?: boolean; group?: boolean }) => Proc
 
 export type Git = (argv: string[]) => Promise<{ code: number; stdout: string; stderr: string }>
 
@@ -342,9 +348,28 @@ export async function* linesOf(stream: ReadableStream<Uint8Array>): AsyncIterabl
   if (rest) yield rest
 }
 
-/** The real processes. A stop is SIGTERM (the CLI ends its worker and records the run), then SIGKILL after 10 s. */
-export const bunSpawn: Spawn = (argv, { cwd }) => {
-  const child = Bun.spawn(argv, { cwd, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: process.env })
+/**
+ * The real processes. A stop is SIGTERM (the CLI ends its worker and records the run), then SIGKILL after 10 s; for a
+ * group, to every process in it, even once its leader has exited.
+ */
+export const bunSpawn: Spawn = (argv, { cwd, env, onlyEnv = false, group = false }) => {
+  const child = Bun.spawn(argv, {
+    cwd,
+    stdin: 'pipe',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: onlyEnv ? { ...env } : { ...process.env, ...env },
+    detached: group,
+  })
+  const ended = () => child.exitCode !== null || Boolean(child.signalCode)
+  const send = (signal: 'SIGTERM' | 'SIGKILL') => {
+    try {
+      if (group) process.kill(-child.pid, signal)
+      else if (!ended()) child.kill(signal)
+    } catch {
+      // Nothing of it is left.
+    }
+  }
   return {
     lines: linesOf(child.stdout),
     write: line => {
@@ -356,12 +381,34 @@ export const bunSpawn: Spawn = (argv, { cwd }) => {
       }
     },
     kill: () => {
-      if (child.exitCode !== null || child.signalCode) return
-      child.kill('SIGTERM')
-      setTimeout(() => child.exitCode === null && !child.signalCode && child.kill('SIGKILL'), 10_000).unref()
+      if (!group && ended()) return
+      send('SIGTERM')
+      setTimeout(() => (group || !ended()) && send('SIGKILL'), 10_000).unref()
     },
     exited: child.exited.then(code => (child.signalCode ? null : code)),
     stderr: new Response(child.stderr).text(),
+    gone: async ms => {
+      const until = Date.now() + ms
+      const left = () => until - Date.now()
+      const exited = await Promise.race([child.exited.then(() => true), Bun.sleep(ms).then(() => false)])
+      if (!exited) return false
+      while (group && alive(-child.pid)) {
+        if (left() <= 0) return false
+        await Bun.sleep(Math.min(50, left()))
+      }
+      return true
+    },
+  }
+}
+
+/** Whether a process (a negative pid: a process group) is still there. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    // EPERM: it is there, run by someone else.
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
 

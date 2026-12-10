@@ -14,6 +14,9 @@ export const HEARTBEAT_S = 30
 
 export type Machine = typeof machine.$inferSelect
 
+/** What a runner may say it can do: `check` runs check runs (just-standards-runner 0.7 and later). */
+export const CAPABILITIES: readonly string[] = ['check']
+
 /** The live machine a runner's `Authorization: Bearer jsr_…` names; undefined for a missing, unknown or revoked token. */
 export async function machineByToken(db: Db, authorization: string | null): Promise<Machine | undefined> {
   const token = authorization?.match(/^Bearer (jsr_[\w-]{20,})$/)?.[1]
@@ -38,6 +41,12 @@ export const HeartbeatBody = z.object({
   platform: z.string().max(20).optional(),
   profiles: z.array(Profile).max(50).default([]),
   checkouts: z.array(Checkout).max(2000).default([]),
+  /** What the runner can do besides fixes; a newer runner's capabilities this app doesn't know are left out. */
+  capabilities: z
+    .array(z.string().max(40))
+    .max(20)
+    .default([])
+    .transform(list => [...new Set(list.filter(capability => CAPABILITIES.includes(capability)))]),
 })
 
 /** Records a heartbeat and answers with the machine's worker presets; a machine's first gets the default preset. */
@@ -45,7 +54,7 @@ export async function heartbeat(db: Db, row: Machine, body: unknown, now = new D
   const parsed = HeartbeatBody.parse(body)
   await db
     .update(machine)
-    .set({ lastSeenAt: now, version: parsed.version ?? row.version, profiles: parsed.profiles, checkouts: parsed.checkouts })
+    .set({ lastSeenAt: now, version: parsed.version ?? row.version, profiles: parsed.profiles, checkouts: parsed.checkouts, capabilities: parsed.capabilities })
     .where(eq(machine.id, row.id))
   let workers = await workersOf(db, row.id)
   // Only a machine's first heartbeat gets the default: removing every preset later sticks.

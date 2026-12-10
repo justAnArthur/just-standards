@@ -8,10 +8,12 @@ export const RUN_STATE: Record<CheckRunSummary['state'], { label: string; color:
   failed: { label: 'Failed', color: 'red' },
 }
 
-export const EXECUTOR: Record<CheckRunSummary['executor'], string> = {
-  sandbox: 'Vercel Sandbox',
-  fake: 'Made-up results (local development)',
-  machine: 'Your machine',
+/** Where a run ran: `Vercel Sandbox`, or `your Mac (studio)` for a run on a member's machine. */
+export function ranOn(run: Pick<CheckRunSummary, 'executor' | 'machine'>): string {
+  if (run.executor === 'sandbox') return 'Vercel Sandbox'
+  if (run.executor === 'fake') return 'Made-up results (local development)'
+  if (!run.machine) return 'a machine since removed'
+  return `your ${run.machine.platform === 'darwin' ? 'Mac' : 'machine'} (${run.machine.name})`
 }
 
 /** `1 min 12 s`, `840 ms`; undefined until it has both ends. */

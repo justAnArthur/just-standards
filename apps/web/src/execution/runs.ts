@@ -7,6 +7,7 @@ import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
 import { batchesOf } from './batches.ts'
+import { checkMachineFor, staleMachineRuns } from './machine.ts'
 import { INSTALL_ITEMS } from './sandbox.ts'
 import type { CheckRequest, CheckSource, Executor, Prepared } from './executor.ts'
 
@@ -49,16 +50,31 @@ const validUrl = (url: string) => {
 
 const message = (why: unknown) => String(why instanceof Error ? why.message : why)
 
-/** Marks a run failed with why, unless it already ended. The reason goes in its log too, when it has none. */
-export async function failRun(db: Db, runId: string, why: unknown): Promise<void> {
+/**
+ * Marks a run failed with why, unless it already ended. The reason goes in its log too, when it has none. `seen`: only
+ * while it is still as a sweep saw it (in that state, its runner's last report then), so a run claimed or reported on
+ * meanwhile goes on.
+ */
+export async function failRun(db: Db, runId: string, why: unknown, seen?: { state: 'queued' | 'running'; lastReportAt: Date | null }): Promise<void> {
   const error = message(why).slice(0, 2000)
   await db
     .update(checkRun)
     .set({ state: 'failed', finishedAt: new Date(), error, log: sql`coalesce(${checkRun.log}, ${error})` })
-    .where(and(eq(checkRun.id, runId), inArray(checkRun.state, ['queued', 'running'])))
+    .where(
+      and(
+        eq(checkRun.id, runId),
+        seen ? eq(checkRun.state, seen.state) : inArray(checkRun.state, ['queued', 'running']),
+        ...(seen ? [seen.lastReportAt ? eq(checkRun.lastReportAt, seen.lastReportAt) : isNull(checkRun.lastReportAt)] : []),
+      ),
+    )
 }
 
-/** Records a queued check run for the business (refused while one is under way) and returns its id. */
+/**
+ * Records a queued check run for the business (refused while one is under way) and returns its id. It goes to a
+ * machine of the person's that is online and runs checks, when they own the business's account and its pack sources
+ * are all trusted (only trusted code runs on a member's machine): that machine's runner claims it. Otherwise it is
+ * `executor`'s, and the caller starts its workflow (see `onMachine`).
+ */
 export async function startCheckRun(
   db: Db,
   userId: string,
@@ -71,17 +87,69 @@ export async function startCheckRun(
   const owned = await businessFor(db, userId, slug)
   if (!(await db.select({ id: asset.id }).from(asset).where(eq(asset.businessId, owned.id)).limit(1)).length)
     throw new Error('add an asset before running checks')
+  const machineId = (await untrustedSources(db, owned.id)).length ? undefined : await checkMachineFor(db, owned.accountId, userId)
+  return recordRun(db, owned.id, { executor, items, assets, trigger, startedBy: userId, ...(machineId ? { machineId } : {}) })
+}
+
+/**
+ * Records a queued run under the business's lock, refused while another is under way: on `machineId` when given,
+ * else on `executor`.
+ */
+export async function recordRun(
+  db: Db,
+  businessId: string,
+  run: {
+    executor: 'sandbox' | 'fake'
+    items: string[]
+    assets: string[]
+    trigger: 'manual' | 'recheck' | 'nightly'
+    startedBy: string | null
+    machineId?: string
+  },
+): Promise<string> {
   // A run that stopped reporting no longer blocks this one.
-  await failStale(db, owned.id)
+  await failStale(db, businessId)
+  const { machineId } = run
   return db.transaction(async tx => {
     // Two presses of Run at once: the second waits here, then sees the first run.
-    await tx.select({ id: business.id }).from(business).where(eq(business.id, owned.id)).for('update')
-    const [latest] = await tx.select().from(checkRun).where(eq(checkRun.businessId, owned.id)).orderBy(desc(checkRun.createdAt)).limit(1)
+    await tx.select({ id: business.id }).from(business).where(eq(business.id, businessId)).for('update')
+    const [latest] = await tx.select().from(checkRun).where(eq(checkRun.businessId, businessId)).orderBy(desc(checkRun.createdAt)).limit(1)
     if (latest && (latest.state === 'queued' || latest.state === 'running')) throw new RunInProgress('a check run is already under way')
     const id = crypto.randomUUID()
-    await tx.insert(checkRun).values({ id, businessId: owned.id, executor, state: 'queued', items, assets, trigger, startedBy: userId })
+    await tx.insert(checkRun).values({
+      id,
+      businessId,
+      state: 'queued',
+      items: run.items,
+      assets: run.assets,
+      trigger: run.trigger,
+      startedBy: run.startedBy,
+      ...(machineId ? { executor: 'machine', machineId } : { executor: run.executor }),
+    })
     return id
   })
+}
+
+/** Whether a recorded run went to a machine, whose runner claims it: then no workflow is started for it. */
+export async function onMachine(db: Db, runId: string): Promise<boolean> {
+  const [row] = await db.select({ executor: checkRun.executor }).from(checkRun).where(eq(checkRun.id, runId))
+  return row?.executor === 'machine'
+}
+
+/** The pack sources the business's followed packs come from, by id. */
+async function sourcesUsed(db: Db, businessId: string) {
+  const {
+    catalog,
+    engine: { packs, waivers },
+  } = await adoptionOf(db, businessId)
+  const followed = new Set(packs)
+  const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
+  return { catalog, packs, waivers, followed, used }
+}
+
+/** The business's pack sources not marked trusted, as `owner/name`: their code runs only in Vercel Sandbox, with no token. */
+async function untrustedSources(db: Db, businessId: string): Promise<string[]> {
+  return [...(await sourcesUsed(db, businessId)).used.values()].filter(source => !source.trusted).map(source => source.repo)
 }
 
 /** Which businesses a press of Run checks covers: the given ones with assets, all of them or the named ones among them. */
@@ -144,12 +212,7 @@ export async function requestFor(
         .where(and(eq(installationRepo.installationId, row.installationId), isNull(installationRepo.removedAt)))
     : []
   const grantedIds = new Set(granted.map(repo => repo.id))
-  const {
-    catalog,
-    engine: { packs, waivers },
-  } = await adoptionOf(db, row.business.id)
-  const followed = new Set(packs)
-  const used = new Map(catalog.flatMap(({ pack, source }) => (source && followed.has(pack.id) ? [[source.id, source] as const] : [])))
+  const { catalog, packs, waivers, followed, used } = await sourcesUsed(db, row.business.id)
   // The engine's source id is the row's: unique, where `o/a.b` and `o/a-b` would both slug to `o-a-b`.
   const sources: CheckSource[] = [...used.values()].map(source => ({ id: source.id, repo: source.repo, sha: source.sha }))
   const untrusted = [...used.values()].filter(source => !source.trusted).map(source => source.repo)
@@ -249,7 +312,7 @@ export async function beginCheckRun(db: Db, runId: string): Promise<AssetPlan[]>
 }
 
 /** A read-only token for `repoIds`; `packages`, where it can, one that reads only the installation's packages. */
-type TokenFor = ((installationId: number, repoIds: number[]) => Promise<string>) & {
+export type TokenFor = ((installationId: number, repoIds: number[]) => Promise<string>) & {
   packages?: (installationId: number) => Promise<string | undefined>
 }
 
@@ -415,15 +478,33 @@ export async function executeCheckRun(db: Db, runId: string, executor: Executor,
 
 /**
  * Fails the runs left queued or running with nothing new (no start, no result) for STALE_MS: their process was
- * stopped (a Function time limit, a crash) before it could end them. One business's, or every business's.
+ * stopped (a Function time limit, a crash) before it could end them. A run bound to a machine goes by its runner's
+ * claim and reports instead (see staleMachineRuns). One business's, or every business's.
  */
 export async function failStale(db: Db, businessId?: string, now = Date.now()): Promise<void> {
   const live = inArray(checkRun.state, ['queued', 'running'])
   const rows = await db
-    .select({ id: checkRun.id, createdAt: checkRun.createdAt, startedAt: checkRun.startedAt })
+    .select({
+      id: checkRun.id,
+      state: checkRun.state,
+      executor: checkRun.executor,
+      machineId: checkRun.machineId,
+      createdAt: checkRun.createdAt,
+      startedAt: checkRun.startedAt,
+      lastReportAt: checkRun.lastReportAt,
+    })
     .from(checkRun)
     .where(businessId ? and(eq(checkRun.businessId, businessId), live) : live)
   if (!rows.length) return
+  const onMachines = rows.filter(row => row.executor === 'machine')
+  const seen = new Map(onMachines.map(row => [row.id, row]))
+  for (const [id, why] of await staleMachineRuns(db, onMachines, now)) {
+    const row = seen.get(id)!
+    // A run its runner claimed or reported on since it was read here isn't failed for what it was then.
+    await failRun(db, id, why, { state: row.state === 'queued' ? 'queued' : 'running', lastReportAt: row.lastReportAt })
+  }
+  const elsewhere = rows.filter(row => row.executor !== 'machine')
+  if (!elsewhere.length) return
   const latest = new Map(
     (
       await db
@@ -432,14 +513,14 @@ export async function failStale(db: Db, businessId?: string, now = Date.now()): 
         .where(
           inArray(
             result.checkRunId,
-            rows.map(row => row.id),
+            elsewhere.map(row => row.id),
           ),
         )
         .groupBy(result.checkRunId)
     ).map(row => [row.run, row.at]),
   )
   const lastSign = (row: (typeof rows)[number]) => Math.max(row.createdAt.getTime(), row.startedAt?.getTime() ?? 0, latest.get(row.id)?.getTime() ?? 0)
-  for (const row of rows) {
+  for (const row of elsewhere) {
     if (now - lastSign(row) < STALE_MS) continue
     const minutes = Math.round((now - lastSign(row)) / 60_000)
     await failRun(

@@ -1,4 +1,4 @@
-// The web app's runner API: pairing (a device flow) and the heartbeat. `fetch` is injectable for tests.
+// The web app's runner API: pairing (a device flow), the heartbeat, fix runs and check runs. `fetch` is injectable for tests.
 import { z } from 'zod'
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
@@ -9,6 +9,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The answer's JSON body, when it had one. */
+    readonly body?: unknown,
   ) {
     super(message)
     this.name = 'ApiError'
@@ -59,6 +61,8 @@ export interface HeartbeatBody {
   platform: Platform
   profiles: Profile[]
   checkouts: Checkout[]
+  /** What this runner does besides fixes: `check` runs check runs, so the app sends this machine its owner's. */
+  capabilities: string[]
 }
 
 /** A worker preset the owner keeps for this machine (used to run fixes in step 3b). */
@@ -93,6 +97,59 @@ export const Job = z.object({
 })
 export type Job = z.infer<typeof Job>
 
+const slug = z.string().regex(/^[a-z0-9][a-z0-9-]*$/)
+const repoName = z.string().regex(/^[\w.-]+\/[\w.-]+$/)
+const itemKey = z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)
+
+/** A check run this machine claimed: the engine's business and assets, the cells to fill, and the run's tokens. */
+export const CheckJob = z.object({
+  id: z.string().regex(/^[\w-]{1,80}$/),
+  request: z.object({
+    business: z.object({
+      id: slug,
+      name: z.string(),
+      packs: z.array(z.string()),
+      waivers: z.array(z.object({ item: z.string(), asset: z.string().optional(), reason: z.string(), until: z.string().optional() })).optional(),
+    }),
+    sources: z
+      .array(z.object({ id: z.string().regex(/^[\w-]+$/), repo: repoName, sha: z.string().regex(/^[0-9a-f]{7,40}$/), token: z.string().optional() }))
+      .optional(),
+    expected: z.array(z.object({ asset: z.string(), item: z.string(), version: z.number() })).optional(),
+    assets: z.array(
+      z.object({
+        id: slug,
+        kind: z.enum(['website', 'repo']),
+        url: z.string().optional(),
+        repo: repoName.optional(),
+        /** A folder inside the repo: never absolute, never up out of it. */
+        appDir: z
+          .string()
+          .regex(/^[\w@.-]+(\/[\w@.-]+)*$/)
+          .refine(dir => !dir.split('/').includes('..'), 'appDir stays inside the repo')
+          .optional(),
+        checkBypass: z.string().optional(),
+      }),
+    ),
+    items: z.array(itemKey).optional(),
+    onlyAssets: z.array(slug).optional(),
+    githubToken: z.string().optional(),
+    untrustedSources: z.array(z.string()).optional(),
+    packagesToken: z.string().optional(),
+  }),
+  psiKey: z.string().optional(),
+  /** The repo assets to check out: fully for an item that reads history, installed for one that runs tsc. */
+  checkouts: z.array(z.object({ asset: slug, history: z.boolean(), install: z.boolean(), npmLatest: z.boolean() })).default([]),
+})
+export type CheckJob = z.infer<typeof CheckJob>
+
+/** What one asset's checks came to, as the app ends the run from it. */
+export interface CheckOutcome {
+  asset: string
+  exitCode: number
+  error?: string
+  stderr: string
+}
+
 export type LineKind = 'claude' | 'reviewer' | 'review' | 'run' | 'check' | 'runner' | 'proposal'
 
 export const ReportAnswer = z.object({
@@ -107,6 +164,14 @@ export const ReportAnswer = z.object({
   ),
 })
 export type ReportAnswer = z.infer<typeof ReportAnswer>
+
+/** A check run's report didn't start where the app is (its last answer was lost): the app has `reported` lines. */
+export class ReportOutOfStep extends ApiError {
+  constructor(readonly reported: number) {
+    super(`the app has ${reported} lines of this run`, 409)
+    this.name = 'ReportOutOfStep'
+  }
+}
 
 /** The web app ended the run (stopped, or found lost): the runner stops it too. */
 export class RunEnded extends ApiError {}
@@ -130,6 +195,15 @@ export interface Api {
   report(token: string, run: string, report: { from: number; lines: { kind: LineKind; line: string }[]; acked: string[] }): Promise<ReportAnswer>
   /** How a run ended, when `standards fix` couldn't say. */
   finish(token: string, run: string, state: 'done' | 'failed' | 'stopped', error?: string): Promise<void>
+  /** The oldest check run waiting for this machine, now running; undefined when none waits. */
+  claimCheck(token: string): Promise<CheckJob | undefined>
+  /**
+   * The engine's next lines of a check run, from line `from`; answers whether to stop (the run ended in the app).
+   * ReportOutOfStep when the app is at another line.
+   */
+  reportCheck(token: string, run: string, report: { from: number; lines: string[] }): Promise<{ stop: boolean }>
+  /** What each asset's checks came to: the app ends the run. */
+  finishCheck(token: string, run: string, outcomes: CheckOutcome[]): Promise<void>
 }
 
 /** Statuses the pairing poll answers with a `{ status }` body rather than an error. */
@@ -157,7 +231,7 @@ export function api(baseUrl: string, fetchFn: Fetch = fetch): Api {
     if (response.status === 401 && opts.token && z.object({ error: z.string() }).safeParse(json).success) throw new Disconnected()
     if (!(opts.accept ?? new Set([200])).has(response.status)) {
       const sentence = z.object({ error: z.string() }).safeParse(json)
-      throw new ApiError(sentence.success ? sentence.data.error : `${path} answered ${response.status} ${response.statusText}`.trim(), response.status)
+      throw new ApiError(sentence.success ? sentence.data.error : `${path} answered ${response.status} ${response.statusText}`.trim(), response.status, json)
     }
     const parsed = schema.safeParse(json)
     if (!parsed.success) throw new ApiError(`${path} answered with an unexpected body (${response.status}); is ${base} a just-standards app?`, response.status)
@@ -185,6 +259,23 @@ export function api(baseUrl: string, fetchFn: Fetch = fetch): Api {
     },
     finish: async (token, run, state, error) => {
       await post(`/api/v1/runner/jobs/${encodeURIComponent(run)}/finish`, { state, ...(error ? { error } : {}) }, z.object({ ok: z.literal(true) }), { token })
+    },
+    claimCheck: async token => {
+      const body = await post('/api/v1/runner/checks/claim', {}, z.union([z.object({ job: CheckJob }), z.undefined()]), { token, accept: new Set([200, 204]) })
+      return body?.job
+    },
+    reportCheck: async (token, run, report) => {
+      try {
+        return await post(`/api/v1/runner/checks/${encodeURIComponent(run)}/report`, report, z.object({ stop: z.boolean() }), { token })
+      } catch (error) {
+        const where =
+          error instanceof ApiError && error.status === 409 ? z.object({ reported: z.number().int().nonnegative() }).safeParse(error.body) : undefined
+        if (where?.success) throw new ReportOutOfStep(where.data.reported)
+        throw error
+      }
+    },
+    finishCheck: async (token, run, outcomes) => {
+      await post(`/api/v1/runner/checks/${encodeURIComponent(run)}/finish`, { outcomes }, z.object({ ok: z.literal(true) }), { token })
     },
   }
 }

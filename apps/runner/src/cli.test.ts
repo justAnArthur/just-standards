@@ -19,6 +19,7 @@ interface Harness {
   sleeps: number[]
   commands: string[]
   claims: number
+  checkClaims: number
   deps: Partial<Deps>
 }
 
@@ -36,6 +37,7 @@ async function harness(responses: Array<[number, unknown]>, platform: NodeJS.Pla
     sleeps: [],
     commands: [],
     claims: 0,
+    checkClaims: 0,
     deps: {},
   }
   const fetchFake: Fetch = async (url, init) => {
@@ -43,6 +45,11 @@ async function harness(responses: Array<[number, unknown]>, platform: NodeJS.Pla
     // Between heartbeats the runner asks for fix runs: none waits, unless a test says otherwise.
     if (url.endsWith('/api/v1/runner/jobs/claim')) {
       h.claims += 1
+      return new Response(null, { status: 204 })
+    }
+    // And for check runs: none waits either.
+    if (url.endsWith('/api/v1/runner/checks/claim')) {
+      h.checkClaims += 1
       return new Response(null, { status: 204 })
     }
     h.requests.push({ url, body: JSON.parse(String(init.body)), ...(headers.authorization ? { authorization: headers.authorization } : {}) })
@@ -175,12 +182,14 @@ describe('start', () => {
         platform: 'darwin',
         profiles: [{ configDir: '~/.claude', label: 'default', signedIn: false }],
         checkouts: [{ repo: 'me/site', path: '~/Projects/me/site' }],
+        capabilities: ['check'],
       },
     })
     // Each 30 s between heartbeats is six asks for a fix run, 5 s apart; a failed heartbeat backs off without asking.
     const between = Array(6).fill(5000)
     expect(h.sleeps).toEqual([...between, ...between, ...between, 30000, 60000, ...between])
     expect(h.claims).toBe(24)
+    expect(h.checkClaims).toBe(24)
     const lines = h.out.map(line => line.replace(/^\S+ /, ''))
     expect(lines).toEqual([
       `just-standards-runner ${version}: "laptop" heartbeats to https://app.test`,
