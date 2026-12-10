@@ -146,7 +146,14 @@ function pick(ws: Workspace, ids: string[]) {
   })
 }
 
+/** What this command's AI judges cost, summed from the results that called one. */
+const spend = { results: 0, usd: 0 }
+
 function printResult(result: Result) {
+  if (result.cost_usd) {
+    spend.results++
+    spend.usd += result.cost_usd
+  }
   if (json) return line({ type: 'result', ...result })
   const glyph = GLYPH[result.state]
   console.log(`  ${glyph} ${result.asset.padEnd(10)} ${result.item.padEnd(28)} ${paint(90, short(result.evidence))}`)
@@ -174,6 +181,7 @@ async function check(ws: Workspace, ids: string[]) {
   }
   // browser items share one Chromium; closed now rather than after its idle wait
   await closeBrowser()
+  if (spend.results && !json) console.log(paint(90, `AI judges: ${spend.results} result${spend.results > 1 ? 's' : ''}, $${spend.usd.toFixed(4)}`))
 }
 
 /** Records what each ratchet item finds now as the asset's baseline; the check then fails only what is new. */

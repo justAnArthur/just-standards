@@ -66,5 +66,6 @@ export default async function copyLanguage(ctx: Context): Promise<Outcome> {
   )
   const state = outcomes.some(o => o.state === 'fail') ? 'fail' : outcomes.some(o => o.state === 'error') ? 'error' : 'pass'
   const shown = state === 'pass' ? outcomes : outcomes.filter(o => o.state === state)
-  return { state, evidence: shown.map(o => o.evidence).join(' | ') }
+  const cost = outcomes.reduce((sum, o) => sum + (o.cost_usd ?? 0), 0)
+  return { state, evidence: shown.map(o => o.evidence).join(' | '), ...(cost ? { cost_usd: cost } : {}) }
 }
