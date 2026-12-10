@@ -8,7 +8,7 @@ import { parseLine } from '../grid/index.ts'
 import type { Machine } from '../machines/index.ts'
 import { ingestLine } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
-import { ownsAccount } from './machine.ts'
+import { NO_BYPASS_ON_MEMBER, ownsAccount } from './machine.ts'
 import { type AssetOutcome, failRun, finishCheckRun, requestFor, type TokenFor } from './runs.ts'
 import { checkoutPlan, itemsOf, NPM_LATEST_ITEMS } from './sandbox.ts'
 
@@ -54,8 +54,9 @@ export interface ClaimSecrets {
 /**
  * The machine's oldest queued check run, now running, as a job: the run's request with a read-only installation token
  * for its repos, the packages token for the install, a clone token for each private pack source, and each website's
- * bypass secret. Undefined when none waits. A run that can't be handed over (the machine's owner no longer owns the
- * account, a pack source no longer trusted, GitHub refusing a token) is failed with why, never left running.
+ * bypass secret when the machine's person owns the account now (a member's gets none: `bypassWithheld` names the
+ * websites that went without). Undefined when none waits. A run that can't be handed over (a pack source no longer
+ * trusted, GitHub refusing a token) is failed with why, never left running.
  */
 export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets, now = new Date()): Promise<CheckJob | undefined> {
   const [next] = await db
@@ -73,15 +74,12 @@ export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets,
   if (!begun) return undefined
   try {
     const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, begun.id)
-    // Owners only hold bypass secrets: whoever's machine this is must still own the account, as when the run was routed.
+    // Only owners hold bypass secrets, as of now: a member's machine, or a demoted owner's, checks the websites without.
     const [owned] = await db.select({ accountId: schema.business.accountId }).from(schema.business).where(eq(schema.business.id, begun.businessId))
-    if (!owned || !(await ownsAccount(db, owned.accountId, row.userId)))
-      throw new Error(
-        "you no longer own this business's GitHub account, so its checks don't run on your machine; an owner can run it again, or it will use Vercel Sandbox",
-      )
+    const owner = Boolean(owned && (await ownsAccount(db, owned.accountId, row.userId)))
     if (!trusted)
       throw new Error(
-        `a pack source of this business isn't trusted any more (${request.untrustedSources?.join(', ')}), so its checks don't run on a member's machine; run it again and it will use Vercel Sandbox`,
+        `a pack source of this business isn't trusted any more (${request.untrustedSources?.join(', ')}), so its checks don't run on your machine; run it again and it will use Vercel Sandbox`,
       )
     const { token } = secrets
     const githubToken = token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
@@ -92,13 +90,17 @@ export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets,
       if (reader && token) source.token = await token(reader.installationId, [reader.repoId])
     }
     // Each website's own bypass secret, for the URL the run visits: the runner hands it to that website's checks alone.
+    // A website that has one goes without it on a non-owner's machine, and its log and failed cells say so.
     const only = new Set(request.onlyAssets ?? [])
+    const withheld: string[] = []
     for (const checked of request.assets) {
       const assetId = assets.get(checked.id)
       if (checked.kind !== 'website' || !assetId || (only.size && !only.has(checked.id))) continue
       const bypass = await checkBypassOf(db, assetId, checked.url)
-      if (bypass) checked.checkBypass = bypass
+      if (bypass && owner) checked.checkBypass = bypass
+      else if (bypass) withheld.push(checked.id)
     }
+    if (withheld.length) await db.update(checkRun).set({ bypassWithheld: withheld }).where(eq(checkRun.id, begun.id))
     const handed: CheckRequest = { ...request, ...(githubToken ? { githubToken } : {}), ...(packagesToken ? { packagesToken } : {}) }
     return {
       id: begun.id,
@@ -159,9 +161,13 @@ export async function reportCheckRun(
     const [run] = await tx.select().from(checkRun).where(eq(checkRun.id, runId)).for('update')
     if (!run || run.state !== 'running') return { stop: true }
     if (run.reported !== report.from) throw new CheckReportOutOfStep(run.reported)
+    const withheld = new Set(run.bypassWithheld)
     for (const line of results) {
-      const value = parseLine(line) as { asset?: string; item?: string }
-      if (expected.has(`${value.asset}:${resolveItem(String(value.item))}`)) await ingest(tx, runId, assets, line)
+      const value = parseLine(line) as { asset?: string; item?: string; state?: string; evidence?: unknown }
+      if (!expected.has(`${value.asset}:${resolveItem(String(value.item))}`)) continue
+      // A website checked without its bypass secret: a failure may be its firewall's, and the cell says so.
+      const blocked = withheld.has(String(value.asset)) && (value.state === 'fail' || value.state === 'error')
+      await ingest(tx, runId, assets, blocked ? JSON.stringify({ ...value, evidence: withBypassNote(value.evidence) }) : line)
     }
     await tx
       .update(checkRun)
@@ -171,9 +177,20 @@ export async function reportCheckRun(
   })
 }
 
-/** The runner's last word on a run: what each asset came to, which ends it as a sandbox run ends (finishCheckRun). */
+/** A failed cell's evidence, then why the website's firewall may be behind it. */
+const withBypassNote = (evidence: unknown) => [typeof evidence === 'string' ? evidence : '', NO_BYPASS_ON_MEMBER].filter(Boolean).join('\n')
+
+/**
+ * The runner's last word on a run: what each asset came to, which ends it as a sandbox run ends (finishCheckRun). The
+ * log of each website that went without its bypass secret starts by saying so.
+ */
 export async function finishMachineRun(db: Db, row: Machine, runId: string, outcomes: AssetOutcome[], now = new Date()): Promise<void> {
-  await runOf(db, row, runId)
+  const run = await runOf(db, row, runId)
   await db.update(machine).set({ lastSeenAt: now }).where(eq(machine.id, row.id))
-  await finishCheckRun(db, runId, outcomes)
+  const withheld = new Set(run.bypassWithheld)
+  await finishCheckRun(
+    db,
+    runId,
+    outcomes.map(o => (withheld.has(o.asset) ? { ...o, stderr: [NO_BYPASS_ON_MEMBER, o.stderr].filter(Boolean).join('\n') } : o)),
+  )
 }

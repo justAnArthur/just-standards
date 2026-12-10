@@ -134,6 +134,13 @@
       "when": 1796931098098,
       "tag": "0018_check_runs_on_machine",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796936514788,
+      "tag": "0019_member_check_runs",
+      "breakpoints": true
     }
   ]
 }

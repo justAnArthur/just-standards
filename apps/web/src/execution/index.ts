@@ -23,7 +23,7 @@ export {
   stepBudgetMs,
 } from './runs.ts'
 export { SandboxExecutor } from './sandbox.ts'
-export { CHECK_CLAIM_MS, CHECK_REPORT_MS, CHECK_RUN_MS, checkMachineFor } from './machine.ts'
+export { CHECK_CLAIM_MS, CHECK_REPORT_MS, CHECK_RUN_MS, NIGHTLY_ON_SANDBOX, NO_BYPASS_ON_MEMBER, routeCheckRun, sandboxError } from './machine.ts'
 export {
   CHECK_REPORT_LINES,
   type CheckJob,

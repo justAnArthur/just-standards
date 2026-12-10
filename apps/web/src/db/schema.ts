@@ -404,6 +404,10 @@ export const checkRun = pgTable(
     lastReportAt: timestamp('last_report_at'),
     /** NDJSON lines the runner has reported: a report resent after its answer was lost is not stored twice. */
     reported: integer('reported').default(0).notNull(),
+    /** Why a run of someone with a machine went to Vercel Sandbox instead (its machine offline, a pack source untrusted, a nightly run). */
+    sandboxReason: text('sandbox_reason'),
+    /** The websites (slugs) whose bypass secret a run on a member's machine went without: only owners hold them. */
+    bypassWithheld: text('bypass_withheld').array().default([]).notNull(),
     createdAt: created(),
     startedAt: timestamp('started_at'),
     finishedAt: timestamp('finished_at'),

@@ -4,7 +4,7 @@ import { setCheckBypass, syncMemberships, upsertInstallation } from '../business
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { GithubApi } from '../github/index.ts'
 import { decidePairing, heartbeat, type Machine, machineByToken, pollPairing, startPairing } from '../machines/index.ts'
-import { CHECK_CLAIM_MS, NOT_CLAIMED, STOPPED_REPORTING } from './machine.ts'
+import { CHECK_CLAIM_MS, NIGHTLY_ON_SANDBOX, NO_BYPASS_ON_MEMBER, NOT_CLAIMED, STOPPED_REPORTING, sandboxError } from './machine.ts'
 import {
   CheckReportOutOfStep,
   CheckRunRefused,
@@ -65,7 +65,8 @@ test('a run goes to the person’s online machine that runs checks; otherwise, a
   const { db } = await setUp()
   // no machine at all
   let id = await startCheckRun(db, 'u', 'acme', 'fake')
-  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null })
+  // nothing to explain: they have no machine
+  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null, sandboxReason: null })
   expect(await onMachine(db, id)).toBe(false)
   await db.delete(schema.checkRun)
 
@@ -74,7 +75,9 @@ test('a run goes to the person’s online machine that runs checks; otherwise, a
   await machineOf(db, 'u', { secondsAgo: 5 * 60, name: 'asleep' })
   await machineOf(db, 'stranger', { name: 'theirs' })
   id = await startCheckRun(db, 'u', 'acme', 'fake')
-  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null })
+  // the most recent one is online, but its runner is too old: the run says so
+  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null, sandboxReason: expect.stringContaining('the runner on old doesn') })
+  expect((await runRow(db, id)).sandboxReason).toContain('just-standards-runner 0.7 or later')
   await db.delete(schema.checkRun)
 
   const mine = await machineOf(db, 'u')
@@ -85,11 +88,39 @@ test('a run goes to the person’s online machine that runs checks; otherwise, a
   expect((await checkRunsOf(db, 'biz'))[0]).toMatchObject({ executor: 'machine', machine: { name: 'studio', platform: 'darwin' } })
 })
 
-test('a member who doesn’t own the account gets the sandbox, even with their machine online: bypass secrets reach owners only', async () => {
+test('a member’s run goes to their own machine too; with only offline machines it goes to the sandbox and says why', async () => {
   const { db } = await setUp()
-  await machineOf(db, 'teammate', { name: 'members' })
-  const id = await startCheckRun(db, 'teammate', 'acme', 'fake')
-  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null })
+  await machineOf(db, 'teammate', { secondsAgo: 10 * 60, name: 'laptop' })
+  let id = await startCheckRun(db, 'teammate', 'acme', 'fake')
+  const offline = await runRow(db, id)
+  expect(offline).toMatchObject({ executor: 'fake', machineId: null })
+  expect(offline.sandboxReason).toMatch(/^no machine of yours that runs checks is online \(laptop was last seen \d{4}-\d\d-\d\d \d\d:\d\d UTC\)/)
+  expect((await checkRunsOf(db, 'biz'))[0]).toMatchObject({ sandboxReason: offline.sandboxReason })
+  await db.delete(schema.checkRun)
+
+  const members = await machineOf(db, 'teammate', { name: 'members' })
+  id = await startCheckRun(db, 'teammate', 'acme', 'fake')
+  expect(await runRow(db, id)).toMatchObject({ executor: 'machine', machineId: members.id, sandboxReason: null })
+})
+
+test('a member’s machine gets the run without the websites’ bypass secrets: its log and failed cells say so', async () => {
+  const { db } = await setUp()
+  await setCheckBypass(db, new GithubApi('http://unused'), 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
+  const members = await machineOf(db, 'teammate', { name: 'members' })
+  const id = await startCheckRun(db, 'teammate', 'acme', 'fake', ['seo/titles', 'brand/icons'], ['acme-site'])
+  const token = Object.assign(async () => 'ghs_contents', { packages: async () => 'ghs_packages' })
+  const job = (await claimCheckRun(db, members, { token }))!
+  expect(job.request.assets.find(a => a.id === 'acme-site')?.checkBypass).toBeUndefined()
+  expect(JSON.stringify(job)).not.toContain('acme-site-bypass-secret')
+  expect((await runRow(db, id)).bypassWithheld).toEqual(['acme-site'])
+
+  await reportCheckRun(db, members, id, { from: 0, lines: [result('acme-site', 'seo/titles', 'fail'), result('acme-site', 'brand/icons', 'pass')] })
+  const stored = new Map((await db.select().from(schema.result)).map(r => [r.item, r.evidence]))
+  expect(stored.get('seo/titles')).toBe(`machine: fail\n${NO_BYPASS_ON_MEMBER}`)
+  expect(stored.get('brand/icons')).toBe('machine: pass')
+
+  await finishMachineRun(db, members, id, [{ asset: 'acme-site', exitCode: 0, stderr: 'checked' }])
+  expect((await checkRunOf(db, 'biz', id))?.log).toBe(`${NO_BYPASS_ON_MEMBER}\nchecked`)
 })
 
 test('a heartbeat keeps only the capabilities this app knows; a runner that stops sending them stops getting check runs', async () => {
@@ -125,14 +156,14 @@ test('a run whose pack sources aren’t all trusted stays in the sandbox, even w
   })
   await db.insert(schema.adoption).values({ accountId: account, pack: 'ext-pack' })
   const id = await startCheckRun(db, 'u', 'acme', 'fake')
-  expect((await runRow(db, id)).executor).toBe('fake')
+  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', sandboxReason: expect.stringContaining("pack sources that aren't trusted (someone/packs)") })
 })
 
 test('a nightly run always goes to the sandbox, even with an owner’s machine online', async () => {
   const { db } = await setUp()
   await machineOf(db, 'u')
   const id = await startNightlyRun(db, 'biz', 'fake', ['acme-site'])
-  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null, trigger: 'nightly', startedBy: null })
+  expect(await runRow(db, id)).toMatchObject({ executor: 'fake', machineId: null, trigger: 'nightly', startedBy: null, sandboxReason: NIGHTLY_ON_SANDBOX })
   expect(await onMachine(db, id)).toBe(false)
 })
 
@@ -172,16 +203,36 @@ test('only the machine a run is bound to claims it, with the request, the run’
   expect(await runRow(db, next)).toMatchObject({ state: 'failed', error: expect.stringContaining('GitHub said no') })
 })
 
-test('a run whose starter no longer owns the account when their machine claims it fails, and nothing is handed over', async () => {
+test('a run whose starter is no longer an owner when their machine claims it goes on, without the bypass secrets', async () => {
   const { db } = await setUp()
+  await setCheckBypass(db, new GithubApi('http://unused'), 'u', 'acme', 'a', 'acme-site-bypass-secret-0123456789')
   const mine = await machineOf(db, 'u')
   const id = await startCheckRun(db, 'u', 'acme', 'fake')
   await db.update(schema.membership).set({ role: 'member' }).where(eq(schema.membership.userId, 'u'))
-  const asked: number[][] = []
-  const token = async (_installation: number, repoIds: number[]) => (asked.push(repoIds), 'ghs_contents')
-  expect(await claimCheckRun(db, mine, { token })).toBeUndefined()
-  expect(await runRow(db, id)).toMatchObject({ state: 'failed', error: expect.stringContaining('no longer own this business') })
-  expect(asked).toEqual([])
+  const job = (await claimCheckRun(db, mine, {}))!
+  expect(job.id).toBe(id)
+  expect(job.request.assets.find(a => a.id === 'acme-site')?.checkBypass).toBeUndefined()
+  expect(await runRow(db, id)).toMatchObject({ state: 'running', bypassWithheld: ['acme-site'] })
+})
+
+test('a sandbox run’s error says why it went there, and names the usage limit when Vercel Sandbox refused it for that', async () => {
+  const { db } = await setUp()
+  await machineOf(db, 'u', { secondsAgo: 10 * 60, name: 'studio' })
+  const id = await startCheckRun(db, 'u', 'acme', 'fake')
+  const reason = (await runRow(db, id)).sandboxReason!
+  await failRun(db, id, new Error('Status code 402 is not ok: Hobby plan usage limit reached for Sandbox. Usage resets on Jan 1, 2027.'))
+  const error = (await checkRunOf(db, 'biz', id))!.error!
+  expect(error.split('\n')[0]).toBe(`Vercel Sandbox is over its Hobby plan usage limit until Jan 1, 2027, and this run went there because ${reason}.`)
+  expect(error).toContain('Status code 402 is not ok')
+  // the run's own error is kept as it was
+  expect((await runRow(db, id)).error).toStartWith('Status code 402')
+
+  expect(sandboxError('Status code 402 is not ok', null)).toStartWith(
+    'Vercel Sandbox is over its Hobby plan usage limit until the limit resets (see the Vercel dashboard’s Usage page).\n',
+  )
+  expect(sandboxError('chromium crashed', NIGHTLY_ON_SANDBOX)).toBe(`It ran in Vercel Sandbox because ${NIGHTLY_ON_SANDBOX}.\nchromium crashed`)
+  expect(sandboxError('chromium crashed', null)).toBe('chromium crashed')
+  expect(sandboxError(null, NIGHTLY_ON_SANDBOX)).toBeNull()
 })
 
 test('reports store the results of the run’s own cells once, other lines are dropped, and a run that ended says stop', async () => {

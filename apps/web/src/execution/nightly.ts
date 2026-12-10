@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { and, desc, eq, sql } from 'drizzle-orm'
 import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
+import { NIGHTLY_ON_SANDBOX } from './machine.ts'
 import { RunInProgress, recordRun } from './runs.ts'
 
 const { asset, business, checkRun, githubAccount, githubInstallation } = schema
@@ -26,7 +27,7 @@ export function cronRefusal(authorization: string | null, secret: string | undef
  * `executor` (Vercel Sandbox): a run no one started never goes to a member's machine.
  */
 export async function startNightlyRun(db: Db, businessId: string, executor: 'sandbox' | 'fake', assets: string[]): Promise<string> {
-  return recordRun(db, businessId, { executor, items: [], assets, trigger: 'nightly', startedBy: null })
+  return recordRun(db, businessId, { executor, items: [], assets, trigger: 'nightly', startedBy: null, sandboxReason: NIGHTLY_ON_SANDBOX })
 }
 
 /**

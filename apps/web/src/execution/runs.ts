@@ -7,7 +7,7 @@ import { type Db, schema } from '../db/index.ts'
 import { parseLine } from '../grid/index.ts'
 import { ingestLine } from '../results/index.ts'
 import { batchesOf } from './batches.ts'
-import { checkMachineFor, staleMachineRuns } from './machine.ts'
+import { routeCheckRun, staleMachineRuns } from './machine.ts'
 import { INSTALL_ITEMS } from './sandbox.ts'
 import type { CheckRequest, CheckSource, Executor, Prepared } from './executor.ts'
 
@@ -71,9 +71,10 @@ export async function failRun(db: Db, runId: string, why: unknown, seen?: { stat
 
 /**
  * Records a queued check run for the business (refused while one is under way) and returns its id. It goes to a
- * machine of the person's that is online and runs checks, when they own the business's account and its pack sources
- * are all trusted (only trusted code runs on a member's machine): that machine's runner claims it. Otherwise it is
- * `executor`'s, and the caller starts its workflow (see `onMachine`).
+ * machine of the person's that is online and runs checks, owner or member, when the business's pack sources are all
+ * trusted (only trusted code runs on a person's machine): that machine's runner claims it. Otherwise it is
+ * `executor`'s, with why when they have a machine (see routeCheckRun), and the caller starts its workflow (see
+ * `onMachine`).
  */
 export async function startCheckRun(
   db: Db,
@@ -87,13 +88,13 @@ export async function startCheckRun(
   const owned = await businessFor(db, userId, slug)
   if (!(await db.select({ id: asset.id }).from(asset).where(eq(asset.businessId, owned.id)).limit(1)).length)
     throw new Error('add an asset before running checks')
-  const machineId = (await untrustedSources(db, owned.id)).length ? undefined : await checkMachineFor(db, owned.accountId, userId)
-  return recordRun(db, owned.id, { executor, items, assets, trigger, startedBy: userId, ...(machineId ? { machineId } : {}) })
+  const route = await routeCheckRun(db, userId, await untrustedSources(db, owned.id))
+  return recordRun(db, owned.id, { executor, items, assets, trigger, startedBy: userId, ...route })
 }
 
 /**
  * Records a queued run under the business's lock, refused while another is under way: on `machineId` when given,
- * else on `executor`.
+ * else on `executor`, with `sandboxReason` when there is one.
  */
 export async function recordRun(
   db: Db,
@@ -105,11 +106,12 @@ export async function recordRun(
     trigger: 'manual' | 'recheck' | 'nightly'
     startedBy: string | null
     machineId?: string
+    sandboxReason?: string
   },
 ): Promise<string> {
   // A run that stopped reporting no longer blocks this one.
   await failStale(db, businessId)
-  const { machineId } = run
+  const { machineId, sandboxReason } = run
   return db.transaction(async tx => {
     // Two presses of Run at once: the second waits here, then sees the first run.
     await tx.select({ id: business.id }).from(business).where(eq(business.id, businessId)).for('update')
@@ -124,7 +126,7 @@ export async function recordRun(
       assets: run.assets,
       trigger: run.trigger,
       startedBy: run.startedBy,
-      ...(machineId ? { executor: 'machine', machineId } : { executor: run.executor }),
+      ...(machineId ? { executor: 'machine', machineId } : { executor: run.executor, ...(sandboxReason ? { sandboxReason } : {}) }),
     })
     return id
   })
