@@ -1,6 +1,6 @@
 {
   "name": "just-standards-runner",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Connects a machine to the just-standards web app: reports its Claude Code profiles and git checkouts, keeps a heartbeat, and runs the fixes and check runs started for it.",
   "keywords": [
     "just-standards",
