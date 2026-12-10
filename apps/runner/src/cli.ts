@@ -424,6 +424,9 @@ async function describeService(s: Settings, deps: Deps): Promise<string> {
   return `${st.running ? 'running' : 'installed but not running'} (${svc.kind}, ${tildify(st.path, s.home)}; log in ${tildify(logPath(s.configDir), s.home)})`
 }
 
+/** What a Google API key, such as a PageSpeed Insights key, is made of. */
+const PSI_KEY_FORM = /^[A-Za-z0-9_-]+$/
+
 /** A script bunx unpacked into a temporary folder, which the OS may clean while the service still points at it. */
 const isTemporary = (path: string) => path.includes('/bunx-') || path.startsWith(tmpdir())
 
@@ -459,6 +462,12 @@ async function serviceCommand(sub: 'install' | 'uninstall' | 'status', s: Settin
   }
   // This machine's PageSpeed key: the shell's, else the one the installed service already had, so a reinstall keeps it.
   const psiKey = deps.env.PSI_KEY || (await installedEnvironment(svc)).PSI_KEY
+  if (psiKey && !PSI_KEY_FORM.test(psiKey)) {
+    deps.err(
+      `PSI_KEY ${deps.env.PSI_KEY ? 'in this shell' : `in ${tildify(svc.path, s.home)}`} isn't a PageSpeed Insights key (letters, digits, - and _ only); nothing was installed.`,
+    )
+    return 1
+  }
   await install(serviceFor(s, deps, psiKey ? { PSI_KEY: psiKey } : {})!, deps.run)
   if (psiKey)
     deps.out(
