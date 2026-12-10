@@ -1,7 +1,7 @@
 id: payload
-version: 5
+version: 6
 title: Payload CMS
-description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
+description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
 strict: true
 items:
@@ -10,7 +10,12 @@ items:
   - media-storage
   - migrations
   - redirects
+  - block-images
+  - cache-on-publish
 changelog:
+  - version: 6
+    date: 2026-12-10
+    notes: "block-images (new, should): every block this repo defines shows a picture in the block picker, an imageURL to a file under public/, one per block (a literal on the Block, or a factory's template per slug); blocks are listed from payload-types.ts, and a toolkit's blocks are the toolkit's. cache-on-publish (new, should): CMS reads are cached until a change clears them: no segment revalidate, cacheLife profile or { revalidate } under a day on CMS reads, every cached local-API read tagged, and every tag cleared by code that calls revalidateTag/updateTag (or the toolkit's revalidate plugin). live-preview v3 (should, was nice): with RefreshRouteOnSave, drafts must autosave, so the preview updates as the editor types, not only on Save; useLivePreview needs no autosave."
   - version: 5
     date: 2026-12-08
     notes: "migrations v3: only a schema migration needs its migrate:create snapshot: one with DDL outside down() (CREATE/ALTER/DROP TABLE, TYPE or INDEX, ADD/DROP/RENAME COLUMN, ADD CONSTRAINT). A data migration (local API, or SQL UPDATE/INSERT) needs none, as migrate:create writes none for it. The migrate step is also found in the `ci` script, and through a wrapper the script runs (`node scripts/migrate-locked.mjs`) that spawns payload migrate."
