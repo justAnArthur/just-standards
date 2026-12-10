@@ -194,7 +194,9 @@ const helpers = {
   'src/modules/site/site.ts':
     "import { bustTags } from '@/shared/lib/bustTags'\nimport { SITE_TAG } from '../fleet/slugs'\nconst bust = bustTags(SITE_TAG)\nexport const Site = { slug: 'site', hooks: { afterChange: [bust] } }\n",
   'src/modules/routing/hooks.ts':
-    "import { revalidateTags } from '@/shared/lib/bustTags'\nimport { ROUTING_TAG } from '../fleet/slugs'\nexport async function bustRouting() {\n  await revalidateTags(ROUTING_TAG)\n}\n",
+    "import { revalidateTags } from '@/shared/lib/bustTags'\nimport { ROUTING_TAG } from '../fleet/slugs'\nexport async function bustRouting() {\n  await revalidateTags(ROUTING_TAG)\n}\nexport const routingAfterChange = async ({ doc }) => {\n  await bustRouting()\n  return doc\n}\n",
+  'src/modules/routing/rewrites.ts':
+    "import { routingAfterChange as afterRewrite } from './hooks'\nexport const Rewrites = { slug: 'rewrites', hooks: { afterChange: [afterRewrite] } }\n",
 }
 
 test('helper chains clear what their callers pass: a rest parameter looped over, spread on, through imported constants', async () => {
@@ -203,7 +205,7 @@ test('helper chains clear what their callers pass: a rest parameter looped over,
   const expression = await run({
     'src/lib/pages.ts': query(weeks, "cacheTag('pages')"),
     'src/lib/bust.ts':
-      "import { revalidateTag } from 'next/cache'\nexport const bustAll = async (...tags: string[]) => {\n  for (const tag of tags) revalidateTag(tag)\n}\nexport const forward = (...tags: string[]) => () => bustAll(...tags)\nexport const hook = forward('pages')\n",
+      "import { revalidateTag } from 'next/cache'\nexport const bustAll = async (...tags: string[]) => {\n  for (const tag of tags) revalidateTag(tag)\n}\nexport const forward = (...tags: string[]) => () => bustAll(...tags)\nexport const Pages = { slug: 'pages', hooks: { afterChange: [forward('pages')] } }\n",
   })
   expect(expression.state).toBe('pass')
 })
@@ -283,4 +285,57 @@ test('junk: a short timer with no tags, with a tag nobody clears, or in another 
     'src/collections/Pages.ts': hook,
   })
   expect(apart.evidence).toContain("src/lib/pages.ts:12 cacheLife('hours')")
+})
+
+test('junk: another export of the tagging file (formatPrice) tags nothing; a short timer beside it fails', async () => {
+  const outcome = await run(
+    {
+      'src/payload.config.ts': revalidateConfig,
+      'src/shared/lib/tagDoc.ts': `${tagDocFile(
+        "import { createCacheHelpers } from '@pro-laico/payload-revalidate/cache'\nconst helpers = createCacheHelpers(getPayload({ config }))",
+      )}export const formatPrice = (n: number) => \`\${n} EUR\`\n`,
+      'src/blocks/price.block.tsx':
+        "import { getPayload } from 'payload'\nimport { formatPrice } from '@/shared/lib/tagDoc'\nasync function price(id: number) {\n  'use cache'\n  cacheLife('minutes')\n  const payload = await getPayload({ config })\n  const found = await payload.findByID({ collection: 'cars', id })\n  return formatPrice(found.price)\n}\n",
+    },
+    revalidate,
+  )
+  expect(outcome.evidence).toContain("src/blocks/price.block.tsx:5 cacheLife('minutes')")
+  expect(outcome.evidence).toContain("cached CMS reads with no cache tag, so publishing can't clear them: src/blocks/price.block.tsx")
+})
+
+const refreshHelper = "import { revalidateTag } from 'next/cache'\nexport const refresh = (tag: string) => () => revalidateTag(tag, 'max')\n"
+test('junk: a method of the same name, an unrelated function of the same name, or a factory never set as a hook clears nothing', async () => {
+  const evidence = async (files: Record<string, string>) =>
+    (await run({ 'src/lib/pages.ts': query(weeks), 'src/lib/refresh.ts': refreshHelper, ...files })).evidence
+  expect(
+    await evidence({ 'src/collections/Pages.ts': "export const Pages = { slug: 'pages', hooks: { afterChange: [client.refresh('pages')] } }\n" }),
+  ).toContain("'pages' (src/lib/pages.ts)")
+  expect(
+    await evidence({
+      'src/collections/Pages.ts':
+        "const refresh = (tag: string) => () => console.log(tag)\nexport const Pages = { slug: 'pages', hooks: { afterChange: [refresh('pages')] } }\n",
+    }),
+  ).toContain("'pages' (src/lib/pages.ts)")
+  expect(
+    await evidence({
+      'src/collections/Pages.ts': "import { refresh } from '@/lib/refresh'\nconst bust = refresh('pages')\nexport const Pages = { slug: 'pages', hooks: {} }\n",
+    }),
+  ).toContain("'pages' (src/lib/pages.ts)")
+  // the same factory, set as a hook through its const, clears it
+  const used = await run({
+    'src/lib/pages.ts': query(weeks),
+    'src/lib/refresh.ts': refreshHelper,
+    'src/collections/Pages.ts':
+      "import { refresh } from '@/lib/refresh'\nconst bust = refresh('pages')\nexport const Pages = { slug: 'pages', hooks: { afterChange: [bust] } }\n",
+  })
+  expect(used.state).toBe('pass')
+})
+
+test('junk: a for-of loop that closed before the call does not make the call loop over the rest parameter', async () => {
+  const outcome = await run({
+    'src/lib/pages.ts': query(weeks),
+    'src/collections/Pages.ts':
+      "import { revalidateTag } from 'next/cache'\nconst refresh = (tag: string, ...tags: string[]) => () => {\n  for (const tag of tags) console.log(tag)\n  revalidateTag(tag)\n}\nexport const Pages = { slug: 'pages', hooks: { afterChange: [refresh('other', 'pages')] } }\n",
+  })
+  expect(outcome.evidence).toContain("'pages' (src/lib/pages.ts)")
 })

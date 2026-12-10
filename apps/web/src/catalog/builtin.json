@@ -4135,7 +4135,7 @@
    {
     "version": 8,
     "date": "2026-12-10",
-    "notes": "cache-on-publish v2 (fix): follows helper chains that clear tags: a rest parameter a for-of loop passes to revalidateTag, spread on to another helper (bustTags(...tags) → revalidateTags(...tags)), with the tags their callers pass, constants from other files included; a 'use cache' read tagged by a function imported from a file that uses createCacheHelpers (tagDoc) is tagged per document, cleared by the toolkit's revalidate plugin; a short cacheLife in a function whose cache tags are all cleared passes and is named in the evidence, for what no save signals. SDK: functionSpan follows a curried arrow whose inner arrow is async or generic."
+    "notes": "cache-on-publish v2 (fix): follows helper chains that clear tags: a rest parameter a for-of loop passes to revalidateTag, spread on to another helper (bustTags(...tags) → revalidateTags(...tags)), with the tags their callers pass (callers that declare or import the helper and call it by name, from a Payload hook entry directly, through a const, or through functions set as hooks), constants from other files included; a 'use cache' read that calls a function whose body calls the helpers createCacheHelpers returns (tagDoc), in its file or imported from it, is tagged per document, cleared by the toolkit's revalidate plugin; a short cacheLife in a function whose cache tags are all cleared passes and is named in the evidence, for what no save signals. SDK: functionSpan follows a curried arrow whose inner arrow is async or generic."
    },
    {
     "version": 7,
