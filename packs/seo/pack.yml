@@ -1,5 +1,5 @@
 id: seo
-version: 4
+version: 5
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -21,6 +21,9 @@ items:
   - { id: organization, since: 2 }
   - { id: faq, since: 3 }
 changelog:
+  - version: 5
+    date: 2026-12-10
+    notes: "one-h1 v3, faq v2, internal-links v3, breadcrumbs v3, organization v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
   - version: 4
     date: 2026-12-06
     notes: "robots v4: a gzipped sitemap (sitemap.xml.gz) and a text sitemap of one URL per line are sitemaps; the crawl reads them too."

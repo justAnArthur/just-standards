@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
+import { type Context, get, type Outcome, resolve, streamed } from 'just-standards/sdk'
 import { anchorsOf, isHome } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -26,7 +26,7 @@ async function problemOf(url: string, site: string): Promise<string | { error: s
   } catch (error) {
     return { error: `${url} did not answer (${(error as Error).message})` }
   }
-  const html = await response.text()
+  const html = streamed(await response.text())
   const where = response.url && response.url !== url ? ` (redirected to ${response.url})` : ''
   if (response.status === 200) return `${url} answered 200${where}: a soft 404, so crawlers index a page that isn't there`
   if (response.status !== 404 && response.status !== 410) return `${url} answered ${response.status}${where}, expected 404`

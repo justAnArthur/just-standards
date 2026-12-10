@@ -1,5 +1,5 @@
 id: broken-images
-version: 2
+version: 3
 title: Every image loads
 label: broken images
 why: a broken image is a hole in the page (a car with no photo, a missing logo) and tells visitors and crawlers the site is neglected

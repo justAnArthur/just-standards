@@ -1,5 +1,5 @@
 id: legal-eu
-version: 6
+version: 7
 strict: true
 title: EU consumer law
 description: "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking."
@@ -16,6 +16,9 @@ items:
   - privacy
   - terms
 changelog:
+  - version: 7
+    date: 2026-12-10
+    notes: "company v3, accessibility-statement v3, privacy v3, terms v4 (fix): a streamed page is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied; a legal page whose text streams in is no longer taken for a soft 404. adr v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
   - version: 6
     date: 2026-12-08
     notes: "company (fix): an ID label translated with the original in brackets (`Company ID (IČO) 52910822`, `Firmennummer (IČO)`, `Tax ID (DIČ)`) is read; inline footer spans written with nothing between them no longer glue into one word; each valid ID is given to the judge with the company named before it (`registered`), so a sister company's IČO isn't taken for the operator's."

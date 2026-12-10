@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf } from 'just-standards/sdk'
+import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
 import { type Anchor, anchorsOf, decoded, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 import { htmlPages, quote, textNodes } from '../../shared.ts'
@@ -94,7 +94,7 @@ export async function contactPageProblem(url: string) {
       await response.body?.cancel()
       return 'is not a page'
     }
-    if (!(await offersContact(await response.text()))) return 'leads to a page with no phone, e-mail or form'
+    if (!(await offersContact(streamed(await response.text())))) return 'leads to a page with no phone, e-mail or form'
   } catch (error) {
     return `does not respond (${(error as Error).message})`
   }

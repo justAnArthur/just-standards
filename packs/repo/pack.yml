@@ -1,5 +1,5 @@
 id: repo
-version: 8
+version: 9
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
@@ -14,6 +14,9 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 9
+    date: 2026-12-10
+    notes: "readme v3 (fix): an app folder in a monorepo with no README of its own is described by the repo root README git tracks, held to the root package.json and the app's own scripts."
   - version: 8
     date: 2026-12-08
     notes: "license (fix): the evidence names the default branch it read, and a LICENSE gh can't read (auth, rate limit) is an error instead of a missing file. A LICENSE on an unmerged branch still doesn't count."

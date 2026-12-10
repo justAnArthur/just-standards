@@ -1,4 +1,4 @@
-import { ai, type Context, decode, get, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { ai, type Context, decode, get, type Outcome, pathOf, sameUrl, select, streamed } from 'just-standards/sdk'
 import { decoded, homePage, short, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -66,7 +66,7 @@ export default async function promoFreshness(ctx: Context, now = new Date()): Pr
   const response = await homePage({ asset })
   if (!(response instanceof Response)) return response
   const home = response.url || (asset.url as string)
-  const homeHtml = await response.text()
+  const homeHtml = streamed(await response.text())
   const pages = [home, ...(await offerPages(homeHtml, home))]
 
   // what a visitor reads, hidden text left out: a past campaign or end date fails without asking the AI
@@ -76,7 +76,7 @@ export default async function promoFreshness(ctx: Context, now = new Date()): Pr
       url === home
         ? homeHtml
         : await get(url).then(
-            answer => (answer.ok ? answer.text() : ''),
+            async answer => (answer.ok ? streamed(await answer.text()) : ''),
             () => '',
           )
     for (const claim of staleClaims(await visibleText(html), now)) stale.push(`${pathOf(url)}: ${claim}`)

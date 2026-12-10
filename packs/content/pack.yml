@@ -1,5 +1,5 @@
 id: content
-version: 4
+version: 5
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -19,6 +19,9 @@ items:
   - no-placeholder
   - promo-freshness
 changelog:
+  - version: 5
+    date: 2026-12-10
+    notes: "hero v3, not-found v3, contact-reachable v3, promo-freshness v3 (fix): a streamed page is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied, not as its loading fallback. no-placeholder v3, broken-images v3, facts v4, html-valid v3, charset v3: html-valid and charset read the HTML as sent; page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
   - version: 4
     date: 2026-12-08
     notes: "facts v3: a way to reach the business is a phone number or an e-mail address; a business that publishes no phone is no longer failed for it, and one with neither fails before the AI. broken-images (fix): a quoted CSS url() is read to its closing quote, so next/image's blur placeholder (a data: SVG holding quotes and its own url(#b)) is no longer fetched as a broken image."

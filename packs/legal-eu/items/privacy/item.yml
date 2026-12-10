@@ -1,5 +1,5 @@
 id: privacy
-version: 2
+version: 3
 title: Every page links a privacy policy in its language that names the controller, the purposes and the rights
 label: privacy policy
 why: GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on

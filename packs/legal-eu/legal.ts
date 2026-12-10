@@ -1,6 +1,6 @@
 // What the legal-eu items share: reading a linked legal page as text, the operator's name, and the shape of company and
 // VAT numbers.
-import { get } from 'just-standards/sdk'
+import { get, streamed } from 'just-standards/sdk'
 import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from 'just-standards/sdk/text'
 
 /** A legal page, read: its visible text and language, or why it isn't a page that could hold a legal text. */
@@ -22,7 +22,7 @@ async function textOf(url: string) {
       await response.body?.cancel()
       return undefined
     }
-    return await visibleText(await response.text())
+    return await visibleText(streamed(await response.text()))
   } catch {
     return undefined
   }
@@ -45,7 +45,7 @@ export async function readLegalPage(url: string, baseline: string[]): Promise<Le
     if (response.status !== 200) return { url, problem: `answered ${response.status}` }
     return { url, problem: `is ${/pdf/.test(type) ? 'a PDF' : type || 'not HTML'}, which can't be read as a page: publish the text as an HTML page` }
   }
-  const html = await response.text()
+  const html = streamed(await response.text())
   const text = await visibleText(html)
   if (baseline.some(other => other === text)) return { url, problem: 'serves the same text as the home page or a page that does not exist (a soft 404)' }
   const lang = html.match(/<html\b[^>]*\blang\s*=\s*["']?([a-z]{2,3})/i)?.[1]?.toLowerCase()

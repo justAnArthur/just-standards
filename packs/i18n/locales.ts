@@ -1,5 +1,5 @@
 // What the i18n items share: the site's languages (from the SDK), and the home page and crawl they read.
-import { type Context, crawl, get, type Outcome, type Page, pathOf } from 'just-standards/sdk'
+import { type Context, crawl, get, type Outcome, type Page, pathOf, streamed } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { type Locale, localesOf, type Site } from 'just-standards/sdk/locales'
 
@@ -17,7 +17,7 @@ export async function siteOf({ asset }: Context): Promise<Site | Outcome> {
   }
   if (response.status !== 200) return { state: 'error', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
   const url = response.url || asset.url
-  const html = await response.text()
+  const html = streamed(await response.text())
   return { url, html, locales: await localesOf(url, html, asset.url) }
 }
 

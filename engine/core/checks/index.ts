@@ -27,6 +27,7 @@ export {
   consentButtons,
   crawl,
   decode,
+  streamed,
   dismissConsent,
   hostOf,
   pathOf,
