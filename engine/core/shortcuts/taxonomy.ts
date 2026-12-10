@@ -111,8 +111,9 @@ export const TAXONOMY: ShortcutClass[] = [
       'a public form, endpoint or action that sends mail, writes, or calls a paid API, with no rate limit or bot challenge (a honeypot alone is not one)',
       'request values interpolated into HTML, SQL, URLs or shell commands without escaping',
       'one value validated with different rules in different places',
+      'a header, cookie or field meant to come only from the system itself (an internal or proxy header, an admin flag) accepted from any client: checking its value against a list does not prove who sent it',
     ],
-    not: ['the input is parsed at the boundary and the parsed value is what flows on'],
+    not: ['the input is parsed at the boundary, the parsed value is what flows on, and anyone is allowed to send it'],
   },
   {
     id: 'S8',
