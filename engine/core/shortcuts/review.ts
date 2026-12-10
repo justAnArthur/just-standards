@@ -115,7 +115,7 @@ export function merge(samples: (Claim & { line?: number })[][]) {
 
 /** Reviews a pull request for shortcuts. Throws when it can't review it (gh, git, too large, a judge that failed). */
 export async function reviewPullRequest(repo: string, number: number, options: ReviewOptions): Promise<ShortcutReview> {
-  const samples = options.samples ?? 2
+  const samples = options.samples ?? 3
   const pr = await readPullRequest(repo, number)
   const top = await run(['git', 'rev-parse', '--show-toplevel'], options.checkout)
   if (!top.ok) throw new RunError(`${options.checkout} is not a git checkout`)

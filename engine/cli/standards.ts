@@ -63,7 +63,7 @@ const USAGE = `standards <command> [options]
   review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
                                      disprove each; exits 1 when one that blocks the merge stands
         --path <checkout>            a local checkout of the repo (default: the current folder)
-        --samples <n>                finder samples (default 2)  --post (comment the review on the PR)  --json
+        --samples <n>                finder samples (default 3)  --post (comment the review on the PR)  --json
   review-pr bench [cases.yml]        run the review's benchmark of known shortcuts; exits 1 below its bar
   status [business…]                 the saved state of every cell
   prompt <business> <asset> <item…>  the fix instructions for a worker

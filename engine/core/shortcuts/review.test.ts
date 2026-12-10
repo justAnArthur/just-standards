@@ -146,8 +146,8 @@ describe('standards review-pr', () => {
     expect(out.code).toBe(1)
     expect(out.stdout).toContain('1 shortcut, blocking the merge')
     expect(out.stdout).toContain('**F1 · S2 fail-open** · blocks the merge · [lib/mail.ts:2]')
-    expect(out.stdout).toContain('found 2×')
-    expect(out.stdout).toContain('$0.90')
+    expect(out.stdout).toContain('found 3×')
+    expect(out.stdout).toContain('$1.30')
   })
 
   test('a refuted finding passes, and is listed as refuted', async () => {
@@ -173,7 +173,7 @@ describe('standards review-pr', () => {
     await answer({ findings: [{ ...fallback, quote: 'process.env.SECRET ?? ""' }] }, { verdicts: [] })
     const out = cli('review-pr', 'acme/site', '7')
     expect(out.code).toBe(0)
-    expect(out.stdout).toContain('Dropped before review (2)')
+    expect(out.stdout).toContain('Dropped before review (3)')
     expect(out.stdout).toContain("S2 lib/mail.ts: the quote is not in lib/mail.ts's diff")
   })
 
