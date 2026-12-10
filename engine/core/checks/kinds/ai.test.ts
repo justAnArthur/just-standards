@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env, setEnv } from '../../env/index.ts'
-import { ai, checkoutFiles, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
+import { ai, checkoutFiles, fieldsOf, verdictOf } from './ai.ts'
+import { judgeEnv, judgeFailure } from '../../judge/index.ts'
 
 const page = (body: string, head = '') => `<!doctype html><html><head><title>Acme</title>${head}</head><body>${body}</body></html>`
 
