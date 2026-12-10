@@ -7,7 +7,7 @@ afterAll(() => closeBrowser())
 
 // A cookie banner, and far below it a lazy iframe the page never scrolls to: a frame with no document yet.
 const page = `<!doctype html><html lang="en"><body>
-<div role="dialog" aria-label="Cookies"><p>We use cookies.</p><button id="reject">Reject all</button><button>Accept all</button></div>
+<div role="dialog" aria-label="Cookies"><p>We use cookies.</p><button id="reject" onclick="document.body.dataset.choice = 'reject'">Reject all</button><button>Accept all</button></div>
 <div style="height: 6000px"></div>
 <iframe loading="lazy" src="https://example.com/never" title="map"></iframe>
 </body></html>`
@@ -19,7 +19,6 @@ test.skipIf(!available)(
     try {
       const tab = await context.newPage()
       await tab.setContent(page)
-      await tab.evaluate(() => document.getElementById('reject')!.addEventListener('click', () => document.body.setAttribute('data-choice', 'reject')))
       const started = Date.now()
       const button = await dismissConsent(tab)
       expect(Date.now() - started).toBeLessThan(10_000)
