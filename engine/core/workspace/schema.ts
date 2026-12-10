@@ -519,8 +519,6 @@ export interface Result extends Outcome {
   item_version: number
   checked_at: string
   ms: number
-  /** What its AI judge cost (USD), when a model was called. */
-  cost_usd?: number
 }
 
 /** One reviewer's verdict on a run's diff, through its `review` tool. */
