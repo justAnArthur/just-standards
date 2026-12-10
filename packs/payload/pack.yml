@@ -1,5 +1,5 @@
 id: payload
-version: 7
+version: 8
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -13,6 +13,9 @@ items:
   - block-images
   - cache-on-publish
 changelog:
+  - version: 8
+    date: 2026-12-10
+    notes: "cache-on-publish v2 (fix): follows helper chains that clear tags: a rest parameter a for-of loop passes to revalidateTag, spread on to another helper (bustTags(...tags) → revalidateTags(...tags)), with the tags their callers pass, constants from other files included; a 'use cache' read tagged by a function imported from a file that uses createCacheHelpers (tagDoc) is tagged per document, cleared by the toolkit's revalidate plugin; a short cacheLife in a function whose cache tags are all cleared passes and is named in the evidence, for what no save signals. SDK: functionSpan follows a curried arrow whose inner arrow is async or generic."
   - version: 7
     date: 2026-12-10
     notes: "block-images v2 (fix): reads Payload 3's admin.images.thumbnail (a URL, { url, alt }, or a picture a shared helper such as blockAdmin({ picture }) builds) beside the deprecated imageURL; a picture made in code is counted, and the evidence says its size was not measured. live-preview v4 (fix): reads the previewed collections through constants (collections: [...PREVIEW_COLLECTIONS], a slug constant). redirects v3 (fix): reads redirectsPlugin collections through a constant, follows a route handler to the code that fetches its path, and passes a proxy that gets the redirects through one helper and answers through another."

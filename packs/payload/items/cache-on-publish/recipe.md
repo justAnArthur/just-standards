@@ -20,7 +20,9 @@ data's own business, not this item's.
 - **Toolkit (payload-www):** the shared query helpers and the revalidate plugin; fix a missing tag there.
 
 ## Forbidden shortcuts
-- `export const revalidate = 1800`, `cacheLife('minutes'|'hours')` or `{ revalidate: N }` under a day on CMS reads.
+- `export const revalidate = 1800`, `cacheLife('minutes'|'hours')` or `{ revalidate: N }` under a day on CMS reads in
+  place of tags. A short `cacheLife` belongs only beside `cacheTag`s a change clears, in the same function, for what no
+  save signals (a discount's validity window that opens and closes with the date).
 - A bare `'use cache'` with no `cacheLife`: Next's default profile refreshes every 15 minutes.
 - A `cacheTag` that no `revalidateTag`/`updateTag` clears: a collection slug of the same name, a `revalidatePath`, or a
   call in a comment doesn't clear it.

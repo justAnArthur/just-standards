@@ -3836,7 +3836,7 @@
  },
  {
   "id": "payload",
-  "version": 7,
+  "version": 8,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
@@ -4075,7 +4075,7 @@
    },
    {
     "id": "cache-on-publish",
-    "version": 1,
+    "version": 2,
     "title": "CMS content is cached until an editor changes it, and the change clears the cache",
     "label": "Cache on publish",
     "why": "a page that refreshes every 30 minutes shows an editor's fix up to half an hour late and is rebuilt every half hour though nothing changed; cached until a change clears it, a published change is live on the next request and an unchanged page is never rebuilt",
@@ -4132,6 +4132,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-10",
+    "notes": "cache-on-publish v2 (fix): follows helper chains that clear tags: a rest parameter a for-of loop passes to revalidateTag, spread on to another helper (bustTags(...tags) → revalidateTags(...tags)), with the tags their callers pass, constants from other files included; a 'use cache' read tagged by a function imported from a file that uses createCacheHelpers (tagDoc) is tagged per document, cleared by the toolkit's revalidate plugin; a short cacheLife in a function whose cache tags are all cleared passes and is named in the evidence, for what no save signals. SDK: functionSpan follows a curried arrow whose inner arrow is async or generic."
+   },
    {
     "version": 7,
     "date": "2026-12-10",

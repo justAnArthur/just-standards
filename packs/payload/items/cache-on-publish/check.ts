@@ -65,25 +65,69 @@ function tagsOf(args: string[], constants: Map<string, string>) {
   return { tags, unresolved }
 }
 
-/** The innermost function declared as `const name = (param` / `function name(param` whose body holds `at`. */
-function helperAround(text: string, at: number, param: string) {
-  let found: string | undefined
-  const escaped = param.replace(/[^\w$]/g, '')
-  if (!escaped) return undefined
-  for (const match of text.slice(0, at).matchAll(new RegExp(`(?:const|function)\\s+([A-Za-z_$][\\w$]*)\\s*=?\\s*(?:async\\s*)?\\(\\s*${escaped}\\b`, 'g'))) {
-    const span = functionSpan(text, match.index)
-    const line = lineAt(text, at)
-    if (span && span[0] <= line && line <= span[1]) found = match[1]
-  }
-  return found
+/** A function a file declares (`function name(`, `const name = (`, `const name = async <T>(`): its parameters and lines. */
+interface Declared {
+  name: string
+  params: { name: string; rest: boolean }[]
+  span: [number, number]
 }
 
-/** Local imports a file makes (`./x`, `../x`, `@/x`, `~/x`), resolved against the app's code files. */
+const DECLARATION =
+  /\bfunction\s*\*?\s+([A-Za-z_$][\w$]*)\s*(?:<[^<>()]*>\s*)?\(|\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*(?:async\s*)?(?:<[^<>()]*>\s*)?\(/g
+
+function declarations(text: string): Declared[] {
+  const out: Declared[] = []
+  for (const match of text.matchAll(DECLARATION)) {
+    const open = match.index + match[0].length - 1
+    // `const x = (a + b)` is not a function: an arrow's parameters are followed by `=>`
+    if (match[2] && !/^\s*(:[^=;{]*)?=>/.test(text.slice(closing(text, open) + 1))) continue
+    const span = functionSpan(text, match.index)
+    if (!span) continue
+    // a destructured parameter (`{ doc }`) keeps its position with no name
+    const params = callArguments(text, open).map(param => {
+      const named = param.match(/^(\.\.\.)?\s*([A-Za-z_$][\w$]*)/)
+      return { name: named?.[2] ?? '', rest: Boolean(named?.[1]) }
+    })
+    out.push({ name: (match[1] ?? match[2])!, params, span })
+  }
+  return out
+}
+
+/**
+ * Which parameter `name` at `at` stands for in the innermost function around it that binds it: the parameter itself,
+ * a rest parameter it spreads (`...tags`), or a rest parameter a for-of loop iterates (`for (const tag of tags)`).
+ */
+function parameterOf(text: string, declared: Declared[], at: number, name: string, spread: boolean) {
+  const line = lineAt(text, at)
+  const around = declared.filter(({ span }) => span[0] <= line && line <= span[1]).sort((a, b) => b.span[0] - a.span[0])
+  const loop = spread
+    ? undefined
+    : [
+        ...text
+          .slice(0, at)
+          .matchAll(new RegExp(`\\bfor\\s*\\(\\s*(?:const|let|var)\\s+${name.replace(/\$/g, '\\$')}\\s+of\\s+([A-Za-z_$][\\w$]*)\\s*\\)`, 'g')),
+      ].pop()
+  const target = loop ? loop[1]! : name
+  const rest = spread || Boolean(loop)
+  for (const fn of around) {
+    // the loop must be inside the function whose parameter it iterates
+    if (loop && lineAt(text, loop.index) < fn.span[0]) continue
+    const index = fn.params.findIndex(param => param.name === target)
+    if (index >= 0) return fn.params[index]!.rest === rest ? { fn: fn.name, index, rest } : undefined
+  }
+  return undefined
+}
+
+/** Local import specifiers a file makes (`./x`, `../x`, `@/x`, `~/x`) with the names they bind, resolved to code files. */
 function importsOf(path: string, text: string, files: Set<string>, root: string) {
-  const out: string[] = []
+  const out: { file: string; names: string[] }[] = []
   const base = path.split('/').slice(0, -1)
-  for (const match of text.matchAll(/\bfrom\s+['"]((?:\.{1,2}|@|~)\/[^'"]+)['"]|\bimport\s*\(\s*['"]((?:\.{1,2}|@|~)\/[^'"]+)['"]/g)) {
-    const spec = (match[1] ?? match[2])!
+  const local = `['"]((?:\\.{1,2}|@|~)/[^'"]+)['"]`
+  const pattern = new RegExp(`\\bimport\\s+([^'";]*?)\\s*from\\s*${local}|\\bfrom\\s+${local}|\\bimport\\s*\\(\\s*${local}`, 'g')
+  for (const match of text.matchAll(pattern)) {
+    const spec = (match[2] ?? match[3] ?? match[4])!
+    const clause = match[1] && !/^type\s/.test(match[1]) ? match[1].replace(/\*\s*as\s+[\w$]+/, '') : ''
+    const names = [...clause.matchAll(/(?:^|[{,])\s*(?!type\s)([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?/g)].map(m => (m[2] ?? m[1])!)
     const parts = spec.startsWith('.') ? [...base, ...spec.split('/')] : [...(root ? root.split('/') : []), '*', ...spec.split('/').slice(1)]
     const stack: string[] = []
     for (const part of parts) {
@@ -94,7 +138,7 @@ function importsOf(path: string, text: string, files: Set<string>, root: string)
     const stems = stem.includes('*') ? [stem.replace('/*', ''), stem.replace('*', 'src')].map(s => s.replace(/^\*\//, '')) : [stem]
     for (const candidate of stems.flatMap(s => ['', '.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.tsx'].map(ext => `${s}${ext}`)))
       if (files.has(candidate)) {
-        out.push(candidate)
+        out.push({ file: candidate, names })
         break
       }
   }
@@ -111,7 +155,15 @@ export default (ctx: Context) =>
   perPayloadApp(ctx, async (app, co) => {
     const code = await Promise.all(codeOf(app).map(async path => ({ path, text: withoutComments((await co.read(path)) ?? '') })))
     const constants = new Map(code.flatMap(({ text }) => [...constantsOf(text)]))
+    const constantsFor = (text: string) => new Map([...constants, ...constantsOf(text)])
     const appReadsCms = code.some(({ text }) => READS_CMS.test(text))
+    const files = new Set(code.map(({ path }) => path))
+    const texts = new Map(code.map(({ path, text }) => [path, text]))
+    const declared = new Map<string, Declared[]>()
+    const declaredIn = (path: string) => {
+      if (!declared.has(path)) declared.set(path, declarations(texts.get(path) ?? ''))
+      return declared.get(path)!
+    }
 
     // what code clears: the tags revalidateTag/updateTag are called with, and whether any call clears a computed tag
     const cleared = new Set<string>()
@@ -123,35 +175,44 @@ export default (ctx: Context) =>
         else cleared.add(tag)
       }
     }
-    for (const { path, text } of code) {
-      const fileConstants = new Map([...constants, ...constantsOf(text)])
+    // a helper's parameter, `const refresh = (tag) => … revalidateTag(tag)`, a rest parameter it loops over
+    // (`for (const tag of tags)`) or spreads into another helper (`revalidateTags(...tags)`): it clears what its callers
+    // pass, through any chain of helpers. Any other expression (`doc.collection`, `tags[x]`) clears nothing this check
+    // can name.
+    const clearedThrough = (path: string, at: number, expression: string, seen: Set<string>) => {
+      const spread = expression.startsWith('...')
+      const name = expression.replace(/^\.\.\./, '').trim()
+      if (!/^[A-Za-z_$][\w$]*$/.test(name)) return
+      const param = parameterOf(texts.get(path) ?? '', declaredIn(path), at, name, spread)
+      if (!param || seen.has(`${param.fn}#${param.index}`)) return
+      seen.add(`${param.fn}#${param.index}`)
+      for (const caller of code)
+        for (const call of caller.text.matchAll(new RegExp(`(?<!function\\s*\\*?\\s*)\\b${param.fn.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))) {
+          const args = callArguments(caller.text, call.index + call[0].length - 1)
+          for (const arg of param.rest ? args.slice(param.index) : args.slice(param.index, param.index + 1)) {
+            const { tags, unresolved } = tagsOf([arg], constantsFor(caller.text))
+            clear(tags)
+            for (const other of unresolved) clearedThrough(caller.path, call.index, other, seen)
+          }
+        }
+    }
+    for (const { path, text } of code)
       for (const match of text.matchAll(/\b(revalidateTag|updateTag)\s*\(/g)) {
         clearing.add(path)
         const [first] = callArguments(text, match.index + match[0].length - 1)
         if (!first) continue
-        const { tags, unresolved } = tagsOf([first], fileConstants)
+        const { tags, unresolved } = tagsOf([first], constantsFor(text))
         clear(tags)
-        if (!unresolved.length) continue
-        // a helper's parameter, `const refresh = (tag) => … revalidateTag(tag)`: it clears what its callers pass. Any
-        // other expression (`doc.collection`, `tags[x]`) clears nothing this check can name.
-        const helper = helperAround(text, match.index, first)
-        if (!helper) continue
-        for (const caller of code)
-          for (const call of caller.text.matchAll(new RegExp(`\\b${helper}\\s*\\(`, 'g'))) {
-            const [arg] = callArguments(caller.text, call.index + call[0].length - 1)
-            if (arg) clear(tagsOf([arg], new Map([...constants, ...constantsOf(caller.text)])).tags)
-          }
+        for (const expression of unresolved) clearedThrough(path, match.index, expression, new Set())
       }
-    }
     // the toolkit clears its own tags only while its plugin runs: withWWWConfig (or revalidatePlugin) in the config,
     // not switched off with `revalidate: false`
     const config = app.config ? withoutComments(app.config.text) : ''
     const toolkit = TAGGING_TOOLKITS.find(name => app.deps[name])
     const plugin = Boolean(toolkit) && /\b(withWWWConfig|revalidatePlugin)\s*\(/.test(config) && !/\brevalidate\s*:\s*false\b/.test(config)
+    const isCleared = (tag: string) => (tag === PER_DOCUMENT ? clearsPerDocument || plugin : cleared.has(tag))
 
     // what each file reaches through its local imports: a route renders what its imports read
-    const files = new Set(code.map(({ path }) => path))
-    const texts = new Map(code.map(({ path, text }) => [path, text]))
     const reaches = new Map<string, boolean>()
     const reachesCms = (path: string, seen = new Set<string>()): boolean => {
       const known = reaches.get(path)
@@ -159,16 +220,56 @@ export default (ctx: Context) =>
       if (seen.has(path)) return false
       seen.add(path)
       const text = texts.get(path) ?? ''
-      const result = READS_CMS.test(text) || importsOf(path, text, files, app.root).some(next => reachesCms(next, seen))
+      const result = READS_CMS.test(text) || importsOf(path, text, files, app.root).some(next => reachesCms(next.file, seen))
       reaches.set(path, result)
       return result
     }
 
+    // the toolkit's createCacheHelpers tag what a read returns per document: in the file itself, or through a function
+    // imported from a file that uses them (`await tagDoc(found, CARS_SLUG)`)
+    const TAGS_PER_DOCUMENT = /\bcreateCacheHelpers\b/
+    const taggingHelpers = (path: string, text: string) =>
+      importsOf(path, text, files, app.root)
+        .filter(({ file }) => TAGS_PER_DOCUMENT.test(texts.get(file) ?? ''))
+        .flatMap(({ names }) => names)
+    // the cache tags set between two lines: cacheTag's arguments, and a tagging helper's per-document tags
+    const tagsBetween = (path: string, text: string, from: number, to: number) => {
+      const within = (index: number) => from <= lineAt(text, index) && lineAt(text, index) <= to
+      const tags: string[] = []
+      const unresolved: string[] = []
+      for (const match of text.matchAll(/\bcacheTag\s*\(/g)) {
+        if (!within(match.index)) continue
+        const found = tagsOf(callArguments(text, match.index + match[0].length - 1), constantsFor(text))
+        tags.push(...found.tags)
+        unresolved.push(...found.unresolved)
+      }
+      const helpers = taggingHelpers(path, text)
+      if (
+        (TAGS_PER_DOCUMENT.test(text) && from <= 1 && to >= lineAt(text, text.length)) ||
+        helpers.some(name => [...text.matchAll(new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))].some(call => within(call.index)))
+      )
+        tags.push(PER_DOCUMENT)
+      return { tags, unresolved }
+    }
+
     const timed: string[] = []
+    const beside: string[] = []
     const untagged: string[] = []
     const uncleared: string[] = []
     for (const { path, text } of code) {
       const at = (index: number) => `${path}:${lineAt(text, index)}`
+      // a timer in a function whose cache tags a change clears refreshes on publish too: the timer is for what no save
+      // signals (a date a discount starts or ends), named in the evidence
+      const besideItsTags = (index: number) => {
+        const line = lineAt(text, index)
+        const fn = declaredIn(path)
+          .filter(({ span }) => span[0] <= line && line <= span[1])
+          .sort((a, b) => b.span[0] - a.span[0])[0]
+        if (!fn) return false
+        const { tags, unresolved } = tagsBetween(path, text, fn.span[0], fn.span[1])
+        return tags.length > 0 && unresolved.length === 0 && tags.every(isCleared)
+      }
+      const short = (index: number, timer: string) => (besideItsTags(index) ? beside : timed).push(`${at(index)} ${timer}`)
       const readsCms = READS_CMS.test(text)
       // a route's segment timer covers every read it renders, through its imports too
       if (ROUTE.test(path) && reachesCms(path))
@@ -177,8 +278,7 @@ export default (ctx: Context) =>
           if (value !== undefined && value > 0 && value < DAY) timed.push(`${at(match.index)} revalidate = ${value}`)
         }
       if (!readsCms) continue
-      for (const match of text.matchAll(/\bcacheLife\s*\(\s*(['"])(\w+)\1/g))
-        if (SHORT_PROFILES.has(match[2]!)) timed.push(`${at(match.index)} cacheLife('${match[2]}')`)
+      for (const match of text.matchAll(/\bcacheLife\s*\(\s*(['"])(\w+)\1/g)) if (SHORT_PROFILES.has(match[2]!)) short(match.index, `cacheLife('${match[2]}')`)
       // `revalidate:` inside cacheLife({…}) or unstable_cache's options, not any option of that name
       for (const match of text.matchAll(/\b(cacheLife|unstable_cache)\s*\(/g)) {
         const open = match.index + match[0].length - 1
@@ -187,30 +287,23 @@ export default (ctx: Context) =>
         const options = match[1] === 'cacheLife' ? args[0] : args[2]
         const value = options?.startsWith('{') ? options.match(/^\{[^{}]*?\brevalidate\s*:\s*([\d_ *]+?)\s*[,}\n]/)?.[1] : undefined
         const parsed = value === undefined ? undefined : seconds(value)
-        if (parsed !== undefined && parsed > 0 && parsed < DAY) timed.push(`${at(match.index)} revalidate: ${parsed}`)
+        if (parsed === undefined || parsed <= 0 || parsed >= DAY) continue
+        if (match[1] === 'cacheLife') short(match.index, `revalidate: ${parsed}`)
+        else timed.push(`${at(match.index)} revalidate: ${parsed}`)
       }
       // a cached read with no cacheLife takes the default profile: 15 minutes
       if (CACHED.test(text) && DIRECT_READ.test(text) && !/\bcacheLife\s*\(/.test(text)) timed.push(`${path} 'use cache' with no cacheLife (15 minutes)`)
 
-      const fileConstants = new Map([...constants, ...constantsOf(text)])
-      const tags: string[] = []
-      for (const match of text.matchAll(/\bcacheTag\s*\(/g)) {
-        const { tags: found, unresolved } = tagsOf(callArguments(text, match.index + match[0].length - 1), fileConstants)
-        tags.push(...found)
-        uncleared.push(...unresolved.map(arg => `${arg} (${path}: a tag this check can't resolve to a string)`))
-      }
+      const { tags, unresolved } = tagsBetween(path, text, 1, lineAt(text, text.length))
+      uncleared.push(...unresolved.map(arg => `${arg} (${path}: a tag this check can't resolve to a string)`))
       for (const match of text.matchAll(/\bunstable_cache\s*\(/g)) {
         const options = callArguments(text, match.index + match[0].length - 1)[2]
         const list = options?.match(/\btags\s*:\s*\[/)
-        if (options && list) tags.push(...tagsOf(callArguments(options, list.index! + list[0].length - 1), fileConstants).tags)
+        if (options && list) tags.push(...tagsOf(callArguments(options, list.index! + list[0].length - 1), constantsFor(text)).tags)
       }
       // a function that only calls other cached queries takes their tags; a direct local-API read needs its own
-      if ((CACHED.test(text) || /\bunstable_cache\s*\(/.test(text)) && DIRECT_READ.test(text) && tags.length === 0 && !/\bcreateCacheHelpers\b/.test(text))
-        untagged.push(path)
-      for (const tag of tags) {
-        if (tag === PER_DOCUMENT ? clearsPerDocument || plugin : cleared.has(tag)) continue
-        uncleared.push(`'${tag}' (${path})`)
-      }
+      if ((CACHED.test(text) || /\bunstable_cache\s*\(/.test(text)) && DIRECT_READ.test(text) && tags.length === 0) untagged.push(path)
+      for (const tag of new Set(tags)) if (!isCleared(tag)) uncleared.push(tag === PER_DOCUMENT ? `tags per document (${path})` : `'${tag}' (${path})`)
     }
 
     const problems = [
@@ -227,5 +320,7 @@ export default (ctx: Context) =>
     if (!appReadsCms) return { pass: 'no code reads the CMS' }
     const by = [...(clearing.size ? [`revalidateTag/updateTag in ${[...clearing].join(', ')}`] : []), ...(plugin ? [`${toolkit}'s revalidate plugin`] : [])]
     if (by.length === 0) return { pass: 'CMS content is read per request, with no cache to go stale' }
-    return { pass: `CMS content is cached until a change clears it: ${by.join('; ')}` }
+    const timers =
+      beside.length === 1 ? `, plus a timer at ${beside[0]}, beside its tags` : beside.length ? `, plus timers at ${beside.join(', ')}, beside their tags` : ''
+    return { pass: `CMS content is cached until a change clears it: ${by.join('; ')}${timers}` }
   })
