@@ -8,7 +8,7 @@ function item(s: Shortcut, repoUrl: string, head: string) {
   const where = s.line ? `${s.file}:${s.line}` : s.file
   const link = s.line ? `[${where}](${repoUrl}/blob/${head}/${s.file}#L${s.line})` : `\`${where}\``
   return [
-    `- **${s.id} · ${s.class} ${nameOf(s.class)}**${s.blocking ? ' · blocks the merge' : ''} · ${link}${s.seen > 1 ? ` · found ${s.seen}×` : ''}`,
+    `- **${s.id} · ${s.class} ${nameOf(s.class)}**${s.blocking ? (s.verdict === 'unsure' ? ' · blocks the merge until a person settles it' : ' · blocks the merge') : ''} · ${link}${s.seen > 1 ? ` · found ${s.seen}×` : ''}`,
     `  ${s.why}`,
     `  ${fenced(s.quote).split('\n').join('\n  ')}`,
     `  Fix: ${s.fix}`,
@@ -25,7 +25,9 @@ export function renderReview(review: ShortcutReview) {
   const refuted = review.shortcuts.filter(s => s.verdict === 'refuted')
   const head =
     stands.length === 0 && unsure.length === 0
-      ? 'No shortcut found.'
+      ? review.dropped.length
+        ? `No shortcut stood; ${review.dropped.length} finding${review.dropped.length === 1 ? ' was' : 's were'} dropped for quoting what the change doesn't hold.`
+        : 'No shortcut found.'
       : `${stands.length} shortcut${stands.length === 1 ? '' : 's'}${review.blocking ? ', blocking the merge' : ''}${unsure.length ? `; ${unsure.length} for a person to settle` : ''}.`
   return [
     `## Shortcut review: ${head}`,
@@ -52,6 +54,7 @@ export function renderReview(review: ShortcutReview) {
           '',
         ]
       : []),
+    ...(review.generated.length ? [`Left out as generated: ${review.generated.map(path => `\`${path}\``).join(', ')}`, ''] : []),
     `<sub>${review.samples} finder samples and a refuter · $${review.cost_usd.toFixed(2)} · head ${pr.head.slice(0, 7)}</sub>`,
   ].join('\n')
 }

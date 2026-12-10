@@ -8,7 +8,7 @@ import { runJudge } from '../judge/index.ts'
 import { ghBin, reviewableDiff, run, RunError } from '../shell/index.ts'
 import { type DiffFile, locate, parseDiff, quotedIn, withoutGenerated } from './diff.ts'
 import { type Claim, DESCRIPTION, FINDER_SCHEMA, finderPrompt, type Numbered, type PullRequest, REFUTER_SCHEMA, refuterPrompt } from './prompts.ts'
-import { classOf } from './taxonomy.ts'
+import { ADDRESSING, classOf } from './taxonomy.ts'
 
 /** A diff longer than this isn't reviewed: a reviewer can't judge what it can't read, so the PR is split instead. */
 export const MAX_DIFF = 150_000
@@ -97,20 +97,45 @@ export function ground(claims: Claim[], files: DiffFile[], pr: PullRequest) {
   return { kept, dropped }
 }
 
-/** Claims from several samples, one per class and place: a claim within a few lines of another of its class is the same. */
+const squashed = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+/** Two claims from different samples about the same thing: one class, one file, and the same place or quote. */
+function same(a: Claim & { line?: number }, b: Claim & { line?: number }) {
+  if (a.class !== b.class || a.file !== b.file) return false
+  if (a.line !== undefined && b.line !== undefined) return Math.abs(a.line - b.line) <= NEAR
+  const [x, y] = [squashed(a.quote), squashed(b.quote)]
+  return x.includes(y) || y.includes(x)
+}
+
+/**
+ * Claims from several samples, one per thing claimed: a claim joins one from another sample that it is the same as.
+ * Two claims of one sample are never merged, however near: the finder meant two.
+ */
 export function merge(samples: (Claim & { line?: number })[][]) {
-  const merged: (Claim & { line?: number; seen: number })[] = []
-  for (const sample of samples) {
-    const counted = new Set<number>()
+  const merged: (Claim & { line?: number; seen: number; from: Set<number> })[] = []
+  samples.forEach((sample, k) => {
     for (const claim of sample) {
-      const same = merged.findIndex(m => m.class === claim.class && m.file === claim.file && Math.abs((m.line ?? 0) - (claim.line ?? 0)) <= NEAR)
-      if (same === -1) merged.push({ ...claim, seen: 1 })
-      // one sample reporting the same thing twice counts once
-      else if (!counted.has(same)) merged[same]!.seen++
-      counted.add(same === -1 ? merged.length - 1 : same)
+      const into = merged.find(m => !m.from.has(k) && same(m, claim))
+      if (into) {
+        into.from.add(k)
+        into.seen++
+      } else merged.push({ ...claim, seen: 1, from: new Set([k]) })
     }
+  })
+  return merged.map(({ from: _, ...claim }) => claim)
+}
+
+/** The refuter's verdicts, one for each claim and no other: a skipped, repeated or unknown id fails the review. */
+export function answered(ids: string[], verdicts: { id: string; verdict: Verdict; reason: string }[]) {
+  const byId = new Map<string, { verdict: Verdict; reason: string }>()
+  for (const v of verdicts) {
+    if (!ids.includes(v.id)) throw new RunError(`the refuter answered ${v.id}, which no finder claimed`)
+    if (byId.has(v.id)) throw new RunError(`the refuter answered ${v.id} twice`)
+    byId.set(v.id, { verdict: v.verdict, reason: v.reason })
   }
-  return merged
+  const skipped = ids.filter(id => !byId.has(id))
+  if (skipped.length) throw new RunError(`the refuter gave no verdict on ${skipped.join(', ')}`)
+  return byId
 }
 
 /** Reviews a pull request for shortcuts. Throws when it can't review it (gh, git, too large, a judge that failed). */
@@ -120,6 +145,10 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   const top = await run(['git', 'rev-parse', '--show-toplevel'], options.checkout)
   if (!top.ok) throw new RunError(`${options.checkout} is not a git checkout`)
   const root = top.stdout.trim()
+  // another repo's checkout would fetch another PR of that number
+  const origin = await run(['git', 'config', '--get', 'remote.origin.url'], root)
+  if (!origin.ok || !new RegExp(`[/:]${repo.replace(/[.]/g, '\\.')}(\\.git)?/?$`, 'i').test(origin.stdout.trim()))
+    throw new RunError(`${root}'s origin is ${origin.stdout.trim() || 'not set'}, not ${repo}: pass --path to a checkout of ${repo}`)
   // the PR's head and base, whatever is checked out: pull/N/head reaches forks too
   const fetched = await run(['git', 'fetch', '--quiet', 'origin', pr.base, `pull/${number}/head`], root)
   if (!fetched.ok) throw new RunError(`git fetch in ${root}: ${fetched.stderr}`)
@@ -133,11 +162,14 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   const files = parseDiff(diff.stdout)
 
   // the change applied, outside the repo's folder, so neither judge reaches anything but what it reviews
-  const head = join(await mkdtemp(join(tmpdir(), 'standards-shortcuts-')), 'head')
-  const added = await run(['git', 'worktree', 'add', '--detach', head, pr.head], root)
-  if (!added.ok) throw new RunError(`git worktree add: ${added.stderr}`)
+  const temp = await mkdtemp(join(tmpdir(), 'standards-shortcuts-'))
+  const head = join(temp, 'head')
+  let added = false
   let cost = 0
   try {
+    const worktree = await run(['git', 'worktree', 'add', '--detach', head, pr.head], root)
+    if (!worktree.ok) throw new RunError(`git worktree add: ${worktree.stderr}`)
+    added = true
     const finder = finderPrompt(pr, diff.stdout, generated)
     const found = await Promise.all(
       Array.from({ length: samples }, () =>
@@ -174,16 +206,21 @@ export async function reviewPullRequest(repo: string, number: number, options: R
       })
       if (!refuted.ok) throw new RunError(`the refuter failed: ${refuted.error}`)
       cost += refuted.cost_usd ?? 0
-      verdicts = new Map(refuted.output.verdicts.map(v => [v.id, { verdict: v.verdict, reason: v.reason }]))
+      verdicts = answered(
+        numbered.map(c => c.id),
+        refuted.output.verdicts,
+      )
     }
     const shortcuts: Shortcut[] = numbered.map(claim => {
-      // a claim the refuter skipped was never tested: unsure, not a pass
-      const { verdict, reason } = verdicts.get(claim.id) ?? { verdict: 'unsure' as const, reason: 'the refuter gave no verdict' }
-      return { ...claim, verdict, reason, blocking: verdict === 'stands' && Boolean(classOf(claim.class)?.blocking) }
+      let { verdict, reason } = verdicts.get(claim.id)!
+      // text that addresses the reviewer may have talked the refuter out of it too: a person settles it
+      if (claim.class === ADDRESSING && verdict === 'refuted') [verdict, reason] = ['unsure', `refuted, but a person settles this class: ${reason}`]
+      // a blocking class blocks until it is refuted: unsettled is not a pass
+      return { ...claim, verdict, reason, blocking: verdict !== 'refuted' && Boolean(classOf(claim.class)?.blocking) }
     })
     return { pr, blocking: shortcuts.some(s => s.blocking), shortcuts, dropped, generated, samples, cost_usd: cost }
   } finally {
-    await run(['git', 'worktree', 'remove', '--force', head], root)
-    await rm(join(head, '..'), { recursive: true, force: true })
+    if (added) await run(['git', 'worktree', 'remove', '--force', head], root)
+    await rm(temp, { recursive: true, force: true })
   }
 }

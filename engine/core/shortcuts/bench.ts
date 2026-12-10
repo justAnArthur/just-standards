@@ -54,11 +54,22 @@ export function score(c: BenchCase, review: ShortcutReview): Scored {
 export async function runBench(cases: BenchCase[], options: Omit<ReviewOptions, 'checkout'> = {}, onScored?: (s: Scored) => void) {
   const queue = [...cases]
   const scored: Scored[] = []
+  // one review per checkout at a time: two fetches or worktree adds in one repo race for its locks
+  const busy = new Map<string, Promise<unknown>>()
+  const inCheckout = <T>(checkout: string, work: () => Promise<T>) => {
+    const done = (busy.get(checkout) ?? Promise.resolve()).then(work, work)
+    busy.set(
+      checkout,
+      done.catch(() => undefined),
+    )
+    return done
+  }
   const worker = async () => {
     for (let c = queue.shift(); c; c = queue.shift()) {
+      const checkout = expandHome(c.path ?? `~/Projects/${c.repo}`)
       let s: Scored
       try {
-        s = score(c, await reviewPullRequest(c.repo, c.pr, { ...options, checkout: expandHome(c.path ?? `~/Projects/${c.repo}`) }))
+        s = score(c, await inCheckout(checkout, () => reviewPullRequest(c.repo, c.pr, { ...options, checkout })))
       } catch (error) {
         const why = error instanceof Error ? error.message : String(error)
         s = { case: c, found: [], missed: c.expect.map(e => ({ note: e.note, must: e.must })), falseBlocking: [], cost_usd: 0, error: why }

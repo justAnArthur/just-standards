@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   BASELINE,
@@ -419,24 +419,33 @@ async function reviewPr([repo, number]: string[]) {
   if (repo === 'bench') return bench(number)
   if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !number || !/^\d+$/.test(number))
     throw new RunError('usage: standards review-pr <owner/repo> <number> [--path <checkout>] [--samples <n>] [--post] [--json]')
-  const samples = flags.samples ? Number(flags.samples) : undefined
-  if (samples !== undefined && !(Number.isInteger(samples) && samples >= 1 && samples <= 4)) throw new RunError('--samples is 1 to 4')
-  const review = await reviewPullRequest(repo, Number(number), { checkout: expandHome(flags.path ?? process.cwd()), samples })
+  const review = await reviewPullRequest(repo, Number(number), { checkout: expandHome(flags.path ?? process.cwd()), samples: samplesFlag() })
   const report = renderReview(review)
   if (flags.json) line(review)
   else console.log(report)
   if (flags.post) {
-    const file = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'review.md')
-    await Bun.write(file, report)
-    const posted = await run([ghBin(), 'pr', 'comment', number, '--repo', repo, '--body-file', file])
-    await rm(dirname(file), { recursive: true, force: true })
-    if (!posted.ok) throw new RunError(`gh pr comment: ${posted.stderr}`)
+    const temp = await mkdtemp(join(tmpdir(), 'standards-review-'))
+    try {
+      await Bun.write(join(temp, 'review.md'), report)
+      const posted = await run([ghBin(), 'pr', 'comment', number, '--repo', repo, '--body-file', join(temp, 'review.md')])
+      if (!posted.ok) throw new RunError(`gh pr comment: ${posted.stderr}`)
+    } finally {
+      await rm(temp, { recursive: true, force: true })
+    }
   }
   if (review.blocking) process.exit(1)
 }
 
+/** --samples: how many finders, 1 to 4; none given is the review's default. */
+function samplesFlag() {
+  if (flags.samples === undefined) return undefined
+  const samples = Number(flags.samples)
+  if (!(Number.isInteger(samples) && samples >= 1 && samples <= 4)) throw new RunError('--samples is 1 to 4')
+  return samples
+}
+
 async function bench(file?: string) {
-  const samples = flags.samples ? Number(flags.samples) : undefined
+  const samples = samplesFlag()
   const cases = await readCases(file ? expandHome(file) : CASES)
   const result = await runBench(cases, { samples }, s =>
     json

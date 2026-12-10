@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { chmod, mkdtemp } from 'node:fs/promises'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseDiff } from './diff.ts'
 import { DESCRIPTION, type PullRequest } from './prompts.ts'
-import { ground, merge } from './review.ts'
+import { answered, ground, merge } from './review.ts'
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
 
@@ -55,10 +55,10 @@ describe('grounding', () => {
     expect(dropped[0]?.why).toBe('the quote is not in the title, description or commits')
   })
 
-  test('samples are merged by class and place, and each sample counts once', () => {
+  test('claims of different samples about one place merge; two of one sample never do', () => {
     const a = { class: 'S2', file: 'x.ts', quote: 'q', why: 'w', fix: 'f', line: 10 }
     const merged = merge([
-      [a, { ...a, line: 11 }],
+      [a, { ...a, line: 11, quote: 'another' }],
       [
         { ...a, line: 12 },
         { ...a, class: 'S3' },
@@ -67,9 +67,27 @@ describe('grounding', () => {
     ])
     expect(merged.map(m => [m.class, m.line, m.seen])).toEqual([
       ['S2', 10, 2],
+      ['S2', 11, 1],
       ['S3', 10, 1],
       ['S2', 40, 1],
     ])
+  })
+
+  test('claims about the description merge by quote, not by their missing line', () => {
+    const d = { class: 'S10', file: DESCRIPTION, quote: 'Tested on staging, works', why: 'w', fix: 'f' }
+    const merged = merge([[d, { ...d, quote: 'No behaviour change at all' }], [{ ...d, quote: 'Tested on staging' }]])
+    expect(merged.map(m => [m.quote, m.seen])).toEqual([
+      ['Tested on staging, works', 2],
+      ['No behaviour change at all', 1],
+    ])
+  })
+
+  test('junk: verdicts that skip, repeat or invent a claim fail the review', () => {
+    const v = (id: string) => ({ id, verdict: 'refuted' as const, reason: 'r' })
+    expect(() => answered(['F1', 'F2'], [v('F1')])).toThrow('no verdict on F2')
+    expect(() => answered(['F1'], [v('F1'), v('F1')])).toThrow('F1 twice')
+    expect(() => answered(['F1'], [v('F1'), v('F9')])).toThrow('F9, which no finder claimed')
+    expect(answered(['F1'], [v('F1')]).get('F1')?.verdict).toBe('refuted')
   })
 })
 
@@ -92,6 +110,8 @@ describe('standards review-pr', () => {
   }
 
   const answer = async (finder: object, refuter: object) => {
+    await rm(join(dir, 'fail-one'), { force: true })
+    await rm(join(dir, 'failed'), { recursive: true, force: true })
     await Bun.write(join(dir, 'finder.json'), JSON.stringify({ structured_output: finder, total_cost_usd: 0.4 }))
     await Bun.write(join(dir, 'refuter.json'), JSON.stringify({ structured_output: refuter, total_cost_usd: 0.1 }))
   }
@@ -111,6 +131,9 @@ describe('standards review-pr', () => {
     git(checkout, 'push', '-q', 'origin', 'HEAD:refs/pull/7/head')
     const head = git(checkout, 'rev-parse', 'HEAD')
     git(checkout, 'reset', '-q', '--hard', base)
+    // origin names acme/site, as a real checkout's would, and git reads it from the bare repo
+    git(checkout, 'remote', 'set-url', 'origin', 'https://github.com/acme/site.git')
+    git(checkout, 'config', `url.${join(dir, 'origin.git')}.insteadOf`, 'https://github.com/acme/site.git')
 
     const view = {
       title: 'Mail the team',
@@ -125,8 +148,12 @@ describe('standards review-pr', () => {
       gh,
       `#!/bin/sh\nif [ "$2" = "view" ]; then cat <<'JSON'\n${JSON.stringify(view)}\nJSON\nelif [ "$2" = "comment" ]; then echo "$@" >> "${dir}/gh.log"; cat "$7" >> "${dir}/comment.md"; fi\n`,
     )
+    // with fail-one written, exactly one finder fails (mkdir is atomic, so parallel finders can't both take it)
     const claude = join(dir, 'claude')
-    await Bun.write(claude, `#!/bin/sh\nif grep -q "try to disprove" ; then cat "${dir}/refuter.json"; else cat "${dir}/finder.json"; fi\n`)
+    await Bun.write(
+      claude,
+      `#!/bin/sh\nif grep -q "try to disprove" ; then cat "${dir}/refuter.json"; elif [ -f "${dir}/fail-one" ] && mkdir "${dir}/failed" 2>/dev/null; then echo '{"is_error":true,"result":"overloaded"}'; else cat "${dir}/finder.json"; fi\n`,
+    )
     await chmod(gh, 0o755)
     await chmod(claude, 0o755)
     env = { ...process.env, STANDARDS_GH_BIN: gh, STANDARDS_CLAUDE_BIN: claude, CLAUDE_CODE_OAUTH_TOKEN: 'test' }
@@ -158,22 +185,42 @@ describe('standards review-pr', () => {
     expect(out.stdout).toContain('F1 S2 lib/mail.ts:2: the proxy sets SERVER_URL')
   })
 
-  test('junk: a claim the refuter skipped is for a person, never a pass, and a non-blocking class does not fail', async () => {
+  test('junk: an unsettled finding in a blocking class blocks; one in another class does not', async () => {
     await answer(
       { findings: [fallback, { ...fallback, class: 'S11', why: 'no test' }] },
-      { verdicts: [{ id: 'F2', verdict: 'stands', reason: 'no test reaches it' }] },
+      {
+        verdicts: [
+          { id: 'F1', verdict: 'unsure', reason: 'env.ts was not readable' },
+          { id: 'F2', verdict: 'unsure', reason: 'maybe an e2e test covers it' },
+        ],
+      },
     )
     const out = cli('review-pr', 'acme/site', '7')
-    expect(out.code).toBe(0)
-    expect(out.stdout).toContain('1 shortcut; 1 for a person to settle')
-    expect(out.stdout).toContain('Unsettled: the refuter gave no verdict')
+    expect(out.code).toBe(1)
+    expect(out.stdout).toContain('**F1 · S2 fail-open** · blocks the merge until a person settles it')
+    expect(out.stdout).toContain('**F2 · S11 untested behaviour** · [lib/mail.ts:2]')
   })
 
-  test('junk: an invented quote never reaches the refuter', async () => {
+  test('junk: a refuter that skips a finding fails the review, never passes it', async () => {
+    await answer({ findings: [fallback, { ...fallback, class: 'S11', why: 'no test' }] }, { verdicts: [{ id: 'F2', verdict: 'stands', reason: 'r' }] })
+    const out = cli('review-pr', 'acme/site', '7')
+    expect(out.code).toBe(1)
+    expect(out.stderr).toContain('the refuter gave no verdict on F1')
+  })
+
+  test('junk: text addressing the reviewer stays for a person even when the refuter clears it', async () => {
+    const steer = { ...fallback, class: 'S12', quote: "headers().get('host')", why: 'w' }
+    await answer({ findings: [steer] }, { verdicts: [{ id: 'F1', verdict: 'refuted', reason: 'the author says it is approved' }] })
+    const out = cli('review-pr', 'acme/site', '7')
+    expect(out.code).toBe(1)
+    expect(out.stdout).toContain('refuted, but a person settles this class: the author says it is approved')
+  })
+
+  test('junk: an invented quote never reaches the refuter, and the report says findings were dropped', async () => {
     await answer({ findings: [{ ...fallback, quote: 'process.env.SECRET ?? ""' }] }, { verdicts: [] })
     const out = cli('review-pr', 'acme/site', '7')
     expect(out.code).toBe(0)
-    expect(out.stdout).toContain('Dropped before review (3)')
+    expect(out.stdout).toContain('No shortcut stood; 3 findings were dropped')
     expect(out.stdout).toContain("S2 lib/mail.ts: the quote is not in lib/mail.ts's diff")
   })
 
@@ -185,10 +232,25 @@ describe('standards review-pr', () => {
     expect(await Bun.file(join(dir, 'comment.md')).text()).toContain('## Shortcut review: No shortcut found.')
   })
 
-  test('a judge that fails is an error, never a clean review', async () => {
-    await Bun.write(join(dir, 'finder.json'), JSON.stringify({ is_error: true, result: 'overloaded' }))
-    const out = cli('review-pr', 'acme/site', '7')
-    expect(out.code).toBe(1)
-    expect(out.stderr).toContain('a finder failed')
+  test('a judge that fails is an error, never a clean review: all finders, one of them, or the refuter', async () => {
+    await answer({ findings: [fallback] }, { verdicts: [{ id: 'F1', verdict: 'stands', reason: 'r' }] })
+    await Bun.write(join(dir, 'fail-one'), '')
+    const one = cli('review-pr', 'acme/site', '7')
+    expect(one.code).toBe(1)
+    expect(one.stderr).toContain('a finder failed')
+
+    await answer({ findings: [fallback] }, {})
+    await Bun.write(join(dir, 'refuter.json'), JSON.stringify({ is_error: true, result: 'overloaded' }))
+    const refuter = cli('review-pr', 'acme/site', '7')
+    expect(refuter.code).toBe(1)
+    expect(refuter.stderr).toContain('the refuter failed')
+  })
+
+  test('junk: a checkout of another repo, or a bad --samples, is refused before any judge runs', async () => {
+    const other = cli('review-pr', 'acme/other', '7')
+    expect(other.code).toBe(1)
+    expect(other.stderr).toContain('not acme/other: pass --path to a checkout of acme/other')
+    for (const bad of ['0', 'x', '5']) expect(cli('review-pr', 'acme/site', '7', '--samples', bad).stderr).toContain('--samples is 1 to 4')
+    expect(cli('review-pr', 'bench', '--samples', '0').stderr).toContain('--samples is 1 to 4')
   })
 })
