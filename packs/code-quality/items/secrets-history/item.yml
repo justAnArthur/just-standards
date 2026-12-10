@@ -1,5 +1,5 @@
 id: secrets-history
-version: 3
+version: 4
 title: No secret in the repo's git history
 label: secrets in history
 why: >-
