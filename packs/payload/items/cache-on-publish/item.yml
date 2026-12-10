@@ -1,0 +1,29 @@
+id: cache-on-publish
+version: 1
+title: CMS content is cached until an editor changes it, and the change clears the cache
+label: Cache on publish
+why: >-
+  a page that refreshes every 30 minutes shows an editor's fix up to half an hour late and is rebuilt every half hour
+  though nothing changed; cached until a change clears it, a published change is live on the next request and an
+  unchanged page is never rebuilt
+applies_to: [repo]
+group: cms
+tags: [performance, content]
+severity: should
+strength: substance
+scope: repo
+fix: propose
+layer: site
+sources:
+  - title: Next.js docs, revalidateTag
+    url: https://nextjs.org/docs/app/api-reference/functions/revalidateTag
+  - title: Next.js docs, cacheTag
+    url: https://nextjs.org/docs/app/api-reference/functions/cacheTag
+  - title: Next.js docs, cacheLife
+    url: https://nextjs.org/docs/app/api-reference/functions/cacheLife
+  - title: Payload docs, Collection hooks (afterChange, afterDelete)
+    url: https://payloadcms.com/docs/hooks/collections
+applies_when: { dependency: payload }
+owner_role: engineering
+check:
+  kind: script

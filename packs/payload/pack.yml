@@ -1,7 +1,7 @@
 id: payload
-version: 5
+version: 6
 title: Payload CMS
-description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
+description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
 strict: true
 items:
@@ -10,7 +10,12 @@ items:
   - media-storage
   - migrations
   - redirects
+  - block-images
+  - cache-on-publish
 changelog:
+  - version: 6
+    date: 2026-12-10
+    notes: "block-images (new, should): every block this repo defines (its config here: slug in an object with fields, or a block factory's call) shows its own picture in the block picker: imageURL to a file under public/ or an imported picture, at least 160px wide, sniffed as an image, no two blocks sharing the same bytes; blocks are listed from payload-types.ts, and a toolkit's are the toolkit's. cache-on-publish (new, should): CMS content is cached until a change clears it: no route segment revalidate, cacheLife profile (default included) or { revalidate } under a day, every cached local-API read tagged, every tag (literal, constant, or per document) cleared by revalidateTag/updateTag or a helper wrapping it, and payload-www's revalidate plugin running when the site relies on it. live-preview v3 (should, was nice): with RefreshRouteOnSave, the previewed collections' drafts must autosave (their config, or the autosave column of their versions table), so the preview updates as the editor types; useLivePreview must be called. SDK: the Next SDK's checkout is now the shared one, so code checks can read file bytes; stringEnd (now exported) skips a template literal's ${…}, nested templates included; functionSpan follows curried arrows."
   - version: 5
     date: 2026-12-08
     notes: "migrations v3: only a schema migration needs its migrate:create snapshot: one with DDL outside down() (CREATE/ALTER/DROP TABLE, TYPE or INDEX, ADD/DROP/RENAME COLUMN, ADD CONSTRAINT). A data migration (local API, or SQL UPDATE/INSERT) needs none, as migrate:create writes none for it. The migrate step is also found in the `ci` script, and through a wrapper the script runs (`node scripts/migrate-locked.mjs`) that spawns payload migrate."

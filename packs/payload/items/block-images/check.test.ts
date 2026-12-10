@@ -1,0 +1,127 @@
+import { afterAll, expect, test } from 'bun:test'
+import { rm } from 'node:fs/promises'
+import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
+import check from './check.ts'
+
+const dirs: string[] = []
+afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
+const run = async (files: Record<string, string | Uint8Array>) => {
+  const manifest = { dependencies: { next: '16.0.0', payload: '3.94.0' } }
+  const dir = await gitRepo({ 'package.json': JSON.stringify(manifest), ...files })
+  dirs.push(dir)
+  return check(contextOf({ path: dir }))
+}
+
+/** A PNG's signature and IHDR, `width` wide; `seed` makes each picture's bytes its own. */
+function png(width: number, seed: number) {
+  const bytes = new Uint8Array(64)
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52])
+  new DataView(bytes.buffer).setUint32(16, width)
+  new DataView(bytes.buffer).setUint32(20, 320)
+  bytes[63] = seed
+  return bytes
+}
+
+const types = (...slugs: string[]) => ({
+  'src/payload-types.ts': `export interface Page { layout: (${slugs.map(slug => `{ blockType: '${slug}' }`).join(' | ')})[] }\n`,
+})
+const block = (name: string, slug: string, extra = '') => `export const ${name}: Block = { slug: '${slug}', ${extra}fields: [] }\n`
+
+test('blocks with their own picture pass: a literal per block, an imported picture, or a factory template per slug', async () => {
+  const literal = await run({
+    ...types('hero', 'cta'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.png', "),
+    'src/blocks/cta.ts': "import picture from './cta.png'\n" + block('Cta', 'cta', 'imageURL: picture.src, '),
+    'public/blocks/hero.png': png(480, 1),
+    'src/blocks/cta.png': png(480, 2),
+  })
+  expect(literal).toEqual({ state: 'pass', evidence: 'all 2 blocks show their own picture in the block picker' })
+  const factory = await run({
+    ...types('homeHero', 'faq'),
+    'src/blocks/config.ts':
+      "const block = (slug: string, fields: Field[]): Block => ({ slug, imageURL: `/blocks/${slug}.png`, fields })\nexport const blocks = [block('homeHero', []), block('faq', [])]\n",
+    'public/blocks/home-hero.png': png(480, 1),
+    'public/blocks/faq.png': png(480, 2),
+  })
+  expect(factory.state).toBe('pass')
+})
+
+test('fails naming the blocks with no picture', async () => {
+  const outcome = await run({
+    ...types('hero', 'cta'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.png', "),
+    'src/blocks/cta.ts': block('Cta', 'cta'),
+    'public/blocks/hero.png': png(480, 1),
+  })
+  expect(outcome).toEqual({ state: 'fail', evidence: '1 of 2 blocks have no picture in the block picker (imageURL): cta' })
+})
+
+test('junk: a missing file, an empty or remote imageURL, a text file named .png, or a pixel fails', async () => {
+  const evidence = async (extra: string, files: Record<string, string | Uint8Array> = {}) =>
+    (await run({ ...types('hero'), 'src/blocks/hero.ts': block('Hero', 'hero', extra), ...files })).evidence
+  expect(await evidence("imageURL: '/blocks/hero.png', ")).toContain('hero (public/blocks/hero.png: no such file)')
+  expect(await evidence("imageURL: '', ")).toContain('imageURL is empty')
+  expect(await evidence("imageURL: 'https://placehold.co/480x320?text=hero', ")).toContain('is not a file the site serves')
+  expect(await evidence("imageURL: '/blocks/hero.png', ", { 'public/blocks/hero.png': 'PNG' })).toContain('not a picture (text)')
+  expect(await evidence("imageURL: '/blocks/hero.png', ", { 'public/blocks/hero.png': png(1, 1) })).toContain('1px wide, an icon rather than the block')
+})
+
+test('junk: a picture in a comment fails', async () => {
+  const outcome = await run({
+    ...types('hero'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "/* imageURL: '/blocks/hero.png', */ "),
+    'public/blocks/hero.png': png(480, 1),
+  })
+  expect(outcome.state).toBe('fail')
+})
+
+test('junk: one placeholder for every block fails, under any names, however it is pointed at', async () => {
+  const outcome = await run({
+    ...types('hero', 'cta', 'faq'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.png', "),
+    'src/blocks/cta.ts': block('Cta', 'cta', "imageURL: '/blocks/cta.png', "),
+    'src/blocks/faq.ts': "import placeholder from './hero.png'\n" + block('Faq', 'faq', 'imageURL: placeholder.src, '),
+    'public/blocks/hero.png': png(480, 7),
+    'public/blocks/cta.png': png(480, 7),
+    'src/blocks/hero.png': png(480, 7),
+  })
+  expect(outcome.evidence).toContain("blocks show the same picture, so the picker can't tell them apart: hero, cta, faq")
+})
+
+test("a toolkit's blocks are the toolkit's, though a field type, a seed or a renderer names them", async () => {
+  const outcome = await run({
+    ...types('richText', 'archive'),
+    'src/collections/Pages.ts': "export const Pages = { slug: 'pages', fields: [{ name: 'body', type: 'richText' }] }\n",
+    'src/seed/home.ts': "export const home = { layout: [{ blockType: 'richText' }, { blockType: 'archive' }] }\n",
+    'src/components/RenderBlocks.tsx': "export const render = (b: { blockType: string }) => { switch (b.blockType) { case 'archive': return null } }\n",
+  })
+  expect(outcome).toEqual({ state: 'pass', evidence: 'the 2 blocks come from a toolkit' })
+})
+
+test('blocks without committed types fail closed', async () => {
+  expect((await run({ 'src/collections/Pages.ts': "export const Pages = { fields: [{ name: 'layout', type: 'blocks', blocks: [] }] }\n" })).evidence).toContain(
+    "payload-types.ts isn't committed",
+  )
+})
+
+test("junk: a tiny SVG, or a nested block's picture, isn't this block's picture", async () => {
+  const svg = await run({
+    ...types('hero'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.svg', "),
+    'public/blocks/hero.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  })
+  expect(svg.evidence).toContain('an SVG with no width or viewBox')
+  const small = await run({
+    ...types('hero'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.svg', "),
+    'public/blocks/hero.svg': '<svg viewBox="0 0 24 24"></svg>',
+  })
+  expect(small.evidence).toContain('24px wide')
+  const nested = await run({
+    ...types('section'),
+    'src/blocks/section.ts':
+      "export const Section: Block = { slug: 'section', fields: [{ name: 'inner', type: 'blocks', blocks: [{ slug: 'x', imageURL: '/blocks/x.png', fields: [] }] }] }\n",
+    'public/blocks/x.png': png(480, 3),
+  })
+  expect(nested.evidence).toContain('no picture in the block picker (imageURL): section')
+})

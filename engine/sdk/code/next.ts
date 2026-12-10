@@ -1,46 +1,11 @@
 import { dirname, join } from 'node:path'
-import { type Context, remoteFile, remoteFiles } from '../../core/checks/index.ts'
-import { run } from '../../core/shell/index.ts'
-import { expandHome, type Outcome } from '../../core/workspace/index.ts'
+import type { Context } from '../../core/checks/index.ts'
+import type { Outcome } from '../../core/workspace/index.ts'
+// one checkout for every SDK: the shared one reads bytes as well as text
+import { type Checkout, checkout, isOutcome } from './checkout.ts'
+export { type Checkout, checkout, isOutcome }
 
-/** The asset's tracked files: its local checkout, else its default branch on GitHub (no grep there: too many requests). */
-export interface Checkout {
-  where: string
-  local: boolean
-  files: string[]
-  read: (path: string) => Promise<string | undefined>
-}
-
-const MAX_BYTES = 1_000_000
 const SHOWN = 5
-
-export async function checkout({ asset }: Context): Promise<Checkout | Outcome> {
-  if (asset.path) {
-    const root = expandHome(asset.path)
-    const listed = await run(['git', 'ls-files'], root)
-    if (!listed.ok) return { state: 'error', evidence: `${root} is not a git checkout` }
-    return {
-      where: root,
-      local: true,
-      files: listed.stdout.split('\n').filter(Boolean),
-      read: async path => {
-        const file = Bun.file(join(root, path))
-        return (await file.exists()) && file.size <= MAX_BYTES ? file.text() : undefined
-      },
-    }
-  }
-  if (!asset.repo) return { state: 'error', evidence: `asset ${asset.id} has neither a path nor a repo` }
-  const repo = asset.repo
-  let files: string[]
-  try {
-    files = await remoteFiles(repo)
-  } catch (error) {
-    return { state: 'error', evidence: error instanceof Error ? error.message : String(error) }
-  }
-  return { where: `github.com/${repo}`, local: false, files, read: path => remoteFile(repo, path) }
-}
-
-export const isOutcome = (value: Checkout | Outcome): value is Outcome => 'state' in value
 
 export interface NextApp {
   /** '' for the repo root, else the folder: `apps/web` */
@@ -219,13 +184,20 @@ export async function perApp(ctx: Context, each: (app: NextApp, co: Checkout) =>
 /** The 1-based line of `index` in `text`. */
 export const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length
 
-/** The end of the quoted string opening at `index`, on the same line; -1 when it doesn't close there (an apostrophe in JSX text). */
-function stringEnd(text: string, index: number) {
+/**
+ * The end of the quoted string opening at `index`, on the same line; -1 when it doesn't close there (an apostrophe in
+ * JSX text). A template literal's `${…}` is skipped whole, nested templates included.
+ */
+export function stringEnd(text: string, index: number): number {
   const quote = text[index]
   for (let i = index + 1; i < text.length; i++) {
     if (text[i] === '\\') i++
     else if (text[i] === quote) return i
-    else if (text[i] === '\n' && quote !== '`') return -1
+    else if (quote === '`' && text[i] === '$' && text[i + 1] === '{') {
+      const end = closing(text, i + 1)
+      if (end < 0) return -1
+      i = end
+    } else if (text[i] === '\n' && quote !== '`') return -1
   }
   return -1
 }
@@ -287,6 +259,11 @@ export function functionSpan(text: string, at: number): [number, number] | undef
     else if (depth === 0 && char === '=' && text[i + 1] === '>') {
       const rest = text.slice(i + 2).match(/^\s*/)?.[0].length ?? 0
       const start = i + 2 + rest
+      // a curried arrow, `(a) => (b) => …`: the span runs to the end of the inner one
+      if (text[start] === '(' && /^\s*(:[^=;{]*)?=>/.test(text.slice(closing(text, start) + 1))) {
+        const inner = functionSpan(text, start)
+        if (inner) return [lineAt(text, at), inner[1]]
+      }
       if ('{(['.includes(text[start] as string)) return [lineAt(text, at), lineAt(text, closing(text, start))]
       return [lineAt(text, at), lineAt(text, start)]
     } else if (depth === 0 && char === ';') return undefined
