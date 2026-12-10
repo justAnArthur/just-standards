@@ -139,6 +139,11 @@ export const CheckJob = z.object({
   psiKey: z.string().optional(),
   /** The repo assets to check out: fully for an item that reads history, installed for one that runs tsc. */
   checkouts: z.array(z.object({ asset: slug, history: z.boolean(), install: z.boolean(), npmLatest: z.boolean() })).default([]),
+  /**
+   * This machine's person isn't an owner of the business's account: the job carries no GitHub App token, and repos,
+   * private pack sources and packages are read with their own git and gh sign-in.
+   */
+  ownCredentials: z.boolean().default(false),
 })
 export type CheckJob = z.infer<typeof CheckJob>
 
