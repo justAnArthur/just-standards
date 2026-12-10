@@ -64,6 +64,10 @@ test('a run is claimed by its own machine, reported and finished; another machin
   expect((await report(post(tokens.me, { from: 0, lines: 'nope' }), params(runId))).status).toBe(400)
   const reported = await report(post(tokens.me, { from: 0, lines: [] }), params(runId))
   expect(await reported.json()).toEqual({ stop: false })
+  // a report from a line the app isn't at: 409, saying where it is
+  const ahead = await report(post(tokens.me, { from: 3, lines: ['x'] }), params(runId))
+  expect(ahead.status).toBe(409)
+  expect(await ahead.json()).toMatchObject({ reported: 0 })
 
   expect((await finish(post(tokens.other, { outcomes: [] }), params(runId))).status).toBe(404)
   expect((await finish(post(tokens.me, { outcomes: 'nope' }), params(runId))).status).toBe(400)

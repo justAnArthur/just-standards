@@ -18,19 +18,23 @@ export const STOPPED_REPORTING = 'your machine’s runner stopped reporting: the
 export const RAN_TOO_LONG = 'it ran for an hour on your machine, the longest a check run may. The results it stored are kept.'
 
 /**
- * The machine a check run goes to: one that is online, says it runs checks, and is the person's who started the run
- * (for a nightly run, with no one, one of an owner of the business's account), the most recently seen. Undefined
- * when there is none: the run goes to Vercel Sandbox.
+ * The machine a run someone started in the app goes to: one of theirs that is online and says it runs checks, the most
+ * recently seen, and only while they own the business's account (a run hands its machine the websites' bypass
+ * secrets, which only owners may hold). Undefined otherwise: the run goes to Vercel Sandbox. A nightly run, which no
+ * one starts, never gets one.
  */
-export async function checkMachineFor(db: Db, who: { userId: string } | { accountId: string }, now = new Date()): Promise<string | undefined> {
-  const owners = 'userId' in who ? [who.userId] : await accountOwners(db, who.accountId)
-  if (!owners.length) return undefined
+export async function checkMachineFor(db: Db, accountId: string, userId: string, now = new Date()): Promise<string | undefined> {
+  const [owner] = await db
+    .select({ userId: membership.userId })
+    .from(membership)
+    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId), eq(membership.role, 'owner')))
+  if (!owner) return undefined
   const [found] = await db
     .select({ id: machine.id })
     .from(machine)
     .where(
       and(
-        inArray(machine.userId, owners),
+        eq(machine.userId, userId),
         isNull(machine.revokedAt),
         gte(machine.lastSeenAt, new Date(now.getTime() - ONLINE_MS)),
         sql`'check' = any(${machine.capabilities})`,
@@ -39,14 +43,6 @@ export async function checkMachineFor(db: Db, who: { userId: string } | { accoun
     .orderBy(desc(machine.lastSeenAt))
     .limit(1)
   return found?.id
-}
-
-async function accountOwners(db: Db, accountId: string): Promise<string[]> {
-  const rows = await db
-    .select({ userId: membership.userId })
-    .from(membership)
-    .where(and(eq(membership.accountId, accountId), eq(membership.role, 'owner')))
-  return rows.map(row => row.userId)
 }
 
 /** A live run bound to a machine, as the stale sweep sees it. */

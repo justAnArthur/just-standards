@@ -1,6 +1,6 @@
 // A check run on a member's machine, as its runner sees it: claimed with everything a sandbox would get, reported line
 // by line (the engine's NDJSON), finished with what each asset came to. Only the machine the run is bound to may.
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { checkBypassOf } from '../businesses/index.ts'
 import { resolveItem } from '../catalog/index.ts'
 import { type Db, schema } from '../db/index.ts'
@@ -9,7 +9,7 @@ import type { Machine } from '../machines/index.ts'
 import { ingestLine } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
 import { type AssetOutcome, failRun, finishCheckRun, requestFor, type TokenFor } from './runs.ts'
-import { checkoutPlan, itemsOf, NPM_LATEST_ITEMS, packagesTokenOf } from './sandbox.ts'
+import { checkoutPlan, itemsOf, NPM_LATEST_ITEMS } from './sandbox.ts'
 
 const { checkRun, machine } = schema
 
@@ -20,11 +20,23 @@ export const CHECK_LINE_MAX = 256_000
 /** A runner's request about a run that isn't one of its machine's. */
 export class CheckRunRefused extends Error {}
 
-/** What a runner gets for a check run it claimed: the request with its tokens, as a sandbox gets it, and the PageSpeed key. */
+/**
+ * A runner's report that doesn't start where the app is: its first line isn't the next the run expects (a report whose
+ * answer was lost, say). `reported` is how many lines the app has: the runner sends again from there.
+ */
+export class CheckReportOutOfStep extends Error {
+  constructor(readonly reported: number) {
+    super(`the app has ${reported} lines of this run: send from there`)
+  }
+}
+
+/**
+ * What a runner gets for a check run it claimed: the request with the run's own tokens. Never a deployment secret
+ * (GH_PACKAGES_TOKEN, PSI_KEY): the machine uses its own npm and gh sign-in, and its own PageSpeed key.
+ */
 export interface CheckJob {
   id: string
   request: CheckRequest
-  psiKey?: string
   /**
    * The repo assets to check out, as a sandbox would: with all their history for an item that reads it (gitleaks),
    * installed for one that runs the repo's linter and tsc, and their private packages' latest versions read first for
@@ -33,11 +45,9 @@ export interface CheckJob {
   checkouts: { asset: string; history: boolean; install: boolean; npmLatest: boolean }[]
 }
 
-/** What the deployment hands a claimed run: the installation tokens, GH_PACKAGES_TOKEN and PSI_KEY. */
+/** What a claimed run gets from the deployment: installation tokens scoped to the run, and nothing else. */
 export interface ClaimSecrets {
   token?: TokenFor
-  packagesPat?: string
-  psiKey?: string
 }
 
 /**
@@ -68,12 +78,8 @@ export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets,
       )
     const { token } = secrets
     const githubToken = token && installationId && repoIds.length ? await token(installationId, repoIds) : undefined
-    const appPackages = githubToken && installationId ? await token?.packages?.(installationId) : undefined
-    // As in the sandbox: the deployment's PAT, else the App's packages token, and none for a run without a repo token.
-    const packagesToken = packagesTokenOf(
-      { ...request, ...(githubToken ? { githubToken } : {}), ...(appPackages ? { packagesToken: appPackages } : {}) },
-      secrets.packagesPat,
-    )
+    // The App's packages token alone, never the deployment's PAT; none for a run without a repo token.
+    const packagesToken = githubToken && installationId ? await token?.packages?.(installationId) : undefined
     for (const source of request.sources ?? []) {
       const reader = privateSources.get(source.id)
       if (reader && token) source.token = await token(reader.installationId, [reader.repoId])
@@ -90,7 +96,6 @@ export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets,
     return {
       id: begun.id,
       request: handed,
-      ...(secrets.psiKey ? { psiKey: secrets.psiKey } : {}),
       checkouts: checkoutPlan(handed).map(plan => ({
         asset: plan.asset.id,
         history: plan.history,
@@ -111,10 +116,14 @@ async function runOf(db: Db, row: Machine, runId: string) {
   return run
 }
 
+/** Stores one engine line of a run: `ingestLine`, which tests replace to fail one. */
+type Ingest = (db: Db, runId: string, assets: Map<string, string>, line: string) => Promise<unknown>
+
 /**
- * Takes a runner's report: the engine's new lines, in order, from line `from` of the run (lines already taken, from a
- * report whose answer was lost, are dropped). Each result for a cell the run fills is stored; any other line is not.
- * Answers whether to stop: the run ended here (it was found lost, say), so the runner stops its checks.
+ * Takes a runner's report: the engine's next lines, in order, starting at line `from` of the run, which must be the
+ * next the app expects (CheckReportOutOfStep otherwise: the runner sends again from where the app is). Each result
+ * for a cell the run fills is stored, and the lines counted, in one transaction: lines are stored once, or not at all
+ * and sent again. Any other line is not stored. Answers whether to stop: the run ended here (it was found lost, say).
  */
 export async function reportCheckRun(
   db: Db,
@@ -122,35 +131,37 @@ export async function reportCheckRun(
   runId: string,
   report: { from: number; lines: string[] },
   now = new Date(),
+  ingest: Ingest = ingestLine,
 ): Promise<{ stop: boolean }> {
   if (report.lines.length > CHECK_REPORT_LINES) throw new CheckRunRefused(`at most ${CHECK_REPORT_LINES} lines a report`)
+  const first = await runOf(db, row, runId)
   // A busy runner skips its heartbeats: its reports keep the machine online.
   await db.update(machine).set({ lastSeenAt: now }).where(eq(machine.id, row.id))
-  // The lines are counted before they are stored, so a report sent twice at once stores them once.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const run = await runOf(db, row, runId)
-    if (run.state !== 'running') return { stop: true }
-    const fresh = report.lines.slice(Math.max(0, run.reported - report.from))
-    const [counted] = await db
-      .update(checkRun)
-      .set({ reported: sql`${checkRun.reported} + ${fresh.length}`, lastReportAt: now })
-      .where(and(eq(checkRun.id, runId), eq(checkRun.state, 'running'), eq(checkRun.reported, run.reported)))
-      .returning({ id: checkRun.id })
-    if (!counted) continue
-    const results = fresh.filter(line => line.length <= CHECK_LINE_MAX && (parseLine(line) as { type?: string } | undefined)?.type === 'result')
-    if (results.length) {
-      const { request, assets } = await requestFor(db, runId)
-      const named = request.items?.length ? new Set(request.items) : undefined
-      const expected = new Set((request.expected ?? []).filter(cell => !named || named.has(cell.item)).map(cell => `${cell.asset}:${cell.item}`))
-      for (const line of results) {
-        const value = parseLine(line) as { asset?: string; item?: string }
-        if (expected.has(`${value.asset}:${resolveItem(String(value.item))}`)) await ingestLine(db, runId, assets, line)
-      }
-    }
-    return { stop: false }
+  if (first.state !== 'running') return { stop: true }
+  const results = report.lines.filter(line => line.length <= CHECK_LINE_MAX && (parseLine(line) as { type?: string } | undefined)?.type === 'result')
+  let expected = new Set<string>()
+  let assets = new Map<string, string>()
+  if (results.length) {
+    const read = await requestFor(db, runId)
+    const named = read.request.items?.length ? new Set(read.request.items) : undefined
+    expected = new Set((read.request.expected ?? []).filter(cell => !named || named.has(cell.item)).map(cell => `${cell.asset}:${cell.item}`))
+    assets = read.assets
   }
-  // Not a refusal: the runner sends the report again.
-  throw new Error('the run’s reports crossed: send it again')
+  return db.transaction(async tx => {
+    // Held until the lines are stored and counted: a report sent twice at once waits here, then is out of step.
+    const [run] = await tx.select().from(checkRun).where(eq(checkRun.id, runId)).for('update')
+    if (!run || run.state !== 'running') return { stop: true }
+    if (run.reported !== report.from) throw new CheckReportOutOfStep(run.reported)
+    for (const line of results) {
+      const value = parseLine(line) as { asset?: string; item?: string }
+      if (expected.has(`${value.asset}:${resolveItem(String(value.item))}`)) await ingest(tx, runId, assets, line)
+    }
+    await tx
+      .update(checkRun)
+      .set({ reported: report.from + report.lines.length, lastReportAt: now })
+      .where(eq(checkRun.id, runId))
+    return { stop: false }
+  })
 }
 
 /** The runner's last word on a run: what each asset came to, which ends it as a sandbox run ends (finishCheckRun). */

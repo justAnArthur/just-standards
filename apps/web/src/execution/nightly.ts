@@ -22,13 +22,11 @@ export function cronRefusal(authorization: string | null, secret: string | undef
 }
 
 /**
- * Records a queued nightly run on the assets, under the same lock and in-progress rule as startCheckRun: on a machine
- * of an owner of the business's account that is online and runs checks, else on `executor`.
+ * Records a queued nightly run on the assets, under the same lock and in-progress rule as startCheckRun. Always on
+ * `executor` (Vercel Sandbox): a run no one started never goes to a member's machine.
  */
 export async function startNightlyRun(db: Db, businessId: string, executor: 'sandbox' | 'fake', assets: string[]): Promise<string> {
-  const [row] = await db.select({ accountId: business.accountId }).from(business).where(eq(business.id, businessId))
-  if (!row) throw new Error(`no business ${businessId}`)
-  return recordRun(db, businessId, { accountId: row.accountId }, { executor, items: [], assets, trigger: 'nightly', startedBy: null })
+  return recordRun(db, businessId, { executor, items: [], assets, trigger: 'nightly', startedBy: null })
 }
 
 /**

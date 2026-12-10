@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { db } from '../../../../../../../src/db/index.ts'
-import { CHECK_REPORT_LINES, CheckRunRefused, reportCheckRun } from '../../../../../../../src/execution/index.ts'
+import { CHECK_REPORT_LINES, CheckReportOutOfStep, CheckRunRefused, reportCheckRun } from '../../../../../../../src/execution/index.ts'
 import { machineByToken } from '../../../../../../../src/machines/index.ts'
 
 export const dynamic = 'force-dynamic'
@@ -11,8 +11,8 @@ const BODY_MAX = 4 * 1024 * 1024
 const Report = z.object({
   /** The engine's NDJSON lines, in order. */
   lines: z.array(z.string()).max(CHECK_REPORT_LINES).default([]),
-  /** The run's line number of the first line: lines the app already has (a resend) are dropped. */
-  from: z.number().int().nonnegative().default(0),
+  /** The run's line number of the first line: the next the app expects, else 409 with where it is. */
+  from: z.number().int().nonnegative(),
 })
 
 /** A runner's report on a check run it claimed: the engine's new lines, answered with whether to stop. */
@@ -36,6 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ run
     return Response.json(await reportCheckRun(database, machine, (await params).run, parsed.data))
   } catch (error) {
     if (error instanceof CheckRunRefused) return Response.json({ error: error.message }, { status: 404 })
+    // 409: not where the app is; the runner sends again from `reported`.
+    if (error instanceof CheckReportOutOfStep) return Response.json({ error: error.message, reported: error.reported }, { status: 409 })
     throw error
   }
 }
