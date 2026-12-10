@@ -47,7 +47,15 @@ interface Harness {
   logs: string[]
 }
 
-async function harness(procs: Proc[], replies: (ReportAnswer | Error)[] = []) {
+/** A reply held back until a report carries a line it waits for: the app's answer to a run that has reached that point. */
+interface Held {
+  until: (line: { kind: LineKind; line: string }) => boolean
+  reply: ReportAnswer | Error
+}
+/** Held until the fix has started: its first `run` line is reported. */
+const onceFixing = (reply: ReportAnswer | Error): Held => ({ until: line => line.kind === 'run', reply })
+
+async function harness(procs: Proc[], replies: (ReportAnswer | Error | Held)[] = []) {
   const home = await mkdtemp(join(tmpdir(), 'runner-jobs-'))
   dirs.push(home)
   const h: Harness = { reports: [], sent: [], finished: [], spawned: [], git: [], logs: [] }
@@ -55,7 +63,14 @@ async function harness(procs: Proc[], replies: (ReportAnswer | Error)[] = []) {
     report: async (_token: string, _run: string, report: { from: number; lines: { kind: LineKind; line: string }[]; acked: string[] }) => {
       h.sent.push({ from: report.from, acked: report.acked })
       h.reports.push(report.lines)
-      const next = replies.shift() ?? { stop: false, answers: [] }
+      const head = replies[0]
+      const held = head && !(head instanceof Error) && 'until' in head
+      // the reports before the run reaches the held reply's point (the pace's quiet reports) get the usual answer
+      const next = held
+        ? report.lines.some(head.until)
+          ? (replies.shift() as Held).reply
+          : { stop: false, answers: [] }
+        : (replies.shift() ?? { stop: false, answers: [] })
       if (next instanceof Error) throw next
       return next
     },
@@ -136,7 +151,7 @@ test('a job: the workspace, the check, then the fix, its lines reported and the 
 test('stopped in the app: the run is killed and the runner says it stopped', async () => {
   const fix = fakeProc([JSON.stringify({ type: 'run', event: 'started', run: { id: 'r', state: 'running' } })], null)
   const check = fakeProc([])
-  const { h, ctx } = await harness([check, fix], [{ stop: true, answers: [] }])
+  const { h, ctx } = await harness([check, fix], [onceFixing({ stop: true, answers: [] })])
   await runJob({ ...job, sources: [] }, ctx)
   expect(fix.killed).toBe(true)
   expect(h.finished).toEqual([{ state: 'stopped', error: 'standards fix exited with null' }])
@@ -145,7 +160,7 @@ test('stopped in the app: the run is killed and the runner says it stopped', asy
 test('the app ended the run (409): the process is killed', async () => {
   const check = fakeProc([])
   const fix = fakeProc([JSON.stringify({ type: 'run', event: 'started', run: { id: 'r', state: 'running' } })], null)
-  const { h, ctx } = await harness([check, fix], [new RunEnded('the run is failed', 409)])
+  const { h, ctx } = await harness([check, fix], [onceFixing(new RunEnded('the run is failed', 409))])
   await runJob({ ...job, sources: [] }, ctx)
   expect(fix.killed).toBe(true)
   // The app knows how it ended: the runner adds nothing.
@@ -176,8 +191,18 @@ test('lines of standards fix --json: Claude Code’s and the reviewer’s unwrap
 test('the app unreachable: the batch is sent again from the same line; a batch it refuses is left out', async () => {
   const check = fakeProc([JSON.stringify({ type: 'result', item: 'seo/title', asset: 'www', state: 'fail', evidence: '' })])
   const fix = fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })])
-  const { h, ctx } = await harness([check, fix], [new ApiError('could not reach the app', 0), new ApiError('the report is too large', 413)])
+  // the first report that carries lines fails; the pace waits long enough that the check's and the fix's lines (both
+  // ready in memory at once) are one batch
+  const { h, ctx } = await harness(
+    [check, fix],
+    [{ until: () => true, reply: new ApiError('could not reach the app', 0) }, new ApiError('the report is too large', 413)],
+  )
+  ctx.flushMs = 200
   await runJob({ ...job, sources: [] }, ctx)
+  // the pace's quiet reports before any line count for nothing here
+  const empty = h.reports.findIndex(lines => lines.length > 0)
+  h.sent.splice(0, empty)
+  h.reports.splice(0, empty)
   // The first try failed and the same batch went again, from the same line; the app refused that one.
   expect(h.sent[0]!.from).toBe(0)
   expect(h.sent[1]!.from).toBe(0)
