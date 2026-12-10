@@ -1,5 +1,5 @@
 id: nextjs
-version: 8
+version: 9
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
@@ -21,6 +21,9 @@ items:
   - next-image
   - { id: next-script, since: 2 }
 changelog:
+  - version: 9
+    date: 2026-12-10
+    notes: "metadata-api v4 (fix): app/global-error's <title> is allowed: Next supports no metadata exports there and documents React's <title> instead."
   - version: 8
     date: 2026-12-08
     notes: "next-image v3 (fix): an art-directed `<picture>` whose `<img>` spreads a result of next/image's `getImageProps()` from the same file (`<img {...props} />`, `<img {...hero.props} />`), the documented way to art-direct, counts as next/image; an `<img>` spreading any other props still fails."

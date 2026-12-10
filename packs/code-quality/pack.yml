@@ -1,5 +1,5 @@
 id: code-quality
-version: 5
+version: 6
 title: Code quality
 description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
@@ -23,6 +23,9 @@ items:
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 6
+    date: 2026-12-10
+    notes: "agents-md v3 (fix): a workspace command (`pnpm --filter @app/www migrate:create add_hours`) runs the first word after its flags and their values; the words after it are that script's arguments, not script names."
   - version: 5
     date: 2026-12-10
     notes: "secrets-history v4 (fix): a gitleaks generic-api-key match on an empty setting (KEY=\"\") that ran over the line break into the next setting's name is not counted, and the evidence says how many were left out. A value on its own line, or a real key, still fails."

@@ -13,7 +13,9 @@ const STOPWORDS: Record<string, string[]> = {
   fr: 'le la les et des est pour une dans du en que qui sur pas vous nous avec au ce sont aux par plus votre'.split(' '),
   es: 'el la los las y de que en es por para con una del se su al lo como más sus nuestro está pero'.split(' '),
   it: 'il la di che e per un una del della sono non con le gli nel alla anche come più dei questo nostro'.split(' '),
-  pl: 'i w na się z do jest nie że to jak dla od po są przez lub oraz także tylko może naszych'.split(' '),
+  // not the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i): a Slovak price list's `od 39 €`
+  // read as Polish
+  pl: 'w się jest że jak dla są przez lub oraz także tylko może naszych czy być też jesteśmy który która które'.split(' '),
   hu: 'a az és hogy nem egy is van meg ha csak már mint vagy az el ez de még kell minden'.split(' '),
   nl: 'de het een en van is dat op te zijn met voor niet aan er ook als bij door naar wij uw'.split(' '),
   pt: 'o a os as e de que em um uma para com não do da dos das por mais se no na seu sua'.split(' '),
@@ -24,6 +26,11 @@ const STOPWORDS: Record<string, string[]> = {
   fi: 'ja on ei se että oli kun mutta tai myös jos kuin ovat sekä tämä joka niin voi meidän'.split(' '),
 }
 
+/**
+ * One word counts at most this many times: a list repeats its few words on every card (`od 39 €`, `na deň`), and prose
+ * is told by many common words, not one.
+ */
+const PER_WORD = 3
 /** Fewer hits than this, and the text is too short or too foreign to tell. */
 const MIN_HITS = 8
 /** The winner must count this many times the hits of the next language. */
@@ -51,7 +58,7 @@ export function detectLanguage(text: string, among: string[] = DETECTABLE, margi
   for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
   const scored = among
     .filter(language => STOPWORDS[language])
-    .map(language => ({ language, hits: [...new Set(STOPWORDS[language])].reduce((sum, word) => sum + (counts.get(word) ?? 0), 0) }))
+    .map(language => ({ language, hits: [...new Set(STOPWORDS[language])].reduce((sum, word) => sum + Math.min(counts.get(word) ?? 0, PER_WORD), 0) }))
     .sort((a, b) => b.hits - a.hits)
   const [best, next] = scored
   if (!best || best.hits < MIN_HITS) return undefined
