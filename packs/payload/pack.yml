@@ -1,5 +1,5 @@
 id: payload
-version: 6
+version: 7
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -13,6 +13,9 @@ items:
   - block-images
   - cache-on-publish
 changelog:
+  - version: 7
+    date: 2026-12-10
+    notes: "block-images v2 (fix): reads Payload 3's admin.images.thumbnail (a URL, { url, alt }, or a picture a shared helper such as blockAdmin({ picture }) builds) beside the deprecated imageURL; a picture made in code is counted, and the evidence says its size was not measured. live-preview v4 (fix): reads the previewed collections through constants (collections: [...PREVIEW_COLLECTIONS], a slug constant). redirects v3 (fix): reads redirectsPlugin collections through a constant, follows a route handler to the code that fetches its path, and passes a proxy that gets the redirects through one helper and answers through another."
   - version: 6
     date: 2026-12-10
     notes: "block-images (new, should): every block this repo defines (its config here: slug in an object with fields, or a block factory's call) shows its own picture in the block picker: imageURL to a file under public/ or an imported picture, at least 160px wide, sniffed as an image, no two blocks sharing the same bytes; blocks are listed from payload-types.ts, and a toolkit's are the toolkit's. cache-on-publish (new, should): CMS content is cached until a change clears it: no route segment revalidate, cacheLife profile (default included) or { revalidate } under a day, every cached local-API read tagged, every tag (literal, constant, or per document) cleared by revalidateTag/updateTag or a helper wrapping it, and payload-www's revalidate plugin running when the site relies on it. live-preview v3 (should, was nice): with RefreshRouteOnSave, the previewed collections' drafts must autosave (their config, or the autosave column of their versions table), so the preview updates as the editor types; useLivePreview must be called. SDK: the Next SDK's checkout is now the shared one, so code checks can read file bytes; stringEnd (now exported) skips a template literal's ${…}, nested templates included; functionSpan follows curried arrows."
