@@ -1,0 +1,22 @@
+id: block-images
+version: 1
+title: Every block shows a picture in the block picker
+label: Block pictures
+why: >-
+  an editor choosing from a list of block names guesses which one is the banner and which the call to action, adds the
+  wrong one and deletes it again; a picture of each block in the picker shows what it will look like before it is added
+applies_to: [repo]
+group: cms
+tags: [content]
+severity: should
+strength: substance
+scope: repo
+fix: propose
+layer: site
+sources:
+  - title: Payload docs, Blocks field (imageURL, imageAltText)
+    url: https://payloadcms.com/docs/fields/blocks#block-configs
+applies_when: { dependency: payload }
+owner_role: engineering
+check:
+  kind: script
