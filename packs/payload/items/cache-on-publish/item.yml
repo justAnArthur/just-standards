@@ -1,5 +1,5 @@
 id: cache-on-publish
-version: 1
+version: 2
 title: CMS content is cached until an editor changes it, and the change clears the cache
 label: Cache on publish
 why: >-

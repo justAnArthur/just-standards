@@ -49,9 +49,12 @@ test('fails a timer shorter than a day: a route segment rendering CMS content, a
     'src/app/[slug]/page.tsx': "import { pages } from '@/lib/pages'\nexport const revalidate = 1800\nexport default async function Page() { return pages() }\n",
   })
   expect(segment.evidence).toContain('src/app/[slug]/page.tsx:2 revalidate = 1800')
-  const evidence = async (life: string) => (await run({ 'src/lib/pages.ts': query(life), 'src/collections/Pages.ts': hook })).evidence
-  expect(await evidence("cacheLife('hours')")).toContain("cacheLife('hours')")
-  expect(await evidence('cacheLife({ revalidate: 1_800 })')).toContain('revalidate: 1800')
+  // untagged: nothing a publish clears sits beside the timer
+  const evidence = async (life: string) => (await run({ 'src/lib/pages.ts': query(life, ''), 'src/collections/Pages.ts': hook })).evidence
+  expect(await evidence("cacheLife('hours')")).toContain(
+    "refreshes on a timer shorter than a day, not when an editor publishes: src/lib/pages.ts:6 cacheLife('hours')",
+  )
+  expect(await evidence('cacheLife({ revalidate: 1_800 })')).toContain('src/lib/pages.ts:6 revalidate: 1800')
   expect(await evidence('')).toContain("'use cache' with no cacheLife (15 minutes)")
 })
 
@@ -178,4 +181,106 @@ test("tags with escapes or nested templates parse; a later fetch's revalidate is
     'src/collections/Pages.ts': hook,
   })
   expect(later.state).toBe('pass')
+})
+
+// camasys-web's helpers: a rest parameter looped over, spread into another helper, called with imported constants
+const bustTagsFile =
+  "const NO_STORE = 'Invariant: static generation store missing'\nexport async function revalidateTags(...tags: string[]): Promise<void> {\n  const { revalidateTag } = await import('next/cache')\n  try {\n    for (const tag of tags) revalidateTag(tag, { expire: 0 })\n  } catch (error) {\n    if (!(error instanceof Error && error.message.startsWith(NO_STORE))) throw error\n  }\n}\nexport const bustTags =\n  (...tags: string[]) =>\n  async <T>({ doc }: { doc: T }): Promise<T> => {\n    await revalidateTags(...tags)\n    return doc\n  }\n"
+const helpers = {
+  'src/shared/lib/bustTags.ts': bustTagsFile,
+  'src/modules/fleet/slugs.ts': "export const CARS_TAG = 'cars'\nexport const SITE_TAG = 'site'\nexport const ROUTING_TAG = 'routing'\n",
+  'src/modules/fleet/cars.ts':
+    "import { bustTags } from '@/shared/lib/bustTags'\nimport { CARS_TAG } from './slugs'\nexport const Cars = { slug: 'cars', hooks: { afterChange: [bustTags(CARS_TAG)], afterDelete: [bustTags(CARS_TAG)] } }\n",
+  'src/modules/site/site.ts':
+    "import { bustTags } from '@/shared/lib/bustTags'\nimport { SITE_TAG } from '../fleet/slugs'\nconst bust = bustTags(SITE_TAG)\nexport const Site = { slug: 'site', hooks: { afterChange: [bust] } }\n",
+  'src/modules/routing/hooks.ts':
+    "import { revalidateTags } from '@/shared/lib/bustTags'\nimport { ROUTING_TAG } from '../fleet/slugs'\nexport async function bustRouting() {\n  await revalidateTags(ROUTING_TAG)\n}\n",
+}
+
+test('helper chains clear what their callers pass: a rest parameter looped over, spread on, through imported constants', async () => {
+  const outcome = await run({ ...helpers, 'src/lib/pages.ts': query(weeks, 'cacheTag(CARS_TAG, SITE_TAG, ROUTING_TAG)') })
+  expect(outcome).toEqual({ state: 'pass', evidence: 'CMS content is cached until a change clears it: revalidateTag/updateTag in src/shared/lib/bustTags.ts' })
+  const expression = await run({
+    'src/lib/pages.ts': query(weeks, "cacheTag('pages')"),
+    'src/lib/bust.ts':
+      "import { revalidateTag } from 'next/cache'\nexport const bustAll = async (...tags: string[]) => {\n  for (const tag of tags) revalidateTag(tag)\n}\nexport const forward = (...tags: string[]) => () => bustAll(...tags)\nexport const hook = forward('pages')\n",
+  })
+  expect(expression.state).toBe('pass')
+})
+
+test('junk: a tag no helper chain is called with, or a loop over something other than a rest parameter, stays uncleared', async () => {
+  const missing = await run({ ...helpers, 'src/lib/pages.ts': query(weeks, "cacheTag(CARS_TAG, 'fees')") })
+  expect(missing.evidence).toBe("cache tags no revalidateTag or updateTag clears: 'fees' (src/lib/pages.ts)")
+  const loop = await run({
+    'src/lib/pages.ts': query(weeks, "cacheTag('pages')"),
+    'src/collections/Pages.ts':
+      "import { revalidateTag } from 'next/cache'\nexport const refresh = (tags: string[]) => {\n  for (const tag of tags) revalidateTag(tag)\n}\nexport const hook = () => refresh(['pages'])\n",
+  })
+  expect(loop.evidence).toContain("'pages' (src/lib/pages.ts)")
+})
+
+const revalidate = { '@pro-laico/payload-revalidate': '0.8.5' }
+const revalidateConfig = "import { revalidatePlugin } from '@pro-laico/payload-revalidate'\nexport default buildConfig({ plugins: [revalidatePlugin()] })\n"
+const tagDocFile = (body: string) =>
+  `${body}\nexport async function tagDoc<T>(doc: T, collection: string): Promise<T> {\n  return helpers.cacheDoc(doc, collection)\n}\n`
+const block =
+  "import { getPayload } from 'payload'\nimport { tagDoc } from '@/shared/lib/tagDoc'\nasync function crossCar(id: number) {\n  'use cache'\n  cacheLife('weeks')\n  const payload = await getPayload({ config })\n  const found = await payload.findByID({ collection: 'cars', id })\n  return tagDoc(found, 'cars')\n}\n"
+
+test("a tagging helper imported from a file that uses createCacheHelpers tags per document, cleared by the toolkit's plugin", async () => {
+  const outcome = await run(
+    {
+      'src/payload.config.ts': revalidateConfig,
+      'src/shared/lib/tagDoc.ts': tagDocFile(
+        "import { createCacheHelpers } from '@pro-laico/payload-revalidate/cache'\nconst helpers = createCacheHelpers(getPayload({ config }))",
+      ),
+      'src/blocks/cross.block.tsx': block,
+    },
+    revalidate,
+  )
+  expect(outcome).toEqual({ state: 'pass', evidence: "CMS content is cached until a change clears it: @pro-laico/payload-revalidate's revalidate plugin" })
+})
+
+test("junk: an imported helper whose file doesn't tag, or one that is never called, leaves the read untagged", async () => {
+  const plain = await run(
+    {
+      'src/payload.config.ts': revalidateConfig,
+      'src/shared/lib/tagDoc.ts': tagDocFile('const helpers = { cacheDoc: <T>(doc: T, _collection: string) => doc }'),
+      'src/blocks/cross.block.tsx': block,
+    },
+    revalidate,
+  )
+  expect(plain.evidence).toBe("cached CMS reads with no cache tag, so publishing can't clear them: src/blocks/cross.block.tsx")
+  const uncalled = await run(
+    {
+      'src/payload.config.ts': revalidateConfig,
+      'src/shared/lib/tagDoc.ts': tagDocFile(
+        "import { createCacheHelpers } from '@pro-laico/payload-revalidate/cache'\nconst helpers = createCacheHelpers(getPayload({ config }))",
+      ),
+      'src/blocks/cross.block.tsx': block.replace("return tagDoc(found, 'cars')", 'return found'),
+    },
+    revalidate,
+  )
+  expect(uncalled.evidence).toContain('cached CMS reads with no cache tag')
+})
+
+test('a short timer beside cache tags a publish clears passes, named in the evidence', async () => {
+  const outcome = await run({ 'src/lib/pages.ts': query("cacheLife('hours')"), 'src/collections/Pages.ts': hook })
+  expect(outcome).toEqual({
+    state: 'pass',
+    evidence:
+      "CMS content is cached until a change clears it: revalidateTag/updateTag in src/collections/Pages.ts, plus a timer at src/lib/pages.ts:6 cacheLife('hours'), beside its tags",
+  })
+})
+
+test('junk: a short timer with no tags, with a tag nobody clears, or in another function than the tags, fails', async () => {
+  const timer = "refreshes on a timer shorter than a day, not when an editor publishes: src/lib/pages.ts:6 cacheLife('hours')"
+  expect((await run({ 'src/lib/pages.ts': query("cacheLife('hours')", ''), 'src/collections/Pages.ts': hook })).evidence).toContain(timer)
+  const uncleared = await run({ 'src/lib/pages.ts': query("cacheLife('hours')", "cacheTag('pages', 'llms-txt')"), 'src/collections/Pages.ts': hook })
+  expect(uncleared.evidence).toContain(timer)
+  expect(uncleared.evidence).toContain("'llms-txt' (src/lib/pages.ts)")
+  const apart = await run({
+    'src/lib/pages.ts': `${query(weeks)}export async function posts() {\n  'use cache'\n  cacheLife('hours')\n  return fetch('https://cms.example')\n}\n`,
+    'src/collections/Pages.ts': hook,
+  })
+  expect(apart.evidence).toContain("src/lib/pages.ts:12 cacheLife('hours')")
 })
