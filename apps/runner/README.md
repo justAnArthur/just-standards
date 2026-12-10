@@ -26,13 +26,14 @@ Between heartbeats it asks the web app every 5 seconds for a fix run started for
 2. It checks the items, then runs `standards fix … --interactive` (the CLI installed with the runner, or `STANDARDS_BIN`), which works in a new git worktree of your checkout and opens a pull request.
 3. It sends what Claude Code prints to the web app, where you follow the run. When Claude Code asks to use a tool its preset doesn't allow, you answer Allow or Deny there; the runner passes the answer on. Stop in the web app stops the run.
 
-It also takes your check runs, so they don't use Vercel Sandbox. While this machine is online, a check run you start in the web app (and the nightly check of an account you own) comes here instead, unless one of the business's pack sources isn't trusted. Between fix runs, one at a time:
+It also takes your check runs, so they don't use Vercel Sandbox. While this machine is online, a check run you start in the web app for a business whose account you own comes here instead, unless one of the business's pack sources isn't trusted. The nightly check always runs in Vercel Sandbox. Between fix runs, one at a time:
 
 1. It writes the engine workspace in a folder of its own under `RUNNER_DATA_DIR/checks/`, with the pack sources cloned at their commits.
 2. It checks each website first, alone, with that website's own bypass secret.
 3. For each repo it makes a fresh checkout of the default branch, never your working tree: a worktree of your checkout of it under `RUNNER_SCAN_ROOTS` (fetched first), or a clone. Where an item runs the repo's linter or tsc, it installs the dependencies as the lockfile pins them, with install scripts off.
-4. It runs `standards check --json` for each asset with your own Claude Code login and sends each line to the web app, which shows the run as running on your Mac.
-5. It deletes the folder, the worktrees and their `node_modules` when the run ends, however it ends.
+4. It runs `standards check --json` for each asset with your own Claude Code login and sends each line to the web app, which shows the run as running on your Mac. A check gets only `PATH`, `HOME`, your user, the temp folder, the locale, Claude Code's login variables and config folder, where a browser is, and the run's own tokens: none of the runner's other environment.
+5. The web app sends only tokens scoped to the run: a read-only token for the business's repos, the GitHub App's packages token, and each website's bypass secret. It never sends its own PageSpeed key or packages token. Without the App's packages token, private packages are read with this machine's own `gh` sign-in and installed with your own npm config. The PageSpeed items use `PSI_KEY` from the runner's environment, or Google's shared keyless quota (a website's log says so).
+6. It deletes the folder, the worktrees and their `node_modules` when the run ends, however it ends: stopping the runner (SIGTERM, Ctrl-C) cleans up first, and a runner that was killed removes what was left when it starts again.
 
 The browser checks need a Chromium: `bunx playwright-core install chromium-headless-shell`, or Google Chrome.
 
@@ -83,4 +84,5 @@ It never sends tokens or credentials, and outside a fix or check run it sends no
 | `RUNNER_CONFIG_DIR`  | `~/.config/just-standards-runner` | the config, the last heartbeat, the log |
 | `RUNNER_SCAN_ROOTS`  | `~/Projects`                      | comma-separated folders searched for checkouts |
 | `RUNNER_DATA_DIR`    | `~/.local/share/just-standards-runner` | fix runs' workspaces, records and logs; check runs' folders while they run |
+| `PSI_KEY`            | none                              | this machine's PageSpeed Insights key for check runs (for the service, set it in its plist or unit yourself: it isn't copied there) |
 | `STANDARDS_BIN`      | the `just-standards` installed with the runner | the just-standards CLI fix runs use: a path, or a name on PATH (e.g. a checkout's `engine/cli/standards.ts`) |

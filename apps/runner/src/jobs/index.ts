@@ -15,8 +15,11 @@ export interface Proc {
   exited: Promise<number | null>
   stderr: Promise<string>
 }
-/** `env` is added to the runner's own environment. */
-export type Spawn = (argv: string[], options: { cwd: string; env?: Record<string, string> }) => Proc
+/**
+ * `env` is added to the runner's own environment, or is the whole of it with `onlyEnv`. With `group`, the process
+ * leads a process group of its own, and a kill reaches everything it started (a browser, a linter).
+ */
+export type Spawn = (argv: string[], options: { cwd: string; env?: Record<string, string>; onlyEnv?: boolean; group?: boolean }) => Proc
 
 export type Git = (argv: string[]) => Promise<{ code: number; stdout: string; stderr: string }>
 
@@ -343,9 +346,28 @@ export async function* linesOf(stream: ReadableStream<Uint8Array>): AsyncIterabl
   if (rest) yield rest
 }
 
-/** The real processes. A stop is SIGTERM (the CLI ends its worker and records the run), then SIGKILL after 10 s. */
-export const bunSpawn: Spawn = (argv, { cwd, env }) => {
-  const child = Bun.spawn(argv, { cwd, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe', env: { ...process.env, ...env } })
+/**
+ * The real processes. A stop is SIGTERM (the CLI ends its worker and records the run), then SIGKILL after 10 s; for a
+ * group, to every process in it, even once its leader has exited.
+ */
+export const bunSpawn: Spawn = (argv, { cwd, env, onlyEnv = false, group = false }) => {
+  const child = Bun.spawn(argv, {
+    cwd,
+    stdin: 'pipe',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: onlyEnv ? { ...env } : { ...process.env, ...env },
+    detached: group,
+  })
+  const ended = () => child.exitCode !== null || Boolean(child.signalCode)
+  const send = (signal: 'SIGTERM' | 'SIGKILL') => {
+    try {
+      if (group) process.kill(-child.pid, signal)
+      else if (!ended()) child.kill(signal)
+    } catch {
+      // Nothing of it is left.
+    }
+  }
   return {
     lines: linesOf(child.stdout),
     write: line => {
@@ -357,9 +379,9 @@ export const bunSpawn: Spawn = (argv, { cwd, env }) => {
       }
     },
     kill: () => {
-      if (child.exitCode !== null || child.signalCode) return
-      child.kill('SIGTERM')
-      setTimeout(() => child.exitCode === null && !child.signalCode && child.kill('SIGKILL'), 10_000).unref()
+      if (!group && ended()) return
+      send('SIGTERM')
+      setTimeout(() => (group || !ended()) && send('SIGKILL'), 10_000).unref()
     },
     exited: child.exited.then(code => (child.signalCode ? null : code)),
     stderr: new Response(child.stderr).text(),

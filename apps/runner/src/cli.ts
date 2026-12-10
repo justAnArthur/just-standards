@@ -6,7 +6,7 @@ import pkg from '../package.json' with { type: 'json' }
 import { api, ApiError, Disconnected, type Fetch, type Platform } from './api/index.ts'
 import { clearConfig, configPath, logPath, readConfig, readState, writeConfig, writeState } from './config/index.ts'
 import { env, settings, tildify, type Settings } from './env/index.ts'
-import { bunExec, type Exec, runCheckJob } from './checks/index.ts'
+import { bunExec, cleanLeftovers, type Exec, runCheckJob } from './checks/index.ts'
 import { bunGit, bunSpawn, type Git, runJob, type Spawn } from './jobs/index.ts'
 import { checkouts, profiles } from './machine/index.ts'
 import { install, runCommand, service, status as serviceStatus, uninstall, unsupported, type RunCommand, type Service } from './service/index.ts'
@@ -293,6 +293,8 @@ async function start(s: Settings, deps: Deps): Promise<number> {
               which: deps.which,
               log,
               sleep: deps.sleep,
+              environment: deps.env,
+              ...(s.psiKey ? { psiKey: s.psiKey } : {}),
             })
             return
           }
@@ -311,6 +313,9 @@ async function start(s: Settings, deps: Deps): Promise<number> {
       await deps.sleep(Math.min(claimSeconds * 1000, until - deps.now().getTime()))
     }
   }
+  // A runner killed mid-run (a crash, a power cut) left its check run's folder and worktrees behind: gone now.
+  const pruned = await cleanLeftovers(s.dataDir, await checkouts(s.scanRoots, s.home), s.home, deps.exec)
+  if (pruned) log(`removed what an interrupted check run left in ${count(pruned, 'checkout')}`)
   for (;;) {
     const at = deps.now().toISOString()
     const body = {

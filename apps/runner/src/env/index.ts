@@ -21,6 +21,8 @@ export const Env = z.object({
   RUNNER_DATA_DIR: z.string().min(1).default('~/.local/share/just-standards-runner'),
   /** The just-standards CLI that runs checks and fixes: a path, or a name on PATH; the one installed with the runner when unset. */
   STANDARDS_BIN: z.string().min(1).optional(),
+  /** This machine's PageSpeed Insights key for check runs here; the web app never sends its own. */
+  PSI_KEY: z.string().min(1).optional(),
   /** The home folder `~` stands for; the OS's when unset. */
   HOME: z.string().min(1).optional(),
 })
@@ -38,6 +40,8 @@ export interface Settings {
   dataDir: string
   /** How fix runs start the just-standards CLI: the program and its first arguments. */
   standards: string[]
+  /** This machine's own PageSpeed key, for check runs. */
+  psiKey?: string
 }
 
 /**
@@ -60,6 +64,7 @@ export function settings(e: Env, bundled: () => string[] = bundledStandards): Se
     configDir: expandHome(e.RUNNER_CONFIG_DIR, home),
     dataDir: expandHome(e.RUNNER_DATA_DIR, home),
     standards: !e.STANDARDS_BIN ? bundled() : [e.STANDARDS_BIN.includes('/') ? expandHome(e.STANDARDS_BIN, home) : e.STANDARDS_BIN],
+    ...(e.PSI_KEY ? { psiKey: e.PSI_KEY } : {}),
     scanRoots: e.RUNNER_SCAN_ROOTS.split(',')
       .map(root => root.trim())
       .filter(Boolean)

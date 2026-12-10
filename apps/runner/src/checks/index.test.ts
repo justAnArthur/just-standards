@@ -1,11 +1,24 @@
 import { afterEach, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Api, CheckJob, CheckOutcome } from '../api/index.ts'
+import { type Api, ApiError, type CheckJob, type CheckOutcome, ReportOutOfStep } from '../api/index.ts'
 import type { Proc, Spawn } from '../jobs/index.ts'
-import { assetsInOrder, businessFile, checkRunDir, type Exec, gitAuthEnv, installCommand, npmLatestScript, runCheckJob } from './index.ts'
+import {
+  assetsInOrder,
+  bunExec,
+  businessFile,
+  checkRunDir,
+  cleanLeftovers,
+  type Exec,
+  gitAuthEnv,
+  installCommand,
+  NO_PSI_KEY,
+  npmLatestScript,
+  runCheckJob,
+} from './index.ts'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -32,7 +45,6 @@ const job = (over: Partial<CheckJob['request']> = {}, checkouts: CheckJob['check
     packagesToken: 'ghs_packages_token_123',
     ...over,
   },
-  psiKey: 'psi-key-0123456789',
   checkouts,
 })
 
@@ -63,7 +75,10 @@ interface Spawned {
   business: { assets: Record<string, unknown>[] }
 }
 
-async function harness(procs: Proc[], { local = true, replies = [] as ({ stop: boolean } | Error)[], failing = [] as string[] } = {}) {
+async function harness(
+  procs: Proc[],
+  { local = true, replies = [] as ({ stop: boolean } | Error)[], failing = [] as string[], gh = { code: 1, stdout: '', stderr: 'not logged in' } } = {},
+) {
   const home = await mkdtemp(join(tmpdir(), 'runner-checks-'))
   dirs.push(home)
   const repoDir = join(home, 'Projects', 'acme', 'site')
@@ -76,6 +91,9 @@ async function harness(procs: Proc[], { local = true, replies = [] as ({ stop: b
     logs: [] as string[],
     /** What happened, in order: `check <asset>` and git's subcommands. */
     events: [] as string[],
+    signals: new EventEmitter() as EventEmitter & { on(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown },
+    exits: [] as number[],
+    spawnOptions: [] as { onlyEnv?: boolean; group?: boolean }[],
   }
   const client = {
     reportCheck: async (_token: string, _run: string, report: { from: number; lines: string[] }) => {
@@ -93,6 +111,8 @@ async function harness(procs: Proc[], { local = true, replies = [] as ({ stop: b
     if (argv[0] === 'git') h.events.push(`git ${argv.find(arg => ['clone', 'ls-remote', 'fetch', 'worktree', 'checkout'].includes(arg))}`)
     const line = argv.join(' ')
     if (failing.some(word => line.includes(word))) return { code: 128, stdout: '', stderr: `fatal: ${failing.join(' ')} said no` }
+    // no gh sign-in on this machine, unless a test gives one
+    if (argv[0] === 'gh') return gh
     if (argv.includes('ls-remote')) return { code: 0, stdout: 'ref: refs/heads/main\tHEAD\nabc\tHEAD\n', stderr: '' }
     const target =
       argv.includes('worktree') && argv.includes('add') ? argv.at(-2) : argv[1] === 'clone' && !argv.includes('--no-checkout') ? argv.at(-1) : undefined
@@ -108,7 +128,8 @@ async function harness(procs: Proc[], { local = true, replies = [] as ({ stop: b
     }
     return { code: 0, stdout: '', stderr: '' }
   }
-  const spawn: Spawn = (argv, { env = {} }) => {
+  const spawn: Spawn = (argv, { env = {}, onlyEnv, group }) => {
+    h.spawnOptions.push({ ...(onlyEnv ? { onlyEnv } : {}), ...(group ? { group } : {}) })
     const ws = argv[argv.indexOf('--workspace') + 1]!
     // the workspace as this invocation saw it (it is gone once the run ends)
     const business = JSON.parse(readFileSync(join(ws, 'businesses', 'acme.yml'), 'utf8')) as Spawned['business']
@@ -126,6 +147,11 @@ async function harness(procs: Proc[], { local = true, replies = [] as ({ stop: b
     spawn,
     exec,
     which: () => null,
+    psiKey: 'psi-key-0123456789',
+    // the runner's environment: only the allowlisted part reaches a check
+    environment: { PATH: '/usr/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), RUNNER_SECRET: 'not-for-checks', GITHUB_TOKEN: 'ghp_personal' },
+    signals: h.signals,
+    exit: (code: number) => h.exits.push(code),
     log: (line: string) => h.logs.push(line),
     flushMs: 1,
     sleep: (ms: number) => Bun.sleep(Math.min(ms, 5)),
@@ -158,7 +184,18 @@ test('websites first and alone with their bypass secret, then each repo on a fre
   // the website: checked first, with its bypass secret and nothing of a repo set up yet
   const [website, repo] = h.spawned
   expect(website!.argv).toEqual(['/opt/bun', '/opt/just-standards/engine/cli/standards.ts', 'check', 'acme', '--json', '--workspace', ws, '--asset', 'www'])
-  expect(website!.env).toEqual({ GH_TOKEN: 'ghs_repo_token_123', PSI_KEY: 'psi-key-0123456789', STANDARDS_SECRET_CHECK_BYPASS: 'bypass-secret-0123456789' })
+  // an allowlisted environment (no RUNNER_SECRET, no personal GITHUB_TOKEN), in a process group of its own
+  const base = { PATH: '/usr/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude') }
+  expect(website!.env).toEqual({
+    ...base,
+    GH_TOKEN: 'ghs_repo_token_123',
+    PSI_KEY: 'psi-key-0123456789',
+    STANDARDS_SECRET_CHECK_BYPASS: 'bypass-secret-0123456789',
+  })
+  expect(h.spawnOptions).toEqual([
+    { onlyEnv: true, group: true },
+    { onlyEnv: true, group: true },
+  ])
   expect(website!.business.assets).toEqual([
     { id: 'site', kind: 'repo', repo: 'acme/site' },
     { id: 'www', kind: 'website', url: 'https://acme.sk', check_bypass: 'check-bypass' },
@@ -183,7 +220,7 @@ test('websites first and alone with their bypass secret, then each repo on a fre
   expect(install.env?.NODE_AUTH_TOKEN).toBe('ghs_packages_token_123')
   // the install's .npmrc names the variable, not the token, after the repo's own lines
   expect(h.npmrcDuringInstall).toBe('@acme:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n')
-  expect(repo!.env).toEqual({ GH_TOKEN: 'ghs_repo_token_123', PSI_KEY: 'psi-key-0123456789' })
+  expect(repo!.env).toEqual({ ...base, GH_TOKEN: 'ghs_repo_token_123', PSI_KEY: 'psi-key-0123456789' })
   expect(repo!.business.assets[0]).toEqual({ id: 'site', kind: 'repo', repo: 'acme/site', path: join(worktree, 'apps/web') })
   expect(repo!.business.assets[1]).not.toHaveProperty('check_bypass')
 
@@ -300,4 +337,137 @@ test('the pieces: the order of assets, the business file, install commands, the 
   expect(installCommand('package-lock.json', '', () => null).argv).toEqual(['npm', 'ci', '--ignore-scripts'])
   expect(npmLatestScript(['/bun', '/x/engine/cli/standards.ts'])).toBe('/x/engine/cli/npm-latest.ts')
   expect(npmLatestScript(['standards'])).toBeUndefined()
+})
+
+/**
+ * The app's side of reports: it takes lines only from where it is (ReportOutOfStep otherwise). `faults` play out on
+ * reports that carry lines: `lost` stores them and loses the answer, `refuse` refuses them with a status.
+ */
+function fakeApp(faults: ({ lost: true } | { refuse: number; above?: number })[]) {
+  const stored: string[] = []
+  const froms: number[] = []
+  const reportCheck = async (_token: string, _run: string, { from, lines }: { from: number; lines: string[] }) => {
+    if (lines.length) froms.push(from)
+    if (from !== stored.length) throw new ReportOutOfStep(stored.length)
+    const fault = lines.length ? faults[0] : undefined
+    if (fault && 'refuse' in fault && lines.length > (fault.above ?? 0)) {
+      faults.shift()
+      throw new ApiError('the report is too large: send it in parts', fault.refuse)
+    }
+    stored.push(...lines)
+    if (fault && 'lost' in fault) {
+      faults.shift()
+      throw new ApiError('could not reach https://app.test: socket hang up', 0)
+    }
+    return { stop: false }
+  }
+  return { stored, froms, reportCheck }
+}
+
+test('a report whose answer was lost is sent again from where the app is: no line stored twice or skipped', async () => {
+  const lines = [result('www', 'seo/title'), 'one', 'two']
+  const { h, ctx } = await harness([fakeProc(lines)])
+  const app = fakeApp([{ lost: true }])
+  ctx.client.reportCheck = app.reportCheck
+  await runCheckJob(job({ onlyAssets: ['www'] }), ctx)
+  expect(app.stored).toEqual(lines)
+  // sent from 0, answer lost; sent again from 0, told the app is at 3: nothing left to send
+  expect(app.froms).toEqual([0, 0])
+  expect(h.finished[0]).toEqual([{ asset: 'www', exitCode: 0, stderr: '' }])
+})
+
+test('a batch the app finds too large is split, and sent from the same line', async () => {
+  const lines = ['a', 'b', 'c', 'd']
+  const { h, ctx } = await harness([fakeProc(lines)])
+  const app = fakeApp([{ refuse: 413, above: 2 }])
+  ctx.client.reportCheck = app.reportCheck
+  await runCheckJob(job({ onlyAssets: ['www'] }), ctx)
+  expect(app.stored).toEqual(lines)
+  expect(app.froms[0]).toBe(0)
+  expect(app.froms[1]).toBe(0)
+  expect(h.finished[0]?.[0]).toMatchObject({ asset: 'www', exitCode: 0 })
+})
+
+test('a line the app refuses on its own stops the checks, and the finish says why', async () => {
+  const held = fakeProc(['a'], { hold: true })
+  const { h, ctx } = await harness([held])
+  ctx.client.reportCheck = fakeApp([{ refuse: 400 }]).reportCheck
+  await runCheckJob(job({ onlyAssets: ['www'] }), ctx)
+  expect(held.killed).toBe(true)
+  expect(h.finished[0]).toEqual([{ asset: 'www', exitCode: 1, error: expect.stringContaining('the app refused a report'), stderr: '' }])
+})
+
+test('SIGTERM mid-run kills the checks, removes what the run made, then exits', async () => {
+  const held = fakeProc([], { hold: true })
+  const { h, ctx, home, repoDir } = await harness([held])
+  ctx.spawn = (argv, options) => {
+    h.events.push(`check ${argv.at(-1)}`)
+    void options
+    setTimeout(() => h.signals.emit('SIGTERM'), 5)
+    return held
+  }
+  const run = job({ onlyAssets: ['site'] }, [{ asset: 'site', history: false, install: false, npmLatest: false }])
+  const done = runCheckJob(run, ctx)
+  while (!h.exits.length) await Bun.sleep(2)
+  expect(held.killed).toBe(true)
+  expect(h.exits).toEqual([143])
+  const dir = checkRunDir(join(home, 'data'), run.id)
+  expect(await gone(dir)).toBe(true)
+  expect(h.exec.map(e => e.argv.slice(1).join(' '))).toContain(`-C ${repoDir} worktree remove --force ${join(dir, '.worktrees', 'std-site')}`)
+  await done
+  expect(h.signals.listenerCount('SIGTERM')).toBe(0)
+})
+
+test('without a PSI key of its own, a website’s log says so; private packages are read with the machine’s gh sign-in', async () => {
+  const { h, ctx } = await harness([fakeProc([]), fakeProc([])], { gh: { code: 0, stdout: 'gho_machine_token_1\n', stderr: '' } })
+  const run = job({ packagesToken: undefined }, [{ asset: 'site', history: false, install: true, npmLatest: true }])
+  await runCheckJob(run, { ...ctx, psiKey: undefined })
+  expect(h.finished[0]?.[0]).toMatchObject({ asset: 'www', stderr: NO_PSI_KEY })
+  expect(h.spawned[0]!.env).not.toHaveProperty('PSI_KEY')
+  expect(h.exec.find(e => e.argv[1]?.endsWith('npm-latest.ts'))?.env).toEqual({ NODE_AUTH_TOKEN: 'gho_machine_token_1' })
+  // the install reads with the machine's own npm config: nothing added to the repo's .npmrc, no token in its env
+  expect(h.npmrcDuringInstall).toBe('@acme:registry=https://npm.pkg.github.com\n')
+  expect(h.exec.find(e => e.argv[1] === 'install')?.env).not.toHaveProperty('NODE_AUTH_TOKEN')
+  expect(JSON.stringify(h.finished)).not.toContain('gho_machine_token_1')
+})
+
+test('at start, what an interrupted run left is removed: its folders, and the worktrees of checkouts that pointed there', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-leftovers-'))
+  dirs.push(home)
+  const dataDir = join(home, 'data')
+  await mkdir(join(checkRunDir(dataDir, 'old-run'), '.worktrees', 'std-site', 'node_modules'), { recursive: true })
+  const calls: string[] = []
+  const exec: Exec = async argv => {
+    calls.push(argv.join(' '))
+    const repo = argv[2]!
+    const ours = repo.endsWith('/site') ? `worktree ${join(dataDir, 'checks', 'old-run', '.worktrees', 'std-site')}\n` : ''
+    return { code: 0, stdout: `worktree ${repo}\nbranch refs/heads/main\n\n${ours}worktree ${repo}/.worktrees/std-fix\n`, stderr: '' }
+  }
+  const pruned = await cleanLeftovers(
+    dataDir,
+    [
+      { repo: 'acme/site', path: '~/Projects/acme/site' },
+      { repo: 'acme/other', path: '~/Projects/acme/other' },
+    ],
+    home,
+    exec,
+  )
+  expect(pruned).toBe(1)
+  expect(await gone(checkRunDir(dataDir, 'old-run'))).toBe(true)
+  // only the checkout with a worktree of ours is pruned; a fix run's worktree is never removed
+  expect(calls.filter(c => c.endsWith('worktree prune'))).toEqual([`git -C ${join(home, 'Projects/acme/site')} worktree prune`])
+  expect(calls.some(c => c.includes('remove'))).toBe(false)
+})
+
+test('a program past its limit is killed with everything it started', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-exec-'))
+  dirs.push(home)
+  const pidFile = join(home, 'child.pid')
+  const started = Date.now()
+  const done = await bunExec(['sh', '-c', `sleep 30 & echo $! > ${pidFile}; wait`], { timeoutMs: 300 })
+  expect(done.code).toBe(124)
+  expect(Date.now() - started).toBeLessThan(10_000)
+  const child = Number((await readFile(pidFile, 'utf8')).trim())
+  await Bun.sleep(50)
+  expect(() => process.kill(child, 0)).toThrow()
 })
