@@ -131,3 +131,51 @@ test('junk: a helper that wraps revalidateTag but is never called with the tag l
   })
   expect(outcome.evidence).toContain("'site-paths' (src/lib/paths.ts)")
 })
+
+test('junk: the wrong helper, or an expression this check cannot name, clears nothing', async () => {
+  const wrong = await run({
+    'src/lib/paths.ts': query(weeks, "cacheTag('pages')"),
+    'src/payload.config.ts':
+      "import { revalidateTag } from 'next/cache'\nconst label = (tag: string) => tag.trim()\nconst refresh = (tag: string) => () => revalidateTag(tag, 'max')\nexport default buildConfig({ a: label('pages'), hooks: [refresh('other')] })\n",
+  })
+  expect(wrong.evidence).toContain("'pages' (src/lib/paths.ts)")
+  const expression = await run({
+    'src/lib/pages.ts': query(weeks, 'cacheTag(`pages:${id}`)'),
+    'src/collections/Pages.ts': "import { revalidateTag } from 'next/cache'\nexport const refresh = ({ doc }) => revalidateTag(doc.collection, 'max')\n",
+  })
+  expect(expression.evidence).toContain('cache tags no revalidateTag or updateTag clears')
+})
+
+test('a route timer counts only where the route reaches the CMS; sitemaps and typed timers count', async () => {
+  const base = { 'src/lib/pages.ts': query(weeks), 'src/collections/Pages.ts': hook }
+  const rates = await run({
+    ...base,
+    'src/app/rates/page.tsx': "import { rates } from '@/lib/rates'\nexport const revalidate = 3600\nexport default () => rates()\n",
+    'src/lib/rates.ts': "export const rates = () => fetch('https://fx.example')\n",
+  })
+  expect(rates.state).toBe('pass')
+  const sitemap = await run({
+    ...base,
+    'src/app/sitemap.ts': "import { pages } from '../lib/pages'\nexport const revalidate: number = 60\nexport default () => pages()\n",
+  })
+  expect(sitemap.evidence).toContain('src/app/sitemap.ts:2 revalidate = 60')
+})
+
+test("tags with escapes or nested templates parse; a later fetch's revalidate isn't cacheLife's", async () => {
+  const escaped = await run({
+    'src/lib/pages.ts': query(weeks, "cacheTag('it\\'s', 'pages')"),
+    'src/collections/Pages.ts': hook + "export const b = () => revalidateTag('it\\'s')\n",
+  })
+  expect(escaped.state).toBe('pass')
+  const nested = await run({
+    'src/lib/pages.ts': query(weeks, 'cacheTag(`page-${slug ?? `home`}`)'),
+    'src/collections/Pages.ts': "import { revalidateTag } from 'next/cache'\nexport const r = ({ doc }) => revalidateTag(`page-${doc.slug}`)\n",
+  })
+  expect(nested.state).toBe('pass')
+  const later = await run({
+    'src/lib/pages.ts':
+      query('cacheLife({ stale: 300, expire: 60 * 60 * 24 * 30 })') + "export const fx = () => fetch('https://fx.example', { next: { revalidate: 60 } })\n",
+    'src/collections/Pages.ts': hook,
+  })
+  expect(later.state).toBe('pass')
+})

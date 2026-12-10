@@ -103,3 +103,25 @@ test('blocks without committed types fail closed', async () => {
     "payload-types.ts isn't committed",
   )
 })
+
+test("junk: a tiny SVG, or a nested block's picture, isn't this block's picture", async () => {
+  const svg = await run({
+    ...types('hero'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.svg', "),
+    'public/blocks/hero.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+  })
+  expect(svg.evidence).toContain('an SVG with no width or viewBox')
+  const small = await run({
+    ...types('hero'),
+    'src/blocks/hero.ts': block('Hero', 'hero', "imageURL: '/blocks/hero.svg', "),
+    'public/blocks/hero.svg': '<svg viewBox="0 0 24 24"></svg>',
+  })
+  expect(small.evidence).toContain('24px wide')
+  const nested = await run({
+    ...types('section'),
+    'src/blocks/section.ts':
+      "export const Section: Block = { slug: 'section', fields: [{ name: 'inner', type: 'blocks', blocks: [{ slug: 'x', imageURL: '/blocks/x.png', fields: [] }] }] }\n",
+    'public/blocks/x.png': png(480, 3),
+  })
+  expect(nested.evidence).toContain('no picture in the block picker (imageURL): section')
+})

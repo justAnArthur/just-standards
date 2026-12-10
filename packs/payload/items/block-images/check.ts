@@ -22,6 +22,25 @@ function enclosing(code: string, at: number) {
   return undefined
 }
 
+/** An object's own keys: everything nested deeper than its first level blanked out (a nested block's imageURL). */
+function topLevel(object: string) {
+  let depth = 0
+  let out = ''
+  for (const char of object) {
+    if ('{[('.includes(char)) depth++
+    out += depth <= 1 ? char : ' '
+    if ('}])'.includes(char)) depth--
+  }
+  return out
+}
+
+/** An SVG's width: its `width` attribute, else its viewBox's. */
+function svgWidth(bytes: Uint8Array) {
+  const head = new TextDecoder().decode(bytes.subarray(0, 4096)).match(/<svg\b[^>]*>/)?.[0] ?? ''
+  const width = head.match(/\bwidth\s*=\s*["']\s*([\d.]+)(px)?\s*["']/)?.[1] ?? head.match(/\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)/)?.[1]
+  return width === undefined ? undefined : Number(width)
+}
+
 interface Source {
   path: string
   text: string
@@ -76,8 +95,10 @@ export default (ctx: Context) =>
       if (!bytes) verdict = { problem: co.files.includes(file) ? 'unreadable' : 'no such file' }
       else if (!PICTURE.has(sniff(bytes))) verdict = { problem: `not a picture (${sniff(bytes)})` }
       else {
-        const size = imageSize(bytes)
-        verdict = size && size.width < MIN_WIDTH ? { problem: `${size.width}px wide, an icon rather than the block` } : { hash: String(Bun.hash(bytes)) }
+        const width = sniff(bytes) === 'svg' ? svgWidth(bytes) : imageSize(bytes)?.width
+        if (width === undefined && sniff(bytes) === 'svg') verdict = { problem: 'an SVG with no width or viewBox' }
+        else
+          verdict = width !== undefined && width < MIN_WIDTH ? { problem: `${width}px wide, an icon rather than the block` } : { hash: String(Bun.hash(bytes)) }
       }
       pictures.set(file, verdict)
       return verdict
@@ -92,8 +113,9 @@ export default (ctx: Context) =>
     for (const { slug, source, object } of own) {
       let file: string | undefined
       let wrong: string | undefined
-      const literal = object?.match(/\bimageURL\s*:\s*(['"`])([^'"`]*)\1/)?.[2]
-      const named = object?.match(/\bimageURL\s*:\s*([A-Za-z_$][\w$]*)(\.src)?\b/)?.[1]
+      const keys = object === undefined ? undefined : topLevel(object)
+      const literal = keys?.match(/\bimageURL\s*:\s*(['"`])([^'"`]*)\1/)?.[2]
+      const named = keys?.match(/\bimageURL\s*:\s*([A-Za-z_$][\w$]*)(\.src)?\b/)?.[1]
       if (literal !== undefined) {
         file = served(literal)
         if (!file) wrong = literal ? `${literal} is not a file the site serves` : 'imageURL is empty'

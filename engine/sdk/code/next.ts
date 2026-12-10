@@ -184,13 +184,20 @@ export async function perApp(ctx: Context, each: (app: NextApp, co: Checkout) =>
 /** The 1-based line of `index` in `text`. */
 export const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length
 
-/** The end of the quoted string opening at `index`, on the same line; -1 when it doesn't close there (an apostrophe in JSX text). */
-function stringEnd(text: string, index: number) {
+/**
+ * The end of the quoted string opening at `index`, on the same line; -1 when it doesn't close there (an apostrophe in
+ * JSX text). A template literal's `${…}` is skipped whole, nested templates included.
+ */
+export function stringEnd(text: string, index: number): number {
   const quote = text[index]
   for (let i = index + 1; i < text.length; i++) {
     if (text[i] === '\\') i++
     else if (text[i] === quote) return i
-    else if (text[i] === '\n' && quote !== '`') return -1
+    else if (quote === '`' && text[i] === '$' && text[i + 1] === '{') {
+      const end = closing(text, i + 1)
+      if (end < 0) return -1
+      i = end
+    } else if (text[i] === '\n' && quote !== '`') return -1
   }
   return -1
 }
@@ -252,6 +259,11 @@ export function functionSpan(text: string, at: number): [number, number] | undef
     else if (depth === 0 && char === '=' && text[i + 1] === '>') {
       const rest = text.slice(i + 2).match(/^\s*/)?.[0].length ?? 0
       const start = i + 2 + rest
+      // a curried arrow, `(a) => (b) => …`: the span runs to the end of the inner one
+      if (text[start] === '(' && /^\s*(:[^=;{]*)?=>/.test(text.slice(closing(text, start) + 1))) {
+        const inner = functionSpan(text, start)
+        if (inner) return [lineAt(text, at), inner[1]]
+      }
       if ('{(['.includes(text[start] as string)) return [lineAt(text, at), lineAt(text, closing(text, start))]
       return [lineAt(text, at), lineAt(text, start)]
     } else if (depth === 0 && char === ';') return undefined
