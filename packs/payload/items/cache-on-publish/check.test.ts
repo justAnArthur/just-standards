@@ -339,3 +339,51 @@ test('junk: a for-of loop that closed before the call does not make the call loo
   })
   expect(outcome.evidence).toContain("'pages' (src/lib/pages.ts)")
 })
+
+test('a helper reached by its default export, or through a barrel that re-exports it (renamed or *), clears what it is passed', async () => {
+  const pass = async (files: Record<string, string>) => (await run({ 'src/lib/pages.ts': query(weeks), ...files })).state
+  const hooked = (from: string, name = 'refresh') => `${from}\nexport const Pages = { slug: 'pages', hooks: { afterChange: [${name}('pages')] } }\n`
+  const named = "import { revalidateTag } from 'next/cache'\nexport function refresh(tag: string) {\n  return () => revalidateTag(tag, 'max')\n}\n"
+  expect(
+    await pass({
+      'src/lib/bust.ts':
+        "import { revalidateTag } from 'next/cache'\nexport default function refresh(tag: string) {\n  return () => revalidateTag(tag, 'max')\n}\n",
+      'src/collections/Pages.ts': hooked("import refresh from '@/lib/bust'"),
+    }),
+  ).toBe('pass')
+  expect(
+    await pass({
+      'src/lib/bust.ts': named,
+      'src/lib/index.ts': "export { refresh } from './bust'\n",
+      'src/collections/Pages.ts': hooked("import { refresh } from '@/lib'"),
+    }),
+  ).toBe('pass')
+  expect(
+    await pass({
+      'src/lib/bust.ts': named,
+      'src/lib/index.ts': "export * from './bust'\n",
+      'src/shared/index.ts': "export { refresh as bustPages } from '../lib'\n",
+      'src/collections/Pages.ts': hooked("import { bustPages } from '@/shared'", 'bustPages'),
+    }),
+  ).toBe('pass')
+})
+
+test('a hook held in a variable (shorthand or named) or added by a plugin onto hooks.<slot> clears what it is passed', async () => {
+  const pass = async (collection: string) =>
+    (await run({ 'src/lib/pages.ts': query(weeks), 'src/lib/refresh.ts': refreshHelper, 'src/collections/Pages.ts': collection })).state
+  const from = "import { refresh } from '@/lib/refresh'\n"
+  expect(await pass(`${from}const afterChange = [refresh('pages')]\nexport const Pages = { slug: 'pages', hooks: { afterChange } }\n`)).toBe('pass')
+  expect(await pass(`${from}const list = [refresh('pages')]\nexport const Pages = { slug: 'pages', hooks: { afterChange: list } }\n`)).toBe('pass')
+  expect(
+    await pass(
+      `${from}export const plugin = (config) => {\n  for (const c of config.collections) c.hooks.afterChange.push(refresh('pages'))\n  return config\n}\n`,
+    ),
+  ).toBe('pass')
+  expect(
+    await pass(
+      `${from}const bust = refresh('pages')\nexport const plugin = (c) => {\n  c.hooks.afterChange = [...(c.hooks?.afterChange ?? []), bust]\n  return c\n}\n`,
+    ),
+  ).toBe('pass')
+  // held in a variable nothing sets as a hook: still uncleared
+  expect(await pass(`${from}const afterChange = [refresh('pages')]\nexport const Pages = { slug: 'pages', hooks: {} }\n`)).toBe('fail')
+})
