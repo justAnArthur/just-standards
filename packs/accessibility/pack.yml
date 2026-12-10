@@ -1,5 +1,5 @@
 id: accessibility
-version: 4
+version: 5
 strict: true
 title: Accessibility
 description: 'What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor''s setting, and an accessibility statement.'
@@ -15,6 +15,9 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 5
+    date: 2026-12-10
+    notes: "html-lang v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."
   - version: 4
     date: 2026-12-10
     notes: "alt-text v3, html-lang v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."

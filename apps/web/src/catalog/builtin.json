@@ -1,7 +1,7 @@
 [
  {
   "id": "accessibility",
-  "version": 4,
+  "version": 5,
   "title": "Accessibility",
   "description": "What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor's setting, and an accessibility statement.",
   "kind": "outcome",
@@ -122,7 +122,7 @@
    },
    {
     "id": "html-lang",
-    "version": 3,
+    "version": 4,
     "title": "Every page declares the language it is written in",
     "label": "lang",
     "why": "screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice",
@@ -409,6 +409,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-10",
+    "notes": "html-lang v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."
+   },
    {
     "version": 4,
     "date": "2026-12-10",
@@ -1005,7 +1010,7 @@
  },
  {
   "id": "code-quality",
-  "version": 5,
+  "version": 6,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1284,7 +1289,7 @@
    },
    {
     "id": "agents-md",
-    "version": 2,
+    "version": 3,
     "title": "AGENTS.md says how to install, run, build, test and lint, with commands that exist",
     "label": "AGENTS.md",
     "why": "An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one that follows a stale doc runs scripts that no longer exist. The threshold is a root AGENTS.md or CLAUDE.md (with the files it imports) showing, as commands in code, how to install and how to run each of run, build, test and lint that package.json has a script for; and every command the root docs name resolving in the repo, without running any: a package manager's script in a package.json, the package manager the lockfile says, a program that is a dependency, a tracked file, a Makefile target, or a common system tool.",
@@ -1640,6 +1645,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-10",
+    "notes": "agents-md v3 (fix): a workspace command (`pnpm --filter @app/www migrate:create add_hours`) runs the first word after its flags and their values; the words after it are that script's arguments, not script names."
+   },
    {
     "version": 5,
     "date": "2026-12-10",
@@ -2122,14 +2132,14 @@
  },
  {
   "id": "i18n",
-  "version": 5,
+  "version": 6,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
   "items": [
    {
     "id": "copy-language",
-    "version": 3,
+    "version": 4,
     "title": "The copy is in the page's language, with its diacritics",
     "label": "copy language",
     "why": "untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience",
@@ -2224,7 +2234,7 @@
    },
    {
     "id": "locales-reachable",
-    "version": 3,
+    "version": 4,
     "title": "Every language the site offers has a working home page",
     "label": "locales reachable",
     "why": "a language in the switcher or the hreflang alternates whose home is a 404, an error or a page in another language sends visitors and search engines to a dead end",
@@ -2364,6 +2374,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-10",
+    "notes": "copy-language v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese. locales-reachable v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."
+   },
    {
     "version": 5,
     "date": "2026-12-10",
@@ -3049,7 +3064,7 @@
  },
  {
   "id": "nextjs",
-  "version": 8,
+  "version": 9,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -3377,7 +3392,7 @@
    },
    {
     "id": "metadata-api",
-    "version": 3,
+    "version": 4,
     "title": "Metadata through the Metadata API",
     "label": "metadata API",
     "why": "head tags written by hand in the App Router get duplicated or dropped; metadata and generateMetadata merge layouts and pages",
@@ -3576,6 +3591,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-10",
+    "notes": "metadata-api v4 (fix): app/global-error's <title> is allowed: Next supports no metadata exports there and documents React's <title> instead."
+   },
    {
     "version": 8,
     "date": "2026-12-08",

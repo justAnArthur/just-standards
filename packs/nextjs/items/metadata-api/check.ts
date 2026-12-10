@@ -8,6 +8,7 @@ const TITLE = /<title(\s|>)/
 /** Files that render no page head: generated images, emails, the pages router's own `next/head` pages. */
 const ELSEWHERE = /(^|\/)(opengraph-image|twitter-image|icon|apple-icon)\.(tsx|jsx|js)$|(^|\/)emails?\/|(^|\/)pages\//
 const ROOT = /<html[\s>]/
+const GLOBAL_ERROR = /(^|\/)app\/global-error\.(tsx|jsx|js)$/
 const STATIC = /export\s+const\s+metadata\s*(?::\s*\w+)?\s*=\s*/
 const DYNAMIC = /export\s+(?:async\s+)?function\s+generateMetadata\b|export\s+const\s+generateMetadata\b/
 
@@ -159,7 +160,9 @@ export default (ctx: Context) =>
     }
     const components = source(app.files, /\.(tsx|jsx|js)$/).filter(path => !ELSEWHERE.test(path))
     const withoutSvg: string[] = []
-    for (const path of components) if (!((await co.read(path)) ?? '').includes('<svg')) withoutSvg.push(path)
+    // global-error replaces the root layout and is a client component: Next supports no metadata there and documents
+    // React's <title> instead (file-conventions/error), so its <title> is the way, not a hand-written head
+    for (const path of components) if (!((await co.read(path)) ?? '').includes('<svg') && !GLOBAL_ERROR.test(path)) withoutSvg.push(path)
     const hits = [...(await grep(co, components, HAND_WRITTEN)), ...(await grep(co, withoutSvg, TITLE))]
     if (hits.length > 0) return { fail: `head tags written by hand instead of metadata / generateMetadata: ${listed(hits)}` }
 
