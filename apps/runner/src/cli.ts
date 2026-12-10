@@ -6,6 +6,7 @@ import pkg from '../package.json' with { type: 'json' }
 import { api, ApiError, Disconnected, type Fetch, type Platform } from './api/index.ts'
 import { clearConfig, configPath, logPath, readConfig, readState, writeConfig, writeState } from './config/index.ts'
 import { env, settings, tildify, type Settings } from './env/index.ts'
+import { bunExec, type Exec, runCheckJob } from './checks/index.ts'
 import { bunGit, bunSpawn, type Git, runJob, type Spawn } from './jobs/index.ts'
 import { checkouts, profiles } from './machine/index.ts'
 import { install, runCommand, service, status as serviceStatus, uninstall, unsupported, type RunCommand, type Service } from './service/index.ts'
@@ -27,9 +28,11 @@ export interface Deps {
   /** The program and script a service runs. */
   bunPath: string
   cliPath: string
-  /** How fix runs start `standards` and git. */
+  /** How fix and check runs start `standards`, git and package managers. */
   spawn: Spawn
   git: Git
+  exec: Exec
+  which: (program: string) => string | null
 }
 
 const defaults = (): Deps => ({
@@ -47,6 +50,8 @@ const defaults = (): Deps => ({
   cliPath: import.meta.path,
   spawn: bunSpawn,
   git: bunGit,
+  exec: bunExec,
+  which: program => Bun.which(program),
 })
 
 const help = `just-standards-runner ${version}: connects this machine to the just-standards web app.
@@ -201,7 +206,7 @@ async function connect(s: Settings, deps: Deps, nameOption: string | undefined):
 }
 
 const minPollSeconds = 5
-/** Between heartbeats, how often the runner asks for a fix run to do. */
+/** Between heartbeats, how often the runner asks for a fix run or a check run to do. */
 const claimSeconds = 5
 const maxBackoffSeconds = 300
 
@@ -222,10 +227,15 @@ async function start(s: Settings, deps: Deps): Promise<number> {
   let presets: string | undefined
   let lastError: string | undefined
   let failures = 0
-  /** Until when the runner doesn't ask for fix runs: an app without them answered 404. */
+  /** Until when the runner doesn't ask for fix runs, or check runs: an app without them answered 404. */
   let jobsOffUntil = 0
+  let checksOffUntil = 0
   let claimError: string | undefined
-  /** Until the next heartbeat: asks for fix runs every few seconds and runs each to its end. */
+  let checkClaimError: string | undefined
+  /**
+   * Until the next heartbeat: asks for a fix run, then for a check run, every few seconds, and runs each to its end,
+   * one at a time.
+   */
   const idle = async (seconds: number, found: Awaited<ReturnType<typeof checkouts>>) => {
     const until = deps.now().getTime() + seconds * 1000
     while (deps.now().getTime() < until) {
@@ -265,6 +275,39 @@ async function start(s: Settings, deps: Deps): Promise<number> {
           }
         }
       }
+      if (deps.now().getTime() >= checksOffUntil) {
+        try {
+          const job = await client.claimCheck(config.token)
+          checkClaimError = undefined
+          if (job) {
+            log(`check run ${job.id.slice(0, 8)} of ${job.request.business.id}`)
+            await runCheckJob(job, {
+              client,
+              token: config.token,
+              home: s.home,
+              dataDir: s.dataDir,
+              standards: s.standards,
+              checkouts: found,
+              spawn: deps.spawn,
+              exec: deps.exec,
+              which: deps.which,
+              log,
+              sleep: deps.sleep,
+            })
+            return
+          }
+        } catch (error) {
+          if (error instanceof Disconnected) throw error
+          if (error instanceof ApiError && error.status === 404) {
+            if (!checksOffUntil) log('this app sends no check runs to machines yet; asking again every 10 minutes')
+            checksOffUntil = deps.now().getTime() + 10 * 60_000
+          } else {
+            const message = error instanceof Error ? error.message : String(error)
+            if (message !== checkClaimError) log(`asking for check runs failed: ${message}`)
+            checkClaimError = message
+          }
+        }
+      }
       await deps.sleep(Math.min(claimSeconds * 1000, until - deps.now().getTime()))
     }
   }
@@ -275,6 +318,8 @@ async function start(s: Settings, deps: Deps): Promise<number> {
       platform: apiPlatform(deps.platform),
       profiles: await profiles(s.home),
       checkouts: await checkouts(s.scanRoots, s.home),
+      // Check runs of this machine's owner come here instead of Vercel Sandbox while it is online.
+      capabilities: ['check'],
     }
     try {
       const beat = await client.heartbeat(config.token, body)
