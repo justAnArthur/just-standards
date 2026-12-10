@@ -9,7 +9,7 @@ import type { ShellAccount, ShellBusiness } from './shell.tsx'
 
 export async function signedInPage() {
   const user = await currentUser(await headers())
-  if (!user) redirect('/')
+  if (!user) redirect('/sign-in')
   const database = await db()
   // An owner's invite becomes a membership the first time its GitHub user is here.
   if (user.githubId) await acceptInvites(database, user.id, user.githubId)
