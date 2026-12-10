@@ -1,0 +1,28 @@
+## Done when
+Publishing a change in the admin shows it on the next request to every page that shows it, and a page nobody changed is
+never rebuilt on a timer.
+
+## Make what is missing
+- Read the CMS in `'use cache'` functions with `cacheLife('weeks')` or `'max'`, tagged with `cacheTag` by what they read
+  (`pages`, `pages:<id>`, a global's slug).
+- Clear those tags where content changes: a collection's or global's `afterChange` and `afterDelete` hooks call
+  `revalidateTag(tag, 'max')` (or `updateTag` inside a server action), skipped when `context.disableRevalidate` is set
+  for seeds and migrations.
+- On payload-www, read through its query helpers: they tag every read, and `@pro-laico/payload-revalidate` clears the
+  tags on change.
+
+## Hand off only when
+The data comes from outside the CMS (a carrier's API, a feed) and has no change event to clear on: a timer there is the
+data's own business, not this item's.
+
+## Owning layer
+- **Payload + Next site:** cached query functions with tags, and the hooks that clear them.
+- **Toolkit (payload-www):** the shared query helpers and the revalidate plugin; fix a missing tag there.
+
+## Forbidden shortcuts
+- `export const revalidate = 1800`, `cacheLife('minutes'|'hours')` or `{ revalidate: N }` under a day on CMS reads.
+- A `cacheTag` that no hook clears, or a `revalidateTag` only in a comment.
+- `export const dynamic = 'force-dynamic'` to dodge staleness: every visitor then waits for the CMS.
+
+## Don't
+- Don't clear everything on every change (`revalidatePath('/', 'layout')`) when a tag would do: it rebuilds the site.

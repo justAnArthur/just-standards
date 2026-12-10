@@ -1,13 +1,13 @@
 id: live-preview
-version: 2
-title: Editors see a live preview of what they edit
+version: 3
+title: Editors see a live preview that updates as they type
 label: Live preview
 why: >-
   editors who can't see a page before publishing publish to check, and visitors see the drafts
 applies_to: [repo]
 group: cms
 tags: [content]
-severity: nice
+severity: should
 strength: format
 scope: repo
 sources:

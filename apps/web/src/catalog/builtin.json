@@ -3761,15 +3761,15 @@
  },
  {
   "id": "payload",
-  "version": 5,
+  "version": 6,
   "title": "Payload CMS",
-  "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, and a live preview. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
+  "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
   "items": [
    {
     "id": "live-preview",
-    "version": 2,
-    "title": "Editors see a live preview of what they edit",
+    "version": 3,
+    "title": "Editors see a live preview that updates as they type",
     "label": "Live preview",
     "why": "editors who can't see a page before publishing publish to check, and visitors see the drafts",
     "applies_to": [
@@ -3779,7 +3779,7 @@
     "tags": [
      "content"
     ],
-    "severity": "nice",
+    "severity": "should",
     "strength": "format",
     "scope": "repo",
     "implies": [],
@@ -3953,9 +3953,115 @@
     "pack": "payload",
     "key": "payload/redirects",
     "since": 1
+   },
+   {
+    "id": "block-images",
+    "version": 1,
+    "title": "Every block shows a picture in the block picker",
+    "label": "Block pictures",
+    "why": "an editor choosing from a list of block names guesses which one is the banner and which the call to action, adds the wrong one and deletes it again; a picture of each block in the picker shows what it will look like before it is added",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "cms",
+    "tags": [
+     "content"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "Payload docs, Blocks field (imageURL, imageAltText)",
+      "url": "https://payloadcms.com/docs/fields/blocks#block-configs"
+     }
+    ],
+    "applies_when": {
+     "dependency": "payload"
+    },
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "content",
+    "pack": "payload",
+    "key": "payload/block-images",
+    "since": 1
+   },
+   {
+    "id": "cache-on-publish",
+    "version": 1,
+    "title": "CMS content is cached until an editor changes it, and the change clears the cache",
+    "label": "Cache on publish",
+    "why": "a page that refreshes every 30 minutes shows an editor's fix up to half an hour late and is rebuilt every half hour though nothing changed; cached until a change clears it, a published change is live on the next request and an unchanged page is never rebuilt",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "cms",
+    "tags": [
+     "performance",
+     "content"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [],
+    "sources": [
+     {
+      "title": "Next.js docs, revalidateTag",
+      "url": "https://nextjs.org/docs/app/api-reference/functions/revalidateTag"
+     },
+     {
+      "title": "Next.js docs, cacheTag",
+      "url": "https://nextjs.org/docs/app/api-reference/functions/cacheTag"
+     },
+     {
+      "title": "Next.js docs, cacheLife",
+      "url": "https://nextjs.org/docs/app/api-reference/functions/cacheLife"
+     },
+     {
+      "title": "Payload docs, Collection hooks (afterChange, afterDelete)",
+      "url": "https://payloadcms.com/docs/hooks/collections"
+     }
+    ],
+    "applies_when": {
+     "dependency": "payload"
+    },
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "performance",
+    "pack": "payload",
+    "key": "payload/cache-on-publish",
+    "since": 1
    }
   ],
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-10",
+    "notes": "block-images (new, should): every block this repo defines shows a picture in the block picker, an imageURL to a file under public/, one per block (a literal on the Block, or a factory's template per slug); blocks are listed from payload-types.ts, and a toolkit's blocks are the toolkit's. cache-on-publish (new, should): CMS reads are cached until a change clears them: no segment revalidate, cacheLife profile or { revalidate } under a day on CMS reads, every cached local-API read tagged, and every tag cleared by code that calls revalidateTag/updateTag (or the toolkit's revalidate plugin). live-preview v3 (should, was nice): with RefreshRouteOnSave, drafts must autosave, so the preview updates as the editor types, not only on Save; useLivePreview needs no autosave."
+   },
    {
     "version": 5,
     "date": "2026-12-08",
