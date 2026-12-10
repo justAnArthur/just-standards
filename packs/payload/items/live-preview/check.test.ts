@@ -89,3 +89,32 @@ test('junk: useLivePreview imported but never called is no client-side preview',
   }
   expect((await run({ ...withoutCollection, ...unused })).evidence).toContain("pages doesn't autosave drafts")
 })
+
+test('a collection-level livePreview finds its collection through a constant slug or a shared admin object', async () => {
+  const constant = await run({
+    'src/collections/Pages.ts':
+      "const SLUG = 'pages'\nexport const Pages = { slug: SLUG, fields: [], admin: { livePreview: { url: '/preview' } }, versions: { drafts: { autosave: true } } }\n",
+    ...refresh,
+  })
+  expect(constant.state).toBe('pass')
+  const shared = await run({
+    'src/collections/admin.ts': "export const previewAdmin = { livePreview: { url: '/preview' } }\n",
+    'src/collections/Pages.ts':
+      "import { previewAdmin } from './admin'\nexport const Pages = { slug: 'pages', fields: [], admin: { ...previewAdmin }, versions: { drafts: { autosave: true } } }\n",
+    'src/collections/Posts.ts':
+      "import { previewAdmin } from './admin'\nexport const Posts = { slug: 'posts', fields: [], admin: previewAdmin, versions: { drafts: true } }\n",
+    ...refresh,
+  })
+  expect(shared.evidence).toContain("posts doesn't autosave drafts")
+})
+
+test("junk: a field's dbName that happens to sit next to the slug doesn't rename its versions table", async () => {
+  const outcome = await run({
+    'src/payload.config.ts': config['src/payload.config.ts'],
+    'src/collections/Posts.ts':
+      "export const Posts = { slug: 'posts', fields: [{ name: 'related', type: 'relationship', relationTo: 'pages', dbName: 'articles' }] }\n",
+    'src/migrations/20261208_initial.ts': 'CREATE TABLE "_articles_v" (\n  "autosave" boolean\n);\n',
+    ...refresh,
+  })
+  expect(outcome.evidence).toContain("pages doesn't autosave drafts")
+})

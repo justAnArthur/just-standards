@@ -40,13 +40,51 @@ const enclosing = (code: string, at: number) => {
   return open === -1 ? '' : blockAt(code, open)
 }
 
-/** The slug of the nearest config object around `at` that has one: `{ slug: 'pages', admin: { livePreview } }`. */
-function owner(code: string, at: number) {
+/** An object's own keys: everything nested deeper than its first level blanked out. */
+function topLevel(object: string) {
+  let depth = 0
+  let out = ''
+  for (const char of object) {
+    if ('{[('.includes(char)) depth++
+    out += depth <= 1 ? char : ' '
+    if ('}])'.includes(char)) depth--
+  }
+  return out
+}
+
+/** String constants a file declares: `const SLUG = 'pages'`. */
+const constantsOf = (text: string) =>
+  new Map([...text.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*(?::\s*\w+\s*)?=\s*(['"`])([^'"`$]+)\2/g)].map(m => [m[1]!, m[3]!] as const))
+
+/** The slug of the nearest config object around `at` that has one: `{ slug: 'pages', admin: { livePreview } }`, or `slug: SLUG`. */
+function owner(code: string, at: number, constants: Map<string, string>) {
   let candidate: string | undefined
-  for (const match of code.slice(0, at).matchAll(/\bslug\s*:\s*(['"`])([^'"`]+)\1/g))
+  for (const match of code.slice(0, at).matchAll(/\bslug\s*:\s*(?:(['"`])([^'"`]+)\1|([A-Za-z_$][\w$]*))/g)) {
+    const slug = match[2] ?? constants.get(match[3]!)
     // the slug's object still open at `at`: it encloses the livePreview
-    if (openOf(code, match.index) !== -1 && openOf(code, match.index) + enclosing(code, match.index).length > at) candidate = match[2]
+    if (slug && openOf(code, match.index) !== -1 && openOf(code, match.index) + enclosing(code, match.index).length > at) candidate = slug
+  }
   return candidate
+}
+
+/**
+ * The collections a livePreview at `at` belongs to: the config object around it, or, for a shared object
+ * (`const admin = { livePreview }` spread into collections), the configs that use it.
+ */
+function ownersOf(code: { text: string }[], text: string, at: number, constants: Map<string, string>) {
+  const own = owner(text, at, constants)
+  if (own) return [own]
+  let outer = openOf(text, at)
+  for (let open = outer; open > 0; open = openOf(text, open - 1)) outer = open
+  const name = outer > 0 ? text.slice(0, outer).match(/\bconst\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*$/)?.[1] : undefined
+  if (!name) return []
+  const owners = new Set<string>()
+  for (const file of code)
+    for (const use of file.text.matchAll(new RegExp(`(?<!const\\s+)\\b${escape(name)}\\b`, 'g'))) {
+      const slug = owner(file.text, use.index, constants)
+      if (slug) owners.add(slug)
+    }
+  return [...owners]
 }
 
 /**
@@ -61,6 +99,7 @@ export default (ctx: Context) =>
     let frontend = ''
     let clientSide = false
     const code = await Promise.all(codeOf(app).map(async path => ({ path, text: withoutComments((await co.read(path)) ?? '') })))
+    const constants = new Map(code.flatMap(({ text }) => [...constantsOf(text)]))
     for (const { path, text } of code) {
       for (const match of text.matchAll(BLOCK)) {
         const block = blockAt(text, match.index + match[0].length - 1)
@@ -69,8 +108,7 @@ export default (ctx: Context) =>
         configs.push(path)
         const listed = [...listOf(block, 'collections'), ...listOf(block, 'globals')]
         // set on one collection's admin (no list): the collection whose config holds it
-        const slug = listed.length ? undefined : owner(text, match.index)
-        for (const name of slug ? [slug] : listed) previewed.add(name)
+        for (const name of listed.length ? listed : ownersOf(code, text, match.index, constants)) previewed.add(name)
       }
       if (!frontend && FRONTEND.test(text)) frontend = path
       if (/\buseLivePreview\s*(<[^>]*>)?\s*\(/.test(text)) clientSide = true
@@ -91,18 +129,21 @@ export default (ctx: Context) =>
     )
     const autosaves = (slug: string) => {
       for (const { text } of code)
-        for (const match of text.matchAll(new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`, 'g'))) {
+        for (const match of text.matchAll(/\bslug\s*:\s*(?:(['"`])([^'"`]+)\1|([A-Za-z_$][\w$]*))/g)) {
+          if ((match[2] ?? constants.get(match[3]!)) !== slug) continue
           const config = enclosing(text, match.index)
           if (/\bfields\s*:/.test(config) && /\bdrafts\s*:\s*\{[^]*?\bautosave\s*:\s*(true|\{)/.test(config)) return true
         }
-      // the versions table: `_<slug>_v`, or `_<dbName>_v` for a dbName set on that collection
+      // the versions table: `_<slug>_v`, or `_<dbName>_v` for a dbName set on that collection: a `dbName:` key in the
+      // object holding its slug, or `pages.dbName = 'pg'` on a variable named for it (a toolkit's collection)
       const names = new Set([snake(slug)])
-      for (const { text } of code)
-        for (const match of text.matchAll(/\bdbName\s*[:=]\s*(['"`])(\w+)\1/g)) {
-          const line = text.slice(text.lastIndexOf('\n', match.index) + 1, text.indexOf('\n', match.index))
-          const config = enclosing(text, match.index)
-          if (new RegExp(`\\b${escape(slug)}\\b`).test(line) || new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`).test(config)) names.add(match[2]!)
-        }
+      const variable = slug.replace(/[-_](\w)/g, (_, char: string) => char.toUpperCase())
+      for (const { text } of code) {
+        for (const match of text.matchAll(/\bdbName\s*:\s*(['"`])(\w+)\1/g))
+          if (new RegExp(`(^\\{|[{,]\\s*)slug\\s*:\\s*(['"\`])${escape(slug)}\\2`).test(topLevel(enclosing(text, match.index)))) names.add(match[2]!)
+        for (const match of text.matchAll(/\(?\s*([A-Za-z_$][\w$]*)(?:\s+as\s+[^)]*\))?\.dbName\s*=\s*(['"`])(\w+)\2/g))
+          if (match[1]!.toLowerCase() === variable.toLowerCase()) names.add(match[3]!)
+      }
       return migrations.some(text =>
         [...names].some(name =>
           new RegExp(
