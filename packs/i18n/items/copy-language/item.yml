@@ -1,5 +1,5 @@
 id: copy-language
-version: 3
+version: 4
 title: The copy is in the page's language, with its diacritics
 label: copy language
 why: untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience

@@ -122,7 +122,11 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
       evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
     }
   const broken = visits.find(v => v.error || v.status === 0 || v.status === 429 || v.status >= 500)
-  if (broken) return { state: 'error', evidence: `${broken.url} ${broken.error ? `did not load: ${broken.error}` : `answered ${broken.status}`}` }
+  if (broken)
+    return {
+      state: 'error',
+      evidence: `${broken.url} ${broken.error ? `${broken.status ? 'was' : 'did not load:'} ${broken.error}` : `answered ${broken.status}`}`,
+    }
   const missing = visits.filter(v => v.status >= 400)
   if (missing.length) return { state: 'fail', evidence: missing.map(v => `${pathOf(v.url)} answered ${v.status}`).join('; ') }
 

@@ -1,5 +1,5 @@
 id: html-lang
-version: 3
+version: 4
 title: Every page declares the language it is written in
 label: lang
 why: screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice
