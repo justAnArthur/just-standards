@@ -387,3 +387,25 @@ test('a hook held in a variable (shorthand or named) or added by a plugin onto h
   // held in a variable nothing sets as a hook: still uncleared
   expect(await pass(`${from}const afterChange = [refresh('pages')]\nexport const Pages = { slug: 'pages', hooks: {} }\n`)).toBe('fail')
 })
+
+test('junk: a name on a hooks.<slot> line that is not pushed or assigned as a hook, or another key of an object holding the call, clears nothing', async () => {
+  const state = async (collection: string) =>
+    (await run({ 'src/lib/pages.ts': query(weeks), 'src/lib/refresh.ts': refreshHelper, 'src/collections/Pages.ts': collection })).state
+  const from = "import { refresh } from '@/lib/refresh'\n"
+  expect(
+    await state(
+      `${from}const bust = refresh('pages')\nexport const plugin = (c) => {\n  c.hooks.afterChange = c.hooks.afterChange.filter(h => h !== bust)\n  return c\n}\n`,
+    ),
+  ).toBe('fail')
+  expect(
+    await state(
+      `${from}const log = () => undefined\nconst helpers = { bust: refresh('pages'), log }\nexport const Pages = { slug: 'pages', hooks: { afterChange: [helpers.log] } }\n`,
+    ),
+  ).toBe('fail')
+  // the key that holds the call, set as a hook, clears it
+  expect(
+    await state(
+      `${from}const log = () => undefined\nconst helpers = { bust: refresh('pages'), log }\nexport const Pages = { slug: 'pages', hooks: { afterChange: [helpers.bust] } }\n`,
+    ),
+  ).toBe('pass')
+})

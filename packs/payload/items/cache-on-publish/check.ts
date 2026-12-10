@@ -27,10 +27,13 @@ function seconds(expression: string) {
 const constantsOf = (text: string) =>
   new Map([...text.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*(?::\s*\w+\s*)?=\s*(['"`])([^'"`$]+)\2/g)].map(m => [m[1]!, m[3]!] as const))
 
-/** The top-level arguments of the call whose `(` is at `open`. */
-function callArguments(text: string, open: number) {
+/** The top-level arguments of the call (or elements of the list) whose `(` (`[`, `{`) is at `open`. */
+const callArguments = (text: string, open: number) => argumentSpans(text, open).map(([start, end]) => text.slice(start, end))
+
+/** Where each top-level argument of the bracket at `open` starts and ends, surrounding space left out. */
+function argumentSpans(text: string, open: number) {
   const end = closing(text, open)
-  const args: string[] = []
+  const args: [number, number][] = []
   let start = open + 1
   for (let i = open + 1; i < (end === -1 ? text.length : end); i++) {
     const char = text[i]!
@@ -41,12 +44,17 @@ function callArguments(text: string, open: number) {
       const close = closing(text, i)
       if (close > 0) i = close
     } else if (char === ',') {
-      args.push(text.slice(start, i))
+      args.push([start, i])
       start = i + 1
     }
   }
-  args.push(text.slice(start, end === -1 ? text.length : end))
-  return args.map(arg => arg.trim()).filter(Boolean)
+  args.push([start, end === -1 ? text.length : end])
+  return args
+    .map(([from, to]): [number, number] => [
+      from + (text.slice(from, to).match(/^\s*/)?.[0].length ?? 0),
+      to - (text.slice(from, to).match(/\s*$/)?.[0].length ?? 0),
+    ])
+    .filter(([from, to]) => to > from)
 }
 
 /**
@@ -108,10 +116,16 @@ function inHookSlot(text: string, index: number) {
     if (open < index && (end < 0 || index < end)) return true
   }
   for (const match of text.matchAll(HOOK_PATH)) {
-    // the pushed arguments, the assigned list, or a value named on the rest of the line
+    // what is pushed or assigned as a hook: an argument of push/unshift, an element of the assigned list (spread
+    // included), or the one name assigned. Not any name on the line: `hooks.afterChange = hooks.afterChange.filter(…)`
     const value = match.index + match[0].length
-    const end = '[({'.includes(text[value] ?? '') ? closing(text, value) : text.indexOf('\n', value)
-    if (value <= index && (end < 0 || index < end)) return true
+    const entries =
+      text[value] === '(' || text[value] === '['
+        ? argumentSpans(text, value).map(([start]) => start + (text.slice(start).match(/^\.\.\.\s*/)?.[0].length ?? 0))
+        : /^[A-Za-z_$][\w$]*\s*(;|\n|$)/.test(text.slice(value))
+          ? [value]
+          : []
+    if (entries.includes(index)) return true
   }
   return false
 }
@@ -280,20 +294,34 @@ export default (ctx: Context) =>
       const text = texts.get(path) ?? ''
       if (inHookSlot(text, index)) return true
       const assigned = text.slice(0, index).match(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*(?:await\s+)?$/)?.[1]
-      // a list or object a const holds (`const afterChange = [bustTags('pages')]`), named in a hook entry later
-      const holders = [...text.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*([[{])/g)]
-        .filter(match => {
-          const open = match.index + match[0].length - 1
-          const end = closing(text, open)
-          return open < index && (end < 0 || index < end)
-        })
-        .map(match => match[1]!)
-      return [assigned, innermost(path, index)?.name, ...holders].some(name => name !== undefined && usedInHook(path, name, seen))
+      // a list or object a const holds (`const afterChange = [bustTags('pages')]`), named in a hook entry later; in an
+      // object, the key whose value holds the call (`helpers.bust`)
+      const holders = [...text.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*([[{])/g)].flatMap(match => {
+        const open = match.index + match[0].length - 1
+        const end = closing(text, open)
+        if (!(open < index && (end < 0 || index < end))) return []
+        const entry = match[2] === '{' ? argumentSpans(text, open).find(([from, to]) => from <= index && index < to) : undefined
+        const key = entry ? text.slice(...entry).match(/^['"]?([A-Za-z_$][\w$]*)['"]?\s*:/)?.[1] : undefined
+        return [{ name: match[1]!, key }]
+      })
+      return [{ name: assigned }, { name: innermost(path, index)?.name }, ...holders].some(
+        ({ name, key }: { name: string | undefined; key?: string }) => name !== undefined && usedInHook(path, name, key, seen),
+      )
     }
-    const usedInHook = (path: string, name: string, seen: Set<string>) => {
-      if (seen.has(`${path}#${name}`)) return false
-      seen.add(`${path}#${name}`)
-      return namesOf(path, name).some(({ path: user, local }) => [...usesOf(texts.get(user) ?? '', local)].some(use => reachesHook(user, use.index, seen)))
+    // a bare use of `name` stands for all of it; `name.key` only for that key's value, and only when `key` is the one
+    // holding the call (`helpers.log` doesn't run `helpers.bust`)
+    const usedInHook = (path: string, name: string, key: string | undefined, seen: Set<string>) => {
+      if (seen.has(`${path}#${name}#${key}`)) return false
+      seen.add(`${path}#${name}#${key}`)
+      return namesOf(path, name).some(({ path: user, local }) => {
+        const text = texts.get(user) ?? ''
+        return [...usesOf(text, local)].some(use => {
+          const after = text.slice(use.index + local.length)
+          const member = after.match(/^\s*\??\.\s*([A-Za-z_$][\w$]*)/)?.[1]
+          if (member !== undefined ? member !== key : /^\s*(\?\.\s*)?\[/.test(after)) return false
+          return reachesHook(user, use.index, seen)
+        })
+      })
     }
 
     // a helper's parameter, `const refresh = (tag) => … revalidateTag(tag)`, a rest parameter it loops over

@@ -31,3 +31,9 @@ data's own business, not this item's.
 
 ## Don't
 - Don't clear everything on every change (`revalidatePath('/', 'layout')`) when a tag would do: it rebuilds the site.
+
+## Limits of the check
+- It follows a tag from the hook entry that clears it (`hooks: {…}`, an `afterChange: […]` entry, or
+  `hooks.<slot>.push(…)` / `hooks.<slot> = […]` in a plugin) but doesn't confirm that the config, collection or plugin
+  holding that entry is itself used: a hook in code nothing runs still counts. Check that the collection is in the
+  config and the plugin in `plugins`.
