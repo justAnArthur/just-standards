@@ -1,7 +1,17 @@
 #!/usr/bin/env bun
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
-import { type CellStatus, checkBusiness, closeBrowser, SelectionError, selectCells } from '../core/checks/index.ts'
+import {
+  BASELINE,
+  type CellStatus,
+  checkBusiness,
+  closeBrowser,
+  notApplicable,
+  runCheck,
+  SelectionError,
+  selectCells,
+  writeBaseline,
+} from '../core/checks/index.ts'
 import {
   allowWorker,
   clone,
@@ -45,6 +55,8 @@ const USAGE = `standards <command> [options]
 
   check [business…]                  run the checks and save the results
         --item <pack/item>…  --asset <id>  (--item again for several items)
+  baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
+        --item <pack/item>…          (default: every ratchet item the asset has)
   status [business…]                 the saved state of every cell
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -151,6 +163,25 @@ async function check(ws: Workspace, ids: string[]) {
   await closeBrowser()
 }
 
+/** Records what each ratchet item finds now as the asset's baseline; the check then fails only what is new. */
+async function baseline(ws: Workspace, [businessId, assetId]: string[]) {
+  if (!businessId || !assetId) throw new ConfigError('usage: standards baseline <business> <asset> [--item <pack/item>…]')
+  const [business] = pick(ws, [businessId])
+  const items = (flags.item ?? []).map(item => resolveKey(ws, item))
+  const cells = selectCells(business!, ws, { items, asset: assetId }).filter(cell => cell.item.ratchet)
+  if (cells.length === 0) throw new SelectionError(`no ratchet item applies to ${businessId}/${assetId}`)
+  const path = cells[0]!.asset.path
+  if (!path) throw new SelectionError(`${businessId}/${assetId} has no path: a baseline is written in the local checkout`)
+  for (const cell of cells) {
+    const outcome = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business: business!, asset: cell.asset, item: cell.item, wsDir: ws.dir }))
+    if (outcome.state === 'error') throw new RunError(`${cell.item.key} couldn't check: ${outcome.evidence}`)
+    if (outcome.state === 'fail' && !outcome.findings?.length) throw new RunError(`${cell.item.key} failed without naming findings: ${outcome.evidence}`)
+    const findings = outcome.state === 'fail' ? (outcome.findings ?? []) : []
+    await writeBaseline(expandHome(path), cell.item.key, findings)
+    console.log(`${cell.item.key}: ${findings.length} findings recorded in ${BASELINE}`)
+  }
+}
+
 async function status(ws: Workspace, ids: string[]) {
   for (const business of pick(ws, ids)) {
     const cells = await reviewedStatus(ws, business)
@@ -231,6 +262,7 @@ async function main() {
   }
 
   if (command === 'check') return check(ws, rest)
+  if (command === 'baseline') return baseline(ws, rest)
   if (command === 'status') return status(ws, rest)
   if (command === 'validate') {
     const items = [...ws.packs.values()].reduce((sum, pack) => sum + pack.entries.length, 0)

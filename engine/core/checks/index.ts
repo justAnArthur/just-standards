@@ -60,3 +60,4 @@ export type {
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
 export type { Alternate, Locale, Site } from './web/index.ts'
 export { featureOf, notApplicable } from './features.ts'
+export { BASELINE, BaselineError, countFindings, ratchet, readBaseline, writeBaseline } from './baseline.ts'

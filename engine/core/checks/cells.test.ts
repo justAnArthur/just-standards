@@ -70,9 +70,7 @@ describe('cells', () => {
   })
 
   test('an adopted item no chosen asset can have is an error', () => {
-    expect(() => selectCells(ws.businesses[0]!, ws, { items: ['seo/organization'], asset: 'repo' })).toThrow(
-      "seo/organization doesn't apply to acme/repo",
-    )
+    expect(() => selectCells(ws.businesses[0]!, ws, { items: ['seo/organization'], asset: 'repo' })).toThrow("seo/organization doesn't apply to acme/repo")
   })
 
   test('an asset the business does not have is an error', () => {
