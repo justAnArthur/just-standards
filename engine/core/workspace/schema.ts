@@ -471,6 +471,12 @@ export const Worker = z.object({
   /** A run stops once the worker and its reviews have cost this much (USD). */
   max_cost_usd: z.number().positive().default(10),
   /**
+   * Tokens of context past which Claude Code compacts the worker's session (`--autocompact`, at least 100k). Each turn
+   * reads the whole context again, so a run's cost grows with it: runs left at the model's 1M window reached 300k to
+   * 600k tokens a turn, and replayed under 200k they cost a quarter less.
+   */
+  context_window: z.number().int().min(100_000).default(200_000),
+  /**
    * The independent reviewer of a run's diff: a separate Claude Code process on a stronger model, which sees only the
    * diff, the items' rubrics and a read-only checkout of the base commit.
    */
@@ -501,6 +507,8 @@ export interface Outcome {
   evidence: string
   /** What a failing check counted, file by file: the ratchet (`ratchet: true`) compares them with the repo's baseline. */
   findings?: Finding[]
+  /** What the model calls behind it cost (USD), as Claude Code reported it: an AI check's spend. */
+  cost_usd?: number
 }
 
 export interface Result extends Outcome {
@@ -511,6 +519,8 @@ export interface Result extends Outcome {
   item_version: number
   checked_at: string
   ms: number
+  /** What its AI judge cost (USD), when a model was called. */
+  cost_usd?: number
 }
 
 /** One reviewer's verdict on a run's diff, through its `review` tool. */

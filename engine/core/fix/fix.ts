@@ -103,6 +103,7 @@ function args(worker: Worker, interactive: boolean, packDirs: string[], mcp: str
     // echoes the prompt back, so the recorded transcript starts with what the worker was asked
     '--replay-user-messages',
     ...(worker.effort ? ['--effort', worker.effort] : []),
+    ...['--autocompact', String(worker.context_window)],
     ...['--permission-mode', worker.permission_mode],
     ...(interactive ? ['--permission-prompt-tool', 'stdio'] : []),
     ...['--mcp-config', mcp],
