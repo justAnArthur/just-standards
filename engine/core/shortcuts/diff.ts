@@ -78,3 +78,35 @@ export function locate(file: DiffFile, quote: string): number | undefined {
 
 /** Whether a quote is in a free text (the PR's description, its commit messages), whitespace squashed. */
 export const quotedIn = (text: string, quote: string) => squash(quote).length >= 8 && squash(text).includes(squash(quote))
+
+/** Files a generator writes: their size says nothing about the change, and a reviewer reads their source instead. */
+const GENERATED_PATH = [
+  /(^|\/)migrations\/[^/]+\.json$/, // Payload's schema snapshot beside each migration
+  /(^|\/)payload-types\.ts$/,
+  /(^|\/)importMap\.[jt]sx?$/,
+  /\.snap$/,
+  /\.min\.(js|css)$/,
+  /(^|\/)(dist|build|\.next|generated)\//,
+]
+const GENERATED_MARK = /@generated|DO NOT EDIT|automatically generated|auto-generated/i
+
+/**
+ * A `git diff` with generated files left out: those a path says a generator writes, and those whose first added lines
+ * say so. Returns the diff that remains and the paths left out, for the reviewer to be told.
+ */
+export function withoutGenerated(diff: string) {
+  const sections = diff.split(/(?=^diff --git )/m).filter(Boolean)
+  const kept: string[] = []
+  const generated: string[] = []
+  for (const section of sections) {
+    const path = section.match(/^\+\+\+ b\/(.+)$/m)?.[1] ?? section.match(/^--- a\/(.+)$/m)?.[1] ?? ''
+    const head = section
+      .split('\n')
+      .filter(l => l.startsWith('+') && !l.startsWith('+++'))
+      .slice(0, 5)
+      .join('\n')
+    if (GENERATED_PATH.some(pattern => pattern.test(path)) || GENERATED_MARK.test(head)) generated.push(path)
+    else kept.push(section)
+  }
+  return { diff: kept.join(''), generated }
+}

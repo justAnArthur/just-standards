@@ -7,3 +7,5 @@ export { ground, MAX_DIFF, merge, readPullRequest, reviewPullRequest } from './r
 export type { ReviewOptions, Shortcut, ShortcutReview, Verdict } from './review.ts'
 export { classOf, TAXONOMY } from './taxonomy.ts'
 export type { ShortcutClass } from './taxonomy.ts'
+export { CASES, readCases, runBench, score } from './bench.ts'
+export type { BenchCase, Scored } from './bench.ts'

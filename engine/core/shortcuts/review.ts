@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runJudge } from '../judge/index.ts'
 import { ghBin, reviewableDiff, run, RunError } from '../shell/index.ts'
-import { type DiffFile, locate, parseDiff, quotedIn } from './diff.ts'
+import { type DiffFile, locate, parseDiff, quotedIn, withoutGenerated } from './diff.ts'
 import { type Claim, DESCRIPTION, FINDER_SCHEMA, finderPrompt, type Numbered, type PullRequest, REFUTER_SCHEMA, refuterPrompt } from './prompts.ts'
 import { classOf } from './taxonomy.ts'
 
@@ -41,6 +41,8 @@ export interface ShortcutReview {
   shortcuts: Shortcut[]
   /** findings thrown away before the refuter: quote not in the change, or no such class */
   dropped: { claim: Claim; why: string }[]
+  /** files left out as generated */
+  generated: string[]
   samples: number
   cost_usd: number
 }
@@ -121,11 +123,13 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   // the PR's head and base, whatever is checked out: pull/N/head reaches forks too
   const fetched = await run(['git', 'fetch', '--quiet', 'origin', pr.base, `pull/${number}/head`], root)
   if (!fetched.ok) throw new RunError(`git fetch in ${root}: ${fetched.stderr}`)
-  const diff = await reviewableDiff(`${pr.base}...${pr.head}`, root)
-  if (!diff.ok) throw new RunError(`git diff: ${diff.stderr}`)
-  if (!diff.stdout.trim()) throw new RunError(`${repo}#${number} changes nothing but lockfiles`)
-  if (diff.stdout.length > MAX_DIFF)
-    throw new RunError(`${repo}#${number}'s diff is ${diff.stdout.length} characters, over ${MAX_DIFF}: split it so it can be reviewed`)
+  const raw = await reviewableDiff(`${pr.base}...${pr.head}`, root)
+  if (!raw.ok) throw new RunError(`git diff: ${raw.stderr}`)
+  const { diff: text, generated } = withoutGenerated(raw.stdout)
+  if (!text.trim()) throw new RunError(`${repo}#${number} changes nothing but lockfiles and generated files`)
+  if (text.length > MAX_DIFF)
+    throw new RunError(`${repo}#${number}'s diff is ${text.length} characters without generated files, over ${MAX_DIFF}: split it so it can be reviewed`)
+  const diff = { stdout: text }
   const files = parseDiff(diff.stdout)
 
   // the change applied, outside the repo's folder, so neither judge reaches anything but what it reviews
@@ -134,7 +138,7 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   if (!added.ok) throw new RunError(`git worktree add: ${added.stderr}`)
   let cost = 0
   try {
-    const finder = finderPrompt(pr, diff.stdout)
+    const finder = finderPrompt(pr, diff.stdout, generated)
     const found = await Promise.all(
       Array.from({ length: samples }, () =>
         runJudge<{ findings: Claim[] }>({
@@ -165,7 +169,7 @@ export async function reviewPullRequest(repo: string, number: number, options: R
         model: options.refuterModel ?? 'claude-sonnet-5-5',
         schema: REFUTER_SCHEMA,
         tools: TOOLS,
-        prompt: refuterPrompt(pr, diff.stdout, numbered),
+        prompt: refuterPrompt(pr, diff.stdout, numbered, generated),
         effort: 'high',
       })
       if (!refuted.ok) throw new RunError(`the refuter failed: ${refuted.error}`)
@@ -177,7 +181,7 @@ export async function reviewPullRequest(repo: string, number: number, options: R
       const { verdict, reason } = verdicts.get(claim.id) ?? { verdict: 'unsure' as const, reason: 'the refuter gave no verdict' }
       return { ...claim, verdict, reason, blocking: verdict === 'stands' && Boolean(classOf(claim.class)?.blocking) }
     })
-    return { pr, blocking: shortcuts.some(s => s.blocking), shortcuts, dropped, samples, cost_usd: cost }
+    return { pr, blocking: shortcuts.some(s => s.blocking), shortcuts, dropped, generated, samples, cost_usd: cost }
   } finally {
     await run(['git', 'worktree', 'remove', '--force', head], root)
     await rm(join(head, '..'), { recursive: true, force: true })

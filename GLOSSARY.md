@@ -60,6 +60,14 @@ _Avoid_: allowlist, ignore file
 A **Business**'s recorded decision that a **Cell** doesn't apply, with a reason and an expiry.
 _Avoid_: exception, ignore, skip
 
+**Shortcut**:
+A change that makes a symptom, a check or a request go away while its cause stays, or that skips a safety the work needs: patching the wrong layer, failing open, silencing a signal, an unsafe operation, and the other classes in `engine/core/shortcuts/taxonomy.ts`. Its class, not the reviewer, decides whether it blocks a merge.
+_Avoid_: hack, crutch, workaround (as a term)
+
+**Shortcut review**:
+`standards review-pr`: finders read a pull request's diff and text for **Shortcuts**, each must quote the change, and a refuter that never saw their reasoning tries to disprove each. Held to a benchmark of known shortcuts. Not the **Review** of a **Fix run**, which judges one fix against its items' rubrics.
+_Avoid_: AI review, code review
+
 **Worker**:
 A Claude Code preset that runs **Fix runs**: its model, effort, permissions and allowed tools.
 _Avoid_: agent, bot, runner

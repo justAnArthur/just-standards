@@ -51,7 +51,7 @@ import {
 } from '../core/fix/index.ts'
 import { adoptionWarnings, checkSources, importProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
 import { ghBin, lines, run, RunError } from '../core/shell/index.ts'
-import { renderReview, reviewPullRequest } from '../core/shortcuts/index.ts'
+import { CASES, readCases, renderReview, reviewPullRequest, runBench } from '../core/shortcuts/index.ts'
 import { env } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
@@ -64,6 +64,7 @@ const USAGE = `standards <command> [options]
                                      disprove each; exits 1 when one that blocks the merge stands
         --path <checkout>            a local checkout of the repo (default: the current folder)
         --samples <n>                finder samples (default 2)  --post (comment the review on the PR)  --json
+  review-pr bench [cases.yml]        run the review's benchmark of known shortcuts; exits 1 below its bar
   status [business…]                 the saved state of every cell
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -415,6 +416,7 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
 }
 
 async function reviewPr([repo, number]: string[]) {
+  if (repo === 'bench') return bench(number)
   if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !number || !/^\d+$/.test(number))
     throw new RunError('usage: standards review-pr <owner/repo> <number> [--path <checkout>] [--samples <n>] [--post] [--json]')
   const samples = flags.samples ? Number(flags.samples) : undefined
@@ -431,6 +433,30 @@ async function reviewPr([repo, number]: string[]) {
     if (!posted.ok) throw new RunError(`gh pr comment: ${posted.stderr}`)
   }
   if (review.blocking) process.exit(1)
+}
+
+async function bench(file?: string) {
+  const samples = flags.samples ? Number(flags.samples) : undefined
+  const cases = await readCases(file ? expandHome(file) : CASES)
+  const result = await runBench(cases, { samples }, s =>
+    json
+      ? line({ type: 'case', ...s })
+      : console.log(
+          [
+            `${s.case.repo}#${s.case.pr}  $${s.cost_usd.toFixed(2)}${s.error ? `  couldn't review: ${s.error}` : ''}`,
+            ...s.found.map(f => `  ✓ ${f.must ? 'must ' : ''}${f.note} (${f.by})`),
+            ...s.missed.map(m => `  ✗ ${m.must ? 'must ' : ''}${m.note}${m.refuted ? ` (refuted ${m.refuted})` : ''}`),
+            ...s.falseBlocking.map(f => `  ! blocks a clean PR: ${f}`),
+          ].join('\n'),
+        ),
+  )
+  const { must, found, falseBlocking, cost_usd, passed } = result
+  if (json) line({ type: 'summary', must, found, falseBlocking, cost_usd, passed })
+  else
+    console.log(
+      `\nmust found ${must.found}/${must.of}, all found ${found.found}/${found.of}, false blocking ${falseBlocking}, $${cost_usd.toFixed(2)}: ${passed ? 'passed' : 'below the bar'}`,
+    )
+  if (!passed) process.exit(1)
 }
 
 async function github(sub: string | undefined) {
