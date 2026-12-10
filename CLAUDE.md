@@ -69,7 +69,7 @@ apps/web/src/           the web app's modules: env, db (Drizzle schema, migratio
 - The environment is read only through `env()` (`engine/core/env`, `just-standards/sdk` for packs): one zod schema with every variable and its default.
 - In-page code (functions handed to `page.evaluate`) is typed with the DOM facade in `engine/core/checks/web/dom.ts` (`just-standards/sdk/dom`), never `any`: the DOM lib would clash with Bun's types.
 - A pack imports only `just-standards/sdk` and its own files; `standards validate` fails anything else.
-- A change to `engine/core/shortcuts/` (taxonomy, prompts, grounding) or its models runs `bun engine/cli/standards.ts review-pr bench` before it merges, and says the score in the PR: every must found, at most two blocking findings on the clean PRs.
+- A change to `engine/core/shortcuts/` (taxonomy, prompts, grounding) or its models runs `bun engine/cli/standards.ts review-pr bench` before it merges, and says the score in the PR: every must found, and blocking findings on at most one in ten clean PRs.
 - The `architecture` pack checks this repo too (`module-layout`, `module-seams`, `domain-glossary`): keep them passing.
 - Commits are Conventional Commits with a scope (`feat(packs):`, `fix(core):`), see `.github/AGENTS.md`; the release workflow reads them.
 

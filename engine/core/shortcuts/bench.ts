@@ -70,15 +70,17 @@ export async function runBench(cases: BenchCase[], options: Omit<ReviewOptions, 
   await Promise.all([worker(), worker()])
   const expected = scored.flatMap(s => [...s.found, ...s.missed])
   const musts = { found: scored.flatMap(s => s.found).filter(e => e.must).length, of: expected.filter(e => e.must).length }
-  const falseBlocking = scored.reduce((n, s) => n + s.falseBlocking.length, 0)
+  // counted per PR: one bad review that blocks twice is still one PR wrongly held up
+  const falseBlocking = scored.filter(s => s.falseBlocking.length).length
+  const clean = scored.filter(s => s.case.blocking === false).length
   return {
     scored,
     must: musts,
     found: { found: scored.reduce((n, s) => n + s.found.length, 0), of: expected.length },
     falseBlocking,
     cost_usd: scored.reduce((sum, s) => sum + s.cost_usd, 0),
-    // the bar: every must found, at most two blocking findings on the PRs with nothing to block
+    // the bar: every must found, and blocking findings on at most one in ten of the PRs with nothing to block
     errors: scored.filter(s => s.error).length,
-    passed: musts.found === musts.of && falseBlocking <= 2 && scored.every(s => !s.error),
+    passed: musts.found === musts.of && falseBlocking * 10 <= clean && scored.every(s => !s.error),
   }
 }
