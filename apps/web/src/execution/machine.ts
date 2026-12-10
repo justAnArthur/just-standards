@@ -17,6 +17,15 @@ export const NOT_CLAIMED = 'your machine didn’t pick the run up; run it again 
 export const STOPPED_REPORTING = 'your machine’s runner stopped reporting: the machine went offline or the runner was stopped. The results it stored are kept.'
 export const RAN_TOO_LONG = 'it ran for an hour on your machine, the longest a check run may. The results it stored are kept.'
 
+/** Whether the person owns the GitHub account: only an owner's machine gets the account's check runs and bypass secrets. */
+export async function ownsAccount(db: Db, accountId: string, userId: string): Promise<boolean> {
+  const [owner] = await db
+    .select({ userId: membership.userId })
+    .from(membership)
+    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId), eq(membership.role, 'owner')))
+  return Boolean(owner)
+}
+
 /**
  * The machine a run someone started in the app goes to: one of theirs that is online and says it runs checks, the most
  * recently seen, and only while they own the business's account (a run hands its machine the websites' bypass
@@ -24,11 +33,7 @@ export const RAN_TOO_LONG = 'it ran for an hour on your machine, the longest a c
  * one starts, never gets one.
  */
 export async function checkMachineFor(db: Db, accountId: string, userId: string, now = new Date()): Promise<string | undefined> {
-  const [owner] = await db
-    .select({ userId: membership.userId })
-    .from(membership)
-    .where(and(eq(membership.accountId, accountId), eq(membership.userId, userId), eq(membership.role, 'owner')))
-  if (!owner) return undefined
+  if (!(await ownsAccount(db, accountId, userId))) return undefined
   const [found] = await db
     .select({ id: machine.id })
     .from(machine)

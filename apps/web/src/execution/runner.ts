@@ -8,6 +8,7 @@ import { parseLine } from '../grid/index.ts'
 import type { Machine } from '../machines/index.ts'
 import { ingestLine } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
+import { ownsAccount } from './machine.ts'
 import { type AssetOutcome, failRun, finishCheckRun, requestFor, type TokenFor } from './runs.ts'
 import { checkoutPlan, itemsOf, NPM_LATEST_ITEMS } from './sandbox.ts'
 
@@ -53,8 +54,8 @@ export interface ClaimSecrets {
 /**
  * The machine's oldest queued check run, now running, as a job: the run's request with a read-only installation token
  * for its repos, the packages token for the install, a clone token for each private pack source, and each website's
- * bypass secret. Undefined when none waits. A run that can't be handed over (a pack source no longer trusted, GitHub
- * refusing a token) is failed with why, never left running.
+ * bypass secret. Undefined when none waits. A run that can't be handed over (the machine's owner no longer owns the
+ * account, a pack source no longer trusted, GitHub refusing a token) is failed with why, never left running.
  */
 export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets, now = new Date()): Promise<CheckJob | undefined> {
   const [next] = await db
@@ -68,10 +69,16 @@ export async function claimCheckRun(db: Db, row: Machine, secrets: ClaimSecrets,
     .update(checkRun)
     .set({ state: 'running', startedAt: now, lastReportAt: now })
     .where(and(eq(checkRun.id, next.id), eq(checkRun.state, 'queued')))
-    .returning({ id: checkRun.id })
+    .returning({ id: checkRun.id, businessId: checkRun.businessId })
   if (!begun) return undefined
   try {
     const { request, assets, repoIds, installationId, trusted, privateSources } = await requestFor(db, begun.id)
+    // Owners only hold bypass secrets: whoever's machine this is must still own the account, as when the run was routed.
+    const [owned] = await db.select({ accountId: schema.business.accountId }).from(schema.business).where(eq(schema.business.id, begun.businessId))
+    if (!owned || !(await ownsAccount(db, owned.accountId, row.userId)))
+      throw new Error(
+        "you no longer own this business's GitHub account, so its checks don't run on your machine; an owner can run it again, or it will use Vercel Sandbox",
+      )
     if (!trusted)
       throw new Error(
         `a pack source of this business isn't trusted any more (${request.untrustedSources?.join(', ')}), so its checks don't run on a member's machine; run it again and it will use Vercel Sandbox`,

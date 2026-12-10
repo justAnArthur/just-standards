@@ -172,6 +172,18 @@ test('only the machine a run is bound to claims it, with the request, the run’
   expect(await runRow(db, next)).toMatchObject({ state: 'failed', error: expect.stringContaining('GitHub said no') })
 })
 
+test('a run whose starter no longer owns the account when their machine claims it fails, and nothing is handed over', async () => {
+  const { db } = await setUp()
+  const mine = await machineOf(db, 'u')
+  const id = await startCheckRun(db, 'u', 'acme', 'fake')
+  await db.update(schema.membership).set({ role: 'member' }).where(eq(schema.membership.userId, 'u'))
+  const asked: number[][] = []
+  const token = async (_installation: number, repoIds: number[]) => (asked.push(repoIds), 'ghs_contents')
+  expect(await claimCheckRun(db, mine, { token })).toBeUndefined()
+  expect(await runRow(db, id)).toMatchObject({ state: 'failed', error: expect.stringContaining('no longer own this business') })
+  expect(asked).toEqual([])
+})
+
 test('reports store the results of the run’s own cells once, other lines are dropped, and a run that ended says stop', async () => {
   const { db } = await setUp()
   const mine = await machineOf(db, 'u')
