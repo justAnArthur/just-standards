@@ -1,5 +1,6 @@
 import type { Context } from 'just-standards/sdk'
 import { codeOf, perPayloadApp, withoutComments } from 'just-standards/sdk/payload'
+import { constantsIn, listedUnder } from '../../apps.ts'
 
 const BLOCK = /\blivePreview\s*:\s*\{/g
 /** The frontend half: the page refreshes when the editor saves, or renders the draft data as it is typed. */
@@ -21,9 +22,6 @@ const snake = (slug: string) =>
     .replace(/-/g, '_')
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
     .toLowerCase()
-const listOf = (block: string, key: string) =>
-  [...(block.match(new RegExp(`\\b${key}\\s*:\\s*\\[([^\\]]*)\\]`))?.[1] ?? '').matchAll(/(['"`])([^'"`]+)\1/g)].map(match => match[2]!)
-
 /** Where the `{…}` that encloses `at` opens, or -1. */
 function openOf(code: string, at: number) {
   let depth = 0
@@ -100,13 +98,14 @@ export default (ctx: Context) =>
     let clientSide = false
     const code = await Promise.all(codeOf(app).map(async path => ({ path, text: withoutComments((await co.read(path)) ?? '') })))
     const constants = new Map(code.flatMap(({ text }) => [...constantsOf(text)]))
+    const named = constantsIn(code.map(({ text }) => text))
     for (const { path, text } of code) {
       for (const match of text.matchAll(BLOCK)) {
         const block = blockAt(text, match.index + match[0].length - 1)
         // a url (a function or a string) the admin can load, not an empty object
         if (!/\burl\s*(:|\(|,|\})/.test(block) || /\burl\s*:\s*(['"`])\s*\1/.test(block)) continue
         configs.push(path)
-        const listed = [...listOf(block, 'collections'), ...listOf(block, 'globals')]
+        const listed = [...listedUnder(block, 'collections', named), ...listedUnder(block, 'globals', named)]
         // set on one collection's admin (no list): the collection whose config holds it
         for (const name of listed.length ? listed : ownersOf(code, text, match.index, constants)) previewed.add(name)
       }
