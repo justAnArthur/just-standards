@@ -99,11 +99,19 @@ const usesOf = (text: string, name: string, call = false) =>
   text.matchAll(new RegExp(`(?<![.\\w$])(?<!function\\s*\\*?\\s*)${escaped(name)}${call ? '\\s*\\(' : '\\b(?!\\s*:(?!:))'}`, 'g'))
 /** Where Payload runs a hook: inside `hooks: {…}` or an `afterChange: […]`-style entry. */
 const HOOK_SLOT = /\bhooks\s*[:=]\s*[{[]|\b(?:after|before)[A-Z]\w*\s*:\s*[[{]/g
+/** A hook a plugin adds to a config it is given: `hooks.afterChange.push(…)` or `hooks.afterChange = …`. */
+const HOOK_PATH = /\bhooks\s*\??\.\s*(?:after|before)[A-Z]\w*\s*(?:\??\.\s*(?:push|unshift)\s*(?=\()|(?:\?\?|\|\|)?=(?!=)\s*)/g
 function inHookSlot(text: string, index: number) {
   for (const match of text.matchAll(HOOK_SLOT)) {
     const open = match.index + match[0].length - 1
     const end = closing(text, open)
     if (open < index && (end < 0 || index < end)) return true
+  }
+  for (const match of text.matchAll(HOOK_PATH)) {
+    // the pushed arguments, the assigned list, or a value named on the rest of the line
+    const value = match.index + match[0].length
+    const end = '[({'.includes(text[value] ?? '') ? closing(text, value) : text.indexOf('\n', value)
+    if (value <= index && (end < 0 || index < end)) return true
   }
   return false
 }
@@ -139,10 +147,41 @@ function parameterOf(text: string, declared: Declared[], at: number, name: strin
   return undefined
 }
 
+/** The code file a local specifier (`./x`, `../x`, `@/x`, `~/x`) in `path` names, if any. */
+function resolveLocal(path: string, spec: string, files: Set<string>, root: string) {
+  const base = path.split('/').slice(0, -1)
+  const parts = spec.startsWith('.') ? [...base, ...spec.split('/')] : [...(root ? root.split('/') : []), '*', ...spec.split('/').slice(1)]
+  const stack: string[] = []
+  for (const part of parts) {
+    if (part === '..') stack.pop()
+    else if (part !== '.') stack.push(part)
+  }
+  const stem = stack.join('/')
+  const stems = stem.includes('*') ? [stem.replace('/*', ''), stem.replace('*', 'src')].map(s => s.replace(/^\*\//, '')) : [stem]
+  return stems.flatMap(s => ['', '.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.tsx'].map(ext => `${s}${ext}`)).find(candidate => files.has(candidate))
+}
+
+/** What a file re-exports from local files: `export { a, b as c } from './x'` by name, or `export * from './x'`. */
+function reexportsOf(path: string, text: string, files: Set<string>, root: string) {
+  const out: { file: string; names: { imported: string; exported: string }[] | '*' }[] = []
+  for (const match of text.matchAll(/\bexport\s*(\*|\{([^}]*)\})\s*from\s*['"]((?:\.{1,2}|@|~)\/[^'"]+)['"]/g)) {
+    const file = resolveLocal(path, match[3]!, files, root)
+    if (!file) continue
+    const names =
+      match[1] === '*'
+        ? ('*' as const)
+        : [...match[2]!.matchAll(/(?:^|,)\s*(?!type\s)([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?/g)].map(m => ({
+            imported: m[1]!,
+            exported: (m[2] ?? m[1])!,
+          }))
+    out.push({ file, names })
+  }
+  return out
+}
+
 /** Local import specifiers a file makes (`./x`, `../x`, `@/x`, `~/x`) with the names they bind, resolved to code files. */
 function importsOf(path: string, text: string, files: Set<string>, root: string) {
   const out: { file: string; names: { imported: string; local: string }[] }[] = []
-  const base = path.split('/').slice(0, -1)
   const local = `['"]((?:\\.{1,2}|@|~)/[^'"]+)['"]`
   const pattern = new RegExp(`\\bimport\\s+([^'";]*?)\\s*from\\s*${local}|\\bfrom\\s+${local}|\\bimport\\s*\\(\\s*${local}`, 'g')
   for (const match of text.matchAll(pattern)) {
@@ -152,19 +191,8 @@ function importsOf(path: string, text: string, files: Set<string>, root: string)
       imported: i === 0 && !clause.trimStart().startsWith('{') ? 'default' : m[1]!,
       local: (m[2] ?? m[1])!,
     }))
-    const parts = spec.startsWith('.') ? [...base, ...spec.split('/')] : [...(root ? root.split('/') : []), '*', ...spec.split('/').slice(1)]
-    const stack: string[] = []
-    for (const part of parts) {
-      if (part === '..') stack.pop()
-      else if (part !== '.') stack.push(part)
-    }
-    const stem = stack.join('/')
-    const stems = stem.includes('*') ? [stem.replace('/*', ''), stem.replace('*', 'src')].map(s => s.replace(/^\*\//, '')) : [stem]
-    for (const candidate of stems.flatMap(s => ['', '.ts', '.tsx', '.js', '.jsx', '/index.ts', '/index.tsx'].map(ext => `${s}${ext}`)))
-      if (files.has(candidate)) {
-        out.push({ file: candidate, names })
-        break
-      }
+    const file = resolveLocal(path, spec, files, root)
+    if (file) out.push({ file, names })
   }
   return out
 }
@@ -205,22 +233,62 @@ export default (ctx: Context) =>
         .filter(({ span }) => span[0] <= line && line <= span[1])
         .sort((a, b) => b.span[0] - a.span[0])[0]
     }
-    // the local names `name`, declared in `path`, goes by in each file: its own, and what files importing it call it
-    const namesOf = (path: string, name: string) => [
-      { path, local: name },
-      ...code.flatMap(user =>
-        importsOf(user.path, user.text, files, app.root)
-          .filter(({ file }) => file === path)
-          .flatMap(({ names }) => names.filter(({ imported }) => imported === name).map(({ local }) => ({ path: user.path, local }))),
-      ),
-    ]
+    const imports = new Map<string, ReturnType<typeof importsOf>>()
+    const importsIn = (path: string) => {
+      if (!imports.has(path)) imports.set(path, importsOf(path, texts.get(path) ?? '', files, app.root))
+      return imports.get(path)!
+    }
+    const reexports = new Map<string, ReturnType<typeof reexportsOf>>()
+    const reexportsIn = (path: string) => {
+      if (!reexports.has(path)) reexports.set(path, reexportsOf(path, texts.get(path) ?? '', files, app.root))
+      return reexports.get(path)!
+    }
+    // the local names `name`, declared in `path`, goes by in each file: its own, and what files importing it call it,
+    // as `export default name` too, and through barrels that re-export it (`export { a as b } from`, `export * from`)
+    const namesOf = (path: string, name: string) => {
+      const out = [{ path, local: name }]
+      const isDefault = new RegExp(`\\bexport\\s+default\\s+(?:async\\s+)?(?:function\\s*\\*?\\s*)?${escaped(name)}\\b`).test(texts.get(path) ?? '')
+      const carriers = [{ file: path, exported: name }, ...(isDefault ? [{ file: path, exported: 'default' }] : [])]
+      const seen = new Set(carriers.map(({ file, exported }) => `${file}#${exported}`))
+      for (let i = 0; i < carriers.length; i++) {
+        const { file, exported } = carriers[i]!
+        for (const user of code) {
+          for (const imported of importsIn(user.path))
+            if (imported.file === file)
+              for (const binding of imported.names) if (binding.imported === exported) out.push({ path: user.path, local: binding.local })
+          for (const reexported of reexportsIn(user.path)) {
+            if (reexported.file !== file) continue
+            const as =
+              reexported.names === '*'
+                ? exported === 'default'
+                  ? []
+                  : [exported]
+                : reexported.names.filter(binding => binding.imported === exported).map(binding => binding.exported)
+            for (const next of as)
+              if (!seen.has(`${user.path}#${next}`)) {
+                seen.add(`${user.path}#${next}`)
+                carriers.push({ file: user.path, exported: next })
+              }
+          }
+        }
+      }
+      return out
+    }
     // whether code at `index` runs on a change: it sits in a Payload hook entry, or is the value of a const (`const bust =
     // bustTags(…)`) or the body of a function that is set as a hook, directly or through the functions that call it
     const reachesHook = (path: string, index: number, seen = new Set<string>()): boolean => {
       const text = texts.get(path) ?? ''
       if (inHookSlot(text, index)) return true
       const assigned = text.slice(0, index).match(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*(?:await\s+)?$/)?.[1]
-      return [assigned, innermost(path, index)?.name].some(name => name !== undefined && usedInHook(path, name, seen))
+      // a list or object a const holds (`const afterChange = [bustTags('pages')]`), named in a hook entry later
+      const holders = [...text.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;\n]+)?=\s*([[{])/g)]
+        .filter(match => {
+          const open = match.index + match[0].length - 1
+          const end = closing(text, open)
+          return open < index && (end < 0 || index < end)
+        })
+        .map(match => match[1]!)
+      return [assigned, innermost(path, index)?.name, ...holders].some(name => name !== undefined && usedInHook(path, name, seen))
     }
     const usedInHook = (path: string, name: string, seen: Set<string>) => {
       if (seen.has(`${path}#${name}`)) return false
