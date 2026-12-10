@@ -48,8 +48,11 @@ const job = (over: Partial<CheckJob['request']> = {}, checkouts: CheckJob['check
   checkouts,
 })
 
-/** A process whose stdout is the given lines; `hold` keeps it running until it is killed. */
-function fakeProc(lines: string[], { code = 0, stderr = '', hold = false } = {}): Proc & { killed: boolean } {
+/**
+ * A process whose stdout is the given lines; `hold` keeps it running until it is killed. `gone` is when all it started
+ * has exited too: at once unless given.
+ */
+function fakeProc(lines: string[], { code = 0, stderr = '', hold = false, gone = Promise.resolve() } = {}): Proc & { killed: boolean } {
   let release!: () => void
   const killed = new Promise<void>(resolve => (release = resolve))
   const proc = {
@@ -65,6 +68,7 @@ function fakeProc(lines: string[], { code = 0, stderr = '', hold = false } = {})
     },
     exited: hold ? killed.then(() => null) : Promise.resolve(code),
     stderr: Promise.resolve(stderr),
+    gone: (ms: number) => Promise.race([gone.then(() => true), Bun.sleep(ms).then(() => false)]),
   }
   return proc
 }
@@ -149,7 +153,15 @@ async function harness(
     which: () => null,
     psiKey: 'psi-key-0123456789',
     // the runner's environment: only the allowlisted part reaches a check
-    environment: { PATH: '/usr/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude'), RUNNER_SECRET: 'not-for-checks', GITHUB_TOKEN: 'ghp_personal' },
+    environment: {
+      PATH: '/usr/bin',
+      HOME: home,
+      CLAUDE_CONFIG_DIR: join(home, '.claude'),
+      RUNNER_SECRET: 'not-for-checks',
+      GITHUB_TOKEN: 'ghp_personal',
+      ANTHROPIC_API_KEY: 'sk-ant-runner',
+      CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat-runner',
+    },
     signals: h.signals,
     exit: (code: number) => h.exits.push(code),
     log: (line: string) => h.logs.push(line),
@@ -184,7 +196,7 @@ test('websites first and alone with their bypass secret, then each repo on a fre
   // the website: checked first, with its bypass secret and nothing of a repo set up yet
   const [website, repo] = h.spawned
   expect(website!.argv).toEqual(['/opt/bun', '/opt/just-standards/engine/cli/standards.ts', 'check', 'acme', '--json', '--workspace', ws, '--asset', 'www'])
-  // an allowlisted environment (no RUNNER_SECRET, no personal GITHUB_TOKEN), in a process group of its own
+  // an allowlisted environment (no RUNNER_SECRET, no personal GITHUB_TOKEN, no Anthropic key or token), in a process group of its own
   const base = { PATH: '/usr/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude') }
   expect(website!.env).toEqual({
     ...base,
@@ -416,6 +428,59 @@ test('SIGTERM mid-run kills the checks, removes what the run made, then exits', 
   expect(h.exec.map(e => e.argv.slice(1).join(' '))).toContain(`-C ${repoDir} worktree remove --force ${join(dir, '.worktrees', 'std-site')}`)
   await done
   expect(h.signals.listenerCount('SIGTERM')).toBe(0)
+})
+
+test('on a signal, the run’s folder is removed only once its checks have exited, all they started too', async () => {
+  let allGone!: () => void
+  const held = fakeProc([], { hold: true, gone: new Promise<void>(resolve => (allGone = resolve)) })
+  const { h, ctx, home } = await harness([held])
+  ctx.spawn = () => {
+    setTimeout(() => h.signals.emit('SIGTERM'), 5)
+    return held
+  }
+  const run = job({ onlyAssets: ['www'] })
+  const dir = checkRunDir(join(home, 'data'), run.id)
+  const done = runCheckJob(run, { ...ctx, killWaitMs: 5000 })
+  while (!held.killed) await Bun.sleep(2)
+  // killed, but a browser it started is still exiting: the folder stays
+  await Bun.sleep(50)
+  expect(await gone(dir)).toBe(false)
+  expect(h.exits).toEqual([])
+  allGone()
+  while (!h.exits.length) await Bun.sleep(2)
+  expect(await gone(dir)).toBe(true)
+  await done
+})
+
+test('a check that won’t exit holds up the cleanup only a few seconds', async () => {
+  const held = fakeProc([], { hold: true, gone: new Promise<void>(() => undefined) })
+  const { h, ctx, home } = await harness([held])
+  ctx.spawn = () => {
+    setTimeout(() => h.signals.emit('SIGINT'), 5)
+    return held
+  }
+  const run = job({ onlyAssets: ['www'] })
+  const done = runCheckJob(run, { ...ctx, killWaitMs: 100 })
+  while (!h.exits.length) await Bun.sleep(2)
+  expect(h.exits).toEqual([130])
+  expect(await gone(checkRunDir(join(home, 'data'), run.id))).toBe(true)
+  expect(h.logs.join('\n')).toContain('still exiting')
+  await done
+})
+
+test('an app that keeps answering 5xx doesn’t keep the run alive: after 2 minutes unheard it is stopped', async () => {
+  const held = fakeProc(['a line'], { hold: true })
+  const { h, ctx } = await harness([held])
+  let clock = 0
+  ctx.client.reportCheck = async () => {
+    clock += 30_000
+    throw new ApiError('/api/v1/runner/checks/run/report answered 503 Service Unavailable', 503)
+  }
+  await runCheckJob(job({ onlyAssets: ['www'] }), { ...ctx, now: () => clock })
+  expect(held.killed).toBe(true)
+  expect(h.logs.join('\n')).toContain('hasn’t heard from this run in 2 minutes')
+  // stopped as lost: no finish
+  expect(h.finished).toEqual([])
 })
 
 test('without a PSI key of its own, a website’s log says so; private packages are read with the machine’s gh sign-in', async () => {
