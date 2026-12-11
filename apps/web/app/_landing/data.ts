@@ -17,15 +17,6 @@ type Kind = 'website' | 'webapp' | 'repo'
 /** A cell's state on the landing: the app's own states, minus the ones a sample needs no word for. */
 export type SampleState = 'pass' | 'fail' | 'running' | 'pr-open' | 'waived' | 'na'
 
-export const SAMPLE_LABEL: Record<SampleState, string> = {
-  pass: 'Pass',
-  fail: 'Fail',
-  running: 'Worker on it',
-  'pr-open': 'PR open',
-  waived: 'Waived',
-  na: 'Not applicable',
-}
-
 /** The packs the hero grid shows, and how many of each pack's items. */
 const GRID_PACKS = ['security', 'seo', 'performance', 'accessibility', 'content', 'repo']
 const PER_PACK = 5
@@ -110,8 +101,6 @@ export function heroGrid(packs: LoadedPack[] = builtinPacks()): { groups: GridGr
     rows,
   }
 }
-
-export const kindWord = (kind: Kind) => KIND_WORD[kind]
 
 /** The counts the page quotes: packs, items, and items by severity. */
 export function counts(packs: LoadedPack[] = builtinPacks()) {

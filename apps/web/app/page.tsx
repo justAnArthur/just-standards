@@ -5,9 +5,11 @@ import { currentUser, githubReady } from '../src/auth/index.ts'
 import { env } from '../src/env/index.ts'
 import { Cell } from './_landing/cell.tsx'
 import { CopyCommand } from './_landing/copy-command.tsx'
-import { counts, itemsByKind, packTiles, type SampleState, sampleBusinesses, sheet } from './_landing/data.ts'
+import { counts, itemsByKind, packTiles, sampleBusinesses, sheet } from './_landing/data.ts'
 import { Grid } from './_landing/grid.tsx'
 import { Rail, type RailProduct } from './_landing/rail.tsx'
+import { type LogLine, RunLog } from './_landing/run-log.tsx'
+import { type RunStep, RunTrack } from './_landing/run-track.tsx'
 import { SignInButton } from './_landing/sign-in-button.tsx'
 import './_landing/landing.css'
 
@@ -32,7 +34,7 @@ function Mark() {
   )
 }
 
-const RUN: { state: SampleState | 'checking'; label: string; object: string; text: string }[] = [
+const RUN: RunStep[] = [
   { state: 'fail', label: 'Fail', object: 'security/headers', text: 'The check keeps the evidence: which response, which header, on which page.' },
   { state: 'running', label: 'Worker on it', object: 'sonnet-fixer', text: 'Claude Code fixes it in its own worktree, with the item’s recipe.' },
   { state: 'pr-open', label: 'PR open', object: 'std:security/headers', text: 'A labelled pull request; the worker waits for CI and fixes what fails.' },
@@ -41,23 +43,11 @@ const RUN: { state: SampleState | 'checking'; label: string; object: string; tex
 ]
 
 /** A fix run as the web app shows it. Sample lines, labelled so on the page. */
-const RUN_LOG: { mark: string; text: ReactNode; tone?: 'ask' | 'pass' | 'fail' }[] = [
+const RUN_LOG: LogLine[] = [
   { mark: '✕', tone: 'fail', text: 'Checked security/headers on Shop website: fail' },
   { mark: '✓', text: 'Worktree .worktrees/std-headers, dependencies installed from the lockfile' },
   { mark: '…', text: 'Claude Code reads next.config.ts and the recipe’s owning layer' },
-  {
-    mark: '?',
-    tone: 'ask',
-    text: (
-      <>
-        Claude Code asks for <code>Bash(bun run build)</code>, which the preset doesn’t allow
-        <span className="ls-log-answers" aria-hidden="true">
-          <span>Allow</span>
-          <span>Deny</span>
-        </span>
-      </>
-    ),
-  },
+  { mark: '?', tone: 'ask', text: null },
   { mark: '✓', text: 'Pull request opened, labelled std:security/headers; CI passed' },
   { mark: '✓', tone: 'pass', text: 'Checked on the pull request’s preview: pass' },
 ]
@@ -253,18 +243,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               </div>
             </header>
             <div className="ls-run-track">
-              <ol className="ls-run-list">
-                {RUN.map(step => (
-                  <li key={step.label} data-state={step.state}>
-                    <span className="ls-run-cell" aria-hidden="true">
-                      <Cell state={step.state} className="ls-run-glyph" />
-                    </span>
-                    <h3>{step.label}</h3>
-                    <span className="ls-run-where">{step.object}</span>
-                    <p>{step.text}</p>
-                  </li>
-                ))}
-              </ol>
+              <RunTrack steps={RUN} />
               <div className="ls-run-loop">
                 <svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M 300 0 V 30 H 0 V 4" vectorEffect="non-scaling-stroke" />
@@ -280,19 +259,15 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </section>
 
           <section id="runner" className="ls-band" aria-labelledby="runner-title">
-            <figure className="ls-log">
-              <figcaption>Sample run · Shop website · sonnet-fixer</figcaption>
-              <ol>
-                {RUN_LOG.map((line, index) => (
-                  <li key={index} data-tone={line.tone}>
-                    <span className="ls-log-mark" aria-hidden="true">
-                      {line.tone === 'pass' ? <Cell state="pass" size="small" /> : line.mark}
-                    </span>
-                    <span>{line.text}</span>
-                  </li>
-                ))}
-              </ol>
-            </figure>
+            <RunLog
+              caption="Sample run · Shop website · sonnet-fixer"
+              lines={RUN_LOG}
+              ask={
+                <>
+                  Claude Code asks for <code>Bash(bun run build)</code>, which the preset doesn’t allow
+                </>
+              }
+            />
             <header className="ls-product-text">
               <p className="ls-product-name">
                 <Cell state="running" size="small" />
