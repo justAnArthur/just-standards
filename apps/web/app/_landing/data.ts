@@ -145,13 +145,27 @@ export const packTiles = (packs: LoadedPack[] = builtinPacks()) =>
 
 /** The hero grid's sample assets, grouped by business: every checked cell's state, and how many pass. */
 export function sampleBusinesses() {
-  const { rows } = heroGrid()
+  const { groups, rows } = heroGrid()
   const names = [...new Set(rows.map(row => row.name.split(' ')[0]!))]
   return names.map(name => {
     const own = rows.filter(row => row.name.startsWith(`${name} `))
-    const states = own.flatMap(row => row.cells.map(cell => cell.state)).filter(state => state !== 'na')
-    const counted = states.filter(state => state !== 'waived')
-    return { name, assets: own.length, states, passing: counted.filter(state => state === 'pass').length, counted: counted.length }
+    const counted = own.flatMap(row => row.cells.map(cell => cell.state)).filter(state => state !== 'na' && state !== 'waived')
+    return {
+      name,
+      passing: counted.filter(state => state === 'pass').length,
+      failing: counted.filter(state => state === 'fail').length,
+      counted: counted.length,
+      // each asset folded to one cell per pack, as the phone's grid shows it
+      assets: own.map(row => ({
+        name: row.name,
+        kind: row.kind,
+        packs: groups.map(group => ({
+          pack: group.pack,
+          title: group.title,
+          state: worstState(row.cells.filter(cell => cell.key.startsWith(`${group.pack}/`)).map(cell => cell.state)),
+        })),
+      })),
+    }
   })
 }
 

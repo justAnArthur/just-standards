@@ -1,4 +1,5 @@
 // The product shot: sample assets × real items of six packs, one cell (ACTIVE) played from fail to pass.
+import { Cell } from './cell.tsx'
 import { ACTIVE, heroGrid, kindWord, SAMPLE_LABEL, type SampleState, worstState } from './data.ts'
 
 const LEGEND: SampleState[] = ['pass', 'fail', 'running', 'pr-open', 'waived', 'na']
@@ -30,7 +31,7 @@ export function Grid({ done = false }: { done?: boolean }) {
             <ul className="ls-legend" aria-label="Cell states">
               {LEGEND.map(state => (
                 <li key={state}>
-                  <span className="ls-cell" data-state={state} aria-hidden="true" />
+                  <Cell state={state} size="small" />
                   {SAMPLE_LABEL[state]}
                 </li>
               ))}
@@ -86,13 +87,13 @@ export function Grid({ done = false }: { done?: boolean }) {
                     return [
                       <td key={cell.key} data-pack={pack}>
                         {isPlayed ? (
-                          <span className="ls-cell ls-played" title={`${cell.label}: fixed by a worker`} aria-hidden="true">
+                          <span className="ls-played" title={`${cell.label}: fixed by a worker`} aria-hidden="true">
                             {played.map(state => (
-                              <span key={state} className="ls-cell ls-play" data-state={state} data-step={state} />
+                              <Cell key={state} state={state} className={`ls-play ls-play-${state}`} />
                             ))}
                           </span>
                         ) : (
-                          <span className="ls-cell" data-state={cell.state} title={`${cell.label}: ${SAMPLE_LABEL[cell.state]}`} aria-hidden="true" />
+                          <Cell state={cell.state} />
                         )}
                         <span className="ls-sr">
                           {cell.label}: {isPlayed ? 'Fail, then fixed by a worker and passed' : SAMPLE_LABEL[cell.state]}
@@ -131,13 +132,13 @@ export function Grid({ done = false }: { done?: boolean }) {
                     return (
                       <td key={group.pack}>
                         {isPlayed ? (
-                          <span className="ls-cell ls-played" aria-hidden="true">
+                          <span className="ls-played" aria-hidden="true">
                             {played.map(step => (
-                              <span key={step} className="ls-cell ls-play" data-state={step} data-step={step} />
+                              <Cell key={step} state={step} className={`ls-play ls-play-${step}`} />
                             ))}
                           </span>
                         ) : (
-                          <span className="ls-cell" data-state={state} aria-hidden="true" />
+                          <Cell state={state} />
                         )}
                         <span className="ls-sr">
                           {group.title}: {isPlayed ? 'Fail, then fixed by a worker and passed' : SAMPLE_LABEL[state]}

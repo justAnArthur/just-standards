@@ -140,7 +140,7 @@
   min-height: 52px;
   padding: 0 1.5rem;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   background: var(--ink);
   color: var(--ground);
   cursor: pointer;
@@ -198,35 +198,37 @@
   color: var(--muted);
 }
 
-/* Cells: the unit of the page. */
-.ls-cell {
-  display: inline-block;
-  width: 14px;
-  aspect-ratio: 1;
-  background: var(--quiet);
+/* Cells: the app's own (StateCell.Glyph from the standards kit); this is only the "doesn't apply" dot beside them. */
+.ls-na {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   flex: none;
 }
-.ls-cell[data-state='pass'] {
-  background: var(--pass);
+.ls-na span {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--ink) 30%, transparent);
 }
-.ls-cell[data-state='fail'] {
-  background: var(--fail);
+.ls-na-small {
+  width: 16px;
+  height: 16px;
 }
-.ls-cell[data-state='running'] {
-  background: var(--running);
+
+/* Rounded like the app: boxes at the kit's radius, panels a step rounder. */
+.ls-log,
+.ls-status,
+.ls-members,
+.ls-sheet,
+.ls-command {
+  border-radius: 14px;
 }
-.ls-cell[data-state='pr-open'] {
-  background: var(--pr);
-}
-.ls-cell[data-state='waived'] {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--muted);
-}
-.ls-cell[data-state='na'] {
-  background: color-mix(in oklab, var(--ink) 20%, transparent);
-}
-.ls-cell[data-state='checking'] {
-  background: var(--muted);
+.ls p code,
+.ls li code {
+  border-radius: 4px;
 }
 
 /* Hero (after ora.ai): the mission centred, one line under it, the two actions, the numbers, then the product
@@ -327,9 +329,6 @@
   align-items: center;
   gap: 0.45rem;
 }
-.ls-legend .ls-cell {
-  width: 12px;
-}
 .ls-grid-scroll {
   overflow: hidden;
 }
@@ -364,11 +363,6 @@
 .ls-grid-compact td {
   text-align: center;
   vertical-align: middle;
-}
-.ls-grid-compact .ls-cell {
-  width: 24px;
-  height: 24px;
-  display: inline-block;
 }
 .ls-grid-compact .ls-grid-active th,
 .ls-grid-compact .ls-grid-active td {
@@ -428,10 +422,77 @@
 .ls-grid-cut-3 {
   display: none;
 }
-.ls-grid td .ls-cell {
-  width: 100%;
-  max-width: 34px;
+.ls-grid td > *,
+.ls-grid-compact td > * {
+  display: flex;
+  margin: 0 auto;
+}
+.ls-grid-active th,
+.ls-grid-active td,
+.ls-grid .ls-grid-active .ls-grid-gap {
+  background: var(--row) !important;
+}
+
+/* The played cell: four squares stacked, each later one appearing on top of the last; the label beside the row
+   follows. The final state (pass) is what reduced motion and a stopped animation show. */
+.ls-played {
+  position: relative;
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-box);
+  /* the one cell the hero plays: ringed, so its end state reads in a still too */
+  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink);
+}
+.ls-play {
+  position: absolute !important;
+  inset: 0;
+  opacity: 0;
+}
+.ls-play-fail {
+  opacity: 1;
+  animation: ls-out 160ms ease 1.6s forwards;
+}
+.ls-play-running {
+  animation:
+    ls-in 220ms ease 1.4s forwards,
+    ls-out 160ms ease 2.6s forwards;
+}
+.ls-play-pr-open {
+  animation:
+    ls-in 220ms ease 2.4s forwards,
+    ls-out 160ms ease 3.6s forwards;
+}
+.ls-play-pass {
+  animation: ls-in 220ms ease 3.4s forwards;
+}
+.ls-grid-status {
   display: block;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.ls-grid td {
+  padding: 0 2px;
+  vertical-align: middle;
+  text-align: center;
+}
+.ls-col-asset {
+  width: clamp(9.5rem, 18vw, 17rem);
+}
+.ls-col-gap,
+.ls-grid .ls-grid-gap {
+  width: 0.9rem;
+  padding: 0;
+  background: var(--ground) !important;
+}
+.ls-grid-cut-2,
+.ls-grid-cut-3 {
+  display: none;
+}
+.ls-grid td > *,
+.ls-grid-compact td > * {
+  display: flex;
   margin: 0 auto;
 }
 .ls-grid-active th,
@@ -507,9 +568,12 @@
   .ls-play-label {
     animation: none !important;
   }
-  .ls-play[data-step='pass'],
+  .ls-play-pass,
   .ls-play-label[data-step='pass'] {
     opacity: 1;
+  }
+  .ls-play-fail {
+    opacity: 0;
   }
   .ls-play-label[data-step='fail'] {
     opacity: 0;
@@ -535,12 +599,6 @@
   font-size: 16px;
   font-weight: 600;
   color: var(--ink);
-}
-.ls-product-name::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: var(--ink);
 }
 .ls-product-action {
   display: flex;
@@ -608,7 +666,7 @@
 }
 .ls-checks .ls-severity {
   grid-column: 1 / -1;
-  margin-top: calc(-1 * clamp(2.5rem, 5vw, 4rem) + 1rem);
+  margin-bottom: calc(-1 * clamp(2.5rem, 5vw, 4rem) + 1rem);
 }
 .ls-checks .ls-head .ls-product-action {
   grid-column: 1 / span 6;
@@ -690,30 +748,32 @@
 .ls-index-cells span {
   width: 14px;
   height: 14px;
+  border-radius: var(--radius-glyph);
   background: var(--ink);
 }
 .ls-index-cells [data-severity='should'] {
-  background: color-mix(in oklab, var(--ink) 45%, transparent);
+  background: color-mix(in oklab, var(--ink) 55%, transparent);
 }
 .ls-index-cells [data-severity='nice'] {
-  background: color-mix(in oklab, var(--ink) 30%, transparent);
+  background: color-mix(in oklab, var(--ink) 25%, transparent);
 }
 .ls-kind-cells span,
 .ls-severity li::before {
   width: 18px;
   height: 18px;
+  border-radius: var(--radius-glyph);
   background: var(--ink);
 }
 .ls-severity [data-severity='should']::before,
 .ls-kind-cells [data-severity='should'] {
-  background: color-mix(in oklab, var(--ink) 45%, transparent);
+  background: color-mix(in oklab, var(--ink) 55%, transparent);
 }
 .ls-severity [data-severity='nice']::before,
 .ls-kind-cells [data-severity='nice'] {
-  background: color-mix(in oklab, var(--ink) 30%, transparent);
+  background: color-mix(in oklab, var(--ink) 25%, transparent);
 }
 .ls-severity {
-  grid-column: 8 / span 5;
+  grid-column: 1 / -1;
   display: flex;
   gap: 1.5rem;
   font-size: 15px;
@@ -789,8 +849,12 @@
   line-height: 1.5rem;
 }
 .ls-log li[data-tone='pass'] .ls-log-mark {
-  color: var(--ground);
-  background: var(--pass);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ls-nowrap {
+  white-space: nowrap;
 }
 .ls-log-answers {
   display: flex;
@@ -798,6 +862,7 @@
   padding-top: 0.6rem;
 }
 .ls-log-answers span {
+  border-radius: 8px;
   background: var(--ink);
   color: var(--ground);
   padding: 0.3rem 0.9rem;
@@ -861,6 +926,17 @@
 .ls-index-items {
   color: var(--muted);
   font-size: 16px;
+}
+/* In the suite the index is a dense table of packs: one line of item names each. */
+@media (min-width: 1101px) {
+  .ls-suite .ls-index {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: var(--gap);
+  }
+  .ls-suite > .ls-team {
+    padding-left: 0;
+    padding-right: 0;
+  }
 }
 .ls-index-own .ls-index-items {
   color: var(--ink);
@@ -951,6 +1027,118 @@
   color: var(--muted);
 }
 
+/* Inside the suite the samples sit on a tone-step panel, so their inset is the panel's own. */
+.ls-suite .ls-log,
+.ls-suite .ls-status {
+  background: var(--sheet);
+}
+@media (min-width: 1101px) {
+/* Runner: copy left, log right, top-aligned. */
+.ls-suite .ls-band {
+  align-items: start;
+}
+.ls-suite .ls-band .ls-command code {
+  white-space: normal;
+}
+.ls-suite .ls-band .ls-product-text {
+  grid-column: 1 / span 5;
+  grid-row: 1;
+  max-width: none;
+}
+.ls-suite .ls-band .ls-log {
+  grid-column: 6 / -1;
+  grid-row: 1;
+}
+}
+
+/* The suite: the five products on the right, a rail on the left that names them and marks the one in view. */
+.ls-suite {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  padding: 0 var(--margin);
+}
+.ls-rail {
+  grid-column: 1 / span 3;
+  grid-row: 1 / span 5;
+  align-self: start;
+  position: sticky;
+  top: 1.5rem;
+  margin-top: var(--gap);
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+.ls-rail ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.ls-rail li a {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 0.85rem;
+  align-items: start;
+  padding: 0.7rem 0.85rem;
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--muted);
+  transition: background 140ms ease, color 140ms ease;
+}
+.ls-rail li a > span:last-child {
+  display: flex;
+  flex-direction: column;
+}
+.ls-rail b {
+  font-size: 22px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.ls-rail li a span span {
+  font-size: 15px;
+}
+.ls-rail li a:hover {
+  color: var(--ink);
+}
+.ls-rail [aria-current] a {
+  background: var(--row);
+  color: var(--ink);
+}
+.ls-rail .ls-button-link {
+  align-self: start;
+  margin-left: 0.85rem;
+}
+.ls-suite > section {
+  grid-column: 4 / -1;
+  padding-left: 0;
+  padding-right: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+.ls-suite > .ls-band,
+.ls-suite > .ls-cli {
+  background: transparent;
+  padding-top: var(--gap);
+  padding-bottom: 0;
+  margin-top: 0;
+}
+.ls-suite .ls-product-name {
+  display: none;
+}
+.ls-suite .ls-head > * {
+  grid-row: auto !important;
+}
+.ls-suite .ls-head h2 {
+  grid-column: 1 / -1;
+}
+.ls-suite .ls-head > p:not(.ls-product-name),
+.ls-suite .ls-head .ls-product-action {
+  grid-column: 1 / span 8;
+  grid-row: auto;
+  justify-self: start;
+}
+
 /* Teams: the words and the action on the left, a sample account's people and one waiver on the right. */
 .ls-team {
   display: grid;
@@ -982,18 +1170,18 @@
   font-size: 15px;
   padding-bottom: 1rem;
 }
-.ls-members table {
+.ls-members > table {
   width: 100%;
   border-collapse: collapse;
 }
-.ls-members th,
-.ls-members td {
+.ls-members > table th,
+.ls-members > table td {
   text-align: left;
   padding: 0.55rem 1rem 0.55rem 0;
   font-size: 18px;
   vertical-align: top;
 }
-.ls-members th {
+.ls-members > table th {
   font-weight: 600;
 }
 .ls-approver {
@@ -1012,14 +1200,20 @@
   font-size: 18px;
   padding-bottom: 0.5rem;
 }
-.ls-business-cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+.ls-business-grid {
+  width: auto;
+  border-collapse: collapse;
 }
-.ls-business-cells .ls-cell {
-  width: 14px;
-  height: 14px;
+.ls-business-grid th {
+  text-align: left;
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--muted);
+  padding: 0.2rem 1rem 0.2rem 0;
+  white-space: nowrap;
+}
+.ls-business-grid td {
+  padding: 0.2rem 0.15rem;
 }
 .ls-waiver-tag {
   font-weight: 600;
@@ -1033,22 +1227,18 @@
 .ls-log li[data-tone='fail'] .ls-log-mark {
   color: var(--fail);
 }
-.ls-members th {
+.ls-members > table th {
   white-space: nowrap;
 }
 .ls-waiver {
   display: grid;
-  grid-template-columns: 18px 1fr;
+  grid-template-columns: 24px 1fr;
   gap: 0.75rem;
   align-items: start;
   padding-top: 1.25rem;
   font-size: 15px;
 }
-.ls-waiver .ls-cell {
-  width: 18px;
-  height: 18px;
-  margin-top: 0.15rem;
-}
+
 
 /* Questions: a ruled table, the question on the left, the answer on the right. */
 .ls-faq {
@@ -1188,7 +1378,7 @@
 .ls-run-list {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1.5rem;
+  gap: 1rem;
   position: relative;
 }
 .ls-run-list::before {
@@ -1211,26 +1401,37 @@
   display: block;
   width: 6rem;
   height: 6rem;
-  background: var(--quiet);
+  border-radius: 18px;
   box-shadow: 0 0 0 8px var(--ground);
 }
-.ls-run-cell[data-state='fail'] {
-  background: var(--fail);
-}
-.ls-run-cell[data-state='running'] {
-  background: var(--running);
-}
-.ls-run-cell[data-state='pr-open'] {
-  background: var(--pr);
-}
-.ls-run-cell[data-state='checking'] {
+.ls-run-cell {
   background: var(--ground);
-  box-shadow:
-    inset 0 0 0 10px var(--pr),
-    0 0 0 8px var(--ground);
 }
-.ls-run-cell[data-state='pass'] {
-  background: var(--pass);
+/* the app's glyph, drawn at the track's size */
+.ls .ls-run-glyph {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 18px;
+}
+.ls .ls-run-glyph svg {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.ls .ls-run-glyph > span[style] {
+  width: 3rem !important;
+  height: 3rem !important;
+}
+.ls .ls-run-glyph path {
+  stroke-width: 2;
+}
+/* the track is a still: the checking glyph shows its whole figure, not a frame of the spin */
+.ls .ls-run-glyph .spinner-glyph {
+  animation: none;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+.ls .ls-run-glyph span {
+  font-size: 2rem;
 }
 .ls-run-list h3 {
   font-size: 20px;
@@ -1239,7 +1440,8 @@
   padding-top: 0.75rem;
 }
 .ls-run-where {
-  font-weight: 600;
+  font-size: 15px;
+  color: var(--muted);
 }
 .ls-run-object {
   align-self: start;
@@ -1380,6 +1582,23 @@
   .ls-index {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .ls-rail {
+    display: none;
+  }
+  .ls-suite {
+    display: block;
+    padding: 0;
+  }
+  .ls-suite > section {
+    padding-left: var(--margin);
+    padding-right: var(--margin);
+  }
+  .ls-suite .ls-product-name {
+    display: flex;
+  }
+  .ls-suite .ls-head > * {
+    grid-column: 1 / -1 !important;
+  }
   .ls-faq dt,
   .ls-faq dd {
     grid-column: 1 / -1;
@@ -1501,9 +1720,18 @@
     grid-template-columns: 3.5rem 1fr;
     column-gap: 1rem;
   }
-  .ls-run-cell {
+  .ls-run-cell,
+  .ls .ls-run-glyph {
     width: 3.5rem;
     height: 3.5rem;
+    border-radius: 12px;
+  }
+  .ls .ls-run-glyph svg {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .ls .ls-run-glyph span {
+    font-size: 1.2rem;
   }
   .ls-run-list li:not(:last-child)::after {
     left: calc(1.75rem - 1px);
@@ -1522,17 +1750,17 @@
   .ls-nav .ls-button-link {
     white-space: nowrap;
   }
-  .ls-members tr,
-  .ls-members th,
-  .ls-members td {
+  .ls-members > table tr,
+  .ls-members > table th,
+  .ls-members > table td {
     display: block;
     padding-right: 0;
   }
-  .ls-members tr {
+  .ls-members > table tr {
     padding: 0.5rem 0;
   }
-  .ls-members th,
-  .ls-members td {
+  .ls-members > table th,
+  .ls-members > table td {
     padding: 0;
   }
   .ls-head-centre > * {
@@ -1541,8 +1769,8 @@
   .ls-close h2 {
     font-size: 2.6rem;
   }
-  .ls-members th,
-  .ls-members td {
+  .ls-members > table th,
+  .ls-members > table td {
     font-size: 16px;
   }
   .ls-grid tr[data-kind='repo'] {
