@@ -64,3 +64,13 @@ export async function above(co: Checkout, names: readonly string[]): Promise<str
     }
   return found
 }
+
+/**
+ * The files above a local checkout's folder (from `above`) that git tracks, nearest first: an ignored or untracked file
+ * above a monorepo app isn't the repo's.
+ */
+export async function trackedAbove(co: Checkout, names: readonly string[]): Promise<string[]> {
+  const kept: string[] = []
+  for (const path of await above(co, names)) if ((await run(['git', 'ls-files', '--error-unmatch', path], co.where)).ok) kept.push(path)
+  return kept
+}
