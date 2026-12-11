@@ -59,12 +59,19 @@ test('a source’s packs and items are read as data, pinned to a commit', async 
 test('an item is read as the engine reads it: tags, or the older category, give its category', async () => {
   const api = new FakeRepo({
     'packs/integrity/pack.yml': 'id: integrity\nversion: 1\ntitle: Integrity\nitems: [fail-closed-config, old-form]\n',
-    'packs/integrity/items/fail-closed-config/item.yml': item('fail-closed-config', 'tags: [security, stack]'),
+    'packs/integrity/items/fail-closed-config/item.yml': item('fail-closed-config', 'tags: [security, stack]\nhistory: true'),
     'packs/integrity/items/old-form/item.yml': item('old-form', 'category: legal'),
   })
   const [fresh, old] = (await readSource(api, 'o/r', undefined)).packs[0]!.items
-  expect(fresh).toMatchObject({ key: 'integrity/fail-closed-config', tags: ['security', 'stack'], category: 'security', fix: 'propose', severity: 'should' })
-  expect(old).toMatchObject({ key: 'integrity/old-form', tags: ['legal'], category: 'legal', fix: 'auto' })
+  expect(fresh).toMatchObject({
+    key: 'integrity/fail-closed-config',
+    tags: ['security', 'stack'],
+    category: 'security',
+    fix: 'propose',
+    severity: 'should',
+    history: true,
+  })
+  expect(old).toMatchObject({ key: 'integrity/old-form', tags: ['legal'], category: 'legal', fix: 'auto', history: false })
   await expect(
     readSource(new FakeRepo({ 'packs/a/pack.yml': 'id: a\nversion: 1\ntitle: A\nitems: [x]\n', 'packs/a/items/x/item.yml': item('x', '') }), 'o/r', undefined),
   ).rejects.toThrow('packs/a/items/x/item.yml: tags: give tags (or the older category)')
