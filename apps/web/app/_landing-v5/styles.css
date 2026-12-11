@@ -494,6 +494,9 @@
   line-height: 1;
   flex: none;
 }
+.lv-inline-note {
+  display: none;
+}
 .lv-marked > .lv-pin {
   position: absolute;
   top: -1.1rem;
@@ -579,7 +582,6 @@
 /* Who it's for: an index of four rows, the name large in the serif, the situation beside it. */
 .lv-for,
 .lv-how,
-.lv-fit,
 .lv-standards,
 .lv-faq {
   padding: var(--gap) var(--margin) 0;
@@ -716,29 +718,6 @@
   color: var(--muted);
 }
 
-/* How it fits: the heading on the left, three answers stacked on the right. */
-.lv-fit {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 2rem;
-}
-.lv-fit h2 {
-  grid-column: 1 / span 5;
-}
-.lv-fit dl {
-  grid-column: 7 / span 6;
-  display: flex;
-  flex-direction: column;
-  gap: 2.25rem;
-}
-.lv-fit dt {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  padding-bottom: 0.4rem;
-}
-
 /* The standards: the numbers as sentences beside the heading, then every pack as a line of contents. */
 .lv-standards-head {
   display: grid;
@@ -812,13 +791,13 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 1.5rem;
-  row-gap: 2rem;
+  row-gap: 2.5rem;
 }
 .lv-faq h2 {
-  grid-column: 1 / span 5;
+  grid-column: 1 / -1;
 }
 .lv-faq dl {
-  grid-column: 7 / span 6;
+  grid-column: 3 / span 7;
   display: flex;
   flex-direction: column;
   gap: 1.75rem;
@@ -930,6 +909,12 @@
 .lv-lines li > :first-child {
   margin-top: 0.2rem;
 }
+.lv-line-standard {
+  display: block;
+  font-size: 15px;
+  color: var(--muted);
+  padding-top: 0.2rem;
+}
 .lv-lines li[data-state='fail'] .lv-line-title {
   text-decoration: underline wavy var(--red);
   text-decoration-thickness: 1.5px;
@@ -962,10 +947,16 @@
   font-size: 15px;
   font-weight: 400;
   color: var(--muted);
-  text-align: center;
   vertical-align: bottom;
-  padding: 0 0.25rem 0.75rem;
+  padding: 0 0 0.75rem;
   line-height: 1.2;
+  white-space: nowrap;
+}
+.lv-clients-grid thead th:not(:first-child) {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  text-align: left;
+  height: 8.5rem;
 }
 .lv-clients-grid thead th:first-child {
   width: 34%;
@@ -1076,6 +1067,21 @@
   font-size: 28px;
   line-height: 1.2;
 }
+.lv-plain li[data-state='fail'] .lv-plain-words {
+  text-decoration: underline wavy var(--red);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: none;
+}
+.lv-plain-mark {
+  /* inline-block, so the wavy underline of the line above doesn't run through it */
+  display: inline-block;
+  width: 100%;
+  padding-top: 0.6rem;
+  font-style: italic;
+  font-size: 20px;
+  color: var(--red);
+}
 .lv-plain-standard {
   grid-column: 8 / span 5;
   font-size: 16px;
@@ -1103,8 +1109,6 @@
   .lv-marked-page figcaption,
   .lv-standards h2,
   .lv-facts,
-  .lv-fit h2,
-  .lv-fit dl,
   .lv-faq h2,
   .lv-faq dl,
   .lv-middle-head h2,
@@ -1183,12 +1187,6 @@
   .lv-clients-grid tbody th {
     font-size: 20px;
   }
-  .lv-clients-grid thead th {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    text-align: left;
-    height: 7.5rem;
-  }
   .lv-demo li,
   .lv-plain-words,
   .lv-for-note {
@@ -1196,6 +1194,43 @@
   }
   .lv-hero-for {
     order: 3;
+  }
+  .lv-hero-note {
+    display: none;
+  }
+  .lv-inline-note {
+    display: block;
+    padding-top: 0.6rem;
+    font-family: var(--lv-serif), Georgia, serif;
+    font-style: italic;
+    font-size: 20px;
+    line-height: 1.15;
+    color: var(--red);
+  }
+  .lv-inline-note[data-state='pass'] {
+    color: var(--muted);
+    text-decoration: line-through;
+  }
+  .lv-notes .lv-note-hand {
+    display: none;
+  }
+  .lv-how-line {
+    display: block;
+    line-height: 2;
+  }
+  .lv-how-line > [class*='rounded'] {
+    display: inline-flex;
+    vertical-align: middle;
+  }
+  .lv-how-line [aria-hidden='true'] {
+    display: none;
+  }
+  .lv-how-line a {
+    display: block;
+    margin-left: 0;
+  }
+  .lv-faq dl {
+    padding-left: 2.25rem;
   }
   .lv-marked::after {
     inset: -0.3rem -0.4rem;

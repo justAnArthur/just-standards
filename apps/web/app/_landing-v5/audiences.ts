@@ -35,6 +35,8 @@ export interface SamplePage {
 export interface Line {
   item: string
   state: 'pass' | 'fail' | 'waived' | 'pr-open'
+  /** The standard in the reader's words, when its title is too technical for them. */
+  plain?: string
 }
 
 /** The section only this audience's page has, built from their own work. All of it is a labelled sample. */
@@ -49,7 +51,7 @@ export type Middle =
     }
   | { kind: 'launch'; title: string; lead: string; demo: string[]; launch: Line[] }
   | { kind: 'pull'; title: string; lead: string; pull: string; code: Line[]; site: Line[] }
-  | { kind: 'plain'; title: string; lead: string; lines: { item: string; plain: string }[] }
+  | { kind: 'plain'; title: string; lead: string; lines: { item: string; plain: string; fails?: string }[] }
 
 export interface Audience {
   slug: string
@@ -66,8 +68,6 @@ export interface Audience {
   packs: string[]
   sample: SamplePage
   middle: Middle
-  /** How it fits their work, three ways. */
-  fit: { title: string; text: string }[]
   faq: { q: string; a: string }[]
   close: string
 }
@@ -128,33 +128,22 @@ export const AUDIENCES: Audience[] = [
       packs: ['content', 'seo', 'sharing', 'accessibility', 'legal-eu', 'performance'],
       clients: [
         { name: 'Kornblum Bakery', states: ['fail', 'pass', 'fail', 'pass', 'pr-open', 'pass'] },
-        { name: 'Hale Architects', states: ['pass', 'pass', 'fail', 'fail', 'fail', 'pass'] },
+        { name: 'Hale Architects', states: ['pass', 'pass', 'fail', 'pass', 'fail', 'pass'] },
         { name: 'Riverside Clinic', states: ['pass', 'pr-open', 'pass', 'pass', 'pass', 'waived'] },
         { name: 'Fern & Co.', states: ['fail', 'pass', 'pass', 'pass', 'pass', 'pass'] },
       ],
       sheet: {
         client: 'Hale Architects',
         lines: [
-          { item: 'accessibility/alt-text', state: 'fail' },
           { item: 'sharing/og-tags', state: 'fail' },
           { item: 'legal-eu/company', state: 'fail' },
+          { item: 'accessibility/alt-text', state: 'pass' },
           { item: 'content/no-placeholder', state: 'pass' },
           { item: 'seo/titles', state: 'pass' },
           { item: 'performance/cwv', state: 'pass' },
         ],
       },
     },
-    fit: [
-      { title: 'One page for every client', text: 'Each client has its own sites, repo and standards. What needs fixing, across all of them, is on one page.' },
-      {
-        title: 'Fixes land where you work',
-        text: 'Each fix is a pull request on the client’s repo, named after the standard it fixes. You review it and merge it like any other.',
-      },
-      {
-        title: 'A definition of done you can show',
-        text: 'Every standard is a readable page: why it matters, how it’s checked, the sources it was written from. Show clients what you hold their site to.',
-      },
-    ],
     faq: [
       {
         q: 'Can I check a site I didn’t build?',
@@ -199,23 +188,15 @@ export const AUDIENCES: Audience[] = [
       lead: 'An AI builder gets you to the left column in an afternoon. The right column is what a customer, a browser or a regulator checks first.',
       demo: ['The pages load and look right', 'Sign-up takes an email', 'The app does the main thing', 'A link to it works'],
       launch: [
-        { item: 'security/headers', state: 'fail' },
-        { item: 'code-quality/tracked-secrets', state: 'pass' },
-        { item: 'code-quality/secrets-history', state: 'fail' },
-        { item: 'legal-eu/privacy', state: 'fail' },
-        { item: 'legal-eu/cookie-consent', state: 'pass' },
-        { item: 'content/broken-images', state: 'fail' },
-        { item: 'sharing/og-image', state: 'pass' },
+        { item: 'legal-eu/privacy', state: 'fail', plain: 'The sign-up links a privacy policy' },
+        { item: 'content/broken-images', state: 'fail', plain: 'Every image on the page loads' },
+        { item: 'code-quality/secrets-history', state: 'fail', plain: 'No keys left in the code’s history, even deleted ones' },
+        { item: 'security/headers', state: 'pass', plain: 'The browser is told to block common attacks' },
+        { item: 'code-quality/tracked-secrets', state: 'pass', plain: 'No passwords or keys in the code' },
+        { item: 'legal-eu/cookie-consent', state: 'pass', plain: 'Nothing tracks visitors before they agree' },
+        { item: 'sharing/og-image', state: 'pass', plain: 'Shared links show a picture' },
       ],
     },
-    fit: [
-      { title: 'Plain answers', text: 'Each problem says what’s wrong, where, and why it matters, with the evidence the check found.' },
-      {
-        title: 'Fixes you don’t take on faith',
-        text: 'A fix counts only when the standard passes on a preview of the change. Each standard lists the shortcuts a fix may not take.',
-      },
-      { title: 'Your own Claude Code', text: 'Fixes run on your computer, with your Claude Code and your GitHub account, and you watch each one as it runs.' },
-    ],
     faq: [
       {
         q: 'I’m not a developer. Can I use it?',
@@ -266,9 +247,9 @@ export const AUDIENCES: Audience[] = [
       lead: 'The same standards check the agent’s branch and the site it ships to. A pull request that breaks one comes back with the reason; a fix that only looks right on the branch is checked again on the preview.',
       pull: 'Add invoice export · opened by an agent',
       code: [
-        { item: 'code-quality/lint-rules', state: 'fail' },
         { item: 'code-quality/typecheck', state: 'fail' },
         { item: 'code-quality/duplication', state: 'fail' },
+        { item: 'code-quality/lint-rules', state: 'pass' },
         { item: 'architecture/module-seams', state: 'pass' },
         { item: 'code-quality/tracked-secrets', state: 'pass' },
       ],
@@ -278,20 +259,6 @@ export const AUDIENCES: Audience[] = [
         { item: 'accessibility/axe', state: 'pr-open' },
       ],
     },
-    fit: [
-      {
-        title: 'Your tools, really run',
-        text: 'tsc and your linter run on a fresh checkout, with real rules. A check that can’t measure reports an error, never a pass.',
-      },
-      {
-        title: 'Only new problems fail',
-        text: 'A baseline records what a repo already had when it adopted a standard, and it may only shrink. Old debt doesn’t block new work.',
-      },
-      {
-        title: 'You answer, the agent waits',
-        text: 'When Claude Code asks for a tool its preset doesn’t allow, the fix stops until someone answers Allow or Deny in the web app.',
-      },
-    ],
     faq: [
       {
         q: 'Does it replace code review?',
@@ -339,21 +306,14 @@ export const AUDIENCES: Audience[] = [
         { item: 'legal-eu/privacy', plain: 'Every page links a privacy policy that says who you are, why you collect data and what rights people have.' },
         { item: 'legal-eu/accessibility-statement', plain: 'Every page links a page saying how accessible the site is and how to report a problem.' },
         { item: 'accessibility/keyboard', plain: 'Someone who can’t use a mouse can still reach the menu and fill in your forms.' },
-        { item: 'local-business/hours-current', plain: 'The opening hours and holiday notices on the site are the ones on your door.' },
+        {
+          item: 'local-business/hours-current',
+          plain: 'The opening hours and holiday notices on the site are the ones on your door.',
+          fails: 'the sample shop’s hours are from last summer',
+        },
         { item: 'local-business/location-pages', plain: 'Each of your shops has its own page with its address and hours.' },
       ],
     },
-    fit: [
-      {
-        title: 'The rules, named',
-        text: 'The legal and accessibility standards cite what they come from, such as the European Accessibility Act, in force since 28 June 2025.',
-      },
-      {
-        title: 'Found by search and AI',
-        text: 'Current hours, a page for each location and text a crawler can read, so search and AI assistants send people to the right door.',
-      },
-      { title: 'Fixed by whoever builds your site', text: 'Your developer or agency gets each fix to approve. Nothing on your site changes until they do.' },
-    ],
     faq: [
       { q: 'Do I need to be technical?', a: 'To read the results, no. Fixes go to whoever looks after your site’s code, as changes they approve.' },
       {

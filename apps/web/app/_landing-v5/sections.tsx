@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { AUDIENCES, type SamplePage } from './audiences.ts'
 import { contents, counts, standard } from './catalog.ts'
 import { Cell } from './cell.tsx'
+import { CodeText } from './code-text.tsx'
 import { MarkedPage } from './marked-page.tsx'
 import { SignIn } from './sign-in.tsx'
 import './styles.css'
@@ -212,23 +213,6 @@ export function How({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** How it fits one audience's work, three ways. */
-export function Fit({ entries }: { entries: { title: string; text: string }[] }) {
-  return (
-    <section className="lv-fit" aria-labelledby="fit-title">
-      <h2 id="fit-title">How it fits your work</h2>
-      <dl>
-        {entries.map(entry => (
-          <div key={entry.title}>
-            <dt>{entry.title}</dt>
-            <dd>{entry.text}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  )
-}
-
 /** The proof: the real numbers in sentences, then every pack as a line of contents; with `first`, those packs lead. */
 export function Standards({ first }: { first?: string[] }) {
   const total = counts()
@@ -257,7 +241,11 @@ export function Standards({ first }: { first?: string[] }) {
               {line.title}
               <span>{line.count}</span>
             </span>
-            {line.first && <span className="lv-contents-items">{line.titles.slice(0, 4).join(' · ')}</span>}
+            {line.first && (
+              <span className="lv-contents-items">
+                <CodeText text={line.titles.slice(0, 4).join(' · ')} />
+              </span>
+            )}
           </li>
         ))}
       </ul>

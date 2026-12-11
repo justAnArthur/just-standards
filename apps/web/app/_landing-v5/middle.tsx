@@ -4,6 +4,7 @@
 import type { Line, Middle as MiddleData } from './audiences.ts'
 import { contents, standard } from './catalog.ts'
 import { Cell } from './cell.tsx'
+import { CodeText } from './code-text.tsx'
 
 const STATE_WORD: Record<Line['state'], string> = { pass: 'Passes', fail: 'Needs fixing', waived: 'Waived', 'pr-open': 'Fix ready for review' }
 
@@ -13,7 +14,14 @@ function StandardLine({ line }: { line: Line }) {
   return (
     <li data-state={line.state}>
       <Cell state={line.state} size="small" />
-      <span className="lv-line-title">{title}</span>
+      <span className="lv-line-title">
+        {line.plain ?? <CodeText text={title} />}
+        {line.plain && (
+          <span className="lv-line-standard">
+            <CodeText text={title} />
+          </span>
+        )}
+      </span>
       <span className="lv-sr">{STATE_WORD[line.state]}</span>
     </li>
   )
@@ -77,8 +85,11 @@ export function Middle({ data }: { data: MiddleData }) {
           {data.lines.map(line => {
             const { title, source } = standard(line.item)
             return (
-              <li key={line.item}>
-                <p className="lv-plain-words">{line.plain}</p>
+              <li key={line.item} data-state={line.fails ? 'fail' : undefined}>
+                <p className="lv-plain-words">
+                  {line.plain}
+                  {line.fails && <span className="lv-plain-mark">{line.fails}</span>}
+                </p>
                 <p className="lv-plain-standard">
                   {title}
                   {source && <span>Written from: {source}</span>}

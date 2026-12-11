@@ -28,12 +28,15 @@ export function counts(packs: LoadedPack[] = builtinPacks()) {
   }
 }
 
+/** Curly apostrophes for titles written with straight ones in item.yml. */
+const typeset = (text: string) => text.replace(/(\w)'(\w)/g, '$1’$2').replace(/s'(\s|$)/g, 's’$1')
+
 /** One standard by key: its title and its pack's title. Throws on a key the catalog lacks. */
 export function standard(key: string, packs: LoadedPack[] = builtinPacks()) {
   const owner = pack(key.split('/')[0]!, packs)
   const item = (owner.entries as Item[]).find(candidate => candidate.key === key)
   if (!item) throw new Error(`The landing names a standard the catalog lacks: ${key}`)
-  return { key, title: item.title, pack: owner.title, source: item.sources?.[0]?.title }
+  return { key, title: typeset(item.title), pack: owner.title, source: item.sources?.[0]?.title }
 }
 
 /** A set of packs as an audience page counts them. */
@@ -49,7 +52,7 @@ export function contents(first: string[] = [], packs: LoadedPack[] = builtinPack
     id: entry.id,
     title: entry.title,
     count: entry.entries.length,
-    titles: entry.entries.map(item => item.title),
+    titles: entry.entries.map(item => typeset(item.title)),
     first: first.includes(entry.id),
   }))
 }

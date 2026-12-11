@@ -5,7 +5,7 @@ import { githubReady } from '../../../src/auth/index.ts'
 import { env } from '../../../src/env/index.ts'
 import { audience, AUDIENCES } from '../../_landing-v5/audiences.ts'
 import { Middle } from '../../_landing-v5/middle.tsx'
-import { Audiences, COMMON_FAQ, Close, Faq, Fit, Hero, How, Shell, Standards } from '../../_landing-v5/sections.tsx'
+import { Audiences, COMMON_FAQ, Close, Faq, Hero, How, Shell, Standards } from '../../_landing-v5/sections.tsx'
 
 export const dynamicParams = false
 export const generateStaticParams = () => AUDIENCES.map(entry => ({ audience: entry.slug }))
@@ -26,7 +26,6 @@ export default async function AudiencePage({ params }: Params) {
       <Hero crumb={entry.name} headline={entry.headline} lead={entry.lead} sample={entry.sample} />
       <How compact />
       <Middle data={entry.middle} />
-      <Fit entries={entry.fit} />
       <Standards first={entry.packs} />
       <Faq entries={[...entry.faq, ...COMMON_FAQ]} />
       <Audiences current={entry.slug} />

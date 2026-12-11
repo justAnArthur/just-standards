@@ -5,6 +5,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { Block, SamplePage } from './audiences.ts'
 import { Cell } from './cell.tsx'
+import { CodeText } from './code-text.tsx'
 
 type FixState = 'fail' | 'running' | 'pr-open' | 'checking' | 'pass'
 
@@ -66,14 +67,19 @@ export function MarkedPage({ page, marks, caption }: { page: SamplePage; marks: 
     mark === undefined ? (
       children
     ) : (
-      <span className="lv-marked" data-state={states[mark]}>
-        {states[mark] !== 'pass' && (
-          <span className="lv-pin" aria-hidden="true">
-            {mark + 1}
-          </span>
-        )}
-        {children}
-      </span>
+      <>
+        <span className="lv-marked" data-state={states[mark]}>
+          {states[mark] !== 'pass' && (
+            <span className="lv-pin" aria-hidden="true">
+              {mark + 1}
+            </span>
+          )}
+          {children}
+        </span>
+        <span className="lv-inline-note" data-state={states[mark]} aria-hidden="true">
+          {mark + 1}. {marks[mark]?.note}
+        </span>
+      </>
     )
 
   const block = (entry: Block, index: number) => {
@@ -202,7 +208,7 @@ export function MarkedPage({ page, marks, caption }: { page: SamplePage; marks: 
             </span>
             <span className="lv-note-hand">{mark.note}</span>
             <span className="lv-note-standard">
-              {mark.title.split('`').map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part))}
+              <CodeText text={mark.title} />
               <span>{mark.pack}</span>
             </span>
             <span className="lv-note-state" aria-live="polite">
