@@ -49,7 +49,7 @@ import { checkRunWorkflow, executorKind, failRun, onMachine, RunInProgress, runS
 export async function signInWithGithub() {
   const { url } = await (
     await auth()
-  ).api.signInSocial({ body: { provider: 'github', callbackURL: '/dashboard', errorCallbackURL: '/' }, headers: await headers() })
+  ).api.signInSocial({ body: { provider: 'github', callbackURL: '/dashboard', errorCallbackURL: '/sign-in' }, headers: await headers() })
   redirect(url ?? '/')
 }
 
@@ -72,7 +72,7 @@ const refusal = (error: unknown): FormResult => {
 
 const signedIn = async () => {
   const user = await currentUser(await headers())
-  if (!user) redirect('/')
+  if (!user) redirect('/sign-in')
   return user
 }
 
