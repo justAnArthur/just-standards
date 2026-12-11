@@ -697,14 +697,14 @@
  },
  {
   "id": "architecture",
-  "version": 3,
+  "version": 4,
   "title": "Architecture",
   "description": "A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each module entered through its interface with no cycles between neighbours, and the domain's words written down. The vocabulary and the fixer are Matt Pocock's engineering skills (github.com/mattpocock/skills): improve-codebase-architecture, codebase-design and domain-modeling. The checks read the asset's local checkout (`path`) and measure the import graph, so a pass can't be argued into.",
   "kind": "implementation",
   "items": [
    {
     "id": "domain-glossary",
-    "version": 1,
+    "version": 2,
     "title": "The domain's words are written down, and the code uses them",
     "label": "glossary",
     "why": "when the code, the docs and the people use different words for one thing, every change starts with translation; a glossary gives modules their names and lets an agent read the code in the domain's language",
@@ -848,6 +848,11 @@
    }
   ],
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-11",
+    "notes": "domain-glossary v2 reads a monorepo app's glossary at the repo root, above the app's folder (the nearest tracked GLOSSARY.md or GLOSSARY-MAP.md, whose links are read from its own folder), still judged against the app's own code."
+   },
    {
     "version": 3,
     "date": "2026-12-06",
