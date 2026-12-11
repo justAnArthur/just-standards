@@ -1,5 +1,6 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { checkout, isOutcome } from 'just-standards/sdk/checkout'
+import { dirname, join, normalize } from 'node:path'
+import { checkout, isOutcome, trackedAbove } from 'just-standards/sdk/checkout'
 import { isSource } from 'just-standards/sdk/modules'
 
 /** A glossary needs at least this many terms to name a domain. */
@@ -32,17 +33,37 @@ export const uses = (words: string, term: string) => {
   return new RegExp(` ${[...parts, `(?:${stem}|${last})(?:e?s)?`].join(' ')} `).test(words)
 }
 
-/** A root GLOSSARY.md (or the GLOSSARY.md files a GLOSSARY-MAP.md points to) defines the domain's terms, and the code uses most of them. */
+/**
+ * A root GLOSSARY.md (or the GLOSSARY.md files a GLOSSARY-MAP.md points to) defines the domain's terms, and the code uses
+ * most of them. A monorepo app's glossary may sit at the repo's root, above the app's folder: the nearest tracked one counts.
+ */
 export default async function domainGlossary(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
-  const map = co.files.includes('GLOSSARY-MAP.md') ? ((await co.read('GLOSSARY-MAP.md')) ?? '') : undefined
+  const up = await trackedAbove(co, ['GLOSSARY-MAP.md', 'GLOSSARY.md'])
+  const mapPath = co.files.includes('GLOSSARY-MAP.md')
+    ? 'GLOSSARY-MAP.md'
+    : co.files.includes('GLOSSARY.md')
+      ? undefined
+      : up.find(path => path.endsWith('GLOSSARY-MAP.md'))
+  const map = mapPath ? ((await co.read(mapPath)) ?? '') : undefined
+  // a map's links are relative to the map's own folder; a glossary above the app counts when git tracks it
+  const linked = (path: string) => normalize(join(dirname(mapPath ?? '.'), path))
+  const exists = async (path: string) =>
+    co.files.includes(path) || (path.startsWith('../') && (await trackedAbove(co, [path.replace(/^(\.\.\/)+/, '')])).includes(path))
+  const links = map === undefined ? [] : [...map.matchAll(/\]\(\.?\/?([^)\s]*GLOSSARY\.md)\)/g)].map(match => linked(match[1] as string))
+  const found = await Promise.all(links.map(exists))
   const glossaries =
     map !== undefined
-      ? [...map.matchAll(/\]\(\.?\/?([^)\s]*GLOSSARY\.md)\)/g)].map(match => match[1] as string).filter(path => co.files.includes(path))
-      : co.files.filter(path => path === 'GLOSSARY.md')
+      ? links.filter((_, index) => found[index])
+      : co.files.includes('GLOSSARY.md')
+        ? ['GLOSSARY.md']
+        : up.filter(path => path.endsWith('GLOSSARY.md')).slice(0, 1)
   if (glossaries.length === 0)
-    return { state: 'fail', evidence: map !== undefined ? 'GLOSSARY-MAP.md links no GLOSSARY.md that exists' : 'no GLOSSARY.md at the root' }
+    return {
+      state: 'fail',
+      evidence: map !== undefined ? `${mapPath} links no GLOSSARY.md that exists` : 'no GLOSSARY.md at the root (nor above the app, up to the repo root)',
+    }
 
   const terms = new Set<string>()
   for (const path of glossaries) for (const match of ((await co.read(path)) ?? '').matchAll(TERM)) terms.add((match[1] as string).trim())
