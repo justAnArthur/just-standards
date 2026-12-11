@@ -1,5 +1,5 @@
 // The product shot: sample assets × real items of six packs, one cell (ACTIVE) played from fail to pass.
-import { ACTIVE, heroGrid, kindWord, SAMPLE_LABEL, type SampleState } from './data.ts'
+import { ACTIVE, heroGrid, kindWord, SAMPLE_LABEL, type SampleState, worstState } from './data.ts'
 
 const LEGEND: SampleState[] = ['pass', 'fail', 'running', 'pr-open', 'waived', 'na']
 
@@ -25,7 +25,7 @@ export function Grid({ done = false }: { done?: boolean }) {
             <figcaption>
               Sample grid: six assets against {groups.reduce((sum, group) => sum + group.columns.length, 0)} items of six packs
               <span className="ls-grid-cut-3">, the first three shown at this width</span>
-              <span className="ls-grid-cut-2">, the first two shown at this width</span>.
+              <span className="ls-grid-cut-2">, each pack folded to its worst cell at this width</span>.
             </figcaption>
             <ul className="ls-legend" aria-label="Cell states">
               {LEGEND.map(state => (
@@ -100,6 +100,50 @@ export function Grid({ done = false }: { done?: boolean }) {
                       </td>,
                       last && <td key={`${pack}-gap`} className="ls-grid-gap" data-pack={pack} />,
                     ]
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <table className="ls-grid-compact">
+          <thead>
+            <tr>
+              <th scope="col">
+                <span className="ls-sr">Asset</span>
+              </th>
+              {groups.map(group => (
+                <th key={group.pack} scope="col">
+                  {group.title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => {
+              const active = !done && row.name === ACTIVE.asset
+              return (
+                <tr key={row.name} className={active ? 'ls-grid-active' : undefined}>
+                  <th scope="row">{row.name}</th>
+                  {groups.map(group => {
+                    const state = worstState(row.cells.filter(cell => cell.key.startsWith(`${group.pack}/`)).map(cell => cell.state))
+                    const isPlayed = active && ACTIVE.item.startsWith(`${group.pack}/`)
+                    return (
+                      <td key={group.pack}>
+                        {isPlayed ? (
+                          <span className="ls-cell ls-played" aria-hidden="true">
+                            {played.map(step => (
+                              <span key={step} className="ls-cell ls-play" data-state={step} data-step={step} />
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="ls-cell" data-state={state} aria-hidden="true" />
+                        )}
+                        <span className="ls-sr">
+                          {group.title}: {isPlayed ? 'Fail, then fixed by a worker and passed' : SAMPLE_LABEL[state]}
+                        </span>
+                      </td>
+                    )
                   })}
                 </tr>
               )

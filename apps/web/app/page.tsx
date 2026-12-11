@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { currentUser, githubReady } from '../src/auth/index.ts'
 import { env } from '../src/env/index.ts'
 import { CopyCommand } from './_landing/copy-command.tsx'
-import { counts, itemsByKind, packTiles, type SampleState, sheet } from './_landing/data.ts'
+import { counts, itemsByKind, packTiles, type SampleState, sampleBusinesses, sheet } from './_landing/data.ts'
 import { Grid } from './_landing/grid.tsx'
 import { SignInButton } from './_landing/sign-in-button.tsx'
 import './_landing/landing.css'
@@ -123,6 +123,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   const item = sheet()
   const tiles = packTiles()
   const kinds = itemsByKind()
+  const businesses = sampleBusinesses().slice(0, 2)
 
   return (
     <div className="ls">
@@ -151,7 +152,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
 
       <main id="main">
         <section className="ls-hero" aria-labelledby="hero-title">
-          <h1 id="hero-title">Keep every site up to standard</h1>
+          <h1 id="hero-title">Written once, held everywhere</h1>
           <p className="ls-hero-lead">
             just-standards checks every website, web app and repo you run against written standards, and Claude Code fixes what fails as a pull request.
           </p>
@@ -181,13 +182,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <h2 id="checks-title">Every asset, checked every night</h2>
             <p>
               A business adopts packs, and each asset is checked against every item that applies to it: nightly in Vercel Sandbox once an owner turns it on, or
-              on your machine when you start a check. Below, one square is one item; an item can apply to more than one kind.
+              on your machine when you start a check. Below, one square is one item.
             </p>
-            <ul className="ls-severity" aria-label="Square shades">
-              <li data-severity="must">Must</li>
-              <li data-severity="should">Should</li>
-              <li data-severity="nice">Nice</li>
-            </ul>
             <div className="ls-product-action">
               <a href="#standards">See every item</a>
             </div>
@@ -197,7 +193,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <li key={kind.kind}>
                 <p className="ls-kind-count">
                   {kind.count}
-                  <span> items</span>
+                  <span> of {total.items} items</span>
                 </p>
                 <h3>{KIND_TITLE[kind.kind]}</h3>
                 <p
@@ -212,6 +208,11 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                 <p>{KIND_HOW[kind.kind]}</p>
               </li>
             ))}
+          </ul>
+          <ul className="ls-severity" aria-label="Square shades">
+            <li data-severity="must">Must</li>
+            <li data-severity="should">Should</li>
+            <li data-severity="nice">Nice</li>
           </ul>
         </section>
 
@@ -299,14 +300,19 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               <li key={tile.id}>
                 <span className="ls-index-title">
                   {tile.title}
-                  <sup>{tile.count}</sup>
+                  <span className="ls-index-count">{tile.count}</span>
+                </span>
+                <span className="ls-index-cells" aria-hidden="true">
+                  {tile.severities.map((severity, index) => (
+                    <span key={index} data-severity={severity} />
+                  ))}
                 </span>
                 <span className="ls-index-items">{tile.labels.join(', ')}</span>
               </li>
             ))}
             <li className="ls-index-own">
               <span className="ls-index-title">
-                Your own<sup>+</sup>
+                Your own<span className="ls-index-count">+</span>
               </span>
               <span className="ls-index-items">
                 A pack source in your repo, loaded next to these: <a href={PACK_GUIDE}>how to write one</a>.
@@ -339,6 +345,19 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                   <tr>
                     <th scope="row">Sources</th>
                     <td>{item.sources}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Done when</th>
+                    <td>
+                      every response carries
+                      <ul className="ls-sheet-carries">
+                        {item.carries.map(name => (
+                          <li key={name}>
+                            <code>{name}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -398,7 +417,25 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             </div>
           </header>
           <figure className="ls-members">
-            <figcaption>Sample account · Studio</figcaption>
+            <figcaption>Sample account, from the grid above</figcaption>
+            <ul className="ls-businesses">
+              {businesses.map(business => (
+                <li key={business.name}>
+                  <p>
+                    <b>{business.name}</b>
+                    <span className="ls-muted">
+                      {' '}
+                      · {business.assets} assets · {business.passing}/{business.counted} passing
+                    </span>
+                  </p>
+                  <span className="ls-business-cells" aria-hidden="true">
+                    {business.states.map((state, index) => (
+                      <span key={index} className="ls-cell" data-state={state} />
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
             <table>
               <tbody>
                 {MEMBERS.map(member => (
@@ -413,10 +450,9 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
               </tbody>
             </table>
             <p className="ls-waiver">
-              <span className="ls-waiver-tag">Waived</span>
+              <span className="ls-cell" data-state="waived" aria-hidden="true" />
               <span>
-                {' '}
-                <code>seo/indexable</code> on Docs website: “staging copy, kept out of search”, runs out 1 March 2027.
+                Waived until 1 March 2027: <code>seo/indexable</code> on Docs website, “staging copy, kept out of search”.
               </span>
             </p>
           </figure>
@@ -435,7 +471,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
         </section>
 
         <section className="ls-close" aria-labelledby="close-title">
-          <h2 id="close-title">Written once, held everywhere</h2>
+          <h2 id="close-title">Green, and kept green</h2>
           <div className="ls-hero-actions">
             <a className="ls-button ls-button-link" href={REQUEST_ACCESS}>
               Request access

@@ -42,6 +42,8 @@ const ASSETS: { name: string; kind: Kind }[] = [
 
 /** The cell the hero plays: a worker fixing it, ending in a pass. */
 export const ACTIVE = { asset: 'Shop website', item: 'security/headers' }
+/** The waiver the Teams sample records, shown waived in both grids. */
+export const WAIVED = { asset: 'Docs website', item: 'seo/indexable' }
 
 export interface GridColumn {
   key: string
@@ -89,7 +91,14 @@ export function heroGrid(packs: LoadedPack[] = builtinPacks()): { groups: GridGr
         ? ('na' as const)
         : asset.name === ACTIVE.asset && item.key === ACTIVE.item
           ? ('fail' as const)
-          : sampleState(row, column),
+          : asset.name === WAIVED.asset && item.key === WAIVED.item
+            ? ('waived' as const)
+            : // The played cell is the only one left in its pack on that asset, so the pack turns green with it.
+              asset.name === ACTIVE.asset && item.key.split('/')[0] === ACTIVE.item.split('/')[0]
+              ? ('pass' as const)
+              : asset.name === WAIVED.asset && sampleState(row, column) === 'waived'
+                ? ('pass' as const) // its one waiver is the recorded one
+                : sampleState(row, column),
     })),
   }))
   return {
@@ -119,8 +128,37 @@ export function counts(packs: LoadedPack[] = builtinPacks()) {
 }
 
 /** One pack as a tile: its title, its item count and its items' short labels. */
+const SEVERITY_ORDER = ['must', 'should', 'nice'] as const
+
+/** One pack in the index: its title, its items' short labels, and their severities, must first. */
 export const packTiles = (packs: LoadedPack[] = builtinPacks()) =>
-  packs.map(pack => ({ id: pack.id, title: pack.title, count: pack.entries.length, labels: pack.entries.map(item => item.label ?? item.title) }))
+  packs.map(pack => {
+    const items = pack.entries as Item[]
+    return {
+      id: pack.id,
+      title: pack.title,
+      count: items.length,
+      labels: items.map(item => item.label ?? item.title),
+      severities: SEVERITY_ORDER.flatMap(severity => items.filter(item => item.severity === severity).map(() => severity)),
+    }
+  })
+
+/** The hero grid's sample assets, grouped by business: every checked cell's state, and how many pass. */
+export function sampleBusinesses() {
+  const { rows } = heroGrid()
+  const names = [...new Set(rows.map(row => row.name.split(' ')[0]!))]
+  return names.map(name => {
+    const own = rows.filter(row => row.name.startsWith(`${name} `))
+    const states = own.flatMap(row => row.cells.map(cell => cell.state)).filter(state => state !== 'na')
+    const counted = states.filter(state => state !== 'waived')
+    return { name, assets: own.length, states, passing: counted.filter(state => state === 'pass').length, counted: counted.length }
+  })
+}
+
+const WORST: SampleState[] = ['fail', 'running', 'pr-open', 'waived', 'pass', 'na']
+
+/** The state a pack shows when its cells fold into one: the worst of them. */
+export const worstState = (states: SampleState[]): SampleState => WORST.find(state => states.includes(state)) ?? 'na'
 
 /** How many pages an item cites, and whose: `12 pages, from MDN and OWASP`. */
 function sourcesLine(sources: { title: string }[]): string {
@@ -149,6 +187,11 @@ export function sheet(key = 'security/headers', packs: LoadedPack[] = builtinPac
     .filter(line => line.length <= 110)
     .slice(0, 4)
   if (!forbidden.length) throw new Error(`${key}'s recipe has no short forbidden shortcuts to quote`)
+  // "Done when" lists what each response must carry: the header named first in each line that asks for one.
+  const carries = recipeBullets(recipe, 'Done when')
+    .filter(line => !line.startsWith('no '))
+    .map(line => line.match(/`([A-Za-z-]+)/)?.[1])
+    .filter((name): name is string => Boolean(name))
   return {
     key,
     title: item.title,
@@ -159,6 +202,7 @@ export function sheet(key = 'security/headers', packs: LoadedPack[] = builtinPac
     group: item.group,
     sources: sourcesLine(item.sources ?? []),
     forbidden,
+    carries,
     index: items.indexOf(item) + 1,
     total: items.length,
   }
