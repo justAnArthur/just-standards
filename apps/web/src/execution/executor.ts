@@ -41,6 +41,11 @@ export interface CheckRequest {
   /** The cells the run fills (asset × item, at the item's version), for an executor that doesn't load packs: the fake. */
   expected?: { asset: string; item: string; version: number }[]
   assets: CheckAsset[]
+  /**
+   * The followed items whose check reads the repo's git history (`history: true` in their item.yml), as `pack/item`:
+   * a repo asset checked for one is cloned with all its history, any other shallow.
+   */
+  historyItems: string[]
   /** `pack/item`; all the business's items when absent. */
   items?: string[]
   /** Asset ids to check; every asset when absent (a re-check of one cell names one). */

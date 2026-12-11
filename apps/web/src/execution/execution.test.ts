@@ -17,6 +17,7 @@ import { GithubApi, GithubError } from '../github/index.ts'
 import { failingSinceOf, gridOf, historyOf } from '../results/index.ts'
 import type { CheckRequest } from './executor.ts'
 import { beginCheckRun, checkRunAsset, prepareRunAsset } from './runs.ts'
+import { checkoutPlan } from './sandbox.ts'
 import {
   checkRunOf,
   checkRunsOf,
@@ -177,6 +178,37 @@ test('a pack source’s packs run from its commit; an untrusted one takes the re
   expect(seen?.githubToken).toBe('ghs_51')
   expect(seen?.packagesToken).toBe('ghs_packages')
   expect(seen?.untrustedSources).toBeUndefined()
+})
+
+test('a repo is cloned with its history for an item whose item.yml says its check reads it, from any pack source', async () => {
+  const { db, account, business } = await setUp()
+  await db.insert(schema.asset).values({ id: 'r', businessId: business.id, slug: 'www', kind: 'repo', name: 'www', repo: 'acme/www' })
+  const item = {
+    id: 'migrations',
+    pack: 'uteg-web',
+    key: 'uteg-web/migrations',
+    version: 1,
+    since: 1,
+    title: 'Migrations',
+    why: 'w',
+    applies_to: ['repo'],
+    category: 'stack',
+    check: { kind: 'script' },
+  }
+  const source = (history: boolean) => ({ id: 'uteg-web', version: 1, title: 'Web', changelog: [], items: [{ ...item, history }] })
+  await db
+    .insert(schema.packSource)
+    .values({ id: 's', accountId: account, repo: 'acme/standards', sha: 'abc123', private: false, packs: [source(true)], readAt: new Date() })
+  await db.insert(schema.adoption).values({ accountId: account, pack: 'uteg-web' })
+  const planOf = async () => {
+    const { request } = await requestFor(db, await startCheckRun(db, 'u', 'acme', 'fake'))
+    await db.delete(schema.checkRun)
+    return { historyItems: request.historyItems, plan: checkoutPlan(request).map(plan => [plan.asset.id, plan.history]) }
+  }
+  expect(await planOf()).toEqual({ historyItems: ['uteg-web/migrations'], plan: [['www', true]] })
+  // read at a commit whose item.yml doesn't say so: shallow
+  await db.update(schema.packSource).set({ packs: [source(false)] })
+  expect(await planOf()).toEqual({ historyItems: [], plan: [['www', false]] })
 })
 
 test('a source read through another account is cloned with that installation’s token; the checks keep the run’s own', async () => {

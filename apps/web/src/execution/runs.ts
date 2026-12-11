@@ -227,14 +227,13 @@ export async function requestFor(
     const reader = source.private && stored ? await sourceReader(db, stored, row.installationId) : undefined
     if (reader) privateSources.set(source.id, { installationId: reader.installationId, repoId: reader.repoId })
   }
+  const followedItems = catalog.filter(({ pack }) => followed.has(pack.id)).flatMap(({ pack }) => pack.entries)
   const only = new Set(row.run.assets)
   const isWaived = (slug: string, item: string) => waivers.some(w => w.item === item && (!w.asset || w.asset === slug))
   const expected = assets
     .filter(a => !only.size || only.has(a.slug))
     .flatMap(a =>
-      catalog
-        .filter(({ pack }) => followed.has(pack.id))
-        .flatMap(({ pack }) => pack.entries)
+      followedItems
         .filter(item => (item.applies_to as string[]).includes(a.kind) && !isWaived(a.slug, item.key))
         .map(item => ({ asset: a.slug, item: item.key, version: item.version })),
     )
@@ -245,6 +244,8 @@ export async function requestFor(
       ...(sources.length ? { sources } : {}),
       ...(untrusted.length ? { untrustedSources: untrusted } : {}),
       expected,
+      // read from each item's item.yml as the catalog holds it, a pack source's at the commit the run clones
+      historyItems: followedItems.filter(item => 'history' in item && item.history === true).map(item => item.key),
       assets: assets.map(a => {
         const url = a.url ? validUrl(a.url) : undefined
         return { id: a.slug, kind: a.kind, ...(url ? { url } : {}), ...(a.repo ? { repo: a.repo } : {}), ...(a.appDir ? { appDir: a.appDir } : {}) }

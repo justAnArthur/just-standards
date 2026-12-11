@@ -43,6 +43,7 @@ const request = (patch: Partial<CheckRequest> = {}): CheckRequest => ({
     { id: 'site', kind: 'website', url: 'https://acme.example.com' },
     { id: 'code', kind: 'repo', repo: 'acme/www' },
   ],
+  historyItems: [],
   ...patch,
 })
 
@@ -201,6 +202,7 @@ describe('repo checkouts', () => {
         { asset: 'camasys', item: 'code-quality/secrets-history', version: 1 },
         { asset: 'www', item: 'repo/readme', version: 1 },
       ],
+      historyItems: ['code-quality/secrets-history'],
       ...patch,
     })
 
@@ -231,7 +233,7 @@ describe('repo checkouts', () => {
     expect(checkoutDir('camasys')).toMatch(/\/\.worktrees\/std-[^/]+$/)
   })
 
-  test('each repo asset is cloned: with its history only for gitleaks, installed only for the linter and tsc', () => {
+  test('each repo asset is cloned: with its history only for an item that reads it, installed only for the linter and tsc', () => {
     expect(checkoutPlan(mono()).map(plan => [plan.asset.id, plan.history, plan.install])).toEqual([
       ['camasys', true, true],
       ['www', false, false],
@@ -241,6 +243,12 @@ describe('repo checkouts', () => {
       ['camasys', false, false],
     ])
     expect(checkoutPlan(mono({ onlyAssets: ['site'] }))).toEqual([])
+    // the request's historyItems decide, from the items' own item.yml: any pack's item, none by its key alone
+    expect(checkoutPlan(mono({ historyItems: [] })).map(plan => plan.history)).toEqual([false, false])
+    expect(checkoutPlan(mono({ historyItems: ['repo/readme'] })).map(plan => [plan.asset.id, plan.history])).toEqual([
+      ['camasys', false],
+      ['www', true],
+    ])
   })
 
   test('the clone: shallow, or every branch with its history; the token in a header of that command alone', () => {

@@ -44,6 +44,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -108,6 +109,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -161,6 +163,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -209,6 +212,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -269,6 +273,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -330,6 +335,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -384,6 +390,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -488,6 +495,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -531,6 +539,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -577,6 +586,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -631,6 +641,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -725,6 +736,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [
      "npx"
     ],
@@ -772,6 +784,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [
      "npx"
     ],
@@ -819,6 +832,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [
      "npx"
     ],
@@ -896,6 +910,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -980,6 +995,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1064,6 +1080,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1114,6 +1131,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1171,6 +1189,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1226,6 +1245,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1276,6 +1296,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1324,6 +1345,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1376,6 +1398,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1427,6 +1450,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1489,6 +1513,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1536,6 +1561,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": true,
     "tools": [
      "gitleaks"
     ],
@@ -1584,6 +1610,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [
      "jscpd"
     ],
@@ -1632,6 +1659,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1727,6 +1755,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1776,6 +1805,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -1824,6 +1854,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1880,6 +1911,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1917,6 +1949,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -1966,6 +1999,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -2005,6 +2039,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -2042,6 +2077,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -2087,6 +2123,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "marketing",
     "check": {
@@ -2178,6 +2215,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -2225,6 +2263,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -2269,6 +2308,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -2315,6 +2355,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -2365,6 +2406,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -2461,6 +2503,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "marketing",
     "check": {
@@ -2521,6 +2564,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "legal",
     "check": {
@@ -2580,6 +2624,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "legal",
     "check": {
@@ -2632,6 +2677,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "legal",
     "check": {
@@ -2684,6 +2730,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "legal",
     "check": {
@@ -2736,6 +2783,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "legal",
     "check": {
@@ -2788,6 +2836,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "legal",
     "check": {
@@ -2884,6 +2933,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "content",
     "check": {
@@ -2928,6 +2978,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -2980,6 +3031,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -3024,6 +3076,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "web",
     "check": {
@@ -3123,6 +3176,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3182,6 +3236,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3238,6 +3293,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3286,6 +3342,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3335,6 +3392,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3384,6 +3442,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3436,6 +3495,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3485,6 +3545,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3534,6 +3595,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3582,6 +3644,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3685,6 +3748,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3732,6 +3796,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "marketing",
     "check": {
@@ -3784,6 +3849,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3873,6 +3939,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3922,6 +3989,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -3970,6 +4038,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4018,6 +4087,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4062,6 +4132,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4119,6 +4190,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4221,6 +4293,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4279,6 +4352,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4325,6 +4399,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4381,6 +4456,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4433,6 +4509,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4483,6 +4560,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4540,6 +4618,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4629,6 +4708,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4665,6 +4745,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4710,6 +4791,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4765,6 +4847,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4806,6 +4889,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4911,6 +4995,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -4955,6 +5040,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5007,6 +5093,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5049,6 +5136,7 @@
     "intrusive": true,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5101,6 +5189,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5152,6 +5241,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5244,6 +5334,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5292,6 +5383,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5392,6 +5484,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": false,
+    "history": false,
     "tools": [],
     "owner_role": "engineering",
     "check": {
@@ -5433,6 +5526,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5478,6 +5572,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5548,6 +5643,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5599,6 +5695,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5651,6 +5748,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5693,6 +5791,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5758,6 +5857,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5808,6 +5908,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5868,6 +5969,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -5920,6 +6022,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -6008,6 +6111,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -6129,6 +6233,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {
@@ -6178,6 +6283,7 @@
     "intrusive": false,
     "ratchet": false,
     "preview": true,
+    "history": false,
     "tools": [],
     "owner_role": "seo",
     "check": {

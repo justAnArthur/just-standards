@@ -13,8 +13,6 @@ export const WORKSPACE_DIR = '/vercel/sandbox/workspace'
  */
 export const checkoutDir = (assetId: string) => `/vercel/sandbox/.worktrees/std-${assetId}`
 
-/** Items that read every commit (gitleaks): their asset's clone is full, any other clone shallow. */
-export const HISTORY_ITEMS = new Set(['code-quality/secrets-history'])
 /** Items that run the repo's linter and tsc on its installed dependencies: their asset's dependencies are installed. */
 export const INSTALL_ITEMS = new Set(['code-quality/lint', 'code-quality/typecheck', 'code-quality/lint-rules'])
 
@@ -132,6 +130,7 @@ export interface CheckoutPlan {
 /** The repo assets a request checks, each cloned once: fully when an item reads history, installed when one runs tsc. */
 export function checkoutPlan(request: CheckRequest): CheckoutPlan[] {
   const only = new Set(request.onlyAssets ?? [])
+  const readsHistory = new Set(request.historyItems)
   return request.assets
     .filter(asset => asset.kind === 'repo' && asset.repo && (!only.size || only.has(asset.id)))
     .map(asset => {
@@ -139,7 +138,7 @@ export function checkoutPlan(request: CheckRequest): CheckoutPlan[] {
       return {
         asset,
         dir: checkoutDir(asset.id),
-        history: items.some(item => HISTORY_ITEMS.has(item)),
+        history: items.some(item => readsHistory.has(item)),
         install: items.some(item => INSTALL_ITEMS.has(item)),
       }
     })
