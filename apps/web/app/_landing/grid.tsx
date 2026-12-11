@@ -3,26 +3,40 @@ import { ACTIVE, heroGrid, kindWord, SAMPLE_LABEL, type SampleState } from './da
 
 const LEGEND: SampleState[] = ['pass', 'fail', 'running', 'pr-open', 'waived', 'na']
 
-/** The hero grid: sample assets × real items, one cell (ACTIVE) played from fail to pass. */
-export function Grid() {
-  const { groups, rows } = heroGrid()
+/** The hero grid: sample assets × real items, one cell (ACTIVE) played from fail to pass. With `done`, the same grid
+ * once every item that applies has passed: the close of the page. */
+export function Grid({ done = false }: { done?: boolean }) {
+  const hero = heroGrid()
+  const groups = hero.groups
+  const rows = done
+    ? hero.rows.map(row => ({
+        ...row,
+        cells: row.cells.map(cell => ({ ...cell, state: cell.state === 'na' || cell.state === 'waived' ? cell.state : ('pass' as const) })),
+      }))
+    : hero.rows
   const played = ['fail', 'running', 'pr-open', 'pass'] as const
   return (
-    <figure className="ls-grid-figure">
+    <figure className={done ? 'ls-grid-figure ls-grid-done' : 'ls-grid-figure'}>
       <div className="ls-grid-head">
-        <figcaption>
-          Sample grid: six assets against {groups.reduce((sum, group) => sum + group.columns.length, 0)} items of six packs
-          <span className="ls-grid-cut-3">, the first three shown at this width</span>
-          <span className="ls-grid-cut-2">, the first two shown at this width</span>.
-        </figcaption>
-        <ul className="ls-legend" aria-label="Cell states">
-          {LEGEND.map(state => (
-            <li key={state}>
-              <span className="ls-cell" data-state={state} aria-hidden="true" />
-              {SAMPLE_LABEL[state]}
-            </li>
-          ))}
-        </ul>
+        {done ? (
+          <figcaption>The same sample grid, once every item that applies passes. Waivers stay visible.</figcaption>
+        ) : (
+          <>
+            <figcaption>
+              Sample grid: six assets against {groups.reduce((sum, group) => sum + group.columns.length, 0)} items of six packs
+              <span className="ls-grid-cut-3">, the first three shown at this width</span>
+              <span className="ls-grid-cut-2">, the first two shown at this width</span>.
+            </figcaption>
+            <ul className="ls-legend" aria-label="Cell states">
+              {LEGEND.map(state => (
+                <li key={state}>
+                  <span className="ls-cell" data-state={state} aria-hidden="true" />
+                  {SAMPLE_LABEL[state]}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
       <div className="ls-grid-scroll">
         <table className="ls-grid">
@@ -48,9 +62,9 @@ export function Grid() {
           </thead>
           <tbody>
             {rows.map(row => {
-              const active = row.name === ACTIVE.asset
+              const active = !done && row.name === ACTIVE.asset
               return (
-                <tr key={row.name} className={active ? 'ls-grid-active' : undefined}>
+                <tr key={row.name} className={active ? 'ls-grid-active' : undefined} data-kind={row.kind}>
                   <th scope="row">
                     <span className="ls-grid-asset">{row.name}</span>
                     {active ? (

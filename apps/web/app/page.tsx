@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { currentUser, githubReady } from '../src/auth/index.ts'
 import { env } from '../src/env/index.ts'
 import { CopyCommand } from './_landing/copy-command.tsx'
-import { counts, packTiles, type SampleState, sheet } from './_landing/data.ts'
+import { counts, itemsByKind, packTiles, type SampleState, sheet } from './_landing/data.ts'
 import { Grid } from './_landing/grid.tsx'
 import { SignInButton } from './_landing/sign-in-button.tsx'
 import './_landing/landing.css'
@@ -30,37 +30,6 @@ function Mark() {
   )
 }
 
-/** One product of the suite: its name, a verb headline, two lines, an action, and its picture beside. */
-function Product({
-  id,
-  name,
-  title,
-  children,
-  action,
-  picture,
-  flip,
-}: {
-  id: string
-  name: string
-  title: string
-  children: ReactNode
-  action: ReactNode
-  picture: ReactNode
-  flip?: boolean
-}) {
-  return (
-    <section id={id} className={flip ? 'ls-product ls-product-flip' : 'ls-product'} aria-labelledby={`${id}-title`}>
-      <div className="ls-product-text">
-        <p className="ls-product-name">{name}</p>
-        <h2 id={`${id}-title`}>{title}</h2>
-        {children}
-        <div className="ls-product-action">{action}</div>
-      </div>
-      <div className="ls-product-picture">{picture}</div>
-    </section>
-  )
-}
-
 const RUN: { state: SampleState | 'checking'; label: string; object: string; text: string }[] = [
   { state: 'fail', label: 'Fail', object: 'security/headers', text: 'The check keeps the evidence: which response, which header, on which page.' },
   { state: 'running', label: 'Worker on it', object: 'sonnet-fixer', text: 'Claude Code fixes it in its own worktree, with the item’s recipe.' },
@@ -70,8 +39,8 @@ const RUN: { state: SampleState | 'checking'; label: string; object: string; tex
 ]
 
 /** A fix run as the web app shows it. Sample lines, labelled so on the page. */
-const RUN_LOG: { mark: string; text: ReactNode; tone?: 'ask' | 'pass' }[] = [
-  { mark: '✓', text: 'Checked security/headers on Shop website: fail' },
+const RUN_LOG: { mark: string; text: ReactNode; tone?: 'ask' | 'pass' | 'fail' }[] = [
+  { mark: '✕', tone: 'fail', text: 'Checked security/headers on Shop website: fail' },
   { mark: '✓', text: 'Worktree .worktrees/std-headers, dependencies installed from the lockfile' },
   { mark: '…', text: 'Claude Code reads next.config.ts and the recipe’s owning layer' },
   {
@@ -89,6 +58,29 @@ const RUN_LOG: { mark: string; text: ReactNode; tone?: 'ask' | 'pass' }[] = [
   },
   { mark: '✓', text: 'Pull request opened, labelled std:security/headers; CI passed' },
   { mark: '✓', tone: 'pass', text: 'Checked on the pull request’s preview: pass' },
+]
+
+const KIND_TITLE = { website: 'Websites', webapp: 'Web apps', repo: 'Repos' } as const
+const KIND_HOW = {
+  website: 'By crawl and in a real browser: headers, consent, Core Web Vitals, axe-core, the 404 page.',
+  webapp: 'The same way as a website, with the items that apply to apps.',
+  repo: 'On a checkout: the linter and tsc with real rules, secrets in history, a README written from the code.',
+} as const
+
+/** A few lines as `standards status` prints them. Sample lines, labelled so on the page. */
+const STATUS: { state: 'pass' | 'fail'; item: string; note: string }[] = [
+  { state: 'fail', item: 'security/headers', note: 'no Strict-Transport-Security' },
+  { state: 'pass', item: 'security/cookie-flags', note: '' },
+  { state: 'fail', item: 'performance/static-cache', note: 'no max-age on /_next/static' },
+  { state: 'pass', item: 'seo/indexable', note: '' },
+  { state: 'pass', item: 'accessibility/axe', note: '' },
+]
+
+/** A sample account's people, as the members page lists them. */
+const MEMBERS: { who: string; role: string; can: string }[] = [
+  { who: 'Owner', role: 'you', can: 'Invites members, turns the nightly check on, approves fix runs' },
+  { who: 'Member', role: 'a developer', can: 'Approves fix runs, chosen by the owner' },
+  { who: 'Member', role: 'a designer', can: 'Reads the grid and every run' },
 ]
 
 const FAQ: { q: string; a: ReactNode }[] = [
@@ -130,6 +122,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   const total = counts()
   const item = sheet()
   const tiles = packTiles()
+  const kinds = itemsByKind()
 
   return (
     <div className="ls">
@@ -176,64 +169,72 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
             <SignInButton disabled={!ready} quiet />
           </div>
           {!ready && <p className="ls-note">GitHub sign-in isn’t configured on this deployment yet.</p>}
-          <ul className="ls-hero-numbers" aria-label="What it holds">
-            <li>
-              <strong>{total.items}</strong> standards
-            </li>
-            <li>
-              <strong>{total.packs}</strong> packs
-            </li>
-            <li>
-              <strong>0</strong> merges without you
-            </li>
-          </ul>
+          <p className="ls-hero-numbers">
+            <strong>{total.items}</strong> items in <strong>{total.packs}</strong> packs · <strong>{total.must}</strong> must pass · open source, MIT
+          </p>
           <Grid />
         </section>
 
-        <Product
-          id="checks"
-          name="Checks"
-          title="Every asset, checked every night"
-          action={<a href="#standards">See what is checked</a>}
-          picture={
-            <ul className="ls-facts">
-              <li>
-                <strong>Websites</strong> by crawl and in a real browser: headers, consent, Core Web Vitals, axe-core, the 404 page.
-              </li>
-              <li>
-                <strong>Web apps</strong> the same way, with the items that apply to apps.
-              </li>
-              <li>
-                <strong>Repos</strong> on a checkout: the linter and tsc with real rules, secrets in history, a README written from the code.
-              </li>
-              <li>
-                <strong>Nightly</strong>, when an owner turns it on for a business, in Vercel Sandbox.
-              </li>
+        <section id="checks" className="ls-checks" aria-labelledby="checks-title">
+          <header className="ls-head">
+            <p className="ls-product-name">Checks</p>
+            <h2 id="checks-title">Every asset, checked every night</h2>
+            <p>
+              A business adopts packs, and each asset is checked against every item that applies to it: nightly in Vercel Sandbox once an owner turns it on, or
+              on your machine when you start a check. Below, one square is one item; an item can apply to more than one kind.
+            </p>
+            <ul className="ls-severity" aria-label="Square shades">
+              <li data-severity="must">Must</li>
+              <li data-severity="should">Should</li>
+              <li data-severity="nice">Nice</li>
             </ul>
-          }
-        >
-          <p>
-            A business adopts packs, and each of its assets is checked against every item in them. The result is one grid: green where an asset meets the
-            standard, red where it doesn’t, with the evidence.
-          </p>
-        </Product>
+            <div className="ls-product-action">
+              <a href="#standards">See every item</a>
+            </div>
+          </header>
+          <ul className="ls-kinds">
+            {kinds.map(kind => (
+              <li key={kind.kind}>
+                <p className="ls-kind-count">
+                  {kind.count}
+                  <span> items</span>
+                </p>
+                <h3>{KIND_TITLE[kind.kind]}</h3>
+                <p
+                  className="ls-kind-cells"
+                  role="img"
+                  aria-label={`${kind.count} items apply to a ${kind.word}: ${kind.must} must, ${kind.should} should, ${kind.nice} nice`}
+                >
+                  {(['must', 'should', 'nice'] as const).flatMap(severity =>
+                    Array.from({ length: kind[severity] }, (_, index) => <span key={`${severity}-${index}`} data-severity={severity} />),
+                  )}
+                </p>
+                <p>{KIND_HOW[kind.kind]}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <section id="fixes" className="ls-run" aria-labelledby="fixes-title">
-          <div className="ls-product-text">
+          <header className="ls-head ls-head-wide">
             <p className="ls-product-name">Fix runs</p>
             <h2 id="fixes-title">A red cell comes back as a pull request</h2>
             <p>The run ends only when the item passes on the pull request’s preview, not when the worker says it’s done.</p>
             <div className="ls-product-action">
               <a href={`${REPO}#cli`}>How a fix run works</a>
             </div>
-          </div>
+          </header>
           <div className="ls-run-track">
             <ol className="ls-run-list">
               {RUN.map(step => (
                 <li key={step.label} data-state={step.state}>
                   <span className="ls-run-cell" data-state={step.state} aria-hidden="true" />
                   <h3>{step.label}</h3>
-                  <code className="ls-run-object">{step.object}</code>
+                  {step.object.includes('/') || step.object.includes('-') ? (
+                    <code className="ls-run-object">{step.object}</code>
+                  ) : (
+                    <span className="ls-run-where">{step.object}</span>
+                  )}
                   <p>{step.text}</p>
                 </li>
               ))}
@@ -252,54 +253,69 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
           </p>
         </section>
 
-        <Product
-          id="runner"
-          name="Runner"
-          title="Fixes run on your machine"
-          flip
-          action={
-            <>
+        <section id="runner" className="ls-band" aria-labelledby="runner-title">
+          <figure className="ls-log">
+            <figcaption>Sample run · Shop website · sonnet-fixer</figcaption>
+            <ol>
+              {RUN_LOG.map((line, index) => (
+                <li key={index} data-tone={line.tone}>
+                  <span className="ls-log-mark" aria-hidden="true">
+                    {line.mark}
+                  </span>
+                  <span>{line.text}</span>
+                </li>
+              ))}
+            </ol>
+          </figure>
+          <header className="ls-product-text">
+            <p className="ls-product-name">Runner</p>
+            <h2 id="runner-title">Fixes run on your machine</h2>
+            <p>
+              Connect your laptop or a build box. Fixes run there with your Claude Code and your <code>gh</code>, and you follow each one live in the web app.
+              When Claude Code asks for a tool its preset doesn’t allow, you answer Allow or Deny.
+            </p>
+            <div className="ls-product-action">
               <CopyCommand command="bunx just-standards-runner connect" />
               <a href={RUNNER}>Runner guide</a>
-            </>
-          }
-          picture={
-            <figure className="ls-log">
-              <figcaption>Sample run · Shop website · sonnet-fixer</figcaption>
-              <ol>
-                {RUN_LOG.map((line, index) => (
-                  <li key={index} data-tone={line.tone}>
-                    <span className="ls-log-mark" aria-hidden="true">
-                      {line.mark}
-                    </span>
-                    <span>{line.text}</span>
-                  </li>
-                ))}
-              </ol>
-            </figure>
-          }
-        >
-          <p>
-            Connect your laptop or a build box. Fixes run there with your Claude Code and your <code>gh</code>, and you follow each one live in the web app.
-            When Claude Code asks for a tool its preset doesn’t allow, you answer Allow or Deny.
-          </p>
-        </Product>
+            </div>
+          </header>
+        </section>
 
         <section id="standards" className="ls-standards" aria-labelledby="standards-title">
-          <div className="ls-product-text">
+          <header className="ls-head ls-head-wide">
             <p className="ls-product-name">Standards</p>
             <h2 id="standards-title">Standards you can read, and write</h2>
             <p>
               {total.items} items in {total.packs} packs: {total.must} must, {total.should} should, {total.nice} nice. Each is a check and a recipe in plain
-              files, citing the sources it was written from. The recipe names the shortcuts a fix may not take.
+              files, citing the sources it was written from.
             </p>
             <div className="ls-product-action">
               <a href={`${REPO}/tree/main/packs`}>Browse the packs</a>
               <a href={PACK_GUIDE}>Write a pack</a>
             </div>
-          </div>
+          </header>
+          <ul className="ls-index">
+            {tiles.map(tile => (
+              <li key={tile.id}>
+                <span className="ls-index-title">
+                  {tile.title}
+                  <sup>{tile.count}</sup>
+                </span>
+                <span className="ls-index-items">{tile.labels.join(', ')}</span>
+              </li>
+            ))}
+            <li className="ls-index-own">
+              <span className="ls-index-title">
+                Your own<sup>+</sup>
+              </span>
+              <span className="ls-index-items">
+                A pack source in your repo, loaded next to these: <a href={PACK_GUIDE}>how to write one</a>.
+              </span>
+            </li>
+          </ul>
           <article className="ls-sheet" aria-label={`The item ${item.key}`}>
             <header>
+              <p className="ls-sheet-lead">One of them, opened. Its recipe names the shortcuts a fix may not take.</p>
               <h3>{item.title}</h3>
               <p>
                 <code>{item.key}</code> · version {item.version}
@@ -330,74 +346,87 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
                 <h4>Forbidden shortcuts, from its recipe</h4>
                 <ul>
                   {item.forbidden.map(line => (
-                    <li key={line}>{inline(line)}</li>
+                    <li key={line}>
+                      <span>{inline(line)}</span>
+                    </li>
                   ))}
                 </ul>
               </div>
             </div>
           </article>
-          <ul className="ls-index">
-            {tiles.map(tile => (
-              <li key={tile.id}>
-                <span className="ls-index-count">{tile.count}</span>
-                <span className="ls-index-title">{tile.title}</span>
-                <span className="ls-index-items">{tile.labels.join(', ')}</span>
-              </li>
-            ))}
-            <li className="ls-index-own">
-              <span className="ls-index-count">+</span>
-              <span className="ls-index-title">Your own packs</span>
-              <span className="ls-index-items">
-                A pack source in your repo, loaded next to these: <a href={PACK_GUIDE}>how to write one</a>.
-              </span>
-            </li>
-          </ul>
         </section>
 
-        <Product
-          id="cli"
-          name="CLI"
-          title="The same from your terminal"
-          action={<a href={NPM}>just-standards on npm</a>}
-          picture={
-            <pre className="ls-terminal" aria-label="CLI commands">
-              {`$ bunx just-standards check studio
-$ bunx just-standards status studio
-$ bunx just-standards fix studio site security/headers \\
-    --worker sonnet-fixer
-$ bunx just-standards runs sync`}
+        <section id="cli" className="ls-cli" aria-labelledby="cli-title">
+          <header className="ls-head ls-head-wide">
+            <p className="ls-product-name">CLI</p>
+            <h2 id="cli-title">The same from your terminal</h2>
+            <p>Check, read the state of every cell and start a fix from a terminal or CI. Piped, it prints one JSON object per line.</p>
+            <div className="ls-product-action">
+              <a href={NPM}>just-standards on npm</a>
+            </div>
+          </header>
+          <figure className="ls-status">
+            <figcaption>Sample session</figcaption>
+            <pre>
+              <span className="ls-status-cmd">$ bunx just-standards check studio</span>
+              {STATUS.map(row => (
+                <span key={row.item} data-state={row.state}>
+                  {`\n  `}
+                  <b>{row.state === 'pass' ? '✓' : '✕'}</b>
+                  {` ${'site'.padEnd(10)} ${row.item.padEnd(28)} `}
+                  {row.note && <i>{row.note}</i>}
+                </span>
+              ))}
+              {`\n\n`}
+              <span className="ls-status-cmd">$ bunx just-standards fix studio site security/headers --worker sonnet-fixer</span>
             </pre>
-          }
-        >
-          <p>
-            Check, read the state of every cell and start a fix from a terminal or CI. Piped, it prints one JSON object per line. The web app and the runner use
-            the same engine.
-          </p>
-        </Product>
+          </figure>
+        </section>
 
-        <section className="ls-team" aria-labelledby="team-title">
-          <h2 id="team-title">One grid for every business you run</h2>
-          <ul>
-            <li>
-              <strong>Accounts and members.</strong> Install the GitHub App on an account; owners invite members by GitHub login and choose who can approve.
-            </li>
-            <li>
-              <strong>Waivers, recorded.</strong> A cell that doesn’t apply is waived with a reason and a date it runs out, not hidden.
-            </li>
-            <li>
-              <strong>Checked after merge.</strong> Once a labelled pull request is merged and deployed, its items are checked again on every site of that repo.
-            </li>
-          </ul>
-          <a className="ls-button ls-button-link" href={REQUEST_ACCESS}>
-            Request access
-          </a>
+        <section id="teams" className="ls-team" aria-labelledby="team-title">
+          <header className="ls-product-text">
+            <p className="ls-product-name">Teams</p>
+            <h2 id="team-title">One grid for every business you run</h2>
+            <p>
+              Install the GitHub App on an account and add its businesses. Owners invite members by GitHub login and choose who can approve a fix run. Once a
+              labelled pull request is merged and deployed, its items are checked again on every site of that repo.
+            </p>
+            <div className="ls-product-action">
+              <a className="ls-button ls-button-link" href={REQUEST_ACCESS}>
+                Request access for a team
+              </a>
+            </div>
+          </header>
+          <figure className="ls-members">
+            <figcaption>Sample account · Studio</figcaption>
+            <table>
+              <tbody>
+                {MEMBERS.map(member => (
+                  <tr key={member.role}>
+                    <th scope="row">
+                      {member.who}
+                      <span className="ls-muted">, {member.role}</span>
+                    </th>
+                    <td>{member.can}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="ls-waiver">
+              <span className="ls-waiver-tag">Waived</span>
+              <span>
+                {' '}
+                <code>seo/indexable</code> on Docs website: “staging copy, kept out of search”, runs out 1 March 2027.
+              </span>
+            </p>
+          </figure>
         </section>
 
         <section className="ls-faq" aria-labelledby="faq-title">
           <h2 id="faq-title">Questions</h2>
           <dl>
             {FAQ.map(entry => (
-              <div key={entry.q}>
+              <div key={entry.q} className="ls-faq-row">
                 <dt>{entry.q}</dt>
                 <dd>{entry.a}</dd>
               </div>
@@ -407,18 +436,14 @@ $ bunx just-standards runs sync`}
 
         <section className="ls-close" aria-labelledby="close-title">
           <h2 id="close-title">Written once, held everywhere</h2>
-          <p className="ls-close-strip" role="img" aria-label={`${total.items} cells, one per built-in item, all passing`}>
-            {Array.from({ length: total.items }, (_, index) => (
-              <span key={index} className="ls-cell" data-state="pass" />
-            ))}
-          </p>
-          <div className="ls-close-actions">
+          <div className="ls-hero-actions">
             <a className="ls-button ls-button-link" href={REQUEST_ACCESS}>
               Request access
             </a>
             <SignInButton disabled={!ready} quiet />
-            <p>The web app is invite-only while it is built. The CLI, the packs and the runner are MIT-licensed and on npm today.</p>
           </div>
+          <p className="ls-close-note">The web app is invite-only while it is built. The CLI, the packs and the runner are MIT-licensed and on npm today.</p>
+          <Grid done />
         </section>
       </main>
 

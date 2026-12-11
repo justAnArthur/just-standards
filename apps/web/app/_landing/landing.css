@@ -4,7 +4,7 @@
   --ground: light-dark(#f7f7f6, #111112);
   --sheet: light-dark(#dededb, #26262a);
   --ink: light-dark(#0a0a0a, #f2f2f1);
-  --muted: light-dark(#55554f, #a8a8a3);
+  --muted: light-dark(#50504a, #b6b6b1);
   --rule: color-mix(in oklab, var(--ink) 16%, transparent);
   --rule-strong: var(--ink);
   --pass: light-dark(#22c55e, #4ade80);
@@ -14,8 +14,8 @@
   --quiet: color-mix(in oklab, var(--ink) 12%, transparent);
   --row: light-dark(#ebebe8, #1d1d20);
   --margin: clamp(1rem, 3vw, 2.5rem);
-  --gap: clamp(6rem, 3rem + 8vw, 11rem);
-  --display: clamp(2.75rem, 0.9rem + 7.2vw, 7.5rem);
+  --gap: clamp(4.5rem, 2.5rem + 5vw, 7.5rem);
+  --display: clamp(3.4rem, 1.2rem + 5.6vw, 6rem);
   --title: clamp(2rem, 1.2rem + 2.6vw, 3.5rem);
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -113,6 +113,7 @@
   padding: 1rem var(--margin);
 }
 .ls-lockup {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -229,7 +230,7 @@
   box-shadow: inset 0 0 0 2px var(--muted);
 }
 .ls-cell[data-state='na'] {
-  background: var(--quiet);
+  background: color-mix(in oklab, var(--ink) 20%, transparent);
 }
 .ls-cell[data-state='checking'] {
   background: var(--muted);
@@ -243,7 +244,7 @@
   align-items: center;
   text-align: center;
   gap: 1.5rem;
-  padding: clamp(3rem, 7vw, 7rem) var(--margin) 0;
+  padding: clamp(2rem, 4vw, 4rem) var(--margin) 0;
 }
 .ls-hero h1 {
   font-size: var(--display);
@@ -265,29 +266,27 @@
   padding-top: 0.5rem;
 }
 .ls-hero-numbers {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem clamp(2rem, 5vw, 4.5rem);
-  padding: 1rem 0 clamp(1.5rem, 4vw, 3.5rem);
-}
-.ls-hero-numbers li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 19px;
+  padding-bottom: clamp(0.5rem, 1.5vw, 1.25rem);
 }
 .ls-hero-numbers strong {
   color: var(--ink);
-  font-size: var(--title);
-  line-height: 1;
-  letter-spacing: -0.035em;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .ls-hero-actions .ls-button {
   min-height: 52px;
+  font-size: 17px;
+}
+.ls-hero-actions .ls-button-quiet {
+  background: transparent;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.ls-hero-actions .ls-button-quiet:hover {
+  background: var(--quiet);
 }
 .ls-hero .ls-grid-figure {
   align-self: stretch;
@@ -446,16 +445,16 @@
 }
 .ls-play-label[data-step='running'] {
   animation:
-    ls-in 220ms ease 1.45s forwards,
+    ls-in 220ms ease 1.6s forwards,
     ls-out 160ms ease 2.4s forwards;
 }
 .ls-play-label[data-step='pr-open'] {
   animation:
-    ls-in 220ms ease 2.45s forwards,
+    ls-in 220ms ease 2.6s forwards,
     ls-out 160ms ease 3.4s forwards;
 }
 .ls-play-label[data-step='pass'] {
-  animation: ls-in 220ms ease 3.45s forwards;
+  animation: ls-in 220ms ease 3.6s forwards;
   color: var(--ink);
 }
 @keyframes ls-in {
@@ -486,106 +485,241 @@
   }
 }
 
-/* A product of the suite (after ora.ai's product blocks): name, verb headline, two lines, an action; its
-   picture on the other side. Neighbours flip. */
-.ls-product {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 2.5rem;
-  padding: var(--gap) var(--margin) 0;
-  align-items: center;
-}
-.ls-product .ls-product-text {
-  grid-column: 1 / span 5;
-}
-.ls-product .ls-product-picture {
-  grid-column: 7 / span 6;
-}
-.ls-product-flip .ls-product-text {
-  grid-column: 8 / span 5;
-  grid-row: 1;
-}
-.ls-product-flip .ls-product-picture {
-  grid-column: 1 / span 6;
-  grid-row: 1;
-}
-.ls-product-text,
-.ls-product-picture {
-  min-width: 0;
-}
+/* The suite after ora.ai: each product has its own composition, not one template. Shared parts first. */
 .ls-product-text {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
   max-width: 36rem;
 }
 .ls-product-name {
-  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 16px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--ink);
 }
-.ls-product-action {
-  padding-top: 0.5rem;
+.ls-product-name::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  background: var(--ink);
 }
 .ls-product-action {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
+  padding-top: 0.5rem;
+}
+.ls-product-action {
+  column-gap: 1.75rem;
 }
 .ls-product-action > a {
   display: inline-flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 1.25rem;
-  background: color-mix(in oklab, var(--ink) 18%, transparent);
-  font-weight: 600;
-  text-decoration: none;
-}
-.ls-product-action > a:hover {
+  min-height: 44px;
   color: var(--ink);
-  background: color-mix(in oklab, var(--ink) 26%, transparent);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
 }
-.ls-facts {
+.ls-product-action > a::after {
+  content: '→';
+  margin-left: 0.4rem;
+  text-decoration: none;
+  display: inline-block;
+  transition: transform 140ms;
+}
+.ls-product-action > a:hover::after {
+  transform: translateX(3px);
+}
+
+/* An editorial head: the name, the headline over seven columns, the lead set against its baseline. */
+.ls-head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 1rem;
+  align-items: start;
+}
+.ls-head .ls-product-name {
+  grid-column: 1 / -1;
+}
+.ls-head h2 {
+  grid-column: 1 / span 7;
+  grid-row: 2 / span 3;
+}
+.ls-head > p:not(.ls-product-name) {
+  padding-top: 0.4rem;
+}
+.ls-head > p:not(.ls-product-name),
+.ls-head .ls-product-action {
+  grid-column: 8 / span 5;
+}
+.ls-head .ls-product-action {
+  padding-top: 0;
+}
+.ls-checks .ls-head h2 {
+  grid-row: 2;
+}
+.ls-checks .ls-head > p:not(.ls-product-name) {
+  grid-row: 2 / span 2;
+}
+.ls-checks .ls-severity {
+  grid-column: 1 / span 6;
+  grid-row: 3;
+  align-self: end;
+}
+.ls-checks .ls-head .ls-product-action {
+  grid-column: 1 / span 6;
+  grid-row: 4;
+}
+.ls-head-wide h2 {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.ls-head-wide > p:not(.ls-product-name) {
+  grid-column: 1 / span 6;
+}
+.ls-head-wide .ls-product-action {
+  grid-column: 8 / span 5;
+  grid-row: 3;
+  justify-self: end;
+}
+.ls-head-centre {
+  justify-items: center;
+  text-align: center;
+}
+.ls-head-centre > * {
+  grid-column: 3 / span 8 !important;
+  grid-row: auto !important;
+}
+.ls-head-centre .ls-product-name,
+.ls-head-centre .ls-product-action {
+  justify-content: center;
+}
+
+/* Checks: each kind of asset as its real count, drawn as one square per item that applies to it. */
+.ls-checks {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: clamp(2.5rem, 5vw, 4rem);
+  padding: var(--gap) var(--margin) 0;
+}
+.ls-kinds {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(1.5rem, 3vw, 3rem);
+  row-gap: 3rem;
+}
+.ls-kinds li {
   display: flex;
   flex-direction: column;
+  gap: 1rem;
 }
-.ls-facts li {
-  padding: 1.1rem 0 1.1rem 2rem;
-  position: relative;
+.ls-kind-count {
+  font-size: var(--title);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ls-kind-count span {
   font-size: 18px;
+  letter-spacing: 0;
+  font-weight: 400;
+  color: var(--muted);
 }
-.ls-facts li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 1.45rem;
-  width: 14px;
-  height: 14px;
+.ls-kinds h3 {
+  font-size: 20px;
+  font-weight: 600;
+}
+.ls-kind-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ls-kind-cells span,
+.ls-severity li::before {
+  width: 18px;
+  height: 18px;
   background: var(--ink);
 }
-.ls-facts li + li {
-  border-top: 1px solid var(--rule);
+.ls-severity [data-severity='should']::before,
+.ls-kind-cells [data-severity='should'] {
+  background: color-mix(in oklab, var(--ink) 45%, transparent);
+}
+.ls-severity [data-severity='nice']::before,
+.ls-kind-cells [data-severity='nice'] {
+  background: color-mix(in oklab, var(--ink) 18%, transparent);
+}
+.ls-severity {
+  grid-column: 8 / span 5;
+  display: flex;
+  gap: 1.5rem;
+  font-size: 15px;
+  color: var(--muted);
+}
+.ls-severity li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ls-severity li::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+}
+.ls-head .ls-checks-foot strong {
+  font-weight: 600;
+}
+
+/* Runner: a full-bleed band in the sheet tone; the run log large on the left, the words on the right. */
+.ls-band {
+  margin-top: var(--gap);
+  background: var(--sheet);
+  padding: clamp(3rem, 7vw, 6.5rem) var(--margin);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: clamp(2.5rem, 5vw, 4rem);
+}
+.ls-band {
+  align-items: center;
+}
+.ls-band .ls-log {
+  grid-column: 1 / span 7;
+  min-width: 0;
+}
+.ls-band .ls-product-text {
+  grid-column: 9 / span 4;
 }
 .ls-log {
-  background: var(--sheet);
-  padding: clamp(1.25rem, 2.5vw, 2rem);
-  font-size: 15px;
+  background: var(--ground);
+  padding: clamp(1.25rem, 2.5vw, 2.25rem);
+  font-size: 18px;
 }
 .ls-log figcaption {
   color: var(--muted);
   font-size: 15px;
-  padding-bottom: 1rem;
+  padding-bottom: 1.25rem;
 }
 .ls-log ol {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.9rem;
 }
 .ls-log li {
   display: grid;
-  grid-template-columns: 1.5rem 1fr;
+  grid-template-columns: 1.75rem 1fr;
   gap: 0.5rem;
 }
 .ls-log-mark {
@@ -593,10 +727,10 @@
   text-align: center;
 }
 .ls-log li[data-tone='ask'] {
-  background: var(--ground);
+  background: var(--sheet);
   box-shadow: inset 4px 0 0 var(--running);
   margin: 0 -0.75rem;
-  padding: 0.6rem 0.75rem;
+  padding: 0.75rem;
 }
 .ls-log li[data-tone='pass'] .ls-log-mark {
   color: var(--ground);
@@ -605,84 +739,65 @@
 .ls-log-answers {
   display: flex;
   gap: 0.5rem;
-  padding-top: 0.5rem;
+  padding-top: 0.6rem;
 }
 .ls-log-answers span {
   background: var(--ink);
   color: var(--ground);
-  padding: 0.25rem 0.75rem;
+  padding: 0.3rem 0.9rem;
   font-size: 15px;
   font-weight: 600;
 }
 .ls-log-answers span + span {
-  background: var(--quiet);
+  background: transparent;
   color: var(--ink);
-}
-.ls .ls-terminal {
-  background: light-dark(#0a0a0a, #050506);
-  color: #ededeb !important;
-  padding: clamp(1.25rem, 2.5vw, 2rem) !important;
-  font-size: 15px !important;
-  line-height: 1.75;
-  overflow-x: auto;
-}
-.ls-run .ls-product-text {
-  grid-column: 1 / span 5;
-  grid-row: 1;
-}
-.ls-run-note {
-  grid-column: 7 / span 6;
-  grid-row: 1;
-  align-self: start;
-  margin-top: 2.6rem;
-  font-size: 18px;
-  background: var(--sheet);
-  padding: 1.25rem 1.5rem;
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-/* Standards: the words, one item as its sheet, then every pack as a line of the index. */
+/* Fix runs: the words left, the proposal note right; the track across under both. */
+
+.ls-run-note {
+  grid-column: 1 / span 7;
+  font-size: 18px;
+  border-left: 4px solid var(--ink);
+  padding-left: 1.25rem;
+}
+
+/* Standards: a contents page, every pack in large type with its count, then one item opened as a sheet. */
 .ls-standards {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 1.5rem;
-  row-gap: 2.5rem;
+  row-gap: clamp(2.5rem, 5vw, 4rem);
   padding: var(--gap) var(--margin) 0;
-}
-.ls-standards .ls-product-text {
-  grid-column: 1 / span 5;
-  align-self: start;
-  position: sticky;
-  top: 2rem;
-}
-.ls-standards .ls-sheet {
-  grid-column: 7 / span 6;
-}
-.ls-standards .ls-sheet-body {
-  grid-template-columns: 1fr;
 }
 .ls-index {
   grid-column: 1 / -1;
-  columns: 2;
-  column-gap: 3rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(1.5rem, 3vw, 3rem);
 }
 .ls-index li {
-  break-inside: avoid;
-  display: grid;
-  grid-template-columns: 3rem 1fr;
-  column-gap: 1rem;
-  padding: 0.8rem 0;
-}
-.ls-index-count {
-  grid-row: span 2;
-  font-size: 28px;
-  line-height: 1;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 0 1.1rem;
 }
 .ls-index-title {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
   font-weight: 600;
-  font-size: 18px;
+}
+.ls-index-title sup {
+  font-size: inherit;
+  letter-spacing: 0;
+  font-weight: 400;
+  vertical-align: baseline;
+  line-height: inherit;
+  margin-left: 0.4rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }
 .ls-index-items {
   color: var(--muted);
@@ -691,52 +806,160 @@
 .ls-index-own .ls-index-items {
   color: var(--ink);
 }
+.ls-sheet-lead {
+  color: var(--muted);
+  font-size: 15px;
+}
+.ls-standards .ls-sheet {
+  grid-column: 1 / -1;
+}
 
-/* For a team: a full field in ink, the claim, then the three facts across, then the action. */
-.ls-team {
+/* CLI: a band in the sheet tone; the commands, then what status prints, side by side. */
+.ls-cli {
   margin-top: var(--gap);
-  background: var(--ink);
-  color: var(--ground);
+  background: var(--sheet);
   padding: clamp(3rem, 7vw, 6.5rem) var(--margin);
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(1.5rem, 3vw, 3rem);
-  row-gap: 2.5rem;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: clamp(2.5rem, 5vw, 4rem);
 }
-.ls-team h2 {
-  grid-column: 1 / -1;
-  font-size: var(--display);
-  line-height: 0.96;
-  max-width: 14ch;
+.ls-cli {
+  align-items: start;
 }
-.ls-team ul {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: inherit;
-  column-gap: inherit;
-  row-gap: 2rem;
-}
-.ls-team li {
-  font-size: 18px;
-  border-top: 2px solid var(--ground);
-  padding-top: 1rem;
-}
-.ls-team li strong {
-  display: block;
-  font-size: 20px;
-  padding-bottom: 0.4rem;
-}
-.ls-team .ls-button-link {
-  grid-column: 1 / -1;
-  justify-self: start;
-  background: var(--ground);
-  color: var(--ink) !important;
-}
-.ls-team .ls-button-link:hover {
-  color: var(--ink) !important;
+.ls-cli {
+  align-items: center;
 }
 
-/* Questions: native disclosure, one per line. */
+.ls .ls-terminal {
+  min-width: 0;
+  background: transparent;
+  color: var(--ink) !important;
+  font-size: 16px !important;
+  line-height: 2;
+  overflow-x: auto;
+  padding: 1rem 0 0 !important;
+}
+.ls-status {
+  grid-column: 1 / -1;
+  min-width: 0;
+  background: var(--ground);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+}
+.ls-status figcaption {
+  color: var(--muted);
+  font-size: 15px;
+  padding-bottom: 1rem;
+}
+.ls .ls-status pre {
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.9;
+  overflow-x: auto;
+}
+.ls-status-cmd {
+  font-weight: 700;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ls-status b {
+  font-weight: 700;
+}
+.ls-status [data-state='pass'] b {
+  color: var(--pass);
+}
+.ls-status [data-state='fail'] b {
+  color: var(--fail);
+}
+.ls-status i {
+  font-style: normal;
+  color: var(--muted);
+}
+
+/* Teams: the words and the action on the left, a sample account's people and one waiver on the right. */
+.ls-team {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 2.5rem;
+  padding: var(--gap) var(--margin) 0;
+  align-items: center;
+}
+.ls-team .ls-product-text {
+  grid-column: 1 / span 5;
+}
+.ls-product-action > a.ls-button {
+  text-decoration: none;
+  font-size: 17px;
+  padding: 0 1.5rem;
+  min-height: 52px;
+}
+.ls-product-action > a.ls-button::after {
+  content: none;
+}
+.ls-members {
+  grid-column: 7 / span 6;
+  background: var(--sheet);
+  padding: clamp(1.25rem, 2.5vw, 2.25rem);
+}
+.ls-members figcaption {
+  color: var(--muted);
+  font-size: 15px;
+  padding-bottom: 1rem;
+}
+.ls-members table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ls-members th,
+.ls-members td {
+  text-align: left;
+  padding: 0.55rem 1rem 0.55rem 0;
+  font-size: 18px;
+  vertical-align: top;
+}
+.ls-members th {
+  font-weight: 600;
+}
+.ls-approver {
+  font-weight: 600;
+}
+.ls-muted {
+  color: var(--muted);
+}
+.ls-waiver-tag {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: inset 0 0 0 2px var(--muted);
+  padding: 0.15rem 0.5rem;
+  justify-self: start;
+}
+.ls-log li[data-tone='fail'] .ls-log-mark {
+  color: var(--fail);
+}
+.ls-members th {
+  white-space: nowrap;
+}
+.ls-waiver {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+  padding-top: 1.25rem;
+  font-size: 15px;
+}
+.ls-waiver .ls-cell {
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15rem;
+}
+
+/* Questions: a ruled table, the question on the left, the answer on the right. */
 .ls-faq {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -750,9 +973,14 @@
 .ls-faq dl {
   grid-column: 1 / -1;
   margin: 0;
+}
+.ls-faq dl {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2.25rem 2.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+}
+.ls-faq-row {
+  max-width: 40rem;
 }
 .ls-faq dt {
   font-size: 20px;
@@ -825,9 +1053,13 @@
   font-size: 20px;
   line-height: 1.35;
   letter-spacing: -0.01em;
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-  text-decoration-color: var(--fail);
+  display: grid;
+  grid-template-columns: 1.75rem 1fr;
+}
+.ls-sheet-forbidden ul li::before {
+  content: '✕';
+  color: var(--fail);
+  font-weight: 700;
 }
 .ls-sheet-forbidden ul li + li {
   border-top: 1px solid var(--rule);
@@ -862,9 +1094,9 @@
   /* the track the cell travels along, through the middle of each square */
   content: '';
   position: absolute;
-  left: 2.5rem;
-  right: calc((100% - 6rem) / 5 - 2.5rem);
-  top: calc(2.5rem - 1px);
+  left: 3rem;
+  right: calc((100% - 6rem) / 5 - 3rem);
+  top: calc(3rem - 1px);
   height: 2px;
   background: var(--ink);
 }
@@ -876,8 +1108,8 @@
 }
 .ls-run-cell {
   display: block;
-  width: 5rem;
-  height: 5rem;
+  width: 6rem;
+  height: 6rem;
   background: var(--quiet);
   box-shadow: 0 0 0 8px var(--ground);
 }
@@ -891,7 +1123,10 @@
   background: var(--pr);
 }
 .ls-run-cell[data-state='checking'] {
-  background: linear-gradient(to top, var(--pr) 50%, var(--quiet) 50%);
+  background: var(--ground);
+  box-shadow:
+    inset 0 0 0 10px var(--pr),
+    0 0 0 8px var(--ground);
 }
 .ls-run-cell[data-state='pass'] {
   background: var(--pass);
@@ -901,6 +1136,9 @@
   letter-spacing: -0.02em;
   font-weight: 600;
   padding-top: 0.75rem;
+}
+.ls-run-where {
+  font-weight: 600;
 }
 .ls-run-object {
   align-self: start;
@@ -935,40 +1173,31 @@
   text-align: center;
 }
 
-/* The close: the statement, then every built-in item as one green cell, then the actions. */
+/* The close: the statement and the actions centred like the hero, then the hero's grid with every cell passed. */
 .ls-close {
   padding: var(--gap) var(--margin) clamp(4rem, 8vw, 7rem);
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  align-items: center;
+  text-align: center;
+  gap: 1.5rem;
 }
 .ls-close h2 {
-  font-size: var(--title);
-  line-height: 0.98;
+  font-size: var(--display);
+  line-height: 0.94;
   letter-spacing: -0.035em;
-  margin-left: -0.04em;
+  max-width: 12ch;
+  text-wrap: balance;
 }
-.ls-close-strip {
-  display: grid;
-  grid-template-columns: repeat(53, minmax(0, 1fr));
-  gap: 3px;
-}
-.ls-close-strip .ls-cell {
-  width: 100%;
-}
-.ls-close-caption {
+.ls-close-note {
   color: var(--muted);
   font-size: 15px;
+  max-width: 34rem;
+  padding-bottom: clamp(1rem, 3vw, 2.5rem);
 }
-.ls-close-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 1.5rem;
-}
-.ls-close-actions p {
-  max-width: 32rem;
-  font-size: 18px;
+.ls-close .ls-grid-figure {
+  align-self: stretch;
+  text-align: left;
 }
 .ls-footer {
   padding: 0 var(--margin) 2.5rem;
@@ -1011,46 +1240,62 @@
   .ls-grid-cut-3 {
     display: inline;
   }
-  .ls-product .ls-product-text,
-  .ls-product .ls-product-picture,
-  .ls-product-flip .ls-product-text,
-  .ls-product-flip .ls-product-picture,
+  .ls-head h2,
+  .ls-head > p:not(.ls-product-name),
+  .ls-head .ls-product-action,
+  .ls-band .ls-log,
+  .ls-band .ls-product-text,
+  .ls-cli .ls-product-text,
+  .ls-team .ls-product-text,
+  .ls-members,
+  .ls-status,
+  .ls-severity,
+  .ls-head-wide .ls-product-action,
   .ls-run .ls-product-text,
   .ls-run-note,
-  .ls-standards .ls-product-text,
-  .ls-standards .ls-sheet,
-  .ls-faq h2,
-  .ls-faq dl {
+  .ls-checks-foot,
+  .ls-sheet-lead {
     grid-column: 1 / -1;
     grid-row: auto;
   }
   .ls-sheet-body {
     grid-template-columns: 1fr;
   }
-  .ls-standards .ls-product-text {
-    position: static;
+  .ls-head-wide .ls-product-action {
+    justify-self: start;
+  }
+  .ls-band .ls-product-text {
+    order: -1;
+  }
+  .ls-checks .ls-head > * {
+    grid-row: auto !important;
   }
   .ls-index {
-    columns: 1;
-  }
-  .ls-faq dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ls-faq dt,
+  .ls-faq dd {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .ls-faq dt {
+    padding-bottom: 0.5rem;
   }
   .ls-run-list {
     grid-template-columns: 1fr;
     gap: 2rem;
   }
   .ls-run-list::before {
-    left: calc(2.5rem - 1px);
+    left: calc(3rem - 1px);
     right: auto;
     width: 2px;
     height: auto;
-    top: 2.5rem;
+    top: 3rem;
     bottom: 2rem;
   }
   .ls-run-list li {
     display: grid;
-    grid-template-columns: 5rem 1fr;
+    grid-template-columns: 6rem 1fr;
     column-gap: 1.5rem;
     row-gap: 0.4rem;
   }
@@ -1061,7 +1306,7 @@
     padding-top: 0;
   }
   .ls-run-loop {
-    margin-left: 6.5rem;
+    margin-left: 7.5rem;
     width: auto;
   }
   .ls-run-loop svg {
@@ -1069,9 +1314,6 @@
   }
   .ls-run-loop p {
     text-align: left;
-  }
-  .ls-close-strip {
-    grid-template-columns: repeat(27, minmax(0, 1fr));
   }
 }
 
@@ -1083,18 +1325,31 @@
   .ls-nav {
     gap: 0.75rem;
   }
-  .ls-nav .ls-button-quiet {
-    display: none;
+  .ls-hero {
+    padding-top: 2rem;
+    gap: 1.1rem;
+  }
+  .ls-hero-lead {
+    font-size: 18px;
   }
   .ls-hero-actions {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     align-self: stretch;
+    gap: 0.5rem;
+    padding-top: 0;
   }
   .ls-hero-actions .ls-button,
   .ls-hero-actions form,
   .ls-hero-actions form .ls-button {
     width: 100%;
     justify-content: center;
+    padding: 0 0.5rem;
+    min-height: 52px;
+    font-size: 15px;
+  }
+  .ls-hero-numbers {
+    padding: 0 0 0.5rem;
   }
   .ls-hero-numbers {
     gap: 0.4rem 1.25rem;
@@ -1140,15 +1395,72 @@
   .ls-run-loop {
     margin-left: 4.5rem;
   }
-  .ls-close-strip {
-    grid-template-columns: repeat(18, minmax(0, 1fr));
-  }
-  .ls-faq dl,
-  .ls-team {
+  .ls-kinds,
+  .ls-faq dl {
     grid-template-columns: 1fr;
   }
-  .ls-team h2 {
-    font-size: var(--title);
+  .ls-nav .ls-button-quiet {
+    display: none;
+  }
+  .ls-nav .ls-button-link {
+    white-space: nowrap;
+  }
+  .ls-members tr,
+  .ls-members th,
+  .ls-members td {
+    display: block;
+    padding-right: 0;
+  }
+  .ls-members tr {
+    padding: 0.5rem 0;
+  }
+  .ls-members th,
+  .ls-members td {
+    padding: 0;
+  }
+  .ls-head-centre > * {
+    grid-column: 1 / -1 !important;
+  }
+  .ls-close h2 {
+    font-size: 2.6rem;
+  }
+  .ls-members th,
+  .ls-members td {
+    font-size: 16px;
+  }
+  .ls-grid tr[data-kind='repo'] {
+    display: none;
+  }
+  .ls-index {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+  }
+  .ls-index-items {
+    display: none;
+  }
+  .ls-index-own {
+    grid-column: 1 / -1;
+  }
+  .ls-index-own .ls-index-items {
+    display: block;
+  }
+  .ls-index li {
+    min-width: 0;
+  }
+
+  .ls-index li {
+    padding: 0.8rem 0;
+  }
+  .ls-kind-cells span {
+    width: 14px;
+    height: 14px;
+  }
+  .ls-kind-cells {
+    grid-template-columns: repeat(18, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .ls-index-title {
+    font-size: 20px;
   }
   .ls-product-action .ls-command {
     width: 100%;
@@ -1157,8 +1469,15 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  .ls .ls-status pre {
+    font-size: 12.5px;
+  }
+  .ls-status i {
+    display: block;
+    padding-left: 4ch;
+  }
   .ls .ls-terminal {
-    font-size: 13px !important;
+    font-size: 14px !important;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }

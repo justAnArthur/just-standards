@@ -163,3 +163,13 @@ export function sheet(key = 'security/headers', packs: LoadedPack[] = builtinPac
     total: items.length,
   }
 }
+
+/** How many built-in items apply to each kind of asset, by severity: the Checks section draws one square per item. */
+export function itemsByKind(packs: LoadedPack[] = builtinPacks()) {
+  const items = entries(packs)
+  return (['website', 'webapp', 'repo'] as const).map(kind => {
+    const applying = items.filter(item => item.applies_to.includes(kind))
+    const by = (severity: string) => applying.filter(item => item.severity === severity).length
+    return { kind, word: KIND_WORD[kind], count: applying.length, must: by('must'), should: by('should'), nice: by('nice') }
+  })
+}
