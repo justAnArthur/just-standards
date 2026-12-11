@@ -3,6 +3,7 @@
 // a real standard; its margin note runs a fix (Claude Code fixing → change ready → checked again → passes), and the
 // page shows the fixed version. The first mark fixes itself once the page is in view, unless motion is reduced.
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Art, BrokenPicture } from './art.tsx'
 import type { Block, SamplePage } from './audiences.ts'
 import { Cell } from './cell.tsx'
 import { CodeText } from './code-text.tsx'
@@ -117,7 +118,17 @@ export function MarkedPage({ page, marks, caption }: { page: SamplePage; marks: 
       case 'picture':
         return (
           <div key={index} className="lv-site-picture" data-fixed={passed(entry.mark) || undefined}>
-            {marked(entry.mark, <span>{show(entry.label, entry.fixed, entry.mark)}</span>)}
+            {marked(
+              entry.mark,
+              <span className="lv-site-photo" role="img" aria-label={show(entry.label, entry.fixed, entry.mark)}>
+                {entry.broken && !passed(entry.mark) ? <BrokenPicture /> : <Art kind={entry.art} />}
+                {passed(entry.mark) && entry.fixed && (
+                  <span className="lv-site-alt" aria-hidden="true">
+                    {entry.fixed}
+                  </span>
+                )}
+              </span>,
+            )}
           </div>
         )
       case 'button':

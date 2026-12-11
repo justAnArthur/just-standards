@@ -37,22 +37,26 @@ export function Middle({ data }: { data: MiddleData }) {
       {data.kind === 'clients' && <Clients data={data} />}
       {data.kind === 'launch' && (
         <div className="lv-launch">
-          <div>
-            <h3>What the demo shows</h3>
-            <ul className="lv-demo">
-              {data.demo.map(line => (
-                <li key={line}>{line}</li>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">What the demo shows</th>
+                <th scope="col">What launch needs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.pairs.map(pair => (
+                <tr key={pair.launch.item} data-state={pair.launch.state}>
+                  <td>{pair.demo}</td>
+                  <td>
+                    <ul className="lv-lines">
+                      <StandardLine line={pair.launch} />
+                    </ul>
+                  </td>
+                </tr>
               ))}
-            </ul>
-          </div>
-          <div>
-            <h3>What launch needs</h3>
-            <ul className="lv-lines">
-              {data.launch.map(line => (
-                <StandardLine key={line.item} line={line} />
-              ))}
-            </ul>
-          </div>
+            </tbody>
+          </table>
           <p className="lv-sample-note">A sample app’s results. The titles on the right are real standards from the packs.</p>
         </div>
       )}
@@ -137,6 +141,27 @@ function Clients({ data }: { data: Extract<MiddleData, { kind: 'clients' }> }) {
           </tbody>
         </table>
         <figcaption>Sample clients, one cell per pack: its worst standard.</figcaption>
+      </figure>
+      <figure className="lv-clients-list">
+        <ul>
+          {data.clients.map(client => {
+            const open = client.states.flatMap((state, index) => (state === 'pass' ? [] : [{ state, pack: titles[index]?.title ?? '' }]))
+            return (
+              <li key={client.name}>
+                <b>{client.name}</b>
+                <span>
+                  {open.map(entry => (
+                    <span key={entry.pack}>
+                      <Cell state={entry.state} size="small" /> {entry.pack}
+                      <span className="lv-sr"> {STATE_WORD[entry.state]}</span>
+                    </span>
+                  ))}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        <figcaption>Sample clients and the packs that need them.</figcaption>
       </figure>
       <article className="lv-sheet" aria-label={`${data.sheet.client}, opened`}>
         <h3>{data.sheet.client}</h3>

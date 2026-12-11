@@ -210,27 +210,34 @@
   font-size: 16px;
   max-width: 38rem;
 }
+/* who it's for, as one line of links under the request */
 .lv-hero-for {
-  grid-column: 10 / span 3;
-  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
   font-size: 16px;
 }
 .lv-hero-for p {
   color: var(--muted);
-  padding-bottom: 0.5rem;
+}
+.lv-hero-for ul {
+  display: contents;
 }
 .lv-hero-for a {
-  display: block;
-  padding: 0.55rem 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   font-weight: 600;
-  text-decoration: none;
-  border-top: 1px solid var(--rule);
-}
-.lv-hero-for a::after {
-  content: ' →';
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
 }
 .lv-hero-for a:hover {
-  text-decoration: underline;
+  text-decoration-color: var(--red);
 }
 /* an audience page: the headline a step smaller, since it's longer */
 .lv-hero:has(.lv-crumb) h1 {
@@ -335,20 +342,37 @@
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
-.lv-site-picture > .lv-marked,
-.lv-site-picture > span {
-  display: flex;
-  align-items: flex-end;
-  min-height: 9rem;
-  padding: 1rem;
-  border-radius: 10px;
-  background: #e6dccb;
-  color: var(--muted);
-  font-size: 15px;
+.lv-site-picture > .lv-marked {
+  display: block;
 }
-.lv-site-picture[data-fixed] > .lv-marked {
-  background: #c9b79a;
-  color: #2c2620;
+.lv-site-photo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 9.5rem;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ece4d6;
+  color: var(--muted);
+}
+.lv-site-photo > svg:not(.lv-broken) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lv-site-alt {
+  position: absolute;
+  left: 0.6rem;
+  bottom: 0.6rem;
+  max-width: calc(100% - 1.2rem);
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 15px;
 }
 .lv-site-form {
   display: flex;
@@ -636,11 +660,6 @@
 .lv-for li a:hover .lv-for-go {
   transform: translateX(4px);
 }
-.lv-for-not {
-  padding-top: 1.5rem;
-  color: var(--muted);
-  font-size: 16px;
-}
 
 /* How it works: three steps across, each starting with the cell state it ends in. */
 .lv-how ol {
@@ -766,7 +785,8 @@
   font-variant-numeric: tabular-nums;
 }
 .lv-contents-items {
-  font-size: 15px;
+  font-size: 17px;
+  line-height: 1.45;
   color: var(--muted);
 }
 .lv-contents li:not([data-first]) .lv-contents-title {
@@ -910,7 +930,8 @@
   margin-top: 0.2rem;
 }
 .lv-line-standard {
-  display: block;
+  display: inline-block;
+  width: 100%;
   font-size: 15px;
   color: var(--muted);
   padding-top: 0.2rem;
@@ -937,6 +958,39 @@
 .lv-clients-grid {
   grid-column: 1 / span 6;
   min-width: 0;
+}
+.lv-clients-list {
+  display: none;
+  grid-column: 1 / -1;
+}
+.lv-clients-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--rule);
+}
+.lv-clients-list b {
+  font-family: var(--lv-serif), Georgia, serif;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.1;
+}
+.lv-clients-list li > span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  font-size: 16px;
+}
+.lv-clients-list li > span > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.lv-clients-list figcaption {
+  font-size: 15px;
+  color: var(--muted);
+  padding-top: 1rem;
 }
 .lv-clients-grid table {
   width: 100%;
@@ -1019,19 +1073,40 @@
   column-gap: 1.5rem;
   row-gap: 1.5rem;
 }
-.lv-launch > div:first-child {
-  grid-column: 1 / span 5;
+.lv-launch table {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
 }
-.lv-launch > div:nth-child(2) {
-  grid-column: 7 / span 6;
+.lv-launch th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 16px;
+  padding-bottom: 0.75rem;
 }
-.lv-demo li {
-  padding: 0.8rem 0;
+.lv-launch th:first-child,
+.lv-launch td:first-child {
+  width: 42%;
+  padding-right: 1.5rem;
+}
+.lv-launch td {
+  vertical-align: top;
+  padding: 0.9rem 0;
   border-top: 1px solid var(--rule);
+}
+.lv-launch td:first-child {
   font-family: var(--lv-serif), Georgia, serif;
   font-size: 28px;
   line-height: 1.15;
   color: var(--muted);
+}
+.lv-launch .lv-lines li {
+  border-top: 0;
+  padding: 0;
+}
+.lv-launch .lv-sample-note {
+  grid-column: 1 / -1;
 }
 /* teams: an agent's pull request, its branch and its site */
 .lv-pull {
@@ -1103,7 +1178,6 @@
     margin-left: auto;
   }
   .lv-hero-text,
-  .lv-hero-for,
   .lv-window,
   .lv-notes,
   .lv-marked-page figcaption,
@@ -1115,23 +1189,12 @@
   .lv-middle-head p,
   .lv-clients-grid,
   .lv-sheet,
-  .lv-launch > div:first-child,
-  .lv-launch > div:nth-child(2),
   .lv-plain-words,
   .lv-plain-standard {
     grid-column: 1 / -1;
   }
   .lv-faq dl {
     padding-left: 2.25rem;
-  }
-  .lv-hero-for ul {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 1.5rem;
-  }
-  .lv-hero-for a {
-    border-top: 0;
-    text-decoration: underline;
   }
   .lv-notes {
     padding-top: 1.5rem;
@@ -1184,16 +1247,21 @@
   .lv-pull-groups {
     grid-template-columns: 1fr;
   }
-  .lv-clients-grid tbody th {
+  .lv-clients-grid {
+    display: none;
+  }
+  .lv-clients-list {
+    display: block;
+  }
+  .lv-launch td:first-child {
     font-size: 20px;
   }
-  .lv-demo li,
+  .lv-contents-items {
+    font-size: 16px;
+  }
   .lv-plain-words,
   .lv-for-note {
     font-size: 20px;
-  }
-  .lv-hero-for {
-    order: 3;
   }
   .lv-hero-note {
     display: none;

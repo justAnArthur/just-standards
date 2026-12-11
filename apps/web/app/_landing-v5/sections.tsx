@@ -78,7 +78,21 @@ export function Shell({ ready, children }: { ready: boolean; children: ReactNode
 }
 
 /** The first screen: the claim and one sentence on the left, who it's for on the right, then the marked-up page. */
-export function Hero({ headline, lead, sample, error, crumb }: { headline: ReactNode; lead: string; sample: SamplePage; error?: string; crumb?: string }) {
+export function Hero({
+  headline,
+  lead,
+  sample,
+  error,
+  crumb,
+  cli = true,
+}: {
+  headline: ReactNode
+  lead: string
+  sample: SamplePage
+  error?: string
+  crumb?: string
+  cli?: boolean
+}) {
   const total = counts()
   const marks = sample.marks.map(mark => ({ ...standard(mark.item), note: mark.note }))
   return (
@@ -102,26 +116,28 @@ export function Hero({ headline, lead, sample, error, crumb }: { headline: React
         )}
         <p className="lv-hero-action">
           <RequestAccess />
-          <a className="lv-quiet" href={NPM}>
-            Try the command-line tool
-          </a>
+          {cli && (
+            <a className="lv-quiet" href={NPM}>
+              Try the command-line tool
+            </a>
+          )}
         </p>
         <p className="lv-hero-note">
           {total.items} written standards, open source under MIT. A person approves every fix. Requests open a GitHub issue while the app is invite-only.
         </p>
+        {!crumb && (
+          <nav className="lv-hero-for" aria-label="Who it’s for">
+            <p>Written for</p>
+            <ul>
+              {AUDIENCES.map(entry => (
+                <li key={entry.slug}>
+                  <a href={`/for/${entry.slug}`}>{entry.name}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </div>
-      {!crumb && (
-        <nav className="lv-hero-for" aria-label="Who it’s for">
-          <p>Written for</p>
-          <ul>
-            {AUDIENCES.map(entry => (
-              <li key={entry.slug}>
-                <a href={`/for/${entry.slug}`}>{entry.name}</a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
       <MarkedPage
         page={sample}
         marks={marks}
@@ -154,7 +170,6 @@ export function Audiences({ current }: { current?: string }) {
           </li>
         ))}
       </ul>
-      {!current && <p className="lv-for-not">It isn’t a one-off audit report, and a person always approves each fix.</p>}
     </section>
   )
 }
@@ -207,7 +222,7 @@ export function How({ compact = false }: { compact?: boolean }) {
       </ol>
       <p className="lv-how-note">
         When the fix is a person’s decision, such as which cookie tool to use, you get a short proposal instead of code: the problem, the options and the one it
-        recommends. {total.propose} standards work this way.
+        recommends. {total.propose} of the {total.items} standards end in a proposal.
       </p>
     </section>
   )
@@ -226,7 +241,7 @@ export function Standards({ first }: { first?: string[] }) {
         </h2>
         <ul className="lv-facts">
           <li>
-            <b>{total.items}</b> standards in <b>{total.packs}</b> packs, <b>{total.must}</b> of them must pass.
+            <b>{total.items}</b> standards in <b>{total.packs}</b> packs. <b>{total.must}</b> are required; the other {total.items - total.must} are advice.
           </li>
           <li>
             Written from the law, the specs and the official docs: <b>{total.sources}</b> citations in all.
@@ -241,9 +256,9 @@ export function Standards({ first }: { first?: string[] }) {
               {line.title}
               <span>{line.count}</span>
             </span>
-            {line.first && (
+            {(line.first || !first) && (
               <span className="lv-contents-items">
-                <CodeText text={line.titles.slice(0, 4).join(' · ')} />
+                <CodeText text={line.titles.slice(0, first ? 4 : 2).join(' · ')} />
               </span>
             )}
           </li>
@@ -294,7 +309,7 @@ export function Faq({ entries }: { entries: { q: string; a: ReactNode }[] }) {
 }
 
 /** The close: the claim again, struck under in the proofreader's red, and the one action. */
-export function Close({ title }: { title: string }) {
+export function Close({ title, cli = true }: { title: string; cli?: boolean }) {
   return (
     <section className="lv-close" aria-labelledby="close-title">
       <h2 id="close-title">
@@ -302,11 +317,17 @@ export function Close({ title }: { title: string }) {
       </h2>
       <p className="lv-hero-action">
         <RequestAccess />
-        <a className="lv-quiet" href={NPM}>
-          Try the command-line tool
-        </a>
+        {cli && (
+          <a className="lv-quiet" href={NPM}>
+            Try the command-line tool
+          </a>
+        )}
       </p>
-      <p className="lv-hero-note">The web app is invite-only while it’s built. The command-line tool and the standards are on npm today.</p>
+      <p className="lv-hero-note">
+        {cli
+          ? 'The web app is invite-only while it’s built. The command-line tool and the standards are on npm today.'
+          : 'The web app is invite-only while it’s built.'}
+      </p>
     </section>
   )
 }

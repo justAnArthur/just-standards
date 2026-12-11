@@ -5,5 +5,5 @@ import StateCell from '@justanarthur/modo-ui-standards/components/status/state-c
 import type { ShownState } from '@justanarthur/modo-ui-standards/lib/types'
 
 export function Cell({ state, size, className }: { state: ShownState; size?: 'default' | 'small'; className?: string }) {
-  return <StateCell.Glyph state={state} size={size} worker="Claude Code" className={className} />
+  return <StateCell.Glyph state={state} size={size} className={className} />
 }

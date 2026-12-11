@@ -23,13 +23,13 @@ export default async function AudiencePage({ params }: Params) {
 
   return (
     <Shell ready={githubReady(env())}>
-      <Hero crumb={entry.name} headline={entry.headline} lead={entry.lead} sample={entry.sample} />
+      <Hero crumb={entry.name} headline={entry.headline} lead={entry.lead} sample={entry.sample} cli={entry.cli} />
       <How compact />
       <Middle data={entry.middle} />
       <Standards first={entry.packs} />
-      <Faq entries={[...entry.faq, ...COMMON_FAQ]} />
+      <Faq entries={[...entry.faq, ...COMMON_FAQ.slice(0, 2)]} />
       <Audiences current={entry.slug} />
-      <Close title={entry.close} />
+      <Close title={entry.close} cli={entry.cli} />
     </Shell>
   )
 }

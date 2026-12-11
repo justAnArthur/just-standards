@@ -30,7 +30,7 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
       <How />
       <Standards />
       <Faq entries={COMMON_FAQ} />
-      <Close title="Ship work you’d sign" />
+      <Close title="Finished, not just finished-looking" />
     </Shell>
   )
 }

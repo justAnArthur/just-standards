@@ -1,6 +1,7 @@
 // Who the landing is for, one entry per page at /for/<slug>, and the marked-up sample page each one shows. The
 // reasons each audience was picked are in the v5 positioning notes. Every standard key here is checked against the
 // catalog when the page renders (standard() throws), and every sample page is labelled as made up.
+import type { ArtKind } from './art.tsx'
 
 /** A proofreader's mark on the sample page: the standard it stands for and what the margin note says. */
 export interface Mark {
@@ -14,7 +15,7 @@ export type Block =
   | { kind: 'banner'; text: string; fixed?: string; mark?: number }
   | { kind: 'headline'; text: string }
   | { kind: 'text'; text: string; fixed?: string; mark?: number }
-  | { kind: 'picture'; label: string; fixed?: string; mark?: number }
+  | { kind: 'picture'; art: ArtKind; broken?: boolean; label: string; fixed?: string; mark?: number }
   | { kind: 'button'; text: string; mark?: number }
   | { kind: 'form'; field: string; button: string; fixed?: string; mark?: number }
   | { kind: 'footer'; text: string; fixed?: string; mark?: number }
@@ -49,7 +50,7 @@ export type Middle =
       clients: { name: string; states: Line['state'][] }[]
       sheet: { client: string; lines: Line[] }
     }
-  | { kind: 'launch'; title: string; lead: string; demo: string[]; launch: Line[] }
+  | { kind: 'launch'; title: string; lead: string; pairs: { demo: string; launch: Line }[] }
   | { kind: 'pull'; title: string; lead: string; pull: string; code: Line[]; site: Line[] }
   | { kind: 'plain'; title: string; lead: string; lines: { item: string; plain: string; fails?: string }[] }
 
@@ -70,6 +71,8 @@ export interface Audience {
   middle: Middle
   faq: { q: string; a: string }[]
   close: string
+  /** Whether the command-line tool is offered next to the request: only to people who'd run one. */
+  cli: boolean
 }
 
 /** The general page's sample: a small bakery's website that looks finished. */
@@ -111,7 +114,7 @@ export const AUDIENCES: Audience[] = [
       blocks: [
         { kind: 'brand', name: 'Hale Architects', links: ['Work', 'Studio', 'Contact'] },
         { kind: 'headline', text: 'Riverside house' },
-        { kind: 'picture', label: 'Photo of the house, with no description', fixed: 'Described: “Timber house on the riverbank at dusk”', mark: 0 },
+        { kind: 'picture', art: 'house', label: 'A photo with no description', fixed: 'alt: “Timber house on the riverbank at dusk”', mark: 0 },
         { kind: 'share', title: 'Home', fixed: 'Riverside house · Hale Architects', mark: 1 },
         { kind: 'footer', text: '© 2026 All rights reserved.', fixed: '© 2026 Hale Architects Ltd · 4 Quay Street · Company no. 0123', mark: 2 },
       ],
@@ -127,17 +130,17 @@ export const AUDIENCES: Audience[] = [
       lead: 'Each client is a business with its own sites and standards. Open one, and you have a list you can walk a client through: what their site is held to, and where it stands.',
       packs: ['content', 'seo', 'sharing', 'accessibility', 'legal-eu', 'performance'],
       clients: [
-        { name: 'Kornblum Bakery', states: ['fail', 'pass', 'fail', 'pass', 'pr-open', 'pass'] },
+        { name: 'Kornblum Bakery', states: ['fail', 'pass', 'fail', 'pass', 'fail', 'pass'] },
         { name: 'Hale Architects', states: ['pass', 'pass', 'fail', 'pass', 'fail', 'pass'] },
         { name: 'Riverside Clinic', states: ['pass', 'pr-open', 'pass', 'pass', 'pass', 'waived'] },
-        { name: 'Fern & Co.', states: ['fail', 'pass', 'pass', 'pass', 'pass', 'pass'] },
+        { name: 'Fern & Co.', states: ['fail', 'pass', 'pass', 'fail', 'pass', 'pass'] },
       ],
       sheet: {
         client: 'Hale Architects',
         lines: [
           { item: 'sharing/og-tags', state: 'fail' },
           { item: 'legal-eu/company', state: 'fail' },
-          { item: 'accessibility/alt-text', state: 'pass' },
+          { item: 'accessibility/alt-text', state: 'pr-open' },
           { item: 'content/no-placeholder', state: 'pass' },
           { item: 'seo/titles', state: 'pass' },
           { item: 'performance/cwv', state: 'pass' },
@@ -155,6 +158,7 @@ export const AUDIENCES: Audience[] = [
       },
     ],
     close: 'Hand over sites you’d sign',
+    cli: true,
   },
   {
     slug: 'founders',
@@ -165,7 +169,7 @@ export const AUDIENCES: Audience[] = [
     description:
       'Find what a demo doesn’t show in the app you built with AI: security, privacy and broken content, checked every night and fixed as changes you approve.',
     headline: 'It looks finished. Is it?',
-    lead: 'Lovable, Bolt, v0 and Cursor get you to a working product fast. just‑standards checks what a demo doesn’t show, from security settings to the privacy policy your sign-up needs, and sends each fix as a change you approve.',
+    lead: 'AI app builders get you to a working product in an afternoon. just‑standards checks what a demo doesn’t show, from security settings to the privacy policy your sign-up needs, and sends each fix as a change you approve.',
     packs: ['security', 'code-quality', 'legal-eu', 'content', 'sharing', 'repo'],
     sample: {
       url: 'app.ledgerkite.example/signup',
@@ -174,7 +178,7 @@ export const AUDIENCES: Audience[] = [
         { kind: 'brand', name: 'Ledgerkite', links: ['Pricing', 'Log in'] },
         { kind: 'headline', text: 'Invoices in one click' },
         { kind: 'form', field: 'you@company.com', button: 'Start free', fixed: 'By signing up you agree to our privacy policy.', mark: 1 },
-        { kind: 'picture', label: 'Image failed to load', fixed: 'Screenshot of the invoice editor', mark: 2 },
+        { kind: 'picture', art: 'invoice', broken: true, label: 'An image that failed to load', fixed: 'alt: “The invoice editor”', mark: 2 },
       ],
       marks: [
         { item: 'security/headers', note: 'no protection headers at all' },
@@ -185,16 +189,17 @@ export const AUDIENCES: Audience[] = [
     middle: {
       kind: 'launch',
       title: 'Demo-ready is not launch-ready',
-      lead: 'An AI builder gets you to the left column in an afternoon. The right column is what a customer, a browser or a regulator checks first.',
-      demo: ['The pages load and look right', 'Sign-up takes an email', 'The app does the main thing', 'A link to it works'],
-      launch: [
-        { item: 'legal-eu/privacy', state: 'fail', plain: 'The sign-up links a privacy policy' },
-        { item: 'content/broken-images', state: 'fail', plain: 'Every image on the page loads' },
-        { item: 'code-quality/secrets-history', state: 'fail', plain: 'No keys left in the code’s history, even deleted ones' },
-        { item: 'security/headers', state: 'pass', plain: 'The browser is told to block common attacks' },
-        { item: 'code-quality/tracked-secrets', state: 'pass', plain: 'No passwords or keys in the code' },
-        { item: 'legal-eu/cookie-consent', state: 'pass', plain: 'Nothing tracks visitors before they agree' },
-        { item: 'sharing/og-image', state: 'pass', plain: 'Shared links show a picture' },
+      lead: 'An AI builder gets you the left column in an afternoon. The right column is what a customer, a browser or a regulator checks first, row by row.',
+      pairs: [
+        { demo: 'Sign-up takes an email', launch: { item: 'legal-eu/privacy', state: 'fail', plain: 'The sign-up links a privacy policy' } },
+        { demo: 'The pages look right', launch: { item: 'content/broken-images', state: 'fail', plain: 'Every image on the page loads' } },
+        {
+          demo: 'The code is on GitHub',
+          launch: { item: 'code-quality/secrets-history', state: 'fail', plain: 'No keys left in its history, even deleted ones' },
+        },
+        { demo: 'The app does the main thing', launch: { item: 'security/headers', state: 'pr-open', plain: 'The browser is told to block common attacks' } },
+        { demo: 'Analytics show who visited', launch: { item: 'legal-eu/cookie-consent', state: 'pass', plain: 'Nothing tracks visitors before they agree' } },
+        { demo: 'A link to it works', launch: { item: 'sharing/og-image', state: 'pass', plain: 'Shared links show a picture' } },
       ],
     },
     faq: [
@@ -205,6 +210,7 @@ export const AUDIENCES: Audience[] = [
       { q: 'Which AI builders does it work with?', a: 'Any that keeps your code in a GitHub repo. It checks what was built, not the tool that built it.' },
     ],
     close: 'Find it before your customers do',
+    cli: false,
   },
   {
     slug: 'teams',
@@ -249,7 +255,7 @@ export const AUDIENCES: Audience[] = [
       code: [
         { item: 'code-quality/typecheck', state: 'fail' },
         { item: 'code-quality/duplication', state: 'fail' },
-        { item: 'code-quality/lint-rules', state: 'pass' },
+        { item: 'code-quality/lint-rules', state: 'pr-open' },
         { item: 'architecture/module-seams', state: 'pass' },
         { item: 'code-quality/tracked-secrets', state: 'pass' },
       ],
@@ -270,6 +276,7 @@ export const AUDIENCES: Audience[] = [
       },
     ],
     close: 'Keep the repo the way you agreed it',
+    cli: true,
   },
   {
     slug: 'businesses',
@@ -321,7 +328,8 @@ export const AUDIENCES: Audience[] = [
         a: 'No. The checks measure what can be measured on the site itself and cite their sources, but they are not legal advice.',
       },
     ],
-    close: 'Keep your site right',
+    close: 'Right before a customer notices',
+    cli: false,
   },
 ]
 
