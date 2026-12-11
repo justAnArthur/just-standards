@@ -83,7 +83,7 @@ export const AUDIENCES: Audience[] = [
     title: 'just-standards for agencies and freelancers',
     description: 'Every client site checked every night against written standards, and each fix sent to the client’s repo as a pull request you review.',
     headline: 'Every client site, at the standard you’d sign',
-    lead: 'AI lets you build more client sites, faster. just-standards checks each one every night, from content and sharing to accessibility and EU legal pages, and sends every fix to the client’s repo for you to approve.',
+    lead: 'AI lets you build more client sites, faster. just‑standards checks each one every night, from content and sharing to accessibility and EU legal pages, and sends every fix to the client’s repo for you to approve.',
     packs: ['content', 'seo', 'sharing', 'accessibility', 'legal-eu', 'performance', 'brand', 'security'],
     sample: {
       url: 'hale-architects.example/riverside-house',
@@ -130,15 +130,15 @@ export const AUDIENCES: Audience[] = [
     pain: 'Your app works in the demo. You can’t tell what’s missing underneath: security settings, a privacy policy, images that never load.',
     title: 'just-standards for founders building with AI',
     description:
-      'Find what a demo doesn’t show in the app you built with AI: security, privacy and broken content, checked every night and fixed as pull requests.',
+      'Find what a demo doesn’t show in the app you built with AI: security, privacy and broken content, checked every night and fixed as changes you approve.',
     headline: 'It looks finished. Is it?',
-    lead: 'Lovable, Bolt, v0 and Cursor get you to a working product fast. just-standards checks what a demo doesn’t show, from security settings to the privacy policy your sign-up needs, and sends each fix as a change you approve.',
+    lead: 'Lovable, Bolt, v0 and Cursor get you to a working product fast. just‑standards checks what a demo doesn’t show, from security settings to the privacy policy your sign-up needs, and sends each fix as a change you approve.',
     packs: ['security', 'code-quality', 'legal-eu', 'content', 'sharing', 'repo'],
     sample: {
-      url: 'app.tally.example/signup',
+      url: 'app.ledgerkite.example/signup',
       urlMark: 0,
       blocks: [
-        { kind: 'brand', name: 'Tally', links: ['Pricing', 'Log in'] },
+        { kind: 'brand', name: 'Ledgerkite', links: ['Pricing', 'Log in'] },
         { kind: 'headline', text: 'Invoices in one click' },
         { kind: 'form', field: 'you@company.com', button: 'Start free', fixed: 'By signing up you agree to our privacy policy.', mark: 1 },
         { kind: 'picture', label: 'Image failed to load', fixed: 'Screenshot of the invoice editor', mark: 2 },
@@ -175,10 +175,10 @@ export const AUDIENCES: Audience[] = [
     description:
       'Your real linter and type-checker on every repo, the rules your team agreed on, and drift sent back as pull requests that must pass CI and the check.',
     headline: 'Agents write it. You set the standard.',
-    lead: 'Coding agents write plausible code faster than anyone can review it. just-standards runs your real linter and type-checker on every repo, holds the rules your team wrote down, and sends drift back as a pull request that has to pass CI and the check.',
+    lead: 'Coding agents write plausible code faster than anyone can review it. just‑standards runs your real linter and type-checker on every repo, holds the rules your team wrote down, and sends drift back as a pull request that has to pass CI and the check.',
     packs: ['code-quality', 'architecture', 'repo', 'security', 'nextjs', 'payload'],
     sample: {
-      url: 'github.example/tally/billing/pull/412',
+      url: 'github.example/ledgerkite/billing/pull/412',
       blocks: [
         {
           kind: 'code',
@@ -187,8 +187,9 @@ export const AUDIENCES: Audience[] = [
             { text: "import { rate } from './rates'", fixed: "import { rate } from '../tax/index.ts'", mark: 1 },
             { text: '' },
             { text: 'export function total(lines: any) {', fixed: 'export function total(lines: InvoiceLine[]) {', mark: 0 },
+            { text: '  // the same loop as in totals.ts and receipts.ts', fixed: '  // shared with totals.ts and receipts.ts', mark: 2 },
             { text: '  let sum = 0' },
-            { text: '  for (const line of lines) sum += line.qty * line.price', fixed: '  const sum = sumLines(lines)', mark: 2 },
+            { text: '  for (const line of lines) sum += line.qty * line.price' },
             { text: '  return sum * (1 + rate)' },
             { text: '}' },
           ],
@@ -196,8 +197,8 @@ export const AUDIENCES: Audience[] = [
       ],
       marks: [
         { item: 'code-quality/lint-rules', note: '`any` got past the linter' },
-        { item: 'code-quality/typecheck', note: 'only compiles on the agent’s machine' },
-        { item: 'code-quality/duplication', note: 'the same loop, a third time' },
+        { item: 'code-quality/typecheck', note: './rates was never committed' },
+        { item: 'code-quality/duplication', note: 'copied into a third file' },
       ],
     },
     fit: [
@@ -235,7 +236,7 @@ export const AUDIENCES: Audience[] = [
     description:
       'Your website checked every night for stale offers, opening hours, accessibility and EU legal pages, with each fix sent to your developer or agency.',
     headline: 'Your website, kept right',
-    lead: 'Offers expire, opening hours change, new pages get written with AI, and EU rules on accessibility and cookies apply. just-standards checks your site every night and sends each fix to your developer or agency to approve.',
+    lead: 'Offers expire, opening hours change, new pages get written with AI, and EU rules on accessibility and cookies apply. just‑standards checks your site every night and sends each fix to your developer or agency to approve.',
     packs: ['legal-eu', 'accessibility', 'content', 'local-business', 'seo', 'ai-visibility', 'performance'],
     sample: {
       url: 'fern-garden.example',

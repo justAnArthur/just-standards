@@ -67,9 +67,11 @@ export function MarkedPage({ page, marks, caption }: { page: SamplePage; marks: 
       children
     ) : (
       <span className="lv-marked" data-state={states[mark]}>
-        <span className="lv-pin" aria-hidden="true">
-          {states[mark] === 'pass' ? <Cell state="pass" size="small" /> : mark + 1}
-        </span>
+        {states[mark] !== 'pass' && (
+          <span className="lv-pin" aria-hidden="true">
+            {mark + 1}
+          </span>
+        )}
         {children}
       </span>
     )

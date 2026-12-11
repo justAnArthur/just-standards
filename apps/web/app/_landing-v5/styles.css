@@ -11,7 +11,7 @@
   --site: #6b4a33;
   --margin: clamp(1.25rem, 4vw, 4rem);
   --gap: clamp(5rem, 3rem + 6vw, 10rem);
-  --display: clamp(3.4rem, 0.8rem + 7.4vw, 8.75rem);
+  --display: clamp(3.4rem, 1rem + 6vw, 7.25rem);
   --title: clamp(2.5rem, 1.1rem + 3.4vw, 4.75rem);
   --mid: clamp(30px, 1rem + 1.6vw, 44px);
 
@@ -85,13 +85,6 @@
 .lv-button:hover {
   background: #3a362e;
 }
-.lv-button-paper {
-  background: var(--paper);
-  color: var(--ink);
-}
-.lv-button-paper:hover {
-  background: #fff;
-}
 .lv-signin {
   font: inherit;
   font-size: 16px;
@@ -158,14 +151,17 @@
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 1.5rem;
-  row-gap: clamp(3rem, 6vw, 5.5rem);
-  padding: clamp(2.5rem, 6vw, 6rem) var(--margin) 0;
+  row-gap: clamp(2.5rem, 4vw, 3.5rem);
+  padding: clamp(2rem, 4vw, 3.5rem) var(--margin) 0;
 }
 .lv-hero-text {
   grid-column: 1 / span 9;
   display: flex;
   flex-direction: column;
-  gap: 1.75rem;
+  gap: 1.5rem;
+}
+.lv-hero:has(.lv-crumb) .lv-hero-text {
+  grid-column: 1 / span 11;
 }
 .lv-hero h1 {
   font-size: var(--display);
@@ -182,9 +178,19 @@
   align-items: center;
   gap: 0.75rem 1.5rem;
 }
-.lv-hero-action span {
+.lv-quiet {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.lv-hero-note {
+  max-width: 38rem;
   color: var(--muted);
   font-size: 16px;
+  margin-top: -0.75rem;
 }
 .lv-crumb {
   font-size: 16px;
@@ -370,7 +376,7 @@
 .lv-site-share {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
+  gap: 1.1rem;
   align-self: flex-end;
   width: min(100%, 20rem);
 }
@@ -466,7 +472,8 @@
   border-radius: 999px;
   background: var(--red);
   color: #fff;
-  font-family: var(--lv-hand), cursive;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-style: italic;
   font-size: 20px;
   line-height: 1;
   flex: none;
@@ -502,7 +509,8 @@
   grid-row: span 3;
 }
 .lv-note-hand {
-  font-family: var(--lv-hand), cursive;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-style: italic;
   font-size: 28px;
   line-height: 1.05;
   color: var(--red);
@@ -713,6 +721,9 @@
 .lv-contents:not(:has([data-first])) li .lv-contents-title {
   color: var(--ink);
 }
+.lv-contents-names {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .lv-more {
   padding-top: 1.5rem;
 }
@@ -746,23 +757,22 @@
   max-width: 40rem;
 }
 
-/* The close: the claim again on an ink band, the one action in paper. */
+/* The close: the claim again, struck under in the proofreader's red, and the one action. */
 .lv-close {
-  margin-top: var(--gap);
-  background: var(--ink);
-  color: var(--paper);
-  padding: clamp(4rem, 9vw, 8rem) var(--margin);
+  padding: var(--gap) var(--margin) 0;
   display: flex;
   flex-direction: column;
   gap: 2rem;
 }
 .lv-close h2 {
-  font-size: var(--title);
-  line-height: 0.98;
-  max-width: 18ch;
+  font-size: var(--display);
+  line-height: 0.95;
+  max-width: 14ch;
 }
-.lv-close .lv-hero-action span {
-  color: #c9c2b2;
+.lv-underlined {
+  background: no-repeat left bottom / 100% 0.22em
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 20' preserveAspectRatio='none'%3E%3Cpath d='M4 13 C 90 5, 190 17, 280 9 S 380 8, 396 12' fill='none' stroke='%23c4231a' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E");
+  padding-bottom: 0.12em;
 }
 
 .lv-footer {
@@ -847,14 +857,14 @@
   .lv-nav {
     gap: 0.5rem;
   }
-  .lv-nav .lv-signin {
+  .lv-nav .lv-button {
     display: none;
   }
   .lv-hero h1 {
     font-size: 3.4rem;
   }
   .lv-hero:has(.lv-crumb) h1 {
-    font-size: 2.9rem;
+    font-size: 2.5rem;
   }
   .lv-lead,
   .lv-section-lead {
@@ -865,6 +875,12 @@
   .lv-contents {
     grid-template-columns: 1fr;
   }
+  .lv-contents-names {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lv-close h2 {
+    font-size: 3rem;
+  }
   .lv-site {
     padding: 1.5rem 1.25rem;
   }
@@ -872,7 +888,7 @@
     display: none;
   }
   .lv-site-code pre {
-    font-size: 13px;
+    font-size: 15px;
   }
   .lv-window-url {
     overflow: hidden;

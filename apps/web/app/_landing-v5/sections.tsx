@@ -1,6 +1,6 @@
 // The v5 landing's sections, shared by / and /for/<slug>. Counts, packs and standard titles come from the catalog;
 // the sample pages are made up and say so.
-import { Caveat, Instrument_Serif } from 'next/font/google'
+import { Instrument_Serif } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { AUDIENCES, type SamplePage } from './audiences.ts'
 import { contents, counts, standard } from './catalog.ts'
@@ -10,7 +10,6 @@ import { SignIn } from './sign-in.tsx'
 import './styles.css'
 
 const serif = Instrument_Serif({ weight: '400', style: ['normal', 'italic'], subsets: ['latin'], variable: '--lv-serif' })
-const hand = Caveat({ weight: '600', subsets: ['latin'], variable: '--lv-hand' })
 
 const REPO = 'https://github.com/justAnArthur/just-standards'
 const NPM = 'https://www.npmjs.com/package/just-standards'
@@ -34,7 +33,7 @@ function RequestAccess() {
 /** The page around the sections: skip link, nav, main, footer. Always on paper, whatever the system's scheme. */
 export function Shell({ ready, children }: { ready: boolean; children: ReactNode }) {
   return (
-    <div className={`light lv ${serif.variable} ${hand.variable}`}>
+    <div className={`light lv ${serif.variable}`}>
       <a className="lv-skip" href="#main">
         Skip to content
       </a>
@@ -79,6 +78,7 @@ export function Shell({ ready, children }: { ready: boolean; children: ReactNode
 
 /** The first screen: the claim and one sentence on the left, who it's for on the right, then the marked-up page. */
 export function Hero({ headline, lead, sample, error, crumb }: { headline: ReactNode; lead: string; sample: SamplePage; error?: string; crumb?: string }) {
+  const total = counts()
   const marks = sample.marks.map(mark => ({ ...standard(mark.item), note: mark.note }))
   return (
     <section className="lv-hero" aria-labelledby="hero-title">
@@ -101,7 +101,12 @@ export function Hero({ headline, lead, sample, error, crumb }: { headline: React
         )}
         <p className="lv-hero-action">
           <RequestAccess />
-          <span>Invite-only while it’s built. Open source, MIT.</span>
+          <a className="lv-quiet" href={NPM}>
+            Try the command-line tool
+          </a>
+        </p>
+        <p className="lv-hero-note">
+          {total.items} written standards, open source under MIT. A person approves every fix. Requests open a GitHub issue while the app is invite-only.
         </p>
       </div>
       {!crumb && (
@@ -119,7 +124,7 @@ export function Hero({ headline, lead, sample, error, crumb }: { headline: React
       <MarkedPage
         page={sample}
         marks={marks}
-        caption="A made-up page, marked the way the checks would mark it. Every note is a real standard; “Fix it” plays a fix."
+        caption="A made-up page, marked the way the checks would mark it. Every note names a real standard. “Fix it” plays the fix."
       />
     </section>
   )
@@ -131,7 +136,7 @@ export function Audiences({ current }: { current?: string }) {
   return (
     <section id="for" className="lv-for" aria-labelledby="for-title">
       <h2 id="for-title">{current ? 'Also written for' : 'Who it’s for'}</h2>
-      {!current && <p className="lv-section-lead">People who ship a lot of AI-made work, and whose name is on it when something is wrong.</p>}
+      {!current && <p className="lv-section-lead">People who ship a lot of work made with AI, and whose name is on it when something is wrong.</p>}
       <ul>
         {shown.map(entry => (
           <li key={entry.slug}>
@@ -145,7 +150,7 @@ export function Audiences({ current }: { current?: string }) {
           </li>
         ))}
       </ul>
-      {!current && <p className="lv-for-not">Not for a one-off audit as a PDF, or for anyone who wants fixes merged without a person reading them.</p>}
+      {!current && <p className="lv-for-not">It isn’t a one-off audit report, and a person always approves each fix.</p>}
     </section>
   )
 }
@@ -158,21 +163,22 @@ export function How() {
       <h2 id="how-title">How it works</h2>
       <ol>
         <li>
-          <Cell state="pass" />
-          <h3>Written down</h3>
-          <p>Each standard says why it matters, how it’s checked and how it’s fixed. You choose the ones you follow, in packs.</p>
-        </li>
-        <li>
           <Cell state="fail" />
           <h3>Checked every night</h3>
-          <p>Every site, app and repo you run is checked against them. You see what passes and what needs fixing, on one page.</p>
+          <p>
+            Your websites, apps and code are checked against the standards you follow. Each standard says why it matters and how it’s checked. You see what
+            needs fixing on one page.
+          </p>
         </li>
         <li>
-          <Cell state="pr-open" />
-          <h3>Fixed for you to approve</h3>
-          <p>
-            Claude Code fixes what fails and opens a change. It only counts once the standard passes on a preview, and nothing goes live until you merge it.
-          </p>
+          <Cell state="running" />
+          <h3>Fixed by Claude Code</h3>
+          <p>Each problem goes to Claude Code with the standard’s recipe, which lists the shortcuts a fix may not take.</p>
+        </li>
+        <li>
+          <Cell state="pass" />
+          <h3>Approved by you</h3>
+          <p>A fix counts only once the standard passes on a preview of the change, and nothing goes live until you merge it.</p>
         </li>
       </ol>
       <p className="lv-how-note">
@@ -209,7 +215,7 @@ export function Standards({ first }: { first?: string[] }) {
     <section id="standards" className="lv-standards" aria-labelledby="standards-title">
       <div className="lv-standards-head">
         <h2 id="standards-title">
-          {first ? `The ${mine.reduce((sum, line) => sum + line.count, 0)} standards that matter most to you` : `${total.items} standards, in plain words`}
+          {first ? `The ${mine.reduce((sum, line) => sum + line.count, 0)} standards that matter most to you` : `Every standard, written down`}
         </h2>
         <ul className="lv-facts">
           <li>
@@ -221,14 +227,14 @@ export function Standards({ first }: { first?: string[] }) {
           <li>Open source under MIT. Read every check before you trust it, or write your own.</li>
         </ul>
       </div>
-      <ul className="lv-contents">
+      <ul className={first ? 'lv-contents' : 'lv-contents lv-contents-names'}>
         {lines.map(line => (
           <li key={line.id} data-first={line.first || undefined}>
             <span className="lv-contents-title">
               {line.title}
               <span>{line.count}</span>
             </span>
-            <span className="lv-contents-items">{line.titles.slice(0, 4).join(' · ')}</span>
+            {line.first && <span className="lv-contents-items">{line.titles.slice(0, 4).join(' · ')}</span>}
           </li>
         ))}
       </ul>
@@ -243,7 +249,7 @@ export function Standards({ first }: { first?: string[] }) {
 export const COMMON_FAQ: { q: string; a: ReactNode }[] = [
   {
     q: 'Isn’t this Lighthouse, or an SEO crawler?',
-    a: 'Those measure one area, once. This checks every standard you follow, on sites and code alike, every night, and the fixes come back for you to approve.',
+    a: 'They report on one area when someone runs them. just-standards checks every standard you follow, on your websites and your code, every night, and sends a fix for each problem.',
   },
   {
     q: 'Won’t AI fixing AI’s work make more mess?',
@@ -276,17 +282,20 @@ export function Faq({ entries }: { entries: { q: string; a: ReactNode }[] }) {
   )
 }
 
-/** The close: the claim again and the one action, on an ink band. */
+/** The close: the claim again, struck under in the proofreader's red, and the one action. */
 export function Close({ title }: { title: string }) {
   return (
     <section className="lv-close" aria-labelledby="close-title">
-      <h2 id="close-title">{title}</h2>
+      <h2 id="close-title">
+        <span className="lv-underlined">{title}</span>
+      </h2>
       <p className="lv-hero-action">
-        <a className="lv-button lv-button-paper" href={REQUEST_ACCESS}>
-          Request access
+        <RequestAccess />
+        <a className="lv-quiet" href={NPM}>
+          Try the command-line tool
         </a>
-        <span>The web app is invite-only while it’s built. The command-line tool and the standards are on npm today.</span>
       </p>
+      <p className="lv-hero-note">The web app is invite-only while it’s built. The command-line tool and the standards are on npm today.</p>
     </section>
   )
 }

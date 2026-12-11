@@ -9,9 +9,9 @@ import { Audiences, COMMON_FAQ, Close, Faq, Hero, How, Shell, Standards } from '
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'just-standards: plausible isn’t professional',
+  title: 'just-standards: looking finished isn’t enough',
   description:
-    'AI made it easy to ship work that looks finished. just-standards checks every site, app and repo you run against written standards every night, and fixes what fails for you to approve.',
+    'AI makes it easy to ship work that looks finished. just-standards checks your websites, apps and code against written standards every night, then sends a fix for each problem for you to approve.',
 }
 
 export default async function Landing({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
@@ -21,8 +21,8 @@ export default async function Landing({ searchParams }: { searchParams: Promise<
   return (
     <Shell ready={githubReady(env())}>
       <Hero
-        headline="Plausible isn’t professional"
-        lead="AI made it easy to ship a website, an app or code that looks finished. just-standards checks everything you run against written standards every night, and fixes what fails for you to approve."
+        headline="Looking finished isn’t enough"
+        lead="AI makes it easy to ship work that looks finished. just‑standards checks your websites, apps and code against written standards every night, then sends a fix for each problem for you to approve."
         sample={GENERAL_SAMPLE}
         error={error}
       />
