@@ -258,6 +258,14 @@ test('visible text leaves out scripts, styles and hidden elements, not a class n
   expect(await visibleText(pageOf('', '<ul><li hidden>x<li>y</ul><p>Address</p>'))).toBe('Address')
 })
 
+test('visible text keeps a panel collapsed by content-visibility, and leaves out visibility: hidden', async () => {
+  // a server-rendered closed accordion panel (modo-ui): collapsed and inert, its answer still the page's text
+  const panel = '<div role="region" style="content-visibility:hidden;height:0;overflow:hidden" inert=""><p>Answer</p></div>'
+  expect(await visibleText(pageOf('', `<p>Question</p>${panel}`))).toBe('Question Answer')
+  for (const style of ['visibility:hidden', 'color:red;visibility:hidden', 'color: red; visibility: hidden'])
+    expect(await visibleText(pageOf('', `<p>Shown</p><p style="${style}">Not</p>`)), style).toBe('Shown')
+})
+
 describe('from the review', () => {
   test('a crawl dedupes a page reached under another spelling, and skips broken links without a sitemap', async () => {
     const local = Bun.serve({
