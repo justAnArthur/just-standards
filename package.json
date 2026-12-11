@@ -1,6 +1,6 @@
 {
   "name": "just-standards",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Standards as packs of checks and fixes, with Claude Code as the fixer. Packs can live in any repo and import the SDK.",
   "keywords": [
     "standards",
