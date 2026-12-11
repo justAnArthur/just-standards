@@ -57,6 +57,7 @@ implies: []                       # passing this makes those not applicable (a s
 fix: auto                         # auto | propose: propose never writes code, it files a proposal
 layer: site                       # site | toolkit | ui | cms-content | infra | person: who owns the fix
 aliases: [website/og-image]       # keys it had before it moved
+history: false                    # true when its check reads the repo's git history: the checkout is a full clone, never shallow
 ```
 
 **Ratchet items.** An item with `ratchet: true` adopts a repo's existing debt without waiving it. Its check returns `findings` (`{ file, rule?, line? }`, from `just-standards/sdk`) with a fail. `standards baseline <business> <asset>` records them, file by file and rule by rule, in the asset's `.standards/baseline.json`, which the repo commits. After that, the cell fails:

@@ -381,6 +381,8 @@ const ItemFields = z.object({
   ratchet: z.boolean().default(false),
   /** Whether a PR's preview can show it: `false` for what only production has (the TLS certificate, DNS, field data, the CDN). */
   preview: z.boolean().default(true),
+  /** Its check reads the repo's git history (every commit): the asset's checkout is a full clone, never shallow. */
+  history: z.boolean().default(false),
   /** Programs a worker needs to fix it (`ffmpeg`, `rsvg-convert`); a fix run checks they are installed before it starts. */
   tools: z.array(z.string().regex(/^[\w.-]+$/)).default([]),
   owner_role: z.string().optional(),

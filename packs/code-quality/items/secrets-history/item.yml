@@ -17,6 +17,7 @@ fix: propose
 layer: person
 aliases: [scanners/secrets-history]
 tools: [gitleaks]
+history: true
 sources:
   - { title: Gitleaks, url: "https://github.com/gitleaks/gitleaks" }
   - { title: "GitHub: removing sensitive data from a repository", url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository" }
