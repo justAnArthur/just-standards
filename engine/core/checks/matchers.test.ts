@@ -258,6 +258,34 @@ test('visible text leaves out scripts, styles and hidden elements, not a class n
   expect(await visibleText(pageOf('', '<ul><li hidden>x<li>y</ul><p>Address</p>'))).toBe('Address')
 })
 
+test('visible text keeps a panel collapsed by content-visibility, and leaves out visibility: hidden', async () => {
+  // a server-rendered closed accordion panel (modo-ui): collapsed and inert, its answer still the page's text
+  const panel = '<div role="region" style="content-visibility:hidden;height:0;overflow:hidden" inert=""><p>Answer</p></div>'
+  expect(await visibleText(pageOf('', `<p>Question</p>${panel}`))).toBe('Question Answer')
+  const hiding = [
+    'visibility:hidden',
+    'color:red;visibility:hidden',
+    'color: red; visibility: hidden',
+    ' visibility:hidden',
+    '\nvisibility:hidden',
+    'color:red;  visibility:hidden',
+    'color:red;\nvisibility:hidden',
+    'color:red;\tvisibility:hidden',
+    'VISIBILITY : HIDDEN !important',
+    'display :none',
+    'color:red;&#10;display: none',
+    '/* c */display:none',
+    'display:/* x */none',
+    'visibility:collapse',
+  ]
+  for (const style of hiding) expect(await visibleText(pageOf('', `<p>Shown</p><p style="${style}">Not</p>`)), style).toBe('Shown')
+  for (const style of ['content-visibility:hidden', 'color:red; content-visibility: hidden', 'visibility:visible', 'display:noneish'])
+    expect(await visibleText(pageOf('', `<p>Shown</p><p style="${style}">Kept</p>`)), style).toBe('Shown Kept')
+  // hidden by an attribute and by its style at once: counted once, so the text after it stays
+  expect(await visibleText(pageOf('', '<div hidden style="display:none"><p>Not</p></div><p>After</p>'))).toBe('After')
+  expect(await visibleText(pageOf('', '<div style="visibility:hidden"><p style="display:none">Not</p><p>Still not</p></div><p>After</p>'))).toBe('After')
+})
+
 describe('from the review', () => {
   test('a crawl dedupes a page reached under another spelling, and skips broken links without a sitemap', async () => {
     const local = Bun.serve({
