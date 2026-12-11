@@ -131,7 +131,7 @@ export const AUDIENCES: Audience[] = [
       packs: ['content', 'seo', 'sharing', 'accessibility', 'legal-eu', 'performance'],
       clients: [
         { name: 'Kornblum Bakery', states: ['fail', 'pass', 'fail', 'pass', 'fail', 'pass'] },
-        { name: 'Hale Architects', states: ['pass', 'pass', 'fail', 'pass', 'fail', 'pass'] },
+        { name: 'Hale Architects', states: ['pass', 'pass', 'fail', 'pr-open', 'fail', 'pass'] },
         { name: 'Riverside Clinic', states: ['pass', 'pr-open', 'pass', 'pass', 'pass', 'waived'] },
         { name: 'Fern & Co.', states: ['fail', 'pass', 'pass', 'fail', 'pass', 'pass'] },
       ],

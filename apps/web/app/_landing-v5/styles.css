@@ -1290,9 +1290,6 @@
     display: inline-flex;
     vertical-align: middle;
   }
-  .lv-how-line [aria-hidden='true'] {
-    display: none;
-  }
   .lv-how-line a {
     display: block;
     margin-left: 0;
@@ -1322,6 +1319,11 @@
   }
   .lv-window-bar {
     min-width: 0;
+    flex-wrap: wrap;
+  }
+  .lv-window-bar > .lv-inline-note {
+    flex-basis: 100%;
+    padding-top: 0;
   }
 
   .lv-footer {
