@@ -1,0 +1,98 @@
+// The product shot: sample assets × real items of six packs, one cell (ACTIVE) played from fail to pass.
+import { ACTIVE, heroGrid, kindWord, SAMPLE_LABEL, type SampleState } from './data.ts'
+
+const LEGEND: SampleState[] = ['pass', 'fail', 'running', 'pr-open', 'waived', 'na']
+
+/** The hero grid: sample assets × real items, one cell (ACTIVE) played from fail to pass. */
+export function Grid() {
+  const { groups, rows } = heroGrid()
+  const played = ['fail', 'running', 'pr-open', 'pass'] as const
+  return (
+    <figure className="ls-grid-figure">
+      <div className="ls-grid-head">
+        <figcaption>
+          Sample grid: six assets against {groups.reduce((sum, group) => sum + group.columns.length, 0)} items of six packs
+          <span className="ls-grid-cut-3">, the first three shown at this width</span>
+          <span className="ls-grid-cut-2">, the first two shown at this width</span>.
+        </figcaption>
+        <ul className="ls-legend" aria-label="Cell states">
+          {LEGEND.map(state => (
+            <li key={state}>
+              <span className="ls-cell" data-state={state} aria-hidden="true" />
+              {SAMPLE_LABEL[state]}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="ls-grid-scroll">
+        <table className="ls-grid">
+          <colgroup>
+            <col className="ls-col-asset" />
+            {groups.map(group => [
+              <col key={group.pack} span={group.columns.length} data-pack={group.pack} />,
+              <col key={`${group.pack}-gap`} className="ls-col-gap" data-pack={group.pack} />,
+            ])}
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className="ls-grid-corner">
+                <span className="ls-sr">Asset</span>
+              </th>
+              {groups.map(group => [
+                <th key={group.pack} scope="colgroup" colSpan={group.columns.length} className="ls-grid-pack" data-pack={group.pack}>
+                  {group.title}
+                </th>,
+                <td key={`${group.pack}-gap`} className="ls-grid-gap" data-pack={group.pack} />,
+              ])}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => {
+              const active = row.name === ACTIVE.asset
+              return (
+                <tr key={row.name} className={active ? 'ls-grid-active' : undefined}>
+                  <th scope="row">
+                    <span className="ls-grid-asset">{row.name}</span>
+                    {active ? (
+                      <span className="ls-grid-status">
+                        {played.map(state => (
+                          <span key={state} className="ls-play-label" data-step={state}>
+                            {state === 'pass' ? `Passed on the PR's preview · ${ACTIVE.item}` : `${SAMPLE_LABEL[state]} · ${ACTIVE.item}`}
+                          </span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="ls-grid-kind">{kindWord(row.kind)}</span>
+                    )}
+                  </th>
+                  {row.cells.map((cell, index) => {
+                    const pack = cell.key.split('/')[0]
+                    const last = row.cells[index + 1]?.key.split('/')[0] !== pack
+                    const isPlayed = active && cell.key === ACTIVE.item
+                    return [
+                      <td key={cell.key} data-pack={pack}>
+                        {isPlayed ? (
+                          <span className="ls-cell ls-played" title={`${cell.label}: fixed by a worker`} aria-hidden="true">
+                            {played.map(state => (
+                              <span key={state} className="ls-cell ls-play" data-state={state} data-step={state} />
+                            ))}
+                          </span>
+                        ) : (
+                          <span className="ls-cell" data-state={cell.state} title={`${cell.label}: ${SAMPLE_LABEL[cell.state]}`} aria-hidden="true" />
+                        )}
+                        <span className="ls-sr">
+                          {cell.label}: {isPlayed ? 'Fail, then fixed by a worker and passed' : SAMPLE_LABEL[cell.state]}
+                        </span>
+                      </td>,
+                      last && <td key={`${pack}-gap`} className="ls-grid-gap" data-pack={pack} />,
+                    ]
+                  })}
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  )
+}

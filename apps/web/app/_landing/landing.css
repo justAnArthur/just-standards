@@ -15,7 +15,7 @@
   --row: light-dark(#ebebe8, #1d1d20);
   --margin: clamp(1rem, 3vw, 2.5rem);
   --gap: clamp(6rem, 3rem + 8vw, 11rem);
-  --display: clamp(3.25rem, 0.9rem + 7.2vw, 7.5rem);
+  --display: clamp(2.75rem, 0.9rem + 7.2vw, 7.5rem);
   --title: clamp(2rem, 1.2rem + 2.6vw, 3.5rem);
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
@@ -131,7 +131,7 @@
   display: flex;
   gap: 1.5rem;
   margin-left: auto;
-  font-size: 16px;
+  font-size: 15px;
 }
 .ls-nav nav a {
   text-decoration: none;
@@ -141,7 +141,7 @@
 /* Buttons: square, ink, 52px; the quiet one in the nav is outlined by tone, not a line. */
 .ls-button {
   font: inherit;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 600;
   min-height: 52px;
   padding: 0 1.5rem;
@@ -161,12 +161,14 @@
 }
 .ls-button-quiet {
   min-height: 44px;
-  font-size: 16px;
+  font-size: 15px;
   padding: 0 1rem;
   background: var(--quiet);
   color: var(--ink);
 }
 .ls-command {
+  max-width: 100%;
+  min-width: 0;
   display: flex;
   align-items: stretch;
   background: var(--row);
@@ -195,7 +197,7 @@
 .ls-alert {
   background: color-mix(in oklab, var(--fail) 14%, var(--ground));
   padding: 0.75rem 1rem;
-  font-size: 16px;
+  font-size: 15px;
 }
 .ls-note {
   font-size: 15px;
@@ -233,35 +235,84 @@
   background: var(--muted);
 }
 
-/* Hero: the claim big on the left, the sentence and the actions on the right, the grid under both. */
+/* Hero (after ora.ai): the mission centred, one line under it, the two actions, the numbers, then the product
+   shot (the grid) across the page. The one centred moment of the page. */
 .ls-hero {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: clamp(2.5rem, 5vw, 4.5rem);
-  padding: clamp(2.5rem, 6vw, 6rem) var(--margin) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1.5rem;
+  padding: clamp(3rem, 7vw, 7rem) var(--margin) 0;
 }
 .ls-hero h1 {
-  grid-column: 1 / span 8;
   font-size: var(--display);
   line-height: 0.94;
   letter-spacing: -0.035em;
   font-weight: 600;
-  margin-left: -0.04em;
   text-wrap: balance;
-  align-self: end;
+  max-width: 13ch;
 }
-.ls-hero-side {
-  grid-column: 9 / span 4;
+.ls-hero-lead {
+  max-width: 38rem;
+  font-size: 20px;
+}
+.ls-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+.ls-hero-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem clamp(2rem, 5vw, 4.5rem);
+  padding: 1rem 0 clamp(1.5rem, 4vw, 3.5rem);
+}
+.ls-hero-numbers li {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
-  align-self: end;
-  align-items: start;
+  align-items: center;
+  color: var(--muted);
+  font-size: 15px;
 }
-.ls-hero-side .ls-command {
+.ls-hero-numbers strong {
+  color: var(--ink);
+  font-size: var(--title);
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ls-hero-actions .ls-button {
+  min-height: 52px;
+}
+.ls-hero .ls-grid-figure {
   align-self: stretch;
+  text-align: left;
 }
+.ls-nav-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.ls-button-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--ground) !important;
+}
+.ls-button-link:hover {
+  color: var(--ground) !important;
+}
+.ls-nav .ls-button-link {
+  min-height: 44px;
+  font-size: 15px;
+  padding: 0 1rem;
+}
+
 .ls-grid-figure {
   grid-column: 1 / -1;
 }
@@ -323,7 +374,7 @@
 .ls-grid-status {
   display: block;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.35;
 }
 .ls-grid td {
@@ -435,36 +486,293 @@
   }
 }
 
-/* The item, printed as a sheet: the words above, the sheet across the page, its forbidden shortcuts large. */
-.ls-item {
+/* A product of the suite (after ora.ai's product blocks): name, verb headline, two lines, an action; its
+   picture on the other side. Neighbours flip. */
+.ls-product {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 2.5rem;
+  padding: var(--gap) var(--margin) 0;
+  align-items: center;
+}
+.ls-product .ls-product-text {
+  grid-column: 1 / span 5;
+}
+.ls-product .ls-product-picture {
+  grid-column: 7 / span 6;
+}
+.ls-product-flip .ls-product-text {
+  grid-column: 8 / span 5;
+  grid-row: 1;
+}
+.ls-product-flip .ls-product-picture {
+  grid-column: 1 / span 6;
+  grid-row: 1;
+}
+.ls-product-text,
+.ls-product-picture {
+  min-width: 0;
+}
+.ls-product-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 36rem;
+}
+.ls-product-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.ls-product-action {
+  padding-top: 0.5rem;
+}
+.ls-product-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.ls-product-action > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 1.25rem;
+  background: color-mix(in oklab, var(--ink) 18%, transparent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.ls-product-action > a:hover {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--ink) 26%, transparent);
+}
+.ls-facts {
+  display: flex;
+  flex-direction: column;
+}
+.ls-facts li {
+  padding: 1.1rem 0 1.1rem 2rem;
+  position: relative;
+  font-size: 18px;
+}
+.ls-facts li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 1.45rem;
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+}
+.ls-facts li + li {
+  border-top: 1px solid var(--rule);
+}
+.ls-log {
+  background: var(--sheet);
+  padding: clamp(1.25rem, 2.5vw, 2rem);
+  font-size: 15px;
+}
+.ls-log figcaption {
+  color: var(--muted);
+  font-size: 15px;
+  padding-bottom: 1rem;
+}
+.ls-log ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.ls-log li {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: 0.5rem;
+}
+.ls-log-mark {
+  font-weight: 600;
+  text-align: center;
+}
+.ls-log li[data-tone='ask'] {
+  background: var(--ground);
+  box-shadow: inset 4px 0 0 var(--running);
+  margin: 0 -0.75rem;
+  padding: 0.6rem 0.75rem;
+}
+.ls-log li[data-tone='pass'] .ls-log-mark {
+  color: var(--ground);
+  background: var(--pass);
+}
+.ls-log-answers {
+  display: flex;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+.ls-log-answers span {
+  background: var(--ink);
+  color: var(--ground);
+  padding: 0.25rem 0.75rem;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ls-log-answers span + span {
+  background: var(--quiet);
+  color: var(--ink);
+}
+.ls .ls-terminal {
+  background: light-dark(#0a0a0a, #050506);
+  color: #ededeb !important;
+  padding: clamp(1.25rem, 2.5vw, 2rem) !important;
+  font-size: 15px !important;
+  line-height: 1.75;
+  overflow-x: auto;
+}
+.ls-run .ls-product-text {
+  grid-column: 1 / span 5;
+  grid-row: 1;
+}
+.ls-run-note {
+  grid-column: 7 / span 6;
+  grid-row: 1;
+  align-self: start;
+  margin-top: 2.6rem;
+  font-size: 18px;
+  background: var(--sheet);
+  padding: 1.25rem 1.5rem;
+}
+
+/* Standards: the words, one item as its sheet, then every pack as a line of the index. */
+.ls-standards {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 1.5rem;
   row-gap: 2.5rem;
   padding: var(--gap) var(--margin) 0;
 }
-.ls-item-text {
+.ls-standards .ls-product-text {
+  grid-column: 1 / span 5;
+  align-self: start;
+  position: sticky;
+  top: 2rem;
+}
+.ls-standards .ls-sheet {
+  grid-column: 7 / span 6;
+}
+.ls-standards .ls-sheet-body {
+  grid-template-columns: 1fr;
+}
+.ls-index {
   grid-column: 1 / -1;
+  columns: 2;
+  column-gap: 3rem;
+}
+.ls-index li {
+  break-inside: avoid;
+  display: grid;
+  grid-template-columns: 3rem 1fr;
+  column-gap: 1rem;
+  padding: 0.8rem 0;
+}
+.ls-index-count {
+  grid-row: span 2;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.ls-index-title {
+  font-weight: 600;
+  font-size: 18px;
+}
+.ls-index-items {
+  color: var(--muted);
+  font-size: 15px;
+}
+.ls-index-own .ls-index-items {
+  color: var(--ink);
+}
+
+/* For a team: a full field in ink, the claim, then the three facts across, then the action. */
+.ls-team {
+  margin-top: var(--gap);
+  background: var(--ink);
+  color: var(--ground);
+  padding: clamp(3rem, 7vw, 6.5rem) var(--margin);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(1.5rem, 3vw, 3rem);
+  row-gap: 2.5rem;
+}
+.ls-team h2 {
+  grid-column: 1 / -1;
+  font-size: var(--display);
+  line-height: 0.96;
+  max-width: 14ch;
+}
+.ls-team ul {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  column-gap: inherit;
+  row-gap: 2rem;
+}
+.ls-team li {
+  font-size: 18px;
+  border-top: 2px solid var(--ground);
+  padding-top: 1rem;
+}
+.ls-team li strong {
+  display: block;
+  font-size: 20px;
+  padding-bottom: 0.4rem;
+}
+.ls-team .ls-button-link {
+  grid-column: 1 / -1;
+  justify-self: start;
+  background: var(--ground);
+  color: var(--ink) !important;
+}
+.ls-team .ls-button-link:hover {
+  color: var(--ink) !important;
+}
+
+/* Questions: native disclosure, one per line. */
+.ls-faq {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: 1.5rem;
-  row-gap: 1.25rem;
+  row-gap: 2rem;
+  padding: var(--gap) var(--margin) 0;
 }
-.ls-item-text h2 {
-  grid-column: 1 / span 6;
-  grid-row: span 2;
-}
-.ls-item-text p {
-  grid-column: 7 / span 5;
-}
-.ls-sheet {
+.ls-faq h2 {
   grid-column: 1 / -1;
+}
+.ls-faq dl {
+  grid-column: 1 / -1;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.25rem 2.5rem;
+}
+.ls-faq dt {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding-bottom: 0.5rem;
+}
+.ls-faq dd {
+  margin: 0;
+  max-width: 60ch;
+}
+
+/* The item, printed as a sheet. */
+.ls-sheet {
   background: var(--sheet);
   padding: clamp(1.5rem, 3vw, 3rem);
   display: flex;
   flex-direction: column;
   gap: 1.75rem;
-  font-size: 16px;
+  font-size: 15px;
 }
 .ls-sheet header {
   display: flex;
@@ -472,7 +780,7 @@
   gap: 0.4rem;
 }
 .ls-sheet h3 {
-  font-size: clamp(1.5rem, 1rem + 1.4vw, 2.25rem);
+  font-size: 28px;
   line-height: 1.08;
   letter-spacing: -0.025em;
   font-weight: 600;
@@ -506,7 +814,7 @@
   vertical-align: top;
 }
 .ls-sheet h4 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   padding-bottom: 0.75rem;
   border-bottom: 2px solid var(--rule-strong);
@@ -514,7 +822,7 @@
 }
 .ls-sheet-forbidden ul li {
   padding: 0.9rem 0;
-  font-size: clamp(1.15rem, 0.9rem + 0.6vw, 1.5rem);
+  font-size: 20px;
   line-height: 1.35;
   letter-spacing: -0.01em;
   text-decoration: line-through;
@@ -540,9 +848,6 @@
   column-gap: 1.5rem;
   row-gap: 2.5rem;
   padding: var(--gap) var(--margin) 0;
-}
-.ls-run h2 {
-  grid-column: 1 / span 7;
 }
 .ls-run-track {
   grid-column: 1 / -1;
@@ -592,7 +897,7 @@
   background: var(--pass);
 }
 .ls-run-list h3 {
-  font-size: 22px;
+  font-size: 20px;
   letter-spacing: -0.02em;
   font-weight: 600;
   padding-top: 0.75rem;
@@ -601,10 +906,10 @@
   align-self: start;
   background: var(--row) !important;
   padding: 0.2rem 0.45rem !important;
-  font-size: 14px !important;
+  font-size: 15px !important;
 }
 .ls-run-list p {
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1.5;
 }
 .ls-run-loop {
@@ -625,118 +930,9 @@
   stroke-width: 2;
 }
 .ls-run-loop p {
-  font-size: 16px;
+  font-size: 15px;
   padding-top: 0.6rem;
   text-align: center;
-}
-.ls-run-side {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 1.5rem;
-  padding-top: 2rem;
-  font-size: 17px;
-}
-.ls-run-side > p {
-  grid-column: 1 / span 5;
-}
-.ls-run-side > div {
-  grid-column: 7 / span 6;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.ls-run-side pre {
-  background: var(--row);
-  padding: 1rem 1.25rem;
-  font-size: 14px;
-  line-height: 1.6;
-  overflow-x: auto;
-}
-
-/* The packs: tiles butted in one grid, a count in each corner; the last one spans two by two. */
-.ls-packs {
-  padding: var(--gap) var(--margin) 0;
-}
-.ls-packs-head {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 1.25rem;
-  padding-bottom: 2.5rem;
-}
-.ls-packs-head h2 {
-  grid-column: 1 / span 8;
-}
-.ls-packs-head p {
-  grid-column: 1 / span 6;
-}
-.ls-tiles {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
-  align-items: start;
-}
-.ls-tile {
-  background: var(--sheet);
-  padding: 1rem 1rem 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-.ls-tile-count {
-  font-size: clamp(2.25rem, 1.4rem + 1.6vw, 3.25rem);
-  line-height: 1;
-  letter-spacing: -0.04em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.ls-tile h3 {
-  font-size: 18px;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-  font-weight: 600;
-}
-.ls-tile-cells {
-  /* one square per item, on one scale: twelve fit a row, as many as the largest pack */
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 12px));
-  gap: 2px;
-}
-.ls-tile-cells .ls-cell {
-  width: 100%;
-  background: var(--ink);
-  opacity: 0.75;
-}
-.ls-tile p {
-  font-size: 15px;
-  line-height: 1.45;
-  color: var(--muted);
-}
-.ls-tile-own {
-  grid-column: 6 / span 2;
-  grid-row: 2 / span 2;
-  align-self: start;
-  background: var(--ink);
-  color: var(--ground);
-  padding: 1.5rem;
-  gap: 1rem;
-}
-.ls-tile-own h3 {
-  font-size: clamp(1.5rem, 1rem + 1.2vw, 2.25rem);
-  letter-spacing: -0.03em;
-}
-.ls-tile-own p {
-  font-size: 16px;
-  color: var(--ground);
-  margin-top: 0;
-}
-.ls-tile-own pre {
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--ground);
-  overflow-x: auto;
 }
 
 /* The close: the statement, then every built-in item as one green cell, then the actions. */
@@ -747,7 +943,7 @@
   gap: 2rem;
 }
 .ls-close h2 {
-  font-size: clamp(2.5rem, 1rem + 4.2vw, 5rem);
+  font-size: var(--title);
   line-height: 0.98;
   letter-spacing: -0.035em;
   margin-left: -0.04em;
@@ -770,12 +966,9 @@
   align-items: center;
   gap: 1rem 1.5rem;
 }
-.ls-close-actions .ls-command {
-  min-width: 20rem;
-}
 .ls-close-actions p {
   max-width: 32rem;
-  font-size: 17px;
+  font-size: 18px;
 }
 .ls-footer {
   padding: 0 var(--margin) 2.5rem;
@@ -789,7 +982,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem 1.75rem;
-  font-size: 17px;
+  font-size: 18px;
 }
 .ls-footer nav a {
   padding: 0.6rem 0;
@@ -804,29 +997,11 @@
 
 /* Tablet. */
 @media (max-width: 1100px) {
-  .ls-hero h1,
-  .ls-close h2 {
-    grid-column: 1 / -1;
+  .ls-nav nav {
+    display: none;
   }
-  .ls-hero-side,
-  .ls-close-side {
-    grid-column: 1 / span 8;
-  }
-  .ls-item-text,
-  .ls-sheet,
-  .ls-run h2,
-  .ls-run-list,
-  .ls-run-side,
-  .ls-packs-head h2,
-  .ls-packs-head p {
-    grid-column: 1 / -1;
-  }
-  .ls-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .ls-tile-own {
-    grid-column: 1 / -1;
-    grid-row: auto;
+  .ls-nav-actions {
+    margin-left: auto;
   }
   .ls-grid [data-pack='accessibility'],
   .ls-grid [data-pack='content'],
@@ -836,13 +1011,30 @@
   .ls-grid-cut-3 {
     display: inline;
   }
-  .ls-item-text h2,
-  .ls-item-text p {
+  .ls-product .ls-product-text,
+  .ls-product .ls-product-picture,
+  .ls-product-flip .ls-product-text,
+  .ls-product-flip .ls-product-picture,
+  .ls-run .ls-product-text,
+  .ls-run-note,
+  .ls-standards .ls-product-text,
+  .ls-standards .ls-sheet,
+  .ls-faq h2,
+  .ls-faq dl {
     grid-column: 1 / -1;
     grid-row: auto;
   }
   .ls-sheet-body {
     grid-template-columns: 1fr;
+  }
+  .ls-standards .ls-product-text {
+    position: static;
+  }
+  .ls-index {
+    columns: 1;
+  }
+  .ls-faq dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .ls-run-list {
     grid-template-columns: 1fr;
@@ -881,37 +1073,32 @@
   .ls-close-strip {
     grid-template-columns: repeat(27, minmax(0, 1fr));
   }
-  .ls-run-side > p,
-  .ls-run-side > div {
-    grid-column: 1 / -1;
-  }
 }
 
-/* Phone: its own composition. The grid keeps two packs, the tiles go two across. */
+/* Phone: its own composition. The grid keeps two packs; the nav keeps its two actions. */
 @media (max-width: 640px) {
   .ls {
-    font-size: 17px;
+    font-size: 18px;
   }
   .ls-nav {
-    gap: 1rem;
+    gap: 0.75rem;
   }
-  .ls-nav nav {
+  .ls-nav .ls-button-quiet {
     display: none;
   }
-  .ls-nav form {
-    margin-left: auto;
-  }
-  .ls-hero-side,
-  .ls-close-side {
-    grid-column: 1 / -1;
-  }
-  .ls-hero-side .ls-button,
-  .ls-close-side .ls-button {
-    width: 100%;
-  }
-  .ls-hero-side form,
-  .ls-close-side form {
+  .ls-hero-actions {
+    flex-direction: column;
     align-self: stretch;
+  }
+  .ls-hero-actions .ls-button,
+  .ls-hero-actions form,
+  .ls-hero-actions form .ls-button {
+    width: 100%;
+    justify-content: center;
+  }
+  .ls-hero-numbers {
+    gap: 0.4rem 1.25rem;
+    font-size: 15px;
   }
   .ls-grid [data-pack='performance'] {
     display: none;
@@ -926,7 +1113,7 @@
     width: 8.5rem;
   }
   .ls-grid-pack {
-    font-size: 14px;
+    font-size: 15px;
   }
   .ls-sheet tr,
   .ls-sheet th,
@@ -956,19 +1143,23 @@
   .ls-close-strip {
     grid-template-columns: repeat(18, minmax(0, 1fr));
   }
-  .ls-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .ls-faq dl,
+  .ls-team {
+    grid-template-columns: 1fr;
   }
-  .ls-tile {
-    min-height: 0;
+  .ls-team h2 {
+    font-size: var(--title);
   }
-  /* An odd pack out takes the whole row rather than leaving a hole beside it. */
-  .ls-tile:nth-last-child(2):nth-child(odd) {
-    grid-column: 1 / -1;
+  .ls-product-action .ls-command {
+    width: 100%;
   }
-  .ls-tile-own {
-    grid-column: 1 / -1;
-    grid-row: auto;
+  .ls-command code {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
-
+  .ls .ls-terminal {
+    font-size: 13px !important;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 }
