@@ -41,24 +41,24 @@ export default async function domainGlossary(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
   const up = await trackedAbove(co, ['GLOSSARY-MAP.md', 'GLOSSARY.md'])
+  // the nearest wins: the app's own files, else the first above it (a map before a glossary in the same folder)
+  const nearestUp = up[0]
   const mapPath = co.files.includes('GLOSSARY-MAP.md')
     ? 'GLOSSARY-MAP.md'
     : co.files.includes('GLOSSARY.md')
       ? undefined
-      : up.find(path => path.endsWith('GLOSSARY-MAP.md'))
+      : nearestUp?.endsWith('GLOSSARY-MAP.md')
+        ? nearestUp
+        : undefined
   const map = mapPath ? ((await co.read(mapPath)) ?? '') : undefined
   // a map's links are relative to the map's own folder; a glossary above the app counts when git tracks it
   const linked = (path: string) => normalize(join(dirname(mapPath ?? '.'), path))
   const exists = async (path: string) =>
     co.files.includes(path) || (path.startsWith('../') && (await trackedAbove(co, [path.replace(/^(\.\.\/)+/, '')])).includes(path))
-  const links = map === undefined ? [] : [...map.matchAll(/\]\(\.?\/?([^)\s]*GLOSSARY\.md)\)/g)].map(match => linked(match[1] as string))
+  const links = map === undefined ? [] : [...map.matchAll(/\]\((?:\.\/)?([^)\s]*GLOSSARY\.md)\)/g)].map(match => linked(match[1] as string))
   const found = await Promise.all(links.map(exists))
   const glossaries =
-    map !== undefined
-      ? links.filter((_, index) => found[index])
-      : co.files.includes('GLOSSARY.md')
-        ? ['GLOSSARY.md']
-        : up.filter(path => path.endsWith('GLOSSARY.md')).slice(0, 1)
+    map !== undefined ? links.filter((_, index) => found[index]) : co.files.includes('GLOSSARY.md') ? ['GLOSSARY.md'] : nearestUp ? [nearestUp] : []
   if (glossaries.length === 0)
     return {
       state: 'fail',

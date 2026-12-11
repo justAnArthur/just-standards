@@ -83,3 +83,19 @@ test("junk: the root glossary is still judged against the app's own code", async
   const outcome = await runApp({ ...inApp(code), 'GLOSSARY.md': glossary(['Order', 'Invoice', 'Customer', 'Shipment', 'Pack']) })
   expect(outcome.state).toBe('fail')
 })
+
+test('junk: a nearer GLOSSARY.md wins over a map farther up', async () => {
+  const outcome = await runApp({
+    ...inApp(code),
+    'apps/GLOSSARY.md': glossary(terms),
+    'GLOSSARY-MAP.md': '- [Other](./docs/GLOSSARY.md)\n',
+    'docs/GLOSSARY.md': glossary(['Order', 'Invoice', 'Customer', 'Shipment', 'Pack']),
+  })
+  expect(outcome).toEqual({ state: 'pass', evidence: '../GLOSSARY.md: 6 terms, 6 used in the code' })
+})
+
+test("junk: a map's ../ link resolves from the map's folder, not one folder lower", async () => {
+  const app = { ...inApp(code), 'apps/www/GLOSSARY-MAP.md': '- [Root](../../GLOSSARY.md)\n', 'apps/GLOSSARY.md': glossary(terms) }
+  expect((await runApp(app)).state).toBe('fail')
+  expect(await runApp({ ...app, 'GLOSSARY.md': glossary(terms) })).toEqual({ state: 'pass', evidence: '../../GLOSSARY.md: 6 terms, 6 used in the code' })
+})
