@@ -5,6 +5,7 @@ import { env, toolEnv } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
+import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
 type AiCheck = Extract<Check, { kind: 'ai' }>
@@ -26,7 +27,8 @@ const DROPPED = 'script:not([type="application/ld+json"]), style, svg, noscript,
 const NOISY_ATTR = /^(class|style|srcset|sizes|data-.*|aria-hidden|loading|decoding|fetchpriority)$/
 
 /**
- * What a visitor doesn't see as served: hidden elements, and text moved off the screen or shrunk to nothing (a heading
+ * What a visitor doesn't see as served: hidden elements (an inline `display: none` or `visibility: hidden` is judged by
+ * `unseenDepth`), and text moved off the screen or shrunk to nothing (a heading
  * written for the judge alone). Not opacity: an entrance animation renders `opacity:0` on the server and fades the element
  * in. Not `head`: a page may never close it, and its title is read on its own.
  *
@@ -37,7 +39,6 @@ const NOISY_ATTR = /^(class|style|srcset|sizes|data-.*|aria-hidden|loading|decod
 const UNSEEN = [
   'script:not([type="application/ld+json" i]), style, noscript, template, svg, iframe',
   '[hidden], [aria-hidden="true" i], [inert]',
-  '[style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i]',
   '[style*="font-size:0;" i], [style*="font-size: 0;" i], [style$="font-size:0" i], [style$="font-size: 0" i], [style*="font-size:0px" i], [style*="font-size: 0px" i]',
   '[style*="-999px" i], [style*="-9999px" i], [style*="-10000px" i], [style*="-99999px" i], [style*="-100vw" i], [style*="-100vh" i]',
   '[style*="clip:rect(0" i], [style*="clip: rect(0" i], [style*="clip-path:inset(50%" i], [style*="clip-path: inset(50%" i]',
@@ -53,7 +54,7 @@ function hiddenClasses(html: string) {
   const flat = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@[^{;]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
   const classes = new Set<string>()
   for (const [, selectors = '', body = ''] of flat.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (!/(display\s*:\s*none|visibility\s*:\s*hidden)/i.test(body)) continue
+    if (!hidesByStyle(body)) continue
     for (const selector of selectors.split(',')) {
       const single = selector.trim().match(/^\.([A-Za-z_][\w-]*)$/)
       if (single) classes.add(single[1]!)
@@ -190,7 +191,6 @@ function stripAddressed(text: string, removed: string[], flagged: string[]) {
 
 /** The fields of a page as served, hidden and off-screen text left out, sentences addressed to the judge removed. */
 export async function fieldsOf(html: string, base: string): Promise<Fields> {
-  let hidden = 0
   const parts: string[] = []
   let title = ''
   let inTitle = false
@@ -218,11 +218,14 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
     if (open) open.text += text
   }
 
-  await new HTMLRewriter()
+  const rewriter = new HTMLRewriter()
+  // first: it owns each element's end tag, and the handlers below add theirs through depth.onEnd
+  const depth = unseenDepth(rewriter, unseen)
+  await rewriter
     .on('title', {
       element(element) {
         inTitle = true
-        element.onEndTag(() => void (inTitle = false))
+        depth.onEnd(element, () => void (inTitle = false))
       },
       text(chunk) {
         if (inTitle) title += chunk.text
@@ -232,7 +235,7 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
     .on('script[type="application/ld+json" i]', {
       element(element) {
         script = ''
-        element.onEndTag(() => {
+        depth.onEnd(element, () => {
           if (script?.trim()) scripts.push(script)
           script = undefined
         })
@@ -241,45 +244,38 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
         if (script !== undefined) script += chunk.text
       },
     })
-    .on(unseen, {
-      element(element) {
-        hidden++
-        if (element.selfClosing || !element.canHaveContent) hidden--
-        else element.onEndTag(() => void hidden--)
-      },
-    })
     .on(BLOCKS, {
       element() {
-        if (!hidden) emit(' ')
+        if (!depth.value) emit(' ')
       },
     })
     .on('h1', {
       element(element) {
-        if (hidden || heading !== undefined || !element.canHaveContent) return
+        if (depth.value || heading !== undefined || !element.canHaveContent) return
         inHeading = true
         heading = ''
-        element.onEndTag(() => {
+        depth.onEnd(element, () => {
           inHeading = false
           afterHeading = ''
         })
       },
     })
-    // one handler for links and buttons: a second end tag handler on the same element would replace the first
+    // one handler for links and buttons: an element that is both is one entry
     .on(`a[href], ${ACTION}`, {
       element(element) {
-        if (hidden) return
+        if (depth.value) return
         const entry = { text: element.getAttribute('aria-label') ?? element.getAttribute('value') ?? '', href: href(element.getAttribute('href')) }
         const isAction = element.tagName !== 'a' || ACTION_LINK.test(`${element.getAttribute('class') ?? ''} ${element.getAttribute('role') ?? ''}`)
         if (isAction) actions.push(entry)
         if (element.hasAttribute('href')) links.push(entry)
         if (!element.canHaveContent) return
         open = entry
-        element.onEndTag(() => void (open = undefined))
+        depth.onEnd(element, () => void (open = undefined))
       },
     })
     .onDocument({
       text(chunk) {
-        if (!hidden && script === undefined && !inTitle) emit(chunk.text)
+        if (!depth.value && script === undefined && !inTitle) emit(chunk.text)
       },
     })
     .transform(new Response(html))

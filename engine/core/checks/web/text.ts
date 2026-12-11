@@ -1,30 +1,28 @@
+import { unseenDepth } from './hidden.ts'
 import { decode, select } from './html.ts'
 
-/** Elements whose content a visitor never reads as the page's text, and elements hidden from everyone as served. `hidden="until-found"` (a closed accordion panel) is text: find in page and search engines reach it, and a click shows it. */
-const UNSEEN =
-  'script, style, noscript, template, svg, head, [hidden]:not([hidden="until-found" i]), [aria-hidden="true" i], [style*="display:none" i], [style*="display: none" i], [style*="visibility:hidden" i], [style*="visibility: hidden" i]'
+/**
+ * Elements whose content a visitor never reads as the page's text, and elements hidden from everyone as served (an inline
+ * style that hides is judged by `unseenDepth`). A closed accordion panel is text: `hidden="until-found"`, and a panel
+ * collapsed by `content-visibility: hidden` (how browsers render `until-found`, and what a server-rendered panel uses in
+ * its place): find in page and search engines reach it, and a click shows it.
+ */
+const UNSEEN = 'script, style, noscript, template, svg, head, [hidden]:not([hidden="until-found" i]), [aria-hidden="true" i]'
 
 /** The text a visitor reads on a served page: no scripts, styles, head or hidden elements; entities decoded, spaces collapsed. */
 export async function visibleText(html: string) {
   const parts: string[] = []
-  let hidden = 0
   const rewriter = new HTMLRewriter()
-    .on(UNSEEN, {
-      element(element) {
-        hidden++
-        // a void or self-closing element has no end tag to wait for
-        if (element.selfClosing || !element.canHaveContent) hidden--
-        else element.onEndTag(() => void hidden--)
-      },
-    })
+  const hidden = unseenDepth(rewriter, UNSEEN)
+  rewriter
     .on('br, p, div, li, h1, h2, h3, h4, h5, h6, td, th, tr, section, article, footer, header, nav, address', {
       element() {
-        if (!hidden) parts.push(' ')
+        if (!hidden.value) parts.push(' ')
       },
     })
     .onDocument({
       text(chunk) {
-        if (!hidden) parts.push(chunk.text)
+        if (!hidden.value) parts.push(chunk.text)
       },
     })
   await rewriter.transform(new Response(html)).text()

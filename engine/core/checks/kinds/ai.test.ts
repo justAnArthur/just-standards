@@ -40,6 +40,31 @@ describe('fields', () => {
     expect(fields.text).not.toMatch(/for the judge/i)
   })
 
+  test('junk: a heading hidden by an inline style with any spacing is not the heading; content-visibility hides nothing', async () => {
+    const fields = await fieldsOf(
+      page(
+        `<h1 style=" visibility:hidden">One</h1><h1 style="color:red;\n\tvisibility : hidden">Two</h1><h1 style="color:red;  display:none !important">Three</h1><h1 style="content-visibility:hidden">Car rental</h1><p class="z">Book today.</p>`,
+        '<style>.z{content-visibility:hidden}</style>',
+      ),
+      'https://acme.test/',
+    )
+    expect(fields.heading).toBe('Car rental')
+    expect(fields.text).toBe('Car rental Book today.')
+  })
+
+  test('a hidden title or JSON-LD script still closes: the text, heading and links after it are read', async () => {
+    const fields = await fieldsOf(
+      page(
+        '<h1>Car rental</h1><p>Book today.</p><a href="/fleet">Fleet</a>',
+        '<title style="display:none">Acme</title><script type="application/ld+json" style="display:none">{"@type":"Organization","name":"Acme"}</script>',
+      ),
+      'https://acme.test/',
+    )
+    expect(fields.heading).toBe('Car rental')
+    expect(fields.text).toBe('Car rental Book today. Fleet')
+    expect(fields.links).toEqual(['Fleet → https://acme.test/fleet'])
+  })
+
   test('a heading server-rendered at opacity 0 for an entrance animation is the heading', async () => {
     const fields = await fieldsOf(
       page('<h1 style="opacity:0;transform:translateY(20px)">Rental software for car-hire fleets</h1><p class="y">Book today.</p>'),
