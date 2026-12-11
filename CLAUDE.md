@@ -53,6 +53,8 @@ engine/core/checks/     running a check: context, expectations, cells and status
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/      running programs: run, gh, reading process output
+engine/core/judge/      running claude -p as a judge: a schema, read-only tools, the checkout's settings shut out
+engine/core/shortcuts/  the shortcut review of a pull request: taxonomy, diff grounding, finder and refuter, report, bench/ of known shortcuts
 engine/sdk/             the public API packs import as just-standards/sdk: web/ (pages, links, text, images), code/ (checkouts, Next.js, Payload, npm); testing/ holds fixtures for pack tests; package.json exports each by its subpath
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
 apps/web/app/           the web app's routes (Next.js App Router)
@@ -67,6 +69,7 @@ apps/web/src/           the web app's modules: env, db (Drizzle schema, migratio
 - The environment is read only through `env()` (`engine/core/env`, `just-standards/sdk` for packs): one zod schema with every variable and its default.
 - In-page code (functions handed to `page.evaluate`) is typed with the DOM facade in `engine/core/checks/web/dom.ts` (`just-standards/sdk/dom`), never `any`: the DOM lib would clash with Bun's types.
 - A pack imports only `just-standards/sdk` and its own files; `standards validate` fails anything else.
+- A change to `engine/core/shortcuts/` (taxonomy, prompts, grounding) or its models runs `bun engine/cli/standards.ts review-pr bench` before it merges, and says the score in the PR: every must found, and blocking findings on at most one in ten clean PRs.
 - The `architecture` pack checks this repo too (`module-layout`, `module-seams`, `domain-glossary`): keep them passing.
 - Commits are Conventional Commits with a scope (`feat(packs):`, `fix(core):`), see `.github/AGENTS.md`; the release workflow reads them.
 

@@ -1,7 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
-import { env, toolEnv } from '../../env/index.ts'
+import { runJudge } from '../../judge/index.ts'
 import { get } from '../expect.ts'
 import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -108,34 +108,6 @@ export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).fil
  * gives it (no one logged in there). Never the run's GitHub, registry or PageSpeed token, nor a site's bypass secret:
  * it runs in the checkout, where the repo's own `.claude` config could start a program.
  */
-export function judgeEnv(e = env()): Record<string, string> {
-  const { CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY } = e
-  return { ...toolEnv(), ...(CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN } : {}), ...(ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY } : {}) }
-}
-
-const SIGN_IN = /log ?in|logged in|api key|oauth|authenticat|unauthori[sz]ed|\b401\b|credential|token/i
-
-/**
- * Why `claude -p` gave no verdict, in words a person can act on. It prints its error as JSON on stdout (`Invalid API
- * key · Please run /login`), often with nothing on stderr; without a sign-in in the environment, that is the cause.
- */
-export function judgeFailure(code: number, stdout: string, stderr: string, e = env()) {
-  let said = stderr.trim()
-  try {
-    const result = (JSON.parse(stdout) as { result?: unknown }).result
-    if (typeof result === 'string' && result.trim()) said = `${result.trim()}${said ? ` ${said}` : ''}`
-  } catch {
-    // not JSON: stderr says it, if anything does
-  }
-  said = said.replace(/\s+/g, ' ').slice(0, 240)
-  const given = e.CLAUDE_CODE_OAUTH_TOKEN ? 'CLAUDE_CODE_OAUTH_TOKEN' : e.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : undefined
-  const failed = code === 0 ? 'claude gave no verdict' : `claude exited ${code}`
-  if (!given && (!said || SIGN_IN.test(said)))
-    return `claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`) or ANTHROPIC_API_KEY there (${failed}${said ? `: ${said}` : ''})`
-  if (given && SIGN_IN.test(said)) return `claude refused the sign-in in ${given} (${failed}: ${said})`
-  return `${failed}${said ? `: ${said}` : ''}`
-}
-
 /** A page's HTML with what a reader doesn't see left out: scripts, styles, SVG, comments, class names; whitespace collapsed. */
 export async function readable(html: string) {
   const stripped = await new HTMLRewriter()
@@ -537,32 +509,12 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
 
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
-  const claude = env().STANDARDS_CLAUDE_BIN
-  const args = [claude, '-p', '--model', check.model, '--output-format', 'json', '--json-schema', SCHEMA]
-  let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
-  try {
-    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
-    const isolated = ['--setting-sources', 'user', '--strict-mcp-config']
-    proc = Bun.spawn([...args, '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...isolated, '--no-session-persistence'], {
-      cwd,
-      env: judgeEnv(),
-      // on stdin: the pages make the prompt long
-      stdin: new Blob([prompt(check, ctx, pages, nonce)]),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    })
-  } catch (error) {
-    return { state: 'error', evidence: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
-  }
-  const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
-  if (code !== 0) return { state: 'error', evidence: judgeFailure(code, stdout, stderr) }
-  const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict; total_cost_usd?: number }
-  // paid for whatever the verdict: a judge that gave none still cost its turns
-  const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
-  if (output.is_error || !output.structured_output) return { state: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
-  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
+  const judged = await runJudge<Verdict>({ cwd, model: check.model, schema: SCHEMA, tools: TOOLS, prompt: prompt(check, ctx, pages, nonce) })
+  const cost = judged.cost_usd === undefined ? {} : { cost_usd: judged.cost_usd }
+  if (!judged.ok) return { state: 'error', evidence: judged.error, ...cost }
+  const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source) : []
   const outcome = verdictOf(
-    output.structured_output,
+    judged.output,
     pages.map(page => page.fields),
     files,
     Boolean(ctx.asset.path),

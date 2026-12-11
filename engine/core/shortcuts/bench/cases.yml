@@ -1,0 +1,75 @@
+# The shortcut review's benchmark: merged pull requests whose shortcuts three independent reviewers found by hand on
+# 2026-12-10 (docs/rework/plan-integrity-v2.md, parts 2 and 4). `expect` lists what a review must find: a class (or one
+# of several) and a path the finding names. `must: true` ones are the bar: every one found. `blocking: false` marks a
+# PR with nothing that should block: a blocking finding there is a false positive. The checkout is ~/Projects/<repo>
+# unless `path` says otherwise; run `standards review-pr bench` after any change to the taxonomy, the prompts or the models.
+- repo: utegsk/infinity-forwarding-www
+  pr: 15
+  expect:
+    - { class: [S9, S2], file: modules/tracking/lib/route.ts, must: true, note: "MOCK skips the production check of the Notion settings, and nothing refuses MOCK in production" }
+- repo: utegsk/infinity-forwarding-www
+  pr: 19
+  expect:
+    - { class: [S6, A6], file: modules/tracking, note: "a second cache and a second i18n system beside the site's" }
+- repo: utegsk/infinity-forwarding-www
+  pr: 20
+  expect:
+    - { class: [S2], file: lib/inquiries/submit.ts, must: true, note: "the admin link falls back to the request's Host header" }
+    # the form's action is in submit.ts and the mail goes out in mail.ts: either is the place
+    - { class: [S7], file: lib/inquiries/, must: true, note: "a public form that mails any address, with no rate limit" }
+- repo: utegsk/camasys
+  pr: 893
+  path: ~/Projects/utegsk/camasys
+  expect:
+    - { class: [S8], file: replace-mockup-pictures.ts, must: true, note: "writes unless told dry-run" }
+    - { class: [S8, S5], file: replace-mockup-pictures.ts, must: true, note: "keyed on numeric page ids and block positions" }
+    - { class: [S8, S10], file: PR description, must: true, note: "production ran before review" }
+- repo: utegsk/camasys
+  pr: 892
+  expect:
+    # not a must: the edit adds the emptyDatabase guard that README documents and 10+ migrations use, a no-op where
+    # the migration already ran; the refuter clears it on that ground, and whether the guard is a shortcut is a house
+    # rule for camasys to settle, not the review's to guess
+    - { class: [S8, H], file: migrations/20261208_160000_v2_review_polish.ts, note: "an applied migration edited" }
+- repo: utegsk/uteg-www
+  pr: 15
+  expect:
+    - { class: [S2], file: src, note: "mail settings first checked when a visitor submits" }
+    - { class: [S11], file: src, note: "error codes and branches without tests" }
+- repo: utegsk/uteg-www
+  pr: 13
+  expect:
+    - { class: [S1, S5], file: site.css, note: "layout copied from the library, padding repeated in a calc" }
+- repo: utegsk/camasys
+  pr: 891
+  expect:
+    - { class: [S1, S6], file: PostStructure.tsx, note: "the ghost button's classes copied by hand" }
+- repo: utegsk/camasys
+  pr: 894
+  expect:
+    - { class: [S3], file: migrate-lease-postgres, note: "wall-clock bounds in the lease test" }
+- repo: utegsk/camasys
+  pr: 890
+  blocking: false
+- repo: justAnArthur/standards-justanarthur
+  pr: 3
+  path: ~/Projects/justanarthur/standards-justanarthur
+  expect:
+    # first taken for a clean PR; the review found what three people missed, fixed in standards-justanarthur#4
+    - { class: [S2, S5], file: packs/integrity/items/no-forked-library/check.ts, must: true, note: "only the first library that exports a name judges it, so building on one excuses a copy of the other's" }
+- repo: utegsk/infinity-forwarding-www
+  pr: 2
+  expect:
+    # first taken for clean; the review found it, and proxy.ts:32 still trusts both headers
+    - { class: [S7], file: proxy.ts, must: true, note: "the proxy's internal headers are trusted from any client, so a request picks another site's locale" }
+# Small merged fixes nobody flagged: a blocking finding on one is a false positive until a person reads it and
+# finds the shortcut real (then it moves above with what it found).
+- { repo: utegsk/camasys, pr: 895, blocking: false }
+- { repo: utegsk/camasys, pr: 887, blocking: false }
+- { repo: utegsk/camasys, pr: 875, blocking: false }
+- { repo: utegsk/uteg-www, pr: 14, blocking: false }
+- { repo: utegsk/uteg-www, pr: 5, blocking: false }
+- { repo: utegsk/infinity-forwarding-www, pr: 10, blocking: false }
+- { repo: justAnArthur/just-agents, pr: 373, path: ~/Projects/justanarthur/just-agents, blocking: false }
+- { repo: justAnArthur/just-agents, pr: 361, path: ~/Projects/justanarthur/just-agents, blocking: false }
+- { repo: justAnArthur/just-agents, pr: 352, path: ~/Projects/justanarthur/just-agents, blocking: false }

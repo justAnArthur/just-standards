@@ -6,13 +6,10 @@ import { mkdtemp, rm, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { Cell } from '../checks/index.ts'
-import { run } from '../shell/index.ts'
+import { reviewableDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { env as settings } from '../env/index.ts'
 import { ReviewInput, reviewFile, toolName } from './mcp.ts'
-
-/** Files left out of the diff a reviewer reads. */
-const LOCKFILES = ['bun.lock', 'bun.lockb', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'Cargo.lock', 'poetry.lock', 'composer.lock']
 
 /** A diff longer than this is cut: a reviewer can't judge a diff it can't read, and the cut says so. */
 const MAX_DIFF = 150_000
@@ -120,7 +117,7 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
   if (pushed && /^[0-9a-f]{40}$/.test(pushed) && pushed !== head)
     return failed(`the worktree's HEAD ${head.slice(0, 7)} isn't the PR's head ${pushed.slice(0, 7)}: push first`)
   // lockfiles are long and say little: left out so the cut never hides the code
-  const diff = await run(['git', 'diff', `${record.base_sha}...HEAD`, '--', '.', ...LOCKFILES.map(file => `:(exclude,glob)**/${file}`)], worktree)
+  const diff = await reviewableDiff(`${record.base_sha}...HEAD`, worktree)
   if (!diff.ok) return failed(`git diff: ${diff.stderr.trim()}`)
   if (!diff.stdout.trim()) return failed('the run changed nothing')
 
