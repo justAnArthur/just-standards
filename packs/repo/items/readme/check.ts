@@ -1,5 +1,5 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { above, checkout, isOutcome } from 'just-standards/sdk/checkout'
+import { checkout, isOutcome, trackedAbove } from 'just-standards/sdk/checkout'
 
 /** Where GitHub looks for the README, in its order. */
 const PLACES = ['', '.github/', 'docs/']
@@ -71,7 +71,7 @@ export default async function readme(ctx: Context): Promise<Outcome> {
   // an app folder in a monorepo is described by the repo's own README when it has none of its own
   const path =
     PLACES.map(dir => co.files.find(file => file.startsWith(dir) && README.test(file.slice(dir.length)))).find(Boolean) ??
-    (await tracked(co, await above(co, README_NAMES)))
+    (await trackedAbove(co, README_NAMES))[0]
   if (!path) return { state: 'fail', evidence: `no README in ${co.where} or the folders above it` }
   const text = (await co.read(path)) ?? ''
   const prose = proseOf(text)
@@ -111,13 +111,4 @@ export default async function readme(ctx: Context): Promise<Outcome> {
     state: 'pass',
     evidence: `${path}: ${prose.length} characters of prose in ${headings} sections${names.length ? ', naming the repo’s own scripts' : ''}`,
   }
-}
-
-/** The first of `paths` (from `above`) that git tracks: an ignored or untracked README above the app isn't the repo's. */
-async function tracked(co: { where: string }, paths: string[]) {
-  for (const path of paths) {
-    const listed = Bun.spawnSync(['git', 'ls-files', '--error-unmatch', path], { cwd: co.where, stdout: 'ignore', stderr: 'ignore' })
-    if (listed.exitCode === 0) return path
-  }
-  return undefined
 }
