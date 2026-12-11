@@ -219,13 +219,13 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
   }
 
   const rewriter = new HTMLRewriter()
-  // registered before the h1 handler, so a hidden h1 is counted first and the h1 handler leaves its end tag alone
+  // first: it owns each element's end tag, and the handlers below add theirs through depth.onEnd
   const depth = unseenDepth(rewriter, unseen)
   await rewriter
     .on('title', {
       element(element) {
         inTitle = true
-        element.onEndTag(() => void (inTitle = false))
+        depth.onEnd(element, () => void (inTitle = false))
       },
       text(chunk) {
         if (inTitle) title += chunk.text
@@ -235,7 +235,7 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
     .on('script[type="application/ld+json" i]', {
       element(element) {
         script = ''
-        element.onEndTag(() => {
+        depth.onEnd(element, () => {
           if (script?.trim()) scripts.push(script)
           script = undefined
         })
@@ -254,13 +254,13 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
         if (depth.value || heading !== undefined || !element.canHaveContent) return
         inHeading = true
         heading = ''
-        element.onEndTag(() => {
+        depth.onEnd(element, () => {
           inHeading = false
           afterHeading = ''
         })
       },
     })
-    // one handler for links and buttons: a second end tag handler on the same element would replace the first
+    // one handler for links and buttons: an element that is both is one entry
     .on(`a[href], ${ACTION}`, {
       element(element) {
         if (depth.value) return
@@ -270,7 +270,7 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
         if (element.hasAttribute('href')) links.push(entry)
         if (!element.canHaveContent) return
         open = entry
-        element.onEndTag(() => void (open = undefined))
+        depth.onEnd(element, () => void (open = undefined))
       },
     })
     .onDocument({
