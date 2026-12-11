@@ -1,0 +1,889 @@
+/* The v5 landing: a proofread page. Paper ground, ink type with a serif display face, a proofreader's red for the
+   marks, and the app's green only on a passing cell. Always light: the root carries modo-ui's `.light` class, so the
+   kit's cell colours resolve on paper too. */
+.lv {
+  --paper: #f5f1e8;
+  --sheet: #fffdf8;
+  --ink: #1b1915;
+  --muted: #5b5549;
+  --rule: rgba(27, 25, 21, 0.16);
+  --red: #c4231a;
+  --site: #6b4a33;
+  --margin: clamp(1.25rem, 4vw, 4rem);
+  --gap: clamp(5rem, 3rem + 6vw, 10rem);
+  --display: clamp(3.4rem, 0.8rem + 7.4vw, 8.75rem);
+  --title: clamp(2.5rem, 1.1rem + 3.4vw, 4.75rem);
+  --mid: clamp(30px, 1rem + 1.6vw, 44px);
+
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 19px;
+  line-height: 1.55;
+  min-height: 100dvh;
+}
+.lv *,
+.lv *::before,
+.lv *::after {
+  box-sizing: border-box;
+}
+.lv :where(h1, h2, h3, p, ul, ol, dl, dd, figure, pre) {
+  margin: 0;
+}
+.lv :where(ul, ol) {
+  padding: 0;
+  list-style: none;
+}
+.lv :where(a) {
+  color: inherit;
+  text-underline-offset: 0.22em;
+  text-decoration-thickness: 1px;
+}
+.lv :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.lv :where(h1, h2) {
+  font-family: var(--lv-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.lv h2 {
+  font-size: var(--title);
+  line-height: 1;
+}
+.lv-skip {
+  position: absolute;
+  left: var(--margin);
+  top: -4rem;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.75rem 1rem;
+  z-index: 10;
+}
+.lv-skip:focus {
+  top: 0.5rem;
+}
+
+/* Buttons: one action, ink on paper, a pill; sign-in is a plain link-weight button in the nav. */
+.lv-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 1.6rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+}
+.lv-button:hover {
+  background: #3a362e;
+}
+.lv-button-paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+.lv-button-paper:hover {
+  background: #fff;
+}
+.lv-signin {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.lv-signin:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* Nav: the lockup, three links, sign in and the action. */
+.lv-nav {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  padding: 1.1rem var(--margin);
+}
+.lv-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+.lv-lockup img {
+  display: block;
+}
+.lv-nav nav {
+  display: flex;
+  gap: 1.75rem;
+  margin-left: auto;
+  font-size: 16px;
+}
+.lv-nav nav a {
+  text-decoration: none;
+  padding: 0.6rem 0;
+}
+.lv-nav nav a:hover {
+  text-decoration: underline;
+}
+.lv-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.lv-nav .lv-button {
+  min-height: 44px;
+  font-size: 16px;
+  padding: 0 1.1rem;
+}
+
+/* Hero: the claim large and left over eight columns, who it's for in the margin, the marked page under both. */
+.lv-hero {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: clamp(3rem, 6vw, 5.5rem);
+  padding: clamp(2.5rem, 6vw, 6rem) var(--margin) 0;
+}
+.lv-hero-text {
+  grid-column: 1 / span 9;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+.lv-hero h1 {
+  font-size: var(--display);
+  line-height: 0.9;
+  max-width: 12ch;
+}
+.lv-lead {
+  max-width: 38rem;
+  font-size: 20px;
+}
+.lv-hero-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.lv-hero-action span {
+  color: var(--muted);
+  font-size: 16px;
+}
+.lv-crumb {
+  font-size: 16px;
+  color: var(--muted);
+}
+.lv-alert {
+  background: #f8dcd6;
+  padding: 0.75rem 1rem;
+  font-size: 16px;
+  max-width: 38rem;
+}
+.lv-hero-for {
+  grid-column: 10 / span 3;
+  align-self: end;
+  font-size: 16px;
+}
+.lv-hero-for p {
+  color: var(--muted);
+  padding-bottom: 0.5rem;
+}
+.lv-hero-for a {
+  display: block;
+  padding: 0.55rem 0;
+  font-weight: 600;
+  text-decoration: none;
+  border-top: 1px solid var(--rule);
+}
+.lv-hero-for a::after {
+  content: ' →';
+}
+.lv-hero-for a:hover {
+  text-decoration: underline;
+}
+/* an audience page: the headline a step smaller, since it's longer */
+.lv-hero:has(.lv-crumb) h1 {
+  font-size: clamp(3rem, 0.8rem + 5.6vw, 7rem);
+  max-width: 17ch;
+}
+
+/* The marked page: the sample in a window over eight columns, the margin notes beside it. */
+.lv-marked-page {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 1rem;
+}
+.lv-window {
+  grid-column: 1 / span 8;
+  background: var(--sheet);
+  border-radius: 16px;
+  overflow: visible;
+}
+.lv-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1.1rem;
+  background: #ece6d9;
+  border-radius: 16px 16px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.lv-window-dots {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.lv-window-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #cfc6b4;
+}
+.lv-window-url {
+  background: var(--sheet);
+  border-radius: 999px;
+  padding: 0.2rem 0.9rem;
+}
+.lv-site {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: clamp(1.5rem, 3vw, 2.75rem);
+  color: #2c2620;
+}
+.lv-site-brand {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 16px;
+}
+.lv-site-brand > span {
+  display: flex;
+  gap: 1.25rem;
+  color: var(--muted);
+}
+.lv-site-banner {
+  background: var(--site);
+  color: #fff;
+  font-size: 16px;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+}
+.lv-site-headline {
+  font-size: var(--mid);
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--site);
+  padding-top: 0.5rem;
+}
+.lv-site-text {
+  max-width: 34rem;
+  color: #4b443b;
+}
+.lv-site-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 1rem;
+  border-radius: 8px;
+  background: var(--site);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+.lv-site-button-plain {
+  background: transparent;
+  color: var(--site);
+  box-shadow: inset 0 0 0 2px var(--site);
+}
+.lv-site-action[data-fixed] .lv-site-button {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.lv-site-picture > .lv-marked,
+.lv-site-picture > span {
+  display: flex;
+  align-items: flex-end;
+  min-height: 9rem;
+  padding: 1rem;
+  border-radius: 10px;
+  background: #e6dccb;
+  color: var(--muted);
+  font-size: 15px;
+}
+.lv-site-picture[data-fixed] > .lv-marked {
+  background: #c9b79a;
+  color: #2c2620;
+}
+.lv-site-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.lv-site-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.lv-site-field {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  min-width: 14rem;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  background: #efe9dc;
+  color: var(--muted);
+  font-size: 16px;
+}
+.lv-site-small {
+  display: block;
+  font-size: 15px;
+  color: var(--muted);
+}
+.lv-site-footer {
+  font-size: 15px;
+  color: var(--muted);
+  padding-top: 0.75rem;
+}
+.lv-site-share {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-self: flex-end;
+  width: min(100%, 20rem);
+}
+.lv-share-card {
+  display: flex;
+  flex-direction: column;
+  background: #efe9dc;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.lv-share-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 6.5rem;
+  background: #e2d9c8;
+  color: var(--muted);
+  font-size: 15px;
+}
+.lv-share-card[data-fixed] .lv-share-image {
+  background: #b08a62;
+}
+.lv-share-title {
+  padding: 0.6rem 0.9rem;
+  font-size: 16px;
+  font-weight: 600;
+}
+.lv-site-cookie-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  background: #2c2620;
+  color: #f5f1e8;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  font-size: 15px;
+}
+.lv-site-cookie-row .lv-site-button {
+  background: #f5f1e8;
+  color: #2c2620;
+}
+.lv-site-cookie-row .lv-site-button-plain {
+  background: transparent;
+  color: #f5f1e8;
+  box-shadow: inset 0 0 0 2px #f5f1e8;
+}
+.lv-site-code pre {
+  margin-top: 0.5rem;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 16px;
+  line-height: 2.1;
+  white-space: pre-wrap;
+  background: transparent;
+  color: #2c2620;
+  padding: 0;
+}
+.lv-code-line {
+  display: block;
+}
+.lv-code-line code {
+  font: inherit;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  color: inherit;
+}
+
+/* A proofreader's mark: a red ring drawn around what fails, with its number pinned to it. It goes once fixed. */
+.lv-marked {
+  position: relative;
+  display: inline-block;
+}
+.lv-marked::after {
+  content: '';
+  position: absolute;
+  inset: -0.45rem -0.7rem;
+  border: 2.5px solid var(--red);
+  border-radius: 48% 52% 46% 54% / 55% 45% 55% 45%;
+  transform: rotate(-1.2deg);
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.lv-marked[data-state='pass']::after {
+  opacity: 0;
+}
+.lv-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-family: var(--lv-hand), cursive;
+  font-size: 20px;
+  line-height: 1;
+  flex: none;
+}
+.lv-marked > .lv-pin {
+  position: absolute;
+  top: -1.1rem;
+  left: -1.4rem;
+  z-index: 1;
+}
+.lv-marked[data-state='pass'] > .lv-pin {
+  background: transparent;
+}
+
+/* The margin notes: the hand-written remark in red, the standard it stands for, and its fix as the app shows it. */
+.lv-notes {
+  grid-column: 9 / span 4;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding-top: 3.5rem;
+}
+.lv-notes li {
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  column-gap: 0.85rem;
+  row-gap: 0.25rem;
+}
+.lv-notes li > :not(.lv-pin) {
+  grid-column: 2;
+}
+.lv-notes li > .lv-pin {
+  grid-row: span 3;
+}
+.lv-note-hand {
+  font-family: var(--lv-hand), cursive;
+  font-size: 28px;
+  line-height: 1.05;
+  color: var(--red);
+}
+.lv-notes li[data-state='pass'] .lv-note-hand {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.lv-notes li[data-state='pass'] .lv-pin {
+  background: var(--muted);
+}
+.lv-note-standard {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.lv-note-standard span {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.lv-note-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 15px;
+  padding-top: 0.25rem;
+}
+.lv-note-state button {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  cursor: pointer;
+  min-height: 44px;
+  padding: 0 0.25rem;
+}
+.lv-marked-page figcaption {
+  grid-column: 1 / span 8;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+/* Who it's for: an index of four rows, the name large in the serif, the situation beside it. */
+.lv-for,
+.lv-how,
+.lv-fit,
+.lv-standards,
+.lv-faq {
+  padding: var(--gap) var(--margin) 0;
+}
+.lv-section-lead {
+  max-width: 38rem;
+  font-size: 20px;
+  padding-top: 1.25rem;
+}
+.lv-for ul {
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+  border-bottom: 1px solid var(--rule);
+}
+.lv-for li a {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  align-items: baseline;
+  padding: 1.6rem 0;
+  border-top: 1px solid var(--rule);
+  text-decoration: none;
+}
+.lv-for-name {
+  grid-column: 1 / span 5;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-size: var(--mid);
+  line-height: 1.02;
+  letter-spacing: -0.015em;
+}
+.lv-for-pain {
+  grid-column: 6 / span 6;
+  color: var(--muted);
+}
+.lv-for-go {
+  grid-column: 12;
+  justify-self: end;
+  font-size: 28px;
+  transition: transform 150ms ease;
+}
+.lv-for li a:hover .lv-for-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+.lv-for li a:hover .lv-for-go {
+  transform: translateX(4px);
+}
+.lv-for-not {
+  padding-top: 1.5rem;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+/* How it works: three steps across, each starting with the cell state it ends in. */
+.lv-how ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5rem clamp(2rem, 4vw, 4rem);
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+}
+.lv-how li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.lv-how h3 {
+  font-family: var(--lv-serif), Georgia, serif;
+  font-weight: 400;
+  font-size: var(--mid);
+  line-height: 1.05;
+}
+.lv-how-note {
+  max-width: 44rem;
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+  color: var(--muted);
+}
+
+/* How it fits: the heading on the left, three answers stacked on the right. */
+.lv-fit {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 2rem;
+}
+.lv-fit h2 {
+  grid-column: 1 / span 5;
+}
+.lv-fit dl {
+  grid-column: 7 / span 6;
+  display: flex;
+  flex-direction: column;
+  gap: 2.25rem;
+}
+.lv-fit dt {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  padding-bottom: 0.4rem;
+}
+
+/* The standards: the numbers as sentences beside the heading, then every pack as a line of contents. */
+.lv-standards-head {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 2rem;
+  align-items: end;
+}
+.lv-standards h2 {
+  grid-column: 1 / span 6;
+}
+.lv-facts {
+  grid-column: 8 / span 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.lv-facts b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.lv-contents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(2.5rem, 5vw, 4rem);
+}
+.lv-contents li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1rem 0 1.1rem;
+  border-top: 1px solid var(--rule);
+}
+.lv-contents-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-size: 28px;
+  line-height: 1.1;
+}
+.lv-contents-title span {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lv-contents-items {
+  font-size: 15px;
+  color: var(--muted);
+}
+.lv-contents li:not([data-first]) .lv-contents-title {
+  color: var(--muted);
+}
+.lv-contents:not(:has([data-first])) li .lv-contents-title {
+  color: var(--ink);
+}
+.lv-more {
+  padding-top: 1.5rem;
+}
+.lv-more a {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+}
+
+/* Questions: one at a time, the question as the control. */
+.lv-faq {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 2rem;
+}
+.lv-faq h2 {
+  grid-column: 1 / span 5;
+}
+.lv-faq dl {
+  grid-column: 7 / span 6;
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+.lv-faq dt {
+  font-weight: 600;
+  padding-bottom: 0.3rem;
+}
+.lv-faq dd {
+  color: var(--muted);
+  max-width: 40rem;
+}
+
+/* The close: the claim again on an ink band, the one action in paper. */
+.lv-close {
+  margin-top: var(--gap);
+  background: var(--ink);
+  color: var(--paper);
+  padding: clamp(4rem, 9vw, 8rem) var(--margin);
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+.lv-close h2 {
+  font-size: var(--title);
+  line-height: 0.98;
+  max-width: 18ch;
+}
+.lv-close .lv-hero-action span {
+  color: #c9c2b2;
+}
+
+.lv-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr);
+  gap: 2rem 1.5rem;
+  padding: clamp(3rem, 6vw, 5rem) var(--margin) 2.5rem;
+  align-items: start;
+}
+.lv-footer nav {
+  display: flex;
+  flex-direction: column;
+  font-size: 16px;
+}
+.lv-footer nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-button,
+  .lv-for-go,
+  .lv-marked::after {
+    transition: none;
+  }
+}
+
+/* Tablet: the margin notes go under the page; the hero's audience list folds into a row. */
+@media (max-width: 1100px) {
+  .lv-nav nav {
+    display: none;
+  }
+  .lv-nav-actions {
+    margin-left: auto;
+  }
+  .lv-hero-text,
+  .lv-hero-for,
+  .lv-window,
+  .lv-notes,
+  .lv-marked-page figcaption,
+  .lv-standards h2,
+  .lv-facts,
+  .lv-fit h2,
+  .lv-fit dl,
+  .lv-faq h2,
+  .lv-faq dl {
+    grid-column: 1 / -1;
+  }
+  .lv-hero-for ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+  }
+  .lv-hero-for a {
+    border-top: 0;
+    text-decoration: underline;
+  }
+  .lv-notes {
+    padding-top: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  .lv-for-name {
+    grid-column: 1 / span 11;
+  }
+  .lv-for-pain {
+    grid-column: 1 / span 11;
+    padding-top: 0.5rem;
+  }
+  .lv-for-go {
+    grid-row: 1;
+  }
+}
+
+/* Phone: one column throughout. */
+@media (max-width: 640px) {
+  .lv {
+    font-size: 18px;
+  }
+  .lv-nav {
+    gap: 0.5rem;
+  }
+  .lv-nav .lv-signin {
+    display: none;
+  }
+  .lv-hero h1 {
+    font-size: 3.4rem;
+  }
+  .lv-hero:has(.lv-crumb) h1 {
+    font-size: 2.9rem;
+  }
+  .lv-lead,
+  .lv-section-lead {
+    font-size: 19px;
+  }
+  .lv-notes,
+  .lv-how ol,
+  .lv-contents {
+    grid-template-columns: 1fr;
+  }
+  .lv-site {
+    padding: 1.5rem 1.25rem;
+  }
+  .lv-site-brand > span {
+    display: none;
+  }
+  .lv-site-code pre {
+    font-size: 13px;
+  }
+  .lv-window-url {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lv-window-bar {
+    min-width: 0;
+  }
+
+  .lv-footer {
+    grid-template-columns: 1fr;
+  }
+}
