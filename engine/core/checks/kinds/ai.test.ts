@@ -40,6 +40,18 @@ describe('fields', () => {
     expect(fields.text).not.toMatch(/for the judge/i)
   })
 
+  test('junk: a heading hidden by an inline style with any spacing is not the heading; content-visibility hides nothing', async () => {
+    const fields = await fieldsOf(
+      page(
+        `<h1 style=" visibility:hidden">One</h1><h1 style="color:red;\n\tvisibility : hidden">Two</h1><h1 style="color:red;  display:none !important">Three</h1><h1 style="content-visibility:hidden">Car rental</h1><p class="z">Book today.</p>`,
+        '<style>.z{content-visibility:hidden}</style>',
+      ),
+      'https://acme.test/',
+    )
+    expect(fields.heading).toBe('Car rental')
+    expect(fields.text).toBe('Car rental Book today.')
+  })
+
   test('a heading server-rendered at opacity 0 for an entrance animation is the heading', async () => {
     const fields = await fieldsOf(
       page('<h1 style="opacity:0;transform:translateY(20px)">Rental software for car-hire fleets</h1><p class="y">Book today.</p>'),
