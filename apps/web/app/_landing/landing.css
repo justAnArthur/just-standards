@@ -160,34 +160,6 @@
   background: var(--quiet);
   color: var(--ink);
 }
-.ls-command {
-  max-width: 100%;
-  min-width: 0;
-  display: flex;
-  align-items: stretch;
-  background: var(--row);
-  font-size: 15px;
-}
-.ls-command code {
-  flex: 1;
-  padding: 0.85rem 1rem;
-  font-size: 15px;
-  white-space: nowrap;
-  overflow-x: auto;
-}
-.ls-command button {
-  font: inherit;
-  font-size: 15px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  padding: 0 1rem;
-  min-width: 5.5rem;
-  min-height: 44px;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
 .ls-alert {
   background: color-mix(in oklab, var(--fail) 14%, var(--ground));
   padding: 0.75rem 1rem;
@@ -219,11 +191,8 @@
 }
 
 /* Rounded like the app: boxes at the kit's radius, panels a step rounder. */
-.ls-log,
-.ls-status,
-.ls-members,
-.ls-sheet,
-.ls-command {
+/* Rounded like the app: boxes at the kit's radius, panels a step rounder. */
+.ls-log {
   border-radius: 14px;
 }
 .ls p code,
@@ -262,7 +231,7 @@
 }
 .ls-hero-numbers {
   color: var(--muted);
-  font-size: 19px;
+  font-size: 18px;
   padding-bottom: clamp(0.5rem, 1.5vw, 1.25rem);
 }
 .ls-hero-numbers strong {
@@ -272,7 +241,7 @@
 }
 .ls-hero-actions .ls-button {
   min-height: 52px;
-  font-size: 17px;
+  font-size: 18px;
 }
 .ls-hero-actions .ls-button-quiet {
   background: transparent;
@@ -347,6 +316,7 @@
   padding-bottom: 0.5rem;
 }
 .ls-grid-compact thead th:not(:first-child) {
+  white-space: nowrap;
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   text-align: left;
@@ -460,7 +430,7 @@
 }
 .ls-grid-live {
   padding: 1rem 0 0;
-  font-size: 16px;
+  font-size: 15px;
   min-height: 2.6rem;
 }
 @keyframes ls-in {
@@ -546,161 +516,7 @@
   }
 }
 
-/* The suite after ora.ai: each product has its own composition, not one template. Shared parts first. */
-.ls-product-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  max-width: 36rem;
-}
-.ls-product-name {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-}
-.ls-product-action {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  align-items: center;
-  padding-top: 0.5rem;
-}
-.ls-product-action {
-  column-gap: 1.75rem;
-}
-.ls-product-action > a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--ink);
-  font-size: 17px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.3em;
-}
-.ls-product-action > a::after {
-  content: '→';
-  margin-left: 0.4rem;
-  text-decoration: none;
-  display: inline-block;
-  transition: transform 140ms;
-}
-.ls-product-action > a:hover::after {
-  transform: translateX(3px);
-}
-
-/* An editorial head: the name, the headline over seven columns, the lead set against its baseline. */
-.ls-head {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 1rem;
-  align-items: start;
-}
-.ls-head .ls-product-name {
-  grid-column: 1 / -1;
-}
-.ls-head h2 {
-  grid-column: 1 / span 7;
-  grid-row: 2 / span 3;
-}
-.ls-head > p:not(.ls-product-name) {
-  padding-top: 0.4rem;
-}
-.ls-head > p:not(.ls-product-name),
-.ls-head .ls-product-action {
-  grid-column: 8 / span 5;
-}
-.ls-head .ls-product-action {
-  padding-top: 0;
-}
-.ls-checks .ls-head h2 {
-  grid-row: 2;
-}
-.ls-checks .ls-head > p:not(.ls-product-name) {
-  grid-row: 2 / span 2;
-}
-.ls-checks .ls-severity {
-  grid-column: 1 / -1;
-  margin-bottom: calc(-1 * clamp(2.5rem, 5vw, 4rem) + 1rem);
-}
-.ls-checks .ls-head .ls-product-action {
-  grid-column: 1 / span 6;
-  grid-row: 3;
-}
-.ls-head-wide h2 {
-  grid-column: 1 / -1;
-  grid-row: 2;
-}
-.ls-head-wide > p:not(.ls-product-name) {
-  grid-column: 1 / span 6;
-}
-.ls-head-wide .ls-product-action {
-  grid-column: 8 / span 5;
-  grid-row: 3;
-  justify-self: end;
-}
-.ls-head-centre {
-  justify-items: center;
-  text-align: center;
-}
-.ls-head-centre > * {
-  grid-column: 3 / span 8 !important;
-  grid-row: auto !important;
-}
-.ls-head-centre .ls-product-name,
-.ls-head-centre .ls-product-action {
-  justify-content: center;
-}
-
-/* Checks: each kind of asset as its real count, drawn as one square per item that applies to it. */
-.ls-checks {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: clamp(2.5rem, 5vw, 4rem);
-  padding: var(--gap) var(--margin) 0;
-}
-.ls-kinds {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(1.5rem, 3vw, 3rem);
-  row-gap: 3rem;
-}
-.ls-kinds li {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-.ls-kind-count {
-  font-size: var(--title);
-  line-height: 1;
-  letter-spacing: -0.035em;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.ls-kind-count span {
-  font-size: 18px;
-  letter-spacing: 0;
-  font-weight: 400;
-  color: var(--muted);
-}
-.ls-kinds h3 {
-  font-size: 20px;
-  font-weight: 600;
-}
-.ls-kind-cells {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
+/* The index of packs: each with its count, one square per item by severity, and its items' short labels. */
 .ls-index-cells {
   display: flex;
   flex-wrap: wrap;
@@ -719,62 +535,46 @@
 .ls-index-cells [data-severity='nice'] {
   background: color-mix(in oklab, var(--ink) 25%, transparent);
 }
-.ls-kind-cells span,
-.ls-severity li::before {
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-glyph);
-  background: var(--ink);
-}
-.ls-severity [data-severity='should']::before,
-.ls-kind-cells [data-severity='should'] {
-  background: color-mix(in oklab, var(--ink) 55%, transparent);
-}
-.ls-severity [data-severity='nice']::before,
-.ls-kind-cells [data-severity='nice'] {
-  background: color-mix(in oklab, var(--ink) 25%, transparent);
-}
-.ls-severity {
+.ls-index {
   grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: clamp(1.5rem, 3vw, 3rem);
+}
+.ls-index li {
   display: flex;
-  gap: 1.5rem;
-  font-size: 15px;
-  color: var(--muted);
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 0 1.1rem;
 }
-.ls-severity li {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.ls-severity li::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-}
-.ls-head .ls-checks-foot strong {
+.ls-index-title {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
   font-weight: 600;
 }
+.ls-index-title {
+  display: block;
+}
+.ls-index-count {
+  font-size: inherit;
+  letter-spacing: 0;
+  font-weight: 400;
+  vertical-align: baseline;
+  line-height: inherit;
+  margin-left: 0.4rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.ls-index-items {
+  color: var(--muted);
+  font-size: 15px;
+}
+.ls-index-own .ls-index-items {
+  color: var(--ink);
+}
 
-/* Runner: a full-bleed band in the sheet tone; the run log large on the left, the words on the right. */
-.ls-band {
-  margin-top: var(--gap);
-  background: var(--sheet);
-  padding: clamp(3rem, 7vw, 6.5rem) var(--margin);
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: clamp(2.5rem, 5vw, 4rem);
-}
-.ls-band {
-  align-items: center;
-}
-.ls-band .ls-log {
-  grid-column: 1 / span 7;
-  min-width: 0;
-}
-.ls-band .ls-product-text {
-  grid-column: 9 / span 4;
-}
+/* The run log, on the teams page: Claude Code's question waits for the visitor's answer. */
 .ls-log {
   background: var(--ground);
   padding: clamp(1.25rem, 2.5vw, 2.25rem);
@@ -823,371 +623,12 @@
   gap: 0.5rem;
   padding-top: 0.6rem;
 }
-
-/* Fix runs: the words left, the proposal note right; the track across under both. */
-
-.ls-run-note {
-  grid-column: 1 / span 7;
-  font-size: 18px;
-  border-left: 4px solid var(--ink);
-  padding-left: 1.25rem;
-}
-
-/* Standards: a contents page, every pack in large type with its count, then one item opened as a sheet. */
-.ls-standards {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: clamp(2.5rem, 5vw, 4rem);
-  padding: var(--gap) var(--margin) 0;
-}
-.ls-index {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: clamp(1.5rem, 3vw, 3rem);
-}
-.ls-index li {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.9rem 0 1.1rem;
-}
-.ls-index-title {
-  font-size: 28px;
-  line-height: 1.05;
-  letter-spacing: -0.025em;
-  font-weight: 600;
-}
-.ls-index-title {
-  display: block;
-}
-.ls-index-count {
-  font-size: inherit;
-  letter-spacing: 0;
-  font-weight: 400;
-  vertical-align: baseline;
-  line-height: inherit;
-  margin-left: 0.4rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-}
-.ls-index-items {
-  color: var(--muted);
-  font-size: 16px;
-}
-/* In the suite the index is a dense table of packs: one line of item names each. */
-@media (min-width: 1101px) {
-  .ls-suite .ls-index {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-top: var(--gap);
-  }
-  .ls-suite > .ls-team {
-    padding-left: 0;
-    padding-right: 0;
-  }
-}
-.ls-index-own .ls-index-items {
-  color: var(--ink);
-}
-.ls-sheet-carries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.5rem;
-  padding-top: 0.5rem;
-}
-.ls-kinds-note {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 15px;
-  margin-top: -1.5rem;
-}
-.ls-sheet-lead {
-  color: var(--muted);
-  font-size: 15px;
-}
-.ls-standards .ls-sheet {
-  grid-column: 1 / -1;
-}
-
-/* CLI: a band in the sheet tone; the commands, then what status prints, side by side. */
-.ls-cli {
-  margin-top: var(--gap);
-  background: var(--sheet);
-  padding: clamp(3rem, 7vw, 6.5rem) var(--margin);
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: clamp(2.5rem, 5vw, 4rem);
-}
-.ls-cli {
-  align-items: start;
-}
-.ls-cli {
-  align-items: center;
-}
-
-.ls .ls-terminal {
-  min-width: 0;
-  background: transparent;
-  color: var(--ink) !important;
-  font-size: 16px !important;
-  line-height: 2;
-  overflow-x: auto;
-  padding: 1rem 0 0 !important;
-}
-.ls-status {
-  grid-column: 1 / -1;
-  max-width: 60rem;
-  min-width: 0;
-  background: var(--ground);
-  padding: clamp(1.25rem, 2.5vw, 2rem);
-}
-.ls-status figcaption {
-  color: var(--muted);
-  font-size: 15px;
-  padding-bottom: 1rem;
-}
-.ls .ls-status pre {
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  color: var(--ink);
-  font-size: 17px;
-  line-height: 1.9;
-  overflow-x: auto;
-}
-.ls-status-cmd {
-  font-weight: 700;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.ls-status b {
-  font-weight: 700;
-}
-.ls-status [data-state='pass'] b {
-  color: var(--pass);
-}
-.ls-status [data-state='fail'] b {
-  color: var(--fail);
-}
-.ls-status i {
-  font-style: normal;
-  color: var(--muted);
-}
-
-/* Inside the suite the samples sit on a tone-step panel, so their inset is the panel's own. */
-.ls-suite .ls-log,
-.ls-suite .ls-status {
-  background: var(--sheet);
-}
-@media (min-width: 1101px) {
-/* Runner: copy left, log right, top-aligned. */
-.ls-suite .ls-band {
-  align-items: start;
-}
-.ls-suite .ls-band .ls-command code {
-  white-space: normal;
-}
-.ls-suite .ls-band .ls-product-text {
-  grid-column: 1 / span 5;
-  grid-row: 1;
-  max-width: none;
-}
-.ls-suite .ls-band .ls-log {
-  grid-column: 6 / -1;
-  grid-row: 1;
-}
-}
-
-/* The suite: the five products on the right, a rail on the left that names them and marks the one in view. */
-.ls-suite {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  padding: 0 var(--margin);
-}
-.ls-rail {
-  grid-column: 1 / span 3;
-  grid-row: 1 / span 5;
-  align-self: start;
-  position: sticky;
-  top: 1.5rem;
-  margin-top: var(--gap);
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-.ls-rail ol {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.ls-rail li a {
-  display: grid;
-  grid-template-columns: 24px 1fr;
-  gap: 0.85rem;
-  align-items: start;
-  padding: 0.7rem 0.85rem;
-  border-radius: 12px;
-  text-decoration: none;
-  color: var(--muted);
-  transition: background 140ms ease, color 140ms ease;
-}
-.ls-rail li a > span:last-child {
-  display: flex;
-  flex-direction: column;
-}
-.ls-rail b {
-  font-size: 22px;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-weight: 600;
-}
-.ls-rail li a span span {
-  font-size: 15px;
-}
-.ls-rail li a:hover {
-  color: var(--ink);
-}
-.ls-rail [aria-current] a {
-  background: var(--row);
-  color: var(--ink);
-}
-.ls-rail .ls-button-link {
-  align-self: start;
-  margin-left: 0.85rem;
-}
-.ls-suite > section {
-  grid-column: 4 / -1;
-  padding-left: 0;
-  padding-right: 0;
-  margin-left: 0;
-  margin-right: 0;
-}
-.ls-suite > .ls-band,
-.ls-suite > .ls-cli {
-  background: transparent;
-  padding-top: var(--gap);
-  padding-bottom: 0;
-  margin-top: 0;
-}
-.ls-suite .ls-product-name {
-  display: none;
-}
-.ls-suite .ls-head > * {
-  grid-row: auto !important;
-}
-.ls-suite .ls-head h2 {
-  grid-column: 1 / -1;
-}
-.ls-suite .ls-head > p:not(.ls-product-name),
-.ls-suite .ls-head .ls-product-action {
-  grid-column: 1 / span 8;
-  grid-row: auto;
-  justify-self: start;
-}
-
-/* Teams: the words and the action on the left, a sample account's people and one waiver on the right. */
-.ls-team {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 2.5rem;
-  padding: var(--gap) var(--margin) 0;
-  align-items: start;
-}
-.ls-team .ls-product-text {
-  grid-column: 1 / span 5;
-}
-.ls-product-action > a.ls-button {
-  text-decoration: none;
-  font-size: 17px;
-  padding: 0 1.5rem;
-  min-height: 52px;
-}
-.ls-product-action > a.ls-button::after {
-  content: none;
-}
-.ls-members {
-  grid-column: 7 / span 6;
-  background: var(--sheet);
-  padding: clamp(1.25rem, 2.5vw, 2.25rem);
-}
-.ls-members figcaption {
-  color: var(--muted);
-  font-size: 15px;
-  padding-bottom: 1rem;
-}
-.ls-members > table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.ls-members > table th,
-.ls-members > table td {
-  text-align: left;
-  padding: 0.55rem 1rem 0.55rem 0;
-  font-size: 18px;
-  vertical-align: top;
-}
-.ls-members > table th {
-  font-weight: 600;
-}
-.ls-approver {
-  font-weight: 600;
-}
 .ls-muted {
   color: var(--muted);
-}
-.ls-businesses {
-  display: flex;
-  flex-direction: column;
-  gap: 1.1rem;
-  padding-bottom: 1.75rem;
-}
-.ls-businesses p {
-  font-size: 18px;
-  padding-bottom: 0.5rem;
-}
-.ls-business-grid {
-  width: auto;
-  border-collapse: collapse;
-}
-.ls-business-grid th {
-  text-align: left;
-  font-weight: 400;
-  font-size: 16px;
-  color: var(--muted);
-  padding: 0.2rem 1rem 0.2rem 0;
-  white-space: nowrap;
-}
-.ls-business-grid td {
-  padding: 0.2rem 0.15rem;
-}
-.ls-waiver-tag {
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  box-shadow: inset 0 0 0 2px var(--muted);
-  padding: 0.15rem 0.5rem;
-  justify-self: start;
 }
 .ls-log li[data-tone='fail'] .ls-log-mark {
   color: var(--fail);
 }
-.ls-members > table th {
-  white-space: nowrap;
-}
-.ls-waiver {
-  display: grid;
-  grid-template-columns: 24px 1fr;
-  gap: 0.75rem;
-  align-items: start;
-  padding-top: 1.25rem;
-  font-size: 15px;
-}
-
 
 /* Questions: a ruled table, the question on the left, the answer on the right. */
 .ls-faq {
@@ -1223,104 +664,7 @@
   max-width: 60ch;
 }
 
-/* The item, printed as a sheet. */
-.ls-sheet {
-  /* paper in both schemes: the light values of the tokens it uses */
-  --ink: #0a0a0a;
-  --muted: #50504a;
-  --rule: color-mix(in oklab, #0a0a0a 16%, transparent);
-  --rule-strong: #0a0a0a;
-  --fail: #dc2626;
-  --row: #e4e4e0;
-  color-scheme: light;
-  color: var(--ink);
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--paper-edge);
-  padding: clamp(1.5rem, 3vw, 3rem);
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-  font-size: 15px;
-}
-.ls-sheet header {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-.ls-sheet h3 {
-  font-size: clamp(28px, 1.5rem + 1.4vw, 44px);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  font-weight: 600;
-}
-.ls-sheet header p {
-  color: var(--muted);
-}
-.ls-sheet-body {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: clamp(1.5rem, 4vw, 4rem);
-  align-items: start;
-}
-.ls-sheet table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-  border-top: 2px solid var(--rule-strong);
-}
-.ls-sheet th {
-  text-align: left;
-  font-weight: 600;
-  width: 7.5rem;
-  padding: 0.7rem 1rem 0.7rem 0;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: top;
-}
-.ls-sheet td {
-  padding: 0.7rem 0;
-  border-bottom: 1px solid var(--rule);
-  vertical-align: top;
-}
-.ls-sheet h4 {
-  font-size: 15px;
-  font-weight: 600;
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--rule-strong);
-  padding-top: 0.7rem;
-}
-.ls-sheet-forbidden ul li {
-  padding: 0.9rem 0;
-  font-size: 20px;
-  line-height: 1.35;
-  letter-spacing: -0.01em;
-  display: grid;
-  grid-template-columns: 1.75rem 1fr;
-}
-.ls-sheet-forbidden ul li::before {
-  content: '✕';
-  color: var(--fail);
-  font-weight: 700;
-}
-.ls-sheet-forbidden ul li + li {
-  border-top: 1px solid var(--rule);
-}
-.ls-sheet-forbidden code {
-  background: transparent !important;
-  padding: 0 !important;
-}
-.ls-sheet footer {
-  color: var(--muted);
-  font-size: 15px;
-}
-
 /* The run: the cell itself, large, in each of its states, left to right; the loop back under it. */
-.ls-run {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 1.5rem;
-  row-gap: 2.5rem;
-  padding: var(--gap) var(--margin) 0;
-}
 .ls-run-track {
   grid-column: 1 / -1;
 }
@@ -1422,7 +766,7 @@
   stroke-width: 2;
 }
 .ls-run-loop p {
-  font-size: 16px;
+  font-size: 15px;
   padding-top: 0.6rem;
   text-align: center;
 }
@@ -1445,7 +789,7 @@
 }
 .ls-close-note {
   color: var(--muted);
-  font-size: 16px;
+  font-size: 15px;
   max-width: 34rem;
   padding-bottom: clamp(1rem, 3vw, 2.5rem);
 }
@@ -1454,21 +798,22 @@
   text-align: left;
 }
 .ls-footer {
-  padding: 0 var(--margin) 2.5rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem 2rem;
+  padding: clamp(3rem, 6vw, 5rem) var(--margin) 2.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 2rem 1.5rem;
 }
 .ls-footer nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.75rem;
+  flex-direction: column;
   font-size: 18px;
 }
 .ls-footer nav a {
-  padding: 0.6rem 0;
+  padding: 0.45rem 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
 }
 .ls-footer-mark {
   display: flex;
@@ -1476,6 +821,267 @@
   gap: 0.6rem;
   font-weight: 600;
   letter-spacing: -0.035em;
+}
+
+
+/* A section's head: the headline over seven columns, the lead beside it on the right. */
+.ls-section-head {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 1rem;
+  align-items: end;
+}
+.ls-section-head h2 {
+  grid-column: 1 / span 7;
+}
+.ls-section-head p {
+  grid-column: 8 / span 5;
+  padding-bottom: 0.3rem;
+}
+.ls-section-head-stack h2,
+.ls-section-head-stack p {
+  grid-column: 1 / span 8;
+}
+.ls-section-head-stack p {
+  padding-bottom: 0;
+}
+.ls-hero-for-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1.25rem;
+  font-size: 18px;
+  padding-bottom: clamp(0.5rem, 1.5vw, 1.25rem);
+}
+.ls-hero-for-links span {
+  color: var(--muted);
+}
+.ls-hero-for-links a {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.ls-button-plain {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: underline;
+}
+.ls-severity {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 15px;
+  color: var(--muted);
+  margin-bottom: -1.5rem;
+}
+.ls-severity li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ls-severity li::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-glyph);
+  background: var(--ink);
+}
+.ls-severity [data-severity='should']::before {
+  background: color-mix(in oklab, var(--ink) 55%, transparent);
+}
+.ls-severity [data-severity='nice']::before {
+  background: color-mix(in oklab, var(--ink) 25%, transparent);
+}
+.ls-ledger,
+.ls-for,
+.ls-how,
+.ls-standards,
+.ls-fit {
+  padding: var(--gap) var(--margin) 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2rem, 4vw, 3.5rem);
+}
+
+/* An audience page's hero: a longer headline, a step smaller, and the way back above it. */
+.ls-hero-for h1 {
+  font-size: clamp(2.75rem, 0.9rem + 4.4vw, 5rem);
+  line-height: 0.98;
+  max-width: 17ch;
+}
+.ls-crumb {
+  font-size: 15px;
+  color: var(--muted);
+}
+.ls-crumb a {
+  color: var(--ink);
+}
+
+/* The ledger: what a quick look sees, in the muted tone, against the standard that checks it, in ink. The rules
+   separate real rows. */
+.ls-ledger table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.ls-ledger thead th {
+  text-align: left;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 0 0 0.85rem;
+}
+.ls-ledger thead th:nth-child(2) {
+  width: 5rem;
+}
+.ls-ledger tbody th,
+.ls-ledger tbody td {
+  text-align: left;
+  vertical-align: top;
+  padding: 1.2rem 1.5rem 1.3rem 0;
+  border-top: 1px solid var(--rule);
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.ls-ledger tbody th {
+  font-weight: 400;
+  color: var(--muted);
+}
+.ls-ledger tbody td:last-child {
+  font-weight: 600;
+  padding-right: 0;
+}
+.ls-ledger-cell > * {
+  margin-top: 0.1rem;
+}
+.ls-ledger-pack {
+  display: block;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--muted);
+  padding-top: 0.35rem;
+}
+
+/* Who it's for: each audience as a large link on the sheet tone, two by two. */
+.ls-for-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.ls-for-list-short {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ls-for-list a {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  border-radius: 18px;
+  background: var(--sheet);
+  text-decoration: none;
+  transition: background-color 140ms ease;
+}
+.ls-for-list a:hover {
+  color: var(--ink);
+  background: color-mix(in oklab, var(--sheet) 82%, var(--ink));
+}
+.ls-for-name {
+  font-size: 28px;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+.ls-for-pain {
+  max-width: 34rem;
+}
+.ls-for-go {
+  margin-top: auto;
+  padding-top: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.ls-for-go::after {
+  content: '→';
+  display: inline-block;
+  margin-left: 0.4rem;
+  transition: transform 140ms ease;
+}
+.ls-for-list a:hover .ls-for-go::after {
+  transform: translateX(3px);
+}
+.ls-for-not {
+  color: var(--muted);
+}
+.ls-for-not strong {
+  color: var(--ink);
+}
+
+/* How it works: the head, then the run track across the page, then the note on proposals. */
+.ls-how-note {
+  max-width: 46rem;
+  border-left: 4px solid var(--ink);
+  padding-left: 1.25rem;
+}
+
+/* The proof: three facts in a line, each with the cell state it stands for, then the index of packs. */
+.ls-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem clamp(2rem, 4vw, 3.5rem);
+}
+.ls-facts li {
+  display: flex;
+  align-items: start;
+  gap: 0.75rem;
+  max-width: 24rem;
+}
+.ls-facts b {
+  font-weight: 600;
+}
+.ls-standards-more a {
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+
+/* How it fits: three answers side by side in large type; on the teams page, stacked beside the run log. */
+.ls-fit dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2rem clamp(2rem, 4vw, 4rem);
+  margin: 0;
+}
+.ls-fit dt {
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  padding-bottom: 0.75rem;
+}
+.ls-fit dd {
+  margin: 0;
+}
+.ls-fit:has(.ls-log) {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  align-items: start;
+}
+.ls-fit:has(.ls-log) h2 {
+  grid-column: 1 / -1;
+}
+.ls-fit:has(.ls-log) dl {
+  grid-column: 1 / span 5;
+  grid-template-columns: 1fr;
+}
+.ls-fit .ls-log {
+  grid-column: 7 / -1;
+  background: var(--sheet);
 }
 
 /* Tablet. */
@@ -1486,75 +1092,31 @@
   .ls-nav-actions {
     margin-left: auto;
   }
-  .ls-grid [data-pack='accessibility'],
-  .ls-grid [data-pack='content'],
-  .ls-grid [data-pack='repo'] {
+  .ls-grid [data-at='3'],
+  .ls-grid [data-at='4'],
+  .ls-grid [data-at='5'] {
     display: none;
   }
   .ls-grid-cut-3 {
     display: inline;
   }
-  .ls-head h2,
-  .ls-head > p:not(.ls-product-name),
-  .ls-head .ls-product-action,
-  .ls-band .ls-log,
-  .ls-band .ls-product-text,
-  .ls-cli .ls-product-text,
-  .ls-team .ls-product-text,
-  .ls-members,
-  .ls-status,
-  .ls-severity,
-  .ls-head-wide .ls-product-action,
-  .ls-run .ls-product-text,
-  .ls-run-note,
-  .ls-checks-foot,
-  .ls-sheet-lead {
+  .ls-section-head h2,
+  .ls-section-head p {
     grid-column: 1 / -1;
-    grid-row: auto;
   }
-  .ls-sheet-body {
+  .ls-for-list-short,
+  .ls-fit dl {
     grid-template-columns: 1fr;
   }
-  .ls-head-wide .ls-product-action {
-    justify-self: start;
+  .ls-fit:has(.ls-log) dl,
+  .ls-fit .ls-log {
+    grid-column: 1 / -1;
   }
-  .ls-status i {
-    display: block;
-    padding-left: 4ch;
-  }
-  .ls-band .ls-product-text {
-    order: -1;
-  }
-  .ls-checks .ls-head > * {
-    grid-row: auto !important;
+  .ls-fit .ls-log {
+    margin-top: 2rem;
   }
   .ls-index {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ls-rail {
-    display: none;
-  }
-  .ls-suite {
-    display: block;
-    padding: 0;
-  }
-  .ls-suite > section {
-    padding-left: var(--margin);
-    padding-right: var(--margin);
-  }
-  .ls-suite .ls-product-name {
-    display: flex;
-  }
-  .ls-suite .ls-head > * {
-    grid-column: 1 / -1 !important;
-  }
-  .ls-faq dt,
-  .ls-faq dd {
-    grid-column: 1 / -1;
-    grid-row: auto;
-  }
-  .ls-faq dt {
-    padding-bottom: 0.5rem;
   }
   .ls-run-list {
     grid-template-columns: 1fr;
@@ -1562,9 +1124,6 @@
   }
   .ls-run-list::before {
     display: none;
-  }
-  .ls-run-list li {
-    position: relative;
   }
   .ls-run-list li:not(:last-child)::after {
     /* the track, from each square down to the next one */
@@ -1600,17 +1159,26 @@
   }
 }
 
-/* Phone: its own composition. The grid keeps two packs; the nav keeps its two actions. */
+/* Phone: its own composition. The grid folds each pack to one cell; the nav keeps its main action. */
 @media (max-width: 640px) {
-  .ls {
-    font-size: 18px;
-  }
   .ls-nav {
     gap: 0.75rem;
+  }
+  .ls-nav .ls-button-quiet {
+    display: none;
+  }
+  .ls-nav .ls-button-link {
+    white-space: nowrap;
   }
   .ls-hero {
     padding-top: 2rem;
     gap: 1.1rem;
+  }
+  .ls-hero h1 {
+    font-size: 2.6rem;
+  }
+  .ls-hero-for h1 {
+    font-size: 2.1rem;
   }
   .ls-hero-lead {
     font-size: 18px;
@@ -1633,13 +1201,7 @@
   }
   .ls-hero-numbers {
     padding: 0 0 0.5rem;
-  }
-  .ls-hero-numbers {
-    gap: 0.4rem 1.25rem;
     font-size: 15px;
-  }
-  .ls-grid [data-pack='performance'] {
-    display: none;
   }
   .ls-grid-cut-3 {
     display: none;
@@ -1653,17 +1215,37 @@
   .ls-grid-compact {
     display: table;
   }
-  .ls-hero h1 {
-    font-size: 2.75rem;
+  .ls-ledger thead {
+    display: none;
   }
-  .ls-col-asset {
-    width: 8.5rem;
+  .ls-ledger table,
+  .ls-ledger tbody,
+  .ls-ledger tr {
+    display: block;
   }
-  .ls-grid-pack {
-    font-size: 15px;
+  .ls-ledger tr {
+    display: grid;
+    grid-template-columns: 2.25rem 1fr;
+    border-top: 1px solid var(--rule);
+    padding: 1rem 0 1.1rem;
+    row-gap: 0.4rem;
   }
-  .ls-sheet th {
-    width: 6rem;
+  .ls-ledger tbody th,
+  .ls-ledger tbody td {
+    border: 0;
+    padding: 0;
+  }
+  .ls-ledger tbody th {
+    grid-column: 1 / -1;
+    font-size: 18px;
+  }
+  .ls-ledger tbody td,
+  .ls-for-name,
+  .ls-fit dt {
+    font-size: 20px;
+  }
+  .ls-for-list {
+    grid-template-columns: 1fr;
   }
   .ls-run-list li {
     grid-template-columns: 3.5rem 1fr;
@@ -1682,6 +1264,10 @@
   .ls .ls-run-glyph span {
     font-size: 1.2rem;
   }
+  .ls .ls-run-glyph > span[style] {
+    width: 1.75rem !important;
+    height: 1.75rem !important;
+  }
   .ls-run-list li:not(:last-child)::after {
     left: calc(1.75rem - 1px);
     top: 3.5rem;
@@ -1689,45 +1275,19 @@
   .ls-run-loop {
     margin-left: 4.5rem;
   }
-  .ls-kinds,
   .ls-faq dl {
     grid-template-columns: 1fr;
-  }
-  .ls-nav .ls-button-quiet {
-    display: none;
-  }
-  .ls-nav .ls-button-link {
-    white-space: nowrap;
-  }
-  .ls-members > table tr,
-  .ls-members > table th,
-  .ls-members > table td {
-    display: block;
-    padding-right: 0;
-  }
-  .ls-members > table tr {
-    padding: 0.5rem 0;
-  }
-  .ls-members > table th,
-  .ls-members > table td {
-    padding: 0;
-  }
-  .ls-head-centre > * {
-    grid-column: 1 / -1 !important;
   }
   .ls-close h2 {
     font-size: 2.6rem;
   }
-  .ls-members > table th,
-  .ls-members > table td {
-    font-size: 16px;
-  }
-  .ls-grid tr[data-kind='repo'] {
-    display: none;
-  }
   .ls-index {
     grid-template-columns: 1fr 1fr;
     column-gap: 1rem;
+  }
+  .ls-index li {
+    min-width: 0;
+    padding: 0.8rem 0;
   }
   .ls-index-items {
     display: none;
@@ -1738,41 +1298,10 @@
   .ls-index-own .ls-index-items {
     display: block;
   }
-  .ls-index li {
-    min-width: 0;
-  }
-
-  .ls-index li {
-    padding: 0.8rem 0;
-  }
-  .ls-kind-cells span {
-    width: 14px;
-    height: 14px;
-  }
-  .ls-kind-cells {
-    grid-template-columns: repeat(18, minmax(0, 1fr));
-    gap: 3px;
-  }
   .ls-index-title {
     font-size: 20px;
   }
-  .ls-product-action .ls-command {
-    width: 100%;
-  }
-  .ls-command code {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .ls .ls-status pre {
-    font-size: 12.5px;
-  }
-  .ls-status i {
-    display: block;
-    padding-left: 4ch;
-  }
-  .ls .ls-terminal {
-    font-size: 14px !important;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  .ls-footer {
+    grid-template-columns: 1fr;
   }
 }

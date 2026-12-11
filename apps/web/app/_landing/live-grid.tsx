@@ -17,13 +17,13 @@ const STEPS: { state: LiveState; ms: number }[] = [
 const LABEL: Record<LiveState, string> = {
   pass: 'Pass',
   fail: 'Fail',
-  running: 'Worker on it',
-  'pr-open': 'PR open',
-  checking: 'Checking the PR’s preview',
+  running: 'Claude Code fixing',
+  'pr-open': 'Pull request open',
+  checking: 'Checking the preview',
   waived: 'Waived',
   na: 'Not applicable',
 }
-const LEGEND: SampleState[] = ['pass', 'fail', 'running', 'pr-open', 'waived', 'na']
+const LEGEND: LiveState[] = ['pass', 'fail', 'running', 'pr-open', 'checking', 'waived', 'na']
 const WORST: LiveState[] = ['fail', 'running', 'pr-open', 'checking', 'waived', 'pass', 'na']
 const worst = (states: LiveState[]) => WORST.find(state => states.includes(state)) ?? 'na'
 
@@ -141,7 +141,7 @@ export function LiveGrid({ groups, rows, queue = [], done = false }: LiveGridPro
         ) : (
           <>
             <figcaption>
-              Sample grid: six assets against {total} items of six packs
+              Sample grid: {rows.length} assets against {total} items of {groups.length} packs
               <span className="ls-grid-cut-3">, the first three shown at this width</span>
               <span className="ls-grid-cut-2">, each pack folded to its worst cell at this width</span>. Click a red cell to fix it.
             </figcaption>
@@ -160,9 +160,9 @@ export function LiveGrid({ groups, rows, queue = [], done = false }: LiveGridPro
         <table className="ls-grid">
           <colgroup>
             <col className="ls-col-asset" />
-            {groups.map(group => [
-              <col key={group.pack} span={group.columns.length} data-pack={group.pack} />,
-              <col key={`${group.pack}-gap`} className="ls-col-gap" data-pack={group.pack} />,
+            {groups.map((group, at) => [
+              <col key={group.pack} span={group.columns.length} data-at={at} />,
+              <col key={`${group.pack}-gap`} className="ls-col-gap" data-at={at} />,
             ])}
           </colgroup>
           <thead>
@@ -170,11 +170,11 @@ export function LiveGrid({ groups, rows, queue = [], done = false }: LiveGridPro
               <th scope="col" className="ls-grid-corner">
                 <span className="ls-sr">Asset</span>
               </th>
-              {groups.map(group => [
-                <th key={group.pack} scope="colgroup" colSpan={group.columns.length} className="ls-grid-pack" data-pack={group.pack}>
+              {groups.map((group, at) => [
+                <th key={group.pack} scope="colgroup" colSpan={group.columns.length} className="ls-grid-pack" data-at={at}>
                   {group.title}
                 </th>,
-                <td key={`${group.pack}-gap`} className="ls-grid-gap" data-pack={group.pack} />,
+                <td key={`${group.pack}-gap`} className="ls-grid-gap" data-at={at} />,
               ])}
             </tr>
           </thead>
@@ -186,17 +186,18 @@ export function LiveGrid({ groups, rows, queue = [], done = false }: LiveGridPro
                   <th scope="row">
                     <span className="ls-grid-asset">{row.name}</span>
                     <span className="ls-grid-kind">
-                      {active && latest ? `${LABEL[states[id(latest.asset, latest.item)]!]} · ${latest.item}` : row.kind === 'webapp' ? 'web app' : row.kind}
+                      {active && latest ? `${LABEL[states[id(latest.asset, latest.item)]!]} · ${latest.label}` : row.kind === 'webapp' ? 'web app' : row.kind}
                     </span>
                   </th>
                   {row.cells.map((item, index) => {
                     const pack = item.key.split('/')[0]
+                    const at = groups.findIndex(group => group.pack === pack)
                     const last = row.cells[index + 1]?.key.split('/')[0] !== pack
                     return [
-                      <td key={item.key} data-pack={pack}>
+                      <td key={item.key} data-at={at}>
                         {cell(row.name, item.key, item.label, states[id(row.name, item.key)]!)}
                       </td>,
-                      last && <td key={`${pack}-gap`} className="ls-grid-gap" data-pack={pack} />,
+                      last && <td key={`${pack}-gap`} className="ls-grid-gap" data-at={at} />,
                     ]
                   })}
                 </tr>
@@ -243,7 +244,7 @@ export function LiveGrid({ groups, rows, queue = [], done = false }: LiveGridPro
           ) : (
             'Every red cell is a fix run waiting to start.'
           )}
-          <span className="ls-muted"> · {failing} red</span>
+          <span className="ls-muted"> · {failing} to fix</span>
         </p>
       )}
     </figure>

@@ -6,7 +6,7 @@ import type { ShownState } from '@justanarthur/modo-ui-standards/lib/types'
 import type { SampleState } from './data.ts'
 
 /** The sample worker whose initials a `running` cell shows. */
-export const SAMPLE_WORKER = 'sonnet-fixer'
+export const SAMPLE_WORKER = 'Claude Code'
 
 /** One cell in the app's look. `na` is the grid's "doesn't apply" dot. */
 export function Cell({ state, size, className }: { state: SampleState | ShownState; size?: 'default' | 'small'; className?: string }) {
