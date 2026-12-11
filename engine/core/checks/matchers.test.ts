@@ -274,6 +274,9 @@ test('visible text keeps a panel collapsed by content-visibility, and leaves out
     'VISIBILITY : HIDDEN !important',
     'display :none',
     'color:red;&#10;display: none',
+    '/* c */display:none',
+    'display:/* x */none',
+    'visibility:collapse',
   ]
   for (const style of hiding) expect(await visibleText(pageOf('', `<p>Shown</p><p style="${style}">Not</p>`)), style).toBe('Shown')
   for (const style of ['content-visibility:hidden', 'color:red; content-visibility: hidden', 'visibility:visible', 'display:noneish'])

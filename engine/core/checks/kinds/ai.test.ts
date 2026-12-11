@@ -52,6 +52,19 @@ describe('fields', () => {
     expect(fields.text).toBe('Car rental Book today.')
   })
 
+  test('a hidden title or JSON-LD script still closes: the text, heading and links after it are read', async () => {
+    const fields = await fieldsOf(
+      page(
+        '<h1>Car rental</h1><p>Book today.</p><a href="/fleet">Fleet</a>',
+        '<title style="display:none">Acme</title><script type="application/ld+json" style="display:none">{"@type":"Organization","name":"Acme"}</script>',
+      ),
+      'https://acme.test/',
+    )
+    expect(fields.heading).toBe('Car rental')
+    expect(fields.text).toBe('Car rental Book today. Fleet')
+    expect(fields.links).toEqual(['Fleet → https://acme.test/fleet'])
+  })
+
   test('a heading server-rendered at opacity 0 for an entrance animation is the heading', async () => {
     const fields = await fieldsOf(
       page('<h1 style="opacity:0;transform:translateY(20px)">Rental software for car-hire fleets</h1><p class="y">Book today.</p>'),
