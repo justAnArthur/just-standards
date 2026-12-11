@@ -54,6 +54,14 @@
   font-size: var(--title);
   line-height: 1;
 }
+.lv-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .lv-skip {
   position: absolute;
   left: var(--margin);
@@ -595,15 +603,23 @@
   text-decoration: none;
 }
 .lv-for-name {
-  grid-column: 1 / span 5;
+  grid-column: 1 / span 4;
   font-family: var(--lv-serif), Georgia, serif;
   font-size: var(--mid);
   line-height: 1.02;
   letter-spacing: -0.015em;
 }
 .lv-for-pain {
-  grid-column: 6 / span 6;
+  grid-column: 5 / span 4;
   color: var(--muted);
+}
+.lv-for-note {
+  grid-column: 9 / span 3;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-style: italic;
+  font-size: 28px;
+  line-height: 1.05;
+  color: var(--red);
 }
 .lv-for-go {
   grid-column: 12;
@@ -636,11 +652,63 @@
   flex-direction: column;
   gap: 0.9rem;
 }
+.lv-proof {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 9.5rem;
+  padding: 1.75rem 1.5rem;
+  background: var(--sheet);
+  border-radius: 16px;
+  font-size: 20px;
+  line-height: 1.35;
+  color: #2c2620;
+  margin-bottom: 0.5rem;
+}
+.lv-proof .lv-marked {
+  align-self: flex-start;
+}
+.lv-proof del {
+  color: var(--muted);
+  text-decoration: line-through var(--red);
+  text-decoration-thickness: 2px;
+}
+.lv-proof ins {
+  text-decoration: none;
+  position: relative;
+}
+.lv-proof ins::before {
+  content: '‸';
+  position: absolute;
+  left: -0.75rem;
+  top: -0.35rem;
+  color: var(--red);
+  font-weight: 700;
+}
 .lv-how h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   font-family: var(--lv-serif), Georgia, serif;
   font-weight: 400;
   font-size: var(--mid);
   line-height: 1.05;
+}
+.lv-how-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  margin: clamp(2rem, 4vw, 3rem) var(--margin) 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  font-size: 16px;
+}
+.lv-how-line a {
+  font-weight: 600;
+  margin-left: auto;
 }
 .lv-how-note {
   max-width: 44rem;
@@ -714,9 +782,8 @@
   line-height: 1.1;
 }
 .lv-contents-title span {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  color: var(--muted);
+  font-style: italic;
+  color: var(--red);
   font-variant-numeric: tabular-nums;
 }
 .lv-contents-items {
@@ -759,6 +826,18 @@
 .lv-faq dt {
   font-weight: 600;
   padding-bottom: 0.3rem;
+  position: relative;
+}
+.lv-faq dt::before {
+  content: 'Q';
+  position: absolute;
+  left: -2.25rem;
+  top: -0.2rem;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 28px;
+  color: var(--red);
 }
 .lv-faq dd {
   color: var(--muted);
@@ -810,6 +889,205 @@
   }
 }
 
+/* The middle section an audience page alone has: heading and lead, then its own picture. */
+.lv-middle {
+  padding: var(--gap) var(--margin) 0;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2rem, 4vw, 3.5rem);
+}
+.lv-middle-head {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 1.25rem;
+  align-items: end;
+}
+.lv-middle-head h2 {
+  grid-column: 1 / span 7;
+}
+.lv-middle-head p {
+  grid-column: 8 / span 5;
+}
+.lv-middle h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted);
+  padding-bottom: 0.75rem;
+}
+.lv-lines {
+  display: flex;
+  flex-direction: column;
+}
+.lv-lines li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 0.85rem;
+  align-items: start;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--rule);
+}
+.lv-lines li > :first-child {
+  margin-top: 0.2rem;
+}
+.lv-lines li[data-state='fail'] .lv-line-title {
+  text-decoration: underline wavy var(--red);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.25em;
+  text-decoration-skip-ink: none;
+}
+.lv-sample-note {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  color: var(--muted);
+}
+/* agencies: the clients' rows beside one opened sheet */
+.lv-clients {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 2rem;
+  align-items: start;
+}
+.lv-clients-grid {
+  grid-column: 1 / span 6;
+  min-width: 0;
+}
+.lv-clients-grid table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.lv-clients-grid thead th {
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--muted);
+  text-align: center;
+  vertical-align: bottom;
+  padding: 0 0.25rem 0.75rem;
+  line-height: 1.2;
+}
+.lv-clients-grid thead th:first-child {
+  width: 34%;
+}
+.lv-clients-grid tbody th {
+  text-align: left;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-weight: 400;
+  font-size: 28px;
+  line-height: 1.1;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--rule);
+}
+.lv-clients-grid td {
+  text-align: center;
+  border-top: 1px solid var(--rule);
+}
+.lv-clients-grid td > :first-child {
+  margin: 0 auto;
+}
+.lv-clients-grid tr[data-open] th {
+  text-decoration: underline var(--red);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.18em;
+}
+.lv-clients-grid figcaption {
+  font-size: 15px;
+  color: var(--muted);
+  padding-top: 1rem;
+}
+.lv-sheet {
+  grid-column: 8 / span 5;
+  background: var(--sheet);
+  border-radius: 16px;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  transform: rotate(0.6deg);
+}
+.lv-sheet h3 {
+  font-family: var(--lv-serif), Georgia, serif;
+  font-weight: 400;
+  font-size: var(--mid);
+  line-height: 1.05;
+  color: var(--ink);
+  padding-bottom: 0.25rem;
+}
+.lv-sheet-sub {
+  color: var(--muted);
+  font-size: 16px;
+  padding-bottom: 1.25rem;
+}
+.lv-sheet-foot {
+  padding-top: 1.25rem;
+  font-size: 15px;
+  color: var(--muted);
+}
+/* founders: what a demo shows against what launch needs */
+.lv-launch {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 1.5rem;
+}
+.lv-launch > div:first-child {
+  grid-column: 1 / span 5;
+}
+.lv-launch > div:nth-child(2) {
+  grid-column: 7 / span 6;
+}
+.lv-demo li {
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--rule);
+  font-family: var(--lv-serif), Georgia, serif;
+  font-size: 28px;
+  line-height: 1.15;
+  color: var(--muted);
+}
+/* teams: an agent's pull request, its branch and its site */
+.lv-pull {
+  background: var(--sheet);
+  border-radius: 16px;
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+.lv-pull figcaption {
+  font-family: var(--lv-serif), Georgia, serif;
+  font-size: var(--mid);
+  line-height: 1.05;
+}
+.lv-pull-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem clamp(2rem, 4vw, 4rem);
+}
+/* businesses: each rule in plain words, the standard and its source beside it */
+.lv-plain li {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  row-gap: 0.75rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--rule);
+}
+.lv-plain-words {
+  grid-column: 1 / span 7;
+  font-family: var(--lv-serif), Georgia, serif;
+  font-size: 28px;
+  line-height: 1.2;
+}
+.lv-plain-standard {
+  grid-column: 8 / span 5;
+  font-size: 16px;
+  font-weight: 600;
+}
+.lv-plain-standard span {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  padding-top: 0.3rem;
+}
+
 /* Tablet: the margin notes go under the page; the hero's audience list folds into a row. */
 @media (max-width: 1100px) {
   .lv-nav nav {
@@ -828,8 +1106,19 @@
   .lv-fit h2,
   .lv-fit dl,
   .lv-faq h2,
-  .lv-faq dl {
+  .lv-faq dl,
+  .lv-middle-head h2,
+  .lv-middle-head p,
+  .lv-clients-grid,
+  .lv-sheet,
+  .lv-launch > div:first-child,
+  .lv-launch > div:nth-child(2),
+  .lv-plain-words,
+  .lv-plain-standard {
     grid-column: 1 / -1;
+  }
+  .lv-faq dl {
+    padding-left: 2.25rem;
   }
   .lv-hero-for ul {
     display: flex;
@@ -849,7 +1138,8 @@
   .lv-for-name {
     grid-column: 1 / span 11;
   }
-  .lv-for-pain {
+  .lv-for-pain,
+  .lv-for-note {
     grid-column: 1 / span 11;
     padding-top: 0.5rem;
   }
@@ -886,6 +1176,23 @@
   }
   .lv-contents-names {
     grid-template-columns: 1fr 1fr;
+  }
+  .lv-pull-groups {
+    grid-template-columns: 1fr;
+  }
+  .lv-clients-grid tbody th {
+    font-size: 20px;
+  }
+  .lv-clients-grid thead th {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    text-align: left;
+    height: 7.5rem;
+  }
+  .lv-demo li,
+  .lv-plain-words,
+  .lv-for-note {
+    font-size: 20px;
   }
   .lv-hero-for {
     order: 3;

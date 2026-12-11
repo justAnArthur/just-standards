@@ -143,6 +143,9 @@ export function Audiences({ current }: { current?: string }) {
             <a href={`/for/${entry.slug}`}>
               <span className="lv-for-name">{entry.name}</span>
               <span className="lv-for-pain">{entry.pain}</span>
+              <span className="lv-for-note" aria-hidden="true">
+                “{entry.sample.marks[0]?.note}”
+              </span>
               <span className="lv-for-go" aria-hidden="true">
                 →
               </span>
@@ -155,30 +158,50 @@ export function Audiences({ current }: { current?: string }) {
   )
 }
 
-/** How it works: three plain steps, each with the cell state it ends in, and the rule about decisions. */
-export function How() {
+/** How it works, as the life of one mark: marked, corrected, approved. On audience pages, one line that links here. */
+export function How({ compact = false }: { compact?: boolean }) {
   const total = counts()
+  if (compact)
+    return (
+      <p className="lv-how-line">
+        <Cell state="fail" size="small" /> Checked every night <span aria-hidden="true">→</span> <Cell state="running" size="small" /> fixed by Claude Code{' '}
+        <span aria-hidden="true">→</span> <Cell state="pass" size="small" /> approved by you. <a href="/#how">How it works</a>
+      </p>
+    )
   return (
     <section id="how" className="lv-how" aria-labelledby="how-title">
       <h2 id="how-title">How it works</h2>
+      <p className="lv-section-lead">One mark from the page above, from the night it’s found to the morning you approve it.</p>
       <ol>
         <li>
-          <Cell state="fail" />
-          <h3>Checked every night</h3>
-          <p>
-            Your websites, apps and code are checked against the standards you follow. Each standard says why it matters and how it’s checked. You see what
-            needs fixing on one page.
+          <p className="lv-proof" aria-hidden="true">
+            <span className="lv-marked" data-state="fail">
+              <span className="lv-pin">1</span>Add a short welcome text here.
+            </span>
           </p>
+          <h3>
+            <Cell state="fail" size="small" /> Checked every night
+          </h3>
+          <p>Your websites, apps and code are checked against the standards you follow. What fails is marked, with the evidence.</p>
         </li>
         <li>
-          <Cell state="running" />
-          <h3>Fixed by Claude Code</h3>
+          <p className="lv-proof" aria-hidden="true">
+            <del>Add a short welcome text here.</del>
+            <ins>Sourdough, rye and seeded loaves, out of the oven before six.</ins>
+          </p>
+          <h3>
+            <Cell state="pr-open" size="small" /> Fixed by Claude Code
+          </h3>
           <p>Each problem goes to Claude Code with the standard’s recipe, which lists the shortcuts a fix may not take.</p>
         </li>
         <li>
-          <Cell state="pass" />
-          <h3>Approved by you</h3>
-          <p>A fix counts only once the standard passes on a preview of the change, and nothing goes live until you merge it.</p>
+          <p className="lv-proof" aria-hidden="true">
+            Sourdough, rye and seeded loaves, out of the oven before six.
+          </p>
+          <h3>
+            <Cell state="pass" size="small" /> Approved by you
+          </h3>
+          <p>The fix counts once the standard passes on a preview of the change. Nothing goes live until you merge it.</p>
         </li>
       </ol>
       <p className="lv-how-note">

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { githubReady } from '../../../src/auth/index.ts'
 import { env } from '../../../src/env/index.ts'
 import { audience, AUDIENCES } from '../../_landing-v5/audiences.ts'
+import { Middle } from '../../_landing-v5/middle.tsx'
 import { Audiences, COMMON_FAQ, Close, Faq, Fit, Hero, How, Shell, Standards } from '../../_landing-v5/sections.tsx'
 
 export const dynamicParams = false
@@ -23,8 +24,9 @@ export default async function AudiencePage({ params }: Params) {
   return (
     <Shell ready={githubReady(env())}>
       <Hero crumb={entry.name} headline={entry.headline} lead={entry.lead} sample={entry.sample} />
+      <How compact />
+      <Middle data={entry.middle} />
       <Fit entries={entry.fit} />
-      <How />
       <Standards first={entry.packs} />
       <Faq entries={[...entry.faq, ...COMMON_FAQ]} />
       <Audiences current={entry.slug} />

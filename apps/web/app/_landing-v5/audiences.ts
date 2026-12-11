@@ -31,6 +31,26 @@ export interface SamplePage {
   marks: Mark[]
 }
 
+/** A standard as a line of a middle section, with the state the sample shows it in. */
+export interface Line {
+  item: string
+  state: 'pass' | 'fail' | 'waived' | 'pr-open'
+}
+
+/** The section only this audience's page has, built from their own work. All of it is a labelled sample. */
+export type Middle =
+  | {
+      kind: 'clients'
+      title: string
+      lead: string
+      packs: string[]
+      clients: { name: string; states: Line['state'][] }[]
+      sheet: { client: string; lines: Line[] }
+    }
+  | { kind: 'launch'; title: string; lead: string; demo: string[]; launch: Line[] }
+  | { kind: 'pull'; title: string; lead: string; pull: string; code: Line[]; site: Line[] }
+  | { kind: 'plain'; title: string; lead: string; lines: { item: string; plain: string }[] }
+
 export interface Audience {
   slug: string
   name: string
@@ -45,6 +65,7 @@ export interface Audience {
   /** The packs that matter to them, most important first. */
   packs: string[]
   sample: SamplePage
+  middle: Middle
   /** How it fits their work, three ways. */
   fit: { title: string; text: string }[]
   faq: { q: string; a: string }[]
@@ -100,6 +121,29 @@ export const AUDIENCES: Audience[] = [
         { item: 'legal-eu/company', note: 'who runs this site?' },
       ],
     },
+    middle: {
+      kind: 'clients',
+      title: 'Every client, on one sheet',
+      lead: 'Each client is a business with its own sites and standards. Open one, and you have a list you can walk a client through: what their site is held to, and where it stands.',
+      packs: ['content', 'seo', 'sharing', 'accessibility', 'legal-eu', 'performance'],
+      clients: [
+        { name: 'Kornblum Bakery', states: ['fail', 'pass', 'fail', 'pass', 'pr-open', 'pass'] },
+        { name: 'Hale Architects', states: ['pass', 'pass', 'fail', 'fail', 'fail', 'pass'] },
+        { name: 'Riverside Clinic', states: ['pass', 'pr-open', 'pass', 'pass', 'pass', 'waived'] },
+        { name: 'Fern & Co.', states: ['fail', 'pass', 'pass', 'pass', 'pass', 'pass'] },
+      ],
+      sheet: {
+        client: 'Hale Architects',
+        lines: [
+          { item: 'accessibility/alt-text', state: 'fail' },
+          { item: 'sharing/og-tags', state: 'fail' },
+          { item: 'legal-eu/company', state: 'fail' },
+          { item: 'content/no-placeholder', state: 'pass' },
+          { item: 'seo/titles', state: 'pass' },
+          { item: 'performance/cwv', state: 'pass' },
+        ],
+      },
+    },
     fit: [
       { title: 'One page for every client', text: 'Each client has its own sites, repo and standards. What needs fixing, across all of them, is on one page.' },
       {
@@ -147,6 +191,21 @@ export const AUDIENCES: Audience[] = [
         { item: 'security/headers', note: 'no protection headers at all' },
         { item: 'legal-eu/privacy', note: 'a sign-up with no privacy policy' },
         { item: 'content/broken-images', note: 'the picture never loads' },
+      ],
+    },
+    middle: {
+      kind: 'launch',
+      title: 'Demo-ready is not launch-ready',
+      lead: 'An AI builder gets you to the left column in an afternoon. The right column is what a customer, a browser or a regulator checks first.',
+      demo: ['The pages load and look right', 'Sign-up takes an email', 'The app does the main thing', 'A link to it works'],
+      launch: [
+        { item: 'security/headers', state: 'fail' },
+        { item: 'code-quality/tracked-secrets', state: 'pass' },
+        { item: 'code-quality/secrets-history', state: 'fail' },
+        { item: 'legal-eu/privacy', state: 'fail' },
+        { item: 'legal-eu/cookie-consent', state: 'pass' },
+        { item: 'content/broken-images', state: 'fail' },
+        { item: 'sharing/og-image', state: 'pass' },
       ],
     },
     fit: [
@@ -201,6 +260,24 @@ export const AUDIENCES: Audience[] = [
         { item: 'code-quality/duplication', note: 'copied into a third file' },
       ],
     },
+    middle: {
+      kind: 'pull',
+      title: 'Agent pull requests, held to your standards',
+      lead: 'The same standards check the agent’s branch and the site it ships to. A pull request that breaks one comes back with the reason; a fix that only looks right on the branch is checked again on the preview.',
+      pull: 'Add invoice export · opened by an agent',
+      code: [
+        { item: 'code-quality/lint-rules', state: 'fail' },
+        { item: 'code-quality/typecheck', state: 'fail' },
+        { item: 'code-quality/duplication', state: 'fail' },
+        { item: 'architecture/module-seams', state: 'pass' },
+        { item: 'code-quality/tracked-secrets', state: 'pass' },
+      ],
+      site: [
+        { item: 'security/headers', state: 'pass' },
+        { item: 'performance/cwv', state: 'pass' },
+        { item: 'accessibility/axe', state: 'pr-open' },
+      ],
+    },
     fit: [
       {
         title: 'Your tools, really run',
@@ -251,6 +328,19 @@ export const AUDIENCES: Audience[] = [
         { item: 'content/promo-freshness', note: 'that sale ended in August' },
         { item: 'local-business/hours-current', note: 'hours from last summer' },
         { item: 'accessibility/keyboard', note: 'a keyboard can’t reach it' },
+      ],
+    },
+    middle: {
+      kind: 'plain',
+      title: 'The rules, in plain words',
+      lead: 'Some of what your site is checked for comes from the law, some from how people use it, and some from how search finds you. Each standard below names the source it was written from.',
+      lines: [
+        { item: 'legal-eu/cookie-consent', plain: 'Visitors can refuse tracking as easily as accept it, and nothing tracks them until they choose.' },
+        { item: 'legal-eu/privacy', plain: 'Every page links a privacy policy that says who you are, why you collect data and what rights people have.' },
+        { item: 'legal-eu/accessibility-statement', plain: 'Every page links a page saying how accessible the site is and how to report a problem.' },
+        { item: 'accessibility/keyboard', plain: 'Someone who can’t use a mouse can still reach the menu and fill in your forms.' },
+        { item: 'local-business/hours-current', plain: 'The opening hours and holiday notices on the site are the ones on your door.' },
+        { item: 'local-business/location-pages', plain: 'Each of your shops has its own page with its address and hours.' },
       ],
     },
     fit: [

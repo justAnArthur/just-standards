@@ -31,9 +31,9 @@ export function counts(packs: LoadedPack[] = builtinPacks()) {
 /** One standard by key: its title and its pack's title. Throws on a key the catalog lacks. */
 export function standard(key: string, packs: LoadedPack[] = builtinPacks()) {
   const owner = pack(key.split('/')[0]!, packs)
-  const item = owner.entries.find(candidate => candidate.key === key)
+  const item = (owner.entries as Item[]).find(candidate => candidate.key === key)
   if (!item) throw new Error(`The landing names a standard the catalog lacks: ${key}`)
-  return { key, title: item.title, pack: owner.title }
+  return { key, title: item.title, pack: owner.title, source: item.sources?.[0]?.title }
 }
 
 /** A set of packs as an audience page counts them. */
