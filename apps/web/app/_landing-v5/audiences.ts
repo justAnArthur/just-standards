@@ -196,7 +196,7 @@ export const AUDIENCES: Audience[] = [
         },
       ],
       marks: [
-        { item: 'code-quality/lint-rules', note: '`any` got past the linter' },
+        { item: 'code-quality/lint-rules', note: 'a loose type got past the linter' },
         { item: 'code-quality/typecheck', note: './rates was never committed' },
         { item: 'code-quality/duplication', note: 'copied into a third file' },
       ],

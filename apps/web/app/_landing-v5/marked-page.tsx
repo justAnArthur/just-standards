@@ -202,7 +202,7 @@ export function MarkedPage({ page, marks, caption }: { page: SamplePage; marks: 
             </span>
             <span className="lv-note-hand">{mark.note}</span>
             <span className="lv-note-standard">
-              {mark.title}
+              {mark.title.split('`').map((part, at) => (at % 2 ? <code key={at}>{part}</code> : part))}
               <span>{mark.pack}</span>
             </span>
             <span className="lv-note-state" aria-live="polite">
