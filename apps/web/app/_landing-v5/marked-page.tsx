@@ -2,8 +2,7 @@
 // The hero picture: a sample page that looks finished, with a proofreader's marks on what a check finds. Each mark is
 // a real standard; its margin note runs a fix (Claude Code fixing → change ready → checked again → passes), and the
 // page shows the fixed version. The first mark fixes itself once the page is in view, unless motion is reduced.
-import type { ReactNode } from 'react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { Block, SamplePage } from './audiences.ts'
 import { Cell } from './cell.tsx'
 
