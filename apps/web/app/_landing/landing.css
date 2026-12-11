@@ -424,6 +424,7 @@
 .ls-grid td > *,
 .ls-grid-compact td > * {
   display: flex;
+  width: fit-content;
   margin: 0 auto;
 }
 .ls-grid-active th,
@@ -446,9 +447,11 @@
   transform: scale(1.15);
   box-shadow: 0 0 0 2px var(--ground), 0 0 0 3px var(--fail);
 }
-.ls-ringed {
-  border-radius: var(--radius-box);
-  box-shadow: 0 0 0 2px var(--ground), 0 0 0 4px var(--ink);
+.ls-ringed > [class*='rounded-box'] {
+  /* the gap takes the active row's tone, so the ring hugs the glyph */
+  box-shadow:
+    0 0 0 2px var(--row),
+    0 0 0 4px var(--ink);
 }
 .ls-grid-figure [class*='rounded-box'] {
   transition:
@@ -473,10 +476,13 @@
   border: 0;
   cursor: pointer;
 }
-.ls-run-list li {
+/* only the glyph and the words dim: the tile under them stays opaque, so the track line never shows through */
+.ls-run-list li > :not(.ls-run-cell),
+.ls-run-glyph {
   transition: opacity 240ms ease;
 }
-.ls-run-list[data-live] li:not([aria-current]) {
+.ls-run-list[data-live] li:not([aria-current]) > :not(.ls-run-cell),
+.ls-run-list[data-live] li:not([aria-current]) .ls-run-glyph {
   opacity: 0.4;
 }
 .ls-run-list li[aria-current] .ls-run-glyph {
@@ -512,7 +518,8 @@
   font-weight: 600;
   padding: 0.3rem 0;
 }
-.ls-log-wait {
+.ls .ls-log-wait {
+  display: block;
   color: var(--muted);
   padding-left: 2.25rem;
 }
@@ -525,7 +532,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ls-cell-button,
-  .ls-run-list li,
+  .ls-run-list li > *,
+  .ls-run-glyph,
   .ls-grid-figure [class*='rounded-box'] {
     transition: none;
   }
