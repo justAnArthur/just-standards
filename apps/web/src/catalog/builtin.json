@@ -27,6 +27,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -151,6 +152,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -242,6 +244,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -323,6 +326,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -452,6 +456,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -571,6 +576,7 @@
     "aliases": [
      "seo/image-alt"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -655,6 +661,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -780,6 +787,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -882,6 +890,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1065,6 +1074,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1198,6 +1208,7 @@
     "aliases": [
      "website/html-lang"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1289,6 +1300,7 @@
     "aliases": [
      "website/viewport"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1370,6 +1382,7 @@
     "aliases": [
      "accessibility/keyboard-nav"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1474,6 +1487,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1603,6 +1617,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1701,6 +1716,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1856,6 +1872,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1950,6 +1967,7 @@
     "aliases": [
      "website/llms-txt"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2006,6 +2024,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2082,6 +2101,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2155,6 +2175,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2287,6 +2308,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "When the code, the docs and the people use different words for one thing, every change starts with translation; a written glossary is domain-driven design's ubiquitous language, a craft practice with no authority behind it.",
@@ -2344,6 +2366,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "A folder of dozens of ungrouped files has no shape: a reader or an agent must open them one by one to learn what belongs together. No authority sets the rule; it is the craft's.",
@@ -2401,6 +2424,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "An import past a module's entry file couples the caller to its internals, and folders importing each other can't change, be tested or move apart. No authority sets the rule; it is the craft's.",
@@ -2507,6 +2531,7 @@
     "aliases": [
      "website/icons"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2602,6 +2627,7 @@
      "brand/theme-color",
      "website/theme-color"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2728,6 +2754,7 @@
      "scanners/lint-clean",
      "nextjs/lint"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2822,6 +2849,7 @@
     "aliases": [
      "scanners/typecheck-clean"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2892,6 +2920,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2985,6 +3014,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3063,6 +3093,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3140,6 +3171,7 @@
     "aliases": [
      "repo/agents-md"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3209,6 +3241,7 @@
     "aliases": [
      "repo/gitignore"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3284,6 +3317,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "Copied code is fixed in one copy and forgotten in the others, so the same bug ships twice and every change costs double; no authority sets a threshold, so the 5% bar is the craft's.",
@@ -3342,6 +3376,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3394,11 +3429,8 @@
    {
     "version": 10,
     "date": "2026-12-12",
-    "change": [
-     "moved",
-     "removed"
-    ],
-    "notes": "Safe's items move to security-source, the Safe pack that reads the repo, old keys kept as aliases: vulns, tracked-secrets and secrets-history (nothing measured changed in vulns and secrets-history). no-env is merged into security-source/tracked-secrets, which now finds a secret in a tracked .env whatever its length; code-quality/no-env (and repo/no-env) is an alias of it. A tracked .env without a secret is no longer a finding of its own: .env files are still asked to be ignored by gitignore. A business adopting code-quality keeps getting the moved items, and standards validate says to adopt security-source. lockfiles.ts moved into the SDK (just-standards/sdk/lockfiles), as security-source/vulns reads lockfiles too."
+    "change": "moved",
+    "notes": "Safe's items move to security-source, the Safe pack that reads the repo, old keys kept as aliases: vulns, tracked-secrets and secrets-history (nothing measured changed in vulns and secrets-history). no-env is merged into security-source/tracked-secrets, which keeps its rule unchanged (any tracked env file a program loads is a finding, whatever it holds); code-quality/no-env (and repo/no-env) is a merged alias of it: results and --item find it, but a waiver of no-env doesn't waive tracked-secrets. A business adopting code-quality keeps getting the moved items, and standards validate says to adopt security-source. lockfiles.ts moved into the SDK (just-standards/sdk/lockfiles), as security-source/vulns reads lockfiles too."
    },
    {
     "version": 9,
@@ -3486,6 +3518,7 @@
      "website/not-found",
      "nextjs/error-pages"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3553,6 +3586,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "An error page should say in plain words what went wrong and offer a way on; a 404 with no message or no link home is a dead end.",
@@ -3616,6 +3650,7 @@
      "ai-visibility/entity-facts",
      "local-business/nap-consistent"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3693,6 +3728,7 @@
     "aliases": [
      "website/charset"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3760,6 +3796,7 @@
     "aliases": [
      "scanners/html-valid"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3843,6 +3880,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3901,6 +3939,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3980,6 +4019,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4048,6 +4088,7 @@
     "aliases": [
      "website/hero"
     ],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next.",
@@ -4103,6 +4144,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4160,6 +4202,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4233,6 +4276,7 @@
      "performance/no-console-errors",
      "ops/no-console-errors"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4375,6 +4419,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4445,6 +4490,7 @@
     "aliases": [
      "seo/hreflang"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4504,6 +4550,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4564,6 +4611,7 @@
     "aliases": [
      "i18n/switcher-keeps-page"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4622,6 +4670,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4758,6 +4807,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4834,6 +4884,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4934,6 +4985,7 @@
      "legal-eu/cookie-consent",
      "eu-consumer/cookie-consent"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5048,6 +5100,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5141,6 +5194,7 @@
      "legal-eu/company",
      "eu-consumer/company-identity"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5208,6 +5262,7 @@
      "legal-eu/privacy",
      "eu-consumer/privacy-policy"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5296,6 +5351,7 @@
      "legal-eu/terms",
      "eu-consumer/terms"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5370,6 +5426,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5438,6 +5495,7 @@
      "legal-eu/accessibility-statement",
      "accessibility/accessibility-statement"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5540,6 +5598,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5645,6 +5704,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5712,6 +5772,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5770,6 +5831,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5846,6 +5908,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5960,6 +6023,7 @@
      "analytics/analytics-present",
      "ops/analytics"
     ],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "A site whose owner can't see which pages and campaigns bring visitors and enquiries can't tell what works; a tool that loads but never sends a hit measures nothing.",
@@ -6027,6 +6091,7 @@
      "eu-consumer/consent-mode",
      "legal-eu/consent-mode"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6148,6 +6213,7 @@
      "nextjs/deprecated-apis",
      "nextjs/removed-apis"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6240,6 +6306,7 @@
      "nextjs/no-segment-config",
      "nextjs/use-cache-scope"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6328,6 +6395,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6398,6 +6466,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6470,6 +6539,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6540,6 +6610,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6620,6 +6691,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6691,6 +6763,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6763,6 +6836,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6837,6 +6911,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6985,6 +7060,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7047,6 +7123,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7117,6 +7194,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7187,6 +7265,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7257,6 +7336,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7319,6 +7399,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7483,6 +7564,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7575,6 +7657,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7650,6 +7733,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7734,6 +7818,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7839,6 +7924,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7912,6 +7998,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7980,6 +8067,7 @@
     "aliases": [
      "performance/cwv-field"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8072,6 +8160,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8141,6 +8230,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8226,6 +8316,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8308,6 +8399,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8441,6 +8533,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8498,6 +8591,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8564,6 +8658,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "The one-line description is what GitHub search, link previews and profile pages show of a repo; GitHub documents the field but recommends no content, so it rests on the craft.",
@@ -8628,6 +8723,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "The homepage link on a repo is how a visitor gets from the code to the running site or its docs; GitHub documents the field (a URL with more information about the repository) but asks for none, so it rests on the craft.",
@@ -8689,6 +8785,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8754,6 +8851,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "A variable the code reads that no example lists is found when the app crashes in a worktree, a preview or on a new machine; no vendor or standard requires the file, so it rests on the craft (a must here, as Built well allows).",
@@ -8884,6 +8982,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8951,6 +9050,7 @@
     "aliases": [
      "eu-consumer/security-txt"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9011,6 +9111,7 @@
      "website/domain-expiry",
      "ops/domain-expiry"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9068,6 +9169,7 @@
     "aliases": [
      "eu-consumer/email-auth"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9152,6 +9254,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9219,6 +9322,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9277,6 +9381,7 @@
     "aliases": [
      "scanners/observatory"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9352,6 +9457,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9428,6 +9534,7 @@
      "website/security-headers",
      "security/frame-protection"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9544,6 +9651,7 @@
      "security/permissions-policy",
      "security/server-leak"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9645,6 +9753,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9722,6 +9831,7 @@
     "aliases": [
      "website/tls"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9787,6 +9897,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9864,6 +9975,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9941,6 +10053,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10081,6 +10194,7 @@
     "aliases": [
      "nextjs/env-vars"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10172,6 +10286,7 @@
     "aliases": [
      "payload/secret"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10247,6 +10362,7 @@
      "scanners/dependency-vulns",
      "code-quality/vulns"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10324,7 +10440,7 @@
     "version": 4,
     "title": "No secret in any tracked file",
     "label": "tracked secrets",
-    "why": "A key committed to the repo, in a `.env` file or under any other name (`.env.example`, `config.json`, `.envrc`, a source file), leaks to everyone who can read the repo and stays in its history. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI), and no value at all under a secret-sounding name in an env file a program loads (`.env`, `.env.local`, `apps/web/.env.production`; not `.env.example` and its kin), unless it is a flag, a number or an obvious local default (`dev`, `postgres`). A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, never the value.",
+    "why": "A key committed to the repo, in a `.env` file or under any other name (`.env.example`, `config.json`, `.envrc`, a source file), leaks to everyone who can read the repo and stays in its history. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI), and no env file a program loads tracked at all (`.env`, `.env.local`, `.env_staging`, `apps/web/.env.production`, fixtures included), whatever it holds: its values are the ones in use. Its examples (`.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.*.example`) are read like any config file. A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, and for an env file the names it sets that look like credentials, never a value.",
     "applies_to": [
      "repo"
     ],
@@ -10340,6 +10456,10 @@
     "layer": "site",
     "aliases": [
      "code-quality/tracked-secrets",
+     "code-quality/no-env",
+     "repo/no-env"
+    ],
+    "merged": [
      "code-quality/no-env",
      "repo/no-env"
     ],
@@ -10439,6 +10559,7 @@
      "scanners/secrets-history",
      "code-quality/secrets-history"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10507,7 +10628,7 @@
      "tightened",
      "editorial"
     ],
-    "notes": "First version, Safe's repo-reading pack (standards-review/safe.md, standards-review/built-well.md section 4): a key readable in the repo or a known critical advisory in a shipped dependency is an exposure of the owner and the visitors, not maintainability. Moved, old keys kept as aliases, nothing measured changed: code-quality/vulns → security-source/vulns (v2), code-quality/secrets-history → security-source/secrets-history (v4), nextjs/env-vars → security-source/env-vars (v2, stacks next), payload/secret → security-source/secret (v1, stacks payload). code-quality/no-env is merged into tracked-secrets and its key (and repo/no-env) is an alias of it. tracked-secrets v4 (moved from code-quality/tracked-secrets, tightened): in an env file a program loads (.env, .env.local, .env_staging, apps/web/.env.production; not .env.example, .sample, .template, .dist), any value under a secret-sounding name is a secret whatever its length or entropy (env-file-secret), unless it is a flag, a number or an obvious local default (dev, secret, postgres); a short password in a committed .env was no-env's to catch and is now this item's. A tracked .env with no secret in it (a site URL, a port) is no longer a finding: that is hygiene, Built well's code-quality/gitignore. Every item stays must, each on a source: vulns cites the OWASP Top 10:2025 (A03, components with known vulnerabilities) beside OSV and CVSS, secrets-history the OWASP Secrets Management Cheat Sheet beside gitleaks and GitHub's docs, tracked-secrets GitHub's and Next.js' docs on committed env files (from no-env), env-vars the Next.js docs and secret the Payload docs (editorial). Recipes and fixtures move with each item; tracked-secrets' recipe and rubric say how to untrack an env file."
+    "notes": "First version, Safe's repo-reading pack (standards-review/safe.md, standards-review/built-well.md section 4): a key readable in the repo or a known critical advisory in a shipped dependency is an exposure of the owner and the visitors, not maintainability. Moved, old keys kept as aliases, nothing measured changed: code-quality/vulns → security-source/vulns (v2), code-quality/secrets-history → security-source/secrets-history (v4), nextjs/env-vars → security-source/env-vars (v2, stacks next), payload/secret → security-source/secret (v1, stacks payload). code-quality/no-env is merged into tracked-secrets and its key (and repo/no-env) is an alias of it. tracked-secrets v4 (moved from code-quality/tracked-secrets, tightened): no-env's rule is part of it, unchanged: any tracked env file a program loads (.env, .env.local, .env.production, .env_staging, apps/web/.env*, fixtures included; not .env.example, .env.sample, .env.template, .env.dist, .env.*.example) is a finding whatever it holds (tracked-env-file), the evidence naming the settings in it that look like credentials, never a value. So a business that had no-env loses nothing, and one that had only tracked-secrets now fails a tracked .env it used to pass when its values looked low-entropy. code-quality/no-env and repo/no-env are listed in merged: a waiver saved under them does not waive tracked-secrets (the engine reports it as dropped), and a pass saved under them never counts as tracked-secrets'. Every item stays must, each on a source: vulns cites the OWASP Top 10:2025 (A03, components with known vulnerabilities) beside OSV and CVSS, secrets-history the OWASP Secrets Management Cheat Sheet beside gitleaks and GitHub's docs, tracked-secrets GitHub's and Next.js' docs on committed env files (from no-env), env-vars the Next.js docs and secret the Payload docs (editorial). Recipes and fixtures move with each item; tracked-secrets' recipe and rubric say how to untrack an env file."
    }
   ],
   "strict": true,
@@ -10542,6 +10663,7 @@
     "aliases": [
      "website/canonical-host"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10615,6 +10737,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10672,6 +10795,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10728,6 +10852,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10792,6 +10917,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10868,6 +10994,7 @@
     "aliases": [
      "website/robots-sitemap"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10945,6 +11072,7 @@
      "website/sitemap-health",
      "seo/url-hygiene"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11028,6 +11156,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11094,6 +11223,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11170,6 +11300,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11236,6 +11367,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11309,6 +11441,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11374,6 +11507,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11441,6 +11575,7 @@
     "aliases": [
      "website/structured-data"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11557,6 +11692,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11648,6 +11784,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11790,6 +11927,7 @@
     "aliases": [
      "website/og-image"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11860,6 +11998,7 @@
     "aliases": [
      "sharing/og-image-size"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11931,6 +12070,7 @@
      "sharing/og-complete",
      "sharing/twitter-card"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [

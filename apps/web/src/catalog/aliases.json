@@ -161,5 +161,9 @@
    "seo/sitemap",
    "sharing/og-image"
   ]
- }
+ },
+ "merged": [
+  "code-quality/no-env",
+  "repo/no-env"
+ ]
 }
