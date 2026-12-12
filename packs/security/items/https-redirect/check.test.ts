@@ -1,10 +1,25 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { createServer } from 'node:net'
 import type { Context } from 'just-standards/sdk'
 import httpsRedirect, { httpAddresses } from './check.ts'
 
 /** An http server per case; `answer` gets the path and the Host header. */
 const servers: ReturnType<typeof Bun.serve>[] = []
+/** DNS-over-HTTPS: `exists.standards.invalid` has an address (the checker's own resolver just can't see it), others none. */
+const doh = Bun.serve({
+  port: 0,
+  fetch: request => {
+    const params = new URL(request.url).searchParams
+    if (params.get('name')?.startsWith('exists.') && params.get('type') === 'A') return Response.json({ Status: 0, Answer: [{ type: 1, data: '192.0.2.1' }] })
+    return Response.json({ Status: 3 })
+  },
+})
+beforeAll(() => {
+  process.env.STANDARDS_DOH_URL = `http://localhost:${doh.port}/dns`
+})
 afterAll(() => {
+  delete process.env.STANDARDS_DOH_URL
+  doh.stop(true)
   for (const server of servers) server.stop(true)
 })
 function serve(answer: (path: string, host: string) => Response) {
@@ -36,7 +51,40 @@ test('a relative http hop before https is followed; leaving the host first is a 
 test('nothing listening on http:// is as safe as a redirect', async () => {
   const port = serve(() => new Response('x'))
   servers.at(-1)?.stop(true)
-  expect((await run(port)).state).toBe('pass')
+  expect(await run(port)).toEqual({ state: 'pass', evidence: `http://localhost:${port}/ is not served (localhost:${port} refuses connections)` })
+})
+
+test('a host with no address in DNS, which DNS-over-HTTPS confirms, is not served', async () => {
+  expect(await run(80, 'https://www.gone.standards.invalid/')).toEqual({
+    state: 'pass',
+    evidence:
+      'http://www.gone.standards.invalid:80/ is not served (www.gone.standards.invalid has no address in DNS); http://gone.standards.invalid:80/ is not served (gone.standards.invalid has no address in DNS)',
+  })
+})
+
+test("junk: the checker's own resolver failing on a name that exists is an error, not a pass", async () => {
+  const outcome = await run(80, 'https://exists.standards.invalid/')
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('http://exists.standards.invalid:80/')
+})
+
+test('junk: a checker with no DNS-over-HTTPS either (offline) gets an error, not a pass', async () => {
+  process.env.STANDARDS_DOH_URL = 'http://127.0.0.1:1/dns'
+  try {
+    expect((await run(80, 'https://gone.standards.invalid/')).state).toBe('error')
+  } finally {
+    process.env.STANDARDS_DOH_URL = `http://localhost:${doh.port}/dns`
+  }
+})
+
+test('junk: a connection reset (or a timeout) on http:// is an error, not a pass', async () => {
+  const reset = createServer(socket => socket.destroy())
+  await new Promise<void>(done => reset.listen(0, '127.0.0.1', done))
+  try {
+    expect((await run((reset.address() as { port: number }).port)).state).toBe('error')
+  } finally {
+    reset.close()
+  }
 })
 
 test('the page served over http:// fails', async () => {

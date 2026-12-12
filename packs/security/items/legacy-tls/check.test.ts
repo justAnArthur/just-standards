@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer as createTcpServer } from 'node:net'
 import { createServer, type Server } from 'node:tls'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from 'just-standards/sdk'
-import legacyTls, { offers } from './check.ts'
+import legacyTls, { canOffer, offers, refusal } from './check.ts'
 
 const hasOpenssl = Bun.which('openssl') !== null
 let dir = ''
@@ -32,7 +33,8 @@ afterAll(async () => {
   for (const server of servers) server.close()
   if (dir) await rm(dir, { recursive: true, force: true })
 })
-const run = (port: number) => legacyTls({ asset: { id: 'site', kind: 'website', url: 'https://localhost/' } } as Context, port)
+const run = (port: number, client?: (version: 'TLSv1' | 'TLSv1.1') => Promise<boolean>) =>
+  legacyTls({ asset: { id: 'site', kind: 'website', url: 'https://localhost/' } } as Context, port, client)
 
 describe.skipIf(!hasOpenssl)('against local TLS servers', () => {
   test('a server of TLS 1.2 and 1.3 only passes', async () => {
@@ -47,6 +49,13 @@ describe.skipIf(!hasOpenssl)('against local TLS servers', () => {
     })
   })
 
+  test("junk: a checker whose client can't offer TLS 1.0 or 1.1 reports an error, not a pass", async () => {
+    expect(await run(ports.modern, async version => version !== 'TLSv1')).toEqual({
+      state: 'error',
+      evidence: "this checker's TLS client can't offer TLS 1.0, so it can't tell whether localhost accepts it",
+    })
+  })
+
   test('a server with no TLS 1.2 or 1.3 is an error here: security/tls fails it', async () => {
     expect((await run(ports.old)).state).toBe('error')
   })
@@ -54,4 +63,29 @@ describe.skipIf(!hasOpenssl)('against local TLS servers', () => {
 
 test('an http:// site fails', async () => {
   expect((await legacyTls({ asset: { id: 'site', kind: 'website', url: 'http://localhost/' } } as Context)).state).toBe('fail')
+})
+
+test('only a server alert or a closed connection is a refusal; a local or network failure is not', () => {
+  expect(refusal({ code: 'ERR_SSL_TLSV1_ALERT_PROTOCOL_VERSION', message: '' })).toBe('protocol version')
+  expect(refusal({ code: 'ERR_SSL_SSLV3_ALERT_HANDSHAKE_FAILURE', message: '' })).toBe('handshake failure')
+  expect(refusal({ code: 'ECONNRESET', message: '' })).toBe('connection closed on the ClientHello')
+  for (const code of ['ERR_SSL_NO_PROTOCOLS_AVAILABLE', 'ERR_SSL_UNSUPPORTED_PROTOCOL', 'ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND', undefined])
+    expect(refusal({ code, message: 'x' })).toBeUndefined()
+})
+
+test("the check reads the client's own ClientHello to know which versions it can offer", async () => {
+  expect(await canOffer('TLSv1.2')).toBe(true)
+})
+
+test('a server that closes the connection on the ClientHello refuses it', async () => {
+  const closer = createTcpServer(socket => socket.destroy())
+  await new Promise<void>(done => closer.listen(0, done))
+  try {
+    expect(await offers('localhost', (closer.address() as { port: number }).port, 'TLSv1.2')).toEqual({
+      accepted: false,
+      reason: 'connection closed on the ClientHello',
+    })
+  } finally {
+    closer.close()
+  }
 })

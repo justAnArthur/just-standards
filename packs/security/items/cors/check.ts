@@ -24,7 +24,8 @@ const PATHS = ['/', '/api/', `/standards-cors-${Date.now().toString(36)}`]
 /**
  * A request from a foreign origin to the home page, `/api/` and a not-found path doesn't get its origin echoed back with
  * credentials allowed. A path answering 404 is judged too: a middleware that adds CORS headers adds them there as well.
- * A refusal (403, 429, 5xx) is skipped: it carries no visitor's data, and a bot filter's headers aren't the site's.
+ * A refusal (403, 429, 5xx), a challenge or no answer is skipped and listed as not read: it carries no visitor's data,
+ * and a bot filter's headers aren't the site's.
  */
 export default async function cors({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -38,12 +39,14 @@ export default async function cors({ asset }: Context): Promise<Outcome> {
       response = await get(url, { headers: { origin: PROBE_ORIGIN } })
     } catch (error) {
       if (path === '/') return { state: 'error', evidence: `${url} did not respond (${(error as Error).message})` }
+      skipped.push(`${new URL(url).pathname} unanswered`)
       continue
     }
     await response.body?.cancel()
     const blocked = challenged(response)
     if (blocked) {
       if (path === '/') return { state: 'error', evidence: blocked }
+      skipped.push(`${new URL(url).pathname} challenged`)
       continue
     }
     // a refusal (403 from a bot filter, 429, a 5xx) holds no visitor's data and says nothing about the real responses
@@ -57,6 +60,6 @@ export default async function cors({ asset }: Context): Promise<Outcome> {
     if (problem) problems.push(`${new URL(url).pathname}: ${problem}`)
   }
   if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }
-  const refused = skipped.length ? `; refused: ${skipped.join(', ')}` : ''
-  return { state: 'pass', evidence: `no credentialed access for a foreign Origin (${read.join(', ')}${refused})` }
+  const unread = skipped.length ? `; not read: ${skipped.join(', ')}` : ''
+  return { state: 'pass', evidence: `no credentialed access for a foreign Origin (${read.join(', ')}${unread})` }
 }

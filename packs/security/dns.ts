@@ -1,8 +1,8 @@
-// DNS over HTTPS for the items that read the domain's records (email-auth, mta-sts, caa). The engine's `dns` kind has
+// DNS over HTTPS for the items that read the domain's records (email-auth, mta-sts, caa, and reach.ts). The engine's `dns` kind has
 // the same lookup but the SDK doesn't export it yet: once it does (`lookup` in just-standards/sdk), this file goes.
 import { env } from 'just-standards/sdk'
 
-const TYPES = { TXT: 16, MX: 15, CAA: 257 } as const
+const TYPES = { A: 1, AAAA: 28, TXT: 16, MX: 15, CAA: 257 } as const
 
 /**
  * The values of `name`'s records of `type`, over DNS-over-HTTPS (STANDARDS_DOH_URL): a TXT record's quoted parts

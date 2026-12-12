@@ -180,18 +180,25 @@ list no security-header grading; for CSP, HSTS and TLS they point to the Observa
   The permissions finding no longer claims "any embedded frame may ask": frames need an `allow` attribute; the risk is
   the page's own scripts.
 - **`https-redirect` (new, must):** `http://<host>/` and `http://<www or bare twin>/` reach `https://` through redirect
-  statuses; a page served over http, a meta refresh, or a hop that stays on http fails; a host that doesn't listen on
-  port 80 is met. Off-host or late HTTPS is a note.
+  statuses; a page served over http, a meta refresh, or a hop that stays on http fails; a host that refuses the
+  connection on port 80, or has no address (ENOTFOUND confirmed over DNS-over-HTTPS, `packs/security/reach.ts`), is met.
+  Any other failure (a timeout, a reset, the checker offline) is `error` (independent review). Off-host or late HTTPS is
+  a note.
 - **`legacy-tls` (new, should):** a handshake offering only TLS 1.0, or only 1.1, is refused (RFC 8996). The client
-  (Bun's BoringSSL) can still speak both, as tested against badssl.com's TLS 1.0/1.1 hosts.
+  (Bun's BoringSSL) can still speak both, as tested against badssl.com's TLS 1.0/1.1 hosts; the check itself proves it
+  on every run (`canOffer` reads the client's own ClientHello on a local socket) and reports `error` when it can't.
+  Only a TLS alert or a connection closed on the ClientHello counts as refused; a local failure ("no protocols
+  available", "unsupported protocol"), a timeout or the network is `error` (independent review).
 - **`cors` (new, should):** a foreign Origin echoed with `Access-Control-Allow-Credentials: true` (or `null`) on `/`,
   `/api/` or a not-found path. A refusal (a bot filter's 403, a 429, a 5xx) is skipped, after PayPal's bot block
-  echoed the probe's origin on a 403.
+  echoed the probe's origin on a 403. A skipped path, refused, challenged or unanswered, is listed as "not read" in the
+  pass evidence.
 - **`caa` (new, nice):** the relevant CAA set (RFC 8659 §3, climbing to the parent) has an `issue` with a CA; an
   `iodef` alone or `issue ";"` alone fails.
 - **`mta-sts` (new, nice):** one `v=STSv1` record with an id, the policy at `https://mta-sts.<domain>/` (200,
   `text/plain`, no redirect, trusted certificate), `mode: enforce`, an `mx` pattern for every MX host. n/a without MX
-  (or with a null MX).
+  (or with a null MX). A policy host that refuses connections or has no address, or an untrusted certificate, fails;
+  any other fetch failure (the checker's network) is `error` (independent review).
 - **`email-auth` v4 (loosened, fixed false positive):** `rua` became a note; a resolver failure (SERVFAIL) is `error`,
   not "no SPF record"; `sp=none` now says it leaves "the subdomains without a DMARC record of their own" open, not
   "every subdomain" (gov.uk's departments publish their own). Google's sender guidelines added to the basis.
