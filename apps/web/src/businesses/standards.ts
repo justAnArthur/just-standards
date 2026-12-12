@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
 import {
   builtinPacks,
   builtinRecipe,
+  businessPacks,
   clashes,
   defaultPacks,
   engineAdoption,
@@ -18,6 +19,8 @@ import { type Db, schema } from '../db/index.ts'
 import type { GithubApi } from '../github/index.ts'
 import type { CliPack } from '../grid/index.ts'
 import { accountFor, businessFor, type Role } from './businesses.ts'
+
+export { businessPacks }
 
 const { adoption, asset, assetStandard, business, businessPack, githubAccount, githubInstallation, installationRepo, membership, packSource } = schema
 
@@ -56,15 +59,6 @@ export async function setPacks(db: Db, userId: string, accountSlug: string, pack
 /** The packs a business switched on or off of its account's. */
 export const packSwitchesOf = (db: Db, businessId: string) =>
   db.select({ pack: businessPack.pack, on: businessPack.on }).from(businessPack).where(eq(businessPack.businessId, businessId)).orderBy(asc(businessPack.pack))
-
-/** The packs a business follows: its account's, with the ones it switched on added and the ones it switched off taken out. */
-export function businessPacks(accountPacks: string[], switches: { pack: string; on: boolean }[]): string[] {
-  const packs = new Set(accountPacks)
-  for (const { pack, on } of switches)
-    if (on) packs.add(pack)
-    else packs.delete(pack)
-  return [...packs].sort()
-}
 
 /**
  * Makes these the packs the business follows (unknown ids are ignored; at least one), kept as the switches that differ
