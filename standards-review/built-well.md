@@ -161,7 +161,8 @@ test that fails before it and passes after.
 | `code-quality/agents-md` v6: tmux and screen are system tools; a bare `bun run` in prose names the command (streamystats) | fixed-false-positive | 1 test (met + junk) |
 | `nextjs/apis-current` v3: a function's own `params`/`searchParams` parameter is no prop (airline, next16-commerce, wdcc, streamystats); a route handler has no searchParams prop; image routes' params are Promises only from 16 (commerce); a 15.0.0 prerelease predates async APIs (jherr) | fixed-false-positive | 3 tests |
 | `nextjs/apis-current` v3: `priority` on next/image under an alias (fluid); single-argument `revalidateTag` (the v16 guide, Caching APIs) | tightened | 2 tests |
-| SDK `versionOf` keeps a range's prerelease tag (E6) | fix(sdk) | via apis-current's test |
+| SDK `versionOf` keeps a range's prerelease tag (E6); `atLeast` takes the first prerelease of each channel that had a change, as release channels aren't ordered by time (15.0.0-rc.0 predates 15.0.0-canary.171). apis-current's rules name theirs in `arrived.ts`, read in vercel/next.js at the tags: async APIs #68812 from 15.0.0-canary.171 and rc.1; the 16 removals and deprecations from 16.0.0-beta.0; stable cacheLife from canary.7; dynamicIO's removal from canary.5; the rest from the release (a prerelease skips them: a possible false negative, never a false positive) | fix(sdk), fixed-false-positive | SDK tests (before and after), 4 pack tests |
+| `repo/env-example`: variables read only by a computed name (`process.env[key]`) are an error, not n/a (haroldadmin reads them through `env(name)`) | (v4, unreleased) | 1 test |
 | `repo/env-example` v4: optional and defaulted variables are listed too; the evidence names missing variables and a secret-looking value together (jherr); no variables read is n/a | tightened | 2 tests |
 | Severity must → should, each "back to must when it has the labels": lockfile, readme, cache-components, media-storage, vulns, tracked-secrets, secrets-history, env-vars, secret | severity | — |
 | `security-source/secrets-history` strength external → substance | editorial | — |
@@ -243,8 +244,9 @@ running payload items (E5); their labels are confirmed, but the check's result t
   next16-airline, next16-commerce, tsuki, makerkit (no command), and the 19 repos without any AGENTS.md/CLAUDE.md
   (9d8dev, aliasvault, divyam, fluid, get-starter, haroldadmin, jherr, ncaam, saas-starter, payloadcms, mcp-chat, food,
   sts, tegonal, aspa, ausco, wdcc, chatbot, commerce).
-- **env-example.** M: 9d8dev, brijr, get-starter, saas-starter, ausco, commerce, food, tegonal. n/a since v4 (were
-  vacuous M): haroldadmin, ncaam. N: jherr (verifier changed M→N: optional `BLOB_READ_WRITE_TOKEN` unlisted, the same
+- **env-example.** M: 9d8dev, brijr, get-starter, saas-starter, ausco, commerce, food, tegonal. no longer M (were
+  vacuous M): ncaam is n/a (reads no variable); haroldadmin is an error, as it reads them only through `env(name)`,
+  which can't be listed (a person labels it). N: jherr (verifier changed M→N: optional `BLOB_READ_WRITE_TOKEN` unlisted, the same
   rule as the 7 "optional" repos), streamystats, payloadcms, SSW.Rules, sts, aigc-weekly, divyam, aspa, lucasvalbuena,
   aliasvault, next16-airline, next16-commerce, wdcc, chatbot, mcp-chat, socialify, fluid. P: tsuki (verifier changed
   N→P: `DATABASE_URL` is in `.secrets/neon.env.example`), makerkit (a committed apps/web/.env lists the public
@@ -278,7 +280,7 @@ running payload items (E5); their labels are confirmed, but the check's result t
 - **secret.** N: jherr (`|| 'set-a-secret-in-your-env'`). P: lucasvalbuena (a literal fallback, but production throws
   without the variable). M: the other 12 run + 9d8dev and food.
 
-**Labels that need a person:** env-example tsuki, makerkit; migrations sts; readme ausco; media-storage aliasvault;
+**Labels that need a person:** env-example tsuki, makerkit, haroldadmin; migrations sts; readme ausco; media-storage aliasvault;
 secrets-history commerce, streamystats, get-starter, payloadcms, tegonal; secret lucasvalbuena. Also for a person:
 the verifier's six label changes listed above.
 
@@ -318,6 +320,7 @@ measure.
 - E5 stack matching: a `payload` (or any) dependency range of `latest`, or a pnpm `catalog:` range, matches no `stacks`
   entry, so the stack's items silently don't run. Read the version from the lockfile (as `framework-current` does), and
   never drop a stack item silently: an unreadable range is an `error` on the cell.
-- E6 done here (`fix(sdk)`): `versionOf` keeps a range's prerelease tag (`15.0.0-canary.53`), so a canary before a
-  release is no longer held to it. Only `nextjs/apis-current` calls it. The stack match (E5) still reads ranges itself.
+- E6 done here (`fix(sdk)`): `versionOf` keeps a range's prerelease tag (`15.0.0-canary.53`), and `atLeast` takes the
+  first prerelease of each channel that had a change. Only `nextjs/apis-current` calls them. The stack match (E5) still
+  reads ranges itself.
 - E4 `standards sources`: 33 locked pages of these packs read as changed (likely dynamic page bytes). A content-only hash (main text, without navigation and build ids) would make "changed" mean changed.

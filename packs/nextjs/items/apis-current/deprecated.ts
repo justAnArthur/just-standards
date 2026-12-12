@@ -1,11 +1,12 @@
 import { atLeast, type Checkout, closing, codeLines, configFiles, elements, lineAt, type NextApp, source, withoutComments } from 'just-standards/sdk/next'
+import { CACHE_LIFE_STABLE, IN_16_BETA } from './arrived.ts'
 import { takes } from './bindings.ts'
 
 type Where = 'config' | 'source' | 'app'
 
 interface Rule {
-  /** the Next version that deprecated it */
-  since: string
+  /** the Next version that deprecated it, or the first prerelease of each channel with it (arrived.ts) */
+  since: string | string[]
   where: Where
   pattern: RegExp
   what: string
@@ -23,15 +24,14 @@ const RULES: Rule[] = [
     what: 'experimental.serverComponentsExternalPackages → serverExternalPackages, bundlePagesExternals → bundlePagesRouterDependencies',
   },
   { since: '15.0.0', where: 'source', pattern: /\buseFormState\b/, imports: ['react-dom', 'useFormState'], what: "useFormState → React's useActionState" },
-  { since: '16.0.0', where: 'source', pattern: /from\s+['"]next\/legacy\/image['"]/, what: 'next/legacy/image → next/image' },
+  { since: IN_16_BETA, where: 'source', pattern: /from\s+['"]next\/legacy\/image['"]/, what: 'next/legacy/image → next/image' },
+
   {
-    since: '16.0.0',
+    since: CACHE_LIFE_STABLE,
     where: 'source',
-    pattern: /\brevalidateTag\s*\(\s*(?:[^,()]|\([^()]*\))+\)/,
-    imports: ['next/cache', 'revalidateTag'],
-    what: "revalidateTag(tag) → revalidateTag(tag, 'max'), or updateTag(tag) in a Server Action",
+    pattern: /\bunstable_(cacheLife|cacheTag)\b/,
+    what: 'unstable_cacheLife / unstable_cacheTag → cacheLife / cacheTag',
   },
-  { since: '16.0.0', where: 'source', pattern: /\bunstable_(cacheLife|cacheTag)\b/, what: 'unstable_cacheLife / unstable_cacheTag → cacheLife / cacheTag' },
   { since: '16.0.0', where: 'app', pattern: /^\s*export\s+const\s+runtime\s*=\s*['"]edge['"]/, what: "runtime 'edge' is deprecated" },
   { since: '16.0.0', where: 'app', pattern: /^\s*export\s+const\s+preferredRegion\b/, what: 'preferredRegion is deprecated' },
 ]
@@ -76,6 +76,7 @@ function experimentalTurbopack(text: string) {
 export async function deprecatedHits(app: NextApp, co: Checkout, version: string | undefined) {
   const rules = RULES.filter(rule => atLeast(version, rule.since))
   const v16 = atLeast(version, '16.0.0')
+  const preload = atLeast(version, IN_16_BETA)
   const hits: string[] = []
   const scan = (path: string, text: string, where: Where[]) => {
     for (const rule of rules.filter(rule => where.includes(rule.where))) {
@@ -92,7 +93,7 @@ export async function deprecatedHits(app: NextApp, co: Checkout, version: string
     if (config.some(file => file.path === path)) continue
     const text = (await co.read(path)) ?? ''
     scan(path, text, app.appFiles.includes(path) ? ['source', 'app'] : ['source'])
-    if (v16) for (const line of priorityProps(text)) hits.push(`${path}:${line} (deprecated: Image priority → preload)`)
+    if (preload) for (const line of priorityProps(text)) hits.push(`${path}:${line} (deprecated: Image priority → preload)`)
   }
   return hits
 }

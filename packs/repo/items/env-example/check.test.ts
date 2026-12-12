@@ -96,3 +96,20 @@ test('junk: an optional variable or one with a default is listed too, and the ev
   expect(outcome.state).toBe('fail')
   for (const part of ['misses BLOB_READ_WRITE_TOKEN', 'SITE_URL', 'real secrets, not placeholders: PAYLOAD_SECRET']) expect(outcome.evidence).toContain(part)
 })
+
+test("code that reads variables only by a computed name couldn't be measured: an error, never n/a (review of PR 87)", async () => {
+  const outcome = await run({
+    'src/config.ts': "export const get = (key: string) => process.env[key]\nexport const all = ['A', 'B'].map(name => Bun.env[name.toUpperCase()])\n",
+    'scripts/set.ts': "process.env[name] = 'x'\n",
+  })
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('src/config.ts:1')
+  expect(outcome.evidence).toContain('src/config.ts:2')
+  expect(outcome.evidence).not.toContain('scripts/set.ts')
+  // a computed read beside named ones: the named ones are measured
+  const named = await run({
+    'src/config.ts': 'export const url = process.env.DATABASE_URL\nexport const get = (key: string) => process.env[key]\n',
+    '.env.example': 'DATABASE_URL=\n',
+  })
+  expect(named.state).toBe('pass')
+})

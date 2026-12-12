@@ -118,4 +118,8 @@ test("image routes' params are sync before 16, and a 15 canary before 15.0.0 pre
   const page = { 'app/movie/[slug]/page.tsx': 'export default async function Movie({ params }) {\n  return params.slug\n}\n' }
   expect((await run(page, '15.0.0-canary.53')).state).toBe('pass')
   expect((await run(page, '15.0.0')).state).toBe('fail')
+  // vercel/next.js#68812: async from 15.0.0-canary.171 and 15.0.0-rc.1; rc.0 was cut before it (review of PR 87)
+  expect((await run(page, '15.0.0-canary.171')).state).toBe('fail')
+  expect((await run(page, '15.0.0-rc.1')).state).toBe('fail')
+  expect((await run(page, '15.0.0-rc.0')).state).toBe('pass')
 })

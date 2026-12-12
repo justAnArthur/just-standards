@@ -13,6 +13,9 @@ const READS = [
   /\bDeno\.env\.get\(\s*['"`]([A-Za-z_]\w*)['"`]/g,
 ]
 const DESTRUCTURED = /\{([^{}]+)\}\s*=\s*(?:process\.env|import\.meta\.env|Bun\.env)\b/g
+/** A read by a computed name (`process.env[key]`, `Deno.env.get(name)`): a variable is read, but which can't be listed. */
+const COMPUTED =
+  /\b(?:(?:process\.env|import\.meta\.env|Bun\.env)\[\s*(?!['"`][A-Za-z_]\w*['"`]\s*\])[^\]]+\](?!\s*=(?!=))|Deno\.env\.get\(\s*(?!['"`])[^)]+\))/g
 const WRITES = /\b(?:process\.env|Bun\.env)\.([A-Za-z_]\w*)\s*(?:=(?!=)|\?\?=|\|\|=)/g
 
 /** Set by Node, CI, the host or the bundler, never by the repo's own config. */
@@ -47,6 +50,7 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
 
   const reads = new Map<string, string>()
   const written = new Set<string>()
+  const computed: string[] = []
   for (const path of co.files.filter(path => CODE.test(path) && !NOT_RUNTIME.test(path))) {
     const text = (await co.read(path)) ?? ''
     const at = (index: number) => `${path}:${text.slice(0, index).split('\n').length}`
@@ -66,8 +70,15 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
       }
     }
     for (const match of text.matchAll(WRITES)) written.add(match[1] as string)
+    for (const match of text.matchAll(COMPUTED)) computed.push(at(match.index))
   }
   const needed = [...reads].filter(([name]) => !PROVIDED.test(name) && !written.has(name))
+  // variables are read, but only by computed names: which ones can't be listed, so it can't be measured
+  if (needed.length === 0 && computed.length > 0)
+    return {
+      state: 'error',
+      evidence: `couldn't list the variables the code reads: it reads them only by a computed name (${computed.slice(0, 5).join(', ')}${computed.length > 5 ? ` and ${computed.length - 5} more` : ''}); nothing was measured`,
+    }
   // nothing to list: the item doesn't apply, and a pass would claim an example it never checked
   if (needed.length === 0) return { state: 'na', evidence: 'the code reads no environment variables of its own' }
 

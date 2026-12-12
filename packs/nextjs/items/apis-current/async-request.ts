@@ -1,3 +1,4 @@
+import { ASYNC_REQUEST_APIS } from './arrived.ts'
 import { atLeast, type Checkout, closing, functionSpan, importsFrom, lineAt, type NextApp, source, withoutComments } from 'just-standards/sdk/next'
 
 /** The files Next passes `params` (and a page's `searchParams`) to as a Promise since 15. */
@@ -124,8 +125,8 @@ function syncParams(code: string, names: string[]) {
 
 /** Where the app reads params, searchParams, cookies(), headers() or draftMode() synchronously: `path:line (why)`. */
 export async function asyncRequestHits(app: NextApp, co: Checkout, version: string | undefined) {
-  // a 15 prerelease before 15.0.0 (15.0.0-canary.53) predates async request APIs
-  if (!atLeast(version, '15.0.0')) return []
+  // a 15.0.0 prerelease before them (15.0.0-canary.53, 15.0.0-rc.0) reads them synchronously
+  if (!atLeast(version, ASYNC_REQUEST_APIS)) return []
   const v16 = atLeast(version, '16.0.0')
   const hits: string[] = []
   for (const path of source(app.files, /\.(tsx|jsx|ts|js|mjs)$/)) {
