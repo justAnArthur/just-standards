@@ -1,5 +1,5 @@
 id: hardening-headers
-version: 1
+version: 2
 title: Responses keep paths, device features and software versions to themselves
 label: hardening headers
 why: >-

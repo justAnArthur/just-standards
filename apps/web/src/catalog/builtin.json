@@ -8,7 +8,7 @@
   "items": [
    {
     "id": "contrast",
-    "version": 1,
+    "version": 2,
     "title": "Text stands out from its background",
     "label": "contrast",
     "why": "on every page, text lighter than 4.5:1 against its background (3:1 when large), and links told apart from the text around them only by colour, can't be read or found by visitors with low vision or colour blindness, nor by anyone on a phone in sunlight (WCAG 1.4.3, 1.4.1)",
@@ -133,7 +133,7 @@
    },
    {
     "id": "target-size",
-    "version": 1,
+    "version": 2,
     "title": "Buttons and links are big enough to tap",
     "label": "target size",
     "why": "on every page, icons and links smaller than 24 by 24 CSS pixels and packed against each other make visitors with tremors, big fingers or a bumpy tram ride hit the wrong one (WCAG 2.5.8, new in WCAG 2.2)",
@@ -226,7 +226,7 @@
    },
    {
     "id": "reflow",
-    "version": 2,
+    "version": 3,
     "title": "The page fits a narrow screen without scrolling sideways",
     "label": "reflow",
     "why": "on every page, content that makes the page scroll sideways at 320 CSS pixels wide (a phone, or a desktop zoomed to 400 %) makes visitors with low vision read every line by scrolling back and forth (WCAG 1.4.10)",
@@ -308,7 +308,7 @@
    },
    {
     "id": "control-names",
-    "version": 1,
+    "version": 2,
     "title": "Every button, link and frame has a name",
     "label": "control names",
     "why": "on every page, a screen reader announces an icon button, a logo link or an embedded frame without a name as just \"button\", \"link\" or \"frame\": the visitor can't tell the menu from the basket or the booking widget from an ad (WCAG 4.1.2, 2.4.4)",
@@ -437,7 +437,7 @@
    },
    {
     "id": "image-alternatives",
-    "version": 1,
+    "version": 2,
     "title": "Every image says what it is, or is marked decorative",
     "label": "image names",
     "why": "on every page, an image, SVG or image button with no text alternative is announced as a file name or skipped, so a blind visitor misses what it shows or can't press it (WCAG 1.1.1); `alt-text` then judges what the alt text says",
@@ -556,7 +556,7 @@
    },
    {
     "id": "alt-text",
-    "version": 3,
+    "version": 4,
     "title": "Images have alt text",
     "label": "image alt",
     "why": "on every page, alt text is what a screen reader says and what image search and AI read instead of the picture; an image without it is a blank to all three",
@@ -642,7 +642,7 @@
    },
    {
     "id": "form-labels",
-    "version": 1,
+    "version": 2,
     "title": "Every form field has a label",
     "label": "form labels",
     "why": "on every page, a search box, booking field or select without a label is read out as \"edit text\" or \"combo box\": a blind visitor can't tell the pick-up date from the return date, and voice-control users can't name the field (WCAG 4.1.2, 1.3.1, 3.3.2)",
@@ -768,7 +768,7 @@
    },
    {
     "id": "input-purpose",
-    "version": 1,
+    "version": 2,
     "title": "Personal-data fields name their purpose with a valid autocomplete",
     "label": "autocomplete",
     "why": "a name, e-mail, phone or address field with a valid autocomplete token is one the browser can fill and assistive tools can mark with a familiar icon; an invalid token (a made-up value to stop autofill) takes both away from visitors with motor or memory impairments (WCAG 1.3.5)",
@@ -872,7 +872,7 @@
    },
    {
     "id": "markup",
-    "version": 1,
+    "version": 2,
     "title": "The markup says what each part is",
     "label": "markup",
     "why": "on every page, invalid ARIA, lists and tables that aren't built as lists and tables, a label given twice or a language change marked with a made-up code make a screen reader announce the wrong role, skip content or read it in the wrong voice (WCAG 1.3.1, 4.1.2, 3.1.2, 1.4.12)",
@@ -1055,7 +1055,7 @@
    },
    {
     "id": "media",
-    "version": 1,
+    "version": 2,
     "title": "Nothing plays, blinks or reloads on its own",
     "label": "media",
     "why": "on every page, audio that starts by itself drowns a screen reader, blinking or scrolling text can't be read, and a page that reloads or redirects on a timer takes the page away mid-read (WCAG 1.4.2, 2.2.2, 2.2.1)",
@@ -1186,7 +1186,7 @@
    },
    {
     "id": "html-lang",
-    "version": 5,
+    "version": 6,
     "title": "Every page declares the language it is written in",
     "label": "lang",
     "why": "screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice",
@@ -1280,7 +1280,7 @@
    },
    {
     "id": "viewport",
-    "version": 4,
+    "version": 5,
     "title": "The page fits the phone and can be zoomed",
     "label": "viewport",
     "why": "without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page",
@@ -1469,7 +1469,7 @@
    },
    {
     "id": "focusable-content",
-    "version": 1,
+    "version": 2,
     "title": "The keyboard can reach scrolling regions and frames, and skip the header",
     "label": "focusable",
     "why": "on every page, a scrolling box nothing in it can focus, a frame whose content is out of the Tab order, a focusable element hidden from screen readers, or a page with no heading, landmark or skip link to jump past the header leaves keyboard and screen-reader visitors unable to reach or understand content (WCAG 2.1.1, 4.1.2, 2.4.1)",
@@ -1698,7 +1698,7 @@
    },
    {
     "id": "skip-link",
-    "version": 2,
+    "version": 3,
     "title": "The first Tab offers a skip link to the content",
     "label": "skip link",
     "why": "without one, a keyboard or screen-reader visitor tabs through the whole header and menu on every page before reaching the content (WCAG 2.4.1)",
@@ -1797,7 +1797,7 @@
     "version": 8,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (alt-text, contrast, control-names, focusable-content, form-labels, html-lang, image-alternatives, input-purpose, markup, media, reflow, skip-link, target-size, viewport) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (alt-text, contrast, control-names, focusable-content, form-labels, html-lang, image-alternatives, input-purpose, markup, media, reflow, skip-link, target-size, viewport) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 7,
@@ -2235,7 +2235,7 @@
     "version": 11,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (ai-crawlers, server-rendered) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (ai-crawlers, server-rendered) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 10,
@@ -3756,7 +3756,7 @@
    },
    {
     "id": "charset",
-    "version": 3,
+    "version": 4,
     "title": "The page declares UTF-8 where browsers read it",
     "label": "charset",
     "why": "a page whose encoding isn't declared (or is declared after the first 1024 bytes) can render \"PoÅ¾iÄovÅˆa\" instead of \"Požičovňa\" in some browsers, crawlers and AI readers",
@@ -3824,7 +3824,7 @@
    },
    {
     "id": "html-valid",
-    "version": 3,
+    "version": 4,
     "title": "The pages' HTML has no errors by the W3C Nu Html Checker",
     "label": "valid HTML",
     "why": "Invalid markup is parsed differently by browsers, crawlers, link previews and screen readers: a stray element closes a list, a duplicate id breaks a label, a misplaced meta tag is ignored. The threshold is no error-level message on the home page and five more pages of the crawl (from the sitemap and from links); warnings and info messages don't count.",
@@ -3910,7 +3910,7 @@
    },
    {
     "id": "broken-images",
-    "version": 4,
+    "version": 5,
     "title": "Every image loads",
     "label": "broken images",
     "why": "a broken image is a hole in the page (a car with no photo, a missing logo) and tells visitors and crawlers the site is neglected",
@@ -3968,7 +3968,7 @@
    },
    {
     "id": "bylines",
-    "version": 1,
+    "version": 2,
     "title": "Articles say who wrote them, where a reader sees it",
     "label": "bylines",
     "why": "a reader, a search engine and an AI assistant trust an article more when they can see who wrote it; an author named only in the markup, or nowhere, reads as content nobody stands behind",
@@ -4049,7 +4049,7 @@
    },
    {
     "id": "contact-reachable",
-    "version": 4,
+    "version": 5,
     "title": "Every page offers a way to get in touch",
     "label": "contact reachable",
     "why": "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone",
@@ -4174,7 +4174,7 @@
    },
    {
     "id": "no-placeholder",
-    "version": 4,
+    "version": 5,
     "title": "No placeholder or broken template text",
     "label": "placeholders",
     "why": "Lorem ipsum, a TODO, \"{{name}}\" or a price of \"NaN €\" on a live page reads as broken, and search and AI tools quote it",
@@ -4303,7 +4303,7 @@
    },
    {
     "id": "no-console-errors",
-    "version": 2,
+    "version": 3,
     "title": "No JavaScript errors on the home page and four others, scrolled to the end",
     "label": "console errors",
     "why": "an uncaught exception or a failed resource is a feature that broke silently, such as a form that doesn't send, a gallery that doesn't open, a tag that doesn't fire",
@@ -4381,7 +4381,7 @@
     "version": 13,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (broken-images, bylines, charset, contact-reachable, html-valid, no-console-errors, no-placeholder) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (broken-images, bylines, charset, contact-reachable, html-valid, no-console-errors, no-placeholder) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 12,
@@ -4468,7 +4468,7 @@
   "items": [
    {
     "id": "copy-language",
-    "version": 6,
+    "version": 7,
     "title": "The copy is in the page's language, with its diacritics",
     "label": "copy language",
     "why": "untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience",
@@ -4658,7 +4658,7 @@
    },
    {
     "id": "switcher",
-    "version": 4,
+    "version": 5,
     "title": "The language switcher keeps the visitor on the same page",
     "label": "switcher keeps page",
     "why": "a visitor reading the fleet page who switches language and lands on the home page has to find their way back, and often doesn't",
@@ -4795,7 +4795,7 @@
     "version": 11,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (copy-language, hreflang, switcher) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (copy-language, hreflang, switcher) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 10,
@@ -4870,7 +4870,7 @@
   "items": [
    {
     "id": "impressum",
-    "version": 1,
+    "version": 2,
     "title": "Every page reaches an imprint that names the operator, its address, e-mail, representative and register",
     "label": "Impressum",
     "why": "the Digitale-Dienste-Gesetz (§ 5) asks every commercial site run from Germany for an imprint that is easy to find and always reachable, with the operator's name and address, for a company its legal form, representative and register entry, and an e-mail address; a missing or incomplete Impressum is a fine and one of the most common cease-and-desist letters (Abmahnung) in Germany",
@@ -5029,7 +5029,7 @@
     "version": 2,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (impressum) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (impressum) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 1,
@@ -5328,7 +5328,7 @@
    },
    {
     "id": "privacy",
-    "version": 4,
+    "version": 5,
     "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
     "label": "privacy policy",
     "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
@@ -5494,7 +5494,7 @@
    },
    {
     "id": "withdrawal-function",
-    "version": 1,
+    "version": 2,
     "title": "A site that sells shows a \"withdraw from contract here\" function",
     "label": "withdrawal button",
     "why": "since 19 June 2026 the Consumer Rights Directive (Art. 11a, added by Directive 2023/2673) asks every trader that makes distance contracts through a web site to offer a withdrawal function labelled \"withdraw from contract here\" (in Germany \"Vertrag widerrufen\", in Slovakia \"odstúpiť od zmluvy tu\"), prominently displayed and available throughout the withdrawal period, so that withdrawing is as easy online as ordering",
@@ -5561,7 +5561,7 @@
    },
    {
     "id": "accessibility-statement",
-    "version": 4,
+    "version": 5,
     "title": "A site that sells links an accessibility statement that names the standard it meets",
     "label": "a11y statement",
     "why": "since 28 June 2025 the European Accessibility Act (Art. 13 and Annex V, transposed as Slovakia's 351/2022 and Germany's BFSG) asks an e-commerce service to publish how it meets the accessibility requirements; visitors and market-surveillance authorities look for it in the footer",
@@ -5645,7 +5645,7 @@
     "version": 2,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (accessibility-statement, privacy, withdrawal-function) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (accessibility-statement, privacy, withdrawal-function) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 1,
@@ -5780,7 +5780,7 @@
   "items": [
    {
     "id": "hours-current",
-    "version": 3,
+    "version": 4,
     "title": "Opening hours and holiday notices are current",
     "label": "hours current",
     "why": "a Christmas-hours banner in March or summer hours in November tells people a branch is closed when it is open, or the other way round",
@@ -5848,7 +5848,7 @@
    },
    {
     "id": "location-pages",
-    "version": 2,
+    "version": 3,
     "title": "Every location has its own page with its address and hours",
     "label": "location pages",
     "why": "people search for \"car rental Košice airport\"; a page per location, indexable and with the address and opening hours in its text, is what ranks and what a map pin links to",
@@ -5984,7 +5984,7 @@
    },
    {
     "id": "map-link",
-    "version": 2,
+    "version": 3,
     "title": "Each location page links to a map of that location, or embeds one",
     "label": "map link",
     "why": "the next step after reading an address is finding the way; a link to Google Maps, Apple Maps or OpenStreetMap (or an embedded map) takes one tap",
@@ -6049,7 +6049,7 @@
     "version": 9,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (hours-current, location-pages, locations-schema, map-link) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (hours-current, location-pages, locations-schema, map-link) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 8,
@@ -7664,7 +7664,7 @@
   "items": [
    {
     "id": "modern-images",
-    "version": 3,
+    "version": 4,
     "title": "Content images are AVIF or WebP, and not oversized",
     "label": "modern images",
     "why": "images are most of a page's bytes; AVIF and WebP are a third to half the size of JPEG and PNG, and an image delivered at twice the size it is shown costs four times the pixels",
@@ -7757,7 +7757,7 @@
    },
    {
     "id": "image-dimensions",
-    "version": 1,
+    "version": 2,
     "title": "Every image reserves its space before it loads",
     "label": "image sizes",
     "why": "an image without a width and height takes no room until it arrives, then pushes the text a visitor is reading down the page: the commonest cause of layout shift (CLS), one of the three Core Web Vitals",
@@ -8024,7 +8024,7 @@
    },
    {
     "id": "third-party",
-    "version": 2,
+    "version": 3,
     "title": "No third-party script or stylesheet blocks the first render",
     "label": "3rd-party blocking",
     "why": "a render-blocking file from another host holds the whole page blank until that host answers; when it is slow or down, so is the site",
@@ -8572,7 +8572,7 @@
     "version": 10,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (image-dimensions, modern-images, third-party) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (image-dimensions, modern-images, third-party) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 9,
@@ -9087,7 +9087,7 @@
   "items": [
    {
     "id": "cookie-flags",
-    "version": 3,
+    "version": 4,
     "title": "Cookies carry Secure and SameSite, sessions HttpOnly",
     "label": "cookie flags",
     "why": "a cookie without Secure can be read on a hijacked http:// request, one without SameSite rides along on other sites' requests, and a session cookie script can read is what an injected script steals. Read from every Set-Cookie of the crawl sample, the redirect hops and the login pages, so a cookie set on an inner page or a locale redirect counts too",
@@ -9562,7 +9562,7 @@
    },
    {
     "id": "csp",
-    "version": 5,
+    "version": 6,
     "title": "A Content-Security-Policy that holds scripts",
     "label": "CSP",
     "why": "a CSP on every page that allows only the site's own or nonce-marked scripts, and no plugins or injected <base>, turns an injected script (from a CMS field, a compromised tag, a third party) into a blocked request instead of a stolen session or a skimmed card",
@@ -9637,7 +9637,7 @@
    },
    {
     "id": "headers",
-    "version": 4,
+    "version": 5,
     "title": "HSTS, nosniff and frame protection on every response",
     "label": "security headers",
     "why": "HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions, version banners) are security/hardening-headers.",
@@ -9755,7 +9755,7 @@
    },
    {
     "id": "hardening-headers",
-    "version": 1,
+    "version": 2,
     "title": "Responses keep paths, device features and software versions to themselves",
     "label": "hardening headers",
     "why": "a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
@@ -9942,7 +9942,7 @@
    },
    {
     "id": "tls",
-    "version": 4,
+    "version": 5,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -10239,7 +10239,7 @@
     "version": 12,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (cookie-flags, csp, hardening-headers, headers, tls) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (cookie-flags, csp, hardening-headers, headers, tls) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 11,
@@ -10920,7 +10920,7 @@
    },
    {
     "id": "crawlable-links",
-    "version": 1,
+    "version": 2,
     "title": "Links are anchors a crawler can follow",
     "label": "crawlable links",
     "why": "search and AI crawlers find pages by following `<a href>` links to web addresses; a link made by a script (an `<a onclick>`, `href` on a span, a `javascript:` href) is a dead end to them, and the page behind it is found late or never",
@@ -11195,7 +11195,7 @@
    },
    {
     "id": "sitemap",
-    "version": 3,
+    "version": 4,
     "title": "The sitemap lists every page, once, live and spelled one way",
     "label": "sitemap",
     "why": "a sitemap is how search engines find pages its links don't reach soon; one full of redirects, 404s or staging hosts wastes crawl budget, one that leaves pages out finds them late, and one that spells a page several ways splits its ranking. A small site that links every page may do without one, so this is a should",
@@ -11284,7 +11284,7 @@
    },
    {
     "id": "snippets",
-    "version": 1,
+    "version": 2,
     "title": "Search engines may show and quote the pages' text",
     "label": "snippets",
     "why": "nosnippet (or max-snippet:0) in a robots tag or header, or data-nosnippet around the main content, leaves the page without a text snippet in search and, as Google says, keeps its text out of AI Overviews and AI Mode; it is often left from a template or an SEO plugin's setting rather than chosen",
@@ -11427,7 +11427,7 @@
    },
    {
     "id": "link-text",
-    "version": 1,
+    "version": 2,
     "title": "Internal links say where they lead",
     "label": "link text",
     "why": "search engines and AI agents read a link's text as what the page behind it is about; \"read more\", \"click here\" or a link with nothing to read tells them nothing, and leaves the target page without a description of it from the site itself",
@@ -11495,7 +11495,7 @@
    },
    {
     "id": "one-h1",
-    "version": 4,
+    "version": 5,
     "title": "One h1 per page",
     "label": "one h1",
     "why": "the h1 is what search engines, screen readers and AI summaries take as the page's subject; none or several blur it",
@@ -11636,7 +11636,7 @@
    },
    {
     "id": "breadcrumbs",
-    "version": 3,
+    "version": 4,
     "title": "Inner pages carry breadcrumbs",
     "label": "breadcrumbs",
     "why": "a BreadcrumbList shows the page's place in the site in search results instead of a raw URL, and tells crawlers how pages relate",
@@ -11913,7 +11913,7 @@
    },
    {
     "id": "structured-data",
-    "version": 1,
+    "version": 2,
     "title": "JSON-LD parses and names schema.org types",
     "label": "structured data",
     "why": "search engines and AI answers read who a business is, its places, prices and FAQs from JSON-LD; a block that isn't valid JSON is dropped whole, and a node with no schema.org context or type says nothing they can read, so every rich result and fact it was meant to carry is lost",
@@ -11995,7 +11995,7 @@
     "version": 11,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (breadcrumbs, canonical-self, crawlable-links, descriptions, faq, indexable, internal-links, link-text, one-h1, sitemap, snippets, structured-data, titles) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (breadcrumbs, canonical-self, crawlable-links, descriptions, faq, indexable, internal-links, link-text, one-h1, sitemap, snippets, structured-data, titles) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 10,
@@ -12146,7 +12146,7 @@
    },
    {
     "id": "og-image-shape",
-    "version": 1,
+    "version": 2,
     "title": "Share pictures are 1200×630, one per kind of page",
     "label": "og:image shape",
     "why": "LinkedIn, Facebook and X show a share picture full width at 1.91:1, and LinkedIn wants it at least 1200×627; a logo or a square is cropped to a strip or shown small, and posts or products that all share the home page's picture look the same in every share",
@@ -12300,7 +12300,7 @@
     "version": 9,
     "date": "2026-12-12",
     "change": "tightened",
-    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (og-image, og-image-shape, og-tags) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
+    "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (og-image, og-image-shape, og-tags) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
    },
    {
     "version": 8,
