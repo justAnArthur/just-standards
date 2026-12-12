@@ -1,5 +1,5 @@
 id: security
-version: 11
+version: 12
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -30,6 +30,10 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
+  - version: 12
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (cookie-flags, csp, hardening-headers, headers, tls) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
   - version: 11
     date: 2026-12-12
     change: editorial

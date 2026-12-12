@@ -1,5 +1,5 @@
 id: sharing
-version: 8
+version: 9
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
@@ -12,6 +12,10 @@ items:
   # tags
   - og-tags
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (og-image, og-image-shape, og-tags) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
   - version: 8
     date: 2026-12-12
     change: [severity, tightened]

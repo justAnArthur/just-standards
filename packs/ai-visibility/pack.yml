@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 10
+version: 11
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -14,6 +14,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (ai-crawlers, server-rendered) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
   - version: 10
     date: 2026-12-12
     change: [severity, loosened, tightened, fixed-false-positive]

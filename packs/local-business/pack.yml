@@ -1,5 +1,5 @@
 id: local-business
-version: 8
+version: 9
 strict: true
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
@@ -12,6 +12,10 @@ items:
   - locations-schema
   - map-link
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (hours-current, location-pages, locations-schema, map-link) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
   - version: 8
     date: 2026-12-12
     change: severity

@@ -1,5 +1,5 @@
 id: accessibility
-version: 7
+version: 8
 strict: true
 title: Accessibility
 description: 'Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core''s rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).'
@@ -30,6 +30,10 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (alt-text, contrast, control-names, focusable-content, form-labels, html-lang, image-alternatives, input-purpose, markup, media, reflow, skip-link, target-size, viewport) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
   - version: 7
     date: 2026-12-12
     change: [added, removed, severity, fixed-false-positive, editorial]
