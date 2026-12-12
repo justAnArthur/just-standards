@@ -57,7 +57,10 @@ describe.skipIf(!available)('analytics', () => {
     })
   })
   test('a cookieless tool counting at once passes', async () => {
-    expect(await checkItem('measurement/analytics', site.url('/umami/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('pageview sent to Umami') })
+    expect(await checkItem('measurement/analytics', site.url('/umami/'))).toMatchObject({
+      state: 'pass',
+      evidence: expect.stringContaining('pageview sent to Umami'),
+    })
   })
   test('a GA4 page_view batched in the POST body passes', async () => {
     expect(await checkItem('measurement/analytics', site.url('/batched/'))).toMatchObject({
