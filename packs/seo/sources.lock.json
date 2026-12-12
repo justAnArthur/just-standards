@@ -27,6 +27,13 @@
       "seo/internal-links"
     ]
   },
+  "https://developers.google.com/search/docs/appearance/ai-features": {
+    "sha256": "3234ffc3f5c1655ce5f37789a7db6330318fd04447621be4dac2583586759678",
+    "checked_at": "2026-12-12T17:20:18.344Z",
+    "items": [
+      "seo/snippets"
+    ]
+  },
   "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions": {
     "sha256": "a1fd5757f8d53e88943578c1b9aca9ee1b99a056349eb11590b9eaad1f569e1b",
     "checked_at": "2026-12-06T22:26:45.759Z",
@@ -113,7 +120,8 @@
     "sha256": "7c08d7ce2e0f46c7ddaf47464b08869a9004cca31c637653df3d229b690fc62e",
     "checked_at": "2026-12-06T22:26:41.918Z",
     "items": [
-      "seo/indexable"
+      "seo/indexable",
+      "seo/snippets"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap": {
