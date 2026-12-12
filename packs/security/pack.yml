@@ -1,5 +1,5 @@
 id: security
-version: 10
+version: 11
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -30,6 +30,19 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: [severity, loosened, tightened, editorial]
+    notes: >-
+      The owner's decisions on the Safe review (standards-review/safe.md, sections 4 and 8). Severity: tls v5, https-redirect v2 and exposed-files v3
+      are should, not must, in v1: a must needs zero false positives on at least 5 confirmed met and 5 confirmed not-met labels of real businesses,
+      and tls has 1 real not-met (gov.uk; the rest are badssl.com test hosts), https-redirect 4 (example.com and example.org are demo domains), and
+      exposed-files none (its probes aren't sent to other people's sites). Back to must when it has the labels. headers and email-auth meet the bar
+      and stay must. Loosened: headers v5 no longer asks for includeSubDomains (OPTIONAL in RFC 6797 §6.1.2, not scored by the Observatory);
+      email-auth v5 names sp=none on the domain itself under "to improve" instead of failing (sp is OPTIONAL, RFC 7489 §6.3; on a subdomain asset
+      the sp in force is still judged). Tightened: hardening-headers v2 asks for includeSubDomains where HSTS is set (RFC 6797 §14.4, OWASP's HSTS
+      cheat sheet). Editorial: https-redirect accepts any redirect to https:// as before, and names a temporary one (302, 303, 307) under "to
+      improve" (RFC 6797 §7.2 asks for a permanent one); its recipe no longer says the check needs 301 or 308.
   - version: 10
     date: 2026-12-12
     change: moved

@@ -138,3 +138,9 @@ test('junk: a subdomain without SPF whose inherited DMARC is sp=none fails', asy
   expect(outcome.evidence).toContain('app.lax.test has no SPF record')
   expect(outcome.evidence).toContain('sp=none (for this subdomain)')
 })
+
+test("sp=none on the domain itself is a note, not a fail: sp is optional (RFC 7489 §6.3) and the domain's own mail is enforced", async () => {
+  const outcome = await run('lax.test')
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('To improve: _dmarc.lax.test sp=none asks receivers to deliver mail failing DMARC from subdomains')
+})

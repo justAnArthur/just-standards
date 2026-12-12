@@ -1,5 +1,5 @@
 id: email-auth
-version: 4
+version: 5
 title: A strict SPF and an enforcing DMARC on the domain
 label: SPF + DMARC
 why: >-

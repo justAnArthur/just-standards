@@ -7,16 +7,16 @@ Before this review it had 8 items; after it, 14:
 |---|---|---|---|
 | cookies | `cookie-flags` | should | unchanged |
 | disclosure | `security-txt` | should | v3: a `tel:` contact and a file without `Canonical` are met (RFC 9116 allows both) |
-| email | `email-auth` | must | v4: a DMARC without `rua` is met (named under "to improve"); a resolver failure is `error` |
+| email | `email-auth` | must | v4: a DMARC without `rua` is met (named under "to improve"); a resolver failure is `error`. v5: `sp=none` on the domain itself is a note (decision D4) |
 | email | `mta-sts` | nice | **new** |
-| exposure | `exposed-files` | must | unchanged |
+| exposure | `exposed-files` | should | v3: should in v1, no labels (section 4) |
 | external | `observatory` | nice | unchanged |
 | headers | `csp` | should | v5: pages that end on another host aren't judged |
-| headers | `headers` | must | v4: HSTS, nosniff and frame protection only |
-| headers | `hardening-headers` | should | **new**, split from `headers`: referrer policy, permissions policy, version banners |
+| headers | `headers` | must | v4: HSTS, nosniff and frame protection only. v5: HSTS a year, includeSubDomains not required (D3) |
+| headers | `hardening-headers` | should | **new**, split from `headers`: referrer policy, permissions policy, version banners. v2: HSTS includeSubDomains (D3) |
 | headers | `cors` | should | **new** |
-| transport | `tls` | must | v4: pages that end on another host aren't judged; an incomplete chain is named as such |
-| transport | `https-redirect` | must | **new** |
+| transport | `tls` | should | v4: pages that end on another host aren't judged; an incomplete chain is named as such. v5: should in v1, 1 real not-met label |
+| transport | `https-redirect` | should | **new**; v2: should in v1, 4 real not-met labels; a temporary redirect is a note (D5) |
 | transport | `legacy-tls` | should | **new** |
 | transport | `caa` | nice | **new** |
 
@@ -234,99 +234,122 @@ committed). **Labels are proposed by the agent from raw data read independently 
 on http://, `dig TXT`, `openssl s_client`), and need a person's confirmation (O1). "needs a person" marks a case the
 agent couldn't label with certainty.
 
+An independent verifier re-checked every proposed label against the live sites on 2026-12-12 (curl with a browser
+user agent, OpenSSL 3.6 `s_client`, `dig @1.1.1.1`, a recursive SPF lookup counter; its notes are in the strategy
+session's scratchpad, `labels/safe.md`). Its verdict is the label; none is upgraded to reach a count. **Counts toward
+the bar** only for a real business or organisation: badssl.com (a test site) and IANA's example.com and example.org
+(reserved demo domains) are listed and not counted. A label the owner's decisions (section 9) changed after the
+verification is not counted either: its records were confirmed, but the new label wasn't.
+
+**The bar for a must:** zero false positives on at least 5 confirmed met and 5 confirmed not-met real labels. An item
+below it ships as `should` in v1 (pack v11, `severity`), back to must when it has the labels.
+
+| Must (before) | Real met | Real not met | False positives | Result |
+|---|---|---|---|---|
+| `headers` | 6 | 7 | 0 (lidl.de's was found and fixed in v4) | **stays must** |
+| `email-auth` | 7 | 5 | 0 | **stays must** |
+| `tls` | 8 | 1 (gov.uk) | 0 | **should in v1** |
+| `https-redirect` | 9 | 4 | 0 | **should in v1** |
+| `exposed-files` | 0 | 0 | not measured | **should in v1** |
+
 ### `headers` (must)
 
-| Site | Label | Raw data (`curl -I`, home and the page the check named) | Check | Agrees |
+| Site | Proposed | Verifier | Check (v5) | Counts |
 |---|---|---|---|---|
-| github.com | met | HSTS 1 y includeSubdomains, XFO deny, nosniff | pass | yes |
-| stripe.com | met | HSTS 2 y includeSubDomains, XFO SAMEORIGIN, nosniff | pass | yes |
-| nextjs.org | met | HSTS 1 y includeSubDomains, XFO DENY, nosniff | pass | yes |
-| www.dm.de | met | HSTS 1 y includeSubDomains, nosniff, CSP frame-ancestors | pass | yes |
-| www.cloudflare.com | met | HSTS 1 y includeSubDomains, nosniff, XFO, frame-ancestors 'none' | pass | yes |
-| www.lidl.de | met | HSTS 2 y includeSubDomains, nosniff, XFO | **fail on the first run**, pass after the fix | the first run was a **false positive**: `/mla/` redirects to accounts.lidl.com, whose HSTS (126 days) was blamed on lidl.de. Fixed in `sample()` (pages that end on another host are not this site's), headers v4, csp v5, tls v4 |
-| example.com | not met | no HSTS, no nosniff, no frame protection | fail | yes |
-| www.heise.de | not met | HSTS max-age=15768000 (half a year) | fail | yes |
-| www.mozilla.org | not met | HSTS without includeSubDomains | fail | yes |
-| www.bbc.co.uk | not met | HSTS without includeSubDomains | fail | yes |
-| www.gov.uk | not met | HSTS without includeSubDomains | fail | yes |
-| www.craigslist.org | not met | HSTS without includeSubDomains, no nosniff | fail | yes |
-| www.ikea.com | not met | no nosniff on `/` | fail | yes |
-| www.wikipedia.org | not met | no nosniff, no frame protection | fail | yes |
-| www.bsi.bund.de | not met | HSTS 1 y without includeSubDomains | fail | yes |
-| www.slovensko.sk | not met | HSTS without includeSubDomains | fail | yes |
-| www.paypal.com | needs a person | the checker got PayPal's bot-filter 403s (curl too); their headers lack nosniff and frame protection, but they aren't the pages a visitor gets | fail | engine request E3 |
-| www.alza.sk | needs a person | the check found one inner page (`/darcekovy-radca`, a separate Next.js app) without nosniff or frame protection; curl gets a bot-filter 403 there | fail | can't be confirmed from here |
-| www.sme.sk | needs a person | one inner page without frame protection; curl gets a 403 | fail | can't be confirmed from here |
-| info.cern.ch | — | expired certificate | error | `tls` fails it |
+| github.com | met | confirmed met | pass | met |
+| stripe.com | met | confirmed met | pass | met |
+| nextjs.org | met | confirmed met | pass | met |
+| www.dm.de | met | confirmed met | pass | met |
+| www.cloudflare.com | met | confirmed met | pass | met |
+| www.lidl.de | met | confirmed met | pass (a **false positive** on the first run, fixed in v4: `/mla/` ends on accounts.lidl.com) | met |
+| www.heise.de | not met | confirmed not met: HSTS half a year | fail | not met |
+| www.bbc.co.uk | not met | confirmed not met: the 404 carries only HSTS | fail | not met |
+| www.gov.uk | not met | confirmed not met: the 404 carries only HSTS | fail | not met |
+| www.craigslist.org | not met | confirmed not met: no nosniff | fail | not met |
+| www.ikea.com | not met | confirmed not met: no nosniff | fail | not met |
+| www.wikipedia.org | not met | confirmed not met: no nosniff, no frame protection | fail | not met |
+| www.paypal.com | needs a person | **disagrees: not met**. The real pages answer today; the home page meets, the real 404 has no nosniff | fail | not met |
+| www.mozilla.org | not met | confirmed not met, by includeSubDomains alone | met under D3 | no (relabelled after verification) |
+| www.bsi.bund.de | not met | confirmed not met, by includeSubDomains alone | met under D3 | no (relabelled) |
+| www.slovensko.sk | not met | confirmed not met, by includeSubDomains alone | met under D3 | no (relabelled) |
+| example.com | not met | confirmed not met | fail | no (demo domain) |
+| www.alza.sk | needs a person | needs a person: a Cloudflare challenge (403, `cf-mitigated`) | fail on the first run | no |
+| www.sme.sk | needs a person | needs a person: a Cloudflare challenge | fail on the first run | no |
 
-5 met and 10 not met agree, with one false positive found and fixed (lidl.de). Whether headers on a minority of pages
-served by a second app (alza.sk) should fail the site is the item's definition ("every response"), and it stays.
+mozilla.org, bsi.bund.de and slovensko.sk failed only on includeSubDomains, which decision D3 moved to
+`hardening-headers`: they now meet `headers` and fail `hardening-headers`. The not-met count rests on the seven
+labels whose finding is not includeSubDomains.
 
-### `tls` (must)
+### `tls` (must until v10)
 
-| Site | Label | Raw data | Check | Agrees |
+| Site | Proposed | Verifier | Check | Counts |
 |---|---|---|---|---|
-| example.com | met | openssl: trusted, 72 days | pass | yes |
-| github.com | met | trusted, 46 days | pass | yes |
-| stripe.com | met | trusted, 148 days | pass | yes |
-| www.bbc.co.uk | met | trusted, 42 days | pass | yes |
-| www.heise.de | met | trusted, 62 days | pass | yes |
-| www.wikipedia.org | met | trusted, 81 days | pass | yes |
-| www.python.org | met | trusted, 63 days | pass | yes |
-| www.w3.org | met | trusted, 51 days | pass | yes |
-| www.gov.uk | not met | GlobalSign OV certificate, 2025-11-26 to 2026-12-28 (13 months, bought by hand): 16 days left | fail ("expires in 16 days") | yes |
-| expired.badssl.com | not met | curl: certificate expired | fail | yes |
-| wrong.host.badssl.com | not met | curl: name mismatch | fail | yes |
-| self-signed.badssl.com | not met | curl: self-signed | fail | yes |
-| untrusted-root.badssl.com | not met | curl: untrusted root | fail | yes |
-| mixed-script.badssl.com | not met | `<script src="http://…/nonsecure.js">` in the page | fail | yes |
-| mixed.badssl.com | not met | `http://` image | fail | yes |
-| incomplete-chain.badssl.com | needs a person | macOS curl connects (the system fetches the intermediate); Node and most non-browser clients don't | fail | open question 2 |
+| example.com | met | confirmed met | pass | no (demo domain) |
+| github.com | met | confirmed met | pass | met |
+| stripe.com | met | confirmed met | pass | met |
+| www.bbc.co.uk | met | confirmed met | pass | met |
+| www.heise.de | met | confirmed met | pass | met |
+| www.wikipedia.org | met | confirmed met | pass | met |
+| www.python.org | met | confirmed met | pass | met |
+| www.w3.org | met | confirmed met | pass | met |
+| www.gov.uk | not met | confirmed not met by the item's rule: 16 days left, under the 21-day floor (still valid and trusted) | fail | not met |
+| expired.badssl.com | not met | confirmed not met | fail | no (test site) |
+| wrong.host.badssl.com | not met | confirmed not met | fail | no (test site) |
+| self-signed.badssl.com | not met | confirmed not met | fail | no (test site) |
+| untrusted-root.badssl.com | not met | confirmed not met | fail | no (test site) |
+| mixed-script.badssl.com | not met | confirmed not met | fail | no (test site) |
+| mixed.badssl.com | not met | confirmed not met | fail | no (test site) |
+| incomplete-chain.badssl.com | needs a person | needs a person (a policy question, D2) | fail | no (test site) |
 
-The not-met set leans on badssl.com, a public test site built for exactly these cases: real servers, but not real
-businesses. Real-business not-met labels beyond gov.uk need the corpus (row 9).
+7 real met (example.com not counted), 1 real not met: **should in v1**. Real not-met labels (an expired, mismatched
+or self-signed certificate, mixed content on a business's site) come from the corpus (row 9).
 
-### `https-redirect` (must)
+### `https-redirect` (must until v10)
 
-| Site | Label | Raw data (`curl http://…`) | Check | Agrees |
+| Site | Proposed | Verifier | Check | Counts |
 |---|---|---|---|---|
-| github.com | met | 301 → https://github.com/ | pass | yes |
-| stripe.com | met | 301 → https://stripe.com/ | pass | yes |
-| www.mozilla.org | met | 301 → https://www.mozilla.org/ | pass | yes |
-| www.gov.uk | met | 301 → https://www.gov.uk/ | pass | yes |
-| nextjs.org | met | 308 → https://nextjs.org/ | pass | yes |
-| www.bbc.co.uk | met | 302 → https://www.bbc.co.uk/ | pass | yes |
-| www.lidl.de | met | 301 → https://www.lidl.de/ | pass | yes |
-| www.python.org | met | 301 → https://www.python.org/ | pass (note: python.org reaches HTTPS on www) | yes |
-| www.bsi.bund.de | met | 302 after 10+ s (a 10 s curl timed out, 30 s got the 302) | pass | yes |
-| example.com | not met | 200, the page over http | fail | yes |
-| example.org | not met | 200 | fail | yes |
-| www.iana.org | not met | 200, IANA's home page | fail | yes |
-| www.gnu.org | not met | 200 (and gnu.org → http://www.gnu.org/) | fail | yes |
-| www.washington.edu | not met | 200, the UW home page | fail | yes |
-| info.cern.ch | not met | 200 (and its https certificate has expired) | fail | yes |
+| github.com | met | confirmed met (301, twin 301) | pass | met |
+| stripe.com | met | confirmed met | pass | met |
+| www.mozilla.org | met | confirmed met (twin 302) | pass, note: temporary redirect | met |
+| www.gov.uk | met | confirmed met | pass | met |
+| nextjs.org | met | confirmed met (308) | pass | met |
+| www.bbc.co.uk | met | confirmed met (302) | pass, note: temporary redirect | met |
+| www.lidl.de | met | confirmed met | pass | met |
+| www.python.org | met | confirmed met | pass | met |
+| www.bsi.bund.de | met | confirmed met (302) | pass, note: temporary redirect | met |
+| www.iana.org | not met | confirmed not met (200 over http) | fail | not met |
+| www.gnu.org | not met | confirmed not met | fail | not met |
+| www.washington.edu | not met | confirmed not met | fail | not met |
+| info.cern.ch | not met | confirmed not met | fail | not met |
+| example.com | not met | confirmed not met | fail | no (demo domain) |
+| example.org | not met | confirmed not met | fail | no (demo domain) |
+
+9 real met, 4 real not met: **should in v1**.
 
 ### `email-auth` (must)
 
-| Site (domain) | Label | Raw data (`dig TXT`) | Check | Agrees |
+| Domain | Proposed | Verifier | Check (v5) | Counts |
 |---|---|---|---|---|
-| github.com | met | SPF `~all`, DMARC `p=quarantine; sp=reject; pct=100` | pass | yes |
-| stripe.com | met | SPF `~all` (7 lookups), DMARC `p=reject; pct=100` | pass | yes |
-| example.com | met | `v=spf1 -all`, `p=reject; sp=reject` (no rua: a note) | pass | yes |
-| ikea.com | met | SPF `-all`, `p=reject` | pass | yes |
-| bsi.bund.de | met | SPF `-all`, `p=reject` | pass | yes |
-| dm.de | met | SPF `-all`, `p=reject` (DMARC through a CNAME) | pass | yes |
-| cloudflare.com | met | SPF `-all`, `p=reject; sp=reject` | pass | yes |
-| wikipedia.org | met | SPF `~all`, `p=reject` | pass | yes |
-| lidl.de | not met | `p=none` | fail | yes |
-| sme.sk | not met | `p=none` | fail | yes |
-| slovensko.sk | not met | `p=none; sp=none` | fail | yes |
-| heise.de | not met | `p=quarantine; pct=85; sp=none`, SPF `~all` | fail | yes |
-| alza.sk | not met | DMARC (CNAME to alza.cz) `p=quarantine; sp=none` | fail | yes |
-| info.cern.ch | not met | no SPF on the host; cern.ch DMARC `sp=none` | fail | yes |
-| gov.uk | needs a person | SPF `-all`, `p=reject; sp=none; np=reject` | fail (`sp=none`) | gov.uk's subdomains (departments) publish their own DMARC, and `np=reject` (DMARCbis) covers names that don't exist; whether an existing subdomain without a record is open needs a look at the zone |
+| github.com | met | confirmed met (SPF at exactly 10 lookups) | pass | met |
+| stripe.com | met | confirmed met | pass | met |
+| ikea.com | met | confirmed met | pass | met |
+| bsi.bund.de | met | confirmed met | pass | met |
+| dm.de | met | confirmed met | pass | met |
+| cloudflare.com | met | confirmed met | pass | met |
+| wikipedia.org | met | confirmed met | pass | met |
+| lidl.de | not met | confirmed not met: `p=none` | fail | not met |
+| sme.sk | not met | confirmed not met: `p=none` | fail | not met |
+| slovensko.sk | not met | confirmed not met: `p=none` | fail | not met |
+| heise.de | not met | confirmed not met: `pct=85` | fail | not met |
+| info.cern.ch | not met | confirmed not met: no SPF on the host, cern.ch `?all`, `sp=none` in force for the subdomain | fail | not met |
+| example.com | met | confirmed met | pass | no (demo domain) |
+| alza.sk | not met | confirmed not met, **only by the `sp` rule** (`p=quarantine; sp=none`, SPF `-all`) | pass, `sp=none` named under "to improve" (D4) | no (relabelled after verification) |
+| gov.uk | needs a person | **disagrees: not met** by the item's text (`p=reject; sp=none; np=reject`) | pass, `sp=none` named under "to improve" (D4) | no (relabelled after verification) |
 
-### `exposed-files` (must)
+alza.sk and gov.uk are now treated alike: both failed only on `sp=none` on their own domain, which D4 makes a note.
+Neither is counted. heise.de still fails on `pct=85` with `sp=none` no longer part of its finding.
+
+### `exposed-files` (must until v10)
 
 Not measured on third-party sites, on purpose: its probes (`/.env`, `/.git/config`, backups) are what an attacker's
 scanner sends, and sending them to sites whose owners didn't ask is not ours to do (it is `runs_on: site` for the same
@@ -382,13 +405,9 @@ code (Built well's `vulns` and secrets items, with the repo), the server's patch
 
 ## 8. Open questions for the owner
 
-1. **The `headers` split.** Is moving referrer, permissions and banners to a `should` item right? It loosens a must
-   that shipped on 2026-12-06; sites that failed only those now meet `headers`.
-2. **An incomplete chain in a must.** Browsers that fetch intermediates connect; apps, crawlers, webhooks, link
-   previews and older Android don't. `tls` fails it today (SSL Labs caps it at B, not T). Keep it in the must, or move
-   it to a `should` item of its own?
-3. **HSTS includeSubDomains in the must.** MDN and OWASP recommend it, the Observatory doesn't require it, and
-   gov.uk, bbc.co.uk and mozilla.org don't send it. It stays in the must here; a `should` would be the softer reading.
+1. ~~The `headers` split~~: decided, D1 (section 9).
+2. ~~An incomplete chain in a must~~: decided, D2.
+3. ~~HSTS includeSubDomains in the must~~: decided, D3.
 4. **COOP as `nice`?** Cheap (`same-origin-allow-popups` breaks little), an Observatory bonus, but no visible exposure.
 5. **SSL Labs.** An `ssllabs` external item (nice, `runs_on: site`) needs an account registered with an e-mail
    (API v4). Register one for the service?
@@ -398,5 +417,41 @@ code (Built well's `vulns` and secrets items, with the repo), the server's patch
    `standards sources --update --pack security` after re-reading them.
 8. **`tls` has no met fixture** (`validate --warnings`): its full pass needs a certificate the checker trusts, and
    `peer()` trusts only the system roots inside the default export. A test-only CA injection would add one.
-9. **The web catalog** (`apps/web/src/catalog/builtin.json`, `bun scripts/catalog.ts`) isn't regenerated on this
-   branch, so parallel area branches don't conflict over it: regenerate it in the serial step after the area PRs.
+9. ~~The web catalog~~: regenerated with the decisions (pack v11).
+10. **Labels the decisions changed.** mozilla.org, bsi.bund.de and slovensko.sk (`headers`), alza.sk and gov.uk
+    (`email-auth`) were verified under the old rules; a person confirms their new labels before they count.
+11. **`email-auth`'s `pct` rule** is the item's own too: RFC 7489 §6.3 makes `pct` optional (default 100). heise.de's
+    not-met label rests on it. It wasn't among the owner's questions and stays; the same reasoning as D4 would make it a
+    note, and then email-auth would have 4 real not-met labels.
+
+## 9. Decisions (the owner's rule, 2026-12-12)
+
+The rule: take the answer the cited source supports; where the source is silent, the one that never passes what the
+check couldn't measure. The sources were re-read on 2026-12-12.
+
+- **D1 The `headers` split stays.** The Observatory's scoring (charts.js of mdn/mdn-http-observatory) penalises a
+  missing HSTS (−20), nosniff (−5) and frame protection (−20), while a missing Referrer-Policy scores 0 and a
+  Permissions-Policy isn't scored: the sources treat the first three as exposures and the others as hardening. So the
+  must holds HSTS, nosniff and framing, and the rest is `hardening-headers` (should).
+- **D2 An incomplete chain stays a failure in `tls`.** RFC 8446 §4.4.2: a certificate that "specifies a trust anchor
+  MAY be omitted", "provided that supported peers are known to possess" it; each following certificate SHOULD certify
+  the one before it. RFC 5246 §7.4.2 (TLS 1.2) makes that linkage a MUST and lets only the root be omitted. Neither
+  lets the server leave out an intermediate: only the trust anchor may be missing. A leaf-only chain therefore can't
+  be validated by a client that doesn't fetch intermediates itself, the checker included, and the check doesn't pass
+  what it couldn't validate. SSL Labs' guide caps it at B. No code change; `tls` is should in v1 for its labels.
+- **D3 includeSubDomains leaves the must.** RFC 6797 §6.1.2: "The OPTIONAL includeSubDomains directive"; max-age is
+  REQUIRED (§6.1.1). The Observatory's HSTS test (`strict-transport-security.js`) parses includeSubDomains but scores
+  only max-age (at least six months, 0; less, −10). So `headers` v5 asks for HSTS with a max-age of a year (MDN's and
+  OWASP's recommendation, which the item cites) and no longer for includeSubDomains. It moves to
+  `hardening-headers` v2 (should), on RFC 6797 §14.4 ("The Need for includeSubDomains": domain cookies) and OWASP's HSTS
+  cheat sheet, which recommends it and says that omitting it "permits a broad range of cookie-related attacks".
+- **D4 `email-auth`'s own `sp` rule becomes a note.** RFC 7489 §6.3: `sp` is "OPTIONAL"; if absent, the `p` policy
+  applies to subdomains; the RFC says nothing about `sp=none` being weaker. On the domain itself the record protects
+  the domain's own mail, so `sp=none` is named under "to improve". On a subdomain asset the `sp` in force is the
+  policy for that host (§6.3, §6.6.3) and is still judged: info.cern.ch still fails on it.
+- **D5 Any redirect to https:// meets `https-redirect`; a temporary one is a note.** RFC 6797 §7.2: the host SHOULD
+  answer with "a permanent redirect, such as status code 301"; OWASP's TLS cheat sheet ("Use TLS For All Pages")
+  names a 301; the Observatory's redirection test follows the route and doesn't score the status. A 302 still sends
+  every visitor to HTTPS, which is what the item measures, so it passes; the check names a 302, 303 or 307 under "to
+  improve", and the recipe asks a fix for 301 or 308 without saying the check needs one.
+
