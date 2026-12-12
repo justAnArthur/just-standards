@@ -1,5 +1,5 @@
 id: sharing
-version: 6
+version: 7
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
@@ -12,6 +12,10 @@ items:
   # tags
   - og-tags
 changelog:
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "og-tags and og-image-shape mark the items merged into them as merged (og-tags: sharing/og-complete, sharing/twitter-card; og-image-shape: sharing/og-image-size, which checked the size alone and not a card per kind of page), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed."
   - version: 6
     date: 2026-12-12
     change: [added, loosened, moved, fixed-false-positive]
