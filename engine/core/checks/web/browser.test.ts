@@ -18,6 +18,7 @@ let bypassSeen = ''
 /** `host/path` of each request, with the CHECK_HEADER it carried. */
 const tokenSeen: string[] = []
 let loadingNow = 0
+let sharedLoads = 0
 let mostAtOnce = 0
 const server = loopback({
   async fetch(request) {
@@ -48,6 +49,10 @@ const server = loopback({
           console.error('boom')
           setTimeout(() => { throw new Error('late') }, 10)
         </script>`)
+    }
+    if (pathname === '/shared') {
+      sharedLoads++
+      return html('<main><h1>Shared</h1><img src="/logo.png" width="10" height="10"></main>')
     }
     if (pathname === '/preview') {
       bypassSeen = request.headers.get('x-vercel-protection-bypass') ?? ''
@@ -150,6 +155,18 @@ describe.skipIf(!available)('browser check', () => {
   test('passes what holds, with the numbers', async () => {
     const outcome = await run({ kind: 'browser', expect: [{ transfer: { total_kb: 1500 } }] })
     expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringMatching(/^\/: \d+ KB transferred, JS \d+ KB \(\/; mobile\)$/) })
+  })
+
+  test('axe items split the rules between them, and share one visit and one axe run per page', async () => {
+    const images = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { rules: ['image-alt'] } }] })
+    expect(images).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/shared: image-alt (critical) ×1') })
+    const contrast = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { tags: ['wcag143'] } }] })
+    expect(contrast).toMatchObject({ state: 'pass', evidence: 'no serious or critical axe violations tagged wcag143 (/shared; desktop)' })
+    expect(await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { impact: ['minor'] } }] })).toMatchObject({ state: 'pass' })
+    expect(sharedLoads).toBe(1)
+    // another viewport is another visit
+    await run({ kind: 'browser', pages: ['/shared'], viewport: 'mobile', expect: [{ axe: { rules: ['image-alt'] } }] })
+    expect(sharedLoads).toBe(2)
   })
 
   test('a missing page fails', async () => {

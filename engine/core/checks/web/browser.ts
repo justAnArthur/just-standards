@@ -233,6 +233,8 @@ export interface AxeViolation {
   nodes: number
   /** up to three CSS selectors of failing nodes */
   targets: string[]
+  /** axe's tags for the rule: the WCAG level and success criterion (`wcag2aa`, `wcag143`), `EN-301-549`, … */
+  tags: string[]
 }
 
 export interface Visit {
@@ -448,6 +450,7 @@ async function runAxe(page: Page): Promise<AxeViolation[]> {
       help: v.help,
       nodes: v.nodes.length,
       targets: v.nodes.slice(0, 3).map(node => node.target.join(' ')),
+      tags: v.tags,
     }))
   }, AXE_TAGS)
 }
