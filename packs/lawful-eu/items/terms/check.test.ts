@@ -101,6 +101,21 @@ test('a site that shows no sign of selling is not applicable, with or without te
     expect(await terms(blog.ctx(path))).toEqual({ state: 'na', evidence: expect.stringContaining('the home page shows no sign of selling') })
 })
 
+// alnatura.de's home page: "Preise" is prices and prizes in German; beside "Auszeichnungen" (awards) it is prizes
+test('a link to "Preise & Auszeichnungen" (prizes and awards) is no price list: a price-list word counts only as the whole label', async () => {
+  const brand = serve({
+    '/': home(
+      'de',
+      '<a href="/nutzungsbedingungen">Nutzungsbedingungen</a>',
+      'Bio-Lebensmittel <a href="/de-de/ueber-uns/auszeichnungen/">Preise &amp; Auszeichnungen</a>',
+    ),
+    '/nutzungsbedingungen': TERMS_OF_USE,
+    '/list/': home('de', '<a href="/about">Über uns</a>', 'Friseur in Köln <a href="/leistungen">Preise</a>'),
+  })
+  expect(await terms(brand.ctx())).toEqual({ state: 'na', evidence: expect.stringContaining('the home page shows no sign of selling') })
+  expect((await terms(brand.ctx('/list/'))).evidence).toStartWith('the site sells (a link to "preise")')
+})
+
 test('a link to a price list or a booking, written in capitals, is a sign of selling', async () => {
   const studio = serve({
     '/': home('en', '<a href="/about">About</a>', 'Yoga classes in Vienna <a href="/pricing">Pricing</a>'),
@@ -108,6 +123,9 @@ test('a link to a price list or a booking, written in capitals, is a sign of sel
   })
   expect((await terms(studio.ctx())).evidence).toStartWith('the site sells (a link to "pricing")')
   expect((await terms(studio.ctx('/book/'))).evidence).toStartWith('the site sells (a link to "book now")')
+  // "Prices" as a whole label is a price list too (new in v6: before, only "Pricing" counted in English)
+  const rates = serve({ '/': home('en', '<a href="/about">About</a>', 'Guitar lessons in Cork <a href="/our-rates">Prices</a>') })
+  expect((await terms(rates.ctx())).evidence).toStartWith('the site sells (a link to "prices")')
 })
 
 test('Hungarian terms that state the "ár" (price) of a selling site pass: word edges read accented letters', async () => {

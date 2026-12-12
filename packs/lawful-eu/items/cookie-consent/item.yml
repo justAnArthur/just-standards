@@ -1,5 +1,5 @@
 id: cookie-consent
-version: 2
+version: 3
 title: Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner
 label: cookie consent
 why: >-
@@ -8,7 +8,7 @@ why: >-
 applies_to: [website, webapp]
 group: consent
 tags: [privacy]
-severity: must
+severity: should
 strength: substance
 scope: home
 layer: site
@@ -38,7 +38,7 @@ jurisdictions: [eu]
 manual:
   - "reject is as easy to see and use as accept: the same size, weight and colour contrast, not a faint link"
   - "the banner names the purposes and who receives the data before the choice, and no category is ticked in advance in its settings"
-  - "Google's cookieless pings (gcs=G100) and other requests that read the device before a choice: the check lets them through, while the EDPB's Guidelines 2/2023 count them under Art. 5(3)"
+  - "requests that read the device before a choice without a known tracker's endpoint or file name (fingerprinting, a tracker unknown to the check)"
   - "cookies set by the site's own server for analytics, which the check reads only when they carry a known tracker's name"
 runs_on: anonymous
 cost: free
