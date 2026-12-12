@@ -51,7 +51,7 @@ test('junk: every name the value reads is followed, not only a leading one', asy
   const chained = await run(config('secret: SECRET', "const DEV = 'dev-secret'\nconst SECRET = process.env.PAYLOAD_SECRET ?? DEV"))
   expect(chained).toMatchObject({ state: 'fail', evidence: expect.stringContaining('falls back to a literal') })
   const imported = await run(config('secret: process.env.PAYLOAD_SECRET || FALLBACK', "import { FALLBACK } from './fallback'"))
-  expect(imported).toMatchObject({ state: 'error', evidence: expect.stringContaining('reads FALLBACK') })
+  expect(imported).toMatchObject({ state: 'manual', evidence: expect.stringContaining('reads FALLBACK') })
   const empty = await run(config('secret: process.env.PAYLOAD_SECRET || EMPTY', "const EMPTY = ''"))
   expect(empty).toMatchObject({ state: 'pass' })
 })
@@ -60,9 +60,9 @@ test('no secret in buildConfig fails', async () => {
   expect(await run(config('serverURL: process.env.SERVER_URL'))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('sets no secret') })
 })
 
-test('a secret defined in another file can’t be read: an error, never a pass', async () => {
+test('a secret defined in another file is manual: a person checks it, never a pass', async () => {
   const outcome = await run(config('secret: settings.secret', "import { settings } from './settings'"))
-  expect(outcome).toMatchObject({ state: 'error', evidence: expect.stringContaining("couldn't read the secret") })
+  expect(outcome).toMatchObject({ state: 'manual', evidence: expect.stringContaining('a person checks it') })
 })
 
 test('an app without a buildConfig call is na', async () => {
