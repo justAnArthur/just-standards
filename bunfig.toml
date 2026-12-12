@@ -1,0 +1,3 @@
+[test]
+# fixtures are served on localhost: see engine/sdk/testing/local.ts
+preload = ["./engine/sdk/testing/local.ts"]

@@ -1,5 +1,5 @@
 import type { Follow, ValueAssertion } from '../workspace/index.ts'
-import { imageSize, KIND_OF, shownOn, sniff, videoInfo } from './web/index.ts'
+import { assertPublic, guarding, guardProxy, imageSize, KIND_OF, REFUSED_HEADER, shownOn, sniff, videoInfo } from './web/index.ts'
 import { env } from '../env/index.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
@@ -234,8 +234,27 @@ function redirectTarget(from: string, status: number, location: string | null) {
 }
 
 /**
- * Sends the request. One that carries extra headers (CHECK_HEADER, a preview's bypass) follows its redirects itself:
- * fetch would carry them on to wherever the site redirects, a third party included, and each hop gets only its own.
+ * The guard on one hop (R7): its host is resolved again (a redirect may name a new one, or the same name may now answer
+ * with another address) and refused when private; the request then goes through the guard's proxy, which connects only
+ * to the address it checked. Off only where STANDARDS_PRIVATE_HOSTS is `*` (local tests).
+ */
+async function guardedHop(url: string) {
+  if (!guarding()) return {}
+  await assertPublic(url)
+  if (url.startsWith('data:')) return {}
+  return { proxy: await guardProxy() }
+}
+
+/** A refusal from the guard's proxy (the host answered differently on its second lookup), thrown as the error it is. */
+async function refused(response: Response) {
+  if (response.status !== 403 || !response.headers.get(REFUSED_HEADER)) return response
+  throw new Error((await response.text()).trim())
+}
+
+/**
+ * Sends the request. Redirects are followed here, hop by hop, when the guard is on (each hop is checked) or the request
+ * carries extra headers (CHECK_HEADER, a preview's bypass): fetch would carry those on to wherever the site redirects,
+ * a third party included, and each hop gets only its own.
  */
 async function send(target: string, init: RequestInit) {
   const signal = AbortSignal.timeout(20_000)
@@ -243,15 +262,19 @@ async function send(target: string, init: RequestInit) {
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
+    const guard = await guardedHop(url)
     const extra = headersFor(url)
-    const manual = follows && !!extra
-    const response = await fetch(url, {
-      redirect: 'follow',
-      ...request,
-      ...(manual ? { redirect: 'manual' as const } : {}),
-      headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
-      signal,
-    })
+    const manual = follows && (!!extra || !!guard.proxy)
+    const response = await refused(
+      await fetch(url, {
+        redirect: 'follow',
+        ...request,
+        ...(manual ? { redirect: 'manual' as const } : {}),
+        headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
+        signal,
+        ...guard,
+      }),
+    )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
     if (!next) return response
     await response.body?.cancel()
@@ -267,7 +290,8 @@ async function send(target: string, init: RequestInit) {
 
 /**
  * Whether a request to `url` with `headers` only ever reaches origins `headersFor` gives the same headers, its redirects
- * followed: the browser can then carry them along, as Playwright does with a continued request's headers.
+ * followed: the browser can then carry them along, as Playwright does with a continued request's headers. A hop the
+ * guard refuses doesn't stay.
  */
 export async function staysWith(url: string, headers: Record<string, string>) {
   const same = (at: string) => JSON.stringify(headersFor(at) ?? {}) === JSON.stringify(headersFor(url) ?? {})
@@ -276,7 +300,10 @@ export async function staysWith(url: string, headers: Record<string, string>) {
     if (!same(at)) return false
     let response: Response
     try {
-      response = await fetch(at, { redirect: 'manual', headers: { ...headers, ...headersFor(at) }, signal: AbortSignal.timeout(20_000) })
+      const guard = await guardedHop(at)
+      response = await refused(
+        await fetch(at, { redirect: 'manual', headers: { ...headers, ...headersFor(at) }, signal: AbortSignal.timeout(20_000), ...guard }),
+      )
     } catch {
       return false
     }

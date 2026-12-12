@@ -29,6 +29,12 @@ export const Env = z.object({
   STANDARDS_PSI_URL: url('https://www.googleapis.com/pagespeedonline/v5/runPagespeed'),
   STANDARDS_DOH_URL: url('https://cloudflare-dns.com/dns-query'),
 
+  /**
+   * For local tests only: hosts the private-address guard lets through, comma-separated (`localhost`), or `*` for every
+   * host. Unset, the guard refuses every private, loopback, link-local, CGNAT and reserved address (R7).
+   */
+  STANDARDS_PRIVATE_HOSTS: z.string().optional(),
+
   /** Tuning. */
   STANDARDS_OBSERVATORY_GRADE: z.string().optional(),
   STANDARDS_OBSERVATORY_RETRY_MS: ms(5_000),
