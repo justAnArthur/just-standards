@@ -1,5 +1,4 @@
 // For tests of browser items: a real Chromium, the bundled packs, and a site served from `Bun.serve`.
-import './local.ts'
 import { canLaunch, runCheck } from '../../core/checks/index.ts'
 import { type Asset, BUNDLED_PACKS, type Business, loadPacks } from '../../core/workspace/index.ts'
 import { loopback } from './loopback.ts'

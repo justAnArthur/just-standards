@@ -4,7 +4,6 @@
 // local server already on 127.0.0.1 at that port number keeps it, and connections to 127.0.0.1 go to that app.
 // Chromium may resolve `localhost` to 127.0.0.1, so a visit got the app's 404 or a refused connection, and the test
 // failed only when the port happened to collide. A port another process holds on 127.0.0.1 or ::1 is passed over.
-import './local.ts'
 
 type Options = Omit<Parameters<typeof Bun.serve>[0], 'port' | 'hostname'>
 

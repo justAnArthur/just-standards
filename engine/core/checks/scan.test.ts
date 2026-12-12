@@ -8,6 +8,7 @@ import { setEnv } from '../env/index.ts'
 import { type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
 import { AiBudgetSpent, dailyBudget, noBudget } from './budget.ts'
 import { scan, SCAN_MODEL, scanItems } from './scan.ts'
+import { checkCell } from './cells.ts'
 import { PrivateAddressError } from './web/index.ts'
 import { site } from '../../sdk/testing/web.ts'
 
@@ -24,6 +25,7 @@ const ITEMS: Record<string, { yml: string; check?: string }> = {
   fast: {
     yml: 'runs_on: anonymous\ncost: free\nmanual: [the alt text says what the image shows]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n',
   },
+  national: { yml: 'runs_on: anonymous\ncost: free\njurisdictions: [sk]\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n' },
   'needs-repo': { yml: 'runs_on: source\ncheck: { kind: http, requests: [{ path: /, expect: [{ status: 200 }] }] }\n' },
   probe: { yml: 'runs_on: anonymous\nintrusive: true\ncheck: { kind: http, requests: [{ path: /.env, expect: [{ status: 404 }] }] }\n' },
 }
@@ -64,7 +66,7 @@ const byItem = (results: Result[]) => Object.fromEntries(results.map(result => [
 
 describe('scanItems', () => {
   test('anonymous website items only, never an intrusive probe, fastest first, AI-judged last', () => {
-    expect(scanItems(packs).map(item => item.key)).toEqual(['scanned/fast', 'scanned/reviewed', 'scanned/undeclared', 'scanned/judged'])
+    expect(scanItems(packs).map(item => item.key)).toEqual(['scanned/fast', 'scanned/national', 'scanned/reviewed', 'scanned/undeclared', 'scanned/judged'])
   })
 })
 
@@ -88,7 +90,7 @@ describe('scan', () => {
     expect(results['scanned/fast']!.state).toBe('pass')
     expect(summary.paused).toEqual(['scanned/judged'])
     // streamed one by one, every item once
-    expect(streamed.sort()).toEqual(['scanned/fast', 'scanned/judged', 'scanned/reviewed', 'scanned/undeclared'])
+    expect(streamed.sort()).toEqual(['scanned/fast', 'scanned/judged', 'scanned/national', 'scanned/reviewed', 'scanned/undeclared'])
   })
 
   test('an item without cost: model is refused by the AI judge itself, whatever the budget', async () => {
@@ -123,6 +125,15 @@ describe('scan', () => {
       { item: 'scanned/reviewed', title: 'Item reviewed', look_at: ['say whether the photo shows the shop'] },
     ])
     expect(summary.jurisdiction?.eu).toBe('unclear')
+  })
+
+  test('a national item is not checked on the scan, and says why; a business that adopts it has it checked', async () => {
+    const summary = await scan(url, { packs, budget: noBudget('none') })
+    expect(byItem(summary.results)['scanned/national']).toMatchObject({ state: 'na', reason: 'jurisdiction' })
+    const item = scanItems(packs).find(entry => entry.key === 'scanned/national')!
+    const asset = { id: 'site', kind: 'website' as const, url }
+    const adopted = await checkCell({ id: 'acme', name: 'Acme', assets: [asset], packs: ['scanned'], waivers: [] }, { asset, item })
+    expect(adopted.state).toBe('pass')
   })
 
   test('without a budget set, AI-judged items pause rather than spend', async () => {
