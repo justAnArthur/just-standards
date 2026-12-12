@@ -140,7 +140,9 @@ export default async function agentsMd(ctx: Context): Promise<Outcome> {
   ]
   problems.unshift(...(missing.length ? [`doesn't show how to ${missing.join(', ')}`] : []))
   problems.push(...wrong)
-  const where = up ? `${shown.join(' + ')} (the nearest, ${up.split('../').length - 1} folder(s) above the app)` : found.join(' + ')
+  const where = up
+    ? `${shown.join(' + ')} (the nearest, ${up.split('../').length - 1 === 1 ? 'a folder' : `${up.split('../').length - 1} folders`} above the app)`
+    : found.join(' + ')
   if (problems.length > 0) return { state: 'fail', evidence: `${where}: ${listed(problems, 6)}` }
   return {
     state: 'pass',

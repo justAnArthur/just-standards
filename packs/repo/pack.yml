@@ -18,8 +18,8 @@ items:
 changelog:
   - version: 11
     date: 2026-12-12
-    change: [added, editorial]
-    notes: "Built well review. New: security-policy (should): a public repo has a SECURITY.md where GitHub reads it (its own, or its owner's default .github repo) that says how to report a vulnerability privately; private repos are n/a. Editorial: env-example's basis is a practice must (Built well), the Twelve-Factor App a reference; description and homepage keep a practice basis with GitHub's docs of the fields as references (GitHub documents them but recommends no content)."
+    change: [added, fixed-false-positive, tightened, editorial]
+    notes: "Built well review. New: security-policy (should): a public repo has a SECURITY.md where GitHub reads it (its own, or its owner's default .github repo) that says how to report a vulnerability privately; private repos are n/a. readme v4 (from the precision corpus): the commands it names are read from its code (fenced blocks and inline code), not prose (the pnpm package manager), a self-hosted product's README that runs the repo's Docker setup (`docker compose up`) says how to run it, and a command shown in several sections is no filler (fixed-false-positive); a script named only in prose no longer counts (tightened). env-example v3 (fixed-false-positive): a commented-out line, or a value of mostly one character (an emulator's all-zero key), is no leaked secret, and an empty value no longer runs on into the next line. Editorial: env-example's basis is a practice must (Built well), the Twelve-Factor App a reference; description and homepage keep a practice basis with GitHub's docs of the fields as references (GitHub documents them but recommends no content)."
   - version: 10
     date: 2026-12-12
     change: editorial

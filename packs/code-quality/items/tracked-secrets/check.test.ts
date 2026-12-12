@@ -13,7 +13,8 @@ const check = async (files: Record<string, string>) => {
 // Secrets made up at run time, so no test file holds one.
 const random = (n: number, alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789') =>
   Array.from(crypto.getRandomValues(new Uint8Array(n)), byte => alphabet[byte % alphabet.length]).join('')
-const hex = () => random(48, '0123456789abcdef')
+// a fixed value (each hex digit three times, 4 bits per character): a random one fell under 3.5 bits now and then
+const hex = () => '71efaeb0f48ac8063cd85fd62131e7cab52d0b5762439994'
 
 test('junk: a real-looking secret in .env.example (not a .env file) fails', async () => {
   const outcome = await check({
@@ -94,7 +95,7 @@ test('made-up keys in test fixtures are not counted; a real-looking key is, fixt
 })
 
 test('junk: a real key outside fixtures still fails, even named like a fixture value', async () => {
-  const outcome = await check({ 'config/key.pem': pem('FAKE') })
+  const outcome = await check({ 'config/key.pem': pem(`FAKE${KEY_BODY()}`) })
   expect(outcome.state).toBe('fail')
   expect(fakePem(pem(KEY_BODY()).split('\n'), 0)).toBe(false)
 })
@@ -129,4 +130,23 @@ test("a test file's database URL on reserved hosts is a fixture, any password; o
   expect(outcome.evidence).toContain('database-url-password in src/real.test.ts:1')
   expect(outcome.evidence).not.toContain('src/db.test.ts:1 ')
   expect(outcome.evidence).toContain('made-up values in test fixtures not counted (src/db.test.ts:1')
+})
+
+test('placeholders the precision corpus found are not secrets (2026-12-12): blank DB URLs, env references, PEM headers with no key', async () => {
+  const header = `-----BEGIN ${'PRIVATE'} KEY-----`
+  const outcome = await check({
+    'README.md': 'Set `DATABASE_URL=postgres://user:pass@host:5432/db` or `postgresql://USER:PASSWORD@HOST.neon.tech/neondb`.\n',
+    'crowdin.yml': 'api_token_env: "CROWDIN_PERSONAL_TOKEN"\n',
+    'agent/opencode.json': '{ "provider": { "apiKey": "{env:OPENAI_API_KEY}" } }\n',
+    '.env.example': 'CRON_SECRET=a-bunch-of-random-text-and-numbers\n',
+    'src/analytics.ts': `const raw = key.replace(/${header}/, '').trim()\n`,
+    'src/github.ts': `throw new Error('expected a PEM like ${header}\\\\nMIIEpAIBAAKCAQEA...')\n`,
+    'packages/db/dist/index.js': 'throw new Error("set DATABASE_URL, e.g. postgres://user:password@hostname:5432/db")\n',
+  })
+  expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringContaining('2 PEM headers with no key after them not counted') })
+})
+
+test('junk: a real password on a real host is still a secret, in a README too', async () => {
+  const outcome = await check({ 'README.md': 'DATABASE_URL=postgres://app:Xk9#2mPq7v@db.acme.io/site\n' })
+  expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('database-url-password in README.md:1') })
 })

@@ -65,3 +65,9 @@ test('a monorepo app installs from the root lockfile above it, which must pin wh
 test('a repo whose package.json asks for no registry package is na', async () => {
   expect(await run({ 'package.json': JSON.stringify({ name: 'x', scripts: { test: 'node t.js' } }) })).toMatchObject({ state: 'na' })
 })
+
+test('pnpm catalog: ranges are registry packages the lockfile must pin (precision corpus, 2026-12-12)', async () => {
+  const catalog = JSON.stringify({ name: 'web', dependencies: { next: 'catalog:', react: 'catalog:react19' } })
+  expect(await run({ 'package.json': catalog, 'pnpm-lock.yaml': pnpmLock(['next', 'react']) })).toMatchObject({ state: 'pass' })
+  expect(await run({ 'package.json': catalog, 'pnpm-lock.yaml': pnpmLock(['next']) })).toMatchObject({ state: 'fail' })
+})

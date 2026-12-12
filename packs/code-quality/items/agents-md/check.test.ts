@@ -115,7 +115,7 @@ describe('a monorepo app: the nearest instruction file wins (agents.md)', () => 
 
   test('a root AGENTS.md that gives the app its commands passes for the app; its files and Makefile are the root folder’s', async () => {
     const outcome = await at({ 'AGENTS.md': rootDoc, 'scripts/setup.sh': 'echo', Makefile: 'up:\n\tdocker compose up\n' })
-    expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringContaining('AGENTS.md (the nearest, 2 folder(s) above the app)') })
+    expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringContaining('AGENTS.md (the nearest, 2 folders above the app)') })
   })
 
   test('junk: a root AGENTS.md that never mentions the app fails for it, though its commands resolve', async () => {
@@ -134,4 +134,14 @@ describe('a monorepo app: the nearest instruction file wins (agents.md)', () => 
   test('no instruction file in the app or above it fails', async () => {
     expect((await at({})).evidence).toContain("nor above it, up to the repo's root")
   })
+})
+
+test('an .env shown in a bash block runs nothing, and a dependency’s bin resolves (precision corpus, 2026-12-12)', async () => {
+  const deps = JSON.stringify({ ...JSON.parse(manifest), devDependencies: { '@changesets/cli': '^2.29.0' } })
+  const doc =
+    '```bash\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\npnpm changeset\n```\n\n```bash\nAPP_URL=http://localhost:3000\nPAYLOAD_SECRET="change-me"\n```\n'
+  expect(await run({ 'package.json': deps, 'pnpm-lock.yaml': '', 'AGENTS.md': doc })).toMatchObject({ state: 'pass' })
+  // junk: a bin no dependency provides still fails
+  const without = await run({ 'package.json': manifest, 'pnpm-lock.yaml': '', 'AGENTS.md': doc })
+  expect(without).toMatchObject({ state: 'fail', evidence: expect.stringContaining('`pnpm changeset` runs changeset') })
 })

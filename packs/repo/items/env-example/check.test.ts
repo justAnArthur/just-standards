@@ -69,3 +69,12 @@ test('placeholders and local defaults are not secrets', async () => {
 test('code that reads no variables passes', async () => {
   expect((await run({ 'index.ts': 'console.log(1)\n' })).state).toBe('pass')
 })
+
+test('precision corpus (2026-12-12): a commented-out value and an all-zero emulator key are no leaked secrets', async () => {
+  const outcome = await run({
+    'src/env.ts': 'export const env = [process.env.PAYLOAD_SECRET, process.env.S3_ACCESS_KEY_ID, process.env.S3_SECRET_ACCESS_KEY]\n',
+    '.env.example':
+      '# PAYLOAD_SECRET=jawliejfiwoeijfaowiejfoaiwjefoiawjef\nPAYLOAD_SECRET=\nS3_ACCESS_KEY_ID=GK000000000000000000000000\nS3_SECRET_ACCESS_KEY=0000000000000000000000000000000000000000000000000000000000000000\n',
+  })
+  expect(outcome).toMatchObject({ state: 'pass' })
+})

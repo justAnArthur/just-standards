@@ -52,8 +52,11 @@ export function proseOf(text: string) {
 /** What makes the text filler: one character over and over, the same line again and again, or few distinct words. */
 export function filler(prose: string, text: string) {
   if (/(.)\1{19,}/.test(prose.replace(/[-=_*#~.\s]{20,}/g, ' '))) return 'one character repeated'
+  // a command shown in several sections (setup, migrations, deploy) is no padding: only prose lines count
   const lines = text
+    .replace(/```[\s\S]*?```|~~~[\s\S]*?~~~/g, '')
     .split('\n')
+    .filter(line => !/^\s*(\$\s|`)/.test(line))
     .map(line => line.trim())
     .filter(line => line.length > 20)
   const counts = new Map<string, number>()
@@ -64,6 +67,12 @@ export function filler(prose: string, text: string) {
   if (words.length >= 60 && new Set(words).size / words.length < 0.3) return `${new Set(words).size} distinct words in ${words.length}`
   return undefined
 }
+
+/** The README's code: fenced blocks and inline code spans, where commands are shown (prose like "pnpm package manager" is none). */
+export const codeOf = (text: string) =>
+  [...text.matchAll(/```[^\n]*\n([\s\S]*?)```|~~~[^\n]*\n([\s\S]*?)~~~|`([^`\n]+)`/g)].map(match => match[1] ?? match[2] ?? match[3] ?? '').join('\n')
+/** A self-hosted product says how to run it through Docker instead of the package.json scripts. */
+const DOCKER_RUN = /\bdocker(?:-compose|\s+compose)\s+(?:-f\s+\S+\s+)*up\b|\bdocker\s+run\b/
 
 export default async function readme(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
@@ -96,15 +105,17 @@ export default async function readme(ctx: Context): Promise<Outcome> {
     }
   const names = Object.keys(scripts)
   if (names.length) {
-    const named = [...text.matchAll(RUNS)].map(match => match[1] as string).filter(name => !BUILT_IN.has(name) && !/\.(m?[jt]sx?|cjs|json)$/.test(name))
+    const code = codeOf(text)
+    const named = [...code.matchAll(RUNS)].map(match => match[1] as string).filter(name => !BUILT_IN.has(name) && !/\.(m?[jt]sx?|cjs|json)$/.test(name))
     const unknown = [...new Set(named.filter(name => !scripts[name]))]
     if (unknown.length) problems.push(`it runs scripts package.json doesn't have: ${unknown.join(', ')}`)
     // a script counts when the README runs it by name, or writes out the command it stands for (`bun engine/cli/standards.ts`)
     const runsOne =
       named.some(name => scripts[name]) ||
-      names.some(name => new RegExp(`\\b(?:run|bun|npm|pnpm|yarn)\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(text)) ||
-      Object.values(scripts).some(command => command.length >= 8 && text.includes(command))
-    if (!runsOne) problems.push(`it names none of the scripts (${names.slice(0, 5).join(', ')})`)
+      names.some(name => new RegExp(`\\b(?:run|bun|npm|pnpm|yarn)\\s+${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(code)) ||
+      Object.values(scripts).some(command => command.length >= 8 && code.includes(command)) ||
+      (DOCKER_RUN.test(code) && co.files.some(file => /(^|\/)(Dockerfile|(docker-)?compose(\.[\w-]+)?\.ya?ml)$/.test(file)))
+    if (!runsOne) problems.push(`it names none of the scripts (${names.slice(0, 5).join(', ')}), nor runs the repo's Docker setup`)
   }
   if (problems.length) return { state: 'fail', evidence: `${path}: ${problems.join('; ')}` }
   return {

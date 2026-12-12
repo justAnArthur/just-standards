@@ -4,8 +4,8 @@ import { checkout, isOutcome, trackedAbove } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
 import { LOCKFILES, lockfilesOf, type Manifest, manifestsOf, readLockfile } from '../../lockfiles.ts'
 
-/** A version the registry serves: not a workspace link, a path, a git URL, a tarball or an alias to another package. */
-const REGISTRY = (spec: string) => !/^(workspace:|file:|link:|portal:|npm:|git|github:|https?:|catalog:)|\//.test(spec.trim())
+/** A version the registry serves: not a workspace link, a path, a git URL, a tarball or an alias to another package (a pnpm `catalog:` range is the registry's, set in pnpm-workspace.yaml). */
+const REGISTRY = (spec: string) => !/^(workspace:|file:|link:|portal:|npm:|git|github:|https?:)|\//.test(spec.trim())
 
 /** The registry packages a manifest asks to install: dependencies, devDependencies and optionalDependencies. */
 const asked = (m: Manifest) =>
@@ -76,6 +76,6 @@ export default async function lockfile(ctx: Context): Promise<Outcome> {
       manifests.map(m => m.path),
       3,
       ', ',
-    )} ask for`,
+    )} ${manifests.length === 1 ? 'asks' : 'ask'} for`,
   }
 }
