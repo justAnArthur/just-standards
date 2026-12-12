@@ -58,6 +58,7 @@ implies: []                       # passing this makes those not applicable (a s
 fix: auto                         # auto | propose: propose never writes code, it files a proposal
 layer: site                       # site | toolkit | ui | cms-content | infra | person: who owns the fix
 aliases: [website/og-image]       # keys it had before it moved
+merged: []                        # those aliases that were other items merged into it: their waivers don't carry over
 history: false                    # true when its check reads the repo's git history: the checkout is a full clone, never shallow
 ```
 
@@ -93,6 +94,8 @@ What a ratchet item must and mustn't do:
 **Dependencies.** `requires` must have no cycle, and an outcome or vertical item doesn't require an implementation item (nor the reverse); `implies` may cross.
 
 **Moving an item.** Give it `aliases: [old/key]`. Saved results, waivers, `std:` labels, `requires` and `--item` find it by the old key, and a business adopting the old pack keeps getting it (`standards validate` warns, saying which packs to adopt and drop).
+
+**Merging items.** When another item is merged into this one, its key goes into `aliases` and also into `merged`. It still finds the item, but a waiver saved under it doesn't waive this one (it waived a narrower check; `standards validate` names it as dropped), and a pass saved under it never counts as this item's.
 
 ## The model
 

@@ -5,7 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { type CellState, type Count, countOf, statusOf, tally } from './cells.ts'
-import { loadWorkspace, type Workspace } from '../workspace/index.ts'
+import { droppedWaivers } from '../catalog/index.ts'
+import { ConfigError, loadWorkspace, type Workspace } from '../workspace/index.ts'
 
 describe('X of Y', () => {
   test.each<[CellState, Count]>([
@@ -67,10 +68,14 @@ describe('statusOf', () => {
       waits: 'requires: [states/failing]\n',
       moved: 'aliases: [old/moved]\n',
       'moved-up': 'aliases: [old/moved-up]\n',
+      // two items merged into one: old/merged-in checked less than it does
+      'waived-moved': 'aliases: [old/waived]\n',
+      merged: 'aliases: [old/merged, old/merged-in]\nmerged: [old/merged-in]\n',
+      'merged-pass': 'aliases: [old/narrow]\nmerged: [old/narrow]\n',
     }
     await Bun.write(
       join(dir, 'businesses/acme.yml'),
-      'id: acme\nname: Acme\nassets:\n  - { id: site, kind: website, url: "https://acme.example" }\npacks: [states]\n',
+      'id: acme\nname: Acme\nassets:\n  - { id: site, kind: website, url: "https://acme.example" }\npacks: [states]\nwaivers:\n  - { item: old/merged-in, reason: we track our .env on purpose }\n  - { item: old/waived, reason: a static host }\n',
     )
     await Bun.write(join(dir, 'packs/states/pack.yml'), `id: states\nversion: 1\ntitle: States\nitems: [${Object.keys(items).join(', ')}]\n`)
     for (const [id, extra] of Object.entries(items)) await Bun.write(join(dir, `packs/states/items/${id}/item.yml`), item(id, extra))
@@ -83,6 +88,8 @@ describe('statusOf', () => {
       result('old/moved', 'pass'),
       // moved, and its check changed since
       result('old/moved-up', 'pass', 1),
+      // a pass of an item merged into another, at the same version number: a narrower check passed
+      result('old/narrow', 'pass'),
     ])
     await Bun.write(join(dir, '.state/results/acme.json'), JSON.stringify(results))
     ws = await loadWorkspace(dir)
@@ -116,5 +123,29 @@ describe('statusOf', () => {
 
   test('a pass under an alias at an older check version is pass-older', async () => {
     expect((await cell('states/moved-up')).state).toBe('pass-older')
+  })
+
+  test('a waiver under an old key keeps waiving a moved item', async () => {
+    expect((await cell('states/waived-moved')).state).toBe('waived')
+  })
+
+  test('a waiver of an item merged into another does not waive it, and validate says it was dropped', async () => {
+    expect((await cell('states/merged')).state).toBe('unchecked')
+    expect(droppedWaivers(ws)).toEqual([
+      'acme: the waiver of old/merged-in is dropped: it was merged into states/merged, which is checked; waive states/merged if that is meant',
+    ])
+  })
+
+  test('a pass of an item merged into another never counts as its pass, even at the same check version', async () => {
+    expect((await cell('states/merged-pass')).state).toBe('pass-older')
+  })
+
+  test('merged keys must be among the aliases', async () => {
+    const bad = await mkdtemp(join(tmpdir(), 'standards-merged-'))
+    await Bun.write(join(bad, 'packs/states/pack.yml'), 'id: states\nversion: 1\ntitle: States\nitems: [x]\n')
+    await Bun.write(join(bad, 'packs/states/items/x/item.yml'), item('x', 'merged: [old/x]\n'))
+    await expect(loadWorkspace(bad, join(bad, 'none'))).rejects.toThrow(ConfigError)
+    await expect(loadWorkspace(bad, join(bad, 'none'))).rejects.toThrow(/merged old\/x is not one of its aliases/)
+    await rm(bad, { recursive: true })
   })
 })

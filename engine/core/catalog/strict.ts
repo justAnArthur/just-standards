@@ -154,6 +154,22 @@ export function taxonomyProblems(ws: Workspace): string[] {
 }
 
 /**
+ * Waivers saved under the key of an item merged into another: they no longer waive anything (the merged item checks
+ * more than the waived one did), so the cell is checked. One line per waiver, naming the item to waive instead.
+ */
+export function droppedWaivers(ws: Workspace): string[] {
+  const mergedInto = new Map([...ws.packs.values()].flatMap(pack => pack.entries.flatMap(item => item.merged.map(key => [key, item.key] as const))))
+  return ws.businesses.flatMap(business =>
+    business.waivers.flatMap(waiver => {
+      const into = mergedInto.get(waiver.item)
+      return into
+        ? [`${business.id}: the waiver of ${waiver.item} is dropped: it was merged into ${into}, which is checked; waive ${into} if that is meant`]
+        : []
+    }),
+  )
+}
+
+/**
  * Businesses that adopt a pack some items moved out of, or one that is gone: they still get those items, through the
  * aliases, but should adopt the packs the items live in now. One line per business, saying what to add and drop.
  */
