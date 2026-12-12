@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { cfDecode, emailsOf, legalNames, names, validCvr, validIco, validVat, vatCandidate } from './legal.ts'
+import { cfDecode, emailsOf, legalNames, names, readLanguage, rendersInBrowser, validCvr, validIco, validVat, vatCandidate } from './legal.ts'
 
 test('IČO, CVR and VAT numbers by their format and check digits', () => {
   expect(['31322832', '35 763 469', '00151742'].map(validIco)).toEqual([true, true, true])
@@ -32,4 +32,18 @@ test("emailsOf reads an address as written, in a mailto: link, in brackets, and 
     ),
   ).toEqual(['hello@acme.de', 'sales@acme.de', 'info (at) acme (dot) de', 'office@acme.sk'])
   expect(emailsOf('Price 29 € at our shop', '<p>no address</p>')).toEqual([])
+})
+
+test('readLanguage trusts <html lang> unless the page is plainly in the language its links expect, and rendersInBrowser tells an app shell', async () => {
+  const slovak =
+    'Ochrana osobných údajov. Spracúvame údaje, ktoré nám poskytnete pri objednávke, a sú potrebné na doručenie. Ako prevádzkovateľ sme povinní ich chrániť a nie je možné ich poskytnúť tretím stranám bez vášho súhlasu. Máme tiež právo uchovávať ich, kým to vyžaduje zákon, a vy môžete žiadať ich výmaz alebo opravu.'
+  expect(readLanguage('<html lang="en">', slovak, 'sk')).toBe('sk')
+  expect(readLanguage('<html lang="en">', slovak)).toBe('en')
+  expect(readLanguage('<html lang="sk">', slovak, 'de')).toBe('sk')
+  // an English page that links a Slovak policy stays English
+  expect(
+    readLanguage('<html lang="en">', 'Our shop sells the best books in the country, and you can order them online with free delivery from us.', 'sk'),
+  ).toBe('en')
+  expect(await rendersInBrowser('<html><body><div id="root"></div><script src="/app.js"></script></body></html>')).toBe(true)
+  expect(await rendersInBrowser('<html><body><a href="/impressum">Impressum</a></body></html>')).toBe(false)
 })
