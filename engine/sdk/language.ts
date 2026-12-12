@@ -16,17 +16,24 @@ const STOPWORDS: Record<string, string[]> = {
   // not the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i): a Slovak price list's `od 39 €`
   // read as Polish
   pl: 'w się jest że jak dla są przez lub oraz także tylko może naszych czy być też jesteśmy który która które'.split(' '),
-  // not `a`, Slovak's and Czech's "and"
-  hu: 'az és hogy nem egy is van meg ha csak már mint vagy el ez de még kell minden'.split(' '),
+  hu: 'a az és hogy nem egy is van meg ha csak már mint vagy az el ez de még kell minden'.split(' '),
   nl: 'de het een en van is dat op te zijn met voor niet aan er ook als bij door naar wij uw'.split(' '),
-  // not the one- and two-letter words that are also Slovak's and Czech's commonest (a, o, e, se, no, na, do): a Slovak
-  // menu ("O portáli", "Otázky a odpovede", "e-služby") read as Portuguese
-  pt: 'os as de que em um uma para com não da dos das por mais seu sua pelo pela também'.split(' '),
+  pt: 'o a os as e de que em um uma para com não do da dos das por mais se no na seu sua'.split(' '),
   da: 'og i at det en til er som på de med han af for ikke der var mig sig men et har om vi jer'.split(' '),
   sv: 'och i att det som en på är av för med till den har de inte om ett vi kan oss eller från'.split(' '),
   fo: 'og í at er tað ein til sum á við hann hon ikki eru fyri hesin hetta vit tit frá eisini'.split(' '),
   is: 'og í að er það á til sem við ekki um en fyrir eru hann hún frá eða þú við okkur'.split(' '),
   fi: 'ja on ei se että oli kun mutta tai myös jos kuin ovat sekä tämä joka niin voi meidän'.split(' '),
+}
+
+/**
+ * The short words close languages share, so they can't tell those apart, but which are among their commonest all the same
+ * (Slovak and Czech `a`, `o`, `v`, `na`, `do`). They count for the language against every other: without them a Slovak menu
+ * ("O portáli", "Otázky a odpovede") reads as Portuguese, whose own commonest words are `o`, `a`, `do`, `na`.
+ */
+const SHARED: Record<string, string[]> = {
+  sk: 'a o v do z s k na za po od'.split(' '),
+  cs: 'a o v do z s k na za po od'.split(' '),
 }
 
 /**
@@ -61,7 +68,13 @@ export function detectLanguage(text: string, among: string[] = DETECTABLE, margi
   for (const word of words) counts.set(word, (counts.get(word) ?? 0) + 1)
   const scored = among
     .filter(language => STOPWORDS[language])
-    .map(language => ({ language, hits: [...new Set(STOPWORDS[language])].reduce((sum, word) => sum + Math.min(counts.get(word) ?? 0, PER_WORD), 0) }))
+    .map(language => ({
+      language,
+      hits: [...new Set([...(STOPWORDS[language] ?? []), ...(SHARED[language] ?? [])])].reduce(
+        (sum, word) => sum + Math.min(counts.get(word) ?? 0, PER_WORD),
+        0,
+      ),
+    }))
     .sort((a, b) => b.hits - a.hits)
   const [best, next] = scored
   if (!best || best.hits < MIN_HITS) return undefined
