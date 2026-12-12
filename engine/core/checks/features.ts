@@ -295,6 +295,8 @@ export interface JurisdictionFound {
   /** The country the imprint's address gives, for national items that aren't about the imprint. */
   imprint?: Jurisdiction
   signals: JurisdictionSignal[]
+  /** What was read, whether or not it points anywhere: the host and the page's declared language. */
+  seen: { host: string; language?: string }
   /** In words, for a result: "in the EU (sk): .sk domain, language sk, prices in EUR". */
   evidence: string
 }
@@ -362,9 +364,11 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
   const add = (signal: JurisdictionSignal | undefined) =>
     signal && !signals.some(s => s.signal === signal.signal && s.value === signal.value) && signals.push(signal)
 
-  add(tldSignal(new URL(url).hostname))
+  const host = new URL(url).hostname
+  add(tldSignal(host))
   const [root] = await select(html, 'html[lang]')
-  add(languageSignal(root?.attrs.lang?.trim()))
+  const language = root?.attrs.lang?.trim() || undefined
+  add(languageSignal(language))
   const [locale] = await select(html, 'meta[property="og:locale" i]')
   add(languageSignal(locale?.attrs.content?.trim()))
 
@@ -402,7 +406,7 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
   const evidence = signals.length
     ? `${where}${named ? ` (${named})` : ''}: ${signals.map(said).join(', ')}`
     : `${where}: no domain, language, currency or address on the home page points to a country`
-  return { eu, ...(country ? { country } : {}), ...(imprint ? { imprint } : {}), signals, evidence }
+  return { eu, ...(country ? { country } : {}), ...(imprint ? { imprint } : {}), signals, seen: { host, ...(language ? { language } : {}) }, evidence }
 }
 
 /** The jurisdiction the asset's home page points to; undefined when the page can't be read. */

@@ -20,6 +20,8 @@ import {
   ConfigError,
   expandHome,
   initWorkspace,
+  BUNDLED_PACKS,
+  loadPacks,
   loadWorkspace,
   readSources,
   removeBusiness,
@@ -44,6 +46,7 @@ import {
   requireContext,
   reviewedStatus,
   reviewRun,
+  scanReport,
   serveMcp,
   specOf,
   syncRuns,
@@ -60,7 +63,8 @@ const USAGE = `standards <command> [options]
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   status [business…]                 the saved state of every cell
-  scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary
+  scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
+                                     --json: the v1 result contract (apps/site/sample-result.md), --stream: results first
                                      (AI-judged items within STANDARDS_AI_DAILY_USD, spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -121,6 +125,7 @@ const { values: flags, positionals } = parseArgs({
     add: { type: 'boolean' },
     pack: { type: 'string', multiple: true },
     warnings: { type: 'boolean' },
+    stream: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -434,17 +439,23 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
   throw new ConfigError("usage: standards business set --json '<Business>' | business remove <id>")
 }
 
-/** The anonymous scan of a URL: each result as it lands, then the summary ("X of Y met", what needs a person). */
+/**
+ * The anonymous scan of a URL. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
+ * (apps/site/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
+ * each result as it lands, then "X of Y met" and what needs a person.
+ */
 async function scanUrl(url: string | undefined) {
-  if (!url) throw new RunError('usage: standards scan <url> [--json]')
+  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream]')
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
   await scannable(url).catch(error => {
     throw new RunError((error as Error).message)
   })
   if (!json) console.log(`\n${url}`)
+  const packs = await loadPacks([BUNDLED_PACKS])
+  const onResult = json ? (flags.stream ? (result: Result) => line({ type: 'result', ...result }) : undefined) : printResult
   try {
-    const { results: _, ...summary } = await scan(url, { onResult: printResult })
-    if (json) return line({ type: 'summary', ...summary })
+    const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}) })
+    if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
     const { met, of, manual, error } = summary.tally
     console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)
     if (summary.paused.length) console.log(paint(33, `AI checks paused: ${summary.paused.length} (${summary.paused.join(', ')})`))
