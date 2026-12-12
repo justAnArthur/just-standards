@@ -50,11 +50,24 @@ test('junk: priority on next/image rendered under an alias, a prop defaulted to 
   expect((await run({ 'components/media.tsx': media.replace('priority={priority}', 'preload={priority}') }, '16.3.5')).state).toBe('pass')
 })
 
-test('junk: revalidateTag with one argument is deprecated in 16; with a cacheLife profile it passes', async () => {
+test("junk: revalidateTag with one argument, a call's result included, needs a cacheLife profile in 16; with one it passes", async () => {
   const action = (call: string) => `'use server'\nimport { revalidateTag } from 'next/cache'\nexport async function save() {\n  ${call}\n}\n`
   const outcome = await run({ 'app/actions.ts': action("revalidateTag(tagFor('posts'))") })
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain("app/actions.ts:4 (deprecated: revalidateTag(tag) → revalidateTag(tag, 'max')")
+  expect(outcome.evidence).toContain('app/actions.ts:4 (removed: revalidateTag needs a cacheLife profile')
+  expect(outcome.evidence?.match(/app\/actions\.ts:4/g)).toHaveLength(1)
   expect((await run({ 'app/actions.ts': action("revalidateTag('posts', 'max')") })).state).toBe('pass')
   expect((await run({ 'app/actions.ts': action("revalidateTag('posts')") }, '15.5.0')).state).toBe('pass')
+})
+
+test('a 16.0.0 prerelease is held to what it already had (review of PR 87): priority from beta.0, stable cacheLife from canary.7', async () => {
+  const page =
+    'import Image from \'next/image\'\nimport { unstable_cacheLife } from \'next/cache\'\nexport default () => <Image src="/a.png" alt="" priority />\n'
+  const beta = await run({ 'app/page.tsx': page }, '16.0.0-beta.0')
+  expect(beta.state).toBe('fail')
+  expect(beta.evidence).toContain('app/page.tsx:3 (deprecated: Image priority')
+  expect(beta.evidence).not.toContain('unstable_cacheLife')
+  const canary = await run({ 'app/page.tsx': page }, '16.0.0-canary.7')
+  expect(canary.evidence).toContain('app/page.tsx:2 (deprecated: unstable_cacheLife')
+  expect((await run({ 'app/page.tsx': page }, '15.6.0-canary.60')).state).toBe('pass')
 })
