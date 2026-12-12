@@ -3,10 +3,14 @@
   "accessibility/accessibility-statement": "lawful-eu/accessibility-statement",
   "accessibility/keyboard-nav": "accessibility/keyboard",
   "ai-visibility/entity-facts": "content/facts",
-  "analytics/analytics-present": "ops/analytics",
+  "analytics/analytics-present": "measurement/analytics",
   "brand/theme-color": "brand/manifest",
+  "code-quality/no-env": "security-source/tracked-secrets",
+  "code-quality/secrets-history": "security-source/secrets-history",
+  "code-quality/tracked-secrets": "security-source/tracked-secrets",
+  "code-quality/vulns": "security-source/vulns",
   "eu-consumer/company-identity": "lawful-eu/company",
-  "eu-consumer/consent-mode": "legal-eu/consent-mode",
+  "eu-consumer/consent-mode": "measurement/consent-mode",
   "eu-consumer/cookie-consent": "lawful-eu/cookie-consent",
   "eu-consumer/email-auth": "security/email-auth",
   "eu-consumer/privacy-policy": "lawful-eu/privacy",
@@ -15,27 +19,33 @@
   "i18n/switcher-keeps-page": "i18n/switcher",
   "legal-eu/accessibility-statement": "lawful-eu/accessibility-statement",
   "legal-eu/company": "lawful-eu/company",
+  "legal-eu/consent-mode": "measurement/consent-mode",
   "legal-eu/cookie-consent": "lawful-eu/cookie-consent",
   "legal-eu/privacy": "lawful-eu/privacy",
   "legal-eu/terms": "lawful-eu/terms",
   "local-business/nap-consistent": "content/facts",
   "nextjs/async-request-apis": "nextjs/apis-current",
   "nextjs/deprecated-apis": "nextjs/apis-current",
+  "nextjs/env-vars": "security-source/env-vars",
   "nextjs/error-pages": "content/not-found",
   "nextjs/lint": "code-quality/lint",
   "nextjs/no-segment-config": "nextjs/cache-components",
   "nextjs/removed-apis": "nextjs/apis-current",
   "nextjs/use-cache-scope": "nextjs/cache-components",
+  "ops/analytics": "measurement/analytics",
+  "ops/domain-expiry": "security/domain-expiry",
+  "ops/no-console-errors": "content/no-console-errors",
+  "payload/secret": "security-source/secret",
   "performance/cwv-field": "performance/cwv",
-  "performance/no-console-errors": "ops/no-console-errors",
+  "performance/no-console-errors": "content/no-console-errors",
   "repo/agents-md": "code-quality/agents-md",
   "repo/gitignore": "code-quality/gitignore",
-  "repo/no-env": "code-quality/no-env",
-  "scanners/dependency-vulns": "code-quality/vulns",
+  "repo/no-env": "security-source/tracked-secrets",
+  "scanners/dependency-vulns": "security-source/vulns",
   "scanners/html-valid": "content/html-valid",
   "scanners/lint-clean": "code-quality/lint",
   "scanners/observatory": "security/observatory",
-  "scanners/secrets-history": "code-quality/secrets-history",
+  "scanners/secrets-history": "security-source/secrets-history",
   "scanners/typecheck-clean": "code-quality/typecheck",
   "security/frame-protection": "security/headers",
   "security/permissions-policy": "security/hardening-headers",
@@ -49,7 +59,7 @@
   "sharing/twitter-card": "sharing/og-tags",
   "website/canonical-host": "seo/canonical-host",
   "website/charset": "content/charset",
-  "website/domain-expiry": "ops/domain-expiry",
+  "website/domain-expiry": "security/domain-expiry",
   "website/hero": "content/hero",
   "website/html-lang": "accessibility/html-lang",
   "website/icons": "brand/icons",
@@ -73,14 +83,19 @@
    "content/facts"
   ],
   "analytics": [
-   "ops/analytics"
+   "measurement/analytics"
+  ],
+  "code-quality": [
+   "security-source/secrets-history",
+   "security-source/tracked-secrets",
+   "security-source/vulns"
   ],
   "eu-consumer": [
    "lawful-eu/company",
    "lawful-eu/cookie-consent",
    "lawful-eu/privacy",
    "lawful-eu/terms",
-   "legal-eu/consent-mode",
+   "measurement/consent-mode",
    "security/email-auth",
    "security/security-txt"
   ],
@@ -89,29 +104,39 @@
    "lawful-eu/company",
    "lawful-eu/cookie-consent",
    "lawful-eu/privacy",
-   "lawful-eu/terms"
+   "lawful-eu/terms",
+   "measurement/consent-mode"
   ],
   "local-business": [
    "content/facts"
   ],
   "nextjs": [
    "code-quality/lint",
-   "content/not-found"
+   "content/not-found",
+   "security-source/env-vars"
+  ],
+  "ops": [
+   "content/no-console-errors",
+   "measurement/analytics",
+   "security/domain-expiry"
+  ],
+  "payload": [
+   "security-source/secret"
   ],
   "performance": [
-   "ops/no-console-errors"
+   "content/no-console-errors"
   ],
   "repo": [
    "code-quality/agents-md",
    "code-quality/gitignore",
-   "code-quality/no-env"
+   "security-source/tracked-secrets"
   ],
   "scanners": [
    "code-quality/lint",
-   "code-quality/secrets-history",
    "code-quality/typecheck",
-   "code-quality/vulns",
    "content/html-valid",
+   "security-source/secrets-history",
+   "security-source/vulns",
    "security/observatory"
   ],
   "seo": [
@@ -127,7 +152,7 @@
    "content/charset",
    "content/hero",
    "content/not-found",
-   "ops/domain-expiry",
+   "security/domain-expiry",
    "security/headers",
    "security/tls",
    "seo/canonical-host",
@@ -136,5 +161,9 @@
    "seo/sitemap",
    "sharing/og-image"
   ]
- }
+ },
+ "merged": [
+  "code-quality/no-env",
+  "repo/no-env"
+ ]
 }

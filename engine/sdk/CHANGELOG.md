@@ -4,6 +4,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **`merged` in item.yml**, for an item that other items were merged into (not just moved): it lists those of its
+  `aliases` that were other items (`merged: [code-quality/no-env, repo/no-env]` on `security-source/tracked-secrets`).
+  They still resolve like any alias (results, `requires`, labels, `--item`, a pack that adopted them), but a waiver saved
+  under one no longer waives the item (it waived a narrower check), and a pass saved under one never counts as the
+  item's, even at the same version: the cell is checked, and `standards validate` names each such waiver as dropped. A
+  merged key that isn't among the item's aliases fails loading. `standards workspace --json` lists them as `merged`,
+  and the web app drops their waivers and switches-off when it renames stored keys.
 - **New helpers** (additive; every existing export is unchanged):
   - `lookup(name, type)` and the type `DnsType` from `just-standards/sdk`: DNS records over DNS-over-HTTPS. A resolver
     that can't answer (SERVFAIL, REFUSED) throws instead of returning no records; the `dns` check kind reports it as
@@ -12,6 +19,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
     nodes (top level, `@graph`, `mainEntity`), and how to tell a node `jsonLdNodes` found nested.
   - `fakeJudge(...answers)` from `just-standards/sdk/testing/judge`: a stand-in for the AI judge in tests.
   - `site(...).ctx(path, item)` takes the item's fields a check reads, such as `{ cost: 'model' }`.
+  - `just-standards/sdk/lockfiles`: the exact versions a lockfile pins (`parseLockfile`, `readLockfile`, `lockfilesFor`,
+    `lockfilesOf`, `LOCKFILES`, `markDev`) and the package.json files that ask for them (`manifestsOf`,
+    `productionRoots`, `NESTED_SKIP`), read without installing anything. Moved from the code-quality pack, as the
+    security-source pack reads lockfiles too.
+  - `perPayloadAppOrNa(ctx, each)`, the type `Applies` and `callArgs(code, name)` from `just-standards/sdk/payload`:
+    `perPayloadApp` where an app may not apply (`na` when none does, never a pass), and the `{…}` argument of each call
+    to a function. Moved from the payload pack, as the security-source pack's `secret` uses them too.
 - **`manual`, a fifth result state.** A check may return `{ state: 'manual', evidence }` when automation can't decide;
   the evidence says what a person must look at. It counts in neither X nor Y, never blocks the items that `requires` it,
   and a fix run doesn't send its worker back for it. Code that switches over `Outcome['state']` exhaustively needs a

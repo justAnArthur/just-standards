@@ -395,18 +395,18 @@ describe('packs: the account’s, and what each business switches', () => {
     await setUp()
     await pickRepos(db, 'arthur', 'utegsk', [1, 2])
     await setPacks(db, 'arthur', 'utegsk', ['seo', 'brand'])
-    await setBusinessPacks(db, 'arthur', 'www', ['seo', 'legal-eu', 'nope'])
+    await setBusinessPacks(db, 'arthur', 'www', ['seo', 'lawful-eu', 'nope'])
     let www = await adoptionOf(db, await idOf('www'))
-    expect(www.defaults).toEqual(['legal-eu', 'seo'])
+    expect(www.defaults).toEqual(['lawful-eu', 'seo'])
     expect(www.switches).toEqual([
       { pack: 'brand', on: false },
-      { pack: 'legal-eu', on: true },
+      { pack: 'lawful-eu', on: true },
     ])
     // The other business still follows the account.
     expect((await adoptionOf(db, await idOf('api'))).defaults).toEqual(['brand', 'seo'])
     await setPacks(db, 'arthur', 'utegsk', ['seo', 'brand', 'sharing'])
     www = await adoptionOf(db, await idOf('www'))
-    expect(www.defaults).toEqual(['legal-eu', 'seo', 'sharing'])
+    expect(www.defaults).toEqual(['lawful-eu', 'seo', 'sharing'])
     await expect(setBusinessPacks(db, 'arthur', 'www', ['nope'])).rejects.toThrow(/at least one/)
     await expect(setBusinessPacks(db, 'stranger', 'www', ['seo'])).rejects.toBeInstanceOf(NotAllowed)
   })

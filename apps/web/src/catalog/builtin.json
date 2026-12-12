@@ -27,6 +27,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -151,6 +152,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -242,6 +244,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -323,6 +326,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -452,6 +456,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -571,6 +576,7 @@
     "aliases": [
      "seo/image-alt"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -655,6 +661,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -780,6 +787,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -882,6 +890,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1065,6 +1074,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1198,6 +1208,7 @@
     "aliases": [
      "website/html-lang"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1289,6 +1300,7 @@
     "aliases": [
      "website/viewport"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1370,6 +1382,7 @@
     "aliases": [
      "accessibility/keyboard-nav"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1474,6 +1487,7 @@
     "implies": [],
     "layer": "ui",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1603,6 +1617,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1701,6 +1716,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1856,6 +1872,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -1950,6 +1967,7 @@
     "aliases": [
      "website/llms-txt"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2006,6 +2024,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2082,6 +2101,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2155,6 +2175,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2287,6 +2308,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "When the code, the docs and the people use different words for one thing, every change starts with translation; a written glossary is domain-driven design's ubiquitous language, a craft practice with no authority behind it.",
@@ -2344,6 +2366,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "A folder of dozens of ungrouped files has no shape: a reader or an agent must open them one by one to learn what belongs together. No authority sets the rule; it is the craft's.",
@@ -2401,6 +2424,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "An import past a module's entry file couples the caller to its internals, and folders importing each other can't change, be tested or move apart. No authority sets the rule; it is the craft's.",
@@ -2507,6 +2531,7 @@
     "aliases": [
      "website/icons"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2602,6 +2627,7 @@
      "brand/theme-color",
      "website/theme-color"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2700,9 +2726,9 @@
  },
  {
   "id": "code-quality",
-  "version": 9,
+  "version": 10,
   "title": "Code quality",
-  "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
+  "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
   "items": [
    {
@@ -2728,6 +2754,7 @@
      "scanners/lint-clean",
      "nextjs/lint"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2822,6 +2849,7 @@
     "aliases": [
      "scanners/typecheck-clean"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2892,6 +2920,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2965,91 +2994,6 @@
     "since": 2
    },
    {
-    "id": "vulns",
-    "version": 2,
-    "title": "No known critical or high vulnerability in the locked dependencies",
-    "label": "dependency vulns",
-    "why": "A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release) is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical), fixed or not, in the versions every committed lockfile pins (bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock; a monorepo's root one and each app's own), never package.json's ranges. Moderate advisories in production dependencies are named as should-fix in the evidence; the rest are counted. A repo without npm dependencies is n/a; dependencies without a committed lockfile fail.",
-    "applies_to": [
-     "repo"
-    ],
-    "group": "deps",
-    "tags": [
-     "security"
-    ],
-    "severity": "must",
-    "strength": "external",
-    "scope": "repo",
-    "implies": [],
-    "fix": "auto",
-    "layer": "site",
-    "aliases": [
-     "scanners/dependency-vulns"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "OSV API: POST /v1/querybatch",
-       "url": "https://google.github.io/osv.dev/post-v1-querybatch/",
-       "type": "official-docs"
-      },
-      {
-       "title": "OSV API: GET /v1/vulns/{id}",
-       "url": "https://google.github.io/osv.dev/get-v1-vulns/",
-       "type": "official-docs"
-      },
-      {
-       "title": "OSV schema (severity, affected ranges)",
-       "url": "https://ossf.github.io/osv-schema/",
-       "type": "spec"
-      },
-      {
-       "title": "CVSS v3.1 specification",
-       "url": "https://www.first.org/cvss/v3-1/specification-document",
-       "type": "spec"
-      }
-     ]
-    },
-    "runs_on": "source",
-    "cost": "free",
-    "level": "app",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "sources": [
-     {
-      "title": "OSV API: POST /v1/querybatch",
-      "url": "https://google.github.io/osv.dev/post-v1-querybatch/"
-     },
-     {
-      "title": "OSV API: GET /v1/vulns/{id}",
-      "url": "https://google.github.io/osv.dev/get-v1-vulns/"
-     },
-     {
-      "title": "OSV schema (severity, affected ranges)",
-      "url": "https://ossf.github.io/osv-schema/"
-     },
-     {
-      "title": "CVSS v3.1 specification",
-      "url": "https://www.first.org/cvss/v3-1/specification-document"
-     }
-    ],
-    "pack": "code-quality",
-    "key": "code-quality/vulns",
-    "since": 1
-   },
-   {
     "id": "lockfile",
     "version": 1,
     "title": "One committed lockfile pins every package the repo installs",
@@ -3070,6 +3014,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3148,6 +3093,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3225,6 +3171,7 @@
     "aliases": [
      "repo/agents-md"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3294,6 +3241,7 @@
     "aliases": [
      "repo/gitignore"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3349,239 +3297,6 @@
     "since": 1
    },
    {
-    "id": "no-env",
-    "version": 2,
-    "title": "No tracked .env files",
-    "label": "no .env",
-    "why": "a committed .env file, anywhere in the repo, leaks secrets to everyone who can read it and stays in the history",
-    "applies_to": [
-     "repo"
-    ],
-    "group": "secrets",
-    "tags": [
-     "security"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "repo",
-    "implies": [],
-    "fix": "auto",
-    "layer": "site",
-    "aliases": [
-     "repo/no-env"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "GitHub Docs: Removing sensitive data from a repository",
-       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository",
-       "type": "official-docs"
-      },
-      {
-       "title": "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)",
-       "url": "https://nextjs.org/docs/app/guides/production-checklist",
-       "type": "official-docs",
-       "section": "During development > Security"
-      },
-      {
-       "title": "OWASP Secrets Management Cheat Sheet",
-       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
-       "type": "official-docs"
-      }
-     ]
-    },
-    "runs_on": "source",
-    "cost": "free",
-    "level": "repo",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "repo",
-     "expect": [
-      {
-       "glob": "**/.env{,.*,_*}",
-       "min": 1,
-       "max": 0,
-       "except": [
-        "**/.env.example",
-        "**/.env.sample",
-        "**/.env.template",
-        "**/.env.*.example",
-        "**/.env.dist"
-       ]
-      }
-     ]
-    },
-    "category": "security",
-    "sources": [
-     {
-      "title": "GitHub Docs: Removing sensitive data from a repository",
-      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
-     },
-     {
-      "title": "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)",
-      "url": "https://nextjs.org/docs/app/guides/production-checklist"
-     },
-     {
-      "title": "OWASP Secrets Management Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
-     }
-    ],
-    "pack": "code-quality",
-    "key": "code-quality/no-env",
-    "since": 1
-   },
-   {
-    "id": "tracked-secrets",
-    "version": 3,
-    "title": "No secret in any tracked file",
-    "label": "tracked secrets",
-    "why": "A key committed under another name than `.env` (in `.env.example`, `config.json`, `.envrc`, a source file) leaks to everyone who can read the repo just the same, and `secrets/no-env` doesn't see it. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, and no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI). A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, never the value.",
-    "applies_to": [
-     "repo"
-    ],
-    "group": "secrets",
-    "tags": [
-     "security"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "repo",
-    "implies": [],
-    "fix": "auto",
-    "layer": "site",
-    "aliases": [],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "OWASP Secrets Management Cheat Sheet",
-       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
-       "type": "official-docs"
-      },
-      {
-       "title": "GitHub Docs: Supported secret scanning patterns",
-       "url": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns",
-       "type": "official-docs"
-      },
-      {
-       "title": "Gitleaks (rules and gitleaks:allow)",
-       "url": "https://github.com/gitleaks/gitleaks",
-       "type": "official-docs"
-      }
-     ]
-    },
-    "runs_on": "source",
-    "cost": "free",
-    "level": "repo",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "sources": [
-     {
-      "title": "OWASP Secrets Management Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
-     },
-     {
-      "title": "GitHub Docs: Supported secret scanning patterns",
-      "url": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns"
-     },
-     {
-      "title": "Gitleaks (rules and gitleaks:allow)",
-      "url": "https://github.com/gitleaks/gitleaks"
-     }
-    ],
-    "pack": "code-quality",
-    "key": "code-quality/tracked-secrets",
-    "since": 2
-   },
-   {
-    "id": "secrets-history",
-    "version": 4,
-    "title": "No secret in the repo's git history",
-    "label": "secrets in history",
-    "why": "A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit of every branch and tag (not only HEAD). The repo's own `.gitleaks.toml` is not applied, so its allowlist can't silence the scan; a finding that was rotated is listed in `.gitleaksignore` and named in the evidence as one to confirm.",
-    "applies_to": [
-     "repo"
-    ],
-    "group": "secrets",
-    "tags": [
-     "security"
-    ],
-    "severity": "must",
-    "strength": "external",
-    "scope": "repo",
-    "implies": [],
-    "fix": "propose",
-    "layer": "person",
-    "aliases": [
-     "scanners/secrets-history"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Gitleaks",
-       "url": "https://github.com/gitleaks/gitleaks",
-       "type": "official-docs"
-      },
-      {
-       "title": "GitHub: removing sensitive data from a repository",
-       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository",
-       "type": "official-docs"
-      }
-     ]
-    },
-    "runs_on": "source",
-    "cost": "free",
-    "level": "repo",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": true,
-    "tools": [
-     "gitleaks"
-    ],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "sources": [
-     {
-      "title": "Gitleaks",
-      "url": "https://github.com/gitleaks/gitleaks"
-     },
-     {
-      "title": "GitHub: removing sensitive data from a repository",
-      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
-     }
-    ],
-    "pack": "code-quality",
-    "key": "code-quality/secrets-history",
-    "since": 1
-   },
-   {
     "id": "duplication",
     "version": 1,
     "title": "Little duplicated code",
@@ -3602,6 +3317,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "Copied code is fixed in one copy and forgotten in the others, so the same bug ships twice and every change costs double; no authority sets a threshold, so the 5% bar is the craft's.",
@@ -3660,6 +3376,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3709,6 +3426,12 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": "moved",
+    "notes": "Safe's items move to security-source, the Safe pack that reads the repo, old keys kept as aliases: vulns, tracked-secrets and secrets-history (nothing measured changed in vulns and secrets-history). no-env is merged into security-source/tracked-secrets, which keeps its rule unchanged (any tracked env file a program loads is a finding, whatever it holds); code-quality/no-env (and repo/no-env) is a merged alias of it: results and --item find it, but a waiver of no-env doesn't waive tracked-secrets. A business adopting code-quality keeps getting the moved items, and standards validate says to adopt security-source. lockfiles.ts moved into the SDK (just-standards/sdk/lockfiles), as security-source/vulns reads lockfiles too."
+   },
    {
     "version": 9,
     "date": "2026-12-12",
@@ -3768,9 +3491,9 @@
  },
  {
   "id": "content",
-  "version": 9,
+  "version": 10,
   "title": "Content",
-  "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
+  "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
   "items": [
    {
@@ -3795,6 +3518,7 @@
      "website/not-found",
      "nextjs/error-pages"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3862,6 +3586,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "An error page should say in plain words what went wrong and offer a way on; a 404 with no message or no link home is a dead end.",
@@ -3925,6 +3650,7 @@
      "ai-visibility/entity-facts",
      "local-business/nap-consistent"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4002,6 +3728,7 @@
     "aliases": [
      "website/charset"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4069,6 +3796,7 @@
     "aliases": [
      "scanners/html-valid"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4152,6 +3880,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4210,6 +3939,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4289,6 +4019,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4357,6 +4088,7 @@
     "aliases": [
      "website/hero"
     ],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next.",
@@ -4412,6 +4144,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4469,6 +4202,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4518,11 +4252,89 @@
     "pack": "content",
     "key": "content/promo-freshness",
     "since": 1
+   },
+   {
+    "id": "no-console-errors",
+    "version": 2,
+    "title": "No JavaScript errors on the home page and four others, scrolled to the end",
+    "label": "console errors",
+    "why": "an uncaught exception or a failed resource is a feature that broke silently, such as a form that doesn't send, a gallery that doesn't open, a tag that doesn't fire",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "runtime",
+    "tags": [
+     "ops"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [
+     "performance/no-console-errors",
+     "ops/no-console-errors"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
+       "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "console": {}
+      }
+     ],
+     "script": "check.ts"
+    },
+    "category": "ops",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
+      "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console"
+     }
+    ],
+    "pack": "content",
+    "key": "content/no-console-errors",
+    "since": 10
    }
   ],
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": "moved",
+    "notes": "Moved from ops, which dissolves (standards-review/trustworthy.md, section 4), old key kept as an alias: ops/no-console-errors → content/no-console-errors (v2, nothing measured changed, still should), in its own group, runtime. A feature that broke silently (a form that doesn't send, a gallery that doesn't open) is what a site that looks finished and complete is about. A business adopting ops keeps getting it, and standards validate says to adopt content."
+   },
    {
     "version": 9,
     "date": "2026-12-12",
@@ -4607,6 +4419,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4677,6 +4490,7 @@
     "aliases": [
      "seo/hreflang"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4736,6 +4550,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4796,6 +4611,7 @@
     "aliases": [
      "i18n/switcher-keeps-page"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4854,6 +4670,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4990,6 +4807,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5066,6 +4884,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5166,6 +4985,7 @@
      "legal-eu/cookie-consent",
      "eu-consumer/cookie-consent"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5280,6 +5100,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5373,6 +5194,7 @@
      "legal-eu/company",
      "eu-consumer/company-identity"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5440,6 +5262,7 @@
      "legal-eu/privacy",
      "eu-consumer/privacy-policy"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5528,6 +5351,7 @@
      "legal-eu/terms",
      "eu-consumer/terms"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5602,6 +5426,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5670,6 +5495,7 @@
      "legal-eu/accessibility-statement",
      "accessibility/accessibility-statement"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5772,6 +5598,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -5852,168 +5679,6 @@
   "source": "built-in"
  },
  {
-  "id": "legal-eu",
-  "version": 9,
-  "title": "Google Consent Mode (leaving Lawful)",
-  "description": "What is left of legal-eu after its split by jurisdiction into lawful-eu, lawful-de and lawful-sk: consent-mode, which checks Google's Ads policy, not the law (the law's part, nothing tracks before consent, is lawful-eu/cookie-consent). It moves to the pack that holds the site's analytics when that area takes it; until then this pack holds it alone.",
-  "kind": "outcome",
-  "items": [
-   {
-    "id": "consent-mode",
-    "version": 2,
-    "title": "Google tags start with Consent Mode v2 denied",
-    "label": "consent mode",
-    "why": "without Consent Mode v2 defaults of \"denied\" before any choice, Google tags store and send identifiers before consent, and since March 2024 Google Ads stops using conversions and audiences from the EEA that carry no consent signals",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "consent",
-    "tags": [
-     "privacy"
-    ],
-    "severity": "should",
-    "strength": "substance",
-    "scope": "home",
-    "implies": [],
-    "fix": "propose",
-    "layer": "site",
-    "aliases": [
-     "eu-consumer/consent-mode"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Google Tag Platform: Set up consent mode on websites",
-       "url": "https://developers.google.com/tag-platform/security/guides/consent",
-       "type": "official-docs"
-      },
-      {
-       "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
-       "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode",
-       "type": "official-docs"
-      },
-      {
-       "title": "Google: EU user consent policy",
-       "url": "https://www.google.com/about/company/user-consent-policy/",
-       "type": "official-docs"
-      },
-      {
-       "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5",
-       "type": "law",
-       "section": "Art. 5"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu"
-    ],
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "daily",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "marketing",
-    "check": {
-     "kind": "browser",
-     "pages": [
-      "/"
-     ],
-     "sample": 0,
-     "viewport": "mobile",
-     "reduced_motion": false,
-     "axe": false,
-     "expect": [],
-     "script": "check.ts"
-    },
-    "category": "privacy",
-    "sources": [
-     {
-      "title": "Google Tag Platform: Set up consent mode on websites",
-      "url": "https://developers.google.com/tag-platform/security/guides/consent"
-     },
-     {
-      "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
-      "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode"
-     },
-     {
-      "title": "Google: EU user consent policy",
-      "url": "https://www.google.com/about/company/user-consent-policy/"
-     },
-     {
-      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/consent-mode",
-    "since": 2
-   }
-  ],
-  "area": "lawful",
-  "verified": false,
-  "changelog": [
-   {
-    "version": 9,
-    "date": "2026-12-12",
-    "change": [
-     "moved",
-     "removed"
-    ],
-    "notes": "Split by jurisdiction. Moved, old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu; a business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu. Removed: adr (old key eu-consumer/adr-info). No EU law asks every trader for an ADR notice (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR, and national law decides who is), and the item it became, lawful-sk/adr, checks Slovak law, so it keeps no alias here: a business that sells under Slovak law adopts lawful-sk, under German law lawful-de (dispute-resolution, VSBG § 36). consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
-   },
-   {
-    "version": 8,
-    "date": "2026-12-12",
-    "change": "editorial",
-    "notes": "The model (no check changed, no item version bumped): the pack's area is lawful; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); every item names its jurisdictions, and consent-mode cites ePrivacy Article 5(3), the law its why rests on."
-   },
-   {
-    "version": 7,
-    "date": "2026-12-10",
-    "notes": "company v3, accessibility-statement v3, privacy v3, terms v4 (fix): a streamed page is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied; a legal page whose text streams in is no longer taken for a soft 404. adr v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."
-   },
-   {
-    "version": 6,
-    "date": "2026-12-08",
-    "notes": "company (fix): an ID label translated with the original in brackets (`Company ID (IČO) 52910822`, `Firmennummer (IČO)`, `Tax ID (DIČ)`) is read; inline footer spans written with nothing between them no longer glue into one word; each valid ID is given to the judge with the company named before it (`registered`), so a sister company's IČO isn't taken for the operator's."
-   },
-   {
-    "version": 5,
-    "date": "2026-12-06",
-    "notes": "terms (v3): the price, withdrawal and complaints are asked only of a site that sells (a price, a cart, checkout or booking link, Product/Offer JSON-LD); terms of use elsewhere need only be a page to read; word edges read accented letters (Hungarian ár). privacy: Dutch, Swedish, Finnish, Portuguese and Romanian word lists; in a language without one, only the length, language and controller are judged and the evidence says so; the controller may be any company or valid ID the policy names, and a footer credit (Web vytvorilo, Made by) is never the operator. company: words after a VAT label are judged only when they are a VAT number with a known prefix (UK GB, Swiss CHE and Norwegian numbers too); more legal forms (AB, Oy, d.o.o., S.L., SIA, OÜ…); a sole trader's or municipality's name before a valid IČO counts; KvK, RCS, Org.nr and CVR-nr. labels; UK and Polish postcodes. The SDK's legal-page link words read nl, sv, fi, pt and ro."
-   },
-   {
-    "version": 4,
-    "date": "2026-12-06",
-    "notes": "Strict. cookie-consent and consent-mode run on every site (no trackers gate: the browser sees the real requests). cookie-consent: a site that tracks at any point (before a choice, after scrolling) needs a banner with reject on its first layer, and rejecting must hold on the next page too; the accept path, from a fresh start, is named in the evidence. consent-mode fails an update that grants consent before any choice, and is na without Google tags. The policies are read, not just linked. privacy (must again, v2): the policy each crawled page links is an HTML page in that page's language, 250 words or more, naming the controller as the site names its operator, the purposes and three of the data subject's rights; a soft 404, the home page again, a PDF or a one-liner fails. terms (must again, v2): the linked terms are HTML pages in the home page's language that cover the price, withdrawal or cancellation, and complaints. accessibility-statement (v2): linked from every crawled page, with the standard, a conformance status, a way to report a barrier and a date. company (v2): IČO check digits, IČ DPH = SK + DIČ and EU VAT formats are checked before the AI judge, which now reads only the extracted facts, never the pages. adr (v2): a stale ODR link or no sentence about dispute resolution fails without the judge, which reads only the extracted sentences. Recipes name the owning layer and the forbidden shortcuts; must items have a reviewer's verify.md."
-   },
-   {
-    "version": 3,
-    "date": "2026-12-06",
-    "notes": "Renamed from eu-consumer. Items in groups (consent, identity, policies); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: eu-consumer/consent-mode → legal-eu/consent-mode; eu-consumer/cookie-consent → legal-eu/cookie-consent; eu-consumer/company-identity → legal-eu/company; accessibility/accessibility-statement → legal-eu/accessibility-statement; eu-consumer/adr-info → legal-eu/adr; eu-consumer/privacy-policy → legal-eu/privacy; eu-consumer/terms → legal-eu/terms."
-   },
-   {
-    "version": 1,
-    "date": "2026-11-21",
-    "notes": "First version: privacy policy on every sampled page, terms from the home page, company identity and ADR information (AI), security.txt, SPF and DMARC."
-   },
-   {
-    "version": 2,
-    "date": "2026-11-21",
-    "notes": "cookie-consent (must) and consent-mode (should), checked in a real browser: nothing tracks before a choice, reject is on the first layer and works, Google tags start with Consent Mode v2 denied."
-   }
-  ],
-  "strict": true,
-  "source": "built-in"
- },
- {
   "id": "local-business",
   "version": 7,
   "title": "Local business",
@@ -6039,6 +5704,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6106,6 +5772,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6164,6 +5831,7 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6240,6 +5908,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6325,8 +5994,198 @@
   "source": "built-in"
  },
  {
+  "id": "measurement",
+  "version": 1,
+  "title": "Measurement",
+  "description": "Whether the owner can see what visitors do on the site: an analytics tool that sends a pageview, after consent where it needs one, and Google tags that start with Consent Mode v2 denied, so Google Ads keeps the EEA conversions it measures. One fix site, the site's tag setup. Checked in a real browser on the home page.",
+  "kind": "outcome",
+  "items": [
+   {
+    "id": "analytics",
+    "version": 3,
+    "title": "The home page sends an analytics pageview, after consent where it needs one",
+    "label": "analytics",
+    "why": "without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild, or a loader that never sends a hit, goes unnoticed for months",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "measurement",
+    "tags": [
+     "analytics"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "site",
+    "aliases": [
+     "analytics/analytics-present",
+     "ops/analytics"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "practice",
+     "why": "A site whose owner can't see which pages and campaigns bring visitors and enquiries can't tell what works; a tool that loads but never sends a hit measures nothing.",
+     "references": [
+      {
+       "title": "Google Analytics: Set up Analytics for a website and/or app (verify in the Realtime report)",
+       "url": "https://support.google.com/analytics/answer/9304153"
+      },
+      {
+       "title": "Google Tag Platform: Set up consent mode on websites",
+       "url": "https://developers.google.com/tag-platform/security/guides/consent"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "marketing",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 0,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "analytics",
+    "fix": "auto",
+    "sources": [],
+    "pack": "measurement",
+    "key": "measurement/analytics",
+    "since": 1
+   },
+   {
+    "id": "consent-mode",
+    "version": 2,
+    "title": "Google tags start with Consent Mode v2 denied",
+    "label": "consent mode",
+    "why": "without Consent Mode v2 defaults of \"denied\" before any choice, Google tags store and send identifiers before consent, and since March 2024 Google Ads stops using conversions and audiences from the EEA that carry no consent signals",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "measurement",
+    "tags": [
+     "privacy"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [
+     "eu-consumer/consent-mode",
+     "legal-eu/consent-mode"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Tag Platform: Set up consent mode on websites",
+       "url": "https://developers.google.com/tag-platform/security/guides/consent",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
+       "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google: EU user consent policy",
+       "url": "https://www.google.com/about/company/user-consent-policy/",
+       "type": "official-docs"
+      },
+      {
+       "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5",
+       "type": "law",
+       "section": "Art. 5"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "marketing",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 0,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "privacy",
+    "sources": [
+     {
+      "title": "Google Tag Platform: Set up consent mode on websites",
+      "url": "https://developers.google.com/tag-platform/security/guides/consent"
+     },
+     {
+      "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
+      "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode"
+     },
+     {
+      "title": "Google: EU user consent policy",
+      "url": "https://www.google.com/about/company/user-consent-policy/"
+     },
+     {
+      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
+     }
+    ],
+    "pack": "measurement",
+    "key": "measurement/consent-mode",
+    "since": 1
+   }
+  ],
+  "area": "converts",
+  "verified": false,
+  "changelog": [
+   {
+    "version": 1,
+    "date": "2026-12-12",
+    "change": [
+     "moved",
+     "editorial"
+    ],
+    "notes": "First version, the first pack of Converts: can the owner see whether visitors do what the site is for. Moved, old keys kept as aliases, nothing measured changed: ops/analytics → measurement/analytics (v3, should; ops dissolves, standards-review/trustworthy.md section 4) and legal-eu/consent-mode → measurement/consent-mode (v2, should; it checks Google's EU user consent policy and Ads measurement, not the law, standards-review/lawful.md decision 1; the law's part, nothing tracks before consent, is lawful-eu/cookie-consent). Editorial: both sit in one group, measurement, as the tag setup is one fix site (consent-mode was in consent); analytics' recipe names lawful-eu/cookie-consent, the key that item has now. ops and legal-eu are retired with this move: a business adopting either keeps getting every item through the aliases (security/domain-expiry, content/no-console-errors, the lawful-eu items and these two), and standards validate says which packs to adopt instead."
+   }
+  ],
+  "strict": true,
+  "source": "built-in"
+ },
+ {
   "id": "nextjs",
-  "version": 11,
+  "version": 12,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -6354,6 +6213,7 @@
      "nextjs/deprecated-apis",
      "nextjs/removed-apis"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6446,6 +6306,7 @@
      "nextjs/no-segment-config",
      "nextjs/use-cache-scope"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6516,94 +6377,6 @@
     "since": 4
    },
    {
-    "id": "env-vars",
-    "version": 2,
-    "title": "Secrets stay server-side, the browser reads only NEXT_PUBLIC_",
-    "label": "env vars",
-    "why": "a NEXT_PUBLIC_ variable is inlined into the JavaScript every visitor downloads, so a token or secret under that prefix is published; and any other variable read in a Client Component is an empty string there",
-    "applies_to": [
-     "repo"
-    ],
-    "group": "config",
-    "tags": [
-     "security"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "repo",
-    "implies": [],
-    "layer": "site",
-    "aliases": [],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Next.js docs, Production Checklist (Environment Variables)",
-       "url": "https://nextjs.org/docs/app/guides/production-checklist",
-       "type": "official-docs"
-      },
-      {
-       "title": "Next.js docs, How to use environment variables",
-       "url": "https://nextjs.org/docs/app/guides/environment-variables",
-       "type": "official-docs"
-      },
-      {
-       "title": "Next.js docs, Server and Client Components (Preventing environment poisoning)",
-       "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components",
-       "type": "official-docs"
-      },
-      {
-       "title": "Next.js docs, Data Security",
-       "url": "https://nextjs.org/docs/app/guides/data-security",
-       "type": "official-docs"
-      }
-     ]
-    },
-    "stacks": [
-     {
-      "name": "next"
-     }
-    ],
-    "runs_on": "source",
-    "cost": "free",
-    "level": "app",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "Next.js docs, Production Checklist (Environment Variables)",
-      "url": "https://nextjs.org/docs/app/guides/production-checklist"
-     },
-     {
-      "title": "Next.js docs, How to use environment variables",
-      "url": "https://nextjs.org/docs/app/guides/environment-variables"
-     },
-     {
-      "title": "Next.js docs, Server and Client Components (Preventing environment poisoning)",
-      "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components"
-     },
-     {
-      "title": "Next.js docs, Data Security",
-      "url": "https://nextjs.org/docs/app/guides/data-security"
-     }
-    ],
-    "pack": "nextjs",
-    "key": "nextjs/env-vars",
-    "since": 2
-   },
-   {
     "id": "image-config",
     "version": 2,
     "title": "The image optimizer serves only the site's own image hosts",
@@ -6622,6 +6395,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6692,6 +6466,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6764,6 +6539,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6834,6 +6610,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6914,6 +6691,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6985,6 +6763,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7057,6 +6836,7 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7131,6 +6911,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7186,6 +6967,12 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": "moved",
+    "notes": "env-vars moves to security-source, the Safe pack that reads the repo, old key kept as an alias: a secret behind NEXT_PUBLIC_ is published to every visitor, an exposure, not maintainability. Nothing measured changed (v2, must, still only for Next.js checkouts). A business adopting nextjs keeps getting it, and standards validate says to adopt security-source."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
@@ -7248,251 +7035,8 @@
   "source": "built-in"
  },
  {
-  "id": "ops",
-  "version": 5,
-  "title": "Operations",
-  "description": "What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.",
-  "kind": "outcome",
-  "items": [
-   {
-    "id": "domain-expiry",
-    "version": 2,
-    "title": "The domain is registered for two more months",
-    "label": "domain expiry",
-    "why": "an expired domain takes the site, its e-mail and its search ranking down at once, and can be bought by someone else; a renewal that is two months out is caught while it is still a routine task",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "domain",
-    "tags": [
-     "ops"
-    ],
-    "severity": "should",
-    "strength": "external",
-    "scope": "dns",
-    "implies": [],
-    "fix": "propose",
-    "layer": "person",
-    "aliases": [
-     "website/domain-expiry"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "ICANN: Expired Registration Recovery Policy",
-       "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en",
-       "type": "official-docs"
-      }
-     ]
-    },
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": false,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "ops",
-    "sources": [
-     {
-      "title": "ICANN: Expired Registration Recovery Policy",
-      "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en"
-     }
-    ],
-    "pack": "ops",
-    "key": "ops/domain-expiry",
-    "since": 1
-   },
-   {
-    "id": "analytics",
-    "version": 3,
-    "title": "The home page sends an analytics pageview, after consent where it needs one",
-    "label": "analytics",
-    "why": "without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild, or a loader that never sends a hit, goes unnoticed for months",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "measurement",
-    "tags": [
-     "analytics"
-    ],
-    "severity": "should",
-    "strength": "substance",
-    "scope": "home",
-    "implies": [],
-    "layer": "site",
-    "aliases": [
-     "analytics/analytics-present"
-    ],
-    "basis": {
-     "kind": "practice",
-     "why": "A site whose owner can't see which pages and campaigns bring visitors and enquiries can't tell what works; a tool that loads but never sends a hit measures nothing.",
-     "references": [
-      {
-       "title": "Google Analytics: Set up Analytics for a website and/or app (verify in the Realtime report)",
-       "url": "https://support.google.com/analytics/answer/9304153"
-      },
-      {
-       "title": "Google Tag Platform: Set up consent mode on websites",
-       "url": "https://developers.google.com/tag-platform/security/guides/consent"
-      }
-     ]
-    },
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "marketing",
-    "check": {
-     "kind": "browser",
-     "pages": [
-      "/"
-     ],
-     "sample": 0,
-     "viewport": "mobile",
-     "reduced_motion": false,
-     "axe": false,
-     "expect": [],
-     "script": "check.ts"
-    },
-    "category": "analytics",
-    "fix": "auto",
-    "sources": [],
-    "pack": "ops",
-    "key": "ops/analytics",
-    "since": 1
-   },
-   {
-    "id": "no-console-errors",
-    "version": 2,
-    "title": "No JavaScript errors on the home page and four others, scrolled to the end",
-    "label": "console errors",
-    "why": "an uncaught exception or a failed resource is a feature that broke silently, such as a form that doesn't send, a gallery that doesn't open, a tag that doesn't fire",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "runtime",
-    "tags": [
-     "ops"
-    ],
-    "severity": "should",
-    "strength": "substance",
-    "scope": "crawl",
-    "implies": [],
-    "layer": "site",
-    "aliases": [
-     "performance/no-console-errors"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
-       "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console",
-       "type": "official-docs"
-      }
-     ]
-    },
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "browser",
-     "pages": [
-      "/"
-     ],
-     "sample": 4,
-     "viewport": "mobile",
-     "reduced_motion": false,
-     "axe": false,
-     "expect": [
-      {
-       "console": {}
-      }
-     ],
-     "script": "check.ts"
-    },
-    "category": "ops",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
-      "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console"
-     }
-    ],
-    "pack": "ops",
-    "key": "ops/no-console-errors",
-    "since": 1
-   }
-  ],
-  "area": "trustworthy",
-  "verified": false,
-  "changelog": [
-   {
-    "version": 5,
-    "date": "2026-12-12",
-    "change": [
-     "severity",
-     "editorial"
-    ],
-    "notes": "analytics v3 (severity): should, not must, with a practice basis: Google's docs say how to verify a tag, not that a site must measure, and a site without analytics is a choice, not a broken page. Its first reference is retitled to what the page is (Set up Analytics). ops dissolves after the area reviews: domain-expiry to Safe, analytics to Converts with legal-eu/consent-mode, no-console-errors to content (standards-review/trustworthy.md)."
-   },
-   {
-    "version": 4,
-    "date": "2026-12-12",
-    "change": "editorial",
-    "notes": "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
-   },
-   {
-    "version": 3,
-    "date": "2026-12-08",
-    "notes": "domain-expiry: a registry that publishes no expiry date (EURid for .eu: no RDAP, and its WHOIS lists the domain without one) makes the item not applicable, naming the registrar to keep auto-renewal on with, instead of an error; WHOIS falls back to the TLD's known server (whois.eu) when IANA's doesn't answer."
-   },
-   {
-    "version": 2,
-    "date": "2026-12-06",
-    "notes": "analytics reads request bodies (a GA4 page_view batched in a POST), knows Mixpanel, Segment and Pirsch besides the ten tools, and counts a request only on a tool's own collector or a first-party proxy speaking its protocol (GA4 v=2&tid=G-…&en=page_view, Plausible {\"n\":\"pageview\"}…); a site's own /api/event answering 200 is no pageview."
-   },
-   {
-    "version": 2,
-    "date": "2026-12-06",
-    "notes": "Strict. analytics (must again) is checked in a browser: the home page sends a pageview, after accepting the cookie banner where there is one, under a real ID; an ID in the HTML that sends nothing fails. no-console-errors reads five pages, scrolled to the end. Junk fixtures, owning layer and forbidden shortcuts; verify.md for analytics. domain-expiry (v2): a site on a platform subdomain (vercel.app, github.io…) is not applicable instead of passing; WHOIS reads the registry's expiry field before a registrar's, and an expiry more than ten years out is an error, not a pass."
-   },
-   {
-    "version": 1,
-    "date": "2026-12-06",
-    "notes": "Items in groups (domain, measurement, runtime); each item has tags, strength, scope, fix and layer. Moved or renamed, old keys kept as aliases: website/domain-expiry → ops/domain-expiry; analytics/analytics-present → ops/analytics; performance/no-console-errors → ops/no-console-errors."
-   }
-  ],
-  "strict": true,
-  "source": "built-in"
- },
- {
   "id": "payload",
-  "version": 10,
+  "version": 11,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
@@ -7516,6 +7060,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7578,6 +7123,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7648,6 +7194,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7718,6 +7265,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7788,6 +7336,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7850,6 +7399,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -7917,83 +7467,17 @@
     "pack": "payload",
     "key": "payload/cache-on-publish",
     "since": 1
-   },
-   {
-    "id": "secret",
-    "version": 1,
-    "title": "Payload's secret comes from the environment, with no fallback in the code",
-    "label": "Secret",
-    "why": "Payload signs every login session and encrypts with its secret, so a secret written into the repo, or a fallback like `process.env.PAYLOAD_SECRET || 'dev-secret'` that a deploy missing the variable silently uses, lets anyone who can read the code forge an admin's session. The threshold is buildConfig's `secret` reading the environment (`process.env.X`, `env.X`), directly or through a constant in the config file, with no non-empty string literal in the expression and no NEXT_PUBLIC_ variable; an empty fallback (`|| ''`) is allowed, as Payload refuses to start without a secret. A secret defined in another file can't be read and is reported as not measured, never as met.",
-    "applies_to": [
-     "repo"
-    ],
-    "group": "config",
-    "tags": [
-     "security"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "repo",
-    "implies": [],
-    "fix": "auto",
-    "layer": "site",
-    "aliases": [],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Payload docs, Production Deployment: The Secret Key",
-       "url": "https://payloadcms.com/docs/production/deployment",
-       "type": "official-docs",
-       "section": "Security > The Secret Key"
-      },
-      {
-       "title": "Payload docs, The Payload Config (secret)",
-       "url": "https://payloadcms.com/docs/configuration/overview",
-       "type": "official-docs",
-       "section": "Config Options (secret)"
-      }
-     ]
-    },
-    "stacks": [
-     {
-      "name": "payload"
-     }
-    ],
-    "runs_on": "source",
-    "cost": "free",
-    "level": "app",
-    "interval": "weekly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "sources": [
-     {
-      "title": "Payload docs, Production Deployment: The Secret Key",
-      "url": "https://payloadcms.com/docs/production/deployment"
-     },
-     {
-      "title": "Payload docs, The Payload Config (secret)",
-      "url": "https://payloadcms.com/docs/configuration/overview"
-     }
-    ],
-    "pack": "payload",
-    "key": "payload/secret",
-    "since": 10
    }
   ],
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "moved",
+    "notes": "secret moves to security-source, the Safe pack that reads the repo, old key kept as an alias: a secret in the code lets anyone who reads it forge an admin's session, an exposure, not maintainability. Nothing measured changed (v1, must, still only for Payload checkouts). A business adopting payload keeps getting it, and standards validate says to adopt security-source. perPayloadAppOrNa and callArgs, which it shares with media-storage, migrations and redirects, moved from apps.ts into the SDK (just-standards/sdk/payload)."
+   },
    {
     "version": 10,
     "date": "2026-12-12",
@@ -8080,6 +7564,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8172,6 +7657,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8247,6 +7733,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8331,6 +7818,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8436,6 +7924,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8509,6 +7998,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8577,6 +8067,7 @@
     "aliases": [
      "performance/cwv-field"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8669,6 +8160,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8738,6 +8230,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8823,6 +8316,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -8905,6 +8399,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9038,6 +8533,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9095,6 +8591,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9161,6 +8658,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "The one-line description is what GitHub search, link previews and profile pages show of a repo; GitHub documents the field but recommends no content, so it rests on the craft.",
@@ -9225,6 +8723,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "The homepage link on a repo is how a visitor gets from the code to the running site or its docs; GitHub documents the field (a URL with more information about the repository) but asks for none, so it rests on the craft.",
@@ -9286,6 +8785,7 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9351,6 +8851,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "practice",
      "why": "A variable the code reads that no example lists is found when the app crashes in a worktree, a preview or on a new machine; no vendor or standard requires the file, so it rests on the craft (a must here, as Built well allows).",
@@ -9455,9 +8956,9 @@
  },
  {
   "id": "security",
-  "version": 9,
+  "version": 10,
   "title": "Security",
-  "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
+  "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
   "items": [
    {
@@ -9481,6 +8982,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9548,6 +9050,7 @@
     "aliases": [
      "eu-consumer/security-txt"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9585,6 +9088,66 @@
     "since": 3
    },
    {
+    "id": "domain-expiry",
+    "version": 2,
+    "title": "The domain is registered for two more months",
+    "label": "domain expiry",
+    "why": "an expired domain takes the site, its e-mail and its search ranking down at once, and can be bought by someone else; a renewal that is two months out is caught while it is still a routine task",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "domain",
+    "tags": [
+     "ops"
+    ],
+    "severity": "should",
+    "strength": "external",
+    "scope": "dns",
+    "implies": [],
+    "fix": "propose",
+    "layer": "person",
+    "aliases": [
+     "website/domain-expiry",
+     "ops/domain-expiry"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ICANN: Expired Registration Recovery Policy",
+       "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "ops",
+    "sources": [
+     {
+      "title": "ICANN: Expired Registration Recovery Policy",
+      "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en"
+     }
+    ],
+    "pack": "security",
+    "key": "security/domain-expiry",
+    "since": 10
+   },
+   {
     "id": "email-auth",
     "version": 4,
     "title": "A strict SPF and an enforcing DMARC on the domain",
@@ -9606,6 +9169,7 @@
     "aliases": [
      "eu-consumer/email-auth"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9690,6 +9254,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9757,6 +9322,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9815,6 +9381,7 @@
     "aliases": [
      "scanners/observatory"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9890,6 +9457,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9966,6 +9534,7 @@
      "website/security-headers",
      "security/frame-protection"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10082,6 +9651,7 @@
      "security/permissions-policy",
      "security/server-leak"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10183,6 +9753,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10260,6 +9831,7 @@
     "aliases": [
      "website/tls"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10325,6 +9897,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10402,6 +9975,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10479,6 +10053,7 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10529,6 +10104,12 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": "moved",
+    "notes": "Moved from ops, which dissolves (standards-review/trustworthy.md, section 4), old key kept as an alias: ops/domain-expiry → security/domain-expiry (v2, nothing measured changed, still should). An expired domain can be registered by someone else, who then gets the site's visitors, its e-mail and its password resets: a takeover of the owner, so Safe. A business adopting ops keeps getting it, and standards validate says to adopt security."
+   },
    {
     "version": 9,
     "date": "2026-12-12",
@@ -10586,6 +10167,474 @@
   "source": "built-in"
  },
  {
+  "id": "security-source",
+  "version": 1,
+  "title": "Security in the code",
+  "description": "What a site's repo leaves open to anyone who can read it or runs its code, read in the repo: dependencies with a known critical or high vulnerability, secrets in tracked files (a committed .env included) and in the git history, secrets a Next.js app inlines into the browser's JavaScript, and a Payload secret written into the code. The security of the live site, read from the outside, is the security pack. Items for a stack apply only to checkouts that use it.",
+  "kind": "implementation",
+  "items": [
+   {
+    "id": "env-vars",
+    "version": 2,
+    "title": "Secrets stay server-side, the browser reads only NEXT_PUBLIC_",
+    "label": "env vars",
+    "why": "a NEXT_PUBLIC_ variable is inlined into the JavaScript every visitor downloads, so a token or secret under that prefix is published; and any other variable read in a Client Component is an empty string there",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "config",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "layer": "site",
+    "aliases": [
+     "nextjs/env-vars"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Production Checklist (Environment Variables)",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, How to use environment variables",
+       "url": "https://nextjs.org/docs/app/guides/environment-variables",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Server and Client Components (Preventing environment poisoning)",
+       "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Data Security",
+       "url": "https://nextjs.org/docs/app/guides/data-security",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "next"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Next.js docs, Production Checklist (Environment Variables)",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+     },
+     {
+      "title": "Next.js docs, How to use environment variables",
+      "url": "https://nextjs.org/docs/app/guides/environment-variables"
+     },
+     {
+      "title": "Next.js docs, Server and Client Components (Preventing environment poisoning)",
+      "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components"
+     },
+     {
+      "title": "Next.js docs, Data Security",
+      "url": "https://nextjs.org/docs/app/guides/data-security"
+     }
+    ],
+    "pack": "security-source",
+    "key": "security-source/env-vars",
+    "since": 1
+   },
+   {
+    "id": "secret",
+    "version": 1,
+    "title": "Payload's secret comes from the environment, with no fallback in the code",
+    "label": "Secret",
+    "why": "Payload signs every login session and encrypts with its secret, so a secret written into the repo, or a fallback like `process.env.PAYLOAD_SECRET || 'dev-secret'` that a deploy missing the variable silently uses, lets anyone who can read the code forge an admin's session. The threshold is buildConfig's `secret` reading the environment (`process.env.X`, `env.X`), directly or through a constant in the config file, with no non-empty string literal in the expression and no NEXT_PUBLIC_ variable; an empty fallback (`|| ''`) is allowed, as Payload refuses to start without a secret. A secret defined in another file can't be read and is reported as not measured, never as met.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "config",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [
+     "payload/secret"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Production Deployment: The Secret Key",
+       "url": "https://payloadcms.com/docs/production/deployment",
+       "type": "official-docs",
+       "section": "Security > The Secret Key"
+      },
+      {
+       "title": "Payload docs, The Payload Config (secret)",
+       "url": "https://payloadcms.com/docs/configuration/overview",
+       "type": "official-docs",
+       "section": "Config Options (secret)"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "payload"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "sources": [
+     {
+      "title": "Payload docs, Production Deployment: The Secret Key",
+      "url": "https://payloadcms.com/docs/production/deployment"
+     },
+     {
+      "title": "Payload docs, The Payload Config (secret)",
+      "url": "https://payloadcms.com/docs/configuration/overview"
+     }
+    ],
+    "pack": "security-source",
+    "key": "security-source/secret",
+    "since": 1
+   },
+   {
+    "id": "vulns",
+    "version": 2,
+    "title": "No known critical or high vulnerability in the locked dependencies",
+    "label": "dependency vulns",
+    "why": "A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release) is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical), fixed or not, in the versions every committed lockfile pins (bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock; a monorepo's root one and each app's own), never package.json's ranges. Moderate advisories in production dependencies are named as should-fix in the evidence; the rest are counted. A repo without npm dependencies is n/a; dependencies without a committed lockfile fail.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "deps",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "external",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [
+     "scanners/dependency-vulns",
+     "code-quality/vulns"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OWASP Top 10:2025, A03 Software Supply Chain Failures (components with known vulnerabilities)",
+       "url": "https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/",
+       "type": "official-docs"
+      },
+      {
+       "title": "OSV API: POST /v1/querybatch",
+       "url": "https://google.github.io/osv.dev/post-v1-querybatch/",
+       "type": "official-docs"
+      },
+      {
+       "title": "OSV API: GET /v1/vulns/{id}",
+       "url": "https://google.github.io/osv.dev/get-v1-vulns/",
+       "type": "official-docs"
+      },
+      {
+       "title": "OSV schema (severity, affected ranges)",
+       "url": "https://ossf.github.io/osv-schema/",
+       "type": "spec"
+      },
+      {
+       "title": "CVSS v3.1 specification",
+       "url": "https://www.first.org/cvss/v3-1/specification-document",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "sources": [
+     {
+      "title": "OWASP Top 10:2025, A03 Software Supply Chain Failures (components with known vulnerabilities)",
+      "url": "https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/"
+     },
+     {
+      "title": "OSV API: POST /v1/querybatch",
+      "url": "https://google.github.io/osv.dev/post-v1-querybatch/"
+     },
+     {
+      "title": "OSV API: GET /v1/vulns/{id}",
+      "url": "https://google.github.io/osv.dev/get-v1-vulns/"
+     },
+     {
+      "title": "OSV schema (severity, affected ranges)",
+      "url": "https://ossf.github.io/osv-schema/"
+     },
+     {
+      "title": "CVSS v3.1 specification",
+      "url": "https://www.first.org/cvss/v3-1/specification-document"
+     }
+    ],
+    "pack": "security-source",
+    "key": "security-source/vulns",
+    "since": 1
+   },
+   {
+    "id": "tracked-secrets",
+    "version": 4,
+    "title": "No secret in any tracked file",
+    "label": "tracked secrets",
+    "why": "A key committed to the repo, in a `.env` file or under any other name (`.env.example`, `config.json`, `.envrc`, a source file), leaks to everyone who can read the repo and stays in its history. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI), and no env file a program loads tracked at all (`.env`, `.env.local`, `.env_staging`, `apps/web/.env.production`, fixtures included), whatever it holds: its values are the ones in use. Its examples (`.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.*.example`) are read like any config file. A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, and for an env file the names it sets that look like credentials, never a value.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "secrets",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [
+     "code-quality/tracked-secrets",
+     "code-quality/no-env",
+     "repo/no-env"
+    ],
+    "merged": [
+     "code-quality/no-env",
+     "repo/no-env"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OWASP Secrets Management Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+       "type": "official-docs"
+      },
+      {
+       "title": "GitHub Docs: Removing sensitive data from a repository",
+       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs",
+       "section": "During development > Security"
+      },
+      {
+       "title": "GitHub Docs: Supported secret scanning patterns",
+       "url": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns",
+       "type": "official-docs"
+      },
+      {
+       "title": "Gitleaks (rules and gitleaks:allow)",
+       "url": "https://github.com/gitleaks/gitleaks",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "sources": [
+     {
+      "title": "OWASP Secrets Management Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+     },
+     {
+      "title": "GitHub Docs: Removing sensitive data from a repository",
+      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+     },
+     {
+      "title": "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+     },
+     {
+      "title": "GitHub Docs: Supported secret scanning patterns",
+      "url": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns"
+     },
+     {
+      "title": "Gitleaks (rules and gitleaks:allow)",
+      "url": "https://github.com/gitleaks/gitleaks"
+     }
+    ],
+    "pack": "security-source",
+    "key": "security-source/tracked-secrets",
+    "since": 1
+   },
+   {
+    "id": "secrets-history",
+    "version": 4,
+    "title": "No secret in the repo's git history",
+    "label": "secrets in history",
+    "why": "A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit of every branch and tag (not only HEAD). The repo's own `.gitleaks.toml` is not applied, so its allowlist can't silence the scan; a finding that was rotated is listed in `.gitleaksignore` and named in the evidence as one to confirm.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "secrets",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "external",
+    "scope": "repo",
+    "implies": [],
+    "fix": "propose",
+    "layer": "person",
+    "aliases": [
+     "scanners/secrets-history",
+     "code-quality/secrets-history"
+    ],
+    "merged": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Gitleaks",
+       "url": "https://github.com/gitleaks/gitleaks",
+       "type": "official-docs"
+      },
+      {
+       "title": "GitHub: removing sensitive data from a repository",
+       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP Secrets Management Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": true,
+    "tools": [
+     "gitleaks"
+    ],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "sources": [
+     {
+      "title": "Gitleaks",
+      "url": "https://github.com/gitleaks/gitleaks"
+     },
+     {
+      "title": "GitHub: removing sensitive data from a repository",
+      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+     },
+     {
+      "title": "OWASP Secrets Management Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+     }
+    ],
+    "pack": "security-source",
+    "key": "security-source/secrets-history",
+    "since": 1
+   }
+  ],
+  "area": "safe",
+  "verified": false,
+  "changelog": [
+   {
+    "version": 1,
+    "date": "2026-12-12",
+    "change": [
+     "moved",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "First version, Safe's repo-reading pack (standards-review/safe.md, standards-review/built-well.md section 4): a key readable in the repo or a known critical advisory in a shipped dependency is an exposure of the owner and the visitors, not maintainability. Moved, old keys kept as aliases, nothing measured changed: code-quality/vulns → security-source/vulns (v2), code-quality/secrets-history → security-source/secrets-history (v4), nextjs/env-vars → security-source/env-vars (v2, stacks next), payload/secret → security-source/secret (v1, stacks payload). code-quality/no-env is merged into tracked-secrets and its key (and repo/no-env) is an alias of it. tracked-secrets v4 (moved from code-quality/tracked-secrets, tightened): no-env's rule is part of it, unchanged: any tracked env file a program loads (.env, .env.local, .env.production, .env_staging, apps/web/.env*, fixtures included; not .env.example, .env.sample, .env.template, .env.dist, .env.*.example) is a finding whatever it holds (tracked-env-file), the evidence naming the settings in it that look like credentials, never a value. So a business that had no-env loses nothing, and one that had only tracked-secrets now fails a tracked .env it used to pass when its values looked low-entropy. code-quality/no-env and repo/no-env are listed in merged: a waiver saved under them does not waive tracked-secrets (the engine reports it as dropped), and a pass saved under them never counts as tracked-secrets'. Every item stays must, each on a source: vulns cites the OWASP Top 10:2025 (A03, components with known vulnerabilities) beside OSV and CVSS, secrets-history the OWASP Secrets Management Cheat Sheet beside gitleaks and GitHub's docs, tracked-secrets GitHub's and Next.js' docs on committed env files (from no-env), env-vars the Next.js docs and secret the Payload docs (editorial). Recipes and fixtures move with each item; tracked-secrets' recipe and rubric say how to untrack an env file."
+   }
+  ],
+  "strict": true,
+  "source": "built-in"
+ },
+ {
   "id": "seo",
   "version": 8,
   "title": "SEO",
@@ -10614,6 +10663,7 @@
     "aliases": [
      "website/canonical-host"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10687,6 +10737,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10744,6 +10795,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10800,6 +10852,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10864,6 +10917,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10940,6 +10994,7 @@
     "aliases": [
      "website/robots-sitemap"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11017,6 +11072,7 @@
      "website/sitemap-health",
      "seo/url-hygiene"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11100,6 +11156,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11166,6 +11223,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11242,6 +11300,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11308,6 +11367,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11381,6 +11441,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11446,6 +11507,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11513,6 +11575,7 @@
     "aliases": [
      "website/structured-data"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11629,6 +11692,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11720,6 +11784,7 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11862,6 +11927,7 @@
     "aliases": [
      "website/og-image"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11932,6 +11998,7 @@
     "aliases": [
      "sharing/og-image-size"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -12003,6 +12070,7 @@
      "sharing/og-complete",
      "sharing/twitter-card"
     ],
+    "merged": [],
     "basis": {
      "kind": "source",
      "sources": [

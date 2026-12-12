@@ -372,6 +372,7 @@ test('a monorepo’s app folder reaches the run; its items come in batches, set 
   await db.insert(schema.adoption).values([
     { accountId: account, pack: 'code-quality' },
     { accountId: account, pack: 'repo' },
+    { accountId: account, pack: 'security-source' },
   ])
   const runId = await startCheckRun(db, 'u', 'acme', 'fake', [], ['camasys'])
   expect((await requestFor(db, runId)).request.assets.find(a => a.id === 'camasys')).toMatchObject({ appDir: 'frontend/apps/www' })

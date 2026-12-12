@@ -33,7 +33,11 @@ const weaker = site(
 // a thin thank-you page whose few words (the layout's) all sit on the long home page it names as canonical
 const layout = '<nav>Acme Fleet Prices Contact</nav><footer>Acme rentals Bratislava airport</footer>'
 const thin = site({
-  '/': o => html(canonical(`${o}/`), `${layout}<h1>Acme</h1><p>Car and van hire in Bratislava, at the airport and in the city, by the day or the week, with insurance included.</p>`),
+  '/': o =>
+    html(
+      canonical(`${o}/`),
+      `${layout}<h1>Acme</h1><p>Car and van hire in Bratislava, at the airport and in the city, by the day or the week, with insurance included.</p>`,
+    ),
   '/thanks': o => html(canonical(`${o}/`), `${layout}<h1>Thanks</h1>`),
 })
 afterAll(() => [good, echoing, wrong, weaker, thin].forEach(s => s.server.stop(true)))

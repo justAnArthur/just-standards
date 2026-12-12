@@ -53,6 +53,7 @@ export function aliasesOf(packs: Map<string, LoadedPack>) {
   const packAliases = new Map<string, string[]>()
   const shadowed: string[] = []
   for (const item of [...packs.values()].flatMap(pack => pack.entries)) {
+    for (const key of item.merged) if (!item.aliases.includes(key)) throw new ConfigError(`${item.dir}/item.yml: merged ${key} is not one of its aliases`)
     for (const alias of item.aliases) {
       // A loaded item with that key wins (a workspace pack that kept the old id): the alias is ignored, and validate says so.
       if (keys.has(alias)) {

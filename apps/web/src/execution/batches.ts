@@ -25,10 +25,10 @@ const ITEM_S: Record<string, number> = {
   'code-quality/typecheck': 0,
   'code-quality/lint-rules': 0,
   // gitleaks over every commit, after mirroring the clone
-  'code-quality/secrets-history': 85,
+  'security-source/secrets-history': 85,
   'code-quality/duplication': 10,
   'code-quality/deps-current': 6,
-  'code-quality/vulns': 4,
+  'security-source/vulns': 4,
   'content/html-valid': 18,
   'seo/indexable': 14,
   'performance/third-party': 21,

@@ -140,11 +140,11 @@ test('an item that reads the code is checked in the worktree, though the repo is
   const ws = await loadWorkspace(dir)
   const preview = await checkPreview(
     ws,
-    { business: 'pages', asset: 'site', items: ['code-quality/no-env'], worktree: join(dir, 'pages') } as RunRecord,
+    { business: 'pages', asset: 'site', items: ['security-source/tracked-secrets'], worktree: join(dir, 'pages') } as RunRecord,
     'abc1234',
   )
   expect(preview.note).toBeUndefined()
-  expect(preview.results.map(r => [r.item, r.state])).toEqual([['code-quality/no-env', 'pass']])
+  expect(preview.results.map(r => [r.item, r.state])).toEqual([['security-source/tracked-secrets', 'pass']])
 })
 
 test('a missing secret names the file', async () => {

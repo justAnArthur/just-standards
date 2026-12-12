@@ -1,7 +1,7 @@
 id: security
-version: 9
+version: 10
 title: Security
-description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
+description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
 area: safe
 strict: true
@@ -10,6 +10,8 @@ items:
   - cookie-flags
   # disclosure
   - { id: security-txt, since: 3 }
+  # domain
+  - { id: domain-expiry, since: 10 }
   # email
   - { id: email-auth, since: 3 }
   - { id: mta-sts, since: 9 }
@@ -28,6 +30,10 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: moved
+    notes: "Moved from ops, which dissolves (standards-review/trustworthy.md, section 4), old key kept as an alias: ops/domain-expiry → security/domain-expiry (v2, nothing measured changed, still should). An expired domain can be registered by someone else, who then gets the site's visitors, its e-mail and its password resets: a takeover of the owner, so Safe. A business adopting ops keeps getting it, and standards validate says to adopt security."
   - version: 9
     date: 2026-12-12
     change: [added, loosened, fixed-false-positive, editorial]
