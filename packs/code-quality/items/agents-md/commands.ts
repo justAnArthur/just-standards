@@ -137,6 +137,20 @@ const BIN_PACKAGES: Record<string, string[]> = {
   jest: ['jest'],
   eslint: ['eslint'],
   prettier: ['prettier'],
+  changeset: ['@changesets/cli'],
+  'lint-staged': ['lint-staged'],
+  husky: ['husky'],
+  turbo: ['turbo'],
+  nx: ['nx'],
+  wrangler: ['wrangler'],
+  vercel: ['vercel'],
+  supabase: ['supabase'],
+  prisma: ['prisma'],
+  'ts-node': ['ts-node'],
+  vite: ['vite'],
+  storybook: ['storybook'],
+  'graphql-codegen': ['@graphql-codegen/cli'],
+  knip: ['knip'],
 }
 
 export interface Repo {
@@ -161,11 +175,14 @@ export function commandsOf(line: string) {
     .replace(/\s+#.*$/, '')
     .trim()
   if (!bare || bare.startsWith('#')) return []
-  return bare
-    .split(/&&|\|\||;|\|/)
-    .map(part => part.trim().replace(/^([A-Z_][A-Z0-9_]*=("[^"]*"|'[^']*'|\S*)\s+)+/, ''))
-    .filter(Boolean)
-    .map(part => part.split(/\s+/))
+  return (
+    bare
+      .split(/&&|\|\||;|\|/)
+      .map(part => part.trim().replace(/^([A-Z_][A-Z0-9_]*=("[^"]*"|'[^']*'|\S*)\s+)+/, ''))
+      // a line that only sets variables (`APP_URL=http://localhost:3000`, an .env shown in a bash block) runs nothing
+      .filter(part => part && !/^[A-Za-z_]\w*=("[^"]*"|'[^']*'|\S*)$/.test(part))
+      .map(part => part.split(/\s+/))
+  )
 }
 
 const WORKSPACE_FLAGS = /^(--filter|-F|--cwd|-C|--workspace|-w|--workspaces|--dir|-r|--recursive|--prefix)(=|$)/
