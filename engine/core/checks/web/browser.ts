@@ -459,7 +459,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
 // --- axe ----------------------------------------------------------------------------------------------------------
 
 /** WCAG 2.2 A and AA, the level EN 301 549 and the European Accessibility Act ask for; axe's best practices are left out. */
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function runAxe(page: Page): Promise<AxeViolation[]> {
   // evaluated, not added as a <script>: a Content-Security-Policy doesn't apply to it

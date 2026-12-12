@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test'
 import axe from 'axe-core'
-
-// The WCAG 2.2 A and AA tags the engine runs axe with (engine/core/checks/web/browser.ts, AXE_TAGS).
-const RUN = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+import { AXE_TAGS } from 'just-standards/sdk'
 
 /** Rules another item answers for with a check of its own, stricter than axe's. */
 const ELSEWHERE: Record<string, string> = {
@@ -25,7 +23,7 @@ for (const entry of pack.items) {
   for (const rule of item.check.expect?.flatMap(e => e.axe?.rules ?? []) ?? []) owners.set(rule, [...(owners.get(rule) ?? []), id])
 }
 // experimental rules don't run unless asked for by tag
-const run = axe.getRules(RUN).filter(rule => !rule.tags.includes('experimental'))
+const run = axe.getRules([...AXE_TAGS]).filter(rule => !rule.tags.includes('experimental'))
 
 test('every axe rule the engine runs is answered for by exactly one item', () => {
   const unowned = run.map(rule => rule.ruleId).filter(id => !owners.has(id) && !ELSEWHERE[id] && !REVIEW_ONLY.has(id))
