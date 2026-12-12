@@ -1,5 +1,5 @@
 id: payload
-version: 9
+version: 10
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -13,7 +13,13 @@ items:
   - redirects
   - block-images
   - cache-on-publish
+  # config
+  - { id: secret, since: 10 }
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: [added, fixed-false-positive]
+    notes: "Built well review. New: secret (must): buildConfig's secret reads the environment with no non-empty literal fallback and no NEXT_PUBLIC_ variable (an empty fallback is fine: Payload refuses to start without a secret); a secret defined in another file is reported as not measured. migrations v4 (fixed-false-positive, from the precision corpus): `push: true` is no longer a finding, as the SQL adapters push only when NODE_ENV isn't production (db-postgres connect.ts); a MongoDB app is n/a; a CI workflow that runs a package script that runs payload migrate (`pnpm db:migrate`) counts."
   - version: 9
     date: 2026-12-12
     change: editorial

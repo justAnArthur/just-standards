@@ -15,14 +15,13 @@ fix: propose
 owner_role: engineering
 tools: [npx]
 basis:
-  kind: source
-  sources:
+  kind: practice
+  why: "When the code, the docs and the people use different words for one thing, every change starts with translation; a written glossary is domain-driven design's ubiquitous language, a craft practice with no authority behind it."
+  references:
     - title: "mattpocock/skills: domain-modeling, GLOSSARY.md format"
       url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
-      type: official-docs
     - title: "Martin Fowler: Ubiquitous Language"
       url: "https://martinfowler.com/bliki/UbiquitousLanguage.html"
-      type: official-docs
 runs_on: source
 cost: free
 level: app

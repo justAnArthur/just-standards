@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
 import check from './check.ts'
@@ -100,4 +100,54 @@ test("an app in a monorepo: `pnpm -w <script>` runs the root package.json's scri
   })
   dirs.push(missing)
   expect(await check(contextOf({ path: `${missing}/apps/www` }))).toMatchObject({ state: 'fail', evidence: expect.stringContaining('www:dev') })
+})
+
+describe('a monorepo app: the nearest instruction file wins (agents.md)', () => {
+  const app = JSON.stringify({ name: '@acme/www', scripts: { dev: 'next dev', build: 'next build', test: 'vitest run', lint: 'eslint .' } })
+  const root = JSON.stringify({ scripts: { dev: 'turbo dev', seed: 'bun scripts/seed.ts' } })
+  const rootDoc =
+    '## Commands\n\n```sh\npnpm install\npnpm dev\n./scripts/setup.sh\nmake up\n```\n\n## apps/www\n\n```sh\npnpm --filter @acme/www dev\npnpm --filter @acme/www build\npnpm --filter @acme/www test\npnpm --filter @acme/www lint\n```\n'
+  const at = async (files: Record<string, string>) => {
+    const dir = await gitRepo({ 'package.json': root, 'pnpm-lock.yaml': '', 'apps/www/package.json': app, ...files })
+    dirs.push(dir)
+    return check(contextOf({ path: `${dir}/apps/www` }))
+  }
+
+  test('a root AGENTS.md that gives the app its commands passes for the app; its files and Makefile are the root folder’s', async () => {
+    const outcome = await at({ 'AGENTS.md': rootDoc, 'scripts/setup.sh': 'echo', Makefile: 'up:\n\tdocker compose up\n' })
+    expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringContaining('AGENTS.md (the nearest, 2 folders above the app)') })
+  })
+
+  test('junk: a root AGENTS.md that never mentions the app fails for it, though its commands resolve', async () => {
+    const doc = '```sh\npnpm install\npnpm dev\npnpm -r build\npnpm -r test\npnpm -r lint\n```\n'
+    const outcome = await at({ 'AGENTS.md': doc })
+    expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining("doesn't mention `apps/www` or `@acme/www`") })
+  })
+
+  test("the app's own AGENTS.md beats the root's, and is held to the root's lockfile", async () => {
+    const own = '```sh\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\n```\n'
+    expect((await at({ 'AGENTS.md': '# nothing useful', 'apps/www/AGENTS.md': own })).state).toBe('pass')
+    const npm = await at({ 'apps/www/AGENTS.md': own.replaceAll('pnpm', 'npm run').replace('npm run install', 'npm install') })
+    expect(npm).toMatchObject({ state: 'fail', evidence: expect.stringContaining('the repo locks its dependencies with pnpm') })
+  })
+
+  test('junk: a root AGENTS.md about another app whose name starts the same (`apps/www-admin`) does not name this one', async () => {
+    const doc = rootDoc.replaceAll('apps/www', 'apps/www-admin').replaceAll('@acme/www', '@acme/www-admin')
+    const outcome = await at({ 'AGENTS.md': doc, 'scripts/setup.sh': 'echo', Makefile: 'up:\n\tdocker compose up\n' })
+    expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining("doesn't mention `apps/www` or `@acme/www`") })
+  })
+
+  test('no instruction file in the app or above it fails', async () => {
+    expect((await at({})).evidence).toContain("nor above it, up to the repo's root")
+  })
+})
+
+test('an .env shown in a bash block runs nothing, and a dependency’s bin resolves (precision corpus, 2026-12-12)', async () => {
+  const deps = JSON.stringify({ ...JSON.parse(manifest), devDependencies: { '@changesets/cli': '^2.29.0' } })
+  const doc =
+    '```bash\npnpm install\npnpm dev\npnpm build\npnpm test\npnpm lint\npnpm changeset\n```\n\n```bash\nAPP_URL=http://localhost:3000\nPAYLOAD_SECRET="change-me"\n```\n'
+  expect(await run({ 'package.json': deps, 'pnpm-lock.yaml': '', 'AGENTS.md': doc })).toMatchObject({ state: 'pass' })
+  // junk: a bin no dependency provides still fails
+  const without = await run({ 'package.json': manifest, 'pnpm-lock.yaml': '', 'AGENTS.md': doc })
+  expect(without).toMatchObject({ state: 'fail', evidence: expect.stringContaining('`pnpm changeset` runs changeset') })
 })

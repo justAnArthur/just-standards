@@ -28,7 +28,13 @@ const SKIP =
 /** Names that hold a credential. */
 const SECRET_NAME = /(secret|token|passw(or)?d|api[_-]?key|private[_-]?key|access[_-]?key|auth[_-]?key|client[_-]?secret|signing[_-]?key|webhook)/i
 /** Values that say they are not a real one. */
-const PLACEHOLDER = /^(x+|\*+|\.+|-+|0+)$|your|example|changeme|change[_-]?me|placeholder|replace|dummy|sample|todo|fixme|redacted|<|>|\$\{|\{\{|process\.env/i
+const PLACEHOLDER =
+  /^(x+|\*+|\.+|-+|0+)$|your|example|changeme|change[_-]?me|placeholder|replace|dummy|sample|todo|fixme|redacted|<|>|\$\{|\{\{|process\.env|^\$\w+$|\{env:/i
+/**
+ * A value that names a variable (`CROWDIN_PERSONAL_TOKEN`): upper-case words joined by `_`, no run of digits.
+ * A base32 seed (`JBSWY3DP…`), an all-caps key or hyphenated words (a passphrase) are not names.
+ */
+const variableName = (value: string) => /^[A-Z]+(_[A-Z][A-Z0-9]*)+$/.test(value) && !/\d{2}/.test(value)
 const ALLOWED = /gitleaks:allow|standards:allow-secret/
 /** Names of settings that hold where something is, not a credential: `TOKEN_URL`, `SECRET_NAME`, `API_KEY_PATH`. */
 const LOCATION_NAME = /(name|url|uri|path|endpoint|file|dir)$/i
@@ -56,8 +62,11 @@ const FAKE_PASSWORD = /^(p|pw|pwd|pass|passw(or)?d|secret|test|testing|user|u|x+
 export const reservedHosts = (authority: string) => hostsOf(authority).every(host => RESERVED_HOST.test(host))
 /** The hosts of a URL's authority after its `@`, without ports: `a:5432,b:5432` is `a` and `b`. */
 const hostsOf = (authority: string) => authority.split(',').map(host => host.replace(/:\d*$/, ''))
-/** A made-up credential anywhere: an obvious fake password on reserved hosts only. */
-const madeUp = (password: string, hosts: string) => reservedHosts(hosts) && FAKE_PASSWORD.test(password)
+/** A host written as a blank to fill: `host`, `hostname`, `HOST.neon.tech`, `your-db.example`. */
+const PLACEHOLDER_HOST = /^(host|hostname|server|db-host|[A-Z][A-Z0-9_]*(\.[\w-]+)*)$/
+/** A made-up credential anywhere: an obvious fake password on reserved or placeholder hosts only. */
+const madeUp = (password: string, hosts: string) =>
+  FAKE_PASSWORD.test(password) && hostsOf(hosts).every(host => RESERVED_HOST.test(host) || PLACEHOLDER_HOST.test(host))
 
 /** The database URLs on a line whose password may be real: not a placeholder, not local, not an obvious fake on reserved hosts. */
 export const passwordUrls = (line: string) =>
@@ -71,8 +80,8 @@ export function secretsIn(line: string, config: boolean): string[] {
   const found = RULES.filter(rule => rule.pattern.test(line)).map(rule => rule.id)
   if (passwordUrls(line).length) found.push('database-url-password')
   if (config && found.length === 0) {
-    // NAME=value, NAME: value, "name": "value"
-    const pair = line.match(/^\s*(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
+    // NAME=value, NAME: value, "name": "value"; commented out too: a value in the repo is published either way
+    const pair = line.match(/^\s*(?:#\s*)?(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
     const [, name = '', value = ''] = pair ?? []
     if (
       pair &&
@@ -81,6 +90,7 @@ export function secretsIn(line: string, config: boolean): string[] {
       !LOCATION_VALUE.test(value) &&
       value.length >= 20 &&
       !PLACEHOLDER.test(value) &&
+      !variableName(value) &&
       entropy(value) >= 3.5
     )
       found.push('high-entropy-value')
@@ -104,6 +114,18 @@ export function fakePem(lines: string[], start: number) {
   return FAKE_PEM.test(body) || body.length < 64 || entropy(body) < 4
 }
 
+/**
+ * Whether the PEM header at `start` has no key after it: a regex or help text that names the header (`.replace(/-----BEGIN
+ * PRIVATE KEY-----/, '')`), or a truncated example (`MIIEpAIBAAKCAQEA...`). Unlike `fakePem`, words like "fake" don't
+ * count here: outside test fixtures a key that calls itself fake is still a key.
+ */
+export function headerOnly(lines: string[], start: number) {
+  const end = lines.findIndex((line, i) => i > start && /-----END /.test(line))
+  const after = lines[start]!.split(/-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/)[1] ?? ''
+  const body = [after, ...lines.slice(start + 1, end === -1 ? start + 1 : end)].join('').replace(/\s|\\n|["'`+,]/g, '')
+  return body.length < 64 || /\.\.\./.test(body)
+}
+
 /** No credential in any tracked file: provider formats everywhere, high-entropy secret values in config files (.env.example included). */
 export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
@@ -113,6 +135,7 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   const hits: string[] = []
   const publicKeys: string[] = []
   const fixtures: string[] = []
+  const headers: string[] = []
   for (const path of files) {
     const text = await co.read(path)
     if (text === undefined || text.includes('\0')) continue
@@ -124,12 +147,15 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
       for (const rule of secretsIn(line, config)) {
         const at = `${path}:${i + 1}`
         if (rule === 'google-api-key' && isFirebaseWebKey(line, text)) publicKeys.push(at)
+        // a PEM header with no key after it (a regex, help text, a truncated example) holds nothing
+        else if (rule === 'private-key' && !fixture && headerOnly(lines, i)) headers.push(at)
         else if (
           fixture &&
           (rule === 'high-entropy-value' ||
             (rule === 'private-key' && fakePem(lines, i)) ||
             // a test's database URL on reserved hosts only: a value no real database answers to
-            (rule === 'database-url-password' && passwordUrls(line).every(([, , hosts = '']) => reservedHosts(hosts))))
+            (rule === 'database-url-password' &&
+              passwordUrls(line).every(([, password = '', hosts = '']) => reservedHosts(hosts) || FAKE_PASSWORD.test(password))))
         )
           fixtures.push(at)
         else hits.push(`${rule} in ${at}`)
@@ -139,6 +165,7 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   const scope = co.local ? `${files.length} tracked files` : `${files.length} config files (a remote checkout: give the asset a path to scan every file)`
   const notes = [
     ...(publicKeys.length ? [`${publicKeys.length} Firebase web apiKey not counted (public by design: ${listed(publicKeys, 2, ', ')})`] : []),
+    ...(headers.length ? [`${headers.length} PEM headers with no key after them not counted (${listed(headers, 2, ', ')})`] : []),
     ...(fixtures.length ? [`${fixtures.length} made-up values in test fixtures not counted (${listed(fixtures, 2, ', ')})`] : []),
   ]
   const note = notes.length ? `; ${notes.join('; ')}` : ''

@@ -19,11 +19,12 @@ basis:
     - title: "GitHub Docs: Removing sensitive data from a repository"
       url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
       type: official-docs
+    - title: "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)"
+      url: "https://nextjs.org/docs/app/guides/production-checklist"
+      type: official-docs
+      section: During development > Security
     - title: "OWASP Secrets Management Cheat Sheet"
       url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
-      type: official-docs
-    - title: "The Twelve-Factor App: III. Config"
-      url: "https://12factor.net/config"
       type: official-docs
 runs_on: source
 cost: free

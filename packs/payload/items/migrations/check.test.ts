@@ -5,7 +5,8 @@ import check from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
-const run = async (files: Record<string, string>, scripts: Record<string, string> = {}, deps: Record<string, string> = {}) => {
+const run = async (files: Record<string, string>, scripts: Record<string, string> = {}, deps: Record<string, string | undefined> = {}) => {
+  // an undefined dependency is left out (JSON drops it): the default postgres adapter removed
   const manifest = { scripts, dependencies: { next: '16.0.0', payload: '3.94.0', '@payloadcms/db-postgres': '3.94.0', ...deps } }
   const dir = await gitRepo({ 'package.json': JSON.stringify(manifest), ...files })
   dirs.push(dir)
@@ -33,8 +34,7 @@ test('passes real migrations, with snapshots, run by the build or by prodMigrati
   expect((await run({ ...migration, '.github/workflows/deploy.yml': 'steps:\n  - run: bunx payload migrate\n' })).state).toBe('pass')
 })
 
-test('fails push, no migrations, and migrations nothing runs', async () => {
-  expect((await run({ ...migration, 'src/payload.config.ts': 'postgresAdapter({ push: true })' })).evidence).toContain('turns push on')
+test('fails no migrations, and migrations nothing runs', async () => {
   expect((await run({})).evidence).toBe('no migrations folder is committed')
   expect((await run(migration, { build: 'next build' })).evidence).toContain('nothing the deploy runs applies them')
 })
@@ -110,4 +110,25 @@ test('junk: prodMigrations set to an empty list runs nothing', async () => {
   expect((await run({ ...migration, 'src/payload.config.ts': 'postgresAdapter({ prodMigrations: [] })' })).evidence).toContain(
     'nothing the deploy runs applies them',
   )
+})
+
+test('push: true is no finding: the SQL adapters push only outside production (db-postgres connect.ts); committed migrations still count', async () => {
+  const pushed = { ...migration, 'src/payload.config.ts': 'postgresAdapter({ push: true })' }
+  expect(await run(pushed, { build: 'payload migrate && next build' })).toMatchObject({ state: 'pass' })
+  expect((await run({ 'src/payload.config.ts': 'postgresAdapter({ push: true })' })).evidence).toBe('no migrations folder is committed')
+})
+
+test('a workflow that runs a package script that migrates counts (precision corpus, 2026-12-12)', async () => {
+  const workflow = { ...migration, '.github/workflows/migrate.yml': 'jobs:\n  migrate:\n    steps:\n      - run: pnpm db:migrate\n' }
+  expect(await run(workflow, { build: 'next build', 'db:migrate': 'payload migrate' })).toMatchObject({
+    state: 'pass',
+    evidence: expect.stringContaining('the db:migrate script'),
+  })
+  // junk: a workflow running a script that doesn't migrate doesn't count
+  expect(await run(workflow, { build: 'next build', 'db:migrate': 'echo skipped' })).toMatchObject({ state: 'fail' })
+})
+
+test('a MongoDB app is na: there is no SQL schema to migrate', async () => {
+  const outcome = await run({}, {}, { '@payloadcms/db-postgres': undefined, '@payloadcms/db-mongodb': '3.94.0' })
+  expect(outcome).toMatchObject({ state: 'na', evidence: expect.stringContaining('MongoDB') })
 })

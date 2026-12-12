@@ -26,7 +26,9 @@ export async function githubOutcome(dir: string, meta: Meta, files: Record<strin
   await Bun.write(join(bin, 'answer.json'), JSON.stringify({ data: { repository } }))
   const routes = Object.entries(files).map(([name, text], i) => {
     const file = join(bin, `file-${i}`)
-    return typeof text === 'string' ? `  */contents/${name}\\ *) cat '${file}' ;;\n` : `  */contents/${name}\\ *) cat '${file}' >&2; exit 1 ;;\n`
+    // `repos/<owner>/<repo>/contents/<path>` names another repo's file in full (an owner's default `.github` repo)
+    const route = name.startsWith('repos/') ? `*${name}\\ *)` : `*/contents/${name}\\ *)`
+    return typeof text === 'string' ? `  ${route} cat '${file}' ;;\n` : `  ${route} cat '${file}' >&2; exit 1 ;;\n`
   })
   await Promise.all(Object.values(files).map((text, i) => Bun.write(join(bin, `file-${i}`), typeof text === 'string' ? text : text.error)))
   await Bun.write(

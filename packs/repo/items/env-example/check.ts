@@ -32,6 +32,9 @@ function realSecret(name: string, value: string) {
   if (!value || FAKE.test(value)) return false
   if (SECRET_VALUE.test(value)) return true
   if (/secret|password|test|local/i.test(value)) return false
+  // mostly one character (`GK000…000`, a local emulator's all-zero key) is a blank, not a key
+  const most = Math.max(...[...new Set(value)].map(char => value.split(char).length - 1))
+  if (most / value.length >= 0.6) return false
   const kinds = [/[a-z]/, /[A-Z]/, /\d/].filter(kind => kind.test(value)).length
   return SECRET_NAME.test(name) && value.length >= 24 && kinds >= 2 && !/^(.)\1+$/.test(value)
 }
@@ -80,7 +83,8 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
   for (const path of examples) {
     const text = (await co.read(path)) ?? ''
     for (const [, name] of text.matchAll(/^\s*#?\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)) listed.add(name as string)
-    for (const [, name, value] of text.matchAll(/^\s*#?\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*['"]?([^'"\s#]*)/gm))
+    // a commented-out value is published all the same; an empty value never runs on into the next line
+    for (const [, name, value] of text.matchAll(/^[ \t]*#?[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*['"]?([^'"\s#]*)/gm))
       if (realSecret(name as string, value as string)) leaked.push(`${name} (${path})`)
   }
   // an example that is a copy of the real .env lists every name and publishes every secret
