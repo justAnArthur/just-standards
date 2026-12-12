@@ -1,7 +1,7 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
-import { companyIds, legalNameBefore, legalNames, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
+import { companyIds, emailsOf, legalNameBefore, legalNames, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
@@ -37,7 +37,6 @@ const DIC = /\bDIČ\)?\s*[:.]?\s*(\d{10})\b/giu
  */
 const VAT_ID =
   /\b(?:IČ\s?DPH|VAT(?:[\s-]?(?:ID|No\.?|number|reg(?:istration)?\.?\s?(?:no\.?|number)?))?|USt-?Id(?:Nr)?\.?|MwSt\.?-?(?:Nr|ID)\.?|UID|TVA(?: intracommunautaire)?|IVA|BTW(?:-?(?:nummer|nr\.?|id))?|MOMS(?:-?nr\.?)?|NIP|ALV)\s*[:.]?\s*((?:CHE|[A-Z]{2})[\s-]?(?:[0-9A-Z+*]{1,12}(?:[\s.-](?=\d))?){1,4})/giu
-const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi
 const PHONE = /(?:\+|00)\d{2,3}[\s/()-]*\d(?:[\s/()-]?\d){6,11}|\b0\d{1,3}[\s/-]\d{3}[\s/-]?\d{3,4}\b/g
 /** A postcode: Slovak and Czech `811 01`, UK `EC1A 1BB`, Polish `00-950` and four or five digits before a town, Faroese `FO-100`. */
 const POSTCODE = /\b\d{3}\s\d{2}\b|\b[A-Z]{1,2}\d[A-Z\d]?\s\d[A-Z]{2}\b|\b(?:[A-Z]{1,2}-)?(?:\d{4,5}|\d{2}-\d{3})\s+\p{Lu}\p{L}+|\bFO-?\d{3}\b/gu
@@ -79,7 +78,7 @@ export async function factsOf(site: string, pages: { url: string; html: string }
     }
     facts.dic.push(...[...text.matchAll(DIC)].map(match => match[1] ?? ''))
     facts.vat.push(...[...text.matchAll(VAT_ID)].flatMap(match => vatCandidate(match[1] ?? '') ?? []))
-    facts.emails.push(...(text.match(EMAIL) ?? []), ...[...html.matchAll(/href=["']mailto:([^"'?]+)/gi)].map(match => match[1] ?? ''))
+    facts.emails.push(...emailsOf(text, html))
     facts.phones.push(...(text.match(PHONE) ?? []), ...[...html.matchAll(/href=["']tel:([^"']+)/gi)].map(match => match[1] ?? ''))
     facts.addresses.push(
       ...[...text.matchAll(POSTCODE)].map(match => text.slice(Math.max(0, (match.index ?? 0) - AROUND), (match.index ?? 0) + match[0].length + 20)),
@@ -116,7 +115,7 @@ export function factGaps(facts: Facts) {
     const sk = vat.find(number => number.toUpperCase().startsWith('SK'))
     if (sk && sk.slice(2) !== dic) gaps.push(`DIČ ${dic} and IČ DPH ${sk} differ (IČ DPH is SK and the DIČ)`)
   }
-  if (facts.emails.length === 0 && facts.phones.length === 0) gaps.push('no e-mail address or phone number')
+  if (facts.emails.length === 0) gaps.push(`no e-mail address${facts.phones.length ? ` (only a phone)` : ''}: Directive 2000/31/EC Art. 5(1)(c) asks for one`)
   if (facts.addresses.length === 0 && !facts.jsonLd.some(entry => entry.address)) gaps.push('no address with a postcode')
   return gaps
 }

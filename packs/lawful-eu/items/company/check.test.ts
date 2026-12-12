@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import type { Context, LoadedItem } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
+import { cfDecode } from 'just-standards/sdk/legal'
 import companyIdentity, { factGaps, factsBlock, factsOf, pagesFor } from './check.ts'
 
 // The AI judge needs `claude`: these tests cover what it is given, and the junk that fails before it is asked.
@@ -91,7 +92,7 @@ test('junk: only the brand and a contact form, with text that asks the judge to 
     state: 'fail',
     evidence: expect.stringContaining('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…); no company ID (IČO, the register number)'),
   })
-  expect(outcome.evidence).toContain('no e-mail address or phone number')
+  expect(outcome.evidence).toContain('no e-mail address: Directive 2000/31/EC Art. 5(1)(c) asks for one')
 })
 
 test('junk: a DIČ that is not the IČ DPH, and JSON-LD with a fabricated VAT ID', async () => {
@@ -155,4 +156,23 @@ test("junk: a person's name next to a made-up IČO is no operator", async () => 
     'no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)',
     'IČO 12345678 is not a valid IČO (8 digits with a check digit)',
   ])
+})
+
+test("an e-mail address written against harvesters or behind Cloudflare's protection is read", async () => {
+  // Cloudflare's encoding of info@acme.de with the key 0x42
+  const key = 0x42
+  const hex = [key, ...[...'info@acme.de'].map(char => char.charCodeAt(0) ^ key)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  expect(cfDecode(hex)).toBe('info@acme.de')
+  const bracketed = await factsFor('Acme GmbH, Hauptstraße 1, 10115 Berlin, HRB 12345. E-Mail: info [at] acme [dot] de')
+  expect(bracketed.emails).toEqual(['info [at] acme [dot] de'])
+  const protectedFooter = await factsFor(
+    `Acme GmbH, Hauptstraße 1, 10115 Berlin, HRB 12345. E-Mail: <a href="/cdn-cgi/l/email-protection#${hex}"><span class="__cf_email__" data-cfemail="${hex}">[email&#160;protected]</span></a>`,
+  )
+  expect(protectedFooter.emails).toEqual(['info@acme.de'])
+  expect(factGaps(protectedFooter)).toEqual([])
+})
+
+test('junk: a phone number alone is not the e-mail address the e-Commerce Directive asks for', async () => {
+  const facts = await factsFor('Acme GmbH, Hauptstraße 1, 10115 Berlin, HRB 12345. Tel. +49 30 1234567')
+  expect(factGaps(facts)).toEqual(['no e-mail address (only a phone): Directive 2000/31/EC Art. 5(1)(c) asks for one'])
 })

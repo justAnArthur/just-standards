@@ -3,7 +3,8 @@ import { html, site } from 'just-standards/sdk/testing/web'
 import accessibilityStatement from './check.ts'
 
 const filler = (sentence: string, times: number) => Array.from({ length: times }, () => sentence).join(' ')
-const page = (footer: string, main = 'Požičovňa áut') => html('<title>Acme</title>', `<main>${main}</main><footer>${footer}</footer>`, 'sk')
+const SELLS = 'Požičovňa áut od 29 € na deň'
+const page = (footer: string, main = SELLS) => html('<title>Acme</title>', `<main>${main}</main><footer>${footer}</footer>`, 'sk')
 const LINK = '<a href="/vyhlasenie-o-pristupnosti">Vyhlásenie o prístupnosti</a>'
 const STATEMENT = page(
   LINK,
@@ -25,11 +26,28 @@ const serve = (routes: Parameters<typeof site>[0]) => {
 }
 afterAll(() => servers.forEach(fixture => fixture.server.stop(true)))
 
-test('passes when every page links a statement with the standard, the status, a contact and a date', async () => {
+test('passes a selling site whose every page links a statement with the standard, the status, a contact and a date', async () => {
   const good = serve({ '/': page(LINK), '/cennik': page(LINK), '/vyhlasenie-o-pristupnosti': STATEMENT })
   expect(await accessibilityStatement(good.ctx())).toEqual({
     state: 'pass',
-    evidence: '3 pages link /vyhlasenie-o-pristupnosti, which names the standard, the conformance status, a contact and a date',
+    evidence:
+      '/vyhlasenie-o-pristupnosti says against which standard or law the service is accessible, with a conformance status, a contact and a date, linked from every page checked',
+  })
+})
+
+test('a site that shows no sign of selling is outside the EAA: not applicable', async () => {
+  const brochure = serve({ '/': page('<a href="/o-nas">O nás</a>', 'Architektonický ateliér v Bratislave') })
+  expect(await accessibilityStatement(brochure.ctx())).toEqual({
+    state: 'na',
+    evidence: expect.stringContaining('not an e-commerce service the EAA covers'),
+  })
+})
+
+test('a selling site that links no statement at all fails', async () => {
+  const shop = serve({ '/': page('<a href="/kontakt">Kontakt</a>'), '/kontakt': page('') })
+  expect(await accessibilityStatement(shop.ctx())).toEqual({
+    state: 'fail',
+    evidence: 'the site sells (the price "29 €"), and none of 2 pages links an accessibility statement',
   })
 })
 
@@ -39,20 +57,18 @@ test('junk: an "Accessibility" link to a page that mentions WCAG once', async ()
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('/a11y')
   expect(outcome.evidence).toContain('under 120')
-  expect(outcome.evidence).toContain('states no conformance status')
-  expect(outcome.evidence).toContain('gives no way to report a barrier')
 })
 
-test('junk: the statement linked from the home page only', async () => {
-  const junk = serve({ '/': page(LINK), '/cennik': page(''), '/kontakt': page(''), '/vyhlasenie-o-pristupnosti': STATEMENT })
-  expect(await accessibilityStatement(junk.ctx())).toEqual({
-    state: 'fail',
-    evidence: '2 of 4 pages link no accessibility statement (/cennik, /kontakt)',
+test('a statement linked from the home page only passes, and the evidence names the pages that do not link it: the law asks for the statement, not a link on every page', async () => {
+  const shop = serve({ '/': page(LINK), '/cennik': page(''), '/kontakt': page(''), '/vyhlasenie-o-pristupnosti': STATEMENT })
+  expect(await accessibilityStatement(shop.ctx())).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining("2 of 4 pages don't link it (/cennik, /kontakt)"),
   })
 })
 
-test('junk: a long statement without a status or a contact, and a link that answers 404', async () => {
-  const junk = serve({
+test('a statement without a status or a contact passes the law and names what the W3C model adds; junk: a link that answers 404', async () => {
+  const shop = serve({
     '/': page(LINK),
     '/vyhlasenie-o-pristupnosti': page(
       '',
@@ -60,8 +76,10 @@ test('junk: a long statement without a status or a contact, and a link that answ
     ),
     '/broken/': page('<a href="/pristupnost">Prístupnosť</a>'),
   })
-  const outcome = await accessibilityStatement(junk.ctx())
-  expect(outcome.evidence).toContain('states no conformance status')
-  expect(outcome.evidence).toContain('gives no way to report a barrier')
-  expect((await accessibilityStatement(junk.ctx('/broken/'))).evidence).toContain('/pristupnost answered 404')
+  const outcome = await accessibilityStatement(shop.ctx())
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain(
+    'beyond the law, the W3C model also asks for what it lacks: it states no conformance status, gives no way to report a barrier',
+  )
+  expect(await accessibilityStatement(shop.ctx('/broken/'))).toEqual({ state: 'fail', evidence: expect.stringContaining('/pristupnost answered 404') })
 })

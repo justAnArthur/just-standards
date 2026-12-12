@@ -1,7 +1,9 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { htmlOf, langOf, type Link, legalLinks, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
-import { jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
+import { htmlOf, langOf, legalLinks, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, reads } from 'just-standards/sdk/legal'
+import { salesSign } from '../../sells.ts'
+
+export { salesSign }
 
 /** Fewer words than this is a link target, not terms a consumer can read before ordering. */
 export const MIN_WORDS = 250
@@ -71,27 +73,6 @@ export const TOPICS: Record<string, Lexicon> = {
   },
 }
 
-/** A link to a cart, checkout or booking, by its text or path: košík, Warenkorb, checkout, Rezervovať, book now. */
-const SHOP =
-  /(?<!\p{L})(?:cart|basket|checkout|košík|kosik|pokladň|pokladna|warenkorb|kasse|panier|carrito|carrello|koszyk|kosár|winkelwagen|varukorg|indkøbskurv|ostoskori|book(?:ing)?|rezerv|reservier|réserv|reserv|bestell|objedn|buy|kúpiť|koupit|kaufen|acheter|comprar|comprare|shop|e-?shop)/u
-/** An amount with its currency, either side: 29 €, €29, 1 290 Kč, 9,90 EUR, 4990 Ft, 99 zł, 199 kr, £5. */
-const PRICE =
-  /(?:[€£$]|(?<!\p{L})(?:eur|czk|huf|pln|dkk|sek|nok|chf|ron|gbp))\s?\d|\d(?:[\d\s.,]*\d)?\s?(?:[€£$]|(?:eur|kč|czk|ft|huf|zł|pln|kr|dkk|sek|nok|chf|lei|ron|gbp)(?!\p{L}))/iu
-const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
-
-/**
- * Whether the home page sells to consumers, and how it shows: a price, a link to a cart, checkout or booking, or
- * Product/Offer JSON-LD. Undefined when it shows none, and the terms are then terms of use.
- */
-export async function salesSign(html: string, links: Link[]) {
-  const { nodes } = await jsonLdNodes(html)
-  if (nodesOfType(nodes, OFFERS).length) return 'Product or Offer JSON-LD'
-  const shop = links.find(link => SHOP.test(link.text) || SHOP.test(pathOf(link.href)))
-  if (shop) return `a link to "${shop.text || pathOf(shop.href)}"`
-  const price = (await visibleText(html)).match(PRICE)?.[0]
-  if (price) return `the price "${price.trim()}"`
-}
-
 /** Why a terms page, read in the home page's language `lang`, can't count as the terms; empty when it can. */
 export function termsGaps(page: Extract<LegalPage, { text: string }>, lang: string | undefined) {
   const gaps: string[] = []
@@ -101,9 +82,10 @@ export function termsGaps(page: Extract<LegalPage, { text: string }>, lang: stri
 }
 
 /**
- * The home page links the terms (or rental conditions, or the complaints procedure) in its language, and they are terms:
- * HTML pages in that language, long enough to read. A site that sells (prices, a cart or booking, Product/Offer data)
- * needs them to cover, between them, the price and payment, withdrawal or cancellation, and complaints or liability.
+ * A site that sells (prices, a cart, checkout, booking or a price list, Product/Offer data) links its terms from the home
+ * page, in its language, and they are terms: HTML pages in that language, long enough to read, that cover, between them,
+ * the price and payment, withdrawal or cancellation, and complaints or liability. A site that shows no sign of selling
+ * makes no distance contracts the check can see, and no law asks it for terms: not applicable.
  */
 export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -111,10 +93,19 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!home) return { state: 'error', evidence: `${asset.url} did not answer 200` }
   const lang = langOf(home.html)
   const links = await linksOf(home.html, home.final)
+  const sells = await salesSign(home.html, links)
+  if (!sells)
+    return {
+      state: 'na',
+      evidence: 'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no terms are asked of it',
+    }
   const { named, also } = legalLinks(links, TERMS, TERMS_HREF, lang, NOT_TERMS)
   if (named.length === 0) {
     const elsewhere = also[0] ? `; it links "${also[0].text}", not in ${lang}` : ''
-    return { state: 'fail', evidence: `the home page links no terms or rental conditions${lang ? ` in its language (${lang})` : ''}${elsewhere}` }
+    return {
+      state: 'fail',
+      evidence: `the site sells (${sells}), and the home page links no terms or rental conditions${lang ? ` in its language (${lang})` : ''}${elsewhere}`,
+    }
   }
 
   const baseline = await baselineOf(home.final)
@@ -130,12 +121,6 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
 
   const shown = read.slice(0, 3).map(page => page.label)
   const rest = problems.length ? `; ${problems.join('; ')}` : ''
-  const sells = await salesSign(home.html, links)
-  if (!sells)
-    return {
-      state: 'pass',
-      evidence: `${shown.join(', ')} are terms to read; the home page sells nothing (no price, cart, booking or Product/Offer data), so the price, withdrawal and complaints are not asked${rest}`,
-    }
   if (!reads(TOPICS['the price and payment'] as Lexicon, lang))
     return {
       state: 'pass',

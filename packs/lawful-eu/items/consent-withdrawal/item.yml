@@ -1,0 +1,43 @@
+id: consent-withdrawal
+version: 1
+title: After a cookie choice, a way to change or withdraw it stays on the page
+label: withdraw consent
+why: >-
+  GDPR Art. 7(3) makes withdrawing consent as easy as giving it, and the EDPB and the CNIL read that for cookies as a
+  control that stays reachable after the choice (a footer link or a floating button), not a banner that is gone for good
+  once accepted
+applies_to: [website, webapp]
+group: consent
+tags: [privacy]
+severity: should
+strength: substance
+scope: home
+layer: site
+fix: propose
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "GDPR (Regulation 2016/679), Article 7(3): withdrawing consent as easy as giving it"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_7"
+      type: law
+      section: "Art. 7(3)"
+    - title: "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679"
+      url: "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
+      type: regulator
+      section: "§ 113-116"
+    - title: "CNIL: Lignes directrices et recommandation « cookies et autres traceurs »"
+      url: "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/lignes-directrices-modificatives-et-recommandation"
+      type: regulator
+jurisdictions: [eu]
+manual:
+  - "the control is reachable from the other pages too, not only the home page and its cookie policy"
+  - "using it actually withdraws: the trackers stop once the visitor rejects there"
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: browser
+  pages: [/]
+  viewport: desktop
+  script: check.ts
