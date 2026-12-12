@@ -84,3 +84,20 @@ test("junk: an untracked README above the app folder isn't the repo's", async ()
   await Bun.write(`${dir}/README.md`, GOOD)
   expect((await check(contextOf({ path: `${dir}/apps/www` }))).state).toBe('fail')
 })
+
+test('precision corpus (2026-12-12): prose naming a package manager, a Docker self-host README, one command in three sections', async () => {
+  const prose = GOOD.replace('## Run it', '## Stack\n\nNext.js, Payload and the pnpm package manager.\n\n## Run it')
+  expect(await run({ 'package.json': manifest, 'README.md': prose })).toMatchObject({ state: 'pass' })
+  const docker = GOOD.replace(
+    /## Run it[\s\S]*$/,
+    '## Run it\n\nOn your own server, with Docker installed, the compose file starts the site, its database and the image service together, and keeps their data in named volumes between upgrades:\n\n```sh\ndocker compose up -d\n```\n',
+  )
+  expect(await run({ 'package.json': manifest, 'docker-compose.yml': 'services: {}\n', 'README.md': docker })).toMatchObject({ state: 'pass' })
+  // junk: a Docker command the repo has no Docker setup for doesn't count
+  expect(await run({ 'package.json': manifest, 'README.md': docker })).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('names none of the scripts'),
+  })
+  const thrice = `${GOOD}\n## Migrations\n\n\`\`\`sh\npnpm --filter web supabase db push\n\`\`\`\n\n## Deploy\n\n\`\`\`sh\npnpm --filter web supabase db push\n\`\`\`\n\n## Reset\n\n\`\`\`sh\npnpm --filter web supabase db push\n\`\`\`\n`
+  expect((await run({ 'package.json': manifest, 'README.md': thrice })).evidence).not.toContain('filler')
+})

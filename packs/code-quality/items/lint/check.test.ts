@@ -124,3 +124,8 @@ test('ESLint writes its report to a file; a legacy config lints every JavaScript
     '.',
   ])
 })
+
+test('a repo with a linter config but no JavaScript or TypeScript source is na', async () => {
+  const outcome = await run({ 'src/index.ts': null, 'eslint.config.mjs': null, 'tsconfig.json': null, 'biome.json': '{}', 'main.py': 'print(1)\n' })
+  expect(outcome).toMatchObject({ state: 'na', evidence: expect.stringContaining('no JavaScript or TypeScript source') })
+}, 60_000)

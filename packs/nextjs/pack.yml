@@ -1,5 +1,5 @@
 id: nextjs
-version: 10
+version: 11
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
@@ -20,8 +20,13 @@ items:
   - metadata-api
   - next-font
   - next-image
+  - { id: global-error, since: 11 }
   - { id: next-script, since: 2 }
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: added
+    notes: "Built well review. New: global-error (should): every App Router app has app/global-error, a Client Component that renders its own <html> and <body> (the production checklist's UI and accessibility section)."
   - version: 10
     date: 2026-12-12
     change: editorial
