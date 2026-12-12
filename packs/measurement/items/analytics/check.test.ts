@@ -4,7 +4,7 @@ import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/tes
 import { hitOf, PAGEVIEWS } from './check.ts'
 
 setDefaultTimeout(60_000)
-const available = await browserAvailable('ops/analytics')
+const available = await browserAvailable('measurement/analytics')
 
 // `/g/collect?tid=G-…&en=page_view` is a GA4 pageview on any host; the fixture answers it
 const hit = (tid: string) => `new Image().src = '/g/collect?v=2&tid=${tid}&en=page_view&dl=' + encodeURIComponent(location.href)`
@@ -39,34 +39,34 @@ afterAll(async () => {
 
 describe.skipIf(!available)('analytics', () => {
   test('junk: a GTM ID in a comment and a script that never runs send no pageview', async () => {
-    expect(await checkItem('ops/analytics', site.url('/string/'))).toMatchObject({
+    expect(await checkItem('measurement/analytics', site.url('/string/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('/string/ sent no analytics pageview (no cookie banner to accept)'),
     })
   })
   test("junk: a pageview to the snippet's example ID fails", async () => {
-    expect(await checkItem('ops/analytics', site.url('/placeholder/'))).toMatchObject({
+    expect(await checkItem('measurement/analytics', site.url('/placeholder/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('placeholder ID (G-XXXXXXX)'),
     })
   })
   test('a pageview after the visitor accepts passes', async () => {
-    expect(await checkItem('ops/analytics', site.url('/consented/'))).toMatchObject({
+    expect(await checkItem('measurement/analytics', site.url('/consented/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('pageview sent to Google Analytics 4 after consent; banner accepted with "Accept all"'),
     })
   })
   test('a cookieless tool counting at once passes', async () => {
-    expect(await checkItem('ops/analytics', site.url('/umami/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('pageview sent to Umami') })
+    expect(await checkItem('measurement/analytics', site.url('/umami/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('pageview sent to Umami') })
   })
   test('a GA4 page_view batched in the POST body passes', async () => {
-    expect(await checkItem('ops/analytics', site.url('/batched/'))).toMatchObject({
+    expect(await checkItem('measurement/analytics', site.url('/batched/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('pageview sent to Google Analytics 4'),
     })
   })
   test("junk: the site's own /api/event answering 200 is not a pageview", async () => {
-    expect(await checkItem('ops/analytics', site.url('/own-event/'))).toMatchObject({
+    expect(await checkItem('measurement/analytics', site.url('/own-event/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('sent no analytics pageview'),
     })

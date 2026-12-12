@@ -25,10 +25,10 @@ The tool needs an account or a site ID that is neither in the repo, its env file
 - An ID string in a comment, a `text/plain` script that never runs, or a `dns-prefetch` to the tool's host.
 - The snippet's example ID (`G-XXXXXXX`, `GTM-XXXX`) or a made-up one.
 - A GTM container with no tag that sends a pageview.
-- Firing the tag before consent to make the hit appear (that fails `legal-eu/cookie-consent`).
+- Firing the tag before consent to make the hit appear (that fails `lawful-eu/cookie-consent`).
 - A hand-made request to a collect URL instead of the tool's own loader.
 
 ## Don't
-- Don't load GA4, GTM or another cookie-setting tool before consent (that is `legal-eu/cookie-consent`).
+- Don't load GA4, GTM or another cookie-setting tool before consent (that is `lawful-eu/cookie-consent`).
 - Don't add a second tool next to one that is already there.
 - Don't hard-code a production ID that preview deployments would then pollute; read it from the environment.

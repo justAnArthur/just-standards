@@ -4,7 +4,7 @@ import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/tes
 
 // a real browser: loading a page, letting it settle and probing it takes seconds
 setDefaultTimeout(60_000)
-const available = await browserAvailable('packs/legal-eu (browser items)')
+const available = await browserAvailable('packs/measurement (browser items)')
 
 // `/g/collect?tid=G-…` is a Google Analytics hit on any host.
 const gtagStub = (defaults: string, port: number, gcs: string) => `<script>
@@ -44,25 +44,25 @@ afterAll(async () => {
 
 describe.skipIf(!available)('consent-mode', () => {
   test('passes v2 defaults denied before config, and denied hits', async () => {
-    expect(await checkItem('legal-eu/consent-mode', site.url('/cm-good/'))).toMatchObject({
+    expect(await checkItem('measurement/consent-mode', site.url('/cm-good/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('ad_storage=denied, analytics_storage=denied, ad_user_data=denied, ad_personalization=denied; 1 hits with gcs=G100'),
     })
   })
   test('fails v1 defaults that grant analytics', async () => {
-    const outcome = await checkItem('legal-eu/consent-mode', site.url('/cm-v1/'))
+    const outcome = await checkItem('measurement/consent-mode', site.url('/cm-v1/'))
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('the consent default grants analytics_storage')
     expect(outcome.evidence).toContain('no default for ad_user_data, ad_personalization (Consent Mode v2)')
     expect(outcome.evidence).toContain('gcs=G101')
   })
   test('fails Google tags without any default', async () => {
-    const outcome = await checkItem('legal-eu/consent-mode', site.url('/cm-none/'))
+    const outcome = await checkItem('measurement/consent-mode', site.url('/cm-none/'))
     expect(outcome.evidence).toContain('no consent default is set before any choice')
     expect(outcome.evidence).toContain('carries no consent state (no gcs)')
   })
   test('a page without Google tags is not applicable, not a pass', async () => {
-    expect(await checkItem('legal-eu/consent-mode', site.url('/plain/'))).toMatchObject({
+    expect(await checkItem('measurement/consent-mode', site.url('/plain/'))).toMatchObject({
       state: 'na',
       evidence: expect.stringContaining('no Google tags on the page'),
     })
