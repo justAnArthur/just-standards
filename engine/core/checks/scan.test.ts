@@ -171,6 +171,10 @@ describe('dailyBudget', () => {
     await expect(budget.check()).rejects.toBeInstanceOf(AiBudgetSpent)
   })
 
+  test('a budget of 0 (a web scan that reserved nothing of the day) lets nothing through', async () => {
+    await expect(dailyBudget({ usd: 0, ledger: join(dir, 'zero') }).check()).rejects.toBeInstanceOf(AiBudgetSpent)
+  })
+
   test('none set lets nothing through', async () => {
     await expect(noBudget('none').check()).rejects.toBeInstanceOf(AiBudgetSpent)
   })
