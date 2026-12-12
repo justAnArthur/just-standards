@@ -95,10 +95,10 @@ export default async function secret(ctx: Context): Promise<Outcome> {
     return { na: 'no buildConfig call in the app' }
   })
   if (outcome.state === 'pass' && unresolved.length)
-    // `manual` once the engine has it (row 3): until then "couldn't measure", never a pass it didn't check
+    // never a pass it didn't check: a person follows the value to where it is defined
     return {
-      state: 'error',
-      evidence: `couldn't read the secret: it reads a value defined in another file: a person checks it comes from the environment with no literal fallback (${unresolved.join('; ')})`,
+      state: 'manual',
+      evidence: `the secret reads a value defined in another file: a person checks it comes from the environment with no literal fallback (${unresolved.join('; ')})`,
     }
   return outcome
 }

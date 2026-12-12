@@ -237,7 +237,7 @@ listed above.
 **Engine asks (for the engine session; written precisely, not done here)**
 - E1 `engine/core/catalog/model.ts` `fixtureProblems`: `codeOf` follows a pack's shared modules, so an item whose own code never returns `na` is asked for an `na` fixture because a sibling's helper in the same module does: `code-quality/typecheck` (via `repo-run.ts` → `linters.ts`), `payload/live-preview` and `payload/redirects` (via `apps.ts`'s `perPayloadAppOrNa`, which they don't call). Fix: scan only the functions the item's script reaches, or accept an `// returns-na: no` marker in the item's check.ts.
 - E2 the same function reads a `manual:` list as a path to the `manual` state and asks for a `manual` fixture (`nextjs/global-error`). Same as Lawful's E3: ask for one only when the script returns `manual`.
-- E3 `manual` in `State` (row 3): `payload/secret` returns `error` "couldn't read the secret" when it comes from another file; switch to `manual` once the state exists.
+- E3 done: `manual` came with PR 72; `payload/secret` returns `manual` when the secret reads a value defined in another file.
 - E5 stack matching: a `payload` (or any) dependency range of `latest`, or a pnpm `catalog:` range, matches no `stacks`
   entry, so the stack's items silently don't run. Read the version from the lockfile (as `framework-current` does), and
   never drop a stack item silently: an unreadable range is an `error` on the cell.
