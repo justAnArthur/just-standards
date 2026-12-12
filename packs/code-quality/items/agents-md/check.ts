@@ -7,6 +7,9 @@ import { commandsOf, type Repo, shellLines, unresolved } from './commands.ts'
 const DOCS = ['AGENTS.md', 'CLAUDE.md', '.claude/CLAUDE.md']
 const PM = '(?:npm|pnpm|yarn|bun|npx|bunx|pnpx)'
 
+/** Whether `text` names `name` as a whole path or package: `apps/web` is not named by `apps/web-admin`. */
+const namesPath = (text: string, name: string) => new RegExp(`(?<![\\w@-])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(text)
+
 /** What an agent must be told how to do, and the package.json scripts that do it. */
 const TASKS: { task: string; scripts: RegExp; words: RegExp }[] = [
   { task: 'run', scripts: /^(dev|start|serve|preview)(:.*)?$/, words: /\b(dev|start|serve|run)\b/ },
@@ -122,7 +125,7 @@ export default async function agentsMd(ctx: Context): Promise<Outcome> {
   if (up) {
     const app = await appPathFrom(co, up)
     const names = [app, manifest?.name].filter((name): name is string => !!name)
-    if (!names.some(name => text.includes(name)))
+    if (!names.some(name => namesPath(text, name)))
       problems.push(
         `${shown.join(' + ')} above the app doesn't mention ${names.map(name => `\`${name}\``).join(' or ')}: it gives no instructions for this app`,
       )

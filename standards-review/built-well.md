@@ -146,7 +146,7 @@ Status: **covered** (by which item), **partial**, **missing** (with what to add)
 | `code-quality/agents-md`: an `.env` in a bash block is no command; more dependency bins resolve | fixed-false-positive | 1 test |
 | `code-quality/lockfile`: pnpm `catalog:` ranges are registry packages | (unreleased item) | 1 test |
 | `repo/readme` v4: commands read from code, not prose; a Docker self-host README runs the repo; a command in several sections is no filler; a script named only in prose no longer counts | fixed-false-positive, tightened | 1 test |
-| `repo/env-example` v3: commented-out and mostly-one-character values are no leaked secrets; an empty value no longer runs into the next line (the same bug gitleaks has) | fixed-false-positive | 1 test |
+| `repo/env-example` v3: mostly-one-character values are no leaked secrets (a commented-out line is still read: a value in the repo is published either way); an empty value no longer runs into the next line (the same bug gitleaks has) | fixed-false-positive | 1 test |
 | `payload/migrations` v4: `push: true` is no finding (Payload's SQL adapters push only outside production); MongoDB is n/a; a workflow running a migrating package script counts; why rewritten | fixed-false-positive | 3 tests |
 | `na` fixtures for `code-quality/lint` and `lint-rules` | (tests) | — |
 | Practice bases with references: `duplication`, `architecture/*` (3), `repo/env-example` (a Built well practice must); `repo/description`, `repo/homepage` keep practice with GitHub docs as references | editorial | — |
@@ -203,7 +203,7 @@ on the corpus**.
 |---|---|---|---|---|---|---|---|
 | code-quality/agents-md v5 | 4 | 25 | 0 | 2 | 2 (env lines in a bash block; a dependency's bin) | no: 4 met | one more met label; streamystats fails for `tmux`, arguably a system tool |
 | code-quality/no-env | 24 | 0 | 4 | 0 | — | no: 0 clear not-met | a person decides whether template `.env*` files (empty secrets, local demo keys) are not met; proposal in §4: merge into tracked-secrets |
-| code-quality/tracked-secrets | 31 | 0 | 0 | 8 | 7 of 8 (placeholder DB URLs, PEM header without a key, variable names and `{env:X}`, hyphenated words) | no: 0 not-met at HEAD | tegonal's dev-only `rpc_secret` in garage.toml still fails (a person decides); not-met labels need repos with a real leaked key (fixtures only) |
+| code-quality/tracked-secrets | 31 | 0 | 0 | 8 | 6 of 8 (placeholder DB URLs, PEM header without a key, variable names and `{env:X}`) | no: 0 not-met at HEAD | tegonal's dev-only `rpc_secret` in garage.toml still fails (a person decides); `CRON_SECRET=a-bunch-of-random-text-and-numbers` still fails on purpose: hyphenated words can't be told from a diceware passphrase (review of PR 79); not-met labels need repos with a real leaked key (fixtures only) |
 | code-quality/secrets-history | 16 | 6 | 4 | 3 | 0 | no: 3 FP | gitleaks' default rules: a test fixture, a truncated example key, a multi-line match on an empty `KEY=` (the threshold is "any gitleaks default finding"; fix: skip test files' fake values and the empty-value run-on, as v4 did for one shape) |
 | code-quality/vulns | 0 | 29 | 0 | 0 | — | no: 0 met | every lockfile in the wild has a critical/high OSV advisory today (cross-spawn@7.0.6, GHSA-ghv9-86vm-4v8m); a met label needs a freshly updated repo |
 | code-quality/lockfile (new) | 28 | 1 | 0 | 0 (1 false n/a) | the false n/a (pnpm `catalog:`) | no: 1 not-met | not-met cases are rare in public repos |

@@ -25,7 +25,7 @@ test('the secret from the environment passes, also with an empty fallback (Paylo
   ])
     expect(await run(config(secret))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('reads the secret from the environment') })
   const named = await run(config('secret', 'const secret = process.env.PAYLOAD_SECRET as string'))
-  expect(named).toMatchObject({ state: 'pass', evidence: expect.stringContaining('secret = process.env.PAYLOAD_SECRET') })
+  expect(named).toMatchObject({ state: 'pass', evidence: expect.stringContaining('(process.env.PAYLOAD_SECRET as string)') })
 })
 
 test('junk: a literal fallback, a literal secret, or a NEXT_PUBLIC_ variable fails', async () => {
@@ -41,8 +41,19 @@ test('junk: a literal fallback, a literal secret, or a NEXT_PUBLIC_ variable fai
   })
   expect(await run(config('secret: SECRET', "const SECRET = process.env.PAYLOAD_SECRET || 'secret'"))).toMatchObject({
     state: 'fail',
-    evidence: expect.stringContaining('SECRET = '),
+    evidence: expect.stringContaining('falls back to a literal'),
   })
+})
+
+test('junk: every name the value reads is followed, not only a leading one', async () => {
+  const fallback = await run(config('secret: process.env.PAYLOAD_SECRET || FALLBACK_SECRET', "const FALLBACK_SECRET = 'abc'"))
+  expect(fallback).toMatchObject({ state: 'fail', evidence: expect.stringContaining("process.env.PAYLOAD_SECRET || ('abc')") })
+  const chained = await run(config('secret: SECRET', "const DEV = 'dev-secret'\nconst SECRET = process.env.PAYLOAD_SECRET ?? DEV"))
+  expect(chained).toMatchObject({ state: 'fail', evidence: expect.stringContaining('falls back to a literal') })
+  const imported = await run(config('secret: process.env.PAYLOAD_SECRET || FALLBACK', "import { FALLBACK } from './fallback'"))
+  expect(imported).toMatchObject({ state: 'error', evidence: expect.stringContaining('reads FALLBACK') })
+  const empty = await run(config('secret: process.env.PAYLOAD_SECRET || EMPTY', "const EMPTY = ''"))
+  expect(empty).toMatchObject({ state: 'pass' })
 })
 
 test('no secret in buildConfig fails', async () => {

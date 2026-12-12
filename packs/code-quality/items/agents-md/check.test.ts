@@ -131,6 +131,12 @@ describe('a monorepo app: the nearest instruction file wins (agents.md)', () => 
     expect(npm).toMatchObject({ state: 'fail', evidence: expect.stringContaining('the repo locks its dependencies with pnpm') })
   })
 
+  test('junk: a root AGENTS.md about another app whose name starts the same (`apps/www-admin`) does not name this one', async () => {
+    const doc = rootDoc.replaceAll('apps/www', 'apps/www-admin').replaceAll('@acme/www', '@acme/www-admin')
+    const outcome = await at({ 'AGENTS.md': doc, 'scripts/setup.sh': 'echo', Makefile: 'up:\n\tdocker compose up\n' })
+    expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining("doesn't mention `apps/www` or `@acme/www`") })
+  })
+
   test('no instruction file in the app or above it fails', async () => {
     expect((await at({})).evidence).toContain("nor above it, up to the repo's root")
   })

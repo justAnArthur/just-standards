@@ -30,8 +30,11 @@ const SECRET_NAME = /(secret|token|passw(or)?d|api[_-]?key|private[_-]?key|acces
 /** Values that say they are not a real one. */
 const PLACEHOLDER =
   /^(x+|\*+|\.+|-+|0+)$|your|example|changeme|change[_-]?me|placeholder|replace|dummy|sample|todo|fixme|redacted|<|>|\$\{|\{\{|process\.env|^\$\w+$|\{env:/i
-/** A value that names a variable (`CROWDIN_PERSONAL_TOKEN`) or is words joined by hyphens (`a-bunch-of-random-text`): no key. */
-const NOT_A_KEY = /^[A-Z][A-Z0-9_]+$|^[a-z]+(-[a-z]+){3,}$/
+/**
+ * A value that names a variable (`CROWDIN_PERSONAL_TOKEN`): upper-case words joined by `_`, no run of digits.
+ * A base32 seed (`JBSWY3DP…`), an all-caps key or hyphenated words (a passphrase) are not names.
+ */
+const variableName = (value: string) => /^[A-Z]+(_[A-Z][A-Z0-9]*)+$/.test(value) && !/\d{2}/.test(value)
 const ALLOWED = /gitleaks:allow|standards:allow-secret/
 /** Names of settings that hold where something is, not a credential: `TOKEN_URL`, `SECRET_NAME`, `API_KEY_PATH`. */
 const LOCATION_NAME = /(name|url|uri|path|endpoint|file|dir)$/i
@@ -77,8 +80,8 @@ export function secretsIn(line: string, config: boolean): string[] {
   const found = RULES.filter(rule => rule.pattern.test(line)).map(rule => rule.id)
   if (passwordUrls(line).length) found.push('database-url-password')
   if (config && found.length === 0) {
-    // NAME=value, NAME: value, "name": "value"
-    const pair = line.match(/^\s*(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
+    // NAME=value, NAME: value, "name": "value"; commented out too: a value in the repo is published either way
+    const pair = line.match(/^\s*(?:#\s*)?(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
     const [, name = '', value = ''] = pair ?? []
     if (
       pair &&
@@ -87,7 +90,7 @@ export function secretsIn(line: string, config: boolean): string[] {
       !LOCATION_VALUE.test(value) &&
       value.length >= 20 &&
       !PLACEHOLDER.test(value) &&
-      !NOT_A_KEY.test(value) &&
+      !variableName(value) &&
       entropy(value) >= 3.5
     )
       found.push('high-entropy-value')

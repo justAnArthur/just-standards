@@ -138,7 +138,6 @@ test('placeholders the precision corpus found are not secrets (2026-12-12): blan
     'README.md': 'Set `DATABASE_URL=postgres://user:pass@host:5432/db` or `postgresql://USER:PASSWORD@HOST.neon.tech/neondb`.\n',
     'crowdin.yml': 'api_token_env: "CROWDIN_PERSONAL_TOKEN"\n',
     'agent/opencode.json': '{ "provider": { "apiKey": "{env:OPENAI_API_KEY}" } }\n',
-    '.env.example': 'CRON_SECRET=a-bunch-of-random-text-and-numbers\n',
     'src/analytics.ts': `const raw = key.replace(/${header}/, '').trim()\n`,
     'src/github.ts': `throw new Error('expected a PEM like ${header}\\\\nMIIEpAIBAAKCAQEA...')\n`,
     'packages/db/dist/index.js': 'throw new Error("set DATABASE_URL, e.g. postgres://user:password@hostname:5432/db")\n',
@@ -149,4 +148,15 @@ test('placeholders the precision corpus found are not secrets (2026-12-12): blan
 test('junk: a real password on a real host is still a secret, in a README too', async () => {
   const outcome = await check({ 'README.md': 'DATABASE_URL=postgres://app:Xk9#2mPq7v@db.acme.io/site\n' })
   expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('database-url-password in README.md:1') })
+})
+
+test('junk: an all-caps key, a base32 seed and a passphrase are secrets, not variable names', () => {
+  for (const line of [
+    'OTP_SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXQ',
+    'API_KEY=K7Q2M9X4P8R1T6W3Z5B0N2V8',
+    'DB_PASSWORD=correct-horse-battery-staple-orbit',
+    '# PAYMENT_API_KEY=pk9Xq2LmV7tR4sW8yB3nC6dF1gH5jK0z',
+  ])
+    expect(secretsIn(line, true)).toEqual(['high-entropy-value'])
+  expect(secretsIn('api_token_env: "CROWDIN_PERSONAL_TOKEN"', true)).toEqual([])
 })
