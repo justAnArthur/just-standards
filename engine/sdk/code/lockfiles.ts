@@ -2,8 +2,8 @@
 // ask for them.
 
 import { dirname, join } from 'node:path'
-import { above, type Checkout } from 'just-standards/sdk/checkout'
-import { exec } from 'just-standards/sdk/exec'
+import { above, type Checkout } from './checkout.ts'
+import { exec } from './exec.ts'
 
 export interface Locked {
   name: string

@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { type Context, hostEnv, type Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { manifestsOf, NESTED_SKIP } from '../../lockfiles.ts'
+import { manifestsOf, NESTED_SKIP } from 'just-standards/sdk/lockfiles'
 
 const SHOWN = 6
 
