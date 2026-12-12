@@ -1,0 +1,38 @@
+id: legacy-tls
+version: 1
+title: TLS 1.0 and 1.1 are switched off
+label: old TLS off
+why: >-
+  TLS 1.0 and 1.1 lack the modern ciphers and carry known weaknesses (BEAST, SHA-1 handshakes); RFC 8996 deprecated them
+  in 2021 and says servers must not negotiate them, and SSL Labs caps a server that still accepts them at B. Current
+  browsers no longer offer them, so switching them off costs no visitor and leaves nothing for a downgrade to reach.
+  security/tls judges what a modern browser negotiates; this item asks what an old client still gets
+applies_to: [website, webapp]
+group: transport
+tags: [security]
+severity: should
+strength: substance
+scope: home
+layer: infra
+preview: false
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "RFC 8996: Deprecating TLS 1.0 and TLS 1.1"
+      url: "https://www.rfc-editor.org/rfc/rfc8996.html"
+      type: spec
+      section: "5"
+    - title: "OWASP Transport Layer Security Cheat Sheet: Only support strong protocols"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#only-support-strong-protocols"
+      type: official-docs
+      section: Only Support Strong Protocols
+    - title: "SSL Labs: SSL Server Rating Guide"
+      url: "https://github.com/ssllabs/research/wiki/SSL-Server-Rating-Guide"
+      type: official-docs
+      section: "Changes, 2009q: TLS 1.0 or 1.1 caps the grade at B"
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: script

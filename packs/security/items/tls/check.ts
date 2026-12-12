@@ -7,6 +7,8 @@ const MIN_DAYS = 21
 const DAY = 86_400_000
 const TIMEOUT = 15_000
 const SHOWN = 3
+/** What a client says when the server sends its certificate without the intermediate that links it to a root. */
+const INCOMPLETE = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY'])
 
 export interface Peer {
   /** The certificate chains to a trusted root and names the host. */
@@ -83,6 +85,8 @@ export async function mixedContent(html: string) {
 export function judgePeer(host: string, { authorized, error, validFrom, validTo, protocol }: Peer, now = new Date()) {
   const left = validTo.getTime() - now.getTime()
   const need = Math.min(MIN_DAYS * DAY, (validTo.getTime() - validFrom.getTime()) / 3)
+  if (!authorized && INCOMPLETE.has(error ?? ''))
+    return `the certificate chain ${host} sends doesn't reach a trusted root (${error}): its intermediate is missing (browsers that fetch or cache it connect; apps, crawlers, webhooks and many Android devices refuse) or its issuer isn't a public CA`
   if (!authorized) return `the certificate of ${host} is not trusted (${error ?? 'unknown reason'})`
   if (left < need)
     return `the certificate of ${host} expires in ${Math.floor(left / DAY)} days (${validTo.toISOString().slice(0, 10)}), under ${+(need / DAY).toFixed(1)}`

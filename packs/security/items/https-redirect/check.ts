@@ -1,0 +1,92 @@
+import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
+
+const MAX_HOPS = 10
+const REDIRECT = new Set([301, 302, 303, 307, 308])
+
+/** Where `http://<host>/` leads: the hops it takes, and how it ends. */
+export type Walk =
+  | { end: 'https'; hops: string[] }
+  | { end: 'not-served'; reason: string }
+  | { end: 'http'; hops: string[]; status: number }
+  | { end: 'challenged'; reason: string }
+  | { end: 'loop'; hops: string[] }
+
+/**
+ * Follows `url`'s HTTP redirects one hop at a time until one reaches `https:`. An http:// address that doesn't answer
+ * at all (no listener on port 80) serves nothing over http, which is as safe as a redirect.
+ */
+export async function walk(url: string): Promise<Walk> {
+  const hops = [url]
+  let at = url
+  for (let hop = 0; hop < MAX_HOPS; hop++) {
+    let response: Response
+    try {
+      response = await get(at, { redirect: 'manual' })
+    } catch (error) {
+      if (hop === 0) return { end: 'not-served', reason: (error as Error).message }
+      throw error
+    }
+    await response.body?.cancel()
+    const blocked = challenged(response)
+    if (blocked) return { end: 'challenged', reason: `${at}: ${blocked}` }
+    const location = response.headers.get('location')
+    if (!REDIRECT.has(response.status) || !location) return { end: 'http', hops, status: response.status }
+    at = new URL(location, at).href
+    hops.push(at)
+    if (at.startsWith('https:')) return { end: 'https', hops }
+  }
+  return { end: 'loop', hops }
+}
+
+/** `http://<host>/` for the asset's host, and for its www or bare twin, the address people type either way. */
+export function httpAddresses(url: string, port?: number) {
+  const { hostname } = new URL(url)
+  const twin = hostname.startsWith('www.') ? hostname.slice(4) : `www.${hostname}`
+  const at = (host: string) => `http://${host}${port ? `:${port}` : ''}/`
+  return { own: at(hostname), twin: hostname.split('.').length > 1 ? at(twin) : undefined }
+}
+
+const hostOf = (url: string) => new URL(url).hostname
+
+/**
+ * `http://` sends visitors to `https://` with a redirect, on the asset's host and on its www or bare twin when that
+ * answers: no page is served over http, no hop leads back to http, and a meta refresh or script doesn't count.
+ * `httpPort` is for tests; browsers use 80.
+ */
+export default async function httpsRedirect({ asset }: Context, httpPort?: number): Promise<Outcome> {
+  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  if (new URL(asset.url).protocol !== 'https:') return { state: 'fail', evidence: `${asset.url} itself is http://, so there is no HTTPS to send visitors to` }
+  const { own, twin } = httpAddresses(asset.url, httpPort)
+  const problems: string[] = []
+  const met: string[] = []
+  const notes: string[] = []
+  for (const address of [own, twin]) {
+    if (!address) continue
+    let result: Walk
+    try {
+      result = await walk(address)
+    } catch (error) {
+      return { state: 'error', evidence: `${address} stopped answering mid-redirect (${(error as Error).message})` }
+    }
+    if (result.end === 'challenged') return { state: 'error', evidence: result.reason }
+    if (result.end === 'not-served') {
+      // the twin often has no DNS record at all; the asset's own host not answering on 80 is also fine
+      met.push(`${address} is not served`)
+      continue
+    }
+    if (result.end === 'loop') problems.push(`${address} redirects ${MAX_HOPS} times without reaching https:// (${result.hops.slice(0, 3).join(' → ')}…)`)
+    else if (result.end === 'http') {
+      const where = result.hops.length > 1 ? `, after ${result.hops.slice(1).join(' → ')},` : ''
+      problems.push(`${address}${where} answers ${result.status} over http:// instead of redirecting to https://`)
+    } else {
+      met.push(`${result.hops.join(' → ')}`)
+      const secure = result.hops.at(-1) as string
+      if (hostOf(secure) !== hostOf(address))
+        notes.push(`${address} reaches HTTPS only on ${hostOf(secure)}, so the HSTS of ${hostOf(address)} is never set (the Observatory takes 5 points)`)
+      else if (result.hops.length > 2) notes.push(`${address} takes ${result.hops.length - 2} http:// hop before HTTPS (the Observatory takes 10 points)`)
+    }
+  }
+  if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }
+  return { state: 'pass', evidence: `${met.join('; ')}${notes.length ? `. To improve: ${notes.join('; ')}` : ''}` }
+}
