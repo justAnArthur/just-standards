@@ -129,6 +129,7 @@ const GLYPH: Record<CellStatus['state'], string> = {
   'pass-older': paint(32, 'v'),
   fail: paint(31, '✕'),
   error: paint(33, '!'),
+  manual: paint(36, '?'),
   na: paint(90, '∅'),
   'pass-unreviewed': paint(33, 'u'),
   rejected: paint(31, 'r'),
@@ -214,7 +215,8 @@ async function status(ws: Workspace, ids: string[]) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
     }
-    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na')
+    // a cell a person must review counts in neither (R11)
+    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na' && cell.state !== 'manual')
     const passing = counted.filter(cell => cell.state === 'pass').length
     console.log(`\n${business.name} · ${passing}/${counted.length} passing`)
     for (const cell of cells) {

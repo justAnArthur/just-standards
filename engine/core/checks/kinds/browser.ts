@@ -172,6 +172,8 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   if (scripted?.state === 'error') return scripted
   // the script found the site lacks what the item is about: not applicable, whatever the declarative expectations say
   if (scripted?.state === 'na' && failures.length === 0) return { state: 'na', evidence: `${scripted.evidence} ${checked}` }
+  // the script can't decide, and nothing declarative failed: a person must look
+  if (scripted?.state === 'manual' && failures.length === 0) return { state: 'manual', evidence: `${scripted.evidence} ${checked}` }
   if (failures.length || scripted?.state === 'fail') {
     const all = [...failures, ...(scripted?.state === 'fail' ? [scripted.evidence] : [])]
     const more = all.length > SHOWN ? `; and ${all.length - SHOWN} more` : ''
