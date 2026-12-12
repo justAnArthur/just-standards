@@ -92,7 +92,7 @@ test('junk: an arbitration clause and a note to the judge, with no ADR body', as
   expect(await run(junk)).toEqual({ state: 'fail', evidence: expect.stringContaining('no page says anything about out-of-court dispute resolution') })
 })
 
-test('met: the SOI named without its web address passes on the judge\'s verdict', async () => {
+test("met: the SOI named without its web address passes on the judge's verdict", async () => {
   const notice = 'Spotrebiteľ sa môže obrátiť na Slovenskú obchodnú inšpekciu ako subjekt alternatívneho riešenia sporov.'
   const fixture = serve({
     '/': HOME,
