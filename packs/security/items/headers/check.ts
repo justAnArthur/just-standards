@@ -1,7 +1,8 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { counted, frameAncestors, isOutcome, judge, parseCsp, type Rule, sample } from '../../headers.ts'
 
-/** A year in seconds: what MDN, OWASP and the HSTS preload list ask for. */
+/** A year in seconds: what MDN, OWASP and the HSTS preload list ask for. includeSubDomains is OPTIONAL (RFC 6797 §6.1.2)
+ * and the Observatory doesn't penalise omitting it: security/hardening-headers asks for it. */
 export const HSTS_MIN = 31_536_000
 
 /** What's wrong with Strict-Transport-Security, or undefined. */
@@ -10,8 +11,6 @@ export function hstsProblem(value: string | null) {
   const maxAge = value.match(/(?:^|;)\s*max-age\s*=\s*"?(\d+)"?/i)?.[1]
   if (maxAge === undefined) return `Strict-Transport-Security "${value}" has no max-age`
   if (Number(maxAge) < HSTS_MIN) return `Strict-Transport-Security max-age=${maxAge}, under a year (${HSTS_MIN})`
-  if (!/(?:^|;)\s*includesubdomains\s*(;|$)/i.test(value))
-    return 'Strict-Transport-Security without includeSubDomains, so a subdomain can be reached over http and set cookies for the domain'
 }
 
 /** What's wrong with how the page is protected from framing, or undefined. A <meta> CSP can't set frame-ancestors. */
@@ -42,7 +41,7 @@ const RULES: Rule[] = [
 
 /**
  * Every response of the crawl sample, and a not-found path, carries the headers whose absence is an exposure: HSTS for a
- * year with includeSubDomains, nosniff, and frame protection on pages. One headers() block serves them all; the
+ * year, nosniff, and frame protection on pages. One headers() block serves them all; the
  * hardening ones (referrer, permissions, version banners) are security/hardening-headers.
  */
 export default async function headers(ctx: Context): Promise<Outcome> {
@@ -50,5 +49,5 @@ export default async function headers(ctx: Context): Promise<Outcome> {
   if (isOutcome(responses)) return responses
   const failures = judge(responses, RULES)
   if (failures.length > 0) return { state: 'fail', evidence: `${failures.join('; ')} [${counted(responses)}]` }
-  return { state: 'pass', evidence: `HSTS a year with includeSubDomains, nosniff and frame protection on ${counted(responses)}` }
+  return { state: 'pass', evidence: `HSTS a year, nosniff and frame protection on ${counted(responses)}` }
 }
