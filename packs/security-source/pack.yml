@@ -1,5 +1,5 @@
 id: security-source
-version: 1
+version: 2
 strict: true
 title: Security in the code
 description: "What a site's repo leaves open to anyone who can read it or runs its code, read in the repo: dependencies with a known critical or high vulnerability, secrets in tracked files (a committed .env included) and in the git history, secrets a Next.js app inlines into the browser's JavaScript, and a Payload secret written into the code. The security of the live site, read from the outside, is the security pack. Items for a stack apply only to checkouts that use it."
@@ -15,6 +15,10 @@ items:
   - tracked-secrets
   - secrets-history
 changelog:
+  - version: 2
+    date: 2026-12-12
+    change: [severity, editorial]
+    notes: "The Built well decisions (standards-review/built-well.md). Every item goes to should, not must, as none has the labels yet: vulns v3 (0 confirmed met labels: every lockfile in the corpus pins a critical or high advisory today), tracked-secrets v5 (4 confirmed not-met labels, none a real leaked key), secrets-history v5 (4 confirmed not-met, 5 that need a person), env-vars v3 (1 confirmed not-met) and secret v2 (1 confirmed not-met, 1 that needs a person); each back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5). What each measures is unchanged. Editorial: secrets-history is strength substance, not external: it runs gitleaks itself, and packs/README.md calls a run of the tool substance; vulns stays external (it trusts OSV's advisory data)."
   - version: 1
     date: 2026-12-12
     change: [moved, tightened, editorial]

@@ -1,5 +1,5 @@
 id: payload
-version: 11
+version: 12
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -14,6 +14,10 @@ items:
   - block-images
   - cache-on-publish
 changelog:
+  - version: 12
+    date: 2026-12-12
+    change: severity
+    notes: "The Built well decisions (standards-review/built-well.md). media-storage v4 (severity): should, not must; 3 confirmed not-met labels that the check ran on (get-starter, aspa, lucasvalbuena), back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5). migrations stays must: re-measured on the corpus, 6 met and 5 not-met confirmed labels, no false positive."
   - version: 11
     date: 2026-12-12
     change: moved

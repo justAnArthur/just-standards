@@ -2527,14 +2527,14 @@
  },
  {
   "id": "brand",
-  "version": 5,
+  "version": 6,
   "title": "Brand",
   "description": "How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.",
   "kind": "outcome",
   "items": [
    {
     "id": "icons",
-    "version": 2,
+    "version": 3,
     "title": "Favicon and touch icon",
     "label": "icons",
     "why": "tabs, bookmarks, home-screen shortcuts and search results show the brand mark instead of a blank page",
@@ -2581,34 +2581,8 @@
     "tools": [],
     "owner_role": "engineering",
     "check": {
-     "kind": "http",
-     "requests": [
-      {
-       "path": "/",
-       "expect": [
-        {
-         "select": "link[rel~=\"icon\"]",
-         "attr": "href",
-         "follow": {
-          "status": 200,
-          "min_bytes": 100,
-          "sniff": "image"
-         }
-        },
-        {
-         "select": "link[rel=\"apple-touch-icon\"]",
-         "attr": "href",
-         "follow": {
-          "status": 200,
-          "image": {
-           "min_width": 180,
-           "min_height": 180
-          }
-         }
-        }
-       ]
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "brand",
     "fix": "auto",
@@ -2723,6 +2697,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 6,
+    "date": "2026-12-12",
+    "change": "fixed-false-positive",
+    "notes": "icons v3: a script instead of an http check, so a site with no <link rel=\"apple-touch-icon\"> and a 180×180 /apple-touch-icon.png at its root passes: Apple's Safari guide says the root is searched when no link names an icon (standards-review/trustworthy.md, section 8). Favicons and the touch icon are still read by their bytes; a firewall's challenge is an error."
+   },
+   {
     "version": 5,
     "date": "2026-12-12",
     "change": "editorial",
@@ -2759,7 +2739,7 @@
  },
  {
   "id": "code-quality",
-  "version": 11,
+  "version": 12,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -3031,7 +3011,7 @@
    },
    {
     "id": "lockfile",
-    "version": 1,
+    "version": 2,
     "title": "One committed lockfile pins every package the repo installs",
     "label": "lockfile",
     "why": "Without a committed lockfile every install resolves the version ranges anew, so the build that passed review is not the one that ships, and a compromised release lands on the next deploy; two package managers' lockfiles side by side, or a lockfile that doesn't pin what package.json asks for, mean the same. The threshold is every package.json that asks for registry packages installing from a committed lockfile (bun.lock, bun.lockb, pnpm-lock.yaml, yarn.lock, package-lock.json) in its folder or the nearest one above it (a monorepo app installs from the workspace root's), one package manager's per folder, and that lockfile pinning a version of every dependency, devDependency and optionalDependency of the package.json beside it and of the app's own. Workspace links, paths, git URLs and aliases need no pin. A repo whose package.json asks for no registry package is n/a.",
@@ -3043,7 +3023,7 @@
      "code",
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -3186,7 +3166,7 @@
    },
    {
     "id": "agents-md",
-    "version": 5,
+    "version": 6,
     "title": "AGENTS.md says how to install, run, build, test and lint, with commands that exist",
     "label": "AGENTS.md",
     "why": "An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one that follows a stale doc runs scripts that no longer exist. The threshold is the nearest AGENTS.md or CLAUDE.md (with the files it imports): the checkout's own at its root, else, for a monorepo app, the nearest one above its folder, which must then name the app (its folder or package name). It shows, as commands in code, how to install and how to run each of run, build, test and lint that the app's package.json has a script for; and every command it names resolves, without running any: a package manager's script in a package.json, the package manager the lockfile says (the workspace root's for an app), a program that is a dependency, a file or Makefile target of the doc's folder, or a common system tool.",
@@ -3463,6 +3443,15 @@
   "verified": false,
   "changelog": [
    {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": [
+     "fixed-false-positive",
+     "severity"
+    ],
+    "notes": "The Built well decisions (standards-review/built-well.md). agents-md v6 (fixed-false-positive): tmux and screen are system tools, and a bare `bun run` (or `npm run`) in prose names the command, not an empty script; streamystats' root CLAUDE.md, which names apps/nextjs-app and shows every command, now passes. Re-measured on the 29-repo corpus at its recorded SHAs: 5 met and 24 not-met labels, all confirmed by an independent verifier, and no false positive, so agents-md stays must. lockfile v2 (severity): should, not must; 1 confirmed not-met label (get-starter), back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
+   },
+   {
     "version": 11,
     "date": "2026-12-12",
     "change": "editorial",
@@ -3533,14 +3522,14 @@
  },
  {
   "id": "content",
-  "version": 13,
+  "version": 14,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
   "items": [
    {
     "id": "not-found",
-    "version": 4,
+    "version": 5,
     "title": "Unknown pages answer 404, never 200 or a server error",
     "label": "404",
     "why": "a soft 404 (200 for a page that isn't there) gets junk URLs indexed and tells a visitor a broken link worked, and a 500 looks like an outage; the page a 404 shows is content/not-found-page's",
@@ -3613,7 +3602,7 @@
    },
    {
     "id": "not-found-page",
-    "version": 1,
+    "version": 2,
     "title": "The 404 page says the page isn't there and links home",
     "label": "404 page",
     "why": "a visitor who follows a dead link and gets a blank or bare error page leaves; a page in the site's own words that says what happened and links home keeps them",
@@ -3968,7 +3957,7 @@
    },
    {
     "id": "bylines",
-    "version": 2,
+    "version": 3,
     "title": "Articles say who wrote them, where a reader sees it",
     "label": "bylines",
     "why": "a reader, a search engine and an AI assistant trust an article more when they can see who wrote it; an author named only in the markup, or nowhere, reads as content nobody stands behind",
@@ -4232,7 +4221,7 @@
    },
    {
     "id": "promo-freshness",
-    "version": 4,
+    "version": 5,
     "title": "No expired offer is shown as current",
     "label": "promo freshness",
     "why": "an offer that ended, a summer deal in November or a Black Friday from last year costs trust and invites complaints from customers who expect the price; consumer law treats an advertised price as an offer",
@@ -4244,7 +4233,7 @@
      "content",
      "conversion"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -4378,10 +4367,20 @@
   "verified": false,
   "changelog": [
    {
-    "version": 13,
+    "version": 14,
     "date": "2026-12-12",
     "change": "tightened",
     "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (broken-images, bylines, charset, contact-reachable, html-valid, no-console-errors, no-placeholder) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+   },
+   {
+    "version": 13,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "tightened",
+     "fixed-false-positive"
+    ],
+    "notes": "The Trustworthy decisions (standards-review/trustworthy.md, sections 5 and 8). promo-freshness v5 (severity): should, back to must when it has the labels; no site the precision run read showed a stale campaign, so it has no confirmed not-met label, and a must ships only with zero false positives on 5 met and 5 not-met. not-found v5 (tightened): unknown URLs are asked at every depth from one to four segments, not only one and four; avis.sk answered 200 at exactly three (a catch-all route at one depth) and passed. not-found-page v2 (fixed-false-positive): a 404 whose body is empty as served and drawn by JavaScript is an error, not a fail; what a visitor sees there, which the item's source is about, can't be read without a browser. bylines v2 (fixed-false-positive): an article's <address> counts as its byline (the HTML Standard gives it the article's author), and a byline followed by a <details> dateline is read as words (a fix in the engine's visible text): theguardian.com's galleries show their author and failed."
    },
    {
     "version": 12,
@@ -4863,14 +4862,14 @@
  },
  {
   "id": "lawful-de",
-  "version": 2,
+  "version": 3,
   "title": "German law for sites run from Germany",
   "description": "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu.",
   "kind": "outcome",
   "items": [
    {
     "id": "impressum",
-    "version": 2,
+    "version": 3,
     "title": "Every page reaches an imprint that names the operator, its address, e-mail, representative and register",
     "label": "Impressum",
     "why": "the Digitale-Dienste-Gesetz (§ 5) asks every commercial site run from Germany for an imprint that is easy to find and always reachable, with the operator's name and address, for a company its legal form, representative and register entry, and an e-mail address; a missing or incomplete Impressum is a fine and one of the most common cease-and-desist letters (Abmahnung) in Germany",
@@ -4882,7 +4881,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -5026,10 +5025,16 @@
   "verified": false,
   "changelog": [
    {
-    "version": 2,
+    "version": 3,
     "date": "2026-12-12",
     "change": "tightened",
     "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (impressum) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+   },
+   {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": "severity",
+    "notes": "impressum v2 (severity): should, not must. A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites; impressum has 7 confirmed met and no confirmed not-met site yet. Back to must when it has the labels."
    },
    {
     "version": 1,
@@ -5043,14 +5048,14 @@
  },
  {
   "id": "lawful-eu",
-  "version": 2,
+  "version": 3,
   "title": "EU law for sites that deal with consumers",
   "description": "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs.",
   "kind": "outcome",
   "items": [
    {
     "id": "cookie-consent",
-    "version": 2,
+    "version": 3,
     "title": "Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner",
     "label": "cookie consent",
     "why": "the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide \"reject\" behind a settings screen",
@@ -5062,7 +5067,7 @@
     "tags": [
      "privacy"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5113,7 +5118,7 @@
     "manual": [
      "reject is as easy to see and use as accept: the same size, weight and colour contrast, not a faint link",
      "the banner names the purposes and who receives the data before the choice, and no category is ticked in advance in its settings",
-     "Google's cookieless pings (gcs=G100) and other requests that read the device before a choice: the check lets them through, while the EDPB's Guidelines 2/2023 count them under Art. 5(3)",
+     "requests that read the device before a choice without a known tracker's endpoint or file name (fingerprinting, a tracker unknown to the check)",
      "cookies set by the site's own server for analytics, which the check reads only when they carry a known tracker's name"
     ],
     "requires": [],
@@ -5260,7 +5265,7 @@
    },
    {
     "id": "company",
-    "version": 4,
+    "version": 5,
     "title": "The site says which company runs it",
     "label": "company identity",
     "why": "the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with",
@@ -5272,7 +5277,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -5300,7 +5305,7 @@
     "cost": "model",
     "interval": "monthly",
     "manual": [
-     "a sole trader or freelancer in no trade register: the check asks for a company name with its legal form or a register ID, which such a trader may not have",
+     "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check",
      "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
     ],
     "requires": [],
@@ -5328,7 +5333,7 @@
    },
    {
     "id": "privacy",
-    "version": 5,
+    "version": 6,
     "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
     "label": "privacy policy",
     "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
@@ -5340,7 +5345,7 @@
     "tags": [
      "privacy"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -5417,7 +5422,7 @@
    },
    {
     "id": "terms",
-    "version": 5,
+    "version": 6,
     "title": "A site that sells links its terms from the home page, and they cover the price, cancellation and complaints",
     "label": "terms",
     "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; EU consumer law asks a trader to give the price, withdrawal and complaints information before a distance contract, and terms bind only when they were available to store",
@@ -5429,7 +5434,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5494,7 +5499,7 @@
    },
    {
     "id": "withdrawal-function",
-    "version": 2,
+    "version": 3,
     "title": "A site that sells shows a \"withdraw from contract here\" function",
     "label": "withdrawal button",
     "why": "since 19 June 2026 the Consumer Rights Directive (Art. 11a, added by Directive 2023/2673) asks every trader that makes distance contracts through a web site to offer a withdrawal function labelled \"withdraw from contract here\" (in Germany \"Vertrag widerrufen\", in Slovakia \"odstúpiť od zmluvy tu\"), prominently displayed and available throughout the withdrawal period, so that withdrawing is as easy online as ordering",
@@ -5561,7 +5566,7 @@
    },
    {
     "id": "accessibility-statement",
-    "version": 5,
+    "version": 6,
     "title": "A site that sells links an accessibility statement that names the standard it meets",
     "label": "a11y statement",
     "why": "since 28 June 2025 the European Accessibility Act (Art. 13 and Annex V, transposed as Slovakia's 351/2022 and Germany's BFSG) asks an e-commerce service to publish how it meets the accessibility requirements; visitors and market-surveillance authorities look for it in the footer",
@@ -5642,10 +5647,20 @@
   "verified": false,
   "changelog": [
    {
-    "version": 2,
+    "version": 3,
     "date": "2026-12-12",
     "change": "tightened",
     "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (accessibility-statement, privacy, withdrawal-function) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+   },
+   {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "tightened",
+     "loosened"
+    ],
+    "notes": "The Lawful review's decisions (standards-review/lawful.md §3, §4, §7). Severity: cookie-consent v3, privacy v5, terms v6 and company v5 are should, not must: a must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites, and none has them yet (cookie-consent 2 confirmed met and 3 not met; privacy and terms no confirmed not-met site; company never labelled). Back to must when it has the labels. cookie-consent v3 (tightened): a tracker served from the site's own host is known by its own file and cookie names (Exactag's exactag.js and exactag_* cookies through a first-party subdomain, as on manufactum.de, now fail); and Consent Mode's cookieless ping (gcs=G100) sent before any choice counts as tracking, as the EDPB's Guidelines 2/2023 read Art. 5(3) of the ePrivacy Directive. company v5 (loosened): an operator the page labels as such ('Prevádzkovateľ: Ján Novák', 'Inhaber: …') with an address and an e-mail address but no legal form and no register ID is couldn't check, not fail: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered, and the check can't tell an unregistered trader from a company that hides its entry; with no operator named it still fails. terms v6, withdrawal-function v2 and accessibility-statement v5 (loosened and tightened): a price-list word (Preise, pricing, cenník) is a sign of selling only as a link's whole text or a path's segment, since 'Preise' is also prizes ('Preise & Auszeichnungen' made alnatura.de, which sells nothing online, a shop); and 'Prices' joins the price-list words, so a link of that text alone is a sign of selling too."
    },
    {
     "version": 1,
@@ -6290,14 +6305,14 @@
  },
  {
   "id": "nextjs",
-  "version": 13,
+  "version": 14,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
   "items": [
    {
     "id": "apis-current",
-    "version": 2,
+    "version": 3,
     "title": "Nothing the installed Next.js removed or deprecated, and request APIs awaited",
     "label": "APIs current",
     "why": "an option, import or script the installed major removed fails the build, the lint run or the page that relies on it; params, searchParams, cookies() and headers() are Promises since 15 and a sync read is a type error or undefined in 16; and a deprecated API works only until the next major removes it",
@@ -6395,7 +6410,7 @@
    },
    {
     "id": "cache-components",
-    "version": 4,
+    "version": 5,
     "title": "With cacheComponents: no segment config, and 'use cache' scopes async and free of request data",
     "label": "cache components",
     "why": "with cacheComponents on, `export const dynamic` and its siblings, and a generateStaticParams that returns no params, fail `next build`; a 'use cache' function that reads cookies() or headers(), even through a helper, fails with next-request-in-use-cache at request time, after the build passed; a cached function that isn't async fails the build",
@@ -6406,7 +6421,7 @@
     "tags": [
      "code"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -7080,6 +7095,16 @@
   "verified": false,
   "changelog": [
    {
+    "version": 14,
+    "date": "2026-12-12",
+    "change": [
+     "fixed-false-positive",
+     "tightened",
+     "severity"
+    ],
+    "notes": "The Built well decisions (standards-review/built-well.md). apis-current v3 (fixed-false-positive): a value a function takes as its own parameter named params or searchParams (a helper, `searchParams.then(params => …)`) is no prop; a route handler's searchParams is the request's URLSearchParams; image metadata routes get Promise params only from 16 (the v16 guide, Async parameters for icon, and open-graph Image); a prerelease is held to a change only from the first prerelease that had it (the SDK's versionOf keeps a range's prerelease tag, and atLeast takes the first prerelease of each channel: async request APIs from 15.0.0-canary.171 and 15.0.0-rc.1, vercel/next.js#68812, so 15.0.0-canary.53 and 15.0.0-rc.0 are not held to them; the 16 removals and deprecations read in vercel/next.js at 16.0.0-beta.0, the first 16.0.0 prerelease, from it; stable cacheLife from 16.0.0-canary.7; dynamicIO's removal from 16.0.0-canary.5; the rest from the release). (tightened) `priority` on next/image rendered under an alias (`const ImageComponent = NextImage`), and single-argument revalidateTag whose argument is a call (`revalidateTag(tagFor(x))`), fail on 16; and a 16.0.0 beta or canary is held to the 16 changes it already had. Re-measured on the corpus: 17 met and 11 not-met confirmed labels, no false positive and no false negative (fluid now fails); stays must. cache-components v5 (severity): should, not must; no confirmed not-met label in 23 repos with cacheComponents on, back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
+   },
+   {
     "version": 13,
     "date": "2026-12-12",
     "change": "editorial",
@@ -7154,7 +7179,7 @@
  },
  {
   "id": "payload",
-  "version": 11,
+  "version": 12,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
@@ -7223,7 +7248,7 @@
    },
    {
     "id": "media-storage",
-    "version": 3,
+    "version": 4,
     "title": "Uploads go to object storage, not the server's disk",
     "label": "Media storage",
     "why": "a deployment's disk is thrown away on the next deploy (on Vercel it is read-only), so media uploaded by editors vanish or fail; a storage adapter keeps them in object storage and serves them from there",
@@ -7234,7 +7259,7 @@
     "tags": [
      "ops"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -7591,6 +7616,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": "severity",
+    "notes": "The Built well decisions (standards-review/built-well.md). media-storage v4 (severity): should, not must; 3 confirmed not-met labels that the check ran on (get-starter, aspa, lucasvalbuena), back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5). migrations stays must: re-measured on the corpus, 6 met and 5 not-met confirmed labels, no false positive."
+   },
+   {
     "version": 11,
     "date": "2026-12-12",
     "change": "moved",
@@ -7657,14 +7688,14 @@
  },
  {
   "id": "performance",
-  "version": 10,
+  "version": 11,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page's weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.",
   "kind": "outcome",
   "items": [
    {
     "id": "modern-images",
-    "version": 4,
+    "version": 5,
     "title": "Content images are AVIF or WebP, and not oversized",
     "label": "modern images",
     "why": "images are most of a page's bytes; AVIF and WebP are a third to half the size of JPEG and PNG, and an image delivered at twice the size it is shown costs four times the pixels",
@@ -7918,7 +7949,7 @@
    },
    {
     "id": "static-cache",
-    "version": 3,
+    "version": 4,
     "title": "Hashed assets cached for a year, others revalidated, text compressed",
     "label": "static cache",
     "why": "a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML, scripts and stylesheets compressed",
@@ -8165,7 +8196,7 @@
    },
    {
     "id": "cwv",
-    "version": 2,
+    "version": 3,
     "title": "Core Web Vitals pass on mobile",
     "label": "Web Vitals",
     "why": "Google ranks by them, and a slow, jumpy or laggy page loses visitors (and bookings) before it loads; field data is what real Chrome users got, the page's own or else its origin's",
@@ -8177,7 +8208,7 @@
     "tags": [
      "performance"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "external",
     "scope": "home",
     "implies": [],
@@ -8330,7 +8361,7 @@
    },
    {
     "id": "lcp-image",
-    "version": 1,
+    "version": 2,
     "title": "The main image is in the HTML and not lazy-loaded",
     "label": "LCP image",
     "why": "the largest image on a phone's first screen is the Largest Contentful Paint for most pages; when a script or a stylesheet has to run before the browser finds it, or it is lazy-loaded, it starts late and the page feels slow however fast the server is",
@@ -8417,9 +8448,9 @@
    {
     "id": "page-weight",
     "version": 3,
-    "title": "The home page loads under 1,600 KB, scripts under 400 KB, scrolled to the end",
+    "title": "The home page loads under 1,600 KB, scripts under our 400 KB budget, scrolled to the end",
     "label": "page weight",
-    "why": "every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that grew with each release is slow long before anyone notices",
+    "why": "every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that grew with each release is slow long before anyone notices. The 1,600 KB is Lighthouse's target; the 400 KB of script is our own budget, as no source states one for JavaScript alone (web.dev's 170 KB is all critical-path resources, a starting point)",
     "applies_to": [
      "website",
      "webapp"
@@ -8448,7 +8479,7 @@
        "title": "web.dev: Performance budgets 101",
        "url": "https://web.dev/articles/performance-budgets-101",
        "type": "official-docs",
-       "section": "Examples of budgets (170 KB of JavaScript on mobile; our 400 KB is looser)"
+       "section": "Establish a baseline (170 KB of critical-path resources, a starting point; no JavaScript budget, so 400 KB is ours)"
       }
      ]
     },
@@ -8569,10 +8600,21 @@
   "verified": false,
   "changelog": [
    {
-    "version": 10,
+    "version": 11,
     "date": "2026-12-12",
     "change": "tightened",
     "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (image-dimensions, modern-images, third-party) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+   },
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "fixed-false-positive",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The owner's decisions on the Fast review (standards-review/fast.md, sections 4 and 6). Severity: cwv v3 must → should, back to must when it has the labels (5 met and 5 not met, confirmed, no false positive); none was measured, as no field data was read. Fixed false positives: cwv v3 no longer judges the lab run against the field thresholds when CrUX has no data for the page or origin; that, or field data without LCP or CLS, is manual (PSI: cannot be assessed), and without INP LCP and CLS decide; lcp-image v2 parses srcset as the HTML standard does, so candidates with no space after the comma count (www.sme.sk); modern-images v4 judges the format by the browser's own response, and the checker's fetch only when it got the same variant (Cloudinary's f_auto sent the checker JPEG and the browser JPEG XL on www.dm.de), and says oversizing in CSS and device pixels. Tightened: static-cache v4 reads every unhashed script and stylesheet, not the first four (allbirds.com's no-store /checkouts/internal/preloads.js was missed), and says when the hashed assets are a sample. Editorial: page-weight names its 400 KB script budget as ours; third-party says a site's own CDN on another domain counts (Lighthouse, by domain); image-dimensions says small icons count (web.dev names no floor)."
    },
    {
     "version": 9,
@@ -8633,14 +8675,14 @@
  },
  {
   "id": "repo",
-  "version": 11,
+  "version": 12,
   "title": "Repo",
   "description": "What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.",
   "kind": "implementation",
   "items": [
    {
     "id": "readme",
-    "version": 4,
+    "version": 5,
     "title": "README written from the code",
     "label": "README",
     "why": "the README is the page people and AI tools read first; a thin, boilerplate or padded one hides what the repo does, and one naming commands the repo doesn't have sends them the wrong way",
@@ -8651,7 +8693,7 @@
     "tags": [
      "docs"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -8958,10 +9000,10 @@
    },
    {
     "id": "env-example",
-    "version": 3,
+    "version": 4,
     "title": ".env.example lists every variable the code reads",
     "label": ".env.example",
-    "why": "a variable missing from the example is found when the app crashes in a worktree, a preview or a new machine",
+    "why": "a variable missing from the example is found when the app crashes in a worktree, a preview or a new machine, or, when it has a default or turns on an optional feature, never found at all; every variable the code reads is listed",
     "applies_to": [
      "repo"
     ],
@@ -9012,6 +9054,15 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": [
+     "tightened",
+     "severity"
+    ],
+    "notes": "The Built well decisions (standards-review/built-well.md). env-example v4 (tightened): a variable with a default, or one an optional feature reads, is listed too, as the 7 other repos with only such variables missing were labelled not met; the evidence names the missing variables and a value that looks like a real secret together; a repo whose code reads no variables is n/a, not a pass it never checked, and one that reads them only by a computed name (`process.env[key]`) is an error: they are read, but can't be listed; beside named reads that the example lists, they make the result manual, naming each computed read (file:line) for a person, never a pass that claims all. Re-measured on the corpus: 8 met and 17 not-met confirmed labels, no false positive; stays must. readme v5 (severity): should, not must; 4 confirmed not-met labels (tsuki, ncaam, makerkit's app, wdcc), back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
@@ -9080,7 +9131,7 @@
  },
  {
   "id": "security",
-  "version": 12,
+  "version": 14,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -9273,7 +9324,7 @@
    },
    {
     "id": "email-auth",
-    "version": 4,
+    "version": 6,
     "title": "A strict SPF and an enforcing DMARC on the domain",
     "label": "SPF + DMARC",
     "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none, or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same: the missing reports are named under \"to improve\"",
@@ -9285,7 +9336,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "dns",
     "implies": [],
@@ -9428,7 +9479,7 @@
    },
    {
     "id": "exposed-files",
-    "version": 2,
+    "version": 3,
     "title": "No source, secrets or server internals are served",
     "label": "exposed files",
     "why": "a served .git folder (HEAD, config, index, logs) hands out the source and its history, a served .env or a copy of it (.env.bak, .env.old), a database dump or a backup archive hands out database and API keys; bots probe these paths on every site within hours of launch",
@@ -9440,7 +9491,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -9637,7 +9688,7 @@
    },
    {
     "id": "headers",
-    "version": 5,
+    "version": 6,
     "title": "HSTS, nosniff and frame protection on every response",
     "label": "security headers",
     "why": "HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions, version banners) are security/hardening-headers.",
@@ -9665,6 +9716,11 @@
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797#section-6.1",
+       "type": "spec"
+      },
       {
        "title": "MDN: Strict-Transport-Security",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security",
@@ -9721,6 +9777,10 @@
     "fix": "auto",
     "sources": [
      {
+      "title": "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797#section-6.1"
+     },
+     {
       "title": "MDN: Strict-Transport-Security",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
      },
@@ -9755,10 +9815,10 @@
    },
    {
     "id": "hardening-headers",
-    "version": 2,
-    "title": "Responses keep paths, device features and software versions to themselves",
+    "version": 3,
+    "title": "HSTS covers the subdomains, and responses keep paths, device features and software versions to themselves",
     "label": "hardening headers",
-    "why": "a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
+    "why": "an HSTS without includeSubDomains lets a subdomain reached over http set cookies for the whole domain (RFC 6797 §14.4); a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
     "applies_to": [
      "website",
      "webapp"
@@ -9786,6 +9846,16 @@
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797#section-14.4",
+       "type": "spec"
+      },
+      {
+       "title": "OWASP HTTP Strict Transport Security Cheat Sheet: Problems",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems",
+       "type": "official-docs"
+      },
       {
        "title": "MDN: Referrer-Policy",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
@@ -9835,6 +9905,14 @@
     "category": "security",
     "fix": "auto",
     "sources": [
+     {
+      "title": "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797#section-14.4"
+     },
+     {
+      "title": "OWASP HTTP Strict Transport Security Cheat Sheet: Problems",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems"
+     },
      {
       "title": "MDN: Referrer-Policy",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
@@ -9942,7 +10020,7 @@
    },
    {
     "id": "tls",
-    "version": 5,
+    "version": 6,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -9954,7 +10032,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -10010,7 +10088,7 @@
    },
    {
     "id": "https-redirect",
-    "version": 1,
+    "version": 2,
     "title": "http:// sends visitors to https://",
     "label": "HTTPS redirect",
     "why": "someone who types the domain, or follows an old http:// link, starts on http://; a site that answers there with a page (or a meta refresh or script that only later moves to https) serves that first visit in the clear, where a network in between can read and change it. A redirect status to https://, on the asset's host and on its www or bare twin, closes that, and lets HSTS take over from the second visit. A host that doesn't listen on http at all is met too",
@@ -10022,7 +10100,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -10236,10 +10314,30 @@
   "verified": false,
   "changelog": [
    {
-    "version": 12,
+    "version": 14,
     "date": "2026-12-12",
     "change": "tightened",
     "notes": "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (cookie-flags, csp, hardening-headers, headers, tls) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+   },
+   {
+    "version": 13,
+    "date": "2026-12-12",
+    "change": [
+     "loosened",
+     "severity"
+    ],
+    "notes": "email-auth v6 (loosened): a DMARC pct under 100 is named under \"to improve\" instead of failing; pct is OPTIONAL with a default of 100 (RFC 7489 §6.3), and the RFC doesn't call a lower value non-conformant (decision D6, standards-review/safe.md). Severity: email-auth is should, not must, in v1: heise.de, which failed only on pct=85, now meets it, which leaves 4 confirmed real not-met labels, under the bar of 5. Back to must when it has the labels."
+   },
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "loosened",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The owner's decisions on the Safe review (standards-review/safe.md, sections 4 and 8). Severity: tls v5, https-redirect v2 and exposed-files v3 are should, not must, in v1: a must needs zero false positives on at least 5 confirmed met and 5 confirmed not-met labels of real businesses, and tls has 1 real not-met (gov.uk; the rest are badssl.com test hosts), https-redirect 4 (example.com and example.org are demo domains), and exposed-files none (its probes aren't sent to other people's sites). Back to must when it has the labels. headers and email-auth meet the bar and stay must. Loosened: headers v5 no longer asks for includeSubDomains (OPTIONAL in RFC 6797 §6.1.2; the Observatory doesn't penalise omitting it); email-auth v5 names sp=none on the domain itself under \"to improve\" instead of failing (sp is OPTIONAL, RFC 7489 §6.3; on a subdomain asset the sp in force is still judged). Tightened: hardening-headers v2 asks for includeSubDomains where HSTS is set (RFC 6797 §14.4, OWASP's HSTS cheat sheet). Editorial: https-redirect accepts any redirect to https:// as before, and names a temporary one (302, 303, 307) under \"to improve\" (RFC 6797 §7.2 asks for a permanent one); its recipe no longer says the check needs 301 or 308."
    },
    {
     "version": 11,
@@ -10311,14 +10409,14 @@
  },
  {
   "id": "security-source",
-  "version": 1,
+  "version": 2,
   "title": "Security in the code",
   "description": "What a site's repo leaves open to anyone who can read it or runs its code, read in the repo: dependencies with a known critical or high vulnerability, secrets in tracked files (a committed .env included) and in the git history, secrets a Next.js app inlines into the browser's JavaScript, and a Payload secret written into the code. The security of the live site, read from the outside, is the security pack. Items for a stack apply only to checkouts that use it.",
   "kind": "implementation",
   "items": [
    {
     "id": "env-vars",
-    "version": 2,
+    "version": 3,
     "title": "Secrets stay server-side, the browser reads only NEXT_PUBLIC_",
     "label": "env vars",
     "why": "a NEXT_PUBLIC_ variable is inlined into the JavaScript every visitor downloads, so a token or secret under that prefix is published; and any other variable read in a Client Component is an empty string there",
@@ -10329,7 +10427,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -10409,7 +10507,7 @@
    },
    {
     "id": "secret",
-    "version": 1,
+    "version": 2,
     "title": "Payload's secret comes from the environment, with no fallback in the code",
     "label": "Secret",
     "why": "Payload signs every login session and encrypts with its secret, so a secret written into the repo, or a fallback like `process.env.PAYLOAD_SECRET || 'dev-secret'` that a deploy missing the variable silently uses, lets anyone who can read the code forge an admin's session. The threshold is buildConfig's `secret` reading the environment (`process.env.X`, `env.X`), directly or through a constant in the config file, with no non-empty string literal in the expression and no NEXT_PUBLIC_ variable; an empty fallback (`|| ''`) is allowed, as Payload refuses to start without a secret. A secret defined in another file can't be read and is reported as not measured, never as met.",
@@ -10420,7 +10518,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -10484,7 +10582,7 @@
    },
    {
     "id": "vulns",
-    "version": 2,
+    "version": 3,
     "title": "No known critical or high vulnerability in the locked dependencies",
     "label": "dependency vulns",
     "why": "A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release) is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical), fixed or not, in the versions every committed lockfile pins (bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml, yarn.lock; a monorepo's root one and each app's own), never package.json's ranges. Moderate advisories in production dependencies are named as should-fix in the evidence; the rest are counted. A repo without npm dependencies is n/a; dependencies without a committed lockfile fail.",
@@ -10495,7 +10593,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "external",
     "scope": "repo",
     "implies": [],
@@ -10580,7 +10678,7 @@
    },
    {
     "id": "tracked-secrets",
-    "version": 4,
+    "version": 5,
     "title": "No secret in any tracked file",
     "label": "tracked secrets",
     "why": "A key committed to the repo, in a `.env` file or under any other name (`.env.example`, `config.json`, `.envrc`, a source file), leaks to everyone who can read the repo and stays in its history. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI), and no env file a program loads tracked at all (`.env`, `.env.local`, `.env_staging`, `apps/web/.env.production`, fixtures included), whatever it holds: its values are the ones in use. Its examples (`.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.*.example`) are read like any config file. A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, and for an env file the names it sets that look like credentials, never a value.",
@@ -10591,7 +10689,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "repo",
     "implies": [],
@@ -10681,7 +10779,7 @@
    },
    {
     "id": "secrets-history",
-    "version": 4,
+    "version": 5,
     "title": "No secret in the repo's git history",
     "label": "secrets in history",
     "why": "A key committed once stays readable in every clone and fork after it is deleted from the tree, and bots scan public repos for them within minutes. The threshold is no finding by gitleaks' default rules over every commit of every branch and tag (not only HEAD). The repo's own `.gitleaks.toml` is not applied, so its allowlist can't silence the scan; a finding that was rotated is listed in `.gitleaksignore` and named in the evidence as one to confirm.",
@@ -10692,8 +10790,8 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
-    "strength": "external",
+    "severity": "should",
+    "strength": "substance",
     "scope": "repo",
     "implies": [],
     "fix": "propose",
@@ -10763,6 +10861,15 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "editorial"
+    ],
+    "notes": "The Built well decisions (standards-review/built-well.md). Every item goes to should, not must, as none has the labels yet: vulns v3 (0 confirmed met labels: every lockfile in the corpus pins a critical or high advisory today), tracked-secrets v5 (4 confirmed not-met labels, none a real leaked key), secrets-history v5 (4 confirmed not-met, 5 that need a person), env-vars v3 (1 confirmed not-met) and secret v2 (1 confirmed not-met, 1 that needs a person); each back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5). What each measures is unchanged. Editorial: secrets-history is strength substance, not external: it runs gitleaks itself, and packs/README.md calls a run of the tool substance; vulns stays external (it trusts OSV's advisory data)."
+   },
    {
     "version": 1,
     "date": "2026-12-12",

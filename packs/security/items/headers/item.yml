@@ -1,5 +1,5 @@
 id: headers
-version: 5
+version: 6
 title: HSTS, nosniff and frame protection on every response
 label: security headers
 why: >-
@@ -20,6 +20,9 @@ owner_role: engineering
 basis:
   kind: source
   sources:
+    - title: "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)"
+      url: "https://www.rfc-editor.org/rfc/rfc6797#section-6.1"
+      type: spec
     - title: "MDN: Strict-Transport-Security"
       url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
       type: official-docs

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: on a phone, on the home page and two pages from the sitemap, scrolled to the end, every image in the page's flow (not `position: absolute` or `fixed`) has its box known before it loads: `width` and `height` attributes, or CSS that sets both dimensions, or one dimension and an `aspect-ratio`.
+The check passes on the PR's preview: on a phone, on the home page and two pages from the sitemap, scrolled to the end, every image in the page's flow (not `position: absolute` or `fixed`) has its box known before it loads: `width` and `height` attributes, or CSS that sets both dimensions, or one dimension and an `aspect-ratio`. Small icons count too: web.dev says to always size images and names no size below which it doesn't matter.
 
 ## Make what is missing
 - **Attributes:** give each `<img>` the `width` and `height` of its source (`<img src="car.webp" width="1200" height="800">`) and keep `height: auto` in CSS, so it scales and the browser still knows the ratio.

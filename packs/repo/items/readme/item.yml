@@ -1,5 +1,5 @@
 id: readme
-version: 4
+version: 5
 title: README written from the code
 label: README
 why: >-
@@ -8,7 +8,7 @@ why: >-
 applies_to: [repo]
 group: docs
 tags: [docs]
-severity: must
+severity: should
 strength: substance
 scope: repo
 owner_role: engineering

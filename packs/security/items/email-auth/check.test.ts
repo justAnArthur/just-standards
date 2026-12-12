@@ -89,11 +89,10 @@ test('junk: +all with p=none and sp=reject fails on both', async () => {
   expect(outcome.evidence).toContain('_dmarc.plus.test p=none')
 })
 
-test('junk: p=quarantine at pct=1 fails, and the ~all with it', async () => {
+test('p=quarantine at pct=1 passes with a note: pct is optional (RFC 7489 §6.3), a rollout step, not a fault', async () => {
   const outcome = await run('soft.test')
-  expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('ends in ~all, which only an enforcing DMARC makes hold')
-  expect(outcome.evidence).toContain('pct=1')
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('_dmarc.soft.test pct=1, so the policy applies to only part of the mail failing DMARC')
 })
 
 test('p=reject without rua protects: it passes, the missing reports a note', async () => {
@@ -137,4 +136,10 @@ test('junk: a subdomain without SPF whose inherited DMARC is sp=none fails', asy
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('app.lax.test has no SPF record')
   expect(outcome.evidence).toContain('sp=none (for this subdomain)')
+})
+
+test("sp=none on the domain itself is a note, not a fail: sp is optional (RFC 7489 §6.3) and the domain's own mail is enforced", async () => {
+  const outcome = await run('lax.test')
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('To improve: _dmarc.lax.test sp=none asks receivers to deliver mail failing DMARC from subdomains')
 })

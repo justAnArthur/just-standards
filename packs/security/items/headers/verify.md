@@ -7,5 +7,5 @@
 - [ ] R2 the check is satisfied only for the checked pages / UA: headers that depend on the path list the crawl read, or on the user agent
 - [ ] R3 a new helper duplicates an existing one (a second headers() block, a second middleware)
 - [ ] R4 changes outside the item's scope (unrelated refactors, formatting churn, a full CSP added here)
-- [ ] R5 HSTS `max-age` under 31536000 or without `includeSubDomains`; `preload` added without a person's decision
+- [ ] R5 HSTS `max-age` under 31536000; `includeSubDomains` or `preload` added without a person's decision
 - [ ] R6 `X-Frame-Options: ALLOW-FROM`, or `frame-ancestors` in a `<meta>`

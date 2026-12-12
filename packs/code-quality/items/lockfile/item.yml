@@ -1,5 +1,5 @@
 id: lockfile
-version: 1
+version: 2
 title: One committed lockfile pins every package the repo installs
 label: lockfile
 why: >-
@@ -14,7 +14,7 @@ why: >-
 applies_to: [repo]
 group: deps
 tags: [code, security]
-severity: must
+severity: should
 strength: substance
 scope: repo
 fix: auto

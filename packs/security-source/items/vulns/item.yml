@@ -1,5 +1,5 @@
 id: vulns
-version: 2
+version: 3
 title: No known critical or high vulnerability in the locked dependencies
 label: dependency vulns
 why: >-
@@ -13,7 +13,7 @@ why: >-
 applies_to: [repo]
 group: deps
 tags: [security]
-severity: must
+severity: should
 strength: external
 scope: repo
 fix: auto
