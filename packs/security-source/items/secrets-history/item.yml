@@ -15,7 +15,7 @@ strength: external
 scope: repo
 fix: propose
 layer: person
-aliases: [scanners/secrets-history]
+aliases: [scanners/secrets-history, code-quality/secrets-history]
 tools: [gitleaks]
 history: true
 basis:
@@ -26,6 +26,9 @@ basis:
       type: official-docs
     - title: "GitHub: removing sensitive data from a repository"
       url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+      type: official-docs
+    - title: "OWASP Secrets Management Cheat Sheet"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
       type: official-docs
 runs_on: source
 cost: free

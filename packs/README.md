@@ -39,7 +39,7 @@ Packs are of three kinds (`kind` in `pack.yml`), so a pack answers one question:
 |---|---|---|
 | `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `lawful-eu`, `lawful-de`, `lawful-sk`, `content`, `brand`, `measurement` |
 | `vertical` | the live URL, only when the site has the feature | `i18n` (more than one language), `local-business` (places to visit) |
-| `implementation` | the repo | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
+| `implementation` | the repo | `security-source`, `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
 
 Inside a pack, items sit in **groups**: a group is one fix site (`security/headers` is one `headers()` block). The key stays `pack/item`; the group is a field.
 
@@ -107,7 +107,7 @@ A pack answers one of eight questions, its `area` in `pack.yml`. Every item take
 | `lawful` | Does it meet the law where it sells? | `lawful-eu`, `lawful-de`, `lawful-sk` |
 | `found` | Can search engines and AI agents find, read and cite it? | `seo`, `ai-visibility`, `sharing`, `i18n`, `local-business` |
 | `fast` | Does it load and respond fast for real visitors? | `performance` |
-| `safe` | Is it secure for its visitors and its owner? | `security` |
+| `safe` | Is it secure for its visitors and its owner? | `security` (the live site), `security-source` (the repo) |
 | `usable` | Can everyone use it, with any ability or device? | `accessibility` |
 | `trustworthy` | Is it honest, current and complete, and does it look the part? | `content`, `brand` |
 | `converts` | Can a visitor do what the site is for? | `measurement` |

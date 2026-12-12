@@ -1,5 +1,5 @@
 id: nextjs
-version: 11
+version: 12
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
@@ -11,7 +11,6 @@ items:
   # cache
   - { id: cache-components, since: 4 }
   # config
-  - { id: env-vars, since: 2 }
   - { id: image-config, since: 2 }
   - { id: proxy, since: 2 }
   # deps
@@ -23,6 +22,10 @@ items:
   - { id: global-error, since: 11 }
   - { id: next-script, since: 2 }
 changelog:
+  - version: 12
+    date: 2026-12-12
+    change: moved
+    notes: "env-vars moves to security-source, the Safe pack that reads the repo, old key kept as an alias: a secret behind NEXT_PUBLIC_ is published to every visitor, an exposure, not maintainability. Nothing measured changed (v2, must, still only for Next.js checkouts). A business adopting nextjs keeps getting it, and standards validate says to adopt security-source."
   - version: 11
     date: 2026-12-12
     change: added

@@ -1,5 +1,5 @@
 id: payload
-version: 10
+version: 11
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -13,9 +13,11 @@ items:
   - redirects
   - block-images
   - cache-on-publish
-  # config
-  - { id: secret, since: 10 }
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: moved
+    notes: "secret moves to security-source, the Safe pack that reads the repo, old key kept as an alias: a secret in the code lets anyone who reads it forge an admin's session, an exposure, not maintainability. Nothing measured changed (v1, must, still only for Payload checkouts). A business adopting payload keeps getting it, and standards validate says to adopt security-source. perPayloadAppOrNa and callArgs, which it shares with media-storage, migrations and redirects, moved from apps.ts into the SDK (just-standards/sdk/payload)."
   - version: 10
     date: 2026-12-12
     change: [added, fixed-false-positive]
