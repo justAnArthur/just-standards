@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { legalNames, names, validCvr, validIco, validVat, vatCandidate } from './legal.ts'
+import { cfDecode, emailsOf, legalNames, names, validCvr, validIco, validVat, vatCandidate } from './legal.ts'
 
 test('IČO, CVR and VAT numbers by their format and check digits', () => {
   expect(['31322832', '35 763 469', '00151742'].map(validIco)).toEqual([true, true, true])
@@ -18,4 +18,18 @@ test('company names with their legal form, and naming one without its leading wo
   ])
   expect(names('Prevádzkovateľom je spoločnosť Budget Slovakia s. r. o.', ['Kontakt AVIS Budget Slovakia s.r.o.'])).toBe('Budget Slovakia s.r.o.')
   expect(names('Acme a.s. is someone else', ['Acme s.r.o.'])).toBeUndefined()
+})
+
+test("emailsOf reads an address as written, in a mailto: link, in brackets, and behind Cloudflare's e-mail protection", () => {
+  const key = 0x5a
+  const hex = [key, ...[...'office@acme.sk'].map(char => char.charCodeAt(0) ^ key)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+  expect(cfDecode(hex)).toBe('office@acme.sk')
+  expect(cfDecode('00')).toBeUndefined()
+  expect(
+    emailsOf(
+      'Write to hello@acme.de or info (at) acme (dot) de.',
+      `<a href="mailto:sales@acme.de?subject=Hi">Sales</a><span data-cfemail="${hex}">[email protected]</span>`,
+    ),
+  ).toEqual(['hello@acme.de', 'sales@acme.de', 'info (at) acme (dot) de', 'office@acme.sk'])
+  expect(emailsOf('Price 29 € at our shop', '<p>no address</p>')).toEqual([])
 })
