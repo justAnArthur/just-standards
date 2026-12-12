@@ -4,6 +4,7 @@ import { runCheck } from './kinds/index.ts'
 import { jurisdictionOf, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
+import type { AiSettings } from './context.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -147,10 +148,12 @@ async function writeResults(ws: Workspace, business: string, results: Record<str
   await Bun.write(resultsFile(ws, business), `${JSON.stringify(results, null, 2)}\n`)
 }
 
-export async function checkCell(business: Business, cell: Cell, wsDir?: string): Promise<Result> {
+/** Checks one cell; `ai` sets the AI judge's model and budget (an anonymous scan). */
+export async function checkCell(business: Business, cell: Cell, wsDir?: string, ai?: AiSettings): Promise<Result> {
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
-  const checked = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir }))
+  const checked =
+    (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(ai ? { ai } : {}) }))
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence } = await ratchet(cell.item, cell.asset, checked)
   // a Lawful result says what the jurisdiction was detected from

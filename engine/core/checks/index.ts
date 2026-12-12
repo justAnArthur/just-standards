@@ -1,8 +1,26 @@
-export { blockersOf, cellsOf, checkBusiness, checkCell, countOf, manualRequiresOf, readResults, resultOf, selectCells, SelectionError, statusOf, tally } from './cells.ts'
+export {
+  blockersOf,
+  cellsOf,
+  checkBusiness,
+  checkCell,
+  countOf,
+  manualRequiresOf,
+  readResults,
+  resultOf,
+  selectCells,
+  SelectionError,
+  statusOf,
+  tally,
+} from './cells.ts'
 export type { Cell, CellState, CellStatus, Count, Selection, Tally } from './cells.ts'
-export type { Context } from './context.ts'
+export type { AiSettings, Context } from './context.ts'
+export { AiBudgetSpent, AiNotDeclared, budgetFromEnv, dailyBudget, noBudget } from './budget.ts'
+export type { AiBudget } from './budget.ts'
+export { scan, scannable, scanItems, SCAN_MODEL } from './scan.ts'
+export type { ScanOptions, ScanSummary } from './scan.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
+export { PrivateAddressError } from './web/index.ts'
 export { alias, authorize, CHECK_HEADER, checkedSite, get, headersFor, isPreview, local, sameUrl, timed, turnedAway, wasRetried } from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export {
