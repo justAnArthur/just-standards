@@ -1,55 +1,76 @@
 [
  {
   "id": "accessibility",
-  "version": 6,
+  "version": 7,
   "title": "Accessibility",
-  "description": "What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor's setting, and an accessibility statement.",
+  "description": "Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core's rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).",
   "kind": "outcome",
   "items": [
    {
-    "id": "axe",
-    "version": 2,
-    "title": "No serious or critical axe-core violations",
-    "label": "axe",
-    "why": "the EAA asks for WCAG 2.1 AA (through EN 301 549); axe-core's serious and critical findings (contrast, missing labels, unnamed buttons and links, images without alt) on every page are the barriers that stop a screen-reader or low-vision visitor from booking",
+    "id": "contrast",
+    "version": 1,
+    "title": "Text stands out from its background",
+    "label": "contrast",
+    "why": "on every page, text lighter than 4.5:1 against its background (3:1 when large), and links told apart from the text around them only by colour, can't be read or found by visitors with low vision or colour blindness, nor by anyone on a phone in sunlight (WCAG 1.4.3, 1.4.1)",
     "applies_to": [
      "website",
      "webapp"
     ],
-    "group": "page",
+    "group": "visual",
     "tags": [
-     "accessibility"
+     "accessibility",
+     "brand"
     ],
     "severity": "must",
-    "strength": "external",
+    "strength": "substance",
     "scope": "crawl",
     "implies": [],
-    "layer": "site",
+    "layer": "ui",
     "aliases": [],
     "basis": {
      "kind": "source",
      "sources": [
       {
-       "title": "W3C: Web Content Accessibility Guidelines (WCAG) 2.2",
-       "url": "https://www.w3.org/TR/WCAG22/",
-       "type": "spec"
+       "title": "W3C: Understanding WCAG 2.2 SC 1.4.3 Contrast (Minimum)",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html",
+       "type": "spec",
+       "section": "SC 1.4.3"
       },
       {
-       "title": "axe-core: rule descriptions and their WCAG success criteria",
-       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
-       "type": "official-docs"
+       "title": "W3C: Understanding WCAG 2.2 SC 1.4.1 Use of Color",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html",
+       "type": "spec",
+       "section": "SC 1.4.1"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.4.3, 9.1.4.1"
       },
       {
        "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
        "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I",
        "type": "law",
        "section": "Annex I"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "color-contrast, link-in-text-block"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
+    "manual": [
+     "text over images, gradients and video, which axe can't measure and leaves for a person",
+     "the contrast of icons, input borders and focus rings against what's next to them (WCAG 1.4.11)",
+     "colour as the only way to tell something apart besides links in text (a red required field, a green status)",
+     "states the check doesn't open: hover and focus colours, open menus, error messages"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -72,6 +93,10 @@
         "impact": [
          "serious",
          "critical"
+        ],
+        "rules": [
+         "color-contrast",
+         "link-in-text-block"
         ]
        }
       }
@@ -81,21 +106,448 @@
     "fix": "auto",
     "sources": [
      {
-      "title": "W3C: Web Content Accessibility Guidelines (WCAG) 2.2",
-      "url": "https://www.w3.org/TR/WCAG22/"
+      "title": "W3C: Understanding WCAG 2.2 SC 1.4.3 Contrast (Minimum)",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
      },
      {
-      "title": "axe-core: rule descriptions and their WCAG success criteria",
-      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      "title": "W3C: Understanding WCAG 2.2 SC 1.4.1 Use of Color",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      },
      {
       "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
      }
     ],
     "pack": "accessibility",
-    "key": "accessibility/axe",
-    "since": 1
+    "key": "accessibility/contrast",
+    "since": 7
+   },
+   {
+    "id": "target-size",
+    "version": 1,
+    "title": "Buttons and links are big enough to tap",
+    "label": "target size",
+    "why": "on every page, icons and links smaller than 24 by 24 CSS pixels and packed against each other make visitors with tremors, big fingers or a bumpy tram ride hit the wrong one (WCAG 2.5.8, new in WCAG 2.2)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "visual",
+    "tags": [
+     "accessibility",
+     "conversion"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "ui",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.5.8 Target Size (Minimum)",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html",
+       "type": "spec",
+       "section": "SC 2.5.8"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "target-size"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "targets on the phone layout and in menus the check doesn't open (it reads the desktop layout)",
+     "anything done by dragging has a single-tap alternative (WCAG 2.5.7)",
+     "gestures with more than one finger or a path have a single-pointer alternative, and an action fires on release (WCAG 2.5.1, 2.5.2)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "target-size"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.5.8 Target Size (Minimum)",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/target-size",
+    "since": 7
+   },
+   {
+    "id": "reflow",
+    "version": 2,
+    "title": "The page fits a narrow screen without scrolling sideways",
+    "label": "reflow",
+    "why": "on every page, content that makes the page scroll sideways at 320 CSS pixels wide (a phone, or a desktop zoomed to 400 %) makes visitors with low vision read every line by scrolling back and forth (WCAG 1.4.10)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "visual",
+    "tags": [
+     "accessibility"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.4.10 Reflow",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html",
+       "type": "spec",
+       "section": "SC 1.4.10"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.4.10"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "images and boxes cut off at the right edge under overflow-x hidden (the check catches cut-off text only)",
+     "the desktop layout at 400 % browser zoom, which can differ from the phone layout",
+     "the page works in landscape and portrait (WCAG 1.3.4)",
+     "content shown on hover or focus can be dismissed, hovered and stays put (WCAG 1.4.13)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 2,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.4.10 Reflow",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/reflow",
+    "since": 7
+   },
+   {
+    "id": "control-names",
+    "version": 1,
+    "title": "Every button, link and frame has a name",
+    "label": "control names",
+    "why": "on every page, a screen reader announces an icon button, a logo link or an embedded frame without a name as just \"button\", \"link\" or \"frame\": the visitor can't tell the menu from the basket or the booking widget from an ad (WCAG 4.1.2, 2.4.4)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "names",
+    "tags": [
+     "accessibility"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "ui",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+       "type": "spec",
+       "section": "SC 4.1.2"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.4.4 Link Purpose (In Context)",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html",
+       "type": "spec",
+       "section": "SC 2.4.4"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.4.1.2, 9.2.4.4"
+      },
+      {
+       "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I",
+       "type": "law",
+       "section": "Annex I"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "button-name, link-name, input-button-name, aria-command-name, aria-input-field-name, aria-toggle-field-name, summary-name, frame-title"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "each name says what the control does (\"Open menu\", \"Next photo\"), not only that it has one",
+     "controls built from a div or span with a click handler, which axe doesn't see as controls at all",
+     "names inside third-party frames (booking engines, maps, chat), which axe doesn't enter"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "button-name",
+         "link-name",
+         "input-button-name",
+         "aria-command-name",
+         "aria-input-field-name",
+         "aria-toggle-field-name",
+         "summary-name",
+         "frame-title"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.4.4 Link Purpose (In Context)",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/control-names",
+    "since": 7
+   },
+   {
+    "id": "image-alternatives",
+    "version": 1,
+    "title": "Every image says what it is, or is marked decorative",
+    "label": "image names",
+    "why": "on every page, an image, SVG or image button with no text alternative is announced as a file name or skipped, so a blind visitor misses what it shows or can't press it (WCAG 1.1.1); `alt-text` then judges what the alt text says",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "names",
+    "tags": [
+     "accessibility",
+     "seo"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+       "type": "spec",
+       "section": "SC 1.1.1"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.1.1"
+      },
+      {
+       "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I",
+       "type": "law",
+       "section": "Annex I"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "image-alt, input-image-alt, role-img-alt, svg-img-alt, object-alt, area-alt"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the alt text says what the image shows or what the image link does (accessibility/alt-text catches only junk alt)",
+     "images marked decorative (alt=\"\") really add nothing",
+     "charts, maps and infographics have a longer description next to them",
+     "images of text (WCAG 1.4.5) where real text would do"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "image-alt",
+         "input-image-alt",
+         "role-img-alt",
+         "svg-img-alt",
+         "object-alt",
+         "area-alt"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/image-alternatives",
+    "since": 7
    },
    {
     "id": "alt-text",
@@ -125,19 +577,33 @@
       {
        "title": "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 1.1.1"
       },
       {
        "title": "Google Search Central: Google image SEO best practices (descriptive alt text)",
        "url": "https://developers.google.com/search/docs/appearance/google-images",
        "type": "official-docs"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.1.1"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
-    "requires": [],
+    "manual": [
+     "the alt text says what the image shows or where the image link goes; the check catches only junk alt (file names, placeholders, one label pasted on many images)",
+     "CSS background images that carry meaning, which have no alt to read",
+     "images inside third-party widgets the crawl doesn't render"
+    ],
+    "requires": [
+     "accessibility/image-alternatives"
+    ],
     "intrusive": false,
     "ratchet": false,
     "preview": true,
@@ -158,6 +624,10 @@
      {
       "title": "Google Search Central: Google image SEO best practices (descriptive alt text)",
       "url": "https://developers.google.com/search/docs/appearance/google-images"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      }
     ],
     "pack": "accessibility",
@@ -165,8 +635,548 @@
     "since": 2
    },
    {
+    "id": "form-labels",
+    "version": 1,
+    "title": "Every form field has a label",
+    "label": "form labels",
+    "why": "on every page, a search box, booking field or select without a label is read out as \"edit text\" or \"combo box\": a blind visitor can't tell the pick-up date from the return date, and voice-control users can't name the field (WCAG 4.1.2, 1.3.1, 3.3.2)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "forms",
+    "tags": [
+     "accessibility",
+     "conversion"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "ui",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+       "type": "spec",
+       "section": "SC 4.1.2"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 3.3.2 Labels or Instructions",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
+       "type": "spec",
+       "section": "SC 3.3.2"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.4.1.2, 9.3.3.2"
+      },
+      {
+       "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I",
+       "type": "law",
+       "section": "Annex I"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "label, select-name"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the labels and instructions are clear and give the expected format (dates, phone numbers)",
+     "errors are named in text next to the field and suggest a fix (WCAG 3.3.1, 3.3.3), which needs a form sent",
+     "required fields are marked in text, not by colour or an asterisk alone",
+     "status messages (\"Added to basket\", \"3 results\") are announced (WCAG 4.1.3)",
+     "forms behind a click (a booking step, a login) that the check doesn't open"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "label",
+         "select-name"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 3.3.2 Labels or Instructions",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/form-labels",
+    "since": 7
+   },
+   {
+    "id": "input-purpose",
+    "version": 1,
+    "title": "Personal-data fields name their purpose with a valid autocomplete",
+    "label": "autocomplete",
+    "why": "a name, e-mail, phone or address field with a valid autocomplete token is one the browser can fill and assistive tools can mark with a familiar icon; an invalid token (a made-up value to stop autofill) takes both away from visitors with motor or memory impairments (WCAG 1.3.5)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "forms",
+    "tags": [
+     "accessibility",
+     "conversion"
+    ],
+    "severity": "should",
+    "strength": "format",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "ui",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.3.5 Identify Input Purpose",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html",
+       "type": "spec",
+       "section": "SC 1.3.5"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.3.5"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "autocomplete-valid"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "every field that asks for the visitor's own data has an autocomplete token at all (the check reads only the tokens given)",
+     "the token matches what the field asks for (an e-mail field marked email, not name)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "minor",
+         "moderate",
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "autocomplete-valid"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.3.5 Identify Input Purpose",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/input-purpose",
+    "since": 7
+   },
+   {
+    "id": "markup",
+    "version": 1,
+    "title": "The markup says what each part is",
+    "label": "markup",
+    "why": "on every page, invalid ARIA, lists and tables that aren't built as lists and tables, a label given twice or a language change marked with a made-up code make a screen reader announce the wrong role, skip content or read it in the wrong voice (WCAG 1.3.1, 4.1.2, 3.1.2, 1.4.12)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "markup",
+    "tags": [
+     "accessibility"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "ui",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.3.1 Info and Relationships",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html",
+       "type": "spec",
+       "section": "SC 1.3.1"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+       "type": "spec",
+       "section": "SC 4.1.2"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 3.1.2 Language of Parts",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html",
+       "type": "spec",
+       "section": "SC 3.1.2"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.5.3 Label in Name",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html",
+       "type": "spec",
+       "section": "SC 2.5.3"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 3.3.2 Labels or Instructions",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html",
+       "type": "spec",
+       "section": "SC 3.3.2"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.4.12 Text Spacing",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html",
+       "type": "spec",
+       "section": "SC 1.4.12"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.3.1, 9.4.1.2, 9.3.1.2, 9.3.3.2, 9.2.5.3, 9.1.4.12"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "aria-*, duplicate-id-aria, list, listitem, definition-list, dlitem, td-headers-attr, th-has-data-cells, frame-title-unique, form-field-multiple-labels, label-content-name-mismatch, valid-lang, avoid-inline-spacing"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "headings and landmarks follow the page's visual structure and describe their section (WCAG 1.3.1, 2.4.6)",
+     "the reading order matches the visual order (WCAG 1.3.2)",
+     "custom widgets (tabs, accordions, menus, carousels) behave as their ARIA role promises, not only carry the attributes",
+     "text keeps working with larger line, letter and word spacing set by the visitor's own style sheet (WCAG 1.4.12)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "minor",
+         "moderate",
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "aria-allowed-attr",
+         "aria-braille-equivalent",
+         "aria-conditional-attr",
+         "aria-deprecated-role",
+         "aria-hidden-body",
+         "aria-meter-name",
+         "aria-progressbar-name",
+         "aria-prohibited-attr",
+         "aria-required-attr",
+         "aria-required-children",
+         "aria-required-parent",
+         "aria-roledescription",
+         "aria-roles",
+         "aria-tab-name",
+         "aria-tooltip-name",
+         "aria-valid-attr",
+         "aria-valid-attr-value",
+         "avoid-inline-spacing",
+         "definition-list",
+         "dlitem",
+         "duplicate-id-aria",
+         "form-field-multiple-labels",
+         "frame-title-unique",
+         "label-content-name-mismatch",
+         "list",
+         "listitem",
+         "td-headers-attr",
+         "th-has-data-cells",
+         "valid-lang"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.3.1 Info and Relationships",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 3.1.2 Language of Parts",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.5.3 Label in Name",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 3.3.2 Labels or Instructions",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.4.12 Text Spacing",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/markup",
+    "since": 7
+   },
+   {
+    "id": "media",
+    "version": 1,
+    "title": "Nothing plays, blinks or reloads on its own",
+    "label": "media",
+    "why": "on every page, audio that starts by itself drowns a screen reader, blinking or scrolling text can't be read, and a page that reloads or redirects on a timer takes the page away mid-read (WCAG 1.4.2, 2.2.2, 2.2.1)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "media",
+    "tags": [
+     "accessibility",
+     "content"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.4.2 Audio Control",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html",
+       "type": "spec",
+       "section": "SC 1.4.2"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.2.1 Timing Adjustable",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html",
+       "type": "spec",
+       "section": "SC 2.2.1"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
+       "type": "spec",
+       "section": "SC 2.2.2"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.4.2, 9.2.2.1, 9.2.2.2"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "no-autoplay-audio, meta-refresh, blink, marquee"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "video the site hosts has captions, accurate and in sync (WCAG 1.2.2); axe only flags a video without a captions track for review, never as a violation",
+     "prerecorded video has audio description or a transcript (WCAG 1.2.3, 1.2.5)",
+     "video and audio in embedded players (YouTube, Vimeo), which axe doesn't enter",
+     "carousels and animations that move for more than five seconds can be paused (WCAG 2.2.2)",
+     "nothing flashes more than three times a second (WCAG 2.3.1)",
+     "session time limits warn and can be extended (WCAG 2.2.1)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "minor",
+         "moderate",
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "no-autoplay-audio",
+         "meta-refresh",
+         "blink",
+         "marquee"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.4.2 Audio Control",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.2.1 Timing Adjustable",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/media",
+    "since": 7
+   },
+   {
     "id": "html-lang",
-    "version": 4,
+    "version": 5,
     "title": "Every page declares the language it is written in",
     "label": "lang",
     "why": "screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice",
@@ -176,6 +1186,7 @@
     ],
     "group": "page",
     "tags": [
+     "accessibility",
      "i18n",
      "seo"
     ],
@@ -193,7 +1204,8 @@
       {
        "title": "W3C: Understanding WCAG 2.2 SC 3.1.1 Language of Page",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 3.1.1"
       },
       {
        "title": "W3C Internationalization: Declaring language in HTML",
@@ -204,12 +1216,22 @@
        "title": "MDN: lang global attribute",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang",
        "type": "official-docs"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.3.1.1"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
+    "manual": [
+     "passages in another language carry their own lang (WCAG 3.1.2)",
+     "pages with too little text, or in a language the detector doesn't know, where only the tag's form is checked"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -221,7 +1243,7 @@
      "kind": "script",
      "file": "check.ts"
     },
-    "category": "i18n",
+    "category": "accessibility",
     "fix": "auto",
     "sources": [
      {
@@ -235,6 +1257,10 @@
      {
       "title": "MDN: lang global attribute",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      }
     ],
     "pack": "accessibility",
@@ -243,7 +1269,7 @@
    },
    {
     "id": "viewport",
-    "version": 2,
+    "version": 4,
     "title": "The page fits the phone and can be zoomed",
     "label": "viewport",
     "why": "without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page",
@@ -274,13 +1300,23 @@
       {
        "title": "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 1.4.4"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.1.4.4"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
+    "manual": [
+     "text enlarged to 200 % with the browser's text-only zoom stays readable, nothing cut off or overlapping (WCAG 1.4.4)"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -289,16 +1325,8 @@
     "tools": [],
     "owner_role": "engineering",
     "check": {
-     "kind": "crawl",
-     "pages": 20,
-     "expect": [
-      {
-       "select": "meta[name=\"viewport\"]",
-       "attr": "content",
-       "matches": "width\\s*=\\s*device-width",
-       "not_matches": "user-scalable\\s*=\\s*(no|0)\\b|maximum-scale\\s*=\\s*(0*1(\\.\\d*)?|0*\\.\\d+|0)\\s*($|[,;])|initial-scale\\s*=\\s*(0*\\.\\d+|0)\\s*($|[,;])"
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "accessibility",
     "fix": "auto",
@@ -310,6 +1338,10 @@
      {
       "title": "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text",
       "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      }
     ],
     "pack": "accessibility",
@@ -318,7 +1350,7 @@
    },
    {
     "id": "keyboard",
-    "version": 2,
+    "version": 3,
     "title": "The keyboard reaches the navigation and forms, with visible focus",
     "label": "keyboard",
     "why": "many disabled visitors (and power users) never touch a mouse; when Tab skips the menu or the booking form, or focus is invisible, they cannot book at all (WCAG 2.1.1, 2.1.2, 2.4.7)",
@@ -344,23 +1376,38 @@
       {
        "title": "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 2.1.1"
       },
       {
        "title": "W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 2.1.2"
       },
       {
        "title": "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 2.4.7"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.2.1.1, 9.2.1.2, 9.2.4.7"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
+    "manual": [
+     "the focus order follows the meaning of the page (WCAG 2.4.3)",
+     "focus isn't hidden behind a sticky header or a banner (WCAG 2.4.11)",
+     "menus, dialogs and date pickers work with the keyboard: Escape closes, arrows move, focus returns",
+     "controls beyond the header and the first two screens' forms, and pages other than the home page"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -397,11 +1444,144 @@
      {
       "title": "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible",
       "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      }
     ],
     "pack": "accessibility",
     "key": "accessibility/keyboard",
     "since": 1
+   },
+   {
+    "id": "focusable-content",
+    "version": 1,
+    "title": "The keyboard can reach scrolling regions and frames, and skip the header",
+    "label": "focusable",
+    "why": "on every page, a scrolling box nothing in it can focus, a frame whose content is out of the Tab order, a focusable element hidden from screen readers, or a page with no heading, landmark or skip link to jump past the header leaves keyboard and screen-reader visitors unable to reach or understand content (WCAG 2.1.1, 4.1.2, 2.4.1)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "interaction",
+    "tags": [
+     "accessibility"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "ui",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
+       "type": "spec",
+       "section": "SC 2.1.1"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
+       "type": "spec",
+       "section": "SC 2.4.1"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html",
+       "type": "spec",
+       "section": "SC 4.1.2"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.2.1.1, 9.2.4.1, 9.4.1.2"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs",
+       "section": "scrollable-region-focusable, frame-focusable-content, aria-hidden-focus, nested-interactive, server-side-image-map, bypass"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the focus order follows the meaning of the page (WCAG 2.4.3)",
+     "nothing changes the page or moves focus just because a control got focus or a value changed (WCAG 3.2.1, 3.2.2)",
+     "single-key shortcuts can be turned off or remapped (WCAG 2.1.4)",
+     "focus isn't hidden behind a sticky header or a banner (WCAG 2.4.11)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 4,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "axe": {
+        "impact": [
+         "minor",
+         "moderate",
+         "serious",
+         "critical"
+        ],
+        "rules": [
+         "scrollable-region-focusable",
+         "frame-focusable-content",
+         "aria-hidden-focus",
+         "nested-interactive",
+         "server-side-image-map",
+         "bypass"
+        ]
+       }
+      }
+     ]
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     }
+    ],
+    "pack": "accessibility",
+    "key": "accessibility/focusable-content",
+    "since": 7
    },
    {
     "id": "reduced-motion",
@@ -429,23 +1609,35 @@
       {
        "title": "W3C: Understanding WCAG 2.2 SC 2.3.3 Animation from Interactions",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 2.3.3 (AAA)"
       },
       {
        "title": "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 2.2.2"
       },
       {
        "title": "MDN: prefers-reduced-motion",
        "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion",
        "type": "official-docs"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.2.2.2"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
+    "manual": [
+     "motion started by an interaction (opening a menu, a scroll-linked parallax further down than the check scrolls)",
+     "pages other than the home page, and video in embedded players"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -479,6 +1671,10 @@
      {
       "title": "MDN: prefers-reduced-motion",
       "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      }
     ],
     "pack": "accessibility",
@@ -511,18 +1707,30 @@
       {
        "title": "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks",
        "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "SC 2.4.1"
       },
       {
        "title": "W3C WCAG technique G1: adding a link at the top of each page that goes directly to the main content",
        "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G1",
-       "type": "spec"
+       "type": "spec",
+       "section": "Technique G1"
+      },
+      {
+       "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+       "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf",
+       "type": "spec",
+       "section": "9.2.4.1"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "free",
     "interval": "weekly",
+    "manual": [
+     "the link's text is in the page's language and says where it goes",
+     "layouts other than the three sampled pages (a checkout, a blog post)"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -555,6 +1763,10 @@
      {
       "title": "W3C WCAG technique G1: adding a link at the top of each page that goes directly to the main content",
       "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G1"
+     },
+     {
+      "title": "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services",
+      "url": "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
      }
     ],
     "pack": "accessibility",
@@ -565,6 +1777,18 @@
   "area": "usable",
   "verified": false,
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "removed",
+     "severity",
+     "fixed-false-positive",
+     "editorial"
+    ],
+    "notes": "The single axe item is split by WCAG 2.2 success criterion, each with its own basis, recipe and the axe rules it answers for (one page visit and one axe run per page, shared): contrast (1.4.3, 1.4.1; must), control-names (4.1.2, 2.4.4; must), image-alternatives (1.1.1; must), form-labels (4.1.2, 3.3.2; must), markup (ARIA, lists, tables, 3.1.2, 1.4.12; should), focusable-content (2.1.1, 2.4.1; should), media (1.2.2, 1.4.2, 2.2.1, 2.2.2; should), target-size (2.5.8; should), input-purpose (1.3.5; should). accessibility/axe is removed and has no alias, as no one new item measures what it did: its saved results, waivers and std: labels don't carry over, and its replacements are contrast, control-names, image-alternatives, form-labels, markup, focusable-content, media, target-size and input-purpose. Severity: axe was a must for every serious or critical violation; the rules now in markup, focusable-content, media and target-size (among them aria-required-attr, aria-hidden-body, aria-hidden-focus, bypass, scrollable-region-focusable, meta-refresh) are should until they show their precision on real sites, as a must needs zero false positives on 5 met and 5 not-met labels: on 46 sites focusable-content and media found nothing to label, and markup's label-content-name-mismatch flagged gov.uk and bbc.co.uk; target-size is WCAG 2.2, beyond EN 301 549 V3.2.1. New: reflow (1.4.10; should), a 320 px probe that also finds text cut off by any box hiding its overflow (v2). Editorial: every item lists what automation leaves to a person (manual); sources cite their success criterion and EN 301 549 clause; alt-text requires image-alternatives; html-lang is tagged accessibility; the description no longer promises an accessibility statement, which Lawful checks. Fixed false positives found on real sites: keyboard v3 judges focus it can't read from styles by pixels (a ring: the band around the element changes on at least three sides while the blurred band holds still, recorded on that element, never on another of the same name) (a ring drawn by a wrapper, a skip link that comes into view while keeping a transparent outline: webaim.org, a11yproject.com), no longer calls focus moving through a video player's frame a trap (w3.org/WAI), reports error, not fail, when a frame (a consent message) holds focus to the end, counts a target as never reached only when Tab went past it to a later one (a footer nav 90 Tabs down is not the menu: bbc.co.uk), and looks for a hidden custom checkbox's focus on its label; viewport v4 reads every crawled page as a phone gets it, and is an error, never a pass, when a page answers the crawl but not the phone (a script, no longer the crawl kind): alza.sk and bazos.sk serve phones a correct viewport and a desktop reader none; a sitemap page answering 404 (bbc.co.uk, nhs.uk) is a broken link, not a page that doesn't fit, and a firewall's 403 is an error; html-lang v5: the language detector counts the short words Slovak and Czech share (a, o, v, na, do…) for them too, so a Slovak menu no longer reads as Portuguese (slovensko.sk), while short Portuguese copy is still told."
+   },
    {
     "version": 6,
     "date": "2026-12-12",
@@ -3359,14 +4583,14 @@
  },
  {
   "id": "i18n",
-  "version": 8,
+  "version": 9,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
   "items": [
    {
     "id": "copy-language",
-    "version": 5,
+    "version": 6,
     "title": "The copy is in the page's language, with its diacritics",
     "label": "copy language",
     "why": "untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience",
@@ -3495,7 +4719,7 @@
    },
    {
     "id": "locales-reachable",
-    "version": 5,
+    "version": 6,
     "title": "Every language the site offers has a working home page",
     "label": "locales reachable",
     "why": "a language in the switcher or the hreflang alternates whose home is a 404, an error or a page in another language sends visitors and search engines to a dead end",
@@ -3684,6 +4908,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": "fixed-false-positive",
+    "notes": "copy-language v6, locales-reachable v6 (fix): the language detector counts the short words Slovak and Czech share (a, o, v, na, do, z, s, k, za, po, od) for both, so a Slovak menu (slovensko.sk: 'O portáli', 'Otázky a odpovede') no longer reads as Portuguese, whose commonest words are the same; short Portuguese copy is still told."
+   },
    {
     "version": 8,
     "date": "2026-12-12",
