@@ -1,12 +1,12 @@
 id: broken-images
-version: 3
+version: 4
 title: Every image loads
 label: broken images
 why: a broken image is a hole in the page (a car with no photo, a missing logo) and tells visitors and crawlers the site is neglected
 applies_to: [website, webapp]
 group: page
 tags: [content]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 owner_role: engineering
