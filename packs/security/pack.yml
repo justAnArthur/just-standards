@@ -1,5 +1,5 @@
 id: security
-version: 8
+version: 9
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -12,6 +12,7 @@ items:
   - { id: security-txt, since: 3 }
   # email
   - { id: email-auth, since: 3 }
+  - { id: mta-sts, since: 9 }
   # exposure
   - exposed-files
   # external
@@ -19,9 +20,29 @@ items:
   # headers
   - csp
   - { id: headers, since: 3 }
+  - { id: hardening-headers, since: 9 }
+  - { id: cors, since: 9 }
   # transport
   - { id: tls, since: 3 }
+  - { id: https-redirect, since: 9 }
+  - { id: legacy-tls, since: 9 }
+  - { id: caa, since: 9 }
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: [added, loosened, fixed-false-positive, editorial]
+    notes: >-
+      The Safe review (standards-review/safe.md). Added: https-redirect (must: http:// answers with a redirect to https://, on the host and its www or
+      bare twin), legacy-tls (should: TLS 1.0 and 1.1 refused, RFC 8996), cors (should: no foreign origin echoed with credentials), hardening-headers
+      (should), caa (nice: CAA names the issuing CAs) and mta-sts (nice: an enforce policy covering every MX, n/a without MX). Loosened: headers v4 keeps
+      HSTS, nosniff and frame protection as the must; the referrer policy, the permissions policy and version banners move to hardening-headers
+      (should), with the old keys security/referrer-policy, security/permissions-policy and security/server-leak as its aliases; a page without any
+      Referrer-Policy is met there (browsers default to strict-origin-when-cross-origin), and origin or origin-when-cross-origin is named for what it
+      sends. email-auth v4: a DMARC without rua is met (the missing reports are under "to improve"), and a resolver failure is an error, not "no
+      SPF record". Fixed false positive: security-txt v3 accepts a tel: Contact and a file without Canonical (both allowed by RFC 9116); headers
+      v4, csp v5 and tls v4 no longer judge a sampled page that redirects to another host (lidl.de's /mla/ ends on accounts.lidl.com, whose
+      HSTS was blamed on lidl.de). Editorial: the Observatory's scoring source and Google's sender guidelines cited; tls says "incomplete
+      chain" when the server's chain doesn't reach a root.
   - version: 8
     date: 2026-12-12
     change: editorial

@@ -1,0 +1,33 @@
+id: caa
+version: 1
+title: CAA records name the CAs that may issue the site's certificates
+label: CAA
+why: >-
+  without CAA any of the hundred-odd public CAs may issue a certificate for the domain, so a CA tricked by a hijacked
+  DNS answer or a mistaken validation hands someone else a trusted certificate for the site. A CAA record naming the
+  CA the site really uses (Let's Encrypt, Google Trust Services, the CDN's) makes every other compliant CA refuse. An
+  iodef alone restricts nothing, and an issue ";" alone stops the site's own renewals
+applies_to: [website, webapp]
+group: transport
+tags: [security]
+severity: nice
+strength: format
+scope: dns
+layer: infra
+preview: false
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "RFC 8659: DNS Certification Authority Authorization (CAA) Resource Record"
+      url: "https://www.rfc-editor.org/rfc/rfc8659.html"
+      type: spec
+      section: "3, 4.2–4.4"
+    - title: "OWASP Transport Layer Security Cheat Sheet: Use CAA records to restrict which CAs can issue certificates"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-caa-records-to-restrict-which-cas-can-issue-certificates"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: script

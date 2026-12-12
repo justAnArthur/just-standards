@@ -45,12 +45,15 @@ const records: Record<string, string[]> = {
   '_dmarc.acme.test': ['v=DMARC1; p=reject; rua=mailto:d@acme.test'],
   'lax.test': ['v=spf1 mx -all'],
   '_dmarc.lax.test': ['v=DMARC1; p=reject; sp=none; rua=mailto:d@lax.test'],
+  'quiet.test': ['v=spf1 mx -all'],
+  '_dmarc.quiet.test': ['v=DMARC1; p=reject'],
   ...many,
 }
 const server = Bun.serve({
   port: 0,
   fetch(request) {
     const name = new URL(request.url).searchParams.get('name') ?? ''
+    if (name.endsWith('servfail.test')) return Response.json({ Status: 2 })
     return Response.json({ Status: 0, Answer: (records[name] ?? []).map(data => ({ type: 16, data: `"${data}"` })) })
   },
 })
@@ -86,12 +89,21 @@ test('junk: +all with p=none and sp=reject fails on both', async () => {
   expect(outcome.evidence).toContain('_dmarc.plus.test p=none')
 })
 
-test('junk: p=quarantine at pct=1 without rua fails, and the ~all with it', async () => {
+test('junk: p=quarantine at pct=1 fails, and the ~all with it', async () => {
   const outcome = await run('soft.test')
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('ends in ~all, which only an enforcing DMARC makes hold')
   expect(outcome.evidence).toContain('pct=1')
-  expect(outcome.evidence).toContain('no rua=mailto:')
+})
+
+test('p=reject without rua protects: it passes, the missing reports a note', async () => {
+  const outcome = await run('quiet.test')
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toEndWith('To improve: _dmarc.quiet.test has no rua=mailto:, so nobody sees who sends as the domain')
+})
+
+test('a resolver failure is an error, not a missing record', async () => {
+  expect((await run('servfail.test')).state).toBe('error')
 })
 
 test('junk: an SPF over 10 lookups and two SPF records fail', async () => {
