@@ -59,3 +59,16 @@ test('a noindex page reached by links alone is no page to judge, and a refusal t
   expect(outcome.evidence).toContain('2 of 2 pages are the home page or in the sitemap')
   expect(outcome.evidence).toContain("1 refused to the checker's address (not judged)")
 })
+
+test('max-image-preview:none and max-video-preview:none are no noindex; a header naming a bot still counts', async () => {
+  const previews = site({
+    '/': page('Acme', '<meta name="robots" content="index, follow, max-image-preview:none, max-video-preview: none">'),
+    '/vans': () =>
+      new Response(page('Vans'), { headers: { 'content-type': 'text/html', 'x-robots-tag': 'max-image-preview:none, googlebot: noindex' } }),
+  })
+  const outcome = await check(previews)
+  previews.server.stop(true)
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).not.toContain('/: ')
+  expect(outcome.evidence).toContain('/vans: X-Robots-Tag: max-image-preview:none, googlebot: noindex')
+})

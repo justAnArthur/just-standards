@@ -126,8 +126,10 @@ async function fetchAs(url: string, ua?: string) {
 
 /**
  * robots.txt lets each AI search crawler and each assistant that fetches for a person read the home page and a sample of
- * the crawl: the policy the site declares to them. What each one's user agent gets from the checker's address (a 200, the
- * page a browser gets) is reported, as are the training crawlers it shuts out.
+ * the crawl: the policy the site declares to them. What each one's user agent gets from the checker's address is reported: a
+ * refusal or a challenge, as a firewall gives an impersonator; every one refused is an error, since that can't be told
+ * from a "block AI bots" switch. Another page than a browser gets (cloaking) fails. The training crawlers it shuts out
+ * are reported.
  */
 export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -161,23 +163,35 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   const training = BOTS.filter(bot => bot.role === 'training' && shutFor(bot.token).length).map(bot => bot.token)
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
   // What each one gets, asked for with its user agent from the checker's address. A firewall that refuses or challenges
-  // that is treating it as an impersonator (it doesn't come from the crawler's published addresses), and a page may vary
-  // by request: the real crawler may well get the page, so what is seen here is reported, not failed.
+  // that is treating it as an impersonator (it doesn't come from the crawler's published addresses): the real crawler may
+  // well get the page. Some crawlers let through show there's no blanket "block AI bots" switch, so the rest are reported;
+  // every one refused can't be told from that switch, so the check can't measure access and says so.
   const answers = await Promise.all(REQUIRED.map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
   const refused = answers.filter(answer => answer.status !== 200 || answer.challenged)
+  const what = [...new Set(refused.map(answer => (answer.challenged ? 'a challenge' : answer.status || 'nothing')))].join(' or ')
+  if (refused.length === answers.length)
+    return {
+      state: 'error',
+      evidence: `robots.txt lets them in, but the site answers ${what} to every AI crawler's user agent from the checker's address: a firewall's "block AI bots" setting and its refusing an impersonator look the same from here, so check that it lets the verified crawlers in`,
+    }
   const notes = [
     training.length && `it shuts out ${training.join(', ')}, which train models: the owner's choice, which leaves AI search alone`,
     refused.length &&
-      `the site answers ${[...new Set(refused.map(answer => (answer.challenged ? 'a challenge' : answer.status || 'nothing')))].join(' or ')} to ${refused.map(answer => answer.bot.token).join(', ')} from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)`,
+      `the site answers ${what} to ${refused.map(answer => answer.bot.token).join(', ')} from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)`,
   ].filter(Boolean)
   if (!refused.length) {
     const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]
     for (const url of [...new Set(urls)]) {
-      const difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url).catch((error: Error) => error.message)
-      if (difference) {
-        notes.push(`${difference} (asked for from the checker's address)`)
+      let difference: string | undefined
+      try {
+        difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url)
+      } catch (error) {
+        // a browser turned away leaves nothing to compare with: said, not judged
+        notes.push(`${(error as Error).message}, so what the crawlers get wasn't compared with it`)
         break
       }
+      // another page to the crawler's user agent than to a browser, the firewall letting both through: cloaking
+      if (difference) return { state: 'fail', evidence: difference }
     }
   }
   const source = robots.status === 200 ? robots.robots : `no robots.txt (${robots.status})`

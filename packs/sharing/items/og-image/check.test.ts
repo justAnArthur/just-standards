@@ -82,6 +82,8 @@ test("an image answering 403 to the checker isn't judged: the platforms' crawler
   walled.server.stop(true)
   expect(outcome.state).toBe('pass')
   expect(outcome.evidence).toContain('/og/walled.png answered 403 to the checker')
+  expect(outcome.evidence).not.toContain('every page has a share picture')
+  expect(outcome.evidence).toContain('every picture read is one platforms show')
 })
 
 test('no og:image, or a relative one, fails', async () => {
