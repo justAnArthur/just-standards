@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 1
+version: 2
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 2
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (accessibility-statement, privacy, withdrawal-function) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before."
   - version: 1
     date: 2026-12-12
     change: [moved, added, fixed-false-positive, loosened, tightened, editorial]
