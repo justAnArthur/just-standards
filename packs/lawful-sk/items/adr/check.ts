@@ -1,5 +1,6 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
+import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { visibleText } from 'just-standards/sdk/text'
 
 /** A link to the EU ODR platform, which closed on 20 July 2025 (Regulation (EU) 2024/3228 repealed Regulation 524/2013). */
@@ -62,6 +63,11 @@ export default async function adrInfo(ctx: Context): Promise<Outcome> {
   const odr = stale.length ? `; ${stale.map(pathOf).join(', ')} still link the EU ODR platform, closed since 20 July 2025` : ''
 
   const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
+  if (await rendersInBrowser(pages[0]?.html ?? ''))
+    return {
+      state: 'error',
+      evidence: `${urls[0]} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
+    }
   const sentences = await adrSentences(pages)
   if (sentences.length === 0) return { state: 'fail', evidence: `no page says anything about out-of-court dispute resolution${odr} ${read}` }
   const plain = plainNotice(sentences, pages)

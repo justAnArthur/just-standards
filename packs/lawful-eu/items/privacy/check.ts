@@ -1,5 +1,6 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
-import { langOf, legalLinks, linksOf, PRIVACY, PRIVACY_HREF } from 'just-standards/sdk/links'
+import { linksOf, PRIVACY, PRIVACY_HREF } from 'just-standards/sdk/links'
+import { legalLinksOf } from '../../language.ts'
 import {
   baselineOf,
   companyIds,
@@ -9,8 +10,10 @@ import {
   matchIn,
   names,
   operatorNames,
+  readLanguage,
   reads,
   readLegalPage,
+  rendersInBrowser,
   validId,
 } from 'just-standards/sdk/legal'
 
@@ -92,7 +95,8 @@ export const RIGHTS: Record<string, RegExp[]> = {
 export function policyGaps(page: Extract<LegalPage, { text: string }>, lang: string | undefined, operator: string[]) {
   const gaps: string[] = []
   if (page.words < MIN_WORDS) gaps.push(`${page.words} words, under ${MIN_WORDS}`)
-  if (lang && page.lang && page.lang !== lang) gaps.push(`is in ${page.lang}, not ${lang}`)
+  const read = lang ? readLanguage(page.html, page.text, lang) : page.lang
+  if (lang && read && read !== lang) gaps.push(`is in ${read}, not ${lang}`)
   // the controller: the operator the site names, else a company with its legal form or a valid company ID the policy
   // itself gives (a footer may name the web agency or a parent brand)
   const controller = names(page.text, operator) ?? legalNames(page.text)[0] ?? companyIds(page.text).find(id => validId(id.label, id.number))
@@ -119,12 +123,16 @@ export default async function privacyPolicy({ asset }: Context): Promise<Outcome
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
   if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (await rendersInBrowser(home.html))
+    return {
+      state: 'error',
+      evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
+    }
 
   const read = pages.filter(page => page.status === 200 && page.html)
   const entries: { url: string; final: string; lang?: string; policies: string[]; also?: string }[] = []
   for (const page of read) {
-    const lang = langOf(page.html)
-    const { named, also } = legalLinks(await linksOf(page.html, page.final), PRIVACY, PRIVACY_HREF, lang)
+    const { named, also, lang } = await legalLinksOf(page.html, await linksOf(page.html, page.final), PRIVACY, PRIVACY_HREF)
     entries.push({ url: page.url, final: page.final, lang, policies: named.map(link => link.href), also: also[0]?.text })
   }
   const linked = [...new Set(entries.flatMap(entry => entry.policies))]

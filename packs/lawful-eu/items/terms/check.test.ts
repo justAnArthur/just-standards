@@ -131,3 +131,19 @@ test('junk: a selling site whose terms are one line of text', async () => {
   })
   expect(await terms(junk.ctx())).toEqual({ state: 'fail', evidence: expect.stringMatching(/"terms of use" \/terms \d+ words, under 250/) })
 })
+
+test('a Slovak site that declares lang="en" is read in Slovak, the language its visitors read', async () => {
+  const prose =
+    'Požičovňa áut v Bratislave od 29 € na deň. Ponúkame vozidlá, ktoré sú pravidelne servisované, a ak potrebujete auto na dlhšie, máme pre vás zľavy. Môžete si ho rezervovať online alebo nám zavolať, sme tu pre vás aj cez víkend.'
+  const shop = serve({
+    '/': html(
+      '<title>Acme</title>',
+      `<main>${prose} <a href="/rezervacia">Rezervovať</a></main><footer><a href="/vop">Všeobecné obchodné podmienky</a></footer>`,
+      'en',
+    ),
+    '/vop': VOP.replace('lang="sk"', 'lang="en"'),
+  })
+  const outcome = await terms(shop.ctx())
+  expect(outcome.evidence).not.toContain('not in en')
+  expect(outcome.evidence).toContain('"všeobecné obchodné podmienky" /vop')
+})

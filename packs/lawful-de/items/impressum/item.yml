@@ -30,6 +30,7 @@ jurisdictions: [de]
 manual:
   - "a sole trader's or freelancer's own name, which the check can't tell from other words when no legal form is written"
   - "a second quick way to reach the operator besides e-mail (a phone, a form), the supervisory authority where the activity needs a licence, and the chamber, professional title and rules of a regulated profession (§ 5(1) Nr. 2, 3, 5)"
+  - "the register court beside the register number (Amtsgericht Hamburg, often written \"AG Hamburg\")"
   - "a GmbH or AG that states its capital also states unpaid contributions (§ 5(1) Nr. 1)"
 runs_on: anonymous
 cost: free

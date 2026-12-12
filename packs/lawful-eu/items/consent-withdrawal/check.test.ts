@@ -23,7 +23,9 @@ const site = serve({
     'document.body.insertAdjacentHTML(\'beforeend\', \'<div id="CookiebotWidget"><button aria-label="Cookie preferences"></button></div>\')',
   ),
   // the control lives on the cookie policy the footer links
-  '/linked/': page('<a href="/linked/cookie-policy">Cookie policy</a>'),
+  // the cookie policy holds the control, and the privacy policy linked before it doesn't
+  '/linked/': page('<a href="/linked/privacy">Privacy policy</a> <a href="/linked/cookie-policy">Cookie policy</a>'),
+  '/linked/privacy': html('<main><h1>Privacy policy</h1></main>'),
   '/linked/cookie-policy': html('<main><h1>Cookie policy</h1><a href="javascript:Cookiebot.renew()">Change your consent</a></main>'),
   // nothing to consent to
   '/plain/': html('<main><h1>Hi</h1></main><footer><a href="/about">About</a></footer>'),

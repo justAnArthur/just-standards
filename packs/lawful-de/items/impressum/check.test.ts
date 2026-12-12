@@ -48,7 +48,7 @@ test('junk: an "Impressum" link to a page with the brand and a contact form only
   expect(outcome.evidence).toContain('no address with a postcode')
   expect(outcome.evidence).toContain('no e-mail address')
   expect(outcome.evidence).toContain('names no representative of Acme Software GmbH')
-  expect(outcome.evidence).toContain('gives no register and number for Acme Software GmbH')
+  expect(outcome.evidence).toContain('gives no register number for Acme Software GmbH')
 })
 
 test('junk: no page links an imprint, and an imprint linked from the home page only', async () => {
@@ -68,4 +68,19 @@ test('junk: an imprint link that answers 404, and a made-up VAT number', async (
   const broken = serve({ '/': page('Software') })
   expect((await impressum(broken.ctx())).evidence).toContain('/impressum answered 404')
   expect(imprintGaps(`${IMPRINT.replace('DE123456789', 'DE12345')}`, IMPRINT).gaps).toEqual(['USt-IdNr. DE12345 is not in its format'])
+})
+
+test('an app shell that renders in the browser is "couldn\'t check", never a finding', async () => {
+  const shell = serve({ '/': '<!doctype html><html lang="de"><body><div id="app"></div><script src="/app.js"></script></body></html>' })
+  expect(await impressum(shell.ctx())).toEqual({ state: 'error', evidence: expect.stringContaining('serves no links and almost no text') })
+})
+
+test('the operator is the first company with a German legal form, not a processor named before it, and headings are left out', () => {
+  const text =
+    'Hilfe Impressum Angaben gemäß § 5 DDG Wir nutzen Dienste der Google Inc. für Analysen. Acme Versand GmbH Lindenweg 3 80331 München E-Mail: info@acme.de'
+  expect(imprintGaps(text, '').company).toBe('Acme Versand GmbH')
+  expect(imprintGaps(text, '').gaps).toEqual([
+    'names no representative of Acme Versand GmbH (Geschäftsführer, Vorstand)',
+    'gives no register number for Acme Versand GmbH (HRB …, HRA …)',
+  ])
 })
