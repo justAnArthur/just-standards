@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, type Page, pathOf, select } from 'just-standards/sdk'
+import { type Context, get, isPreview, type Outcome, type Page, pathOf, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { htmlPages, isHome, pool, some } from 'just-standards/sdk/seo'
 
@@ -19,8 +19,12 @@ const saysNoindex = (directives: string) =>
     return /^(noindex|none)$/i.test(directive ?? '') && !VALUED.has(prefix?.toLowerCase() ?? '')
   })
 
-/** The noindex directives a page gives search crawlers: robots and googlebot meta tags, and the X-Robots-Tag header. */
-async function noindexOf(html: string, headers: Headers) {
+/**
+ * The noindex directives the page at `url` gives search crawlers: robots and googlebot meta tags, and the X-Robots-Tag
+ * header. On a preview standing in for production the header is the host's own (a preview says noindex of itself) and
+ * tells nothing about the site; the meta tags are the site's and still count.
+ */
+async function noindexOf(url: string, html: string, headers: Headers) {
   const found: string[] = []
   for (const name of ['robots', 'googlebot']) {
     for (const tag of await select(html, `meta[name="${name}" i]`)) {
@@ -28,7 +32,7 @@ async function noindexOf(html: string, headers: Headers) {
       if (saysNoindex(content)) found.push(`<meta name="${name}" content="${content}">`)
     }
   }
-  const header = headers.get('x-robots-tag')
+  const header = isPreview(url) ? undefined : headers.get('x-robots-tag')
   // a header may name a bot (`googlebot: noindex`): any directive it gives counts, as for the bot it names
   if (header && saysNoindex(header)) found.push(`X-Robots-Tag: ${header}`)
   return found
@@ -45,7 +49,7 @@ async function asGooglebot(page: Page) {
       await response.body?.cancel()
       return undefined
     }
-    return noindexOf(await response.text(), response.headers)
+    return noindexOf(response.url || page.final, await response.text(), response.headers)
   } catch {
     return undefined
   }
@@ -62,7 +66,7 @@ export default async function indexable(ctx: Context): Promise<Outcome> {
   const asked = pages.filter(page => isHome(page.url, ctx.asset.url as string) || page.via === 'sitemap' || page.listed === true)
   const problems: string[] = []
   for (const page of asked) {
-    const found = await noindexOf(page.html, page.headers)
+    const found = await noindexOf(page.final, page.html, page.headers)
     if (found.length) problems.push(`${pathOf(page.url)}: ${found.join(', ')}`)
   }
   const clean = asked.filter(page => !problems.some(problem => problem.startsWith(`${pathOf(page.url)}:`))).slice(0, AS_GOOGLEBOT)
