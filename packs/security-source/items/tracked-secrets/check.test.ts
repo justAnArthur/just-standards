@@ -42,7 +42,17 @@ test('junk: a tracked env file a program loads fails, whatever its values, in an
     expect(outcome.evidence).toContain(`tracked-env-file in .env.production (sets ${name})`)
     expect(outcome.evidence).not.toContain(`=${value}`)
   }
-  for (const path of ['.env', '.env.local', 'apps/web/.env.production', '.env_staging', 'packages/api/.env', 'test/fixtures/.env', 'fixtures/app/.env.test', 'vendor/.env', 'node_modules/x/.env']) {
+  for (const path of [
+    '.env',
+    '.env.local',
+    'apps/web/.env.production',
+    '.env_staging',
+    'packages/api/.env',
+    'test/fixtures/.env',
+    'fixtures/app/.env.test',
+    'vendor/.env',
+    'node_modules/x/.env',
+  ]) {
     const outcome = await check({ 'README.md': '# x', [path]: 'KEY=1\n' })
     expect([path, outcome.state]).toEqual([path, 'fail'])
     expect(outcome.evidence).toContain(`tracked-env-file in ${path}`)
