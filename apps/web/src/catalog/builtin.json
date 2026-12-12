@@ -8956,7 +8956,7 @@
  },
  {
   "id": "security",
-  "version": 11,
+  "version": 12,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -9149,7 +9149,7 @@
    },
    {
     "id": "email-auth",
-    "version": 5,
+    "version": 6,
     "title": "A strict SPF and an enforcing DMARC on the domain",
     "label": "SPF + DMARC",
     "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none, or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same: the missing reports are named under \"to improve\"",
@@ -9161,7 +9161,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "dns",
     "implies": [],
@@ -10131,6 +10131,15 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": [
+     "loosened",
+     "severity"
+    ],
+    "notes": "email-auth v6 (loosened): a DMARC pct under 100 is named under \"to improve\" instead of failing; pct is OPTIONAL with a default of 100 (RFC 7489 §6.3), and the RFC doesn't call a lower value non-conformant (decision D6, standards-review/safe.md). Severity: email-auth is should, not must, in v1: heise.de, which failed only on pct=85, now meets it, which leaves 4 confirmed real not-met labels, under the bar of 5. Back to must when it has the labels."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
