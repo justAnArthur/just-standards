@@ -6604,9 +6604,9 @@
  },
  {
   "id": "performance",
-  "version": 8,
+  "version": 9,
   "title": "Performance",
-  "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page's weight, console errors, render-blocking third parties and image formats.",
+  "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page's weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.",
   "kind": "outcome",
   "items": [
    {
@@ -6636,6 +6636,12 @@
        "title": "web.dev: Choose the right image format",
        "url": "https://web.dev/articles/choose-the-right-image-format",
        "type": "official-docs"
+      },
+      {
+       "title": "web.dev: Image performance",
+       "url": "https://web.dev/learn/performance/image-performance",
+       "type": "official-docs",
+       "section": "Image size; File formats"
       },
       {
        "title": "Chrome for Developers (Lighthouse): Serve images in modern formats",
@@ -6679,6 +6685,10 @@
       "url": "https://web.dev/articles/choose-the-right-image-format"
      },
      {
+      "title": "web.dev: Image performance",
+      "url": "https://web.dev/learn/performance/image-performance"
+     },
+     {
       "title": "Chrome for Developers (Lighthouse): Serve images in modern formats",
       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images"
      },
@@ -6692,11 +6702,170 @@
     "since": 2
    },
    {
+    "id": "image-dimensions",
+    "version": 1,
+    "title": "Every image reserves its space before it loads",
+    "label": "image sizes",
+    "why": "an image without a width and height takes no room until it arrives, then pushes the text a visitor is reading down the page: the commonest cause of layout shift (CLS), one of the three Core Web Vitals",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "delivery",
+    "tags": [
+     "performance"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Optimize Cumulative Layout Shift",
+       "url": "https://web.dev/articles/optimize-cls",
+       "type": "official-docs",
+       "section": "Images without dimensions"
+      },
+      {
+       "title": "Chrome for Developers: Performance insights (Layout shift culprits)",
+       "url": "https://developer.chrome.com/docs/performance/insights",
+       "type": "official-docs",
+       "section": "Layout shift culprits"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 2,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "performance",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Optimize Cumulative Layout Shift",
+      "url": "https://web.dev/articles/optimize-cls"
+     },
+     {
+      "title": "Chrome for Developers: Performance insights (Layout shift culprits)",
+      "url": "https://developer.chrome.com/docs/performance/insights"
+     }
+    ],
+    "pack": "performance",
+    "key": "performance/image-dimensions",
+    "since": 9
+   },
+   {
+    "id": "web-fonts",
+    "version": 1,
+    "title": "Web fonts show text while they load, and are WOFF2",
+    "label": "web fonts",
+    "why": "a font without font-display hides the text for up to three seconds on a slow phone connection, and a TTF or WOFF file is a third larger than the same font as WOFF2",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "fonts",
+    "tags": [
+     "performance"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Best practices for fonts",
+       "url": "https://web.dev/articles/font-best-practices",
+       "type": "official-docs",
+       "section": "Choose an appropriate font-display strategy; Use WOFF2"
+      },
+      {
+       "title": "web.dev: Optimize web fonts",
+       "url": "https://web.dev/learn/performance/optimize-web-fonts",
+       "type": "official-docs",
+       "section": "Use WOFF2---and WOFF2 only; Font rendering"
+      },
+      {
+       "title": "Chrome for Developers (Lighthouse): Ensure text remains visible during webfont load",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/font-display",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 0,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "performance",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Best practices for fonts",
+      "url": "https://web.dev/articles/font-best-practices"
+     },
+     {
+      "title": "web.dev: Optimize web fonts",
+      "url": "https://web.dev/learn/performance/optimize-web-fonts"
+     },
+     {
+      "title": "Chrome for Developers (Lighthouse): Ensure text remains visible during webfont load",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/font-display"
+     }
+    ],
+    "pack": "performance",
+    "key": "performance/web-fonts",
+    "since": 9
+   },
+   {
     "id": "static-cache",
-    "version": 2,
-    "title": "Hashed assets cached for a year, others revalidated, HTML compressed",
+    "version": 3,
+    "title": "Hashed assets cached for a year, others revalidated, text compressed",
     "label": "static cache",
-    "why": "a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML compressed",
+    "why": "a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML, scripts and stylesheets compressed",
     "applies_to": [
      "website",
      "webapp"
@@ -6717,7 +6886,8 @@
       {
        "title": "web.dev: Prevent unnecessary network requests with the HTTP Cache",
        "url": "https://web.dev/articles/http-cache",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "Long-lived caching for versioned URLs; Server revalidation for unversioned URLs"
       },
       {
        "title": "Chrome for Developers (Lighthouse): Serve static assets with an efficient cache policy",
@@ -6728,6 +6898,24 @@
        "title": "Chrome for Developers (Lighthouse): Enable text compression",
        "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression",
        "type": "official-docs"
+      },
+      {
+       "title": "MDN: Compression in HTTP",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression",
+       "type": "official-docs",
+       "section": "End-to-end compression"
+      },
+      {
+       "title": "RFC 9111: HTTP Caching",
+       "url": "https://www.rfc-editor.org/rfc/rfc9111.html",
+       "type": "spec",
+       "section": "4.2 Freshness; 4.3 Validation; 5.2.2.1 max-age"
+      },
+      {
+       "title": "RFC 8246: HTTP Immutable Responses",
+       "url": "https://www.rfc-editor.org/rfc/rfc8246.html",
+       "type": "spec",
+       "section": "2. The Immutable Cache-Control Extension"
       }
      ]
     },
@@ -6759,6 +6947,18 @@
      {
       "title": "Chrome for Developers (Lighthouse): Enable text compression",
       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression"
+     },
+     {
+      "title": "MDN: Compression in HTTP",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression"
+     },
+     {
+      "title": "RFC 9111: HTTP Caching",
+      "url": "https://www.rfc-editor.org/rfc/rfc9111.html"
+     },
+     {
+      "title": "RFC 8246: HTTP Immutable Responses",
+      "url": "https://www.rfc-editor.org/rfc/rfc8246.html"
      }
     ],
     "pack": "performance",
@@ -6839,6 +7039,72 @@
     "since": 2
    },
    {
+    "id": "redirects",
+    "version": 1,
+    "title": "The home page answers after at most one redirect",
+    "label": "redirects",
+    "why": "every redirect is another round trip before the page starts to load, a few hundred milliseconds each on a phone; a visitor sent from the bare domain to www, then to a language, then to a trailing slash waits for all of them",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "lab",
+    "tags": [
+     "performance"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "infra",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Optimize Time to First Byte",
+       "url": "https://web.dev/articles/optimize-ttfb",
+       "type": "official-docs",
+       "section": "Avoid multiple page redirects"
+      },
+      {
+       "title": "Chrome for Developers (Lighthouse): Avoid multiple page redirects",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/redirects",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "performance",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Optimize Time to First Byte",
+      "url": "https://web.dev/articles/optimize-ttfb"
+     },
+     {
+      "title": "Chrome for Developers (Lighthouse): Avoid multiple page redirects",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/redirects"
+     }
+    ],
+    "pack": "performance",
+    "key": "performance/redirects",
+    "since": 9
+   },
+   {
     "id": "cwv",
     "version": 2,
     "title": "Core Web Vitals pass on mobile",
@@ -6866,12 +7132,25 @@
       {
        "title": "web.dev: Web Vitals",
        "url": "https://web.dev/articles/vitals",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "Core Web Vitals (LCP 2.5 s, INP 200 ms, CLS 0.1 at the 75th percentile)"
       },
       {
        "title": "Google Search Central: Understanding Core Web Vitals and Google search results",
        "url": "https://developers.google.com/search/docs/appearance/core-web-vitals",
        "type": "official-docs"
+      },
+      {
+       "title": "PageSpeed Insights: About PageSpeed Insights",
+       "url": "https://developers.google.com/speed/docs/insights/v5/about",
+       "type": "official-docs",
+       "section": "Real-user experience data; Core Web Vitals (page or origin, 28 days; INP without data is left out)"
+      },
+      {
+       "title": "Chrome UX Report: Methodology",
+       "url": "https://developer.chrome.com/docs/crux/methodology",
+       "type": "official-docs",
+       "section": "Eligibility"
       }
      ]
     },
@@ -6905,6 +7184,14 @@
      {
       "title": "Google Search Central: Understanding Core Web Vitals and Google search results",
       "url": "https://developers.google.com/search/docs/appearance/core-web-vitals"
+     },
+     {
+      "title": "PageSpeed Insights: About PageSpeed Insights",
+      "url": "https://developers.google.com/speed/docs/insights/v5/about"
+     },
+     {
+      "title": "Chrome UX Report: Methodology",
+      "url": "https://developer.chrome.com/docs/crux/methodology"
      }
     ],
     "pack": "performance",
@@ -6981,9 +7268,94 @@
     "since": 1
    },
    {
+    "id": "lcp-image",
+    "version": 1,
+    "title": "The main image is in the HTML and not lazy-loaded",
+    "label": "LCP image",
+    "why": "the largest image on a phone's first screen is the Largest Contentful Paint for most pages; when a script or a stylesheet has to run before the browser finds it, or it is lazy-loaded, it starts late and the page feels slow however fast the server is",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "lab",
+    "tags": [
+     "performance"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Optimize Largest Contentful Paint",
+       "url": "https://web.dev/articles/optimize-lcp",
+       "type": "official-docs",
+       "section": "1. Eliminate resource load delay"
+      },
+      {
+       "title": "web.dev: Browser-level image lazy loading for the web",
+       "url": "https://web.dev/articles/browser-level-image-lazy-loading",
+       "type": "official-docs",
+       "section": "Always eager-load images visible in the first viewport"
+      },
+      {
+       "title": "Chrome for Developers: Performance insights (LCP request discovery)",
+       "url": "https://developer.chrome.com/docs/performance/insights",
+       "type": "official-docs",
+       "section": "LCP request discovery"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 0,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "performance",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Optimize Largest Contentful Paint",
+      "url": "https://web.dev/articles/optimize-lcp"
+     },
+     {
+      "title": "web.dev: Browser-level image lazy loading for the web",
+      "url": "https://web.dev/articles/browser-level-image-lazy-loading"
+     },
+     {
+      "title": "Chrome for Developers: Performance insights (LCP request discovery)",
+      "url": "https://developer.chrome.com/docs/performance/insights"
+     }
+    ],
+    "pack": "performance",
+    "key": "performance/lcp-image",
+    "since": 9
+   },
+   {
     "id": "page-weight",
-    "version": 2,
-    "title": "The home page loads under 1.5 MB, scripts under 400 KB, scrolled to the end",
+    "version": 3,
+    "title": "The home page loads under 1,600 KB, scripts under 400 KB, scrolled to the end",
     "label": "page weight",
     "why": "every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that grew with each release is slow long before anyone notices",
     "applies_to": [
@@ -7006,12 +7378,14 @@
       {
        "title": "Chrome for Developers (Lighthouse): Avoid enormous network payloads",
        "url": "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "How to reduce payload size (aim below 1,600 KiB)"
       },
       {
        "title": "web.dev: Performance budgets 101",
        "url": "https://web.dev/articles/performance-budgets-101",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "Examples of budgets (170 KB of JavaScript on mobile; our 400 KB is looser)"
       }
      ]
     },
@@ -7037,7 +7411,7 @@
      "expect": [
       {
        "transfer": {
-        "total_kb": 1500,
+        "total_kb": 1600,
         "js_kb": 400
        }
       }
@@ -7062,7 +7436,7 @@
    },
    {
     "id": "ttfb",
-    "version": 4,
+    "version": 5,
     "title": "Home page answers within 800 ms, cold, cached and uncached",
     "label": "TTFB",
     "why": "nothing renders before the first byte; a cold start, a slow server or an uncached page delays every other metric",
@@ -7086,6 +7460,12 @@
       {
        "title": "web.dev: Time to First Byte (TTFB)",
        "url": "https://web.dev/articles/ttfb",
+       "type": "official-docs",
+       "section": "What is a good TTFB score? (0.8 s or less)"
+      },
+      {
+       "title": "web.dev: Optimize Time to First Byte",
+       "url": "https://web.dev/articles/optimize-ttfb",
        "type": "official-docs"
       }
      ]
@@ -7110,6 +7490,10 @@
      {
       "title": "web.dev: Time to First Byte (TTFB)",
       "url": "https://web.dev/articles/ttfb"
+     },
+     {
+      "title": "web.dev: Optimize Time to First Byte",
+      "url": "https://web.dev/articles/optimize-ttfb"
      }
     ],
     "pack": "performance",
@@ -7120,6 +7504,18 @@
   "area": "fast",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "tightened",
+     "loosened",
+     "fixed-false-positive",
+     "editorial"
+    ],
+    "notes": "The Fast review (standards-review/fast.md). Added, all should and anonymous: lcp-image (the LCP image named in the HTML as served and not lazy-loaded), image-dimensions (every image in the flow reserves its space), web-fonts (font-display swap, fallback or optional, and WOFF2 by the bytes), redirects (at most one redirect to the home page, from its address and from www added or taken away). Tightened: static-cache v3 compresses scripts and stylesheets too, and `immutable` counts only with a year's max-age (RFC 8246: it holds while fresh). Fixed false positives: static-cache v3 no longer takes a size in a file name for a content hash (`apple-touch-icon-180x180.png`, read on heise.de); ttfb v5 and static-cache v3 report a firewall's challenge (cf-mitigated, x-vercel-mitigated, 429) as couldn't measure, not as a slow or uncompressed site. Loosened: page-weight v3, 1,600 KiB in all, Lighthouse's own target (was 1,500). Editorial: sections and further sources for cwv (PSI's Core Web Vitals rule, the CrUX methodology), ttfb, modern-images."
+   },
    {
     "version": 8,
     "date": "2026-12-12",

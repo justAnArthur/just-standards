@@ -1,0 +1,37 @@
+id: image-dimensions
+version: 1
+title: Every image reserves its space before it loads
+label: image sizes
+why: >-
+  an image without a width and height takes no room until it arrives, then pushes the text a visitor is reading down the
+  page: the commonest cause of layout shift (CLS), one of the three Core Web Vitals
+applies_to: [website, webapp]
+group: delivery
+tags: [performance]
+severity: should
+strength: substance
+scope: crawl
+layer: site
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Optimize Cumulative Layout Shift"
+      url: "https://web.dev/articles/optimize-cls"
+      type: official-docs
+      section: Images without dimensions
+    - title: "Chrome for Developers: Performance insights (Layout shift culprits)"
+      url: "https://developer.chrome.com/docs/performance/insights"
+      type: official-docs
+      section: Layout shift culprits
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: browser
+  pages: [/]
+  # and two pages from the sitemap: templates (a post, a product) carry most images
+  sample: 2
+  viewport: mobile
+  # scrolls the page first, so lazy images load and are checked too
+  script: check.ts

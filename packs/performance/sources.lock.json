@@ -1,9 +1,30 @@
 {
+  "https://developer.chrome.com/docs/crux/methodology": {
+    "sha256": "bfadef9f76dde59a941b79692df9959b0e6ae1b4eda7a143183f75a99a2bc840",
+    "checked_at": "2026-12-12T17:34:53.394Z",
+    "items": [
+      "performance/cwv"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/font-display": {
+    "sha256": "c7248688e74d1ca42a44e842f059f3befcd57121e9eeaf7c8ea106292ebcd775",
+    "checked_at": "2026-12-12T17:34:24.645Z",
+    "items": [
+      "performance/web-fonts"
+    ]
+  },
   "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring": {
     "sha256": "f75f81fceefeb79dd762a214df83fa3b60f96d2fc9675d3c168d834a750fba27",
     "checked_at": "2026-11-21T12:08:25.887Z",
     "items": [
       "performance/lighthouse"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/redirects": {
+    "sha256": "f0376b209ddc348a89c300f5c9329daf6555637e162accc689fd34dd19062211",
+    "checked_at": "2026-12-12T17:34:28.104Z",
+    "items": [
+      "performance/redirects"
     ]
   },
   "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources": {
@@ -48,6 +69,21 @@
       "performance/modern-images"
     ]
   },
+  "https://developer.chrome.com/docs/performance/insights": {
+    "sha256": "fe1d049e3db1cd7f10f036e86decca431bd1d824e0e4b37dced31200fa9ca1f6",
+    "checked_at": "2026-12-12T17:34:23.498Z",
+    "items": [
+      "performance/image-dimensions",
+      "performance/lcp-image"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression": {
+    "sha256": "ba1816fdd7ed76f7d6824d1709ce8c3d9fb63ba2ee4df8aef2099174a8695bad",
+    "checked_at": "2026-12-12T17:34:26.177Z",
+    "items": [
+      "performance/static-cache"
+    ]
+  },
   "https://developers.google.com/search/docs/appearance/core-web-vitals": {
     "sha256": "34467ae6d0119dd36f67d4ce0fdc02e7c656d4d1222c04ea5240374402cf6385",
     "checked_at": "2026-12-06T22:26:37.580Z",
@@ -59,7 +95,15 @@
     "sha256": "65ba1c0e6a9a768123efce9e7ecbb8fb6435e8eb865656e945a26bd527281b6b",
     "checked_at": "2026-11-21T12:08:26.639Z",
     "items": [
+      "performance/cwv",
       "performance/lighthouse"
+    ]
+  },
+  "https://web.dev/articles/browser-level-image-lazy-loading": {
+    "sha256": "4a38de67c802ee049330fbd63082715903bdef9aa2a5b927b4b68689084939b8",
+    "checked_at": "2026-12-12T17:34:30.703Z",
+    "items": [
+      "performance/lcp-image"
     ]
   },
   "https://web.dev/articles/choose-the-right-image-format": {
@@ -69,11 +113,40 @@
       "performance/modern-images"
     ]
   },
+  "https://web.dev/articles/font-best-practices": {
+    "sha256": "8282b63eed177c1fc7999140a4bb18802f62f363aa8e8f45bd227ace78accda9",
+    "checked_at": "2026-12-12T17:34:23.876Z",
+    "items": [
+      "performance/web-fonts"
+    ]
+  },
   "https://web.dev/articles/http-cache": {
     "sha256": "5c615b4219f94f39ead4192e5eda3b6210d81a62915fad55075e2be3007ff22d",
     "checked_at": "2026-11-21T12:16:59.636Z",
     "items": [
       "performance/static-cache"
+    ]
+  },
+  "https://web.dev/articles/optimize-cls": {
+    "sha256": "0c8e240d656a437a912dc71d717749490dcbee6d0bd737c0f897a9e788ac3aca",
+    "checked_at": "2026-12-12T17:34:23.060Z",
+    "items": [
+      "performance/image-dimensions"
+    ]
+  },
+  "https://web.dev/articles/optimize-lcp": {
+    "sha256": "83ae44465110aea1018e4d2d2943e78dfe41caa78ddde829471117d9c1331b71",
+    "checked_at": "2026-12-12T17:34:30.315Z",
+    "items": [
+      "performance/lcp-image"
+    ]
+  },
+  "https://web.dev/articles/optimize-ttfb": {
+    "sha256": "6b22092f9e5ede13b21681c93be5a4a15204c899b4522c65d2216a7db19e7d65",
+    "checked_at": "2026-12-12T17:34:27.765Z",
+    "items": [
+      "performance/redirects",
+      "performance/ttfb"
     ]
   },
   "https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript": {
@@ -102,6 +175,34 @@
     "checked_at": "2026-12-06T22:26:37.222Z",
     "items": [
       "performance/cwv"
+    ]
+  },
+  "https://web.dev/learn/performance/image-performance": {
+    "sha256": "3c849f7a871aa207615ddd02d479d1e16932e8d2aac59ebb3e560f8eaeb2718c",
+    "checked_at": "2026-12-12T17:34:44.468Z",
+    "items": [
+      "performance/modern-images"
+    ]
+  },
+  "https://web.dev/learn/performance/optimize-web-fonts": {
+    "sha256": "93c0b07fb6fb6712ac5e440a773ab9384dd0f19b16a6ee6a5a33e6238d2fac41",
+    "checked_at": "2026-12-12T17:34:24.198Z",
+    "items": [
+      "performance/web-fonts"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc8246.html": {
+    "sha256": "657f4532490bda4660fa00af2d98d422f8b3514869d09ea4e13ea7f5bf76853e",
+    "checked_at": "2026-12-12T17:34:26.617Z",
+    "items": [
+      "performance/static-cache"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9111.html": {
+    "sha256": "d6eefa70c974ff53e1d19b2925d40cf9d4a76d86cdf9ed0ab8d7c5abb37f7635",
+    "checked_at": "2026-12-12T17:34:26.438Z",
+    "items": [
+      "performance/static-cache"
     ]
   }
 }
