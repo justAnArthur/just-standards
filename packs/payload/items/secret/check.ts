@@ -1,6 +1,5 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { codeOf, withoutComments } from 'just-standards/sdk/payload'
-import { callArgs, perPayloadAppOrNa } from '../../apps.ts'
+import { callArgs, codeOf, perPayloadAppOrNa, withoutComments } from 'just-standards/sdk/payload'
 
 /** The value after the config's own `secret:` key (or the `secret` shorthand), up to the next key or the block's end. */
 function secretOf(block: string) {

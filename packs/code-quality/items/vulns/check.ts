@@ -1,7 +1,7 @@
 import { type Context, env, get, type Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { type Locked, lockfilesFor, manifestsOf, productionRoots, readLockfile } from '../../lockfiles.ts'
+import { type Locked, lockfilesFor, manifestsOf, productionRoots, readLockfile } from 'just-standards/sdk/lockfiles'
 
 /** OSV's own limit on queries in one `querybatch` request. */
 const BATCH = 1000

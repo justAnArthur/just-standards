@@ -1,8 +1,7 @@
 import { basename, normalize } from 'node:path'
 import type { Context } from 'just-standards/sdk'
 import { functionSpan } from 'just-standards/sdk/next'
-import { withoutComments } from 'just-standards/sdk/payload'
-import { perPayloadAppOrNa } from '../../apps.ts'
+import { perPayloadAppOrNa, withoutComments } from 'just-standards/sdk/payload'
 
 const MIGRATION = /(^|\/)migrations\/(?!index\.)[^/]+\.(ts|js)$/
 /** SQL adapters, whose `migrate:create` writes a schema snapshot (`<name>.json`) beside each schema migration. */

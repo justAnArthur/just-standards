@@ -1,7 +1,6 @@
 import type { Context } from 'just-standards/sdk'
 import { closing } from 'just-standards/sdk/next'
-import { codeOf, withoutComments } from 'just-standards/sdk/payload'
-import { callArgs, perPayloadAppOrNa } from '../../apps.ts'
+import { callArgs, codeOf, perPayloadAppOrNa, withoutComments } from 'just-standards/sdk/payload'
 
 /** Payload's own adapters, and the published adapter for self-hosted Openinary. */
 const ADAPTER = /^(@payloadcms\/(storage-[\w-]+|payload-cloud)|@justanarthur\/payload-storage-openinary)$/

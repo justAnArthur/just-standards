@@ -12,6 +12,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
     nodes (top level, `@graph`, `mainEntity`), and how to tell a node `jsonLdNodes` found nested.
   - `fakeJudge(...answers)` from `just-standards/sdk/testing/judge`: a stand-in for the AI judge in tests.
   - `site(...).ctx(path, item)` takes the item's fields a check reads, such as `{ cost: 'model' }`.
+  - `just-standards/sdk/lockfiles`: the exact versions a lockfile pins (`parseLockfile`, `readLockfile`, `lockfilesFor`,
+    `lockfilesOf`, `LOCKFILES`, `markDev`) and the package.json files that ask for them (`manifestsOf`,
+    `productionRoots`, `NESTED_SKIP`), read without installing anything. Moved from the code-quality pack, as the
+    security-source pack reads lockfiles too.
+  - `perPayloadAppOrNa(ctx, each)`, the type `Applies` and `callArgs(code, name)` from `just-standards/sdk/payload`:
+    `perPayloadApp` where an app may not apply (`na` when none does, never a pass), and the `{…}` argument of each call
+    to a function. Moved from the payload pack, as the security-source pack's `secret` uses them too.
 - **`manual`, a fifth result state.** A check may return `{ state: 'manual', evidence }` when automation can't decide;
   the evidence says what a person must look at. It counts in neither X nor Y, never blocks the items that `requires` it,
   and a fix run doesn't send its worker back for it. Code that switches over `Outcome['state']` exhaustively needs a
