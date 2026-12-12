@@ -24,7 +24,7 @@ interface Reflow {
   overflow: number
   /** the elements reaching furthest past the right edge, widest first */
   wide: { what: string; right: number }[]
-  /** text cut off at the right edge when the page itself hides its overflow (`overflow-x: hidden` on html or body) */
+  /** text cut off at the right edge by a box that hides its overflow: the page itself, or a wrapper inside it */
   clipped: string[]
 }
 
@@ -39,13 +39,14 @@ function measure([width, slack]: [number, number]): Reflow {
     const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/)[0] : ''
     return `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : cls ? `.${cls}` : ''}`
   }
-  // an element inside its own scrolling or clipping box (a wide table, a carousel) doesn't make the page overflow
-  const ownScroller = (el: DomElement) => {
+  /** The nearest box below the body that scrolls its overflow, or hides it (`overflow-x: hidden` or `clip`). */
+  const container = (el: DomElement) => {
     for (let parent = el.parentElement; parent && parent !== document.body; parent = parent.parentElement) {
       const { overflowX } = getComputedStyle(parent)
-      if (overflowX === 'auto' || overflowX === 'scroll' || overflowX === 'hidden' || overflowX === 'clip') return true
+      if (overflowX === 'auto' || overflowX === 'scroll') return { scrolls: true, box: parent.getBoundingClientRect() }
+      if (overflowX === 'hidden' || overflowX === 'clip') return { scrolls: false, box: parent.getBoundingClientRect() }
     }
-    return false
+    return undefined
   }
   // fixed elements (a closed off-canvas menu at left: 100%) never make a page scroll
   const fixed = (el: DomElement) => {
@@ -59,20 +60,28 @@ function measure([width, slack]: [number, number]): Reflow {
   const clipped: string[] = []
   for (const el of document.querySelectorAll('body *')) {
     const box = el.getBoundingClientRect()
-    if (box.width === 0 || box.right <= width + slack || ownScroller(el) || fixed(el)) continue
+    if (box.width === 0 || fixed(el)) continue
     if (!el.checkVisibility?.({ checkOpacity: false, checkVisibilityCSS: true })) continue
-    if (!rootHides) {
-      wide.push({ what: describe(el), right: Math.round(box.right) })
+    const inside = container(el)
+    // a box the visitor can scroll (a wide table, a map) keeps its content reachable: WCAG 1.4.10 allows it
+    if (inside?.scrolls) continue
+    if (!inside && !rootHides) {
+      if (box.right > width + slack) wide.push({ what: describe(el), right: Math.round(box.right) })
       continue
     }
-    // the page can't scroll, but what starts on screen and runs past the edge is lost: text cut off. Something wholly
-    // past the edge (a closed off-canvas menu) is left alone.
-    if (el.firstElementChild || !el.innerText?.trim() || box.left >= width - slack) continue
+    // a box that hides its overflow (the page itself, or a wrapper one level down) loses what runs past its edge: text cut
+    // off. Its visible part ends at its own right edge or the screen's, whichever comes first.
+    const left = inside ? Math.max(0, inside.box.left) : 0
+    const right = inside ? Math.min(width, inside.box.right) : width
+    if (el.firstElementChild || !el.innerText?.trim() || box.right <= right + slack || box.left >= right - slack) continue
     // the text, not its block: a heading's box may reach past the edge while its words end well before it
     const range = document.createRange()
     range.selectNodeContents(el)
     const text = range.getBoundingClientRect()
-    if (text.width === 0 || text.right <= width + slack || text.left >= width - slack) continue
+    if (text.width === 0 || text.right <= right + slack || text.left >= right - slack) continue
+    // inside a wrapper, text that would fit if moved (a carousel's next slide, peeking in) isn't lost: only text wider
+    // than the visible part can never be read
+    if (inside && text.width <= right - left + slack) continue
     if (clipped.length < 6) clipped.push(`${describe(el)} "${el.innerText.trim().replace(/\s+/g, ' ').slice(0, 30)}"`)
   }
   wide.sort((x, y) => y.right - x.right)
