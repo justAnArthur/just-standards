@@ -1,6 +1,6 @@
 id: page-weight
-version: 2
-title: The home page loads under 1.5 MB, scripts under 400 KB, scrolled to the end
+version: 3
+title: The home page loads under 1,600 KB, scripts under 400 KB, scrolled to the end
 label: page weight
 why: >-
   every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that
@@ -19,9 +19,11 @@ basis:
     - title: "Chrome for Developers (Lighthouse): Avoid enormous network payloads"
       url: "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight"
       type: official-docs
+      section: How to reduce payload size (aim below 1,600 KiB)
     - title: "web.dev: Performance budgets 101"
       url: "https://web.dev/articles/performance-budgets-101"
       type: official-docs
+      section: Examples of budgets (170 KB of JavaScript on mobile; our 400 KB is looser)
 runs_on: anonymous
 cost: free
 interval: weekly
@@ -32,5 +34,6 @@ check:
   # scrolls the page first: lazy images and sections count
   script: check.ts
   expect:
-    # bytes over the wire (compressed), everything the page loads until the network is quiet; change the limits per site in a workspace pack
-    - transfer: { total_kb: 1500, js_kb: 400 }
+    # bytes over the wire (compressed, KiB), everything the page loads until the network is quiet; change the limits per site in a workspace pack.
+    # 1,600 KiB is Lighthouse's target; 400 KiB of script is our budget, looser than web.dev's 170 KB example
+    - transfer: { total_kb: 1600, js_kb: 400 }

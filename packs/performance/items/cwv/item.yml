@@ -19,9 +19,18 @@ basis:
     - title: "web.dev: Web Vitals"
       url: "https://web.dev/articles/vitals"
       type: official-docs
+      section: Core Web Vitals (LCP 2.5 s, INP 200 ms, CLS 0.1 at the 75th percentile)
     - title: "Google Search Central: Understanding Core Web Vitals and Google search results"
       url: "https://developers.google.com/search/docs/appearance/core-web-vitals"
       type: official-docs
+    - title: "PageSpeed Insights: About PageSpeed Insights"
+      url: "https://developers.google.com/speed/docs/insights/v5/about"
+      type: official-docs
+      section: Real-user experience data; Core Web Vitals (page or origin, 28 days; INP without data is left out)
+    - title: "Chrome UX Report: Methodology"
+      url: "https://developer.chrome.com/docs/crux/methodology"
+      type: official-docs
+      section: Eligibility
 runs_on: site
 cost: free
 interval: weekly

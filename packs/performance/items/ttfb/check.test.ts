@@ -14,6 +14,11 @@ const server = Bun.serve({
   async fetch(request) {
     const { pathname, search } = new URL(request.url)
     if (pathname === '/old') return Response.redirect('/', 301)
+    if (pathname === '/challenged')
+      return new Response('<html><title>Security Verification</title></html>', {
+        status: 403,
+        headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' },
+      })
     served++
     const missed = !!search && !ignoresQuery
     // a CDN in front: a page it has cached is fast, a query it hasn't seen goes to the slow origin
@@ -89,4 +94,8 @@ test('junk: a CDN-cached home page does not hide a slow origin', async () => {
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('uncached')
   expect(outcome.evidence).toContain('the cache hides a slow origin')
+})
+
+test("a firewall's challenge is couldn't measure: its time isn't the site's", async () => {
+  expect(await check(contextOf({ url: `${url}challenged` }))).toMatchObject({ state: 'error', evidence: expect.stringContaining('cf-mitigated: challenge') })
 })
