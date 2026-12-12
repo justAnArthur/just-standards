@@ -1,7 +1,7 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { htmlOf, langOf, type Link, legalLinks, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
-import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, reads } from '../../legal.ts'
+import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, reads } from 'just-standards/sdk/legal'
 
 /** Fewer words than this is a link target, not terms a consumer can read before ordering. */
 export const MIN_WORDS = 250

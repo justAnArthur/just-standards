@@ -1,7 +1,7 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
-import { companyIds, legalNameBefore, legalNames, validId, validVat, vatCandidate } from '../../legal.ts'
+import { companyIds, legalNameBefore, legalNames, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {

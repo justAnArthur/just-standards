@@ -1,6 +1,18 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { langOf, legalLinks, linksOf, PRIVACY, PRIVACY_HREF } from 'just-standards/sdk/links'
-import { baselineOf, companyIds, type LegalPage, type Lexicon, legalNames, matchIn, names, operatorNames, reads, readLegalPage, validId } from '../../legal.ts'
+import {
+  baselineOf,
+  companyIds,
+  type LegalPage,
+  type Lexicon,
+  legalNames,
+  matchIn,
+  names,
+  operatorNames,
+  reads,
+  readLegalPage,
+  validId,
+} from 'just-standards/sdk/legal'
 
 const SHOWN = 4
 /** Fewer words than this is a notice, not the information Articles 13 and 14 list. */

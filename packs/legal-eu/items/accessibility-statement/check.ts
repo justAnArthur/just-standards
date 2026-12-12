@@ -1,6 +1,6 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
-import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage } from '../../legal.ts'
+import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage } from 'just-standards/sdk/legal'
 
 const SHOWN = 4
 /** Fewer words than this is a badge or a sentence, not a statement. */
