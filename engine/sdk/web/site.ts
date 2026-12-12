@@ -112,6 +112,34 @@ export interface ImageLink {
   images: Image[]
 }
 
+/**
+ * Every URL a `srcset` names, as the HTML standard parses it ("parse a srcset attribute"): a URL is a run of non-space
+ * characters, so a comma inside it stays (Cloudinary's `w_100,h_100`), a comma at its end ends the candidate, and
+ * candidates may follow each other without a space (`a.jpg 150w,b.jpg 300w`). Descriptors are skipped.
+ */
+export function srcsetUrls(srcset: string) {
+  const urls: string[] = []
+  let at = 0
+  while (at < srcset.length) {
+    while (at < srcset.length && /[\s,]/.test(srcset[at] as string)) at++
+    const start = at
+    while (at < srcset.length && !/\s/.test(srcset[at] as string)) at++
+    let url = srcset.slice(start, at)
+    if (url.endsWith(',')) url = url.replace(/,+$/, '')
+    else {
+      // the descriptors run to the next comma outside parentheses
+      let depth = 0
+      while (at < srcset.length && (depth > 0 || srcset[at] !== ',')) {
+        if (srcset[at] === '(') depth++
+        else if (srcset[at] === ')') depth = Math.max(0, depth - 1)
+        at++
+      }
+    }
+    if (url) urls.push(url)
+  }
+  return urls
+}
+
 /** The first URL of a srcset: one width stands for the rest, which come from the same source. */
 const firstOfSrcset = (srcset = '') => srcset.split(',')[0]?.trim().split(/\s+/)[0] ?? ''
 
