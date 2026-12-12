@@ -4,6 +4,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **`merged` in item.yml**, for an item that other items were merged into (not just moved): it lists those of its
+  `aliases` that were other items (`merged: [code-quality/no-env, repo/no-env]` on `security-source/tracked-secrets`).
+  They still resolve like any alias (results, `requires`, labels, `--item`, a pack that adopted them), but a waiver saved
+  under one no longer waives the item (it waived a narrower check), and a pass saved under one never counts as the
+  item's, even at the same version: the cell is checked, and `standards validate` names each such waiver as dropped. A
+  merged key that isn't among the item's aliases fails loading. `standards workspace --json` lists them as `merged`,
+  and the web app drops their waivers and switches-off when it renames stored keys.
 - **New helpers** (additive; every existing export is unchanged):
   - `lookup(name, type)` and the type `DnsType` from `just-standards/sdk`: DNS records over DNS-over-HTTPS. A resolver
     that can't answer (SERVFAIL, REFUSED) throws instead of returning no records; the `dns` check kind reports it as
