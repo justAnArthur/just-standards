@@ -510,13 +510,14 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
 
 /**
  * Why the judge would have nothing to read, or undefined when it has something: a repo is read from its checkout (the
- * judge has no way to read GitHub), and a judge with neither a page nor a checkout would only guess.
+ * judge has no way to read GitHub), and a check that asks for pages but got none (no URL) and has no checkout would
+ * only guess. A check that asks for no pages hands the judge its material in the prompt (facts a script extracted).
  */
-function unreadable({ asset }: Context, pages: number) {
+function unreadable({ asset }: Context, asked: number, pages: number) {
   if (asset.path) return undefined
   if (asset.kind === 'repo')
     return `this check reads the repo and needs a local checkout: give asset ${asset.id} a path${asset.repo ? ` (github.com/${asset.repo} wasn't checked out)` : ''}`
-  if (!pages) return `this check has nothing to read: asset ${asset.id} has no checkout and no page of it was fetched`
+  if (asked && !pages) return `this check has nothing to read: asset ${asset.id} has no checkout and no page of it was fetched`
   return undefined
 }
 
@@ -536,7 +537,7 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
     pages.push(page)
   }
 
-  const missing = unreadable(ctx, pages.length)
+  const missing = unreadable(ctx, check.pages.length, pages.length)
   if (missing) return { state: 'error', evidence: missing }
 
   const nonce = crypto.randomUUID().slice(0, 8)

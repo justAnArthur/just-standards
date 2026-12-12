@@ -382,6 +382,15 @@ describe('ai check against a page that talks to the judge', () => {
     expect(await Bun.file(join(dir, 'prompt.txt')).exists()).toBe(false)
   })
 
+  test('a judge given its material in the prompt (no pages) on a site reaches the judge', async () => {
+    await rm(join(dir, 'prompt.txt'), { force: true })
+    judge({ state: 'pass', evidence: 'The operator block names Acme s.r.o., IČO 12345678.', quote: '' })
+    const facts = 'Operator block found on /: "Acme s.r.o., Hlavná 1, 811 01 Bratislava, IČO 12345678".'
+    const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `Judge the operator block.\n\n${facts}`, pages: [] }, ctx())
+    expect(outcome.state).toBe('pass')
+    expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('IČO 12345678')
+  })
+
   test('a judge that couldn\'t open its inputs answers "couldn\'t check", an error, never a fail', async () => {
     // nothing given to read: the judge's answer stands as told
     const unreadable = { state: "couldn't check" as const, evidence: 'src/content.ts could not be opened: permission denied.', quote: '' }
