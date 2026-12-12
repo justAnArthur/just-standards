@@ -1,5 +1,4 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { records, txt } from '../../dns.ts'
+import { type Context, get, lookup, type Outcome } from 'just-standards/sdk'
 import { notServed } from '../../reach.ts'
 
 /** RFC 8461 §3.2: max_age is at most 31557600 seconds (about a year). */
@@ -54,11 +53,11 @@ export default async function mtaSts({ asset }: Context, urlOf = policyUrl): Pro
   let sts: string[]
   let tlsrpt: string[]
   try {
-    mx = (await records(domain, 'MX')).map(value => (value.trim().split(/\s+/)[1] ?? '').replace(/\.$/, '').toLowerCase()).filter(Boolean)
+    mx = (await lookup(domain, 'MX')).map(value => (value.trim().split(/\s+/)[1] ?? '').replace(/\.$/, '').toLowerCase()).filter(Boolean)
     // a null MX (`0 .`, RFC 7505) says the domain takes no mail
     if (mx.length === 0) return { state: 'na', evidence: `${domain} has no MX record, so it receives no mail` }
-    sts = (await txt(`_mta-sts.${domain}`)).filter(record => /^v=STSv1\s*;/i.test(record.trim()))
-    tlsrpt = (await txt(`_smtp._tls.${domain}`)).filter(record => /^v=TLSRPTv1\s*;/i.test(record.trim()))
+    sts = (await lookup(`_mta-sts.${domain}`, 'TXT')).filter(record => /^v=STSv1\s*;/i.test(record.trim()))
+    tlsrpt = (await lookup(`_smtp._tls.${domain}`, 'TXT')).filter(record => /^v=TLSRPTv1\s*;/i.test(record.trim()))
   } catch (error) {
     return { state: 'error', evidence: `DNS lookup for ${domain} failed: ${(error as Error).message}` }
   }

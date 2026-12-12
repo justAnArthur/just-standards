@@ -207,8 +207,9 @@ list no security-header grading; for CSP, HSTS and TLS they point to the Observa
 - **`tls` v4 (fixed false positive):** like `headers` and `csp` (v5), it no longer judges a sampled page that redirects
   to another host (the lidl.de case in section 4). An incomplete chain (`UNABLE_TO_VERIFY_LEAF_SIGNATURE`) is described
   as such instead of "not trusted".
-- **Pack helpers:** `headers.ts` gained `judge` and `counted`, shared by `headers` and `hardening-headers`; `dns.ts`
-  holds the DNS-over-HTTPS lookup `email-auth`, `caa` and `mta-sts` share (see E1).
+- **Pack helpers:** `headers.ts` gained `judge` and `counted`, shared by `headers` and `hardening-headers`; `reach.ts`
+  decides when a host provably serves nothing (`https-redirect`, `mta-sts`). DNS reads use the SDK's `lookup` (E1, done
+  in #72; the pack's temporary `dns.ts` copy is deleted).
 - **Tags:** the new items carry `security`; `hardening-headers` also `privacy` (the referrer policy).
 - **Bases:** every new item rests on a `spec` (RFC 6797, 8996, 8659, 8461, 8460) or `official-docs` (OWASP, MDN, the
   Observatory's scoring source); no practice basis is left in the pack.
@@ -349,7 +350,7 @@ staging deployments, or a recorded corpus, for the not-met labels. Its fixtures 
 
 ## 5. Engine and SDK needs (for the engine session)
 
-- **E1 `lookup` in the SDK.** `engine/core/checks/kinds/dns.ts` has `lookup(name, type)` over DNS-over-HTTPS; packs
+- **E1 `lookup` in the SDK (done in #72; the pack uses it).** `engine/core/checks/kinds/dns.ts` has `lookup(name, type)` over DNS-over-HTTPS; packs
   can't import it, so `packs/security/dns.ts` repeats it (as `email-auth` did before). Export it as
   `just-standards/sdk/dns` (`lookup`, with the `Status` check `dns.ts` now does: SERVFAIL throws instead of reading as
   "no records"), then this file goes. Temporary duplication, named here.

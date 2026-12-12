@@ -1,5 +1,4 @@
-import type { Context, Outcome } from 'just-standards/sdk'
-import { records } from '../../dns.ts'
+import { type Context, lookup, type Outcome } from 'just-standards/sdk'
 
 export interface Caa {
   /** where the relevant record set was found: the host or the nearest ancestor that has one */
@@ -18,7 +17,7 @@ export async function relevantCaa(host: string): Promise<Caa | undefined> {
   const labels = host.split('.')
   for (let at = 0; at < labels.length; at++) {
     const name = labels.slice(at).join('.')
-    const tags = (await records(name, 'CAA')).flatMap(data => parseCaa(data) ?? [])
+    const tags = (await lookup(name, 'CAA')).flatMap(data => parseCaa(data) ?? [])
     if (tags.length > 0) return { at: name, tags }
   }
 }

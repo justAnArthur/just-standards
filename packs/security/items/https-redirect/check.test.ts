@@ -10,6 +10,7 @@ const doh = Bun.serve({
   port: 0,
   fetch: request => {
     const params = new URL(request.url).searchParams
+    if (params.get('name')?.includes('servfail.')) return Response.json({ Status: 2 })
     if (params.get('name')?.startsWith('exists.') && params.get('type') === 'A') return Response.json({ Status: 0, Answer: [{ type: 1, data: '192.0.2.1' }] })
     return Response.json({ Status: 3 })
   },
@@ -66,6 +67,12 @@ test("junk: the checker's own resolver failing on a name that exists is an error
   const outcome = await run(80, 'https://exists.standards.invalid/')
   expect(outcome.state).toBe('error')
   expect(outcome.evidence).toContain('http://exists.standards.invalid:80/')
+})
+
+test('junk: a resolver failure (SERVFAIL) on a name the system resolver misses is an error, not "not served"', async () => {
+  const outcome = await run(80, 'https://servfail.standards.invalid/')
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('DNS status 2')
 })
 
 test('junk: a checker with no DNS-over-HTTPS either (offline) gets an error, not a pass', async () => {

@@ -14,6 +14,7 @@ const dns = Bun.serve({
   fetch(request) {
     const params = new URL(request.url).searchParams
     const [name, type] = [params.get('name') ?? '', params.get('type')]
+    if (name.endsWith('servfail.test')) return Response.json({ Status: 2 })
     if (type === 'MX') {
       if (name === 'nomail.test') return Response.json({ Status: 3 })
       if (name === 'null.test') return Response.json({ Status: 0, Answer: [{ type: 15, data: '0 .' }] })
@@ -119,4 +120,10 @@ test("junk: the checker's own network failing on the policy (a reset, a timeout)
   } finally {
     reset.close()
   }
+})
+
+test('a resolver failure (SERVFAIL) is an error, not "no MX" or "no record"', async () => {
+  const outcome = await run('servfail.test')
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('DNS status 2')
 })

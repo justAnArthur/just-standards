@@ -1,12 +1,11 @@
-import { type Context, type Outcome, siteOf } from 'just-standards/sdk'
-import { txt } from '../../dns.ts'
+import { type Context, lookup, type Outcome, siteOf } from 'just-standards/sdk'
 
 /** RFC 7208 §4.6.4: an SPF evaluation may cause at most 10 DNS lookups, or receivers fail it (permerror). */
 export const MAX_LOOKUPS = 10
 /** Terms that cost a DNS lookup. */
 const LOOKUP = /^[+~?-]?(include|a|mx|ptr|exists)(:|\/|$)|^redirect=/i
 
-const spfOf = async (domain: string) => (await txt(domain)).filter(record => /^v=spf1(\s|$)/i.test(record.trim()))
+const spfOf = async (domain: string) => (await lookup(domain, 'TXT')).filter(record => /^v=spf1(\s|$)/i.test(record.trim()))
 
 export interface Spf {
   record: string
@@ -82,7 +81,7 @@ export async function dmarc(domain: string): Promise<Dmarc> {
   for (let at = 0; at <= labels.length - 2; at++) {
     const org = labels.slice(at).join('.')
     const name = `_dmarc.${org}`
-    const records = (await txt(name)).filter(record => /^v=DMARC1\s*(;|$)/i.test(record.trim()))
+    const records = (await lookup(name, 'TXT')).filter(record => /^v=DMARC1\s*(;|$)/i.test(record.trim()))
     if (records.length === 0) continue
     const problems: string[] = []
     if (records.length > 1) problems.push(`${name} has ${records.length} DMARC records, so receivers ignore them`)

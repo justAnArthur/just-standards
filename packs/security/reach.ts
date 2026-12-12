@@ -1,4 +1,4 @@
-import { records } from './dns.ts'
+import { lookup } from 'just-standards/sdk'
 
 /**
  * Why `url`'s host provably serves nothing, when `error` (from fetching it) says so, or undefined when the error may be
@@ -12,6 +12,6 @@ export async function notServed(url: string, error: unknown): Promise<string | u
   const code = (error as { code?: string }).code
   if (code === 'ECONNREFUSED') return `${hostname}${port ? `:${port}` : ''} refuses connections`
   if (code !== 'ENOTFOUND') return undefined
-  const [a, aaaa] = await Promise.all([records(hostname, 'A'), records(hostname, 'AAAA')])
+  const [a, aaaa] = await Promise.all([lookup(hostname, 'A'), lookup(hostname, 'AAAA')])
   return a.length === 0 && aaaa.length === 0 ? `${hostname} has no address in DNS` : undefined
 }
