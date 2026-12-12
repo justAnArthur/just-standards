@@ -1,0 +1,35 @@
+id: adr
+version: 4
+title: The terms name the body that resolves a consumer dispute out of court
+label: ADR info
+why: Slovak law asks every trader to tell consumers, in its terms and on its web site, which ADR body handles their disputes, with a link to that body's page (zákon 108/2024 § 5(1)(q) and (3), under the ADR Directive's Art. 13); the EU ODR platform closed on 20 July 2025 (Regulation 2024/3228), so a link to it is no substitute
+applies_to: [website, webapp]
+group: policies
+tags: [legal]
+severity: should
+strength: substance
+scope: pages
+layer: cms-content
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "ADR Directive 2013/11/EU, Article 13: consumer information by traders"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13"
+      type: law
+      section: "Art. 13"
+    - title: "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov"
+      url: "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5"
+      type: law
+      section: "§ 5(1)(q), § 5(3)"
+    - title: "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228"
+      type: law
+jurisdictions: [sk]
+manual:
+  - "the body named is the one competent for the trader's sector (the SOI by default; the NBS for financial services, the regulator for energy and telecoms)"
+runs_on: anonymous
+cost: model
+interval: monthly
+check:
+  kind: script

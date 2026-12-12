@@ -1,22 +1,18 @@
 id: legal-eu
-version: 8
+version: 9
 strict: true
-title: EU consumer law
-description: "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking."
+title: Google Consent Mode (leaving Lawful)
+description: "What is left of legal-eu after its split by jurisdiction into lawful-eu, lawful-de and lawful-sk: consent-mode, which checks Google's Ads policy, not the law (the law's part, nothing tracks before consent, is lawful-eu/cookie-consent). It moves to the pack that holds the site's analytics when that area takes it; until then this pack holds it alone."
 kind: outcome
 area: lawful
 items:
   # consent
   - { id: consent-mode, since: 2 }
-  - { id: cookie-consent, since: 2 }
-  # identity
-  - company
-  # policies
-  - { id: accessibility-statement, since: 3 }
-  - adr
-  - privacy
-  - terms
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: [moved, removed]
+    notes: "Split by jurisdiction. Moved, old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu; a business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu. Removed: adr (old key eu-consumer/adr-info). No EU law asks every trader for an ADR notice (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR, and national law decides who is), and the item it became, lawful-sk/adr, checks Slovak law, so it keeps no alias here: a business that sells under Slovak law adopts lawful-sk, under German law lawful-de (dispute-resolution, VSBG § 36). consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
   - version: 8
     date: 2026-12-12
     change: editorial

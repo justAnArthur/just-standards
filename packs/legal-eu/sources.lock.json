@@ -1,131 +1,30 @@
 {
   "https://developers.google.com/tag-platform/security/concepts/consent-mode": {
     "sha256": "139b25d37dc5c986958249d2bd46007bb013aca95f39feb22e9d57b16a4acb2c",
-    "checked_at": "2026-11-21T12:08:24.224Z",
+    "checked_at": "2026-12-12T17:02:31.402Z",
     "items": [
       "legal-eu/consent-mode"
     ]
   },
   "https://developers.google.com/tag-platform/security/guides/consent": {
     "sha256": "cc92f25bbc2fc20ece7f065ff179c808f7c3a41422b1da5797bde6960b0dd560",
-    "checked_at": "2026-11-21T12:08:23.852Z",
+    "checked_at": "2026-12-12T17:02:30.210Z",
     "items": [
       "legal-eu/consent-mode"
-    ]
-  },
-  "https://ec.europa.eu/newsroom/article29/items/622227": {
-    "sha256": "1b225c3ba5b7c6775c1c1e6c43bfe34967fa379655504ccad8186a28f6de66a9",
-    "checked_at": "2026-11-21T12:16:54.028Z",
-    "items": [
-      "legal-eu/privacy"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217": {
-    "sha256": "597fe634e523931a886c3b71e49c82125867efb6f6a7f08d0bea8185a81d5b5f",
-    "checked_at": "2026-11-21T12:08:15.536Z",
-    "items": [
-      "legal-eu/company",
-      "legal-eu/terms"
     ]
   },
   "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5": {
     "sha256": "82ec515ca024e3d8957be8fef1ff496463afa486cdcce67e7c3f855812e2fb41",
     "checked_at": "2026-11-21T12:08:22.634Z",
     "items": [
-      "legal-eu/consent-mode",
-      "legal-eu/cookie-consent"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6": {
-    "sha256": "4dc3c2eb59457458b57924e1643f5fdf88d1cbe1ae1b8b9834b2f01e11b29b1a",
-    "checked_at": "2026-11-21T12:07:56.741Z",
-    "items": [
-      "legal-eu/terms"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13": {
-    "sha256": "0eb33f614abf9736ef64cb0bfb963c4d1e18f30da8f7c1e170492209ffe1724e",
-    "checked_at": "2026-12-06T22:26:15.657Z",
-    "items": [
-      "legal-eu/adr"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12": {
-    "sha256": "a3ce3493b48da08362ade8fc0f4f1503f4e78a410008d005dbf205a98d4ab307",
-    "checked_at": "2026-12-06T22:26:16.262Z",
-    "items": [
-      "legal-eu/privacy"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13": {
-    "sha256": "a3ce3493b48da08362ade8fc0f4f1503f4e78a410008d005dbf205a98d4ab307",
-    "checked_at": "2026-12-06T22:26:16.262Z",
-    "items": [
-      "legal-eu/privacy"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V": {
-    "sha256": "7cb15dfe7c5d9cbbadf4eeae23b7e51d298c988d83fff58a6266839c759ee061",
-    "checked_at": "2026-12-06T22:26:14.840Z",
-    "items": [
-      "legal-eu/accessibility-statement"
-    ]
-  },
-  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228": {
-    "sha256": "f64790e5d097f16a2da8a7c76e983bc34c5081a2019adf7ce3350aa34ac679c7",
-    "checked_at": "2026-12-06T22:26:15.853Z",
-    "items": [
-      "legal-eu/adr"
-    ]
-  },
-  "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4": {
-    "sha256": "fd750f90d83b9f3c74db0c86aa7956a5278c8e0f7c05f2923bc67bd6f4f449b3",
-    "checked_at": "2026-11-21T12:08:15.596Z",
-    "items": [
-      "legal-eu/company"
-    ]
-  },
-  "https://static.slov-lex.sk/static/SK/ZZ/2022/351/20260530.html#paragraf-6": {
-    "sha256": "59d5a54799886c3edd5e23a247d2cdd1e419fa0ac4438db8d2960ad300c79243",
-    "checked_at": "2026-11-21T12:08:37.237Z",
-    "items": [
-      "legal-eu/accessibility-statement"
-    ]
-  },
-  "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5": {
-    "sha256": "c6e31304e50cd8e8e8c3ded95e74a10eaf34cac8c8e5aad5af644dbebdc9fbef",
-    "checked_at": "2026-11-21T12:07:57.344Z",
-    "items": [
-      "legal-eu/adr",
-      "legal-eu/terms"
-    ]
-  },
-  "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en": {
-    "sha256": "1b7ec984d649f357afa6cfaaf5f91026f96ba699418401e9ffc12a2c6ab1ea99",
-    "checked_at": "2026-12-06T22:26:14.553Z",
-    "items": [
-      "legal-eu/cookie-consent"
-    ]
-  },
-  "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en": {
-    "sha256": "8e95249272b8db945ff195d7caf4d5757b4a3965138cf695a95d01a88a89723a",
-    "checked_at": "2026-12-06T22:26:14.531Z",
-    "items": [
-      "legal-eu/cookie-consent"
+      "legal-eu/consent-mode"
     ]
   },
   "https://www.google.com/about/company/user-consent-policy/": {
     "sha256": "a53cb53ad4175088ca12dfbca98f0488679b2a92f32b1000255197192fa1f4ce",
-    "checked_at": "2026-11-21T12:08:24.396Z",
+    "checked_at": "2026-12-12T17:02:31.554Z",
     "items": [
       "legal-eu/consent-mode"
-    ]
-  },
-  "https://www.w3.org/WAI/planning/statements/": {
-    "sha256": "0e0ff27fe7ca9573d4a472509f751811c75f807785c6d748490b53acff69cc21",
-    "checked_at": "2026-11-21T12:08:37.261Z",
-    "items": [
-      "legal-eu/accessibility-statement"
     ]
   }
 }
