@@ -25,10 +25,11 @@ export function site(routes: Record<string, Route>, sitemap?: string[]) {
     },
   })
   const url = `http://localhost:${server.port}`
-  const ctx = (path = '/'): Context => ({
+  /** A check's context on `path`; `item` sets the item's fields a check reads (`{ cost: 'model' }` for the AI judge). */
+  const ctx = (path = '/', item: Partial<LoadedItem> = {}): Context => ({
     business: { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as Business,
     asset: { id: 'site', kind: 'website', url: `${url}${path === '/' ? '' : path}` },
-    item: {} as LoadedItem,
+    item: item as LoadedItem,
   })
   return { server, url, ctx }
 }

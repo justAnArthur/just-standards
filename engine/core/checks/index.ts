@@ -1,15 +1,37 @@
-export { blockersOf, cellsOf, checkBusiness, checkCell, readResults, resultOf, selectCells, SelectionError, statusOf } from './cells.ts'
-export type { Cell, CellStatus, Selection } from './cells.ts'
-export type { Context } from './context.ts'
+export {
+  blockersOf,
+  cellsOf,
+  checkBusiness,
+  checkCell,
+  countOf,
+  manualRequiresOf,
+  readResults,
+  resultOf,
+  selectCells,
+  SelectionError,
+  statusOf,
+  tally,
+} from './cells.ts'
+export type { Cell, CellState, CellStatus, Count, Selection, Tally } from './cells.ts'
+export type { AiSettings, Context } from './context.ts'
+export { AiBudgetSpent, AiNotDeclared, budgetFromEnv, dailyBudget, noBudget } from './budget.ts'
+export type { AiBudget } from './budget.ts'
+export { scan, scannable, scanItems, SCAN_MODEL } from './scan.ts'
+export type { ScanOptions, ScanSummary } from './scan.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
+export { PrivateAddressError } from './web/index.ts'
 export { alias, authorize, CHECK_HEADER, checkedSite, get, headersFor, isPreview, local, sameUrl, timed, turnedAway, wasRetried } from './expect.ts'
-export { ai, cleanEnv, closeBrowser, http, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
+export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
+export type { DnsType } from './kinds/index.ts'
 export {
   BROWSER_UA,
   CRAWLER_UA,
   imageSize,
+  isNested,
   jsonLdNodes,
+  NESTED,
+  ownJsonLdNodes,
   mp4Info,
   nodesOfType,
   normalize,
@@ -60,5 +82,6 @@ export type {
 } from './web/index.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
 export type { Alternate, Locale, Site } from './web/index.ts'
-export { featureOf, notApplicable } from './features.ts'
+export { detectJurisdiction, EU_MEMBERS, featureOf, jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
+export type { JurisdictionFound, JurisdictionSignal } from './features.ts'
 export { BASELINE, BaselineError, countFindings, ratchet, readBaseline, writeBaseline } from './baseline.ts'

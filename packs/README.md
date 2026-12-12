@@ -321,4 +321,11 @@ A run records `mode`, `base_sha`, `context`, `reviews`, `outcome` (`accepted`, `
 - `rejected`;
 - `proposal`.
 
-Only `pass` counts. `standards review <run>` reviews a run's diff again while its worktree exists.
+How a cell counts in "X of Y met":
+- **met (X and Y):** `pass`, and `pass-unreviewed`;
+- **not met (Y only):** `fail`, with or without `rejected` or `proposal`;
+- **neither:** `manual` (a person must look: listed under "needs a manual review"), `error` (couldn't measure; `reason: budget` when the daily AI budget is spent), `na`, a waived cell, and what isn't checked against the item as it is now: `pass-older`, `stale` and `unchecked`, until it is checked again.
+
+A pass saved under an item's alias at the same check version counts as a pass: a move or an `editorial` change keeps it. A `manual` result never blocks the items that `requires` it; they note the review they rest on (`rests_on_manual`).
+
+`standards review <run>` reviews a run's diff again while its worktree exists.

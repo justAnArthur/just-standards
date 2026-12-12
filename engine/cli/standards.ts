@@ -8,6 +8,9 @@ import {
   closeBrowser,
   notApplicable,
   runCheck,
+  scan,
+  scannable,
+  tally,
   SelectionError,
   selectCells,
   writeBaseline,
@@ -18,6 +21,8 @@ import {
   ConfigError,
   expandHome,
   initWorkspace,
+  BUNDLED_PACKS,
+  loadPacks,
   loadWorkspace,
   readSources,
   removeBusiness,
@@ -42,6 +47,7 @@ import {
   requireContext,
   reviewedStatus,
   reviewRun,
+  scanReport,
   serveMcp,
   specOf,
   syncRuns,
@@ -58,6 +64,9 @@ const USAGE = `standards <command> [options]
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   status [business…]                 the saved state of every cell
+  scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
+                                     --json: the v1 result contract (apps/site/sample-result.md), --stream: results first
+                                     (AI-judged items within STANDARDS_AI_DAILY_USD, spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
   sources                            read every source the items cite and compare with their pack's sources.lock.json
@@ -117,6 +126,7 @@ const { values: flags, positionals } = parseArgs({
     add: { type: 'boolean' },
     pack: { type: 'string', multiple: true },
     warnings: { type: 'boolean' },
+    stream: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -129,6 +139,7 @@ const GLYPH: Record<CellStatus['state'], string> = {
   'pass-older': paint(32, 'v'),
   fail: paint(31, '✕'),
   error: paint(33, '!'),
+  manual: paint(36, '?'),
   na: paint(90, '∅'),
   'pass-unreviewed': paint(33, 'u'),
   rejected: paint(31, 'r'),
@@ -214,9 +225,9 @@ async function status(ws: Workspace, ids: string[]) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
     }
-    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na')
-    const passing = counted.filter(cell => cell.state === 'pass').length
-    console.log(`\n${business.name} · ${passing}/${counted.length} passing`)
+    // X of Y as the scan counts it (R11): met of met-or-not-met
+    const { met, of } = tally(cells.map(cell => cell.state))
+    console.log(`\n${business.name} · ${met} of ${of} met`)
     for (const cell of cells) {
       const note = cell.waiver ? `waived: ${cell.waiver.reason}` : (cell.result?.evidence ?? '')
       console.log(`  ${GLYPH[cell.state]} ${cell.asset.padEnd(10)} ${cell.item.padEnd(28)} ${paint(90, short(note))}`)
@@ -267,6 +278,7 @@ async function main() {
     process.exit(verdict.code)
   }
   if (command === 'github') return github(rest[0])
+  if (command === 'scan') return scanUrl(rest[0])
   if (command === 'workspace' && rest[0] === 'init') {
     if (!rest[1]) throw new ConfigError('usage: standards workspace init <dir>')
     return line({ dir: await initWorkspace(rest[1]) })
@@ -425,6 +437,33 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
   if (sub === 'set') return line(await setBusiness(ws, arg))
   if (sub === 'remove' && arg) return removeBusiness(ws, arg)
   throw new ConfigError("usage: standards business set --json '<Business>' | business remove <id>")
+}
+
+/**
+ * The anonymous scan of a URL. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
+ * (apps/site/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
+ * each result as it lands, then "X of Y met" and what needs a person.
+ */
+async function scanUrl(url: string | undefined) {
+  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream]')
+  // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
+  await scannable(url).catch(error => {
+    throw new RunError((error as Error).message)
+  })
+  if (!json) console.log(`\n${url}`)
+  const packs = await loadPacks([BUNDLED_PACKS])
+  const onResult = json ? (flags.stream ? (result: Result) => line({ type: 'result', ...result }) : undefined) : printResult
+  try {
+    const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}) })
+    if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
+    const { met, of, manual, error } = summary.tally
+    console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)
+    if (summary.paused.length) console.log(paint(33, `AI checks paused: ${summary.paused.length} (${summary.paused.join(', ')})`))
+    for (const entry of summary.manual) console.log(`  ${GLYPH.manual} ${entry.item.padEnd(28)} ${paint(90, short(entry.look_at.join('; ')))}`)
+    if (summary.jurisdiction) console.log(paint(90, `jurisdiction: ${summary.jurisdiction.evidence}`))
+  } finally {
+    await closeBrowser()
+  }
 }
 
 async function github(sub: string | undefined) {

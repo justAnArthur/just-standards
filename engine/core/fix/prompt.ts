@@ -96,6 +96,8 @@ interface Background {
   tools?: string[]
   /** `portable` unless the worker runs on this machine. */
   packFiles?: PackFiles
+  /** The results the brief reports, by `asset:item`, instead of the workspace's saved ones (an anonymous scan saves none). */
+  results?: Record<string, Result>
 }
 
 /** What every brief starts with: the asset, the sites it shares a repo with, the business context and the notes of its packs. */
@@ -133,7 +135,7 @@ function cellsOfAsset(ws: Workspace, business: Business, assetId: string) {
 export async function fixPrompt(ws: Workspace, business: Business, assetId: string, keys: string[], branch: string, background: Background = {}) {
   const itemKeys = keys.map(key => resolveKey(ws, key))
   const cells = cellsOfAsset(ws, business, assetId)
-  const results = await readResults(ws, business.id)
+  const results = background.results ?? (await readResults(ws, business.id))
   const sections = await Promise.all(
     itemKeys.map(key => {
       const cell = cells.find(c => c.item.key === key)
@@ -159,7 +161,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
   ].join('\n\n')
 }
 
-const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', na: '∅' }
+const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', manual: '?', na: '∅' }
 const CATEGORY_ORDER = Category.options
 const SEVERITY_ORDER = Severity.options
 
