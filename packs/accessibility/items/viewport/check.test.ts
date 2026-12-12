@@ -24,9 +24,13 @@ const phoneOnly = (_origin: string, request: Request) =>
 const dynamic = site({ '/': phoneOnly, '/fleet': phoneOnly })
 // a sitemap entry that no longer exists is a broken link, not a page that fails to fit the phone
 const stale = site({ '/': meta(pages.ok as string), '/old': () => new Response('gone', { status: 404 }) })
+// one page answers the crawl but refuses the phone: nothing can be said of it, so the site can't pass on the rest
+const phoneRefused = (_origin: string, request: Request) =>
+  /Mobile/.test(request.headers.get('user-agent') ?? '') ? new Response('denied', { status: 403 }) : meta(pages.ok as string)
+const partly = site({ '/': meta(pages.ok as string), '/booking': phoneRefused })
 // a firewall that turns the checker away: nothing was read
 const refused = site({ '/': () => new Response('denied', { status: 403 }) })
-afterAll(() => [...Object.values(servers), innerOnly, doubled, dynamic, stale, refused].forEach(s => s.server.stop(true)))
+afterAll(() => [...Object.values(servers), innerOnly, doubled, dynamic, stale, refused, partly].forEach(s => s.server.stop(true)))
 const state = async (name: string) => (await viewport((servers[name] as ReturnType<typeof site>).ctx())).state
 
 test('device width, zoom allowed', async () => {
@@ -60,6 +64,10 @@ test('a sitemap page answering 404 is not read, and does not fail the item', asy
 
 test('a firewall turning the checker away is an error, never a pass or a fail', async () => {
   expect((await viewport(refused.ctx())).state).toBe('error')
+})
+
+test('junk: a page a phone could not read is not a pass on the pages that could be read', async () => {
+  expect(await viewport(partly.ctx())).toMatchObject({ state: 'error', evidence: expect.stringContaining('/booking (403 to a phone)') })
 })
 
 describe('manual', () => {

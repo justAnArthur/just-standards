@@ -145,11 +145,19 @@
       "accessibility/focusable-content"
     ]
   },
+  "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html": {
+    "sha256": "a4f5f126a831c06abc93a49adc15e1e9507f2a4677e4962281d7b18c509edd04",
+    "checked_at": "2026-12-12T19:04:27.810Z",
+    "items": [
+      "accessibility/markup"
+    ]
+  },
   "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html": {
     "sha256": "60b2d34a486f585a79dd78dba9766310e9dd4fdcb069ebcbeba9e153afef1cc3",
     "checked_at": "2026-12-12T17:39:18.980Z",
     "items": [
-      "accessibility/form-labels"
+      "accessibility/form-labels",
+      "accessibility/markup"
     ]
   },
   "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html": {

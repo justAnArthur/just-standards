@@ -30,6 +30,14 @@ basis:
       url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html"
       type: spec
       section: "SC 3.1.2"
+    - title: "W3C: Understanding WCAG 2.2 SC 2.5.3 Label in Name"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html"
+      type: spec
+      section: "SC 2.5.3"
+    - title: "W3C: Understanding WCAG 2.2 SC 3.3.2 Labels or Instructions"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+      type: spec
+      section: "SC 3.3.2"
     - title: "W3C: Understanding WCAG 2.2 SC 1.4.12 Text Spacing"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html"
       type: spec
