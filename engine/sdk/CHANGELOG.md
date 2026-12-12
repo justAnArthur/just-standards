@@ -12,6 +12,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   merged key that isn't among the item's aliases fails loading. `standards workspace --json` lists them as `merged`,
   and the web app drops their waivers and switches-off when it renames stored keys.
 - **New helpers** (additive; every existing export is unchanged):
+  - `languageWords(text, a, b)` from `just-standards/sdk/language`: how many words of a text only `a` explains and how
+    many only `b` does (its common words, or a letter its alphabet has and the other's lacks, Slovak `č`, `ž`). It weighs
+    how much of a page each language writes, menus and listings included, where `detectLanguage` tells prose by its
+    common words: a Slovak page with an English passage is mostly Slovak (WCAG 3.1.1), the passage is 3.1.2. Throws on a
+    language the detector doesn't know. `detectLanguage` is unchanged.
   - `lookup(name, type)` and the type `DnsType` from `just-standards/sdk`: DNS records over DNS-over-HTTPS. A resolver
     that can't answer (SERVFAIL, REFUSED) throws instead of returning no records; the `dns` check kind reports it as
     `error`, not as a missing record.

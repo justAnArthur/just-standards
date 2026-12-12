@@ -82,6 +82,48 @@ export function detectLanguage(text: string, among: string[] = DETECTABLE, margi
   return { language: best.language, hits: best.hits, ...(next ? { runnerUp: next } : {}) }
 }
 
+/**
+ * The letters beyond a–z each language writes with. A word with a letter one language has and another lacks (Slovak `č`,
+ * `ž`, `ô`) is that language's, whatever its frequency: menus, headings and product names are seldom common words.
+ */
+const LETTERS: Record<string, string> = {
+  en: '',
+  sk: 'áäčďéíĺľňóôŕšťúýž',
+  cs: 'áčďéěíňóřšťúůýž',
+  de: 'äöüß',
+  fr: 'àâæçéèêëîïôœùûüÿ',
+  es: 'áéíñóúü',
+  it: 'àèéìíîòóù',
+  pl: 'ąćęłńóśźż',
+  hu: 'áéíóöőúüű',
+  nl: 'éëï',
+  pt: 'áâãàçéêíóôõú',
+  da: 'æøå',
+  sv: 'åäö',
+  fo: 'áðíóúýæø',
+  is: 'áðéíóúýþæö',
+  fi: 'äöå',
+}
+
+/**
+ * How many words of `text` only `a` explains and how many only `b` does: one of its common words the other doesn't
+ * share, or a letter its alphabet has and the other's lacks. Unlike `detectLanguage`, which tells prose by its common
+ * words, this weighs how much of a page each language writes, menus and listings included: what the page mostly uses.
+ * Both must be languages the detector knows (`DETECTABLE`).
+ */
+export function languageWords(text: string, a: string, b: string): Record<string, number> {
+  for (const language of [a, b]) if (!STOPWORDS[language]) throw new Error(`languageWords: ${language} is not a language the detector knows`)
+  const common = (language: string) => new Set([...(STOPWORDS[language] ?? []), ...(SHARED[language] ?? [])])
+  const own = (x: string, y: string) => {
+    const [mine, theirs] = [common(x), common(y)]
+    const letters = [...(LETTERS[x] ?? '')].filter(letter => !(LETTERS[y] ?? '').includes(letter))
+    return (word: string) => (mine.has(word) && !theirs.has(word)) || letters.some(letter => word.includes(letter))
+  }
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? []
+  const [ofA, ofB] = [own(a, b), own(b, a)]
+  return { [a]: words.filter(ofA).length, [b]: words.filter(ofB).length }
+}
+
 /** Languages close enough that a short text of one reads as another: Norwegian, Danish and Swedish; Czech and Slovak. */
 const CLOSE = [
   ['nb', 'nn', 'no', 'da', 'sv'],
