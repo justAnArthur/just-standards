@@ -10,13 +10,13 @@ const TOUCH = 180
 
 type Fetched = { bytes: Uint8Array } | { problem: string } | { error: string }
 
-/** An icon's bytes, what's wrong with its answer, or the error when its host's firewall answered instead. */
+/** An icon's bytes, what's wrong with its answer, or the error when it wasn't read: no answer, or its host's firewall instead. */
 async function fetchIcon(url: string): Promise<Fetched> {
   let response: Response
   try {
     response = await get(url)
   } catch (error) {
-    return { problem: `${url} did not respond (${(error as Error).message})` }
+    return { error: `${url} did not respond (${(error as Error).message})` }
   }
   const blocked = challenged(response)
   if (blocked) {

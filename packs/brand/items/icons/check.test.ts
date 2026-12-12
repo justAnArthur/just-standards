@@ -35,7 +35,12 @@ const junk = site({
 const missing = site({ '/': html('<link rel="icon" href="/icon.svg">'), '/icon.svg': svg })
 // no touch icon link, and the icon at the root, where Safari looks for one
 const root = site({ '/': html('<link rel="icon" href="/icon.svg">'), '/icon.svg': svg, '/apple-touch-icon.png': png(180) })
-afterAll(() => [good, junk, missing, root].forEach(s => s.server.stop(true)))
+// an icon on a host that doesn't answer: nothing was read, so nothing is met or not met
+const unreachable = site({
+  '/': html('<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="http://127.0.0.1:1/apple-icon.png">'),
+  '/icon.svg': svg,
+})
+afterAll(() => [good, junk, missing, root, unreachable].forEach(s => s.server.stop(true)))
 
 test('favicons that are images and a 180×180 touch icon pass', async () => {
   expect(await icons(good.ctx())).toMatchObject({ state: 'pass' })
@@ -68,4 +73,10 @@ test('without a link, a touch icon at the root, where Safari looks, passes', asy
   const outcome = await icons(root.ctx())
   expect(outcome.state).toBe('pass')
   expect(outcome.evidence).toContain('(at the root, no link)')
+})
+
+test("an icon whose host doesn't answer is couldn't measure, never not met", async () => {
+  const outcome = await icons(unreachable.ctx())
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('http://127.0.0.1:1/apple-icon.png did not respond')
 })
