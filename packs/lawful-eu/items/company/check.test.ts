@@ -2,9 +2,11 @@ import { afterAll, expect, test } from 'bun:test'
 import type { Context, LoadedItem } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
 import { cfDecode } from 'just-standards/sdk/legal'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import companyIdentity, { factGaps, factsBlock, factsOf, pagesFor } from './check.ts'
 
-// The AI judge needs `claude`: these tests cover what it is given, and the junk that fails before it is asked.
+// The AI judge is a stand-in (fakeJudge): these tests cover what it is given, what the check makes of its verdict, and
+// the junk that fails before it is asked.
 const FOOTER = `<p>Prevádzkovateľ: Acme Rent s.r.o., Hlavná 12, 811 01 Bratislava. IČO: 31 322 832, DIČ: 2020317068, IČ DPH: SK2020317068.
   Zapísaná v Obchodnom registri Mestského súdu Bratislava III, oddiel Sro, vložka č. 12345/B. <a href="mailto:info@acme.sk">info@acme.sk</a>, +421 2 1234 5678</p>`
 const page = (footer: string) => html('<title>Acme Rent</title>', `<main>Požičovňa áut</main><footer>${footer}</footer>`, 'sk')
@@ -175,4 +177,17 @@ test("an e-mail address written against harvesters or behind Cloudflare's protec
 test('junk: a phone number alone is not the e-mail address the e-Commerce Directive asks for', async () => {
   const facts = await factsFor('Acme GmbH, Hauptstraße 1, 10115 Berlin, HRB 12345. Tel. +49 30 1234567')
   expect(factGaps(facts)).toEqual(['no e-mail address (only a phone): Directive 2000/31/EC Art. 5(1)(c) asks for one'])
+})
+
+test('met: a full operator block passes on the judge\'s verdict, quoting the operator', async () => {
+  const fixture = serve({ '/': page(FOOTER) })
+  const judge = await fakeJudge({ state: 'pass', evidence: 'Acme Rent s.r.o. is named with its address, IČO and e-mail.', quote: 'Acme Rent s.r.o.' })
+  try {
+    const ctx = fixture.ctx('/', { cost: 'model' })
+    const outcome = await companyIdentity({ ...ctx, item: { ...ctx.item, ...item } } as Context)
+    expect(outcome).toMatchObject({ state: 'pass' })
+    expect(await judge.prompt()).toContain('SK2020317068')
+  } finally {
+    await judge.done()
+  }
 })
