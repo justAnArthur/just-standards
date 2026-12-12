@@ -147,9 +147,9 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   if (isOutcome(co)) return co
   const candidates = co.files.filter(path => !SKIP.test(path))
   const files = co.local ? candidates : candidates.filter(path => CONFIG.test(path)).slice(0, REMOTE_MAX)
-  // every tracked env file a program loads, a remote checkout's too (never cut by REMOTE_MAX), fixtures included
+  // every tracked env file a program loads, a remote checkout's too (never cut by REMOTE_MAX), fixtures and vendored folders included, as no-env read them
   const hits: string[] = []
-  for (const path of candidates.filter(envFile)) {
+  for (const path of co.files.filter(envFile)) {
     const names = credentialNames((await co.read(path)) ?? '')
     hits.push(`tracked-env-file in ${path}${names.length ? ` (sets ${listed(names, 4, ', ')})` : ''}`)
   }
