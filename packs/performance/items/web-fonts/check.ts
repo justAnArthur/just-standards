@@ -1,12 +1,10 @@
 import type { Page } from 'playwright-core'
 import { type Context, get, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
+import type { DomCssRule, DomDocument } from 'just-standards/sdk/dom'
 import { tail } from 'just-standards/sdk/site'
 
-/** The page's font faces and stylesheets as in-page code reads them (no DOM lib: see just-standards/sdk/dom). */
-declare const document: {
-  fonts: Iterable<{ family: string; display: string; status: string; weight: string; style: string }>
-  styleSheets: Iterable<{ cssRules: Iterable<{ type: number; style?: { getPropertyValue(name: string): string } }> }>
-}
+declare const document: DomDocument
 /** CSSRule.FONT_FACE_RULE */
 const FONT_FACE_RULE = 5
 
@@ -30,7 +28,7 @@ export const probe = (page: Page) =>
       const unquote = (family: string) => family.trim().replace(/^["']|["']$/g, '')
       const downloads = new Map<string, boolean>()
       for (const sheet of [...document.styleSheets]) {
-        let rules: { type: number; style?: { getPropertyValue(name: string): string } }[]
+        let rules: DomCssRule[]
         try {
           rules = [...sheet.cssRules]
         } catch {
@@ -52,7 +50,6 @@ export const probe = (page: Page) =>
 
 /** Text shows in a fallback font at once (`swap`) or after at most 100 ms (`fallback`, `optional`); `auto` and `block` hide it up to 3 s. */
 const SHOWS_TEXT = new Set(['swap', 'fallback', 'optional'])
-const READ = 8
 const SHOWN = 4
 
 /** A font file's format by its first bytes. */
@@ -65,15 +62,23 @@ export function fontFormat(bytes: Uint8Array) {
   return undefined
 }
 
-async function formatOf(url: string) {
+/** A font file's format by its first bytes, or why it couldn't be read: an unread file is never taken for a WOFF2. */
+async function formatOf(url: string): Promise<{ format: string } | { unread: string }> {
+  const name = tail(pathOf(url))
   try {
     const response = await get(url)
+    const turnedAway = challenged(response)
+    if (turnedAway || !response.ok) {
+      await response.body?.cancel()
+      return { unread: `${name} (${turnedAway ?? `answered ${response.status}`})` }
+    }
     const reader = response.body?.getReader()
     const first = reader ? (await reader.read()).value : undefined
     await reader?.cancel()
-    return first ? fontFormat(first) : undefined
-  } catch {
-    return undefined
+    const format = first && fontFormat(first)
+    return format ? { format } : { unread: `${name} (not a font format we know by its first bytes)` }
+  } catch (error) {
+    return { unread: `${name} (did not respond: ${(error as Error).message})` }
   }
 }
 
@@ -89,11 +94,9 @@ export default async function webFonts(visits: Visit[], _ctx: Context): Promise<
   if (faces.length === 0 && files.length === 0) return { state: 'na', evidence: `${pathOf(visit.final)} loads no web fonts` }
 
   const hidden = [...new Set(faces.filter(face => !SHOWS_TEXT.has(face.display)).map(face => `${face.family} (${face.display})`))]
-  const heavy: string[] = []
-  for (const url of files.slice(0, READ)) {
-    const format = await formatOf(url)
-    if (format && format !== 'woff2') heavy.push(`${tail(pathOf(url))} (${format})`)
-  }
+  const formats = await Promise.all(files.map(async url => ({ url, read: await formatOf(url) })))
+  const heavy = formats.flatMap(({ url, read }) => ('format' in read && read.format !== 'woff2' ? [`${tail(pathOf(url))} (${read.format})`] : []))
+  const unread = formats.flatMap(({ read }) => ('unread' in read ? [read.unread] : []))
   const problems = [
     ...(hidden.length
       ? [
@@ -103,6 +106,11 @@ export default async function webFonts(visits: Visit[], _ctx: Context): Promise<
     ...(heavy.length ? [`not WOFF2: ${heavy.slice(0, SHOWN).join(', ')}`] : []),
   ]
   if (problems.length) return { state: 'fail', evidence: `${pathOf(visit.final)}: ${problems.join('; ')}` }
+  if (unread.length)
+    return {
+      state: 'error',
+      evidence: `${pathOf(visit.final)}: ${unread.length} of ${files.length} font file${files.length === 1 ? '' : 's'} could not be read again to know ${files.length === 1 ? 'its' : 'their'} format: ${unread.slice(0, SHOWN).join(', ')}`,
+    }
   const families = [...new Set(faces.map(face => face.family))]
   return {
     state: 'pass',

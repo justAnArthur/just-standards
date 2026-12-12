@@ -24,8 +24,14 @@ const site = serve({
   // the cheap fix: font-display set, but the file is still a TTF behind a .woff2 name and type
   '/renamed/': html('<main><h1>Cars</h1></main>', face('/renamed.woff2', 'swap')),
   '/none/': html('<main><h1>Cars</h1></main>'),
+  // the browser gets the font; the checker, asking again, is rate-limited by the firewall
+  '/guarded/': html('<main><h1>Cars</h1></main>', face('/guarded.woff2', 'swap')),
+  // a 200 whose bytes are no font format the check knows
+  '/unknown/': html('<main><h1>Cars</h1></main>', face('/unknown.woff2', 'swap')),
   '/brand.woff2': font(woff2, 'font/woff2'),
   '/renamed.woff2': font(ttf, 'font/woff2'),
+  '/guarded.woff2': request => (request.headers.get('sec-fetch-dest') === 'font' ? font(woff2, 'font/woff2')() : new Response('slow down', { status: 429 })),
+  '/unknown.woff2': font(new TextEncoder().encode('<html>not a font</html>'), 'font/woff2'),
 })
 afterAll(async () => {
   site.stop()
@@ -40,6 +46,16 @@ describe.skipIf(!available)('web-fonts', () => {
     const outcome = await checkItem('performance/web-fonts', site.url('/renamed/'))
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('not WOFF2: /renamed.woff2 (ttf)')
+  })
+  test("junk: a font file the check can't read again is couldn't measure, never all WOFF2", async () => {
+    expect(await checkItem('performance/web-fonts', site.url('/guarded/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('1 of 1 font file could not be read again to know its format: /guarded.woff2'),
+    })
+    expect(await checkItem('performance/web-fonts', site.url('/unknown/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('/unknown.woff2 (not a font format we know by its first bytes)'),
+    })
   })
   test('a WOFF2 file with swap passes; without font-display it fails', async () => {
     expect(await checkItem('performance/web-fonts', site.url('/'))).toMatchObject({ state: 'pass' })

@@ -14,11 +14,13 @@ const TEXT = /\.(m?js|css)$/
 /** Build output folders whose files are named by their content's hash (Next, Astro, Nuxt, SvelteKit). */
 const HASHED_DIR = /\/(_next\/static|_astro|_nuxt|_app\/immutable)\//
 /**
- * A content hash in the file name, `index-BkX3a9Qz.js`: the last part after a separator, 8+ letters and digits with a
- * digit or both cases, so `-tailwind.css` isn't one, and neither is a size (`apple-touch-icon-180x180.png`, `1200x630`).
+ * A content hash in the file name, `index-BkX3a9Qz.js` or Vite's `index-CLh-Jx_K.js` (base64url, so `-` and `_` may be
+ * in it): 8+ characters with a digit or both cases, so `-tailwind.css` isn't one. A name ending in a size,
+ * `apple-touch-icon-180x180.png` or `og-1200x630.png`, isn't one either.
  */
-const HASHED_NAME = /[.\-_]([A-Za-z0-9]{8,})\.(js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|webp|avif|gif)$/
-const isHash = (part: string) => !/^\d+x\d+$/.test(part) && (/\d/.test(part) || (/[a-z]/.test(part) && /[A-Z]/.test(part)))
+const HASHED_NAME = /[.\-_]([A-Za-z0-9_-]{8,})\.(js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|webp|avif|gif)$/
+const SIZE = /(^|[-_])\d+x\d+$/
+const isHash = (part: string) => !SIZE.test(part) && (/\d/.test(part) || (/[a-z]/.test(part) && /[A-Z]/.test(part)))
 
 const site = (host: string) => host.replace(/^www\./, '')
 
@@ -80,21 +82,31 @@ function cacheProblem(cacheControl: string | null) {
   return maxAge >= YEAR_S && !/\bno-(cache|store)\b/i.test(cacheControl) ? undefined : `Cache-Control "${cacheControl}"`
 }
 
-/** A script or stylesheet's request asks for compression as a browser does, and its body is read to know its size. */
-async function fetchAsset(url: string) {
-  const response = await get(url, { headers: { 'accept-encoding': 'br, gzip' } })
-  if (!TEXT.test(new URL(url).pathname)) {
-    await response.body?.cancel()
-    return { response, size: 0 }
+/**
+ * A script, stylesheet or other asset fetched as a browser asks for it: what is wrong with it, by `judge` once it answered
+ * 200, and whether a script or stylesheet came uncompressed (its body is read to know its size). A firewall's challenge
+ * or rate limit is kept apart: it says nothing about the asset.
+ */
+async function readAsset(url: string, judge: (headers: Headers) => string | undefined) {
+  const path = new URL(url).pathname
+  let response: Response
+  try {
+    response = await get(url, { headers: { 'accept-encoding': 'br, gzip' } })
+  } catch (error) {
+    return { problem: `${path} did not respond (${(error as Error).message})` }
   }
-  return { response, size: (await response.arrayBuffer()).byteLength }
+  const turnedAway = challenged(response)
+  if (turnedAway || !response.ok || !TEXT.test(path)) await response.body?.cancel()
+  if (turnedAway) return { challenge: `${path}: ${turnedAway}` }
+  if (!response.ok) return { problem: `${path} answered ${response.status}` }
+  const problem = judge(response.headers)
+  if (!TEXT.test(path)) return { problem: problem && `${path}: ${problem}` }
+  const size = (await response.arrayBuffer()).byteLength
+  const raw = size >= MIN_COMPRESSIBLE && !ENCODED.test(response.headers.get('content-encoding') ?? '') ? `${path} (${Math.round(size / 1024)} KB)` : undefined
+  return { problem: problem && `${path}: ${problem}`, raw }
 }
 
-/** A script or stylesheet sent uncompressed, by name and size. */
-const uncompressed = (url: string, response: Response, size: number) =>
-  size >= MIN_COMPRESSIBLE && !ENCODED.test(response.headers.get('content-encoding') ?? '')
-    ? `${new URL(url).pathname} (${Math.round(size / 1024)} KB)`
-    : undefined
+const present = (value: string | undefined): value is string => Boolean(value)
 
 export default async function staticCache({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -116,38 +128,15 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
 
   const assets = assetsOf(html, page.url)
   const urls = sample(assets.hashed)
-  const raw: string[] = []
-  const checked = await Promise.all(
-    urls.map(async url => {
-      try {
-        const { response, size } = await fetchAsset(url)
-        const plainText = uncompressed(url, response, size)
-        if (plainText) raw.push(plainText)
-        if (!response.ok) return `${new URL(url).pathname} answered ${response.status}`
-        const problem = cacheProblem(response.headers.get('cache-control'))
-        return problem && `${new URL(url).pathname}: ${problem}`
-      } catch (error) {
-        return `${new URL(url).pathname} did not respond (${(error as Error).message})`
-      }
-    }),
-  )
-  const uncached = checked.filter((problem): problem is string => Boolean(problem))
-  const plain = (
-    await Promise.all(
-      assets.plain.map(async url => {
-        try {
-          const { response, size } = await fetchAsset(url)
-          const plainText = uncompressed(url, response, size)
-          if (plainText) raw.push(plainText)
-          if (!response.ok) return `${new URL(url).pathname} answered ${response.status}`
-          const problem = revalidationProblem(response.headers)
-          return problem && `${new URL(url).pathname}: ${problem}`
-        } catch (error) {
-          return `${new URL(url).pathname} did not respond (${(error as Error).message})`
-        }
-      }),
-    )
-  ).filter((problem): problem is string => Boolean(problem))
+  const [hashedRead, plainRead] = await Promise.all([
+    Promise.all(urls.map(url => readAsset(url, headers => cacheProblem(headers.get('cache-control'))))),
+    Promise.all(assets.plain.map(url => readAsset(url, revalidationProblem))),
+  ])
+  const challenges = [...hashedRead, ...plainRead].map(read => read.challenge).filter(present)
+  if (challenges.length > 0) return { state: 'error', evidence: `${page.url}: assets turned away, so not measured: ${challenges.slice(0, 3).join('; ')}` }
+  const uncached = hashedRead.map(read => read.problem).filter(present)
+  const plain = plainRead.map(read => read.problem).filter(present)
+  const raw = [...hashedRead, ...plainRead].map(read => read.raw).filter(present)
   if (plain.length > 0)
     problems.push(
       `${plain.length} of ${assets.plain.length} unhashed scripts and stylesheets are downloaded again on every visit: ${plain.slice(0, 3).join('; ')}`,

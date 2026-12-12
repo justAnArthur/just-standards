@@ -31,17 +31,23 @@ export { siteOf, trackingCookie } from './trackers.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
+  DomCssRule,
   DomDocument,
   DomElement,
+  DomFetch,
   DomField,
+  DomFontFace,
   DomImage,
+  DomLcpEntry,
   DomList,
+  DomLocation,
   DomNode,
   DomRect,
   DomRoot,
   DomStyle,
   DomStyleSheet,
   DomVideo,
+  PerformanceObserverConstructor,
   StyleSheetConstructor,
 } from './dom.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './locales.ts'

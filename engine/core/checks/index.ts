@@ -67,17 +67,23 @@ export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Sniffe
 export type {
   ComputedStyleOf,
   DomAnimation,
+  DomCssRule,
   DomDocument,
   DomElement,
+  DomFetch,
   DomField,
+  DomFontFace,
   DomImage,
+  DomLcpEntry,
   DomList,
+  DomLocation,
   DomNode,
   DomRect,
   DomRoot,
   DomStyle,
   DomStyleSheet,
   DomVideo,
+  PerformanceObserverConstructor,
   StyleSheetConstructor,
 } from './web/index.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'

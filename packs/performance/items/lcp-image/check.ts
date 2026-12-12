@@ -1,16 +1,8 @@
 import type { Page } from 'playwright-core'
 import { type Context, decode, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
-import type { DomElement } from 'just-standards/sdk/dom'
+import type { DomFetch, DomLcpEntry, DomLocation, PerformanceObserverConstructor } from 'just-standards/sdk/dom'
 
-/** The Largest Contentful Paint entries in-page code reads (no DOM lib: see just-standards/sdk/dom). */
-declare class PerformanceObserver {
-  constructor(callback: (list: { getEntries(): { url: string; element: DomElement | null }[] }) => void)
-  observe(options: { type: 'largest-contentful-paint'; buffered: boolean }): void
-  disconnect(): void
-}
-declare function setTimeout(fn: () => void, ms: number): void
-declare const location: { href: string }
-declare function fetch(url: string, init: { credentials: 'include' }): Promise<{ ok: boolean; text(): Promise<string> }>
+declare const PerformanceObserver: PerformanceObserverConstructor<DomLcpEntry>, location: DomLocation, fetch: DomFetch
 
 /** The page's LCP element as the browser chose it, before any scroll or click (input ends LCP). */
 export interface Lcp {
@@ -30,7 +22,7 @@ export const probe = (page: Page) =>
   page.evaluate(
     () =>
       new Promise<Lcp | null>(done => {
-        let last: { url: string; element: DomElement | null } | undefined
+        let last: DomLcpEntry | undefined
         const observer = new PerformanceObserver(list => {
           last = list.getEntries().at(-1)
         })
@@ -54,15 +46,19 @@ export const probe = (page: Page) =>
       }),
   ) as Promise<Lcp | null>
 
-/** Every URL the HTML as served names in `src`, `srcset`, `href` or `imagesrcset`: what the browser's preload scanner sees. */
+/**
+ * Every URL the HTML as served names in `src`, `srcset`, `href` or `imagesrcset`, quoted or not (`<img src=/hero.jpg>`):
+ * what the browser's preload scanner sees.
+ */
 export function namedIn(html: string, base: string) {
   const urls = new Set<string>()
-  for (const [, attr, value] of html.matchAll(/\s(src|srcset|href|imagesrcset)\s*=\s*["']([^"']+)["']/gi)) {
+  for (const [, attr, double, single, bare] of html.matchAll(/\s(src|srcset|href|imagesrcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) {
+    const value = double ?? single ?? bare ?? ''
     const candidates = /srcset$/i.test(attr as string)
-      ? decode(value as string)
+      ? decode(value)
           .split(/,\s+/)
           .map(part => part.trim().split(/\s+/)[0] ?? '')
-      : [decode(value as string)]
+      : [decode(value)]
     for (const candidate of candidates) {
       try {
         urls.add(new URL(candidate, base).href)

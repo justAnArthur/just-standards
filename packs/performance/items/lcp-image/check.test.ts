@@ -63,3 +63,9 @@ test('srcset candidates and preloads count as named; &amp; is decoded', () => {
   expect(named.has('https://a.test/_next/image?url=%2Fa.jpg&w=1080')).toBe(true)
   expect(named.has('https://a.test/b.png')).toBe(true)
 })
+
+test('an unquoted src counts as named, as the preload scanner reads it', () => {
+  const named = namedIn('<img src=/hero.jpg alt=Hero><img srcset=/small.jpg>', 'https://a.test/')
+  expect(named.has('https://a.test/hero.jpg')).toBe(true)
+  expect(named.has('https://a.test/small.jpg')).toBe(true)
+})
