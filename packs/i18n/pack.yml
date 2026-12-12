@@ -1,5 +1,5 @@
 id: i18n
-version: 8
+version: 9
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
@@ -13,6 +13,10 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: fixed-false-positive
+    notes: "copy-language v6, locales-reachable v6 (fix): the language detector counts the short words Slovak and Czech share (a, o, v, na, do, z, s, k, za, po, od) for both, so a Slovak menu (slovensko.sk: 'O portáli', 'Otázky a odpovede') no longer reads as Portuguese, whose commonest words are the same; short Portuguese copy is still told."
   - version: 8
     date: 2026-12-12
     change: [fixed-false-positive, tightened]
