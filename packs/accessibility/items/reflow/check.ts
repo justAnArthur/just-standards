@@ -3,7 +3,12 @@ import { type Context, type Outcome, pathOf, type Visit } from 'just-standards/s
 import { closeBanner } from 'just-standards/sdk/probe'
 import type { ComputedStyleOf, DomDocument, DomElement } from 'just-standards/sdk/dom'
 
-declare const document: DomDocument, getComputedStyle: ComputedStyleOf
+/** The slice of `Range` the probe reads: where an element's text itself ends, which a wide block box doesn't say. */
+interface TextRange {
+  selectNodeContents(node: DomElement): void
+  getBoundingClientRect(): { left: number; right: number; width: number }
+}
+declare const document: DomDocument & { createRange(): TextRange }, getComputedStyle: ComputedStyleOf
 
 /** WCAG 1.4.10's width: 320 CSS pixels, a 1280 px desktop at 400 % zoom. */
 const WIDTH = 320
@@ -63,6 +68,11 @@ function measure([width, slack]: [number, number]): Reflow {
     // the page can't scroll, but what starts on screen and runs past the edge is lost: text cut off. Something wholly
     // past the edge (a closed off-canvas menu) is left alone.
     if (el.firstElementChild || !el.innerText?.trim() || box.left >= width - slack) continue
+    // the text, not its block: a heading's box may reach past the edge while its words end well before it
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    const text = range.getBoundingClientRect()
+    if (text.width === 0 || text.right <= width + slack || text.left >= width - slack) continue
     if (clipped.length < 6) clipped.push(`${describe(el)} "${el.innerText.trim().replace(/\s+/g, ' ').slice(0, 30)}"`)
   }
   wide.sort((x, y) => y.right - x.right)
