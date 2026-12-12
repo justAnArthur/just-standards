@@ -21,7 +21,7 @@ basis:
       section: "Art. 5(1)"
 jurisdictions: [eu]
 manual:
-  - "a trader that shows no legal form and no register ID: in no register, it needs neither (Art. 5(1)(d)); a company does. The check reports it as couldn't check"
+  - "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check"
   - "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
 runs_on: anonymous
 cost: model

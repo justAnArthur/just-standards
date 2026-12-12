@@ -151,13 +151,23 @@ test('a sole trader and a municipality named next to a valid IČO are an operato
   expect((await factsFor(`${FOOTER} Web vytvorilo Studio Pixel s.r.o.`)).names).toEqual(['Acme Rent s.r.o.'])
 })
 
-test('a trader who shows no legal form and no register ID, but a name, an address and an e-mail address, needs a person: one in no register needs neither (Art. 5(1)(d))', async () => {
-  const freelancer = serve({ '/': page('<p>Ján Novák – fotograf, Hlavná 5, 900 01 Modra. <a href="mailto:novak@example.sk">novak@example.sk</a></p>') })
+test('a trader named as the operator, with an address and an e-mail address but no legal form or register ID, needs a person: Art. 5(1)(d) asks for the register only where it is registered', async () => {
+  const freelancer = serve({
+    '/': page('<p>Prevádzkovateľ: Ján Novák, Hlavná 5, 900 01 Modra. <a href="mailto:novak@example.sk">novak@example.sk</a></p>'),
+  })
   expect(await run(freelancer)).toEqual({
     state: 'error',
     evidence: expect.stringContaining(
-      'no legal form and no register ID: a trader in no register needs neither (Directive 2000/31/EC Art. 5(1)(d)), a company does; whether this one is in a register needs a person',
+      'the operator "Ján Novák" shows no legal form and no register ID: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether this one is needs a person',
     ),
+  })
+})
+
+test('junk: an address and an e-mail address under "Kontakt", with no operator named', async () => {
+  const junk = serve({ '/': page('<p>Kontakt: Hlavná 5, 900 01 Modra, <a href="mailto:info@example.sk">info@example.sk</a></p>') })
+  expect(await run(junk)).toEqual({
+    state: 'fail',
+    evidence: expect.stringContaining('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…); no company ID (IČO, the register number)'),
   })
 })
 

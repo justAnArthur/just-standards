@@ -123,6 +123,9 @@ test('a link to a price list or a booking, written in capitals, is a sign of sel
   })
   expect((await terms(studio.ctx())).evidence).toStartWith('the site sells (a link to "pricing")')
   expect((await terms(studio.ctx('/book/'))).evidence).toStartWith('the site sells (a link to "book now")')
+  // "Prices" as a whole label is a price list too (new in v6: before, only "Pricing" counted in English)
+  const rates = serve({ '/': home('en', '<a href="/about">About</a>', 'Guitar lessons in Cork <a href="/our-rates">Prices</a>') })
+  expect((await terms(rates.ctx())).evidence).toStartWith('the site sells (a link to "prices")')
 })
 
 test('Hungarian terms that state the "ár" (price) of a selling site pass: word edges read accented letters', async () => {
