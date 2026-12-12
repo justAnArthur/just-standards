@@ -1,5 +1,5 @@
 id: content
-version: 8
+version: 9
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -8,6 +8,7 @@ strict: true
 items:
   # errors
   - { id: not-found, since: 2 }
+  - { id: not-found-page, since: 9 }
   # identity
   - { id: facts, since: 2 }
   # markup
@@ -15,11 +16,16 @@ items:
   - { id: html-valid, since: 2 }
   # page
   - broken-images
+  - { id: bylines, since: 9 }
   - contact-reachable
   - { id: hero, since: 2 }
   - no-placeholder
   - promo-freshness
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: [added, loosened, fixed-false-positive, severity, editorial]
+    notes: "The Trustworthy review (standards-review/trustworthy.md). not-found v4 (loosened): the must holds what Google and RFC 9110 say, that an unknown URL answers a client error, never 200 or a server error; another 4xx than 404 passes with a note, and a firewall's challenge is an error, never a fail. What the 404 page shows moved to not-found-page (added, should, a practice: the page says so in words and links home). bylines (added, should): article pages name their author in visible text, the one their JSON-LD declares. promo-freshness v4 (fixed-false-positive): the code rule fails only campaigns tied to a day of the year with a past year (Black Friday 2025, Vianoce 2025); a generic 'Výpredaj 2025' is a clearance of last year's models as often as a stale offer, and is left to the judge; its basis cites the rater guidelines' 9.4 instead of Slovak law (the UCPD covers the EU). contact-reachable v4 (severity): should, not must; its legal duty (an e-mail address, e-Commerce Directive Art. 5) is lawful-eu/company's, so its basis is the rater guidelines' 2.5.3 and RFC 3966. Editorial (no item version bumped): broken-images cites the HTML standard (an img's src references an image), no-placeholder Google's helpful content questions (sloppy or hastily produced), facts the rater guidelines and declares cost: model (it asks the AI judge through askAbout) and drops the legal tag; hero keeps a practice basis with NN/g and Google references."
   - version: 8
     date: 2026-12-12
     change: severity

@@ -1,5 +1,5 @@
 id: manifest
-version: 2
+version: 3
 title: A web app manifest with name, icons and colours, and the brand's theme-color
 label: manifest
 why: Android's "add to home screen", Chrome's install prompt and the splash screen take the name, the 192 and 512 px icons and the colours from the manifest, and mobile browsers tint their toolbar with theme-color; without them the shortcut is a blurry screenshot under a grey bar

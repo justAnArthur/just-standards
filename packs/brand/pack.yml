@@ -1,5 +1,5 @@
 id: brand
-version: 3
+version: 4
 title: Brand
 description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
 kind: outcome
@@ -10,6 +10,10 @@ items:
   - icons
   - manifest
 changelog:
+  - version: 4
+    date: 2026-12-12
+    change: [loosened, fixed-false-positive]
+    notes: "manifest v3: a manifest with short_name and no name meets it (web.dev: at least one of them), a CSS named colour (white, navy) is a colour (MDN's own examples use them), and the page's theme-color is compared with the manifest's only when both are codes or both names."
   - version: 3
     date: 2026-12-12
     change: editorial

@@ -33,9 +33,13 @@ export async function offerPages(html: string, home: string) {
   return found
 }
 
-/** Campaigns named with their year: "Black Friday 2025", "Vianoce 2025", "Summer sale 2024". */
+/**
+ * Campaigns tied to a day of the year, named with their year: "Black Friday 2025", "Vianoce 2025", "Ostern 2024". A
+ * generic "Sale 2025" or "Výpredaj 2025" is left to the judge: it is as often a clearance of last year's models, which
+ * runs now, as a campaign that ended.
+ */
 const CAMPAIGN =
-  /\b(black.?friday|cyber.?monday|christmas|xmas|vianoc\w*|weihnacht\w*|easter|velk\w*noc\w*|ostern|valentin\w*|halloween|sale|akci\w*|výpredaj\w*|zľav\w*|offer|promo\w*|angebot\w*|kampa\w*)\s*[-–:]?\s*(20\d\d)\b/gi
+  /\b(black.?friday|cyber.?monday|christmas|xmas|vianoc\w*|weihnacht\w*|easter|velk\w*noc\w*|ostern|valentin\w*|halloween|silvester|mikul\w*)\s*[-–:]?\s*(20\d\d)\b/gi
 /** An end date said in words: "valid until 31. 8. 2025", "platí do 31.08.2025", "gültig bis 2025-08-31", "ends 31/08/2025". */
 const UNTIL =
   /\b(until|till|valid (?:until|through|to)|ends?|ending|expires?|platí do|platnosť do|len do|iba do|gültig bis|endet am)\s*:?\s*(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d\d)|\b(until|till|valid (?:until|through|to)|ends?|expires?|gültig bis|platí do)\s*:?\s*(20\d\d)-(\d{2})-(\d{2})|\b(until|till|valid (?:until|through|to)|ends?|expires?)\s*:?\s*(\d{1,2})\/(\d{1,2})\/(20\d\d)/gi

@@ -27,8 +27,31 @@ const iconFor = (icons: Icon[], size: number) =>
   icons.find(icon => (icon.sizes ?? '').split(/\s+/).includes(`${size}x${size}`)) ??
   icons.find(icon => icon.sizes === 'any' && /svg/.test(icon.type ?? icon.src ?? ''))
 
-/** A colour a browser paints: `#rgb(a)`, `#rrggbb(aa)` or a colour function. A bare word (`red`, `blue`) is no brand's colour. */
-const COLOUR = /^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]+\))$/i
+/** The CSS named colours (CSS Color 4, 6.1): `"white"` is as much a colour as `#ffffff`. */
+const NAMED = new Set(
+  [
+    'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown',
+    'burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan',
+    'darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred',
+    'darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink',
+    'deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold',
+    'goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush',
+    'lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey',
+    'lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow',
+    'lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen',
+    'mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin',
+    'navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise',
+    'palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue',
+    'saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow',
+    'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen',
+  ]
+    .join(' ')
+    .split(' '),
+)
+
+/** A colour a browser paints: `#rgb(a)`, `#rrggbb(aa)`, a colour function or a CSS named colour. `transparent` and `currentcolor` are no theme. */
+const CODE = /^(#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|oklch|oklab|lab|lch|color)\([^()]+\))$/i
+const COLOUR = { test: (value: string) => CODE.test(value) || NAMED.has(value.trim().toLowerCase()) }
 
 /** A colour written one way for comparing: lower case, no spaces, `#abc` as `#aabbcc`. */
 export function colourKey(colour: string) {
@@ -40,12 +63,12 @@ export function colourKey(colour: string) {
 /** What a manifest lacks, before its icons are fetched. */
 export function manifestProblems(manifest: Manifest): string[] {
   const problems: string[] = []
-  if (!manifest.name?.trim()) problems.push('no name')
+  if (!manifest.name?.trim() && !manifest.short_name?.trim()) problems.push('no name or short_name')
   if (!manifest.start_url?.trim()) problems.push('no start_url')
   for (const key of ['theme_color', 'background_color'] as const) {
     const value = manifest[key]?.trim()
     if (!value) problems.push(`no ${key}`)
-    else if (!COLOUR.test(value)) problems.push(`${key} "${value}" is not a colour code`)
+    else if (!COLOUR.test(value)) problems.push(`${key} "${value}" is not a colour`)
   }
   const icons = Array.isArray(manifest.icons) ? manifest.icons : []
   for (const size of SIZES) if (!iconFor(icons, size)) problems.push(`no ${size}×${size} icon`)
@@ -59,10 +82,18 @@ export function themeProblems(tags: { content?: string; media?: string }[], mani
   const problems: string[] = []
   for (const tag of tags) {
     const value = tag.content?.trim() ?? ''
-    if (!COLOUR.test(value)) problems.push(`<meta name="theme-color"> "${value}" is not a colour code`)
+    if (!COLOUR.test(value)) problems.push(`<meta name="theme-color"> "${value}" is not a colour`)
   }
   const theme = manifestColour?.trim()
-  if (problems.length === 0 && theme && COLOUR.test(theme) && light.length && !light.some(tag => colourKey(tag.content ?? '') === colourKey(theme)))
+  // a named colour and a code can't be compared without a table of values: only like is compared with like
+  const comparable = (value: string) => theme !== undefined && CODE.test(value.trim()) === CODE.test(theme)
+  if (
+    problems.length === 0 &&
+    theme &&
+    COLOUR.test(theme) &&
+    light.some(tag => comparable(tag.content ?? '')) &&
+    !light.some(tag => colourKey(tag.content ?? '') === colourKey(theme))
+  )
     problems.push(`<meta name="theme-color"> ${light.map(tag => tag.content).join(', ')} is not the manifest's theme_color ${theme}`)
   return problems
 }
@@ -129,6 +160,6 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   if (problems.length > 0) return { state: 'fail', evidence: `the manifest ${url}: ${[...new Set(problems)].join(', ')}` }
   return {
     state: 'pass',
-    evidence: `${url}: "${parsed.name}", start_url ${parsed.start_url}, theme ${parsed.theme_color} (and the page's theme-color), 192 and 512 px icons decoded at size`,
+    evidence: `${url}: "${parsed.name ?? parsed.short_name}", start_url ${parsed.start_url}, theme ${parsed.theme_color} (and the page's theme-color), 192 and 512 px icons decoded at size`,
   }
 }
