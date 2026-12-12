@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 1
+version: 2
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 2
+    date: 2026-12-12
+    change: [severity, tightened, loosened]
+    notes: "The Lawful review's decisions (standards-review/lawful.md §3, §4, §7). Severity: cookie-consent v3, privacy v5, terms v6 and company v5 are should, not must: a must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites, and none has them yet (cookie-consent 2 confirmed met and 3 not met; privacy and terms no confirmed not-met site; company never labelled). Back to must when it has the labels. cookie-consent v3 (tightened): a tracker served from the site's own host is known by its own file and cookie names (Exactag's exactag.js and exactag_* cookies through a first-party subdomain, as on manufactum.de, now fail); and Consent Mode's cookieless ping (gcs=G100) sent before any choice counts as tracking, as the EDPB's Guidelines 2/2023 read Art. 5(3) of the ePrivacy Directive. company v5 (loosened): a site that shows a name, an address and an e-mail address but no legal form and no register ID is couldn't check, not fail: a trader in no register needs neither (Directive 2000/31/EC Art. 5(1)(d)), and the check can't tell it from a company that hides its entry. terms v6, withdrawal-function v2 and accessibility-statement v5 (loosened): a price-list word (Preise, pricing, cenník) is a sign of selling only as a link's whole text or a path's segment, since 'Preise' is also prizes ('Preise & Auszeichnungen' made alnatura.de, which sells nothing online, a shop)."
   - version: 1
     date: 2026-12-12
     change: [moved, added, fixed-false-positive, loosened, tightened, editorial]

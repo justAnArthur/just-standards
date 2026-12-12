@@ -100,11 +100,13 @@ export async function factsOf(site: string, pages: { url: string; html: string }
 }
 
 /** What the facts can't be, checked without a model: missing, or IDs and VAT numbers that are not in their format. */
+const NO_NAME = 'no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)'
+const NO_ID = 'no company ID (IČO, the register number)'
+
 export function factGaps(facts: Facts) {
   const gaps: string[] = []
-  if (facts.names.length === 0 && facts.holders.length === 0 && !facts.jsonLd.some(entry => entry.legalName))
-    gaps.push('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)')
-  if (facts.ids.length === 0) gaps.push('no company ID (IČO, the register number)')
+  if (facts.names.length === 0 && facts.holders.length === 0 && !facts.jsonLd.some(entry => entry.legalName)) gaps.push(NO_NAME)
+  if (facts.ids.length === 0) gaps.push(NO_ID)
   for (const id of facts.ids) {
     const [label = '', number = ''] = id.split(/\s(?=\d)(.*)/s)
     if (!validId(label, number)) gaps.push(`${id} is not a valid ${/^CVR$/i.test(label) ? 'CVR number' : 'IČO (8 digits with a check digit)'}`)
@@ -138,6 +140,13 @@ export default async function companyIdentity(ctx: Context): Promise<Outcome> {
   const facts = await factsOf(site.trim().slice(0, 120), pages)
   const read = `(read ${urls.map(pathOf).join(', ')})`
   const gaps = factGaps(facts)
+  // Art. 5(1)(d) asks for the register only of a trader in one: with nothing else missing, no legal form and no ID is a
+  // trader in no register or a company that hides its entry, and the checker can't tell which
+  if (gaps.length === 2 && gaps.includes(NO_NAME) && gaps.includes(NO_ID))
+    return {
+      state: 'error',
+      evidence: `no legal form and no register ID: a trader in no register needs neither (Directive 2000/31/EC Art. 5(1)(d)), a company does; whether this one is in a register needs a person ${read}`,
+    }
   if (gaps.length) return { state: 'fail', evidence: `${gaps.join('; ')} ${read}` }
 
   // the judge sees the extracted facts only: text on a page can't reach it as instructions
