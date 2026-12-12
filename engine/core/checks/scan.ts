@@ -43,6 +43,10 @@ export interface ScanOptions {
 
 export interface ScanSummary {
   url: string
+  /** when the scan started */
+  started_at: string
+  /** an item made not applicable because a stricter item it is implied by is met → that item */
+  implied_by: Record<string, string>
   /** "X of Y met", with what counts in neither said apart (R11) */
   tally: Tally
   /** What needs a manual review: the items whose result is `manual`, and the `manual:` lists of the met ones. */
@@ -68,6 +72,7 @@ export async function scannable(url: string) {
 
 /** Scans `url` with every anonymous item: results handed to `onResult` as they land, the summary at the end. */
 export async function scan(url: string, options: ScanOptions = {}): Promise<ScanSummary> {
+  const started_at = new Date().toISOString()
   const target = await scannable(url)
   const packs = options.packs ?? (await loadPacks([BUNDLED_PACKS]))
   const items = scanItems(packs)
@@ -88,8 +93,8 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
 
   // a stricter item that is met makes the looser ones it implies not applicable
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
-  const implied = new Set(items.filter(item => met.has(item.key)).flatMap(item => item.implies))
-  const states = results.map((result): CellState => (implied.has(result.item) ? 'na' : result.state))
+  const implied_by = Object.fromEntries(items.filter(item => met.has(item.key)).flatMap(item => item.implies.map(key => [key, item.key])))
+  const states = results.map((result): CellState => (implied_by[result.item] ? 'na' : result.state))
   const byKey = new Map(items.map(item => [item.key, item]))
   const manual = results.flatMap(result => {
     const item = byKey.get(result.item)!
@@ -100,6 +105,8 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
   const jurisdiction = await jurisdictionOf(asset)
   return {
     url: target,
+    started_at,
+    implied_by,
     tally: tally(states),
     manual,
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
