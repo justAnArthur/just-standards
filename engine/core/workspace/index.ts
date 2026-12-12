@@ -28,6 +28,7 @@ export {
 } from './schema.ts'
 export type {
   Asset,
+  AxeFilter,
   BrowserExpect,
   Crawler,
   CrawlExpect,

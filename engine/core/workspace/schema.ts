@@ -146,15 +146,29 @@ export type GithubExpect = z.infer<typeof GithubExpect>
 const Impact = z.enum(['minor', 'moderate', 'serious', 'critical'])
 
 /**
+ * Which axe violations an item answers for: those with one of `impact`, and, when given, of one of `rules` (axe rule
+ * ids, `color-contrast`) and with one of `tags` (`wcag143`, `EN-9.1.4.3`). Several items can split axe's rules between
+ * them: each keeps to its own success criteria, with its own basis and recipe.
+ */
+const AxeFilter = z
+  .object({
+    impact: z.array(Impact).min(1).default(['serious', 'critical']),
+    rules: z.array(z.string().min(1)).min(1).optional(),
+    tags: z.array(z.string().min(1)).min(1).optional(),
+  })
+  .strict()
+export type AxeFilter = z.infer<typeof AxeFilter>
+
+/**
  * Assertions over what a `browser` visit collected, on every page visited:
- * - `axe`: no violation of WCAG 2.2 A/AA rules with one of `impact`;
+ * - `axe`: no violation of WCAG 2.2 A/AA rules with one of `impact` (and of its `rules` and `tags`, see AxeFilter);
  * - `console`: no `console.error` or uncaught exception, except messages matching `ignore`;
  * - `transfer`: bytes over the wire (compressed, headers included) of everything the page loaded, and of its scripts;
  * - `trackers`: before any interaction, no request to a known tracker and no tracker or third-party cookie
  *   (`engine/core/checks/web/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
  */
 const BrowserExpect = z.union([
-  z.object({ axe: z.object({ impact: z.array(Impact).min(1).default(['serious', 'critical']) }) }).strict(),
+  z.object({ axe: AxeFilter }).strict(),
   z.object({ console: z.object({ ignore: z.string().optional() }) }).strict(),
   z.object({ transfer: z.object({ total_kb: z.number().positive().optional(), js_kb: z.number().positive().optional() }) }).strict(),
   z.object({ trackers: z.object({ allow_cookies: z.string().optional() }) }).strict(),

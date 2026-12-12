@@ -1,5 +1,5 @@
 export { canLaunch, closeBrowser, visit } from './browser.ts'
-export type { Focus, Visit } from './browser.ts'
+export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './consent.ts'
 export type { ConsentButton } from './consent.ts'
 export {
