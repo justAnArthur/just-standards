@@ -52,6 +52,21 @@ test("a Slovak price list's `od … €` doesn't read as Polish; a Polish page d
   expect(outcome.evidence).toContain('/pl: lang="sk", but the copy reads as Polish (pl)')
 })
 
+// a Slovak portal's menu: short headings full of `a`, `o`, `na`, `e-`, words Portuguese shares
+const menu =
+  '<nav>Úvod O portáli Pomoc Kontakt Zmena kontrastu Vyhľadať Titulná stránka Katalóg služieb Zvoľte poskytovateľa služby Ako začať Na stiahnutie Životné situácie Otázky a odpovede Všeobecná agenda Nájsť službu Vybrané e-služby Návody Sprievodca Tlač obsahu O portáli Tlačivá Slovník Inštitúcie Metodické usmernenia Úložisko formulárov Sťažnosti a petície Vyhlásenie o cookies Osobitné postupy Zverejnené služby Mapa stránok Aktuality o portáli a o službách na stiahnutie</nav>'
+const portuguese =
+  '<h1>Aluguer de carros</h1><p>Somos uma empresa de aluguer de carros em Lisboa. Os nossos carros estão disponíveis para famílias e empresas, com seguro incluído e sem custos escondidos. Pode levantar o carro no aeroporto ou na cidade, e também devolver pela manhã. Para mais informações, contacte-nos: não há reservas mínimas e os preços das viagens longas são mais baixos.</p>'
+const romance = site({ '/sluzby': html('', menu, 'sk'), '/pt': html('', portuguese, 'sk') })
+afterAll(() => romance.server.stop(true))
+
+test("a Slovak menu's `a`, `o`, `na` don't read as Portuguese; a Portuguese page declared sk still fails", async () => {
+  const outcome = await htmlLang(romance.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).not.toContain('/sluzby')
+  expect(outcome.evidence).toContain('/pt: lang="sk", but the copy reads as Portuguese (pt)')
+})
+
 describe('manual', () => {
   test('a met result still lists what a person checks: carry their own lang', async () => {
     expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('carry their own lang')]))
