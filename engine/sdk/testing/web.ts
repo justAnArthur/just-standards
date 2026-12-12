@@ -1,3 +1,4 @@
+import './local.ts'
 import type { Context } from '../../core/checks/index.ts'
 import type { Business, LoadedItem } from '../../core/workspace/index.ts'
 

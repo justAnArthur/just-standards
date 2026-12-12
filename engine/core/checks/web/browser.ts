@@ -7,6 +7,7 @@ import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
 import { CHECK_HEADER, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
+import { assertPublic, guarding, guardProxy } from './guard.ts'
 import { env, hostEnv } from '../../env/index.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -96,13 +97,25 @@ function candidates(): LaunchOptions[] {
 let launched: Promise<Browser> | undefined
 let working: LaunchOptions | undefined
 
+/**
+ * With the private-address guard on (R7), Chromium sends every request through the guard's proxy, loopback included
+ * (Playwright adds `<-loopback>` to the bypass list): redirect hops, subresources, frames and workers each have their
+ * host checked, which request routing alone can't do (a route sees only the first URL of a redirect chain). WebRTC may
+ * not send UDP around the proxy.
+ */
+async function guardOptions(): Promise<LaunchOptions> {
+  if (!guarding()) return {}
+  return { proxy: { server: await guardProxy() }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] }
+}
+
 async function launch() {
+  const guard = await guardOptions()
   // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
-  if (working) return chromium.launch({ ...working, env: hostEnv(), headless: true })
+  if (working) return chromium.launch({ ...working, ...guard, env: hostEnv(), headless: true })
   const tried: string[] = []
   for (const options of candidates()) {
     try {
-      const browser = await chromium.launch({ ...options, env: hostEnv(), headless: true })
+      const browser = await chromium.launch({ ...options, ...guard, env: hostEnv(), headless: true })
       working = options
       return browser
     } catch (error) {
@@ -330,6 +343,17 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         await context.route('**/*', async route => {
           const request = route.request()
           const target = local(request.url())
+          // a preview's stand-in is fetched here, not by Chromium: checked here too
+          if (
+            target !== request.url() &&
+            /^https?:/.test(target) &&
+            (await assertPublic(target).then(
+              () => false,
+              () => true,
+            ))
+          ) {
+            return route.abort('blockedbyclient').catch(() => {})
+          }
           const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
           const headers = { ...request.headers(), ...extra }
