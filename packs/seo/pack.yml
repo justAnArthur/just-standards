@@ -1,5 +1,5 @@
 id: seo
-version: 9
+version: 10
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -26,6 +26,10 @@ items:
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: [severity, fixed-false-positive, tightened, editorial]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: canonical-self v4 (24 met, 0 not met); indexable v4 (6 met, 3 not met); internal-links v5 (5 met, 1 not met); robots v6 (5 met, 4 not met); titles v4 (6 met, 2 not met). canonical-self (fixed-false-positive, the other way: a miss): a page found by a link whose canonical names another URL is judged, though the crawl keeps such pages out of page standards, so a canonical to a URL answering 404 (danluu.com/simple-architectures/) fails. titles (fixed-false-positive): a link that lands on another host (lidl's /mla/ redirects to the sign-in page of accounts.lidl.com) isn't the site's page: the engine's crawl sample leaves it out. titles (fixed-false-positive): a <title> right in <html>, in a page that leaves <head> out as HTML allows (danluu.com's posts), is the page's title; a page served as a shell that JavaScript draws, title and all, is left to a person (manual), since Google renders JavaScript and reads a title a script sets (JavaScript SEO basics), and a site of shells is an error. indexable: what Googlebot gets from a page that refused the checker is left to a person (manual: Search Console's URL Inspection), never a pass. descriptions v3 (tightened): the title it must differ from is found in a page without <head> too. faq v4 (editorial): Google removed the FAQ rich result and its documentation (May 2026); the basis is Google's general structured data guidelines (don't mark up content readers of the page can't see) and schema.org FAQPage; the check is unchanged. Sources re-read and their locks updated: build-sitemap, schema.org BreadcrumbList, Organization and FAQPage."
   - version: 9
     date: 2026-12-12
     change: editorial

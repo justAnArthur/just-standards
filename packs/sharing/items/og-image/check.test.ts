@@ -71,7 +71,7 @@ test('junk: a blank placeholder, a huge file, HTML served as image/png, SVG and 
   expect(evidence).toContain('/og/gone.png answered 404 (on /gone)')
 })
 
-test("an image answering 403 to the checker isn't judged: the platforms' crawlers may get it", async () => {
+test("an image answering 403 to the checker isn't judged but left to a person: the platforms' crawlers may get it", async () => {
   const walled = site({
     ...files,
     '/': page('Acme', '/og/home.png'),
@@ -80,7 +80,7 @@ test("an image answering 403 to the checker isn't judged: the platforms' crawler
   })
   const outcome = await ogImage(walled.ctx())
   walled.server.stop(true)
-  expect(outcome.state).toBe('pass')
+  expect(outcome.state).toBe('manual')
   expect(outcome.evidence).toContain('/og/walled.png answered 403 to the checker')
   expect(outcome.evidence).not.toContain('every page has a share picture')
   expect(outcome.evidence).toContain('every picture read is one platforms show')

@@ -77,5 +77,11 @@ export default async function indexable(ctx: Context): Promise<Outcome> {
   })
   const sample = `${asked.length} of ${pages.length} pages are the home page or in the sitemap; ${clean.length - unread} asked for again as Googlebot${unread ? `, ${unread} refused to the checker's address (not judged)` : ''}`
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})` }
+  // what Googlebot gets from the refused pages wasn't measured: a person reads it in Search Console's URL Inspection
+  if (unread)
+    return {
+      state: 'manual',
+      evidence: `no noindex on the pages the site asks to be indexed, for a browser; what Googlebot gets from ${unread} of them wasn't read: check them with Search Console's URL Inspection (${sample})`,
+    }
   return { state: 'pass', evidence: `no noindex on the pages the site asks to be indexed (${sample})` }
 }

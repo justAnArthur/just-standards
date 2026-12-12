@@ -24,11 +24,29 @@ export const primary = (code: string | undefined) => code?.trim().split(/[-_]/)[
 
 const englishNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
 
-/** A language code Intl knows, with an optional script and region: `sk`, `en-GB`, `fo`; not `xx`, `it-sluzby` or `blog`. */
+/** The English names of the languages with a two-letter code (ISO 639-1). */
+const twoLetterNames = new Set(
+  Array.from({ length: 26 * 26 }, (_, i) => {
+    const code = String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26))
+    try {
+      return englishNames.of(code)
+    } catch {
+      return undefined
+    }
+  }).filter(Boolean),
+)
+
+/**
+ * A language code Intl knows, with an optional script and region: `sk`, `en-GB`, `fo`, `ach`; not `xx`, `it-sluzby` or
+ * `blog`. A three-letter code is a language tag only for a language without a two-letter one (RFC 5646 §2.2.1): `mac`
+ * and `ara` are ISO 639-2 spellings of `mk` and `ar`, not tags, so a product page `/mac/` is no Macedonian home.
+ */
 export function isLanguage(code: string) {
   if (!/^[a-z]{2,3}([-_][a-z]{4})?([-_]([a-z]{2}|\d{3}))?$/i.test(code)) return false
+  const language = primary(code)
   try {
-    return englishNames.of(primary(code)) !== undefined
+    const name = englishNames.of(language)
+    return name !== undefined && (language.length === 2 || !twoLetterNames.has(name))
   } catch {
     return false
   }

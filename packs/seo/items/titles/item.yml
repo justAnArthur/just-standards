@@ -1,12 +1,12 @@
 id: titles
-version: 3
+version: 4
 title: Every page has its own title
 label: titles
 why: the title is the blue link in search results, the name an AI answer gives a page and the tab's name; a page without one, with a placeholder, or with one template title on every page names nothing (WCAG 2.4.2 asks every page for a title that describes it). Google sets no length, so a long or short title is reported to improve, not failed
 applies_to: [website]
 group: page
 tags: [seo, sharing]
-severity: must
+severity: should
 strength: format
 scope: crawl
 owner_role: seo

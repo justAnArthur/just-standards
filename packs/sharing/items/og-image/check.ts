@@ -33,8 +33,11 @@ export default async function ogImage(ctx: Context): Promise<Outcome> {
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
   if (unread.length === images.length && images.length) return { state: 'error', evidence: `no share picture could be read: ${some(unread, 2, ', ')}` }
   const sizes = [...new Set(judged.map(({ size }) => (size ? `${size.width}×${size.height}` : '')).filter(Boolean))]
-  return {
-    state: 'pass',
-    evidence: `${unread.length ? 'every picture read is one platforms show' : 'every page has a share picture'} under ${megabytes(MAX_BYTES)}: ${some(sizes, 3, ', ')} (${sample})${also}`,
-  }
+  // a picture the checker couldn't read may well reach the platforms: a person opens it in a platform's preview tool
+  if (unread.length)
+    return {
+      state: 'manual',
+      evidence: `every picture read is one platforms show, under ${megabytes(MAX_BYTES)}: ${some(sizes, 3, ', ')} (${sample})${also}: check those in a platform's share preview (LinkedIn Post Inspector, Facebook Sharing Debugger)`,
+    }
+  return { state: 'pass', evidence: `every page has a share picture under ${megabytes(MAX_BYTES)}: ${some(sizes, 3, ', ')} (${sample})` }
 }

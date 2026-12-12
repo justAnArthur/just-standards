@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 9
+version: 10
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -14,6 +14,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: [severity, loosened, tightened, fixed-false-positive]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: ai-crawlers v4 (6 met, 3 not met); server-rendered v6 (6 met, 2 not met). ai-crawlers (loosened): ChatGPT-User shut out by robots.txt is reported, not failed: OpenAI's bots page (re-read, lock updated) says robots.txt rules may not apply to it and it isn't used to decide what appears in ChatGPT search. (tightened) A refusal or challenge to some crawlers' user agents from the checker, or a browser turned away so cloaking can't be compared, is left to a person (manual), never a pass. llms-txt v4 (fixed-false-positive): the file read is the most specific one that covers the asset, under its own path first and then each parent's up to /llms.txt, as llms.txt says (\"a file covers the URLs under its path, and where more than one file applies, agents should use the most specific one\"). server-rendered (tightened): short pages a visit had no time to render are left to a person (manual), never a pass."
   - version: 9
     date: 2026-12-12
     change: [added, fixed-false-positive, tightened, editorial]

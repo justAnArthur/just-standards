@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { site } from 'just-standards/sdk/testing/web'
 import { bilingual, monolingual } from '../../fixture.ts'
-import { localesOf } from '../../locales.ts'
+import { isLanguage, localesOf } from '../../locales.ts'
 import localesReachable from './check.ts'
 
 const good = bilingual(true)
@@ -25,6 +25,14 @@ describe('localesOf', () => {
       ['de', 'https://acme.sk/de', 'switcher'],
       ['cs', 'https://acme.sk/cs', 'switcher'],
     ])
+  })
+
+  test("a product called Mac is no Macedonian: a three-letter code whose language has a two-letter one isn't BCP 47", async () => {
+    const html = `<html lang="en-US"><head><link rel="alternate" hreflang="de-DE" href="/de/"></head>
+      <body><nav><a href="/mac/">Mac</a><a href="/ipad/">iPad</a></nav></body></html>`
+    const locales = await localesOf('https://www.apple.com/', html)
+    expect(locales.map(l => l.code)).toEqual(['en-US', 'de-DE'])
+    expect(['mac', 'ara', 'eng', 'mk', 'ach', 'fil', 'ast'].map(isLanguage)).toEqual([false, false, false, true, true, true, true])
   })
 })
 

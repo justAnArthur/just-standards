@@ -1,7 +1,7 @@
 {
   "https://developers.google.com/maps/documentation/urls/get-started": {
-    "sha256": "0107153d40aae7203002d1644fc75413382a0d3690856df64e0f171c3a1a4fc6",
-    "checked_at": "2026-12-06T22:26:21.436Z",
+    "sha256": "f1b7dbc513f1221a61f3b2926332dca1e5c605a132f1708a66bbccb4cb697ea3",
+    "checked_at": "2026-12-12T22:09:57.898Z",
     "items": [
       "local-business/map-link"
     ]
@@ -22,22 +22,22 @@
     ]
   },
   "https://schema.org/AutoRental": {
-    "sha256": "8890ed01511918a4638c12979806cf51522e0302f2d27e314223d8da9a5c7cf8",
-    "checked_at": "2026-11-21T12:16:44.551Z",
+    "sha256": "c3f9c12b4ff11676701659cc10db1d4f184a0debcb869d2b68dbe2b6813d775d",
+    "checked_at": "2026-12-12T22:09:57.224Z",
     "items": [
       "local-business/locations-schema"
     ]
   },
   "https://schema.org/LocalBusiness": {
-    "sha256": "2fd66c9d73d1ae04588bb55b9a44d6138fe1575abab6f192d542acbb67febf35",
-    "checked_at": "2026-11-21T12:16:44.734Z",
+    "sha256": "eb93a14696dcc90908b16e2127d6c44e024af226e65e0c5765cad7d935c8b758",
+    "checked_at": "2026-12-12T22:09:57.435Z",
     "items": [
       "local-business/locations-schema"
     ]
   },
   "https://schema.org/specialOpeningHoursSpecification": {
-    "sha256": "296d90d152a612aeb73fcc0871d3b78f9ce6547a597b30c17432298073a63d99",
-    "checked_at": "2026-11-21T12:08:17.786Z",
+    "sha256": "6f477c9ea51f9626ff21e078384fe23b2cdd57b9e85888a895df06fcbd375a99",
+    "checked_at": "2026-12-12T22:09:56.836Z",
     "items": [
       "local-business/hours-current"
     ]

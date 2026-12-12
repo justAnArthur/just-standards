@@ -18,13 +18,12 @@ Found answers "Can search engines and AI agents find, read and cite it?" Its pac
 - **Three musts became shoulds.** Google says none of these is required: `seo/sitemap` (a small, well-linked site may not need one), `seo/canonical-host` (search engines pick a canonical themselves), and the 1200×630 shape of `sharing/og-image`, which moved to the new should `sharing/og-image-shape`.
 - **Six items were added:** `seo/crawlable-links`, `seo/link-text`, `seo/structured-data`, `seo/snippets`, `ai-visibility/markdown` and `sharing/og-image-shape`.
 - **Two AI items declared `cost: free` while calling the judge.** These are `ai-visibility/answers` and `local-business/hours-current`, which call it through `askAbout`. Both are fixed. The validate scan misses this path; it is written up for the engine.
-- **The precision bar** (at least 5 met and 5 not-met labels per must, zero false positives) is reached for some musts only. The table below says which; where it isn't, the gap is named.
+- **The precision bar decides v1's severity.** A must stays must only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels, as an independent verifier re-checked them live. Only `sharing/og-image` reaches it (6 met, 9 not met). The other eleven Found musts ship as should in v1, with a `severity` changelog entry: "back to must when it has the labels" (see "The bar").
+- **A check never passes what it couldn't measure.** Where a firewall, a JavaScript shell or a page the visit couldn't render keeps part of a cell from being measured, the cell is `manual`, and with nothing measured it is an `error` (see "Decisions").
 
-The commits on this branch, with Conventional Commits scoped `packs`:
-- `03ce332`: the first pass, with sources honoured and new items;
-- `5e1a2f2`: the musts' false positives, after the first measurement;
-- `15af9c6`: `seo/snippets`;
-- the last commit: this file and the second measurement.
+The commits, with Conventional Commits scoped `packs`:
+- on `claude/review-found-96eb94` (merged): `0e0199b`, the first pass, with sources honoured and new items; `dce5521`, the musts' false positives after the first measurement; `583bcfd`, `seo/snippets`; `9ced92a`, this file and the second measurement; then the PR review's fixes;
+- on `review/found-decisions`: the verifier's labels, the bar applied to severity, the check fixes found by the verifier, the decisions below and the re-read sources.
 
 ## The references, as read on 2026-12-12
 
@@ -372,15 +371,15 @@ Every new item has a recipe with "Owning layer" and "Forbidden shortcuts", a met
 Written in full in the shared notes, `found-engine-asks.md`:
 
 1. `validate`'s AI scan misses `askAbout`.
-2. An SDK fake judge for met fixtures.
+2. An SDK fake judge for met fixtures. Done: `just-standards/sdk/testing/judge` (PR #72), and the packs import it.
 3. One robots.txt parser in the SDK, instead of two copies.
 4. A `manual:` list for `ai-crawlers` ("the firewall lets the real crawlers in") and `structured-data`, once the `manual` state ships.
-5. `isLanguage` accepting ISO 639-2 bibliographic codes, which turned Apple's `/mac/` into Macedonian.
+5. `isLanguage` accepting ISO 639-2 bibliographic codes, which turned Apple's `/mac/` into Macedonian. Fixed in this review (RFC 5646 §2.2.1).
 6. `detectLanguage` guessing a language it has no words for.
 7. `resolve('/', url)` is not the origin's root.
 8. `same_for_ua` spoofing crawlers from the checker's address.
 
-Point 5 still affects the `multilingual` feature and every `i18n` cell on such a site: until it is fixed, apple.com is wrongly multilingual-with-Macedonian.
+Point 4: the `manual` state has shipped, and the Found items now return it where a firewall keeps part of a cell from being measured (decision 2). A crawl that follows a link onto another host (an SSO sign-in page) kept that page as the site's; `sampled` now leaves it out (fixed in this review).
 
 ## Proposed, not built
 
@@ -395,7 +394,7 @@ Point 5 still affects the `multilingual` feature and every `i18n` cell on such a
 
 ## The precision bar
 
-**How it was measured.** Every Found item ran with the CLI (`standards check --json`) on 28 real sites on 2026-12-12. It was live, not recorded, because the recorded corpus (row 9) doesn't exist yet. Afterwards, `ai-crawlers` and `seo/robots` ran on 8 news and Q&A sites, picked because many block AI bots. The first run (before the fixes) found the false positives listed under "What changed". The tables are the last run, with the fixes in.
+**How it was measured.** On 2026-12-12, every Found item ran with the CLI (`standards check --json`) on 28 real sites, live rather than recorded. A recorded corpus (row 9) doesn't exist yet. `ai-crawlers` and `seo/robots` also ran on 8 news and Q&A sites, chosen because many of them block AI bots. The first run, before the fixes, found the false positives listed under "What changed".
 
 - **The sites:** alza.sk, anthropic.com, apple.com, basecamp.com, berkshirehathaway.com, billa.sk, bratislava.sk, danluu.com, mojadm.sk, dpb.sk, example.com, gov.uk, news.ycombinator.com, kfc.sk, lidl.sk, llmstxt.org, mcdonalds.sk, mozilla.org, ora.ai, shopify.com, sixt.sk, starbucks.com, stripe.com, vercel.com, visitbratislava.com, web.dev, wikipedia.org and zssk.sk.
 - **The news and Q&A sites:** bbc.com, edition.cnn.com, theguardian.com, reuters.com, nytimes.com, washingtonpost.com, medium.com and quora.com.
@@ -403,49 +402,87 @@ Point 5 still affects the `multilingual` feature and every `i18n` cell on such a
   - kfc.sk doesn't resolve, and sixt.sk's certificate doesn't match its name; every item reported `error`.
   - nytimes.com and reuters.com refused the checker's plain request, and washingtonpost.com timed out (ai-crawlers `error`).
 
-**Who labelled.** Every label below was proposed by this session, an agent, from the evidence. Where the evidence alone wasn't enough, the label was checked against the live site (curl, or a browser), and those are marked "verified". The architecture asks a person to confirm each label (O1); none is confirmed yet. Where the session couldn't tell, the label says "needs a person" and doesn't count.
+**Who labelled.** This session, an agent, proposed every label from the check's evidence. An independent verifier, another agent, then re-checked each proposed label against the live site the same day (curl, urllib and headless Chromium). The verifier's verdicts are below:
+- **confirmed:** the verifier reached the same label;
+- **disagrees:** the verifier reached the other label;
+- **needs a person:** the verifier couldn't tell, or the evidence conflicts;
+- **verifier's own verdict:** where this session proposed "needs a person", the verifier's verdict is given apart. It doesn't count toward the bar, because a label proposed as unsure isn't upgraded to reach a count.
 
-### Per must: labels and false positives
+On crawl-scope items, "met" means the sample read was clean (10 to 30 pages, given per row in the verifier's notes). It doesn't mean the whole site is clean.
 
-| Must | Met (proposed) | Not met (proposed) | Needs a person | False positives in the last run | Bar (5 met, 5 not met, 0 FP) |
+### The bar, and what ships as must in v1
+
+A must ships as must in v1 only when it has zero false positives on at least 5 confirmed met and 5 confirmed not-met labels. A must without the labels ships as should, with a `severity` changelog entry: "back to must when it has the labels". Only `sharing/og-image` reaches the bar.
+
+| Must | Confirmed met | Confirmed not met | False positives (confirmed labels) | v1 severity |
+|---|---|---|---|---|
+| `sharing/og-image` | 6 | 9 | 0 | **must** |
+| `seo/indexable` | 6 | 3 | 0 | should (v4) |
+| `seo/robots` | 5 | 4 | 0 | should (v6) |
+| `seo/internal-links` | 5 | 1 | 0 | should (v5) |
+| `seo/titles` | 6 | 2 | 0 | should (v4) |
+| `seo/canonical-self` | 24 | 0 (1 disagrees: a miss) | 0 | should (v4) |
+| `ai-visibility/ai-crawlers` | 6 | 3 | 0 | should (v4) |
+| `ai-visibility/server-rendered` | 6 | 2 | 0 | should (v6) |
+| `sharing/og-tags` | 6 | 1 | 0 | should (v5) |
+| `i18n/hreflang` | 3 | 2 | apple (fixed) | should (v5) |
+| `i18n/locales-reachable` | 5 | 0 | apple (fixed); mozilla, the verifier disagrees (below) | should (v7) |
+| `local-business/locations-schema` | — | — | — (no site in the corpus has locations) | should (v4) |
+
+### Per must: the verifier's verdicts
+
+| Must | Confirmed met | Confirmed not met | Disagrees | Needs a person | Verifier's own verdict (proposed "needs a person") |
 |---|---|---|---|---|---|
-| `seo/indexable` | basecamp, mozilla, stripe, vercel, webdev, wikipedia | anthropic (verified: `/legal/inbound-services-agreement` is in the sitemap with `noindex, nofollow`), billa (verified: sitemap products with `noindex,nofollow`), govuk (a tribunal decision in the sitemap with noindex) | — | 0 | not reached: 3 not met |
-| `seo/robots` | reuters (an allowlist: `*` shut, Googlebot and Bingbot open), cnn, medium, quora, vercel, stripe | bbc (verified: `Disallow: /newsround` while the sitemap lists /newsround pages), govuk (verified: `/search/all` in the sitemap and disallowed), shopify (9 sitemap URLs disallowed), nytimes (verified: `/wirecutter/data-requests`) | guardian (robots.txt answers 403 to curl) | 0, after the allowlist fix (reuters failed before it) | not reached: 4 not met |
-| `seo/internal-links` | basecamp, mozilla, stripe, vercel, webdev | danluu (verified: `/no-slow/github.com/danluu/fre/` and other relative links missing `https://`), shopify (404s from blog posts), zsr (`/sparnight-and-sparday-pkp/` 404), alza (`/alza-dni-december-…/1-p2.htm` 404) | — | 0 | not reached: 4 not met |
-| `seo/titles` | basecamp, mozilla, stripe, vercel, webdev, govuk | danluu (verified: no `<title>` on any page), hn (verified: `/item` answers 200 "No such item." without a title), berkshire (`/wesco/WescoHome.html` has none) | starbucks, mojadm.sk, lidl, apple (titles may be set by JavaScript; the item reads the served HTML) | 0 known; 4 open | not reached: 3 not met, 4 open |
-| `seo/canonical-self` | all 26 sites that answered | none in the corpus | — | 0 (the first run failed 9 sites on a missing canonical or a store URL naming its current URL) | not reached: no not-met site |
-| `ai-visibility/ai-crawlers` | anthropic, apple, mozilla, stripe, medium (it shuts the training crawlers only: reported), billa | bbc (verified: `OAI-SearchBot`, `ChatGPT-User`, `PerplexityBot`, `Claude-SearchBot` disallowed), cnn (verified: one group disallowing every AI agent), quora (verified) | guardian (its robots.txt answers 403 to curl; the check read `Claude-SearchBot` disallowed) | 0 (the first run failed alza on account pages shut to every crawler) | not reached: 3 not met |
-| `ai-visibility/server-rendered` | anthropic, apple, billa, mozilla, mcd, basecamp | example.com (verified in a browser: it draws its translations with JavaScript), mojadm.sk (product h1s drawn by JavaScript), lidl (product pages: 32–37 % of the shown words served) | bratislava (its search page drawn by JavaScript: is a search page a finding?), starbucks (the browser visit got a 403: the engine reports it as not met, see the engine asks) | 1 open (starbucks), from the engine's browser kind | not reached |
-| `sharing/og-image` | anthropic, basecamp, govuk, mozilla, shopify, stripe, alza | berkshire, danluu, example, hn (no og:image), apple and ora (the og:image answers 404), billa (a relative og:image), bratislava and mcd (an empty og:image) | — | 0 | **reached** (7 met, 9 not met), pending a person's confirmation |
-| `sharing/og-tags` | anthropic, apple, basecamp, stripe, vercel, mozilla (the root's og:url names `/en-US/`, the same page: reported) | starbucks (verified: og:url `https://s00106pappcastprodslate00.azurewebsites.net/`, og:type `company`) | — | 0 (mozilla failed before the same-page fix) | not reached: 1 not met |
-| `i18n/hreflang` | shopify, stripe, zsr | visitbratislava (an hreflang code naming two URLs), web.dev (verified: `pt-BR-cn` is no language code), govuk (a switcher to Welsh, no hreflang) | apple (the `/mac/` engine bug), alza and mozilla (alternates that "don't link back": not verified), bratislava (alternates in the sitemap only) | 1 known (apple), from the engine | not reached |
-| `i18n/locales-reachable` | alza, shopify, stripe, visitbratislava, web.dev, zsr | mozilla (`/ach/`, `/br/` in hreflang redirect to English) | apple (the engine bug), govuk (is `/cymraeg` the Welsh home?) | 1 known (apple), from the engine | not reached |
-| `local-business/locations-schema` | — | — | — | — | not reached: no site in the corpus has the `locations` feature; a corpus of local businesses is needed |
+| `seo/indexable` | basecamp, mozilla, stripe, vercel, web.dev, wikipedia | anthropic (`/legal/inbound-services-agreement` in the sitemap, `noindex, nofollow`), billa (sitemap products with `noindex,nofollow`), gov.uk (tribunal decisions in the sitemap, noindex) | — | — | — |
+| `seo/robots` | cnn, medium, quora, vercel, stripe | bbc (`Disallow: /newsround`, /newsround pages in the sitemap), gov.uk (`/search/all` in the sitemap and disallowed), shopify (`*/webinar/record-attendance$`), nytimes (`/wirecutter/data-requests`) | — | reuters (Googlebot's own disallows; every sitemap answers 401, so conflicts can't be checked) | guardian: met (robots.txt 200 to urllib, 419 sitemap URLs, 0 disallowed) |
+| `seo/internal-links` | basecamp, mozilla, stripe, vercel, web.dev | danluu (`/no-slow/` links `github.com/danluu/fre/` without a scheme, a 404) | — | shopify (not reproduced: about 870 blog links, no 404), zssk (`/sparnight-and-sparday-pkp/` is a 404, but no page linking to it was found), alza (Cloudflare challenge) | — |
+| `seo/titles` | basecamp, mozilla, stripe, vercel, web.dev, gov.uk | danluu (the home page has no `<title>`; the posts have titles), berkshire (`/wesco/WescoHome.html` has none) | — | hn (the titleless pages found are noindex login interstitials, disallowed in robots.txt) | lidl: met (the check had failed `/mla/`, a link that redirects to the sign-in page on accounts.lidl.com: fixed, see below); starbucks, mojadm.sk: needs a person (titles set by JavaScript, decided below); apple: needs a person (`/shop/browse/overlay/store/specialist`, a modal fragment with an empty title even when rendered: is a fragment a page?) |
+| `seo/canonical-self` | anthropic, apple, basecamp, berkshire, billa, bratislava, dpb, example, gov.uk, hn, lidl, llmstxt, mcd, mojadm, mozilla, ora, shopify, starbucks, stripe, vercel, visitbratislava, web.dev, wikipedia, zssk | — | danluu: not met (`/simple-architectures/` names `/simple-architecture`, a 404; the check missed it, now fixed) | alza (challenge) | — |
+| `ai-visibility/ai-crawlers` | anthropic, apple, mozilla, stripe, billa, medium (training crawlers only) | bbc, cnn, quora (search and assistant agents disallowed) | — | — | guardian: not met (`Disallow: /` for PerplexityBot, Claude-SearchBot, Claude-User) |
+| `ai-visibility/server-rendered` | anthropic, apple, billa, mozilla, mcd, basecamp | mojadm.sk (product pages serve 0 words, render about 3,000), lidl (product pages serve 26 % and 48 % of the rendered words) | — | example.com (are translations of the served sentence drawn by `/s.js` missing content?) | starbucks: not met (`/menu` serves empty HTML and renders by JavaScript: no 403 was involved, as this review had said); bratislava: needs a person (a search page drawn by JavaScript) |
+| `sharing/og-image` | anthropic, basecamp, gov.uk, mozilla, shopify, stripe | berkshire, danluu, example, hn (no og:image), apple, ora (the og:image answers 404), billa (relative), bratislava, mcd (empty) | — | alza (challenge) | — |
+| `sharing/og-tags` | anthropic, apple, basecamp, stripe, vercel, mozilla | starbucks (og:url on an Azure staging host, og:type `company`) | — | — | — |
+| `i18n/hreflang` | shopify, stripe, zssk | web.dev (`pt-BR-cn`, `es-419-cn`, two x-defaults), gov.uk (a Welsh version linked, no hreflang) | — | visitbratislava (not reproduced) | apple: met (the check's fail was the engine reading `/mac/` as Macedonian: fixed); mozilla: met, but see below; bratislava: met (hreflang in the sitemap, reciprocal); alza: needs a person |
+| `i18n/locales-reachable` | shopify, stripe, visitbratislava, web.dev, zssk | — | mozilla: met (see below) | alza (challenge) | apple: met (the same `/mac/` fix); gov.uk: needs a person (is `/cymraeg` the Welsh home?) |
 
-What this shows:
-- Measured this way, the musts that changed show 0 false positives of their own. The two left are the engine's: the `/mac/` language and a browser 403 becoming not met.
-- The bar's 5 not-met labels are reached only for `sharing/og-image`. Well-run sites meet most Found musts. The corpus needs more small business sites, and a local-business set, to reach 5 not-met labels per must.
-- `seo/titles` has an open question (below) before it can be called precise on single-page apps.
+**Mozilla stays "needs a person" on both i18n items.** The verifier read the alternates of `/en-US/`. The check reads the root, which answers the checker with 200 and no redirect. On the root, the "Mozilla Global" page lists 81 hreflang alternates, among them `ach`, `br`, `km`, `mk`, `scn` and `tl` (re-fetched 2026-12-12). Each of those answers the checker with a 302 to `/en-US/`, and `/scn/` ends in a 404. The localized homes such as `/de/` don't list the root among their alternates, so the root's set isn't reciprocal. That is what the check failed. Whether the root's page is what Google's crawler gets from its own address can't be told from here, so neither the check's label nor the verifier's counts. The check wasn't changed: it already counts only the locales a page offers, and these are offered on the root.
 
-## Open questions
+### What the fixes changed (2026-12-12, tests that failed before and pass after)
 
-1. **Titles on single-page apps.** `seo/titles` reads the HTML as served. Google renders JavaScript, and WCAG 2.4.2 judges the page a visitor sees. Should a title set only by JavaScript (starbucks, mojadm.sk) fail here, or only in `ai-visibility/server-rendered`, which judges served-versus-rendered? The proposal is to read the title from the browser visit and report "no title in the HTML as served" as a note.
-2. **A firewall's answers to the checker.** ai-crawlers (when only some crawlers are refused; all refused is an error), server-rendered, indexable, internal-links and og-image now report what a firewall gives the checker, instead of failing it. With the `manual` state (row 3), should those notes become `manual` cells ("check that the firewall lets verified bots in")?
-3. **`seo/canonical-self` without a not-met site.** All 26 sites passed. Wrong canonicals are rare on well-run sites; the corpus needs sites with a layout canonical pointing at the home page, which is a classic template bug.
-4. **`seo/sitemap` and `seo/canonical-host` as shoulds.** Both moved because Google says neither is required. Does the owner want a "found fast" must anyway, for example a sitemap required above 500 pages, as Google's own threshold suggests?
-5. **llms.txt in subpaths.** The spec lets `/docs/llms.txt` cover `/docs/`. Should `llms-txt` look for the most specific file under the asset's base path, or keep to `/llms.txt`?
-6. **The FAQ rich result.** Google shows FAQ rich results only for a few sites since 2023. `seo/faq` rests on the markup agreeing with the page, which AI answers read. Keep it in `seo`, or move it to `ai-visibility`?
-7. **Changed sources need a person to re-read.** `standards sources` reports these as changed since they were locked. This session read the OpenAI bots page today and found the item still in line, but didn't accept any changed source:
-   - `seo`: Google's build-sitemap guide; schema.org BreadcrumbList, Organization and FAQPage; Google's FAQPage guide.
-   - `ai-visibility`: OpenAI's bots page.
-   - `i18n`: Google's multi-regional sites guide.
-   - `local-business`: schema.org specialOpeningHoursSpecification, AutoRental and LocalBusiness; Google Maps URLs.
+- **`/mac/` is no Macedonian** (engine `isLanguage`). A three-letter code is a language tag only for a language without a two-letter code (RFC 5646 §2.2.1). `mac` and `ara` are ISO 639-2 spellings of `mk` and `ar`, so apple.com's Mac link no longer declares a language. Live, `i18n/hreflang` and `i18n/locales-reachable` now pass apple (137 locale homes answer 200). The `multilingual` feature reads the same languages.
+- **A link that leaves the site isn't the site's page** (engine `sampled`). Lidl's `/mla/` redirects to the sign-in page of accounts.lidl.com, which has no title. Live, `seo/titles` now passes lidl (18 pages).
+- **A canonical to a URL answering 404 fails, even on a page found by a link** (`seo/canonical-self`). The crawl keeps link-found pages that name another canonical out of page standards, and those are the very pages this item judges, so it now reads them. A fixture like danluu's `/simple-architectures/` fails. Live, danluu's 20-page sample didn't include that post, so the cell still depends on the sample.
+- **A `<title>` in a page that leaves out `<head>`** (`seo/titles`). HTML allows a page to leave `<head>` out, and danluu.com's posts do. Their titles count now. Live, danluu fails on the home page alone, as the verifier found.
 
-   Run `standards sources --update --pack <pack>` after reading them.
-8. **Google's shared training signal.** Google says it will support a shared machine-readable training-preference signal (`user-agent: __usage_ai-training`) in early 2027. ai-crawlers should read it as a training crawler when it lands.
+## Decisions (2026-12-12)
+
+Each open question is settled on what its cited source says. Where the source is silent, the answer is the one that never passes what the check couldn't measure.
+
+1. **Titles set only by JavaScript.** Google's "Understand JavaScript SEO basics" says "You can use JavaScript to set or change the meta description as well as the `<title>` element". `seo/titles` reads the HTML as served, so it may claim only what that HTML shows. A page served as a shell that a script draws (under 20 words of text as served, with a script) isn't failed for its title. It is left to a person (`manual`: open it in a browser). A site whose every page is a shell is an `error`. A page with real text and no title still fails (danluu's home page). Live: starbucks `manual` (4 menu pages), mojadm.sk `error`.
+2. **A firewall's answers to the checker.** The `manual` state has shipped. Where a firewall, or a page the visit couldn't render, keeps part of a cell from being measured, the cell is `manual`, never a pass ("a met item never claims more than it checked", packs/README.md). Where nothing could be measured, it is an `error`. This applies to:
+   - ai-crawlers: some crawlers refused or challenged, or a browser turned away so cloaking can't be compared;
+   - indexable: Googlebot's page refused to the checker (Search Console's URL Inspection);
+   - og-image: a picture answering 401 or 403 (a platform's share preview);
+   - server-rendered: short pages not rendered in time;
+   - titles: JavaScript shells.
+
+   `seo/internal-links` keeps a 401 or 403 as a note. RFC 9110 says a 401 means the request lacks valid credentials (§15.5.2), and a 403 that the server understood the request and refuses it (§15.5.4). That is an answer, not a broken link, so it was measured.
+3. **`seo/canonical-self` without a not-met site.** The verifier found one, danluu, which the check missed because the crawl kept the page out. Fixed (above). The item is should until it has 5 confirmed not-met labels.
+4. **`seo/sitemap` and `seo/canonical-host` stay should.** Google's "What is a sitemap" says "You might not need a sitemap if your site is small (about 500 pages or fewer)… comprehensively linked". That makes a sitemap conditional, and a check can't see how comprehensive the linking is. Google's "How to specify a canonical URL" says none of the methods is required. No "found fast" must is added.
+5. **llms.txt in subpaths.** llms.txt says a file sits "at the root path /llms.txt of a website or at any subpath", that "a file covers the URLs under its path", and that "agents should use the most specific one". `llms-txt` (v4, fixed-false-positive, with a test) now reads the most specific file covering the asset: under the asset's own path first, then each parent's, up to the root. Before, it read only the asset's own path, so it failed a docs asset at `/docs/` that the root's `/llms.txt` covers.
+6. **The FAQ rich result.** Google removed the FAQ rich result in May 2026, and its FAQ documentation now redirects to the updates page. `seo/faq` stays in `seo` (v4, editorial). Its basis is now Google's general structured data guidelines ("Don't mark up content that is not visible to readers of the page", Quality guidelines) and schema.org FAQPage. Its why no longer promises a search feature. It isn't moved to `ai-visibility`, because no cited source says AI answers read FAQPage.
+7. **Changed sources, re-read 2026-12-12; locks updated with `standards sources --update`:**
+   - **OpenAI's bots page.** It now says robots.txt rules "may not apply" to ChatGPT-User, and that ChatGPT-User "is not used to determine whether content may appear in Search". `ai-crawlers` now reports a ChatGPT-User block instead of failing it (loosened, with a test). OAI-SearchBot stays required: "Sites that are opted out of OAI-SearchBot will not be shown in ChatGPT search answers". Anthropic's and Perplexity's pages still say Claude-User and Perplexity-User follow the site's rules.
+   - **Google's build-sitemap guide.** It still gives 50 MB or 50,000 URLs and fully-qualified absolute URLs.
+   - **Google's multi-regional sites guide.** It still says to let the user switch the language, not to redirect on a guessed language, and that Google reads the language of the visible content.
+   - **schema.org BreadcrumbList, Organization and FAQPage, specialOpeningHoursSpecification, AutoRental and LocalBusiness; Google's Maps URLs guide.** Their definitions, and `api=1` for Maps URLs, are unchanged in substance.
+   - **Google's FAQPage guide.** Removed; see 6.
+8. **Google's shared training signal.** Not landed yet. `ai-crawlers` will read `__usage_ai-training` as a training crawler when Google documents it.
+
+Still for a person, not settled here: whether a modal fragment fetched by a link is a page (apple's `/shop/browse/overlay/store/specialist`), whether translations a script draws are missing content (example.com), whether a search page drawn by JavaScript counts (bratislava), and whether `/cymraeg` is the Welsh home (gov.uk).
 
 ## Where the work is
 
-- **Branch:** `claude/review-found-96eb94`, with commits scoped `packs`.
-- **Checks:** `bun engine/cli/standards.ts validate` passes (112 items), as do `bun test ./packs/seo ./packs/ai-visibility ./packs/sharing ./packs/i18n ./packs/local-business`, `bun run check` and `bun run lint`.
+- **Branches:** `claude/review-found-96eb94` (merged), then `review/found-decisions` for the decisions above, with commits scoped `packs`, `core` and `web`.
+- **Checks:** these all pass: `bun engine/cli/standards.ts validate`, `bun test ./packs/seo ./packs/ai-visibility ./packs/sharing ./packs/i18n ./packs/local-business ./engine/core/fix`, `bun run check`, `bun run lint` and `bun run format:check`.
 - **The measurement's raw results** are in the session's scratch folder, not in git.
