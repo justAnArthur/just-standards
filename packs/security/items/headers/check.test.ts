@@ -44,9 +44,9 @@ afterAll(() => {
 })
 
 describe('the rules', () => {
-  test('HSTS: a year and includeSubDomains', () => {
+  test('HSTS: a year; includeSubDomains is optional (RFC 6797 §6.1.2) and security/hardening-headers asks for it', () => {
     expect(hstsProblem('max-age=31536000; includeSubDomains; preload')).toBeUndefined()
-    expect(hstsProblem('max-age=31536000')).toContain('without includeSubDomains')
+    expect(hstsProblem('max-age=31536000')).toBeUndefined()
     expect(hstsProblem('max-age=86400; includeSubDomains')).toContain('under a year')
     expect(hstsProblem(null)).toBe('no Strict-Transport-Security')
   })
@@ -60,7 +60,7 @@ describe('the rules', () => {
 test('every response with the headers passes', async () => {
   const outcome = await headers(serve(() => GOOD))
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toBe('HSTS a year with includeSubDomains, nosniff and frame protection on 4 responses, 4 of them pages, a not-found path included')
+  expect(outcome.evidence).toBe('HSTS a year, nosniff and frame protection on 4 responses, 4 of them pages, a not-found path included')
 })
 
 test('junk: the headers on the home page only fail, naming the inner pages and the error page', async () => {
@@ -70,18 +70,23 @@ test('junk: the headers on the home page only fail, naming the inner pages and t
   expect(outcome.evidence).not.toContain('(/,')
 })
 
-test('junk: short HSTS without includeSubDomains and X-Frame-Options ALLOW-FROM fail', async () => {
+test('junk: HSTS under a year and X-Frame-Options ALLOW-FROM fail', async () => {
   const outcome = await headers(
     serve(() => ({
       ...GOOD,
-      'strict-transport-security': 'max-age=31536000',
+      'strict-transport-security': 'max-age=15768000; includeSubDomains',
       'content-security-policy': "default-src 'self'",
       'x-frame-options': 'ALLOW-FROM https://a.example',
     })),
   )
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('without includeSubDomains, so a subdomain')
+  expect(outcome.evidence).toContain('under a year')
   expect(outcome.evidence).toContain('not one browsers obey')
+})
+
+test('HSTS for a year without includeSubDomains passes: the spec makes it optional', async () => {
+  const outcome = await headers(serve(() => ({ ...GOOD, 'strict-transport-security': 'max-age=31536000' })))
+  expect(outcome.state).toBe('pass')
 })
 
 test('the hardening headers are not this item: without a referrer or permissions policy and with a versioned Server it passes', async () => {

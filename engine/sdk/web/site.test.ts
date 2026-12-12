@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { linksOf, reachable } from './links.ts'
 import { npmLatest } from '../code/npm.ts'
-import { anchorsOf, decoded, homePage, imagesOf, isHome, pool, short, some, tail } from './site.ts'
+import { anchorsOf, decoded, homePage, imagesOf, isHome, pool, short, some, srcsetUrls, tail } from './site.ts'
 import { html, site } from '../testing/web.ts'
 
 const web = site({
@@ -145,4 +145,20 @@ test('a link that is itself a footer element closes the footer count', async () 
     ['/a', true],
     ['/b', false],
   ])
+})
+
+test('srcsetUrls parses as the HTML standard does: no space after a comma, commas inside a URL, descriptors skipped', () => {
+  expect(srcsetUrls('https://i.test/a-150.jpg 150w,https://i.test/a-300.jpg 300w')).toEqual(['https://i.test/a-150.jpg', 'https://i.test/a-300.jpg'])
+  expect(srcsetUrls('/upload/w_100,h_100/a.jpg 1x, /upload/w_200,h_200/a.jpg 2x')).toEqual(['/upload/w_100,h_100/a.jpg', '/upload/w_200,h_200/a.jpg'])
+  // a URL ending in a comma ends its candidate; without a space after it, the comma is part of the URL
+  expect(srcsetUrls('a.jpg, b.jpg 2x')).toEqual(['a.jpg', 'b.jpg'])
+  expect(srcsetUrls('a.jpg,b.jpg 2x')).toEqual(['a.jpg,b.jpg'])
+  expect(srcsetUrls('  ')).toEqual([])
+  // the first `)` ends a parenthesis, they don't nest: after `((x)` the comma ends the candidate, so `b.jpg` is one
+  expect(srcsetUrls('a.jpg ((x) 2x, b.jpg 1x')).toEqual(['a.jpg', 'b.jpg'])
+})
+
+test('imagesOf keeps a Cloudinary srcset URL whole: its commas are part of the URL', async () => {
+  const images = await imagesOf('<img srcset="https://res.test/upload/w_100,h_100/a.jpg 1x, https://res.test/upload/w_200,h_200/a.jpg 2x">', 'https://a.test/')
+  expect(images[0]?.src).toBe('https://res.test/upload/w_100,h_100/a.jpg')
 })

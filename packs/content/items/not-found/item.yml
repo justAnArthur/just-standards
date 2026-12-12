@@ -10,6 +10,7 @@ severity: must
 strength: substance
 scope: pages
 aliases: [website/not-found, nextjs/error-pages]
+merged: [website/not-found, nextjs/error-pages]
 owner_role: engineering
 basis:
   kind: source

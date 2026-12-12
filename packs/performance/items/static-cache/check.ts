@@ -3,9 +3,12 @@ import { challenged } from 'just-standards/sdk/firewall'
 
 const YEAR_S = 31_536_000
 const DAY_S = 86_400
+/**
+ * Hashed assets read: a couple of scripts, stylesheets and others. One build names them and one rule caches them, so a
+ * sample of each kind stands for the rest; the evidence says when it is a sample. Unhashed scripts and stylesheets are
+ * each set up on their own (a platform's `/checkouts/internal/preloads.js` beside the theme's files), so all are read.
+ */
 const SAMPLE = 6
-/** Unhashed scripts and stylesheets read. */
-const PLAIN = 4
 /** Smaller text isn't worth compressing: Lighthouse's text-compression audit skips files under 1.4 KiB. */
 const MIN_COMPRESSIBLE = 1434
 const ENCODED = /\b(br|gzip|zstd|deflate)\b/i
@@ -52,7 +55,7 @@ function assetsOf(html: string, page: string) {
     if (!url.protocol.startsWith('http') || site(url.hostname) !== host || !/\.(m?js|css)$/.test(url.pathname) || hashed.has(url.href)) continue
     plain.add(url.href)
   }
-  return { hashed: [...hashed], plain: [...plain].slice(0, PLAIN) }
+  return { hashed: [...hashed], plain: [...plain] }
 }
 
 /** Why an unhashed script or stylesheet is downloaded again by a returning visitor, or undefined when it isn't. */
@@ -128,6 +131,7 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
 
   const assets = assetsOf(html, page.url)
   const urls = sample(assets.hashed)
+  const read = urls.length < assets.hashed.length ? `${urls.length} sampled of the ${assets.hashed.length}` : `${urls.length}`
   const [hashedRead, plainRead] = await Promise.all([
     Promise.all(urls.map(url => readAsset(url, headers => cacheProblem(headers.get('cache-control'))))),
     Promise.all(assets.plain.map(url => readAsset(url, revalidationProblem))),
@@ -142,11 +146,12 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
       `${plain.length} of ${assets.plain.length} unhashed scripts and stylesheets are downloaded again on every visit: ${plain.slice(0, 3).join('; ')}`,
     )
   if (raw.length > 0) problems.push(`scripts or stylesheets sent uncompressed (no br or gzip): ${raw.slice(0, 3).join(', ')}`)
-  if (uncached.length > 0) problems.push(`${uncached.length} of ${urls.length} hashed assets aren't cached for a year: ${uncached.slice(0, 3).join('; ')}`)
+  if (uncached.length > 0) problems.push(`${uncached.length} of ${read} hashed assets aren't cached for a year: ${uncached.slice(0, 3).join('; ')}`)
 
   if (problems.length > 0) return { state: 'fail', evidence: `${page.url}: ${problems.join('; ')}` }
-  const hashed = urls.length > 0 ? `${urls.length} hashed assets immutable or cached a year` : 'no hashed assets'
-  const compressed = urls.concat(assets.plain).some(url => TEXT.test(new URL(url).pathname)) ? '; scripts and stylesheets compressed' : ''
+  const hashed = urls.length > 0 ? `${read} hashed assets immutable or cached a year` : 'no hashed assets'
+  const code = urls.concat(assets.plain).filter(url => TEXT.test(new URL(url).pathname)).length
+  const compressed = code > 0 ? `; the ${code} script${code === 1 ? '' : 's'} and stylesheet${code === 1 ? '' : 's'} read compressed` : ''
   const kept = assets.plain.length > 0 ? `; ${assets.plain.length} unhashed scripts and stylesheets cached or revalidated` : ''
   return { state: 'pass', evidence: `${page.url}: HTML ${encoding ?? 'small, uncompressed'}; ${hashed}${kept}${compressed}` }
 }
