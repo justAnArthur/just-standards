@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
-import { notApplicable } from './features.ts'
+import { jurisdictionOf, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
@@ -153,6 +153,8 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string):
   const checked = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir }))
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence } = await ratchet(cell.item, cell.asset, checked)
+  // a Lawful result says what the jurisdiction was detected from
+  const jurisdiction = cell.item.jurisdictions ? (await jurisdictionOf(cell.asset))?.evidence : undefined
   return {
     business: business.id,
     asset: cell.asset.id,
@@ -163,6 +165,8 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string):
     checked_at: new Date().toISOString(),
     ms: Math.round(performance.now() - started),
     ...(checked.cost_usd ? { cost_usd: checked.cost_usd } : {}),
+    ...(checked.reason ? { reason: checked.reason } : {}),
+    ...(jurisdiction ? { jurisdiction } : {}),
   }
 }
 
