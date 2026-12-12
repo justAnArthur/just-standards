@@ -38,8 +38,8 @@ const ITEM_S: Record<string, number> = {
   'content/hero': 10,
   'content/promo-freshness': 10,
   'i18n/copy-language': 10,
-  'legal-eu/company': 10,
-  'legal-eu/adr': 10,
+  'lawful-eu/company': 10,
+  'lawful-sk/adr': 10,
 }
 
 /** Items that share one piece of work in the engine's process: always in the same batch. */
