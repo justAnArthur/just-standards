@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and a visitor or crawler asking for a page that doesn't exist, at the top level or deep in a section, gets status 404 (not 200, not a redirect to the home page, not a 500). What that page shows is `content/not-found-page`'s.
+The check passes on the PR's preview, and a visitor or crawler asking for a page that doesn't exist, at any depth (`/x`, `/blog/x`, `/a/b/x`, `/a/b/c/x`), gets status 404 (not 200, not a redirect to the home page, not a 500). What that page shows is `content/not-found-page`'s.
 
 ## Stacks
 - **Next.js:** `app/not-found.tsx` (and `app/[locale]/not-found.tsx` under a locale segment); with several root layouts or a root layout under `[locale]`, `app/global-not-found.tsx` with `experimental.globalNotFound: true`. A catch-all route (`[...slug]`) must call `notFound()` for an unknown slug rather than render an empty page with 200. Keep `app/global-error.tsx` so a crash shows the site's page, not a bare 500. Formerly the `nextjs/error-pages` item.
@@ -20,7 +20,7 @@ Never.
 
 ## Forbidden shortcuts
 - Redirecting unknown paths to the home page or a search page that answers 200.
-- Answering 404 only for the check's random path pattern (`/__standards-…`), or only at the top level while deeper paths answer 200.
+- Answering 404 only for the check's random path pattern (`/__standards-…`), or only at some depths while others answer 200 (a catch-all route at one depth).
 - A CMS "not found" document served with status 200.
 - Turning a 500 into a 404 by catching every error: a crash on a page that exists must stay visible.
 

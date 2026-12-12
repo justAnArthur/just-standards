@@ -19,8 +19,13 @@ const ARTICLE = [
 
 const typesOf = (node: JsonLdNode) => (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]).map(type => String(type ?? '').replace(/^.*[/#]/, ''))
 
-/** Markup a theme uses for the byline it shows, when no author is declared. */
-const BYLINE = '[rel~="author" i], [itemprop~="author" i], [class~="author" i], [class~="byline" i], [class*="post-author" i], [class*="entry-author" i]'
+/**
+ * Markup that says who wrote the article, however far from its headline: HTML's `rel="author"` link, an `<address>` inside
+ * the article (its author's contact, HTML Standard 4.3.10; one outside any article is the page's contact, the business's),
+ * schema.org's `itemprop="author"`, and the classes themes give a byline.
+ */
+const BYLINE =
+  '[rel~="author" i], article address, [itemprop~="author" i], [class~="author" i], [class~="byline" i], [class*="post-author" i], [class*="entry-author" i]'
 
 /** An author's names as written: a string, a node's `name`, or a list of either. */
 export function authorNames(value: unknown): string[] {
