@@ -2,7 +2,7 @@ import type { Context, Outcome } from 'just-standards/sdk'
 import { counted, frameAncestors, isOutcome, judge, parseCsp, type Rule, sample } from '../../headers.ts'
 
 /** A year in seconds: what MDN, OWASP and the HSTS preload list ask for. includeSubDomains is OPTIONAL (RFC 6797 §6.1.2)
- * and the Observatory doesn't score it: security/hardening-headers asks for it. */
+ * and the Observatory doesn't penalise omitting it: security/hardening-headers asks for it. */
 export const HSTS_MIN = 31_536_000
 
 /** What's wrong with Strict-Transport-Security, or undefined. */
