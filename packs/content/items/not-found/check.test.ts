@@ -3,7 +3,7 @@ import type { Context } from 'just-standards/sdk'
 import notFound from './check.ts'
 
 // What the server answers for an unknown path.
-let answer: 'branded' | 'bare-404' | 'forbidden' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' | 'walled' = 'branded'
+let answer: 'branded' | 'bare-404' | 'forbidden' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' | 'walled' | 'depth-3' = 'branded'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
@@ -16,6 +16,7 @@ const server = Bun.serve({
     if (answer === 'bare-404') return Response.json({ error: 'not found' }, { status: 404 })
     if (answer === 'forbidden') return html('<Error>AccessDenied</Error>', 403)
     if (answer === 'top-only') return pathname.split('/').length > 2 ? html('<h1>Acme</h1>', 200) : html('<h1>Not found</h1>')
+    if (answer === 'depth-3') return pathname.split('/').length === 4 ? html('<h1>Acme</h1>', 200) : html('<h1>Not found</h1>')
     if (answer === 'soft') return html('<h1>Acme</h1>', 200)
     if (answer === 'crash') return html('oops', 500)
     if (answer === 'challenged') return html('Just a moment…', 403, { 'cf-mitigated': 'challenge' })
@@ -78,5 +79,12 @@ describe('not-found', () => {
     const outcome = await check()
     expect(outcome.state).toBe('error')
     expect(outcome.evidence).toContain('answers 403 too: the host refuses the checker')
+  })
+
+  test('fails a soft 404 at one depth only, where the depths either side answer 404', async () => {
+    answer = 'depth-3'
+    const outcome = await check()
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toMatch(/\/__standards\/404-check\/[0-9a-f]{8} answered 200: a soft 404/)
   })
 })

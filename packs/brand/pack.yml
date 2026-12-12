@@ -1,5 +1,5 @@
 id: brand
-version: 4
+version: 5
 title: Brand
 description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
 kind: outcome
@@ -10,6 +10,10 @@ items:
   - icons
   - manifest
 changelog:
+  - version: 5
+    date: 2026-12-12
+    change: fixed-false-positive
+    notes: "icons v3: a script instead of an http check, so a site with no <link rel=\"apple-touch-icon\"> and a 180×180 /apple-touch-icon.png at its root passes: Apple's Safari guide says the root is searched when no link names an icon (standards-review/trustworthy.md, section 8). Favicons and the touch icon are still read by their bytes; a firewall's challenge is an error."
   - version: 4
     date: 2026-12-12
     change: [loosened, fixed-false-positive]

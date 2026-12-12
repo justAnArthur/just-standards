@@ -12,10 +12,18 @@ export interface Answer {
   html: string
 }
 
-/** Two unknown URLs: one at the top level, one deep in a section, where catch-all routes answer differently. */
+/**
+ * Unknown URLs at each depth from one to four segments: a site's routes answer by depth (`/[slug]`, `/[section]/[slug]`,
+ * `/[a]/[b]/[c]`), and a catch-all at one depth can answer 200 where the depths either side answer 404.
+ */
 export function unknownUrls(site: string) {
   const token = crypto.randomUUID().slice(0, 8)
-  return [resolve(`/__standards-404-check-${token}`, site), resolve(`/__standards/404-check/${token}/missing`, site)]
+  return [
+    `/__standards-404-check-${token}`,
+    `/__standards/404-check-${token}`,
+    `/__standards/404-check/${token}`,
+    `/__standards/404-check/${token}/missing`,
+  ].map(path => resolve(path, site))
 }
 
 /**
