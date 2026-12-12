@@ -14,6 +14,7 @@ strength: substance
 scope: repo
 layer: site
 aliases: [nextjs/async-request-apis, nextjs/deprecated-apis, nextjs/removed-apis]
+merged: [nextjs/async-request-apis, nextjs/deprecated-apis, nextjs/removed-apis]
 basis:
   kind: source
   sources:
