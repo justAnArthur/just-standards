@@ -1,5 +1,5 @@
 id: i18n
-version: 9
+version: 10
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
@@ -13,6 +13,10 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: [severity, fixed-false-positive]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: hreflang v5 (3 met, 2 not met, a false positive on apple (fixed)); locales-reachable v7 (5 met, 0 not met, a false positive on apple (fixed)). hreflang and locales-reachable (fixed-false-positive): a product called Mac is no Macedonian home: the engine reads a three-letter code as a language only when the language has no two-letter code (RFC 5646 §2.2.1), so apple.com's /mac/ link no longer declares a language. The Google multi-regional sites guide was re-read (it still says to let the user switch language and not to redirect by guessed language, and that Google reads the visible content's language) and its lock updated."
   - version: 9
     date: 2026-12-12
     change: fixed-false-positive

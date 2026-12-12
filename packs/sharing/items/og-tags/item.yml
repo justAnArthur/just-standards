@@ -1,12 +1,12 @@
 id: og-tags
-version: 4
+version: 5
 title: Every page's Open Graph names that page
 label: og tags
 why: a share card takes its title, link and type from Open Graph; one that names another URL (a staging host, the home page) counts shares for the wrong page and sends people there, and a placeholder or the site name shows instead of the page. A tag left out makes the platform fall back to the page's own title, URL and description (the protocol reads a missing og:type as website), so it is reported to improve, as are the description, site name, locale and X's large card
 applies_to: [website, webapp]
 group: tags
 tags: [sharing, seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 aliases: [sharing/og-complete, sharing/twitter-card]

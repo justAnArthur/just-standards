@@ -235,12 +235,15 @@ export function robotsOf(base: string) {
 /**
  * The pages of a crawl that items hold to page standards: those that answered with HTML, except pages found only by a
  * link that the site keeps out of search (noindex, a canonical elsewhere): a login or a filtered list isn't a page of
- * the site's content. Pages from the sitemap and the home page always count.
+ * the site's content, and pages that redirect to another host. The home page and the sitemap's pages on the site count.
  */
 export async function sampled(pages: Page[]) {
   const kept: Page[] = []
+  const site = pages[0] && hostOf(local(pages[0].final))
   for (const page of pages) {
     if (!page.html || page.status === 0 || page.status >= 400) continue
+    // a link that lands on another host (an identity provider's sign-in page) has left the site
+    if (page !== pages[0] && hostOf(local(page.final)) !== site) continue
     if (page.via === 'link' && (await outOfIndex(page))) continue
     kept.push(page)
   }

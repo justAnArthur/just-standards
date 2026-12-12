@@ -1,5 +1,5 @@
 id: local-business
-version: 7
+version: 8
 strict: true
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
@@ -12,6 +12,10 @@ items:
   - locations-schema
   - map-link
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: severity
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: locations-schema v4 (no labels: no site in the corpus has locations). schema.org specialOpeningHoursSpecification, AutoRental and LocalBusiness, and Google's Maps URLs guide were re-read (they still say what the items cite) and their locks updated."
   - version: 7
     date: 2026-12-12
     change: editorial

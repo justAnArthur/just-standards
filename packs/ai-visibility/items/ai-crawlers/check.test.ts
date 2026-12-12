@@ -8,6 +8,7 @@ const robots: Record<string, string> = {
   '/all': '# no crawlers\nUser-agent: *\nDisallow: /\n',
   '/cdn': 'User-agent: *\nAllow: /\n',
   '/challenge': 'User-agent: *\nAllow: /\n',
+  '/chatgpt-user': 'User-agent: ChatGPT-User\nDisallow: /\n\nUser-agent: *\nAllow: /\n',
 }
 // One host per fixture: robots.txt lives at the origin, so each site is its own server.
 const servers = Object.entries(robots).map(([name, text]) =>
@@ -58,20 +59,25 @@ describe('ai-crawlers', () => {
   test('a site-wide Disallow under * shuts out every crawler without a group', async () => {
     const outcome = await aiCrawlers(ctx(2))
     expect(outcome.state).toBe('fail')
-    for (const bot of ['OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User'])
-      expect(outcome.evidence).toContain(`for ${bot}`)
-    for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended']) expect(outcome.evidence).not.toContain(`for ${bot}`)
+    for (const bot of ['OAI-SearchBot', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User']) expect(outcome.evidence).toContain(`for ${bot}`)
+    for (const bot of ['ChatGPT-User', 'GPTBot', 'ClaudeBot', 'Google-Extended']) expect(outcome.evidence).not.toContain(`for ${bot}`)
   })
 
-  test("a 403 to one crawler's user agent from the checker is reported: the real crawler, from its own addresses, may get through", async () => {
+  test("ChatGPT-User shut out is noted, not failed: OpenAI says robots.txt may not apply to it and it doesn't decide what ChatGPT search shows", async () => {
+    const outcome = await aiCrawlers(ctx(5))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('it shuts out ChatGPT-User')
+  })
+
+  test("a 403 to one crawler's user agent from the checker is for a person: the real crawler, from its own addresses, may get through", async () => {
     const outcome = await aiCrawlers(ctx(3))
-    expect(outcome.state).toBe('pass')
-    expect(outcome.evidence).toContain("to improve: the site answers 403 to Claude-SearchBot from the checker's address")
+    expect(outcome.state).toBe('manual')
+    expect(outcome.evidence).toContain("the site answers 403 to Claude-SearchBot from the checker's address")
   })
 
-  test("a firewall's challenge to a crawler's user agent from the checker is no finding: the real crawler may get through", async () => {
+  test("a firewall's challenge to a crawler's user agent from the checker is no finding but a person's to look at: the real crawler may get through", async () => {
     const outcome = await aiCrawlers(ctx(4))
-    expect(outcome.state).toBe('pass')
+    expect(outcome.state).toBe('manual')
     expect(outcome.evidence).toContain("the site answers a challenge to PerplexityBot from the checker's address, as a firewall does an impersonator")
   })
 })

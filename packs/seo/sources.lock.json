@@ -48,13 +48,6 @@
       "seo/breadcrumbs"
     ]
   },
-  "https://developers.google.com/search/docs/appearance/structured-data/faqpage": {
-    "sha256": "f6a11382e9138c9d402ca2648fbc4f67ff65599816cdc157ffb7eff604af3f38",
-    "checked_at": "2026-12-06T22:26:49.693Z",
-    "items": [
-      "seo/faq"
-    ]
-  },
   "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data": {
     "sha256": "c70cc316755aec6da759a638b8213678d711a3c31cab7f609cf5e0a6ea995852",
     "checked_at": "2026-12-06T22:26:48.416Z",
@@ -73,6 +66,7 @@
     "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
     "checked_at": "2026-12-12T17:06:06.815Z",
     "items": [
+      "seo/faq",
       "seo/structured-data"
     ]
   },
@@ -125,8 +119,8 @@
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap": {
-    "sha256": "81ccafd8d3444680c5046df4e534daccaf526b1ace73068b35882a98dad3e15f",
-    "checked_at": "2026-12-06T22:26:45.009Z",
+    "sha256": "f13b1b4214ee206d01f75b42d16f9b1b8b917a256976c976d92a3877b201826c",
+    "checked_at": "2026-12-12T22:10:07.096Z",
     "items": [
       "seo/sitemap"
     ]
@@ -153,22 +147,22 @@
     ]
   },
   "https://schema.org/BreadcrumbList": {
-    "sha256": "60c5a1862b177e55d2854c87ad30e94afd561111dd089d831b008cdd1e9c24fe",
-    "checked_at": "2026-11-21T12:08:35.411Z",
+    "sha256": "b96f200e31d2372b35b6e4160bdec69e0cdefa14fd4f163bb30489a88f733450",
+    "checked_at": "2026-12-12T22:10:09.996Z",
     "items": [
       "seo/breadcrumbs"
     ]
   },
   "https://schema.org/FAQPage": {
-    "sha256": "db77b0e62f7942e5eef644e5b0882811726864cb48c6f7a406e05eb67b92eb6d",
-    "checked_at": "2026-12-06T22:26:49.745Z",
+    "sha256": "699d93542949d454bea545ad35f16501d053b1bb7b140290125f11dc41458850",
+    "checked_at": "2026-12-12T22:10:12.049Z",
     "items": [
       "seo/faq"
     ]
   },
   "https://schema.org/Organization": {
-    "sha256": "565f156fddb66cbee46c51fbe7fa1de64c971ac249c3e95fec187a5e58f72bb6",
-    "checked_at": "2026-11-21T12:16:36.940Z",
+    "sha256": "91a4f1abe27c0b37d6351e419141bd2ff2621ee863fc146517fdea208696ef08",
+    "checked_at": "2026-12-12T22:10:11.556Z",
     "items": [
       "seo/organization"
     ]

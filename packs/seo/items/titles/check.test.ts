@@ -24,7 +24,22 @@ const template = site({
   '/cars': page('Acme Rentals Ltd: car and van hire'),
 })
 const placeholder = site({ '/': page('Acme Rentals Ltd: car and van hire'), '/new': page('Untitled'), '/blank': page('   '), '/none': html('', '<h1>x</h1>') })
-afterAll(() => [good, legit, siteName, template, placeholder].forEach(s => s.server.stop(true)))
+// "My account" redirects to a sign-in page on the identity provider's host, which has no title: not a page of the site
+const signIn = Bun.serve({
+  port: 0,
+  hostname: '127.0.0.1',
+  fetch: () => new Response(html('', '<form>Sign in</form>'), { headers: { 'content-type': 'text/html' } }),
+})
+const account = site(
+  {
+    '/': html('<title>Acme Rentals Ltd: car and van hire</title>', '<a href="/vans">Vans</a><a href="/account">My account</a>'),
+    '/vans': page('Vans for every move · Acme'),
+    '/account': () => Response.redirect(`http://127.0.0.1:${signIn.port}/login`, 302),
+  },
+  ['/', '/vans'],
+)
+afterAll(() => [good, legit, siteName, template, placeholder, account].forEach(s => s.server.stop(true)))
+afterAll(() => signIn.stop(true))
 
 const check = (s: ReturnType<typeof site>) => titles(s.ctx())
 
@@ -54,4 +69,40 @@ test('junk: a placeholder, a blank or no title fails', async () => {
   expect(outcome.evidence).toContain('/new: the placeholder title "Untitled"')
   expect(outcome.evidence).toContain('/blank: a blank <title>')
   expect(outcome.evidence).toContain('/none: no <title>')
+})
+
+test("a link that lands on another host (a sign-in page) isn't the site's page: its title isn't judged", async () => {
+  const outcome = await check(account)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).not.toContain('/account')
+})
+
+// pages a script draws: the HTML as served is a shell with no title, which JavaScript sets (Google renders it)
+const shell = (title: string) => html('<script src="/app.js"></script>', `<div id="root"></div><script>document.title = ${JSON.stringify(title)}</script>`)
+const drawn = site({ '/': page('Acme Rentals Ltd: car and van hire'), '/vans': page('Vans for every move · Acme'), '/menu': shell('Menu · Acme') })
+const app = site({ '/': shell('Acme'), '/menu': shell('Menu · Acme') })
+afterAll(() => [drawn, app].forEach(s => s.server.stop(true)))
+
+test("a shell page whose title JavaScript sets isn't failed: the HTML as served can't tell, so a person looks", async () => {
+  const outcome = await check(drawn)
+  expect(outcome.state).toBe('manual')
+  expect(outcome.evidence).toContain('every page read as served has a title')
+  expect(outcome.evidence).toContain('/menu')
+})
+
+test("a site of shells can't be measured from the HTML as served: an error, never a pass", async () => {
+  const outcome = await check(app)
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('JavaScript')
+})
+
+// HTML lets a page leave out <head>: its <title> then sits right in <html>, as on hand-written blogs
+const headless = site({
+  '/': '<!DOCTYPE html><html lang=en><meta charset=utf-8><title>Acme Rentals Ltd: car and van hire</title><p>Car and van hire in Bratislava.</p>',
+  '/vans': '<!DOCTYPE html><html lang=en><meta charset=utf-8><title>Vans for every move · Acme</title><head></head><p>Cargo vans.</p>',
+})
+afterAll(() => headless.server.stop(true))
+
+test('a title in a page that leaves out <head> is its title', async () => {
+  expect((await check(headless)).state).toBe('pass')
 })
