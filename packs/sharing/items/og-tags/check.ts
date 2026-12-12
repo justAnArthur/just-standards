@@ -11,21 +11,14 @@ const CARD: Extract<Check, { kind: 'crawl' }> = {
   expect: [
     // no other page's title (the site name on the home page is fine: that page is the site)
     { select: 'meta[property="og:title"]', attr: 'content', max_length: 95, unique: true },
-    {
-      select: 'meta[property="og:description"]',
-      attr: 'content',
-      min_length: 30,
-      max_length: 300,
-      unique: true,
-      differs_from: [{ select: 'meta[property="og:title"]', attr: 'content' }],
-    },
     // absolute, and the page's own URL (what its canonical names), so shares of every spelling count for one page
     { select: 'meta[property="og:url"]', attr: 'content', absolute_url: true, self: true },
     {
       select: 'meta[property="og:type"]',
       attr: 'content',
       matches:
-        '^(website|article|profile|book|product|place|business\\.business|video\\.(movie|episode|tv_show|other)|music\\.(song|album|playlist|radio_station))$',
+        // the protocol's global types, or a namespaced one (Facebook's product.item, restaurant.restaurant; a custom prefix:type)
+        '^(website|article|profile|book|product|place|video\\.(movie|episode|tv_show|other)|music\\.(song|album|playlist|radio_station)|[a-z][a-z0-9_]*[.:][a-z][a-z0-9_.]*)$',
     },
     // a picture for the card: og:image, or twitter:image
     { select: 'meta[property="og:image"], meta[name="twitter:image"]', attr: 'content', any: true, absolute_url: true },
@@ -48,9 +41,13 @@ async function titleProblems(html: string, home: boolean) {
   return []
 }
 
-/** What makes a card weaker without breaking it: no site name, a locale spelt another way, X's small card. */
+/** What makes a card weaker without breaking it: no description (optional, the platform takes the page's), no site name, a locale spelt another way, X's small card. */
 async function weaker(html: string) {
   const notes: string[] = []
+  const description = await contentOf(html, 'meta[property="og:description"]')
+  const title = await contentOf(html, 'meta[property="og:title"]')
+  if (!description) notes.push('no og:description')
+  else if (title && normalize(description) === normalize(title)) notes.push('og:description repeats og:title')
   if (!(await contentOf(html, 'meta[property="og:site_name"]'))) notes.push('no og:site_name')
   const locale = await contentOf(html, 'meta[property="og:locale"]')
   if (!locale) notes.push('no og:locale')
@@ -62,7 +59,8 @@ async function weaker(html: string) {
 
 /**
  * Every crawled page's og:title (its own: 3 letters or more, no other page's, not the site name but on the home page),
- * og:description, og:url, og:type and an image. og:site_name, og:locale and twitter:card are reported, not required.
+ * og:url, og:type and an image: the protocol's four required properties. og:description, og:site_name, og:locale and
+ * twitter:card are reported, not required.
  */
 export default async function ogTags(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)

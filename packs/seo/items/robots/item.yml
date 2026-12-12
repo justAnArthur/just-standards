@@ -1,6 +1,6 @@
 id: robots
-version: 4
-title: robots.txt lets search crawlers in and names a working sitemap
+version: 5
+title: robots.txt lets search crawlers in, and the sitemaps it names work
 label: robots + sitemap
 why: crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search
 applies_to: [website]
@@ -17,6 +17,7 @@ basis:
     - title: "RFC 9309: Robots Exclusion Protocol"
       url: "https://www.rfc-editor.org/rfc/rfc9309.html"
       type: spec
+      section: "2.3.1.3 Unavailable status, 2.3.1.4 Unreachable status"
     - title: "Google Crawling Infrastructure: How Google interprets the robots.txt specification"
       url: "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec"
       type: official-docs
@@ -28,5 +29,6 @@ cost: free
 interval: weekly
 check:
   # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for *, Googlebot and Bingbot;
-  # each Sitemap: line fetched and a real urlset or index
+  # each Sitemap: line fetched and a real urlset or index. A 404 lets every crawler in (passes); a 5xx shuts them out (fails);
+  # no Sitemap: line and a robots.txt served as an HTML page are reported, not failed
   kind: script

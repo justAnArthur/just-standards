@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and the sitemap is the list of the site's pages: every page the site links to (and that is meant to rank) is in it; a sample of its URLs all answer 200 directly (no redirect) on the site's own host; each page is listed once, lowercase, without a query string, in one trailing-slash style.
+The check passes on the PR's preview, and the sitemap is the list of the site's pages: every page the site links to (and that is meant to rank) is in it; a sample of its URLs all answer 200 directly (no redirect) on the site's own host; each page is listed once, under one spelling (its canonical URL), without a `#fragment`.
 
 ## Make what is missing
 Generate the sitemap from the real routes and the CMS's published documents, not a hand-kept list:
@@ -7,8 +7,8 @@ Generate the sitemap from the real routes and the CMS's published documents, not
 - every URL absolute, on the production origin: no `localhost`, preview or staging hosts, no `http://` when the site is HTTPS;
 - exactly the canonical form, built by the same helper as the canonical tag: the trailing slash and `www` as the site serves them, so no URL redirects;
 - no page that 404s, redirects or is `noindex`; such a page linked from the site is fine as long as it is `noindex` or canonicalizes elsewhere.
-- **Uppercase paths** (`/Kariera`): change the slug to lowercase at its source (the CMS document's slug, the route folder), with a permanent redirect from the old URL.
-- **Query strings** (`?page=2`, `?lang=en`): list the clean URL; a language belongs in the path, a filter isn't a page.
+- **Two spellings of one page** (`/Kariera` and `/kariera`, `/a` and `/a/`): list the one the canonical names; the other redirects to it.
+- **A filter is not a page:** `?sort=price` doesn't belong in the sitemap; a paginated list (`?page=2`) may, when it is its own canonical.
 - **Duplicates:** a page listed twice is usually two sources (a static list plus the CMS) feeding one sitemap: dedupe by the canonical URL.
 
 ## Stacks

@@ -1,8 +1,11 @@
-import { expect, test } from 'bun:test'
+import { afterAll, expect, test } from 'bun:test'
+import type { Context } from 'just-standards/sdk'
+import { bilingual, monolingual } from '../../fixture.ts'
+import { fakeJudge } from '../../judge.ts'
 import { localesOf } from '../../locales.ts'
-import { mismatchesOf, samplesOf } from './check.ts'
+import copyLanguage, { mismatchesOf, samplesOf } from './check.ts'
 
-// The AI's answer is not tested here (it needs `claude`); which pages it reads per language is.
+// Which pages the AI reads per language is tested here; its verdict is a stand-in judge's (judge.ts).
 test('each language gets its home and a crawled page in that language', async () => {
   const locales = await localesOf('https://acme.sk/', '<html lang="sk"><head><link rel="alternate" hreflang="en" href="https://acme.sk/en"></head></html>')
   const page = (url: string, lang: string) => ({ url, final: url, html: `<html lang="${lang}"><body>x</body></html>` })
@@ -33,4 +36,28 @@ test('junk: an English page left in Slovak is found on the whole crawl, before a
       page('https://acme.sk/en/fleet', 'en', slovak),
     ]),
   ).toEqual(['/en/fleet: <html lang="en">, but the copy is in Slovak'])
+})
+
+const good = bilingual(true)
+const single = monolingual()
+afterAll(() => [good, single].forEach(s => s.server.stop(true)))
+const judged = (ctx: Context) => ({ ...ctx, item: { ...ctx.item, dir: import.meta.dir, cost: 'model' } as Context['item'] })
+
+test('every language the judge reads as written in it passes', async () => {
+  const judge = await fakeJudge(
+    { when: 'Slovak (sk)', state: 'pass', evidence: 'The copy is Slovak with its diacritics.', quote: 'Požičovňa áut' },
+    { state: 'pass', evidence: 'The copy is English.', quote: 'Car rental' },
+  )
+  try {
+    const outcome = await copyLanguage(judged(good.ctx()))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('sk: ')
+    expect(outcome.evidence).toContain('en: ')
+  } finally {
+    await judge.done()
+  }
+})
+
+test('a site in one language is not applicable', async () => {
+  expect((await copyLanguage(judged(single.ctx()))).state).toBe('na')
 })

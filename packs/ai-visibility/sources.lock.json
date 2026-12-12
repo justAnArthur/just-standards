@@ -1,4 +1,11 @@
 {
+  "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers": {
+    "sha256": "2289a6e7fe45ab9457292d2a1d5f86279d6f4a793275fb686dcce33fbe910497",
+    "checked_at": "2026-12-12T17:06:08.809Z",
+    "items": [
+      "ai-visibility/ai-crawlers"
+    ]
+  },
   "https://developers.google.com/search/docs/appearance/ai-features": {
     "sha256": "3234ffc3f5c1655ce5f37789a7db6330318fd04447621be4dac2583586759678",
     "checked_at": "2026-12-06T22:26:01.338Z",
@@ -38,7 +45,15 @@
     "sha256": "9cb025a6a085f25502d55eb3547ce2428d1afd1701d0d8b07442cdcccf2cb802",
     "checked_at": "2026-12-06T22:25:59.084Z",
     "items": [
-      "ai-visibility/llms-txt"
+      "ai-visibility/llms-txt",
+      "ai-visibility/markdown"
+    ]
+  },
+  "https://support.apple.com/en-us/119829": {
+    "sha256": "fdb265ca9f1fa52022f18d4936a5430eceadaa6f8e1f46bfbb6bc59fcb4341fc",
+    "checked_at": "2026-12-12T17:06:09.002Z",
+    "items": [
+      "ai-visibility/ai-crawlers"
     ]
   },
   "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler": {
@@ -53,6 +68,20 @@
     "checked_at": "2026-11-21T12:07:59.436Z",
     "items": [
       "ai-visibility/server-rendered"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc7763.html": {
+    "sha256": "a0c748c72311d846398e5902fb5da143b22dee8932b8abe3844d88cfcbec78d6",
+    "checked_at": "2026-12-12T17:06:09.752Z",
+    "items": [
+      "ai-visibility/markdown"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9110.html": {
+    "sha256": "a154d47bd964c40995d96629b8bf50059f9fe459e139723a244b09d6e69da4fb",
+    "checked_at": "2026-12-12T17:06:09.559Z",
+    "items": [
+      "ai-visibility/markdown"
     ]
   }
 }

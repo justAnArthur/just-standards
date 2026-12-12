@@ -1,0 +1,124 @@
+import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { sniff } from 'just-standards/sdk/image'
+import { htmlPages, some } from 'just-standards/sdk/seo'
+import { visibleText } from 'just-standards/sdk/text'
+
+/** Pages read: the home page and the first crawled pages after it. */
+const PAGES = 4
+/** Of the Markdown's words, the share the page itself shows: under it, the Markdown says something else than the page. */
+const SAID_ON_PAGE = 0.6
+/** The Markdown carries at least this share of the page's words (or MIN_WORDS): less is a stub, not the page. */
+const SHARE_OF_PAGE = 0.3
+const MIN_WORDS = 50
+
+const wordsOf = (text: string) =>
+  new Set(
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(word => word.length > 2),
+  )
+
+/** Markdown as it reads: links and images as their text, HTML tags and code fences' markers dropped. */
+const markdownText = (markdown: string) =>
+  markdown
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^```.*$/gm, ' ')
+
+type Twin = { url: string; via: 'negotiated' | 'advertised' | '.md'; response: Response }
+
+/** Where a page says its Markdown version is: `<link rel="alternate" type="text/markdown">` or the same in a `Link` header. */
+async function advertised(page: Page) {
+  const tag = (await select(page.html, 'link[rel~="alternate" i][type^="text/markdown" i]'))[0]?.attrs.href
+  const header = page.headers.get('link')?.match(/<([^>]+)>[^,]*rel="?[^",]*alternate[^",]*"?[^,]*type="?text\/markdown/i)?.[1]
+  const href = tag ?? header
+  return href ? new URL(href, page.final).href : undefined
+}
+
+/** llmstxt.org's convention: the page's URL with `.md` appended, `index.md` for a URL ending in `/`. */
+const dotMd = (url: string) => {
+  const twin = new URL(url)
+  twin.search = ''
+  twin.pathname = twin.pathname.endsWith('/') ? `${twin.pathname}index.md` : `${twin.pathname}.md`
+  return twin.href
+}
+
+/**
+ * The page's Markdown version and how it was found, or undefined when it has none: asked for with `Accept: text/markdown`,
+ * advertised with `rel="alternate" type="text/markdown"`, or at `<url>.md`.
+ */
+async function twinOf(page: Page): Promise<Twin | { problem: string } | undefined> {
+  const asked = await get(page.final, { headers: { accept: 'text/markdown' } }).catch(() => undefined)
+  if (asked?.status === 200 && /text\/markdown/i.test(asked.headers.get('content-type') ?? '')) {
+    // the same URL answers HTML or Markdown by the Accept header: a cache that doesn't vary on it serves the wrong one
+    const vary = (asked.headers.get('vary') ?? '').split(',').map(field => field.trim().toLowerCase())
+    if (!vary.includes('accept') && !vary.includes('*'))
+      return { problem: `${pathOf(page.final)} answers Markdown to Accept: text/markdown without Vary: Accept, so a cache may serve it to browsers` }
+    return { url: page.final, via: 'negotiated', response: asked }
+  }
+  await asked?.body?.cancel()
+  const href = await advertised(page)
+  if (href) {
+    const response = await get(href).catch(() => undefined)
+    if (!response || response.status !== 200) return { problem: `${pathOf(page.final)} advertises ${href}, which answers ${response?.status ?? 'nothing'}` }
+    return { url: href, via: 'advertised', response }
+  }
+  const md = dotMd(page.final)
+  const response = await get(md, { redirect: 'manual' }).catch(() => undefined)
+  // a catch-all route answering its HTML page at any path has no .md version: nothing advertised it
+  if (response?.status === 200 && !/html/i.test(response.headers.get('content-type') ?? '')) return { url: md, via: '.md', response }
+  await response?.body?.cancel()
+  return undefined
+}
+
+/** What is wrong with a page's Markdown version: it is HTML, or says something else than the page, or is a stub. */
+async function twinProblem(page: Page, twin: Twin) {
+  const bytes = new Uint8Array(await twin.response.arrayBuffer())
+  const text = new TextDecoder().decode(bytes)
+  const shown = `${pathOf(page.final)}'s Markdown (${twin.via}${twin.via === 'negotiated' ? '' : `, ${pathOf(twin.url)}`})`
+  if (sniff(bytes) !== 'text' || /^\s*<(!doctype|html|head|body)\b/i.test(text)) return `${shown} is HTML, not Markdown`
+  const markdown = wordsOf(markdownText(text))
+  const onPage = wordsOf(await visibleText(page.html))
+  let said = 0
+  for (const word of markdown) if (onPage.has(word)) said++
+  if (markdown.size < Math.min(MIN_WORDS, onPage.size * SHARE_OF_PAGE))
+    return `${shown} has ${markdown.size} distinct words against the page's ${onPage.size}: a stub, not the page`
+  if (said / markdown.size < SAID_ON_PAGE) return `${shown} says something else: ${Math.round((said / markdown.size) * 100)} % of its words are on the page`
+}
+
+/**
+ * The home page (and the first crawled pages) have a Markdown version an agent can read in place of the HTML: by content
+ * negotiation (with `Vary: Accept`), a `rel="alternate" type="text/markdown"` link, or `<url>.md`; it is Markdown, and it
+ * says what the page says.
+ */
+export default async function markdown(ctx: Context): Promise<Outcome> {
+  const pages = await htmlPages(ctx)
+  if (!Array.isArray(pages)) return pages
+  const sample = pages.slice(0, PAGES)
+  const problems: string[] = []
+  const found: string[] = []
+  let home: boolean | undefined
+  for (const page of sample) {
+    const twin = await twinOf(page)
+    const isHome = sameUrl(page.final, sample[0]?.final ?? '')
+    if (!twin) {
+      if (isHome) home = false
+      continue
+    }
+    if ('problem' in twin) {
+      problems.push(twin.problem)
+      continue
+    }
+    const problem = await twinProblem(page, twin)
+    if (problem) problems.push(problem)
+    else found.push(`${pathOf(page.final)} (${twin.via})`)
+    if (isHome) home = !problem
+  }
+  if (home === false && !problems.length)
+    problems.unshift(
+      `${pathOf(sample[0]?.final ?? '/')} has no Markdown version: not by Accept: text/markdown, a rel="alternate" link, nor ${pathOf(dotMd(sample[0]?.final ?? '/'))}`,
+    )
+  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample.length} pages read)` }
+  return { state: 'pass', evidence: `Markdown versions that say what their page says: ${some(found, 4, ', ')} (${sample.length} pages read)` }
+}

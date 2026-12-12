@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 8
+version: 9
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -9,10 +9,15 @@ items:
   # access
   - ai-crawlers
   - { id: llms-txt, since: 2 }
+  - { id: markdown, since: 9 }
   - server-rendered
   # content
   - answers
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: [added, fixed-false-positive, tightened, editorial]
+    notes: "The Found review (standards-review/found.md). Added: ai-visibility/markdown (nice: a Markdown version of the page by Accept text/markdown with Vary Accept, a rel=alternate link or <url>.md, that says what the page says). ai-crawlers v3 (fixed-false-positive): only the AI search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot) and the assistants that fetch for a person (ChatGPT-User, Claude-User, Perplexity-User) are required; training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) shut out are reported as the owner's choice, as OpenAI, Anthropic, Google and Apple say blocking them leaves search alone; a firewall's challenge to a crawler's user agent from the checker is reported, not failed, since the real crawler comes from its own addresses. server-rendered v5 (fixed-false-positive): a page with no h1 is no finding here (seo/one-h1 judges headings); an h1 a browser shows that the served HTML lacks still fails. llms-txt v3 (fixed-false-positive): relative links resolve against the v2.1 Base URL line, and a link to a page's Markdown twin (page.md) covers that page; (tightened) a link that answers the home page or the site's not-found page with 200 fails, as does a file over 100,000 characters; the redirect-to-home test now compares with the origin's root. answers: cost is model (editorial: it always asked the AI judge, through askAbout)."
   - version: 8
     date: 2026-12-12
     change: editorial

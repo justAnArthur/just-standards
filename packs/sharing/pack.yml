@@ -1,5 +1,5 @@
 id: sharing
-version: 5
+version: 6
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
@@ -8,9 +8,14 @@ strict: true
 items:
   # media
   - { id: og-image, since: 2 }
+  - { id: og-image-shape, since: 6 }
   # tags
   - og-tags
 changelog:
+  - version: 6
+    date: 2026-12-12
+    change: [added, loosened, moved, fixed-false-positive]
+    notes: "The Found review (standards-review/found.md). og-image v4 (loosened): the must is a picture every platform shows (absolute, answers 200, a PNG, JPEG, WebP or GIF by its bytes, at most 5 MB, not a blank placeholder); its 1200x630 shape and a card per kind of page moved to the new should sharing/og-image-shape (added), which takes the alias sharing/og-image-size from og-image (moved), since the Open Graph protocol sets no size and LinkedIn documents 1200x627 at 1.91:1 as its recommendation. og-tags v4 (fixed-false-positive): og:description is optional in the protocol (a platform takes the page's description) and is reported to improve; a namespaced og:type (Facebook's product.item, a prefix:type) is valid."
   - version: 5
     date: 2026-12-12
     change: editorial

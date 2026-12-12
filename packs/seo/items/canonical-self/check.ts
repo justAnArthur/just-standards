@@ -9,15 +9,27 @@ async function canonicalsOf(html: string) {
   return (await select(html, 'link[rel="canonical"]')).map(link => link.attrs.href?.trim() ?? '')
 }
 
-/** What is wrong with a page's canonical: none, two, relative, or another page. */
-async function problemOf(page: Page) {
-  const hrefs = await canonicalsOf(page.html)
-  if (hrefs.length === 0) return 'no canonical'
-  // two canonicals and search engines ignore both
-  if (hrefs.length > 1) return `${hrefs.length} canonicals`
-  const href = hrefs[0] as string
-  if (!/^https?:\/\//.test(href)) return `the canonical "${href}" is not an absolute URL`
-  if (!sameUrl(href, page.final)) return `the canonical is ${href}, not the page itself`
+/** A page's URL without its query: the clean URL a canonical may name for `?gclid=…`, `?variant=…`, `?ref=…`. */
+const withoutQuery = (url: string) => {
+  const clean = new URL(url)
+  clean.search = ''
+  return clean.href
+}
+
+/**
+ * What is wrong with a page's canonical, or a note when it is only weaker than it could be. Wrong: two that differ (search
+ * engines then ignore both), or one naming another page. Weaker: none (search engines pick one themselves: none is required),
+ * or a relative one (supported, not recommended).
+ */
+async function judge(page: Page): Promise<{ problem?: string; note?: string }> {
+  const hrefs = [...new Set(await canonicalsOf(page.html))]
+  if (hrefs.length === 0) return { note: 'no canonical' }
+  if (hrefs.length > 1) return { problem: `${hrefs.length} canonicals that differ (${hrefs.slice(0, 2).join(', ')}): search engines ignore both` }
+  const written = hrefs[0] as string
+  const href = new URL(written, page.final).href
+  if (!sameUrl(href, page.final) && !sameUrl(href, withoutQuery(page.final))) return { problem: `the canonical is ${href}, not the page itself` }
+  if (!/^https?:\/\//.test(written)) return { note: `a relative canonical ("${written}")` }
+  return {}
 }
 
 /**
@@ -40,19 +52,27 @@ async function echoes(page: Page) {
   }
 }
 
+/**
+ * Every crawled page that names a canonical names itself (or its URL without the query), once, and a page asked for with a
+ * tracking parameter still names the clean URL. A page without a canonical is noted, not failed.
+ */
 export default async function canonicalSelf(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
   const problems: string[] = []
+  const notes = new Map<string, string[]>()
   const clean: Page[] = []
   for (const page of pages) {
-    const problem = await problemOf(page)
+    const { problem, note } = await judge(page)
     if (problem) problems.push(`${pathOf(page.url)}: ${problem}`)
-    else clean.push(page)
+    else if (note) notes.set(note.replace(/ \(.*$/, ''), [...(notes.get(note.replace(/ \(.*$/, '')) ?? []), pathOf(page.url)])
+    if (!problem && note !== 'no canonical') clean.push(page)
   }
   const probed = clean.slice(0, PROBED)
   for (const echo of await pool(probed, PROBED, echoes)) if (echo) problems.push(echo)
   const sample = `${pages.length} pages, ${probed.length} asked for again with ?${PROBE}`
-  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})` }
-  return { state: 'pass', evidence: `every page names its own clean URL as canonical (${sample})` }
+  const also = notes.size ? `; to improve: ${[...notes].map(([note, on]) => `${note} on ${some(on, 3, ', ')}`).join('; ')}` : ''
+  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
+  if (!clean.length) return { state: 'pass', evidence: `no page names a canonical, so search engines pick one themselves (${sample})${also}` }
+  return { state: 'pass', evidence: `every page that names a canonical names its own clean URL (${sample})${also}` }
 }

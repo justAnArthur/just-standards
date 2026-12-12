@@ -1,5 +1,5 @@
 id: hreflang
-version: 3
+version: 4
 title: Language versions point at each other
 label: hreflang
 why: hreflang sends a searcher to the page in their language; one-way, broken or misspelled alternates are ignored, and the wrong language ranks
@@ -19,6 +19,7 @@ basis:
     - title: "Google Search Central: Tell Google about localized versions of your page"
       url: "https://developers.google.com/search/docs/specialty/international/localized-versions"
       type: official-docs
+      section: "Methods for indicating your alternate pages; Guidelines for all methods; Common mistakes"
 runs_on: anonymous
 cost: free
 interval: weekly

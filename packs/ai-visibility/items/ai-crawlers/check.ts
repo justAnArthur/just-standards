@@ -1,25 +1,46 @@
 import { type Context, crawl, get, type Outcome, pathOf, sameForUa } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 /**
- * The AI crawlers a site lets in, with the user agent each sends: the ones that index for answers and the ones that fetch
- * a page a user asked about. Google-Extended and Applebot-Extended are robots.txt tokens only: Google and Apple fetch
- * as Googlebot and Applebot.
+ * What a crawler is for. `search` indexes pages an AI search answers from and cites; `user` fetches a page a person asked
+ * an assistant about. A site must let both in. `training` gathers text to train models: letting it in or not is the
+ * owner's choice and never fails the item (OpenAI, Anthropic, Google and Apple each say blocking it leaves search alone).
  */
-export const BOTS: { token: string; ua?: string }[] = [
-  { token: 'GPTBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)' },
-  { token: 'OAI-SearchBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot' },
-  { token: 'ChatGPT-User', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot' },
-  { token: 'ClaudeBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)' },
-  { token: 'Claude-SearchBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)' },
-  { token: 'Claude-User', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +https://www.anthropic.com)' },
-  { token: 'PerplexityBot', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)' },
+export type Role = 'search' | 'user' | 'training'
+
+/**
+ * The AI crawlers, with the user agent each sends. Google-Extended and Applebot-Extended are robots.txt tokens only:
+ * Google and Apple fetch as Googlebot and Applebot.
+ */
+export const BOTS: { token: string; role: Role; ua?: string }[] = [
+  {
+    token: 'OAI-SearchBot',
+    role: 'search',
+    ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
+  },
+  { token: 'ChatGPT-User', role: 'user', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot' },
+  {
+    token: 'Claude-SearchBot',
+    role: 'search',
+    ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://www.anthropic.com)',
+  },
+  { token: 'Claude-User', role: 'user', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +https://www.anthropic.com)' },
+  {
+    token: 'PerplexityBot',
+    role: 'search',
+    ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
+  },
   {
     token: 'Perplexity-User',
+    role: 'user',
     ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)',
   },
-  { token: 'Google-Extended' },
-  { token: 'Applebot-Extended' },
+  { token: 'GPTBot', role: 'training' },
+  { token: 'ClaudeBot', role: 'training' },
+  { token: 'Google-Extended', role: 'training' },
+  { token: 'Applebot-Extended', role: 'training' },
 ]
+const REQUIRED = BOTS.filter(bot => bot.role !== 'training')
 
 /** Pages of the crawl checked besides the home page: robots rules per path, and the same page for every crawler. */
 const PAGES = 5
@@ -97,16 +118,16 @@ async function fetchAs(url: string, ua?: string) {
   try {
     const response = await get(url, ua ? { headers: { 'user-agent': ua } } : {})
     await response.body?.cancel()
-    const challenged = response.headers.get('cf-mitigated') === 'challenge' || response.headers.has('x-vercel-mitigated')
-    return { status: response.status, challenged }
+    return { status: response.status, challenged: challenged(response) }
   } catch (error) {
-    return { status: 0, challenged: false, error: (error as Error).message }
+    return { status: 0, challenged: undefined, error: (error as Error).message }
   }
 }
 
 /**
- * robots.txt lets each AI crawler fetch the home page and a sample of the crawl, the site (or its CDN) answers 200 to
- * each one's user agent, and each gets the page a browser gets: no cloaking.
+ * robots.txt lets each AI search crawler and each assistant that fetches for a person read the home page and a sample of
+ * the crawl, the site (or its CDN) answers 200 to each one's user agent, and each gets the page a browser gets: no
+ * cloaking. Training crawlers are reported, never required.
  */
 export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -128,29 +149,45 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   const failures: string[] = []
   const pages = (await crawl(asset.url, PAGES)).filter(page => page.status === 200 && page.html)
   const paths = [...new Set([path, ...pages.map(page => new URL(page.final).pathname)])]
-  for (const bot of BOTS) {
-    const shut = paths.filter(each => !allowed(rulesFor(groups, bot.token), each))
+  const shutFor = (token: string) => paths.filter(each => !allowed(rulesFor(groups, token), each))
+  for (const bot of REQUIRED) {
+    const shut = shutFor(bot.token)
     if (shut.length)
       failures.push(`robots.txt disallows ${shut.slice(0, 3).join(', ')}${shut.length > 3 ? ` and ${shut.length - 3} more` : ''} for ${bot.token}`)
   }
-  const answers = await Promise.all(BOTS.filter(bot => bot.ua).map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
+  const training = BOTS.filter(bot => bot.role === 'training' && shutFor(bot.token).length).map(bot => bot.token)
+  const answers = await Promise.all(REQUIRED.map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
+  // A challenge to a user agent the checker sends from its own address is what a firewall does to an impersonator: the
+  // real crawler, from its published addresses, may well get through. That can't be told from outside.
+  const challenges = answers.filter(answer => answer.challenged).map(answer => answer.bot.token)
   for (const { bot, status, challenged } of answers) {
-    if (status !== 200 || challenged) failures.push(`${asset.url} answers ${status || 'nothing'}${challenged ? ' with a challenge' : ''} to ${bot.token}`)
+    if (status !== 200 && !challenged) failures.push(`${asset.url} answers ${status || 'nothing'} to ${bot.token}`)
   }
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
   // what each crawler reads must be what a visitor reads
   const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]
-  for (const url of [...new Set(urls)]) {
-    try {
-      const difference = await sameForUa(['gptbot', 'oai-searchbot', 'claudebot', 'perplexitybot'], url)
-      if (difference) return { state: 'fail', evidence: difference }
-    } catch (error) {
-      return { state: 'error', evidence: (error as Error).message }
+  if (!challenges.length) {
+    for (const url of [...new Set(urls)]) {
+      try {
+        const difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url)
+        if (difference) return { state: 'fail', evidence: difference }
+      } catch (error) {
+        return { state: 'error', evidence: (error as Error).message }
+      }
     }
   }
   const source = robots.status === 200 ? robots.robots : `no robots.txt (${robots.status})`
+  const notes = [
+    training.length && `it shuts out ${training.join(', ')}, which train models: the owner's choice, which leaves AI search alone`,
+    challenges.length &&
+      `the firewall challenges ${challenges.join(', ')} from the checker's address, as it does an impersonator: whether it lets the real crawlers in can't be seen from outside`,
+  ].filter(Boolean)
+  const served = answers.filter(answer => !answer.challenged).map(answer => answer.bot.token)
+  const reach = challenges.length
+    ? `the site answers 200 to ${served.length ? served.join(', ') : 'none of them'}`
+    : "the site answers 200 to each one's user agent with the page a browser gets"
   return {
     state: 'pass',
-    evidence: `${source} allows ${BOTS.map(bot => bot.token).join(', ')} on ${paths.length} paths; the site answers 200 to each crawler's user agent with the page a browser gets`,
+    evidence: `${source} allows ${REQUIRED.map(bot => bot.token).join(', ')} on ${paths.length} paths; ${reach}${notes.length ? `; ${notes.join('; ')}` : ''}`,
   }
 }

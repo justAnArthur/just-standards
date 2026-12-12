@@ -24,9 +24,8 @@ const flight = (text: string) =>
   ).join('')
 
 describe('one page', () => {
-  test('an app shell fails: no h1, no words', async () => {
+  test('an app shell fails: no words', async () => {
     const { problems } = await pageProblems(pages['/shell'] as string)
-    expect(problems).toContain('no h1 with text in the HTML as served')
     expect(problems).toContain(`0 words of visible text in the body outside header, nav and footer, under ${MIN_WORDS}: the content comes only with JavaScript`)
   })
 
@@ -64,6 +63,15 @@ describe('served against rendered', () => {
     expect(await renderedProblem(servedPage, rendered)).toBe(
       'a browser shows 531 distinct words, 25 % of them in the HTML as served: JavaScript draws the content',
     )
+  })
+  test('an h1 a browser shows that the HTML lacks fails', async () => {
+    const headless = servedPage.replace('<h1>Fleet</h1>', '<div id="heading"></div>')
+    expect(await renderedProblem(headless, servedPage)).toBe('a browser shows the h1 "Fleet", which the HTML as served lacks: JavaScript draws the heading')
+  })
+  test('a server-rendered page with no h1 at all is no finding here (seo/one-h1 judges headings)', async () => {
+    const page = `<html><body><main><h2>Fleet</h2><p>${words(130, 'intro')}</p></main></body></html>`
+    expect((await pageProblems(page)).problems).toEqual([])
+    expect(await renderedProblem(page, page)).toBeUndefined()
   })
   test('a banner or widget a script adds to a server-rendered page passes', async () => {
     const rendered = servedPage.replace('</main>', `</main><div role="dialog">${words(40, 'cookie')}</div>`)

@@ -22,7 +22,7 @@ basis:
       url: "https://schema.org/specialOpeningHoursSpecification"
       type: spec
 runs_on: anonymous
-cost: free
+cost: model
 interval: weekly
 check:
   kind: script

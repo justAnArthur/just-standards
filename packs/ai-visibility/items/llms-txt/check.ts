@@ -10,15 +10,32 @@ const MIN_OWN_LINKS = 3
 /** Of the sections the home page's navigation links, the share the file must link. */
 const SECTIONS_SHARE = 0.5
 const CONCURRENCY = 4
+/** Past this many characters an agent truncates the file (the spec asks it to fit in context). */
+const MAX_CHARS = 100_000
+/** A path no site has: where it answers 200, a link answering the same page is a soft 404, not a page. */
+const MISSING = '/standards-check-missing-page-7f3a'
 
-/** The parts of an llms.txt (llmstxt.org): the `# H1` name, the `> ` summary, and the Markdown links. */
+/**
+ * The parts of an llms.txt (llmstxt.org v2.1): the `# H1` name, the `> ` summary, the optional `Base URL:` line of the top
+ * section (before the first `## `), and the Markdown links.
+ */
 export function parseLlms(text: string) {
-  const lines = text.split(/\r?\n/)
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/)
   const first = lines.find(line => line.trim())
   const title = first?.match(/^#\s+(.+?)\s*$/)?.[1]
   const summary = lines.find(line => /^>\s*\S/.test(line))?.replace(/^>\s*/, '')
+  const top = lines
+    .slice(
+      0,
+      Math.max(
+        0,
+        lines.findIndex(line => /^##\s/.test(line)),
+      ),
+    )
+    .concat(lines.some(line => /^##\s/.test(line)) ? [] : lines)
+  const base = top.map(line => line.match(/^Base URL:\s*(\S+)\s*$/i)?.[1]).find(Boolean)
   const links = [...text.matchAll(/\[([^\]]+)\]\(\s*([^)\s]+)[^)]*\)/g)].map(match => ({ text: (match[1] as string).trim(), href: match[2] as string }))
-  return { title, summary, links }
+  return { title, summary, base: base ? base.replace(/\/?$/, '/') : undefined, links }
 }
 
 const keyOf = (url: string) => {
@@ -53,23 +70,59 @@ export async function sectionsOf(html: string, home: string) {
   return [...sections].slice(0, 12)
 }
 
-/** What's wrong with a link of the file: it doesn't answer 200 on the site. */
-async function linkProblem(url: string) {
+/** A page's text, for telling one page from another: tags and spaces dropped. */
+const bodyKey = (html: string) =>
+  html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** The body the site answers 200 with for a path it doesn't have, or undefined when it answers a real 404. */
+async function softNotFound(origin: string) {
+  try {
+    const response = await get(resolve(MISSING, origin))
+    if (response.status !== 200) {
+      await response.body?.cancel()
+      return undefined
+    }
+    return bodyKey(await response.text())
+  } catch {
+    return undefined
+  }
+}
+
+/** What's wrong with a link of the file: it doesn't answer 200 on the site, or answers the home page or the not-found page. */
+async function linkProblem(url: string, home: string, missing: string | undefined) {
   try {
     const response = await get(url)
-    await response.body?.cancel()
-    if (challenged(response)) return undefined
-    if (response.status !== 200) return `${pathOf(url)} answers ${response.status}`
-    if (response.url && response.url !== url && keyOf(response.url) === keyOf(resolve('/', url))) return `${pathOf(url)} redirects to the home page`
+    if (challenged(response)) {
+      await response.body?.cancel()
+      return undefined
+    }
+    if (response.status !== 200) {
+      await response.body?.cancel()
+      return `${pathOf(url)} answers ${response.status}`
+    }
+    // the origin's root, not resolve('/', url), which resolves under the link's own path
+    const root = keyOf(new URL('/', url).href)
+    if (response.url && response.url !== url && keyOf(response.url) === root) {
+      await response.body?.cancel()
+      return `${pathOf(url)} redirects to the home page`
+    }
+    const body = bodyKey(await response.text())
+    if (keyOf(url) !== root && body && body === home) return `${pathOf(url)} answers the home page`
+    if (missing && body === missing) return `${pathOf(url)} answers the site's not-found page with 200`
   } catch (error) {
     return `${pathOf(url)} does not respond (${(error as Error).message})`
   }
 }
 
 /**
- * /llms.txt is a real map of the site: a text file (not a page the router serves for any path) whose `# H1` names the
- * site, whose links point at the site's own pages that answer 200, and which links at least half the sections the home
- * page's navigation has.
+ * /llms.txt is a real map of the site: a text file (not a page the router serves for any path) under 100,000 characters,
+ * whose `# H1` names the site, whose links (relative ones resolved against its `Base URL:` line, else its own URL) point at
+ * the site's own pages that answer 200 with a page of their own (not the home page, not a soft 404), and which links at
+ * least half the sections the home page's navigation has.
  */
 export default async function llmsTxt(ctx: Context): Promise<Outcome> {
   const page = await homePage(ctx)
@@ -94,8 +147,12 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     return { state: 'error', evidence: `${url} did not respond (${(error as Error).message})` }
   }
 
-  const { title, links } = parseLlms(text)
+  const { title, base, links } = parseLlms(text)
   const problems: string[] = []
+  if (text.length > MAX_CHARS)
+    problems.push(
+      `it is ${text.length} characters, over ${MAX_CHARS}: agents cut it there, so move the detail behind its links (llms-full.txt, a section's own llms.txt)`,
+    )
   // the H1 names the site: a word of the home page's title, its site name or its host
   const siteName = [
     (await select(homeHtml, 'title'))[0]?.text ?? '',
@@ -111,7 +168,8 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     ...new Set(
       links.flatMap(link => {
         try {
-          const target = new URL(link.href, url)
+          // relative links resolve against the Base URL line when the file has one (v2.1), else against the file's URL
+          const target = new URL(link.href, base ?? url)
           return /^https?:$/.test(target.protocol) && target.hostname.replace(/^www\./, '') === host ? [target.href.replace(/#.*$/, '')] : []
         } catch {
           return []
@@ -120,11 +178,13 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     ),
   ]
   if (own.length < MIN_OWN_LINKS) problems.push(`it links ${own.length} of the site's pages, under ${MIN_OWN_LINKS}`)
-  const broken = (await pool(own.slice(0, LINKS), CONCURRENCY, linkProblem)).filter((problem): problem is string => !!problem)
+  const [homeKey, missing] = [bodyKey(homeHtml), await softNotFound(home)]
+  const broken = (await pool(own.slice(0, LINKS), CONCURRENCY, link => linkProblem(link, homeKey, missing))).filter((problem): problem is string => !!problem)
   if (broken.length) problems.push(`${broken.length} of its links don't answer: ${some(broken, 3, ', ')}`)
 
   const sections = await sectionsOf(homeHtml, home)
-  const linked = new Set(own.map(keyOf))
+  // a link to a page's markdown twin (llmstxt.org: `page.md`, `page/index.md`) covers the page
+  const linked = new Set(own.map(link => keyOf(link).replace(/(\/index)?(\.html)?\.md$/, '')))
   const covered = sections.filter(section => linked.has(section))
   if (sections.length >= 2 && covered.length < Math.ceil(sections.length * SECTIONS_SHARE)) {
     const missing = sections.filter(section => !linked.has(section)).map(section => `/${section.split('/').slice(1).join('/')}`)

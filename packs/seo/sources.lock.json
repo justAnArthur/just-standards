@@ -1,4 +1,18 @@
 {
+  "https://developer.chrome.com/docs/lighthouse/seo/link-text": {
+    "sha256": "6cfdac36ba22972ff89d0a9fbcaa5dd280e1233afe19bdf8a94f65a1f0474205",
+    "checked_at": "2026-12-12T17:05:59.710Z",
+    "items": [
+      "seo/link-text"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/seo/structured-data": {
+    "sha256": "481f9cd626af4d4c3c8a4ea8bc360db4332daafce54d028391de7ee73641875f",
+    "checked_at": "2026-12-12T17:06:07.253Z",
+    "items": [
+      "seo/structured-data"
+    ]
+  },
   "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec": {
     "sha256": "e7d0b9a25e446e6be56123241f65a70ce65e229e3ecc3cf4fa8144974957162e",
     "checked_at": "2026-12-06T22:26:43.897Z",
@@ -41,6 +55,13 @@
       "seo/organization"
     ]
   },
+  "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
+    "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
+    "checked_at": "2026-12-12T17:06:06.815Z",
+    "items": [
+      "seo/structured-data"
+    ]
+  },
   "https://developers.google.com/search/docs/appearance/title-link": {
     "sha256": "a792617118767c5cab3103580787195f7875ce5adeafc85a96c9de1fefd8d475",
     "checked_at": "2026-12-06T22:26:46.157Z",
@@ -76,7 +97,9 @@
     "sha256": "db11f5bfda541dc5f517fa333c7c1db8ac19f9842132bce451f7bc0147a1ddb0",
     "checked_at": "2026-12-06T22:26:42.972Z",
     "items": [
-      "seo/internal-links"
+      "seo/crawlable-links",
+      "seo/internal-links",
+      "seo/link-text"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag": {
@@ -89,6 +112,13 @@
   "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap": {
     "sha256": "81ccafd8d3444680c5046df4e534daccaf526b1ace73068b35882a98dad3e15f",
     "checked_at": "2026-12-06T22:26:45.009Z",
+    "items": [
+      "seo/sitemap"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview": {
+    "sha256": "bdcf2bf0bf6db191795af3b9ed4a422238aa71287411d8438388428f5b642604",
+    "checked_at": "2026-12-12T17:05:57.432Z",
     "items": [
       "seo/sitemap"
     ]
@@ -147,6 +177,13 @@
     "checked_at": "2026-11-21T12:08:08.168Z",
     "items": [
       "seo/robots"
+    ]
+  },
+  "https://www.w3.org/TR/json-ld11/": {
+    "sha256": "3ac9cba90475fc401bc2e3b03599f11efe91bd9f39362c03dcfb9c9243ef85bc",
+    "checked_at": "2026-12-12T17:06:06.094Z",
+    "items": [
+      "seo/structured-data"
     ]
   },
   "https://www.w3.org/WAI/tutorials/page-structure/headings/": {
