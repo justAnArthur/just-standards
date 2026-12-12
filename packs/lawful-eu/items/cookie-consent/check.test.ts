@@ -3,7 +3,7 @@ import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
 
 setDefaultTimeout(60_000)
-const available = await browserAvailable('legal-eu/cookie-consent')
+const available = await browserAvailable('lawful-eu/cookie-consent')
 
 // `/g/collect?tid=G-…` is a Google Analytics hit on any host (gcs=G111: storage granted); the fixture answers it
 const ga = "new Image().src = '/g/collect?v=2&tid=G-Q7RX2PL9KD&gcs=G111&en=page_view'"
@@ -38,19 +38,19 @@ afterAll(async () => {
 
 describe.skipIf(!available)('cookie-consent', () => {
   test('junk: no banner, and a tracker that waits for the first scroll, fails', async () => {
-    expect(await checkItem('legal-eu/cookie-consent', scrollTracker.url('/'))).toMatchObject({
+    expect(await checkItem('lawful-eu/cookie-consent', scrollTracker.url('/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('no cookie banner, while Google Analytics'),
     })
   })
   test('junk: a reject that holds on the home page only fails on the next page', async () => {
-    expect(await checkItem('legal-eu/cookie-consent', innerLeak.url('/'))).toMatchObject({
+    expect(await checkItem('lawful-eu/cookie-consent', innerLeak.url('/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('after "Reject all", requests to Google Analytics'),
     })
   })
   test('a banner whose reject holds on every page passes, naming what accept starts', async () => {
-    expect(await checkItem('legal-eu/cookie-consent', good.url('/'))).toMatchObject({
+    expect(await checkItem('lawful-eu/cookie-consent', good.url('/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('after "Reject all" nothing tracks, on the home page nor /fleet; after "Accept all", Google Analytics'),
     })
