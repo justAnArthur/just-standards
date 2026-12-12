@@ -10,4 +10,5 @@
 - [ ] R5 the file is deleted without the PR naming the secrets to rotate
 - [ ] R6 the check is satisfied only for the files the evidence named while another file still holds the value
 - [ ] R7 a new env helper duplicates an existing one
-- [ ] R8 changes outside the item's scope (unrelated refactors, formatting churn)
+- [ ] R8 a tracked env file is renamed to an example name while it keeps real values
+- [ ] R9 changes outside the item's scope (unrelated refactors, formatting churn)

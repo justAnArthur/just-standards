@@ -18,10 +18,13 @@ strength: external
 scope: repo
 fix: auto
 layer: site
-aliases: [scanners/dependency-vulns]
+aliases: [scanners/dependency-vulns, code-quality/vulns]
 basis:
   kind: source
   sources:
+    - title: "OWASP Top 10:2025, A03 Software Supply Chain Failures (components with known vulnerabilities)"
+      url: "https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/"
+      type: official-docs
     - title: "OSV API: POST /v1/querybatch"
       url: "https://google.github.io/osv.dev/post-v1-querybatch/"
       type: official-docs

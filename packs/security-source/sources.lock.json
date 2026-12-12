@@ -1,0 +1,111 @@
+{
+  "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html": {
+    "sha256": "0592d76f38963bf4b2dceef112c9848dbd2ad407e67424c5976cad176667fb2b",
+    "checked_at": "2026-12-06T22:26:33.075Z",
+    "items": [
+      "security-source/tracked-secrets",
+      "security-source/secrets-history"
+    ]
+  },
+  "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository": {
+    "sha256": "f0843e8fe6354b60d9d063277f9e0dc289d7c53950f1b616af9bf8e885150bb1",
+    "checked_at": "2026-12-06T22:26:33.012Z",
+    "items": [
+      "security-source/tracked-secrets",
+      "security-source/secrets-history"
+    ]
+  },
+  "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns": {
+    "sha256": "ca9e0ed132e241aed0e6b9c89d849908c05b3aba7b83a56c6208f83aacf15906",
+    "checked_at": "2026-12-12T16:11:18.598Z",
+    "items": [
+      "security-source/tracked-secrets"
+    ]
+  },
+  "https://github.com/gitleaks/gitleaks": {
+    "sha256": "27c5be18dc62c3839d63ba754281e6fd0afb94529e1bc3c927e05953f7c24fa5",
+    "checked_at": "2026-12-06T22:26:33.715Z",
+    "items": [
+      "security-source/tracked-secrets",
+      "security-source/secrets-history"
+    ]
+  },
+  "https://google.github.io/osv.dev/get-v1-vulns/": {
+    "sha256": "f5c1d82aed18b3e5e823c6ec2fc92166753e0039acfc4fc86a1a6bc4b289143f",
+    "checked_at": "2026-11-21T12:16:47.263Z",
+    "items": [
+      "security-source/vulns"
+    ]
+  },
+  "https://google.github.io/osv.dev/post-v1-querybatch/": {
+    "sha256": "ba7de7eb905afde918ab15d84146f091f2b127584e5eb2e2d0ebaafe2d204169",
+    "checked_at": "2026-11-21T12:16:47.113Z",
+    "items": [
+      "security-source/vulns"
+    ]
+  },
+  "https://nextjs.org/docs/app/getting-started/server-and-client-components": {
+    "sha256": "29ef7ac1cf6f24160ac3a0e08d044825c2e820ee5676b50fba3a2a066eec888c",
+    "checked_at": "2026-12-06T22:26:25.113Z",
+    "items": [
+      "security-source/env-vars"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/data-security": {
+    "sha256": "5f18a11ca42a9b97edeb374a6fb5367d7d845ce2882f71b84ad7c55162512746",
+    "checked_at": "2026-12-06T22:26:25.426Z",
+    "items": [
+      "security-source/env-vars"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/environment-variables": {
+    "sha256": "2fff89c32e915cc5b16890fbca1085da983d98e4255774b02b640eab50016d1b",
+    "checked_at": "2026-12-06T22:26:24.659Z",
+    "items": [
+      "security-source/env-vars"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/production-checklist": {
+    "sha256": "6ded442f09705f4a2e759129191c92fd875f202d2690b32f5e491d541765211d",
+    "checked_at": "2026-12-12T17:37:37.860Z",
+    "items": [
+      "security-source/env-vars",
+      "security-source/tracked-secrets"
+    ]
+  },
+  "https://ossf.github.io/osv-schema/": {
+    "sha256": "7c6ed435ffdd9d71228e83cd91405b22ed041a78c735ab3ff28529a0c6881a99",
+    "checked_at": "2026-12-06T22:26:31.358Z",
+    "items": [
+      "security-source/vulns"
+    ]
+  },
+  "https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/": {
+    "sha256": "360efb673b2fce43dabb6dd460b8479d6d1f61e2550f26f8d07e5d022a5178fb",
+    "checked_at": "2026-12-12T20:27:50.869Z",
+    "items": [
+      "security-source/vulns"
+    ]
+  },
+  "https://payloadcms.com/docs/configuration/overview": {
+    "sha256": "49a09729eb415d1317a0514b2e3ee0c38b47dad600f90e3092ed29886c9ed8ca",
+    "checked_at": "2026-12-12T17:38:12.645Z",
+    "items": [
+      "security-source/secret"
+    ]
+  },
+  "https://payloadcms.com/docs/production/deployment": {
+    "sha256": "214b2cbfdb1776f3e4eda18c53a93acd52ae22155b409d43cd793a491371bcb0",
+    "checked_at": "2026-12-12T17:38:12.575Z",
+    "items": [
+      "security-source/secret"
+    ]
+  },
+  "https://www.first.org/cvss/v3-1/specification-document": {
+    "sha256": "70c23409ca88c11127842deb223cb8dba5c546b924905465d27a690c1b8ff46b",
+    "checked_at": "2026-12-06T22:26:32.180Z",
+    "items": [
+      "security-source/vulns"
+    ]
+  }
+}

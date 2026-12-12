@@ -23,6 +23,16 @@ export const RULES: { id: string; pattern: RegExp }[] = [
 
 /** Files of settings, where `NAME=value` pairs are read for high-entropy secrets: env files of any name, JSON, YAML, TOML, INI. */
 export const CONFIG = /(^|\/)(\.env[^/]*|\.envrc|[^/]*\.(json|jsonc|ya?ml|toml|ini|properties|conf))$/
+/**
+ * An env file a program loads (`.env`, `.env.local`, `.env_staging`, `apps/web/.env.production`), not an example of
+ * one (`.env.example`, `.env.local.example`, `.env.sample`, `.env.template`, `.env.dist`): the values in it are the
+ * ones in use, so a secret-named value there is a secret whatever its length.
+ */
+export const ENV_FILE = /(^|\/)\.env([._][^/]*)?$/
+const ENV_EXAMPLE = /(^|\/)\.env(\.[^/]+)?\.(example|sample|template|dist)$/
+export const envFile = (path: string) => ENV_FILE.test(path) && !ENV_EXAMPLE.test(path)
+/** Values of a setting, not a credential: a flag, nothing, or a number of seconds or bytes under `TOKEN_TTL`. */
+const SETTING_VALUE = /^(true|false|yes|no|on|off|null|none|undefined|\d{1,6})$/i
 const SKIP =
   /(^|\/)(node_modules|vendor)\/|(^|\/)(package-lock\.json|bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|composer\.lock|Cargo\.lock)$|\.min\.[cm]?js$|\.(png|jpe?g|gif|webp|avif|ico|pdf|woff2?|ttf|mp4|webm|zip|gz)$/i
 /** Names that hold a credential. */
@@ -74,8 +84,8 @@ export const passwordUrls = (line: string) =>
     ([, password = '', hosts = '']) => !PLACEHOLDER.test(password) && !hostsOf(hosts).every(host => LOCAL_HOST.test(host)) && !madeUp(password, hosts),
   )
 
-/** What on one line looks like a secret, by rule id; never the value. */
-export function secretsIn(line: string, config: boolean): string[] {
+/** What on one line looks like a secret, by rule id; never the value. `env`: the line is in an env file a program loads. */
+export function secretsIn(line: string, config: boolean, env = false): string[] {
   if (ALLOWED.test(line)) return []
   const found = RULES.filter(rule => rule.pattern.test(line)).map(rule => rule.id)
   if (passwordUrls(line).length) found.push('database-url-password')
@@ -83,17 +93,12 @@ export function secretsIn(line: string, config: boolean): string[] {
     // NAME=value, NAME: value, "name": "value"; commented out too: a value in the repo is published either way
     const pair = line.match(/^\s*(?:#\s*)?(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
     const [, name = '', value = ''] = pair ?? []
-    if (
-      pair &&
-      SECRET_NAME.test(name) &&
-      !LOCATION_NAME.test(name) &&
-      !LOCATION_VALUE.test(value) &&
-      value.length >= 20 &&
-      !PLACEHOLDER.test(value) &&
-      !variableName(value) &&
-      entropy(value) >= 3.5
-    )
-      found.push('high-entropy-value')
+    const secretValue =
+      pair && SECRET_NAME.test(name) && !LOCATION_NAME.test(name) && !LOCATION_VALUE.test(value) && !PLACEHOLDER.test(value) && !variableName(value)
+    if (secretValue && value.length >= 20 && entropy(value) >= 3.5) found.push('high-entropy-value')
+    // in a loaded env file the value is the one in use: a short password is a secret too;
+    // a made-up one (`dev`, `secret`) or a local database's default (`postgres`) isn't
+    else if (secretValue && env && !SETTING_VALUE.test(value) && !FAKE_PASSWORD.test(value) && !LOCAL_HOST.test(value)) found.push('env-file-secret')
   }
   return found
 }
@@ -126,7 +131,10 @@ export function headerOnly(lines: string[], start: number) {
   return body.length < 64 || /\.\.\./.test(body)
 }
 
-/** No credential in any tracked file: provider formats everywhere, high-entropy secret values in config files (.env.example included). */
+/**
+ * No credential in any tracked file: provider formats everywhere, high-entropy secret values in config files
+ * (.env.example included), and any secret-named value in an env file a program loads (.env, .env.production).
+ */
 export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
@@ -140,11 +148,12 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
     const text = await co.read(path)
     if (text === undefined || text.includes('\0')) continue
     const config = CONFIG.test(path)
+    const env = envFile(path)
     const fixture = FIXTURE.test(path)
     const lines = text.split('\n')
     for (const [i, line] of lines.entries()) {
       if (line.length > 2000) continue
-      for (const rule of secretsIn(line, config)) {
+      for (const rule of secretsIn(line, config, env)) {
         const at = `${path}:${i + 1}`
         if (rule === 'google-api-key' && isFirebaseWebKey(line, text)) publicKeys.push(at)
         // a PEM header with no key after it (a regex, help text, a truncated example) holds nothing
@@ -152,6 +161,7 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
         else if (
           fixture &&
           (rule === 'high-entropy-value' ||
+            rule === 'env-file-secret' ||
             (rule === 'private-key' && fakePem(lines, i)) ||
             // a test's database URL on reserved hosts only: a value no real database answers to
             (rule === 'database-url-password' &&

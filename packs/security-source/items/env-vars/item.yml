@@ -7,6 +7,7 @@ why: >-
   is published; and any other variable read in a Client Component is an empty string there
 applies_to: [repo]
 group: config
+aliases: [nextjs/env-vars]
 tags: [security]
 severity: must
 strength: substance

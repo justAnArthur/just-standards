@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
-import trackedSecrets, { entropy, fakePem, secretsIn } from './check.ts'
+import trackedSecrets, { entropy, envFile, fakePem, secretsIn } from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -22,6 +22,33 @@ test('junk: a real-looking secret in .env.example (not a .env file) fails', asyn
   })
   expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('1 secrets in 1 tracked files') })
   expect(outcome.evidence).toContain('high-entropy-value in .env.example:2')
+})
+
+// What code-quality/no-env caught, now an alias of this item: a tracked env file holding a secret.
+test('junk: a tracked env file holding a secret fails, short or not, in any folder and under any env name', async () => {
+  // a short human password, built here so no line of this file is one
+  const password = ['hunter', '2', '-prod'].join('')
+  for (const path of ['.env', '.env.local', 'apps/web/.env.production', '.env_staging', 'packages/api/.env']) {
+    const outcome = await check({ 'README.md': '# x', [path]: `NEXT_PUBLIC_SITE_URL=https://acme.example\nDB_PASSWORD=${password}\n` })
+    expect([path, outcome.state]).toEqual([path, 'fail'])
+    expect(outcome.evidence).toContain(`env-file-secret in ${path}:2`)
+    expect(outcome.evidence).not.toContain(password)
+  }
+  // a high-entropy one is caught as before
+  expect((await check({ '.env': `PAYLOAD_SECRET=${hex()}\n` })).evidence).toContain('high-entropy-value in .env:1')
+})
+
+test('an env file without a secret, and example env files with short values, pass', async () => {
+  const outcome = await check({
+    '.env': 'NEXT_PUBLIC_SITE_URL=https://acme.example\nPORT=3000\nAUTH_TOKEN_TTL=3600\nAUTH_ENABLED=true\nDB_PASSWORD=\n',
+    '.env.development': 'POSTGRES_PASSWORD=postgres\nJWT_SECRET=dev\n',
+    '.env.example': 'DB_PASSWORD=hunter2\n',
+    'apps/web/.env.local.example': 'API_TOKEN=abc123\n',
+    '.env.sample': 'SECRET=short\n',
+  })
+  expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('no secret in 5 tracked files') })
+  expect(['.env', '.env.local', 'a/.env.production', '.env_staging'].every(envFile)).toBe(true)
+  expect(['.env.example', 'a/.env.local.example', '.env.sample', '.env.template', '.env.dist', '.envrc', 'env.txt'].some(envFile)).toBe(false)
 })
 
 // a placeholder in a Stripe key's shape, built here so the repo itself holds no key-shaped string

@@ -1,7 +1,7 @@
 id: code-quality
-version: 9
+version: 10
 title: Code quality
-description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.'
+description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
 area: built-well
 strict: true
@@ -11,20 +11,20 @@ items:
   - typecheck
   - { id: lint-rules, since: 2 }
   # deps
-  - vulns
   - { id: lockfile, since: 9 }
   - { id: deps-current, since: 2 }
   # docs
   - agents-md
   # secrets
   - gitignore
-  - no-env
-  - { id: tracked-secrets, since: 2 }
-  - secrets-history
   # structure
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: [moved, removed]
+    notes: "Safe's items move to security-source, the Safe pack that reads the repo, old keys kept as aliases: vulns, tracked-secrets and secrets-history (nothing measured changed in vulns and secrets-history). no-env is merged into security-source/tracked-secrets, which now finds a secret in a tracked .env whatever its length; code-quality/no-env (and repo/no-env) is an alias of it. A tracked .env without a secret is no longer a finding of its own: .env files are still asked to be ignored by gitignore. A business adopting code-quality keeps getting the moved items, and standards validate says to adopt security-source. lockfiles.ts moved into the SDK (just-standards/sdk/lockfiles), as security-source/vulns reads lockfiles too."
   - version: 9
     date: 2026-12-12
     change: [added, loosened, tightened, fixed-false-positive, editorial]
