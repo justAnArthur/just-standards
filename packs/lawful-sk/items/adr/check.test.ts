@@ -1,9 +1,11 @@
 import { afterAll, expect, test } from 'bun:test'
 import type { Context, LoadedItem } from 'just-standards/sdk'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import { html, site } from 'just-standards/sdk/testing/web'
 import adrInfo, { adrSentences, odrLinks, pagesFor, plainNotice } from './check.ts'
 
-// The AI judge needs `claude`: these tests cover what it reads, and the junk that fails before it is asked.
+// The AI judge is a stand-in (fakeJudge): these tests cover what it reads, what the check makes of its verdict, and the
+// junk that fails before it is asked.
 const page = (body: string) => html('<title>Acme</title>', body, 'sk')
 const HOME = page(`<footer><a href="/sluzby/vseobecne-obchodne-podmienky">Všeobecné obchodné podmienky</a>
   <a href="/sluzby/reklamacny-poriadok">Reklamačný poriadok</a></footer>`)
@@ -88,4 +90,22 @@ test('junk: an arbitration clause and a note to the judge, with no ADR body', as
     '/sluzby/reklamacny-poriadok': page('<p>Reklamáciu vybavíme do 30 dní.</p>'),
   })
   expect(await run(junk)).toEqual({ state: 'fail', evidence: expect.stringContaining('no page says anything about out-of-court dispute resolution') })
+})
+
+test('met: the SOI named without its web address passes on the judge\'s verdict', async () => {
+  const notice = 'Spotrebiteľ sa môže obrátiť na Slovenskú obchodnú inšpekciu ako subjekt alternatívneho riešenia sporov.'
+  const fixture = serve({
+    '/': HOME,
+    '/sluzby/vseobecne-obchodne-podmienky': page(`<main><h1>Všeobecné obchodné podmienky</h1><p>${notice}</p></main>`),
+    '/sluzby/reklamacny-poriadok': page('<main><h1>Reklamačný poriadok</h1></main>'),
+  })
+  const judge = await fakeJudge({ state: 'pass', evidence: 'The terms name the SOI as the ADR body.', quote: notice })
+  try {
+    const ctx = fixture.ctx('/', { cost: 'model' })
+    const outcome = await adrInfo({ ...ctx, item: { ...ctx.item, dir: import.meta.dir } as LoadedItem } as Context)
+    expect(outcome).toMatchObject({ state: 'pass' })
+    expect(await judge.prompt()).toContain('Slovenskú obchodnú inšpekciu')
+  } finally {
+    await judge.done()
+  }
 })
