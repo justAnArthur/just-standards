@@ -5,8 +5,8 @@ Scope: the packs of the Lawful area, EU first, then Germany and Slovakia. Before
 
 | Pack | Jurisdiction | Items |
 |---|---|---|
-| `lawful-eu` | `eu` | cookie-consent (must), consent-withdrawal (should, new), company (must), privacy (must), terms (must), withdrawal-function (should, new), accessibility-statement (should) |
-| `lawful-de` | `de` | impressum (must, new), dispute-resolution (should, new) |
+| `lawful-eu` | `eu` | cookie-consent, consent-withdrawal (new), company, privacy, terms, withdrawal-function (new), accessibility-statement: all should in v2 (§4.3) |
+| `lawful-de` | `de` | impressum (new), dispute-resolution (new): both should in v2 (§4.3) |
 | `lawful-sk` | `sk` | adr (should, moved from `legal-eu`) |
 | `legal-eu` | `eu` | consent-mode only, waiting to leave Lawful (decision 1) |
 
@@ -120,6 +120,17 @@ changelogs log the moves as `moved` / `editorial` with no version bump where not
 as `removed` from legal-eu. The national packs reach a business that adopts them; the free scan applies them only where
 it detects the country.
 
+### 2.1 Second round: the owner's decisions (lawful-eu v2, lawful-de v2)
+
+| Item | Version | Change | Why |
+|---|---|---|---|
+| `lawful-eu/cookie-consent` | 2 → 3 | **severity** (should), **tightened** | the bar (§4.3). A tracker served from the site's own host is known by its own file and cookie names: Exactag's `exactag.js` and `exactag_*` cookies through manufactum.de's `ext.` subdomain passed before; and Consent Mode's cookieless ping (`gcs=G100`) before any choice counts (decision 7.2). Both in the engine's tracker list (`engine/core/checks/web/trackers.ts`), the layer that owns it, with `trackers.test.ts` |
+| `lawful-eu/privacy` | 4 → 5 | **severity** (should) | the bar (§4.3) |
+| `lawful-eu/terms` | 5 → 6 | **severity** (should), **loosened** | the bar (§4.3). alnatura.de reached `met`: "Preise & Auszeichnungen" (prizes and awards) was read as a price list, so the site counted as a shop and its terms of use were judged. A price-list word (Preise, pricing, cenník) now counts only as a link's whole text or a path segment; alnatura.de is `na` |
+| `lawful-eu/company` | 4 → 5 | **severity** (should), **loosened** | the bar (§4.3). A site with a name, an address and an e-mail address but no legal form and no register ID is couldn't check, not fail (decision 7.3) |
+| `lawful-eu/withdrawal-function`, `accessibility-statement` | 1 → 2, 4 → 5 | loosened | the same sales sign as terms |
+| `lawful-de/impressum` | 1 → 2 | **severity** (should) | the bar (§4.3) |
+
 ## 3. Decisions
 
 1. **`legal-eu/consent-mode` is not Lawful.** It checks Google's EU user consent policy and Ads measurement (Consent
@@ -162,13 +173,64 @@ couldn't tell.
 | `terms` | alnatura, andreashop, bux, datart, gorila, hej, hornbach, hugendubel, jako-o, manufactum, martinus, nay, pilulka, sport-schuster, tchibo (15) | — | biodomov (sells? a price on a portal page) | **Fixed:** gorila (`lang="en"`), dm, rossmann. Not a false positive but a miss: otto.de is `na` (its home page shows no sales sign in the served HTML) | dm, rossmann, zalando |
 | `lawful-de/impressum` | alnatura, hugendubel, jako-o, manufactum, otto, sport-schuster, tchibo (7) | — | hornbach (passes, but its imprint sits in shadow DOM the SDK doesn't read: E11) | **Fixed:** otto ("AG Hamburg HRB …": the court abbreviated as AG; the register number now suffices, the court is in the manual list); jako-o read "Google Inc." as the operator (now the first German legal form); dm, rossmann (now `error`) | dm, rossmann, zalando |
 
-**Verdict: no `must` meets the bar yet.**
+**Verdict on the proposed labels: no `must` meets the bar yet.** The verified labels, and the bar applied, are in §4.3.
 - `cookie-consent` has 8 met and 5 not-met proposed labels, but 3 open false positives, all engine-side (E1b, E9).
 - `privacy` has 3 open false positives, two engine-side (E8, E11) and one pack-side (the language of listing pages).
 - `terms` and `impressum` have no false positive left, but no not-met site either: big shops meet them. Their not-met labels
   need small sites (a local business without an imprint, a shop whose terms are a PDF), which the recorded corpus (row 9)
   should hold.
 - `company` is unmeasured until E0 reaches this branch.
+
+### 4.3 Verified labels and the bar (2026-12-12)
+
+An independent verifier re-checked every proposed label live (curl with a browser user agent, and headless Chromium: a
+fresh context, tracker requests and cookies recorded before any click, then reject clicked and a second page loaded).
+Verdicts: **confirmed met**, **confirmed not met**, **disagrees**, **needs a person**. Counts are of distinct sites:
+datart.sk and hej.sk now redirect to nay.sk, so the three are one site. No label was upgraded to reach a count.
+
+| Item | Confirmed met | Confirmed not met | Disagrees | Needs a person | False positives (check fails a confirmed met) |
+|---|---|---|---|---|---|
+| `cookie-consent` | 2: alnatura, biodomov | 3: andreashop, nay (= datart, hej), jako-o | manufactum: proposed met, the site tracks (Exactag through `ext.manufactum.de` before any choice and after reject); the check passed it, a **false negative**, fixed in v3 | 5: hornbach (CAPTCHA), hugendubel (trbo requests before and after reject), otto (`/exactag-customer-tracking/tags` before and after reject, first-party IDs), pilulka (first-party `_sa` cookies), tchibo (Kameleoon A/B cookie, `exactag.js` from `ctagm.tchibo.de` before and after reject) | 0 |
+| `privacy` | 10: alnatura, andreashop, bux, nay (= datart, hej), hugendubel, jako-o, manufactum, martinus, otto, sport-schuster (the verifier's note says 9; its rows name these 10) | 0 | — | — | 0 |
+| `terms` | 11: andreashop, bux, nay (= datart, hej), gorila, hugendubel, jako-o, manufactum, martinus, pilulka, sport-schuster, tchibo | 0 | alnatura: proposed met, sells nothing online, so `na`; the check said met (fixed in v6) | hornbach (CAPTCHA) | 0 |
+| `company` | — | — | — | never labelled (unmeasured until E0) | — |
+| `lawful-de/impressum` | 7: alnatura, hugendubel, jako-o, manufactum, otto, sport-schuster, tchibo | 0 | — | — | 0 |
+| `lawful-de/dispute-resolution` (should) | 7: alnatura, hugendubel, jako-o, manufactum, otto, sport-schuster, tchibo | 0 | — | — | 0 |
+| `lawful-sk/adr` (should) | 5: andreashop, bux, nay (= datart, hej), martinus, pilulka | 0 | — | biodomov (a magazine: a trader selling to consumers, or out of scope?) | 0 |
+
+`withdrawal-function`, `consent-withdrawal` and `accessibility-statement` were not verified: their proposed labels in
+§4.2 stay unconfirmed.
+
+After the v3 fix, the check fails tchibo.de on `cookie-consent` (its `exactag.js` loads before any choice and after
+reject); the label stays "needs a person". otto.de's Exactag runs through a path of its own (`/exactag-customer-tracking/`),
+not the vendor's file name, so the check still passes it: a person decides, and if it is tracking, the rule to add is a
+general one (a request that sets or sends the vendor's cookies), not otto's path.
+
+**The bar, applied.** A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met
+distinct real sites. None of the five has it, so all five are **should in v1** of their area (lawful-eu v2, lawful-de
+v2), each with a `severity` changelog entry, "back to must when it has the labels". Lawful ships with no must.
+
+| Item | Met / not met (confirmed, distinct) | Missing |
+|---|---|---|
+| `cookie-consent` | 2 / 3 | 3 met, 2 not met |
+| `privacy` | 10 / 0 | 5 not met |
+| `terms` | 11 / 0 | 5 not met |
+| `company` | 0 / 0 | 5 met, 5 not met |
+| `lawful-de/impressum` | 7 / 0 | 5 not met |
+
+**How to collect the missing labels.** The big shops meet the policy duties, so the not-met labels come from small
+sites:
+- `privacy`, `terms`, `company`, `impressum` not met: small shops and local businesses that sell online, picked at
+  random rather than for a suspected gap: Shoptet, WooCommerce and Shopify shops from the Slovak and German shop
+  directories (heureka.sk / idealo.de listings with few reviews), craftsmen and restaurants with an order form. A shop
+  whose terms are a PDF, whose imprint lacks a register number, or whose policy is a one-liner is a not-met candidate.
+- `cookie-consent` met: small sites with no tracker at all (a static brochure site) and shops with a working reject
+  (Cookiebot or OneTrust set up with reject on the first layer); not met: sites that load Google Analytics or the Meta
+  Pixel on page load, common among small shops.
+- `company` met and not met: run it now that E0 is merged; Slovak shops with IČO and IČ DPH in the footer (met), sites
+  that show only a brand and a contact form (not met).
+- Each label: the agent proposes from the evidence, the independent verifier confirms live, and a person decides every
+  "needs a person". The recorded corpus (row 9) keeps them so the next change is measured on the same sites.
 
 ### 4.2 Shoulds (no bar; what the run showed)
 
@@ -221,7 +283,7 @@ Challenge", is a firewall answer, not the site) and **E11** (`visibleText` skips
   policy are there, so every text check reads its pages as empty.
 - **E9 browser kind:** a firewall's 403 on the visited page (zalando.de) is reported as `fail` ("/ answered 403") by
   `cookie-consent` and `consent-withdrawal`; it is "couldn't check" (`error`), as `http` checks already say "challenged".
-- **E1 `trackers.ts:36`:** `gcs=G100` hits are dropped as "no tracker". Under the EDPB's Guidelines 2/2023 a request
+- **E1 `trackers.ts:36` (done, decision 7.2):** `gcs=G100` hits were dropped as "no tracker". Under the EDPB's Guidelines 2/2023 a request
   that reads the device before consent is in Art. 5(3)'s scope whatever it stores. Proposal: keep G100 hits as
   trackers in a separate class (`cookieless`), reported by `cookie-consent` as "Google's cookieless pings before any
   choice", behind a version bump of `cookie-consent` (tightened). The legal reading is contested; the owner decides.
@@ -262,19 +324,34 @@ Challenge", is a firewall answer, not the site) and **E11** (`visibleText` skips
 16. Public-sector accessibility statement (WAD), once public bodies are detected.
 17. MStV § 18(2) for editorial sites in Germany.
 
-## 7. Open questions for the owner
+## 7. Open questions, decided (2026-12-12)
+Each answer is the one the cited source supports; where the source is silent, the one that never passes what the
+check couldn't measure.
 
-1. **Severity of the new shoulds.** `withdrawal-function`, `consent-withdrawal`, `dispute-resolution` and `lawful-sk/adr`
-   are legal duties; they are `should` until they reach the precision bar (5 met and 5 not-met real labels). Promote
-   after labelling?
-2. **E1, cookieless pings.** Count Consent Mode's denied pings as tracking before consent (EDPB 2/2023), or keep
-   Google's reading? It changes `cookie-consent`'s results on many sites.
-3. **Sole traders (company, impressum).** A trader in no register can't show a legal form or register ID; `company`
-   fails them today (listed in its manual list). With the `manual` state (row 3), that path should return `manual`
-   instead of `fail`. Agree?
-4. **Accessibility in Lawful's report.** Link Usable's EN 301 549 results from Lawful's accessibility statement, or
-   leave them only in Usable?
-5. **Slovak complaints procedure (reklamačný poriadok).** Which provision asks for it as a separate document since
-   108/2024 replaced 250/2007? A person should read the act before an item is written.
-6. **The two EDPB sources** (Cookie Banner Taskforce report, Guidelines 05/2020) read as `changed` by
-   `standards sources`; a person must re-read them and run `--update --pack lawful-eu`.
+1. **Severity of the new shoulds** (`withdrawal-function`, `consent-withdrawal`, `dispute-resolution`, `lawful-sk/adr`).
+   **Decided: should until they reach the bar** of §4.3, like every must. Reason: the owner's bar (2026-12-12). The
+   laws make them duties (CRD Art. 11a, GDPR Art. 7(3), VSBG § 36, zákon 108/2024 § 5(1)(q)), but a must needs the
+   measured precision first. `dispute-resolution` (7 confirmed met) and `adr` (5) have no confirmed not-met site.
+2. **E1, cookieless pings.** **Decided: they count as tracking before consent.** Reason: the EDPB's Guidelines 2/2023
+   on the technical scope of Art. 5(3) of the ePrivacy Directive apply Art. 5(3) to gaining access to information on
+   the device whether or not anything is stored, and treat tracking pixels and URL-based tracking as such cases; a
+   `gcs=G100` hit sends the device's address, browser and the page before a choice. Applied in the engine's
+   `trackerOf` (the evidence names it "cookieless ping, gcs=G100"); `cookie-consent` v3 is tightened and its recipe no
+   longer calls the ping a pass. E1 is closed.
+3. **Sole traders (`company`, `impressum`).** **Decided: no legal form and no register ID, with the name, address and
+   e-mail address present, is couldn't check, not fail.** Reason: Directive 2000/31/EC Art. 5(1)(a)-(c) asks every
+   provider for its name, address and e-mail address, but Art. 5(1)(d) asks for the register and number only where
+   the provider is registered in a trade or similar public register. The check can't tell an unregistered trader from
+   a company that hides its entry, so it neither passes nor fails (`company` v5; once the engine has the `manual`
+   state, this path returns it). `impressum` already asks for the register only of a registered legal form: DDG § 5(1)
+   Nr. 4 has the same condition.
+4. **Accessibility in Lawful's report.** **Decided: Lawful's report links Usable's EN 301 549 results; it doesn't
+   measure them again.** Reason: the EAA makes conformance a duty (Art. 4 with Annex I), not only the statement
+   (Art. 13(2), Annex V), so Lawful's reader is owed that result; one measurement, in Usable, keeps the two from
+   disagreeing. This is report work in the web app, not a pack change.
+5. **Slovak complaints procedure (reklamačný poriadok).** **Decided: no item.** Reason: no provision has been read that
+   asks for it as a separate document since zákon č. 108/2024 replaced 250/2007, and an item without a source to cite
+   would fail sites on a duty nobody read. A person reads the act's provisions on complaints first; only a cited
+   provision makes it an item.
+6. **The two EDPB sources read as `changed`.** **Decided: the lock stays as it is until a person re-reads them.**
+   Reason: `standards sources --update` records a change as read; running it unread would cite text nobody checked.
