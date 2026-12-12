@@ -10,6 +10,7 @@ import {
   runCheck,
   scan,
   scannable,
+  tally,
   SelectionError,
   selectCells,
   writeBaseline,
@@ -224,10 +225,9 @@ async function status(ws: Workspace, ids: string[]) {
       for (const cell of cells) line({ type: 'cell', business: business.id, ...cell })
       continue
     }
-    // a cell a person must review counts in neither (R11)
-    const counted = cells.filter(cell => cell.state !== 'waived' && cell.state !== 'na' && cell.state !== 'manual')
-    const passing = counted.filter(cell => cell.state === 'pass').length
-    console.log(`\n${business.name} · ${passing}/${counted.length} passing`)
+    // X of Y as the scan counts it (R11): met of met-or-not-met
+    const { met, of } = tally(cells.map(cell => cell.state))
+    console.log(`\n${business.name} · ${met} of ${of} met`)
     for (const cell of cells) {
       const note = cell.waiver ? `waived: ${cell.waiver.reason}` : (cell.result?.evidence ?? '')
       console.log(`  ${GLYPH[cell.state]} ${cell.asset.padEnd(10)} ${cell.item.padEnd(28)} ${paint(90, short(note))}`)

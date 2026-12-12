@@ -14,4 +14,5 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   the model.
 - **The private-address guard.** `get`, `timed` and the browser refuse hosts that are, or resolve to, private,
   loopback, link-local, CGNAT or reserved addresses, on every redirect hop. Tests that serve fixtures on `localhost`
-  through `just-standards/sdk/testing` are let through; other tests set `STANDARDS_PRIVATE_HOSTS=*`.
+  set `STANDARDS_PRIVATE_HOSTS=*` (this repo does it in its bunfig.toml test preload); importing the testing helpers
+  never switches the guard off.

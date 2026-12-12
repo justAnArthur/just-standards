@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
-import { jurisdictionOf, notApplicable } from './features.ts'
+import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
 import type { AiSettings } from './context.ts'
@@ -148,12 +148,19 @@ async function writeResults(ws: Workspace, business: string, results: Record<str
   await Bun.write(resultsFile(ws, business), `${JSON.stringify(results, null, 2)}\n`)
 }
 
-/** Checks one cell; `ai` sets the AI judge's model and budget (an anonymous scan). */
-export async function checkCell(business: Business, cell: Cell, wsDir?: string, ai?: AiSettings): Promise<Result> {
+/** How a cell is checked on the anonymous scan: the AI judge's model and budget; national items not switched on yet. */
+export interface Anonymous {
+  ai: AiSettings
+}
+
+/** Checks one cell; `anonymous` when it is the anonymous scan's. */
+export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous): Promise<Result> {
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
   const checked =
-    (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(ai ? { ai } : {}) }))
+    (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
+    (await notApplicable(cell.item, cell.asset)) ??
+    (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) }))
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence } = await ratchet(cell.item, cell.asset, checked)
   // a Lawful result says what the jurisdiction was detected from

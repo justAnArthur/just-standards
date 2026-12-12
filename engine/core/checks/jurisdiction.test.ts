@@ -33,6 +33,17 @@ describe('detectJurisdiction', () => {
     expect(found.imprint).toBe(imprint as never)
   })
 
+  test.each([
+    ['one euro sign alone is weak', 'https://example.com/', page('en', '12 €'), false],
+    ['a national domain and its language', 'https://shop.sk/', page('sk'), true],
+    ['an EU domain and the euro', 'https://example.de/', page('en', 'Preis 10 €'), true],
+    ['an EU imprint alone', 'https://example.com/', page('en', '', ld({ '@type': 'Organization', address: { addressCountry: 'AT' } })), true],
+    ['EU and non-EU signals mixed', 'https://example.de/', page('en', '10 € or 12 USD'), false],
+    ['nothing at all', 'https://example.com/', page('en'), false],
+  ])('confidence: %s', async (_, url, html, confident) => {
+    expect((await detectJurisdiction(url, html)).confident).toBe(confident)
+  })
+
   test('says what it was detected from', async () => {
     const found = await detectJurisdiction('https://shop.sk/', page('sk', 'Cena 12,90 €'))
     expect(found.evidence).toBe('in the EU (sk): .sk domain, language sk, prices in EUR')
@@ -57,13 +68,17 @@ describe('which items apply', () => {
   afterAll(() => server.stop(true))
   const asset = { id: 'site', kind: 'website', url } as Asset
 
-  test('an EU-wide item applies', async () => {
-    expect(await notApplicable({ jurisdictions: ['eu', 'sk'] }, asset)).toBeUndefined()
-    expect(await notApplicable({ jurisdictions: ['eu'] }, asset)).toBeUndefined()
+  test('an EU-wide item applies on the scan', async () => {
+    expect(await nationalNotApplicable({ jurisdictions: ['eu', 'sk'] }, asset)).toBeUndefined()
+    expect(await nationalNotApplicable({ jurisdictions: ['eu'] }, asset)).toBeUndefined()
   })
 
   test('an item with no jurisdictions applies everywhere', async () => {
-    expect(await notApplicable({}, asset)).toBeUndefined()
+    expect(await nationalNotApplicable({}, asset)).toBeUndefined()
+  })
+
+  test("outside the scan, a national item a business adopted is checked: notApplicable doesn't gate it", async () => {
+    expect(await notApplicable({ jurisdictions: ['sk'] } as never, asset)).toBeUndefined()
   })
 
   test('a national item is not checked yet, and says why: not a plain na', async () => {

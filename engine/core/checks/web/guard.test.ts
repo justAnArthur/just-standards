@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { connect } from 'node:net'
+import { join } from 'node:path'
 import { setEnv } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { loopback } from '../../../sdk/testing/loopback.ts'
@@ -180,3 +181,13 @@ describe('the guard in the browser', async () => {
     expect(result.status === 403 || !!result.error).toBe(true)
   })
 })
+
+test("importing the SDK's testing helpers leaves the guard on: only the test preload lets hosts through", async () => {
+  const { STANDARDS_PRIVATE_HOSTS: _, ...env } = process.env
+  const testing = ['web', 'browser', 'loopback', 'places', 'next', 'repo'].map(name => join(import.meta.dir, `../../../sdk/testing/${name}.ts`))
+  const code = `${testing.map(file => `await import(${JSON.stringify(file)})`).join('\n')}\nconsole.log(process.env.STANDARDS_PRIVATE_HOSTS ?? 'unset')\nprocess.exit(0)`
+  const proc = Bun.spawn(['bun', '-e', code], { env, stdout: 'pipe', stderr: 'pipe' })
+  const [out, exit] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
+  expect(exit).toBe(0)
+  expect(out.trim()).toBe('unset')
+}, 60_000)

@@ -136,7 +136,8 @@ function jurisdictionOf(found: JurisdictionFound | undefined): ScanReport['juris
         { signal: 'imprint', ...imprintReading(found) },
       ]
     : (['domain', 'language', 'currency', 'imprint'] as const).map(signal => ({ signal, value: null, reading: none }))
-  const confident = found?.eu === 'yes'
+  // confident only beyond one weak signal: an EU imprint, or two kinds of signal in the EU and none outside it
+  const confident = !!found?.confident
   return {
     // national checks aren't switched on yet: EU-wide only, whatever was detected (R12)
     applied: ['eu'],

@@ -84,7 +84,7 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
   const results: Result[] = []
   const worker = async () => {
     for (let item = queue.shift(); item; item = queue.shift()) {
-      const result = await checkCell(business, { asset, item }, undefined, ai)
+      const result = await checkCell(business, { asset, item }, undefined, { ai })
       results.push(result)
       options.onResult?.(result)
     }

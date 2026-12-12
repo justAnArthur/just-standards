@@ -142,13 +142,8 @@ export async function featureOf(feature: Feature, asset: Asset): Promise<Feature
   return home && detect(feature, home)
 }
 
-/**
- * The `na` outcome for an item that doesn't apply to the asset, or undefined when it does: a national item (see
- * `nationalNotApplicable`), or one whose `applies_when.feature` the asset lacks.
- */
-export async function notApplicable(item: Pick<LoadedItem, 'applies_when' | 'jurisdictions'>, asset: Asset): Promise<Outcome | undefined> {
-  const national = await nationalNotApplicable(item, asset)
-  if (national) return national
+/** The `na` outcome for an item whose `applies_when.feature` the asset lacks, or undefined when it applies. */
+export async function notApplicable(item: Pick<LoadedItem, 'applies_when'>, asset: Asset): Promise<Outcome | undefined> {
   const feature = item.applies_when?.feature
   if (!feature) return undefined
   const found = await featureOf(feature, asset)
@@ -288,6 +283,11 @@ export interface JurisdictionFound {
   /** `yes` when a signal points into the EU, `no` when signals point only outside it, `unclear` with none */
   eu: 'yes' | 'no' | 'unclear'
   /**
+   * Whether the site is in the EU beyond doubt: an imprint address in the EU, or signals of two kinds (domain,
+   * language, currency) pointing into it; and nothing pointing outside. One euro sign alone is a weak signal.
+   */
+  confident: boolean
+  /**
    * The country, on a confident detection only (R12): the ccTLD agreeing with the language or the currency, without the
    * imprint (O7: usable by every national item).
    */
@@ -395,6 +395,8 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
   for (const country of imprints) add(signalOf('address', country, country))
 
   const eu = signals.some(signal => signal.eu) ? 'yes' : signals.length ? 'no' : 'unclear'
+  const inside = new Set(signals.filter(signal => signal.eu).map(signal => signal.signal))
+  const confident = eu === 'yes' && !signals.some(signal => !signal.eu) && (inside.has('address') || inside.size >= 2)
   // one address country is the imprint's; several (a chain's branches) name none
   // confident (R12): the national ccTLD with a language or currency of the same country, never the imprint (O7)
   const tld = signals.find(signal => signal.signal === 'tld' && signal.country)
@@ -406,7 +408,15 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
   const evidence = signals.length
     ? `${where}${named ? ` (${named})` : ''}: ${signals.map(said).join(', ')}`
     : `${where}: no domain, language, currency or address on the home page points to a country`
-  return { eu, ...(country ? { country } : {}), ...(imprint ? { imprint } : {}), signals, seen: { host, ...(language ? { language } : {}) }, evidence }
+  return {
+    eu,
+    confident,
+    ...(country ? { country } : {}),
+    ...(imprint ? { imprint } : {}),
+    signals,
+    seen: { host, ...(language ? { language } : {}) },
+    evidence,
+  }
 }
 
 /** The jurisdiction the asset's home page points to; undefined when the page can't be read. */
@@ -417,8 +427,9 @@ export async function jurisdictionOf(asset: Asset): Promise<JurisdictionFound | 
 }
 
 /**
- * The `na` outcome for a national item (its jurisdictions don't include `eu`): national items aren't switched on yet,
- * so it says what was detected, or that the jurisdiction is unclear (O7), with the reason `jurisdiction`.
+ * On the anonymous scan, the `na` outcome for a national item (its jurisdictions don't include `eu`): national items
+ * aren't switched on there yet, so it says what was detected, or that the jurisdiction is unclear (O7), with the reason
+ * `jurisdiction`. A business that adopts a national item has it checked: this isn't applied to its runs.
  */
 export async function nationalNotApplicable(item: Pick<LoadedItem, 'jurisdictions'>, asset: Asset): Promise<Outcome | undefined> {
   const jurisdictions = item.jurisdictions
