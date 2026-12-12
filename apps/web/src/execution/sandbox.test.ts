@@ -199,10 +199,10 @@ describe('repo checkouts', () => {
       expected: [
         { asset: 'site', item: 'seo/robots', version: 1 },
         { asset: 'camasys', item: 'code-quality/lint', version: 1 },
-        { asset: 'camasys', item: 'code-quality/secrets-history', version: 1 },
+        { asset: 'camasys', item: 'security-source/secrets-history', version: 1 },
         { asset: 'www', item: 'repo/readme', version: 1 },
       ],
-      historyItems: ['code-quality/secrets-history'],
+      historyItems: ['security-source/secrets-history'],
       ...patch,
     })
 

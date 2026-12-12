@@ -19,7 +19,7 @@ describe('batches', () => {
 
   test('the linter, tsc and lint rules stay in one batch: they share one run in the engine', () => {
     const batches = batchesOf(
-      ['code-quality/lint-rules', 'repo/readme', 'code-quality/typecheck', 'code-quality/lint', 'code-quality/secrets-history'],
+      ['code-quality/lint-rules', 'repo/readme', 'code-quality/typecheck', 'code-quality/lint', 'security-source/secrets-history'],
       kinds,
       60,
     )
@@ -39,7 +39,7 @@ describe('batches', () => {
   test('a few light items, or a re-check of one cell, are one batch; an item heavier than the budget is a batch of its own', () => {
     expect(batchesOf(['repo/readme', 'repo/license'], kinds)).toEqual([['repo/readme', 'repo/license']])
     expect(batchesOf(['seo/robots'], kinds)).toEqual([['seo/robots']])
-    expect(batchesOf(['code-quality/secrets-history', 'repo/readme'], kinds, 50)).toEqual([['code-quality/secrets-history'], ['repo/readme']])
+    expect(batchesOf(['security-source/secrets-history', 'repo/readme'], kinds, 50)).toEqual([['security-source/secrets-history'], ['repo/readme']])
     expect(batchesOf([], kinds)).toEqual([])
   })
 
