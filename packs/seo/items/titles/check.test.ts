@@ -133,3 +133,9 @@ test('shells all serving one template title are set aside: the script sets each 
   expect(outcome.state).toBe('error')
   expect(outcome.evidence).toContain('JavaScript')
 })
+
+test('the evidence of a check run says which crawled pages left the site', async () => {
+  const { runCheck } = await import('just-standards/sdk')
+  const outcome = await runCheck({ ...account.ctx(), item: { check: { kind: 'script', file: 'check.ts' }, dir: import.meta.dir } as never })
+  expect(outcome.evidence).toContain('1 crawled page left out: it redirects to another host (/account → 127.0.0.1)')
+})
