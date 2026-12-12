@@ -24,30 +24,47 @@ test('junk: a real-looking secret in .env.example (not a .env file) fails', asyn
   expect(outcome.evidence).toContain('high-entropy-value in .env.example:2')
 })
 
-// What code-quality/no-env caught, now an alias of this item: a tracked env file holding a secret.
-test('junk: a tracked env file holding a secret fails, short or not, in any folder and under any env name', async () => {
-  // a short human password, built here so no line of this file is one
-  const password = ['hunter', '2', '-prod'].join('')
-  for (const path of ['.env', '.env.local', 'apps/web/.env.production', '.env_staging', 'packages/api/.env']) {
-    const outcome = await check({ 'README.md': '# x', [path]: `NEXT_PUBLIC_SITE_URL=https://acme.example\nDB_PASSWORD=${password}\n` })
-    expect([path, outcome.state]).toEqual([path, 'fail'])
-    expect(outcome.evidence).toContain(`env-file-secret in ${path}:2`)
-    expect(outcome.evidence).not.toContain(password)
+// What code-quality/no-env caught, now an alias of this item: any tracked env file a program loads, whatever it holds.
+test('junk: a tracked env file a program loads fails, whatever its values, in any folder and under any env name', async () => {
+  // values written at run time, so no line of this file is a credential a scanner flags
+  const lines = [
+    ['DB_PASSWORD', '123456'],
+    ['PAYLOAD_SECRET', 'secret'],
+    ['ADMIN_PASSWORD', 'password'],
+    ['DATABASE_PASSWORD', 'postgres'],
+    ['SMTP_PASS', 'abc'],
+    ['RESEND_KEY', ['re', 'abc123short'].join('_')],
+    ['DB_PASSWORD', '"correct horse"'],
+  ]
+  for (const [name, value] of lines) {
+    const outcome = await check({ 'README.md': '# x', '.env.production': `NEXT_PUBLIC_SITE_URL=https://acme.example\n${name}=${value}\n` })
+    expect([name, value, outcome.state]).toEqual([name, value, 'fail'])
+    expect(outcome.evidence).toContain(`tracked-env-file in .env.production (sets ${name})`)
+    expect(outcome.evidence).not.toContain(`=${value}`)
   }
-  // a high-entropy one is caught as before
-  expect((await check({ '.env': `PAYLOAD_SECRET=${hex()}\n` })).evidence).toContain('high-entropy-value in .env:1')
+  for (const path of ['.env', '.env.local', 'apps/web/.env.production', '.env_staging', 'packages/api/.env', 'test/fixtures/.env', 'fixtures/app/.env.test']) {
+    const outcome = await check({ 'README.md': '# x', [path]: 'KEY=1\n' })
+    expect([path, outcome.state]).toEqual([path, 'fail'])
+    expect(outcome.evidence).toContain(`tracked-env-file in ${path}`)
+  }
 })
 
-test('an env file without a secret, and example env files with short values, pass', async () => {
+test('junk: a tracked env file without a secret still fails, as no-env failed it: its values are the ones in use', async () => {
+  const outcome = await check({ '.env': 'NEXT_PUBLIC_SITE_URL=https://acme.example\nPORT=3000\nDB_PASSWORD=\n' })
+  expect(outcome).toEqual({ state: 'fail', evidence: expect.stringContaining('1 secrets in 1 tracked files') })
+  expect(outcome.evidence).toEndWith(': tracked-env-file in .env')
+})
+
+test('example env files are read like any config file: names with empty or short values pass', async () => {
   const outcome = await check({
-    '.env': 'NEXT_PUBLIC_SITE_URL=https://acme.example\nPORT=3000\nAUTH_TOKEN_TTL=3600\nAUTH_ENABLED=true\nDB_PASSWORD=\n',
-    '.env.development': 'POSTGRES_PASSWORD=postgres\nJWT_SECRET=dev\n',
     '.env.example': 'DB_PASSWORD=hunter2\n',
     'apps/web/.env.local.example': 'API_TOKEN=abc123\n',
     '.env.sample': 'SECRET=short\n',
+    '.env.template': 'SECRET=\n',
+    '.env.dist': 'SECRET=\n',
   })
   expect(outcome).toEqual({ state: 'pass', evidence: expect.stringContaining('no secret in 5 tracked files') })
-  expect(['.env', '.env.local', 'a/.env.production', '.env_staging'].every(envFile)).toBe(true)
+  expect(['.env', '.env.local', 'a/.env.production', '.env_staging', 'fixtures/.env.test', '.env.local.sample'].every(envFile)).toBe(true)
   expect(['.env.example', 'a/.env.local.example', '.env.sample', '.env.template', '.env.dist', '.envrc', 'env.txt'].some(envFile)).toBe(false)
 })
 
@@ -112,7 +129,7 @@ test('made-up keys in test fixtures are not counted; a real-looking key is, fixt
   const outcome = await check({
     'test/fixtures/key.pem': pem('MIIBfakefakefake'),
     'src/sign.test.ts': `const key = \`${pem('...')}\``,
-    'test/fixtures/.env.test': `SESSION_SECRET=${hex()}\n`,
+    'test/fixtures/settings.yml': `session_secret: ${hex()}\n`,
   })
   expect(outcome.state).toBe('pass')
   expect(outcome.evidence).toContain('3 made-up values in test fixtures not counted')

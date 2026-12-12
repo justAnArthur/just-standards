@@ -24,15 +24,25 @@ export const RULES: { id: string; pattern: RegExp }[] = [
 /** Files of settings, where `NAME=value` pairs are read for high-entropy secrets: env files of any name, JSON, YAML, TOML, INI. */
 export const CONFIG = /(^|\/)(\.env[^/]*|\.envrc|[^/]*\.(json|jsonc|ya?ml|toml|ini|properties|conf))$/
 /**
- * An env file a program loads (`.env`, `.env.local`, `.env_staging`, `apps/web/.env.production`), not an example of
- * one (`.env.example`, `.env.local.example`, `.env.sample`, `.env.template`, `.env.dist`): the values in it are the
- * ones in use, so a secret-named value there is a secret whatever its length.
+ * An env file a program loads (`.env`, `.env.local`, `.env_staging`, `apps/web/.env.production`), in any folder,
+ * fixtures included: tracked, it is a finding whatever it holds, as its values are the ones in use and can't be told
+ * from real ones. Its examples (`.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.local.example`)
+ * are read like any config file.
  */
 export const ENV_FILE = /(^|\/)\.env([._][^/]*)?$/
-const ENV_EXAMPLE = /(^|\/)\.env(\.[^/]+)?\.(example|sample|template|dist)$/
+const ENV_EXAMPLE = /(^|\/)\.env(\.(example|sample|template|dist)|\.[^/]+\.example)$/
 export const envFile = (path: string) => ENV_FILE.test(path) && !ENV_EXAMPLE.test(path)
-/** Values of a setting, not a credential: a flag, nothing, or a number of seconds or bytes under `TOKEN_TTL`. */
-const SETTING_VALUE = /^(true|false|yes|no|on|off|null|none|undefined|\d{1,6})$/i
+/** Names in an env file that look like they hold a credential, named in the evidence (never their values). */
+const CREDENTIAL_NAME = /secret|token|pass|pwd|key|credential|auth|dsn|private|cert|salt|session|cookie/i
+/** The names of an env file's settings that look like credentials and are set (`DB_PASSWORD=…`, not `DB_PASSWORD=`). */
+export function credentialNames(text: string) {
+  const names = text
+    .split('\n')
+    .map(line => line.match(/^\s*(?:export\s+)?([A-Za-z_][\w.-]*)\s*=\s*(\S.*)?$/))
+    .filter((m): m is RegExpMatchArray => !!m?.[2] && !/^["']{2}$/.test(m[2].trim()) && CREDENTIAL_NAME.test(m[1]!))
+    .map(m => m[1]!)
+  return [...new Set(names)]
+}
 const SKIP =
   /(^|\/)(node_modules|vendor)\/|(^|\/)(package-lock\.json|bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|composer\.lock|Cargo\.lock)$|\.min\.[cm]?js$|\.(png|jpe?g|gif|webp|avif|ico|pdf|woff2?|ttf|mp4|webm|zip|gz)$/i
 /** Names that hold a credential. */
@@ -84,8 +94,8 @@ export const passwordUrls = (line: string) =>
     ([, password = '', hosts = '']) => !PLACEHOLDER.test(password) && !hostsOf(hosts).every(host => LOCAL_HOST.test(host)) && !madeUp(password, hosts),
   )
 
-/** What on one line looks like a secret, by rule id; never the value. `env`: the line is in an env file a program loads. */
-export function secretsIn(line: string, config: boolean, env = false): string[] {
+/** What on one line looks like a secret, by rule id; never the value. */
+export function secretsIn(line: string, config: boolean): string[] {
   if (ALLOWED.test(line)) return []
   const found = RULES.filter(rule => rule.pattern.test(line)).map(rule => rule.id)
   if (passwordUrls(line).length) found.push('database-url-password')
@@ -96,9 +106,6 @@ export function secretsIn(line: string, config: boolean, env = false): string[] 
     const secretValue =
       pair && SECRET_NAME.test(name) && !LOCATION_NAME.test(name) && !LOCATION_VALUE.test(value) && !PLACEHOLDER.test(value) && !variableName(value)
     if (secretValue && value.length >= 20 && entropy(value) >= 3.5) found.push('high-entropy-value')
-    // in a loaded env file the value is the one in use: a short password is a secret too;
-    // a made-up one (`dev`, `secret`) or a local database's default (`postgres`) isn't
-    else if (secretValue && env && !SETTING_VALUE.test(value) && !FAKE_PASSWORD.test(value) && !LOCAL_HOST.test(value)) found.push('env-file-secret')
   }
   return found
 }
@@ -133,14 +140,19 @@ export function headerOnly(lines: string[], start: number) {
 
 /**
  * No credential in any tracked file: provider formats everywhere, high-entropy secret values in config files
- * (.env.example included), and any secret-named value in an env file a program loads (.env, .env.production).
+ * (.env.example included), and no env file a program loads (.env, .env.production) tracked at all.
  */
 export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
   const candidates = co.files.filter(path => !SKIP.test(path))
   const files = co.local ? candidates : candidates.filter(path => CONFIG.test(path)).slice(0, REMOTE_MAX)
+  // every tracked env file a program loads, a remote checkout's too (never cut by REMOTE_MAX), fixtures included
   const hits: string[] = []
+  for (const path of candidates.filter(envFile)) {
+    const names = credentialNames((await co.read(path)) ?? '')
+    hits.push(`tracked-env-file in ${path}${names.length ? ` (sets ${listed(names, 4, ', ')})` : ''}`)
+  }
   const publicKeys: string[] = []
   const fixtures: string[] = []
   const headers: string[] = []
@@ -148,12 +160,11 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
     const text = await co.read(path)
     if (text === undefined || text.includes('\0')) continue
     const config = CONFIG.test(path)
-    const env = envFile(path)
     const fixture = FIXTURE.test(path)
     const lines = text.split('\n')
     for (const [i, line] of lines.entries()) {
       if (line.length > 2000) continue
-      for (const rule of secretsIn(line, config, env)) {
+      for (const rule of secretsIn(line, config)) {
         const at = `${path}:${i + 1}`
         if (rule === 'google-api-key' && isFirebaseWebKey(line, text)) publicKeys.push(at)
         // a PEM header with no key after it (a regex, help text, a truncated example) holds nothing
@@ -161,7 +172,6 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
         else if (
           fixture &&
           (rule === 'high-entropy-value' ||
-            rule === 'env-file-secret' ||
             (rule === 'private-key' && fakePem(lines, i)) ||
             // a test's database URL on reserved hosts only: a value no real database answers to
             (rule === 'database-url-password' &&
