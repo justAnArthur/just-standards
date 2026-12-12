@@ -8,7 +8,7 @@ import type { Aliases } from './generate.ts'
 const { adoption, assetStandard, businessPack, cell, checkRun, result, waiver } = schema
 
 /** What a pass rewrote, by table. */
-export type Renamed = Record<'adoption' | 'businessPack' | 'assetStandard' | 'waiver' | 'cell' | 'result' | 'checkRun', number>
+export type Renamed = Record<'adoption' | 'businessPack' | 'assetStandard' | 'waiver' | 'waiverDropped' | 'cell' | 'result' | 'checkRun', number>
 
 const packOf = (key: string) => key.split('/')[0]!
 
@@ -17,10 +17,14 @@ export const resolveItem = (key: string): string => (aliases as Aliases).items[k
 
 /**
  * Rewrites old keys to new ones. `known`: the packs that exist now (built-in); an adopted pack that is gone becomes
- * the packs its items moved to, and an asset's switch of a gone pack becomes the same switch of those items.
+ * the packs its items moved to, and an asset's switch of a gone pack becomes the same switch of those items. An item
+ * merged into another (`merged`) checked less than it: its waivers and an asset's switch-off are dropped, not carried
+ * to the new key (they would waive all of it), and its cells are dropped, so its last result isn't shown as the new
+ * item's; its results stay under its old key.
  */
-export async function applyAliases(db: Db, known: string[], { items, packs }: Aliases = aliases as Aliases): Promise<Renamed> {
-  const renamed: Renamed = { adoption: 0, businessPack: 0, assetStandard: 0, waiver: 0, cell: 0, result: 0, checkRun: 0 }
+export async function applyAliases(db: Db, known: string[], { items, packs, merged = [] }: Aliases = aliases as Aliases): Promise<Renamed> {
+  const renamed: Renamed = { adoption: 0, businessPack: 0, assetStandard: 0, waiver: 0, waiverDropped: 0, cell: 0, result: 0, checkRun: 0 }
+  const mergedIn = new Set(merged)
   const now = new Set(known)
   const gone = Object.keys(packs).filter(pack => !now.has(pack))
   const old = Object.keys(items)
@@ -46,6 +50,11 @@ export async function applyAliases(db: Db, known: string[], { items, packs }: Al
       .from(assetStandard)
       .where(inArray(assetStandard.key, [...old, ...gone]))
     for (const row of switches) {
+      if (mergedIn.has(row.key) && !row.on) {
+        await tx.delete(assetStandard).where(and(eq(assetStandard.assetId, row.assetId), eq(assetStandard.key, row.key)))
+        renamed.waiverDropped++
+        continue
+      }
       const next: { key: string; on: boolean }[] = items[row.key]
         ? [{ key: items[row.key]!, on: row.on }]
         : row.on
@@ -56,6 +65,18 @@ export async function applyAliases(db: Db, known: string[], { items, packs }: Al
       renamed.assetStandard++
     }
     for (const [from, to] of Object.entries(items)) {
+      if (mergedIn.has(from)) {
+        renamed.waiverDropped += (await tx.delete(waiver).where(eq(waiver.item, from)).returning({ id: waiver.id })).length
+        await tx.delete(cell).where(eq(cell.item, from))
+        renamed.checkRun += (
+          await tx
+            .update(checkRun)
+            .set({ items: sql`array_replace(${checkRun.items}, ${from}, ${to})` })
+            .where(sql`${from} = any(${checkRun.items})`)
+            .returning({ id: checkRun.id })
+        ).length
+        continue
+      }
       renamed.waiver += (await tx.update(waiver).set({ item: to }).where(eq(waiver.item, from)).returning({ id: waiver.id })).length
       renamed.result += (await tx.update(result).set({ item: to }).where(eq(result.item, from)).returning({ id: result.id })).length
       // Both keys hold a cell: the one checked last stays.

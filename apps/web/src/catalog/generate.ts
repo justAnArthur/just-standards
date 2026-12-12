@@ -1,10 +1,14 @@
 // Reading the built-in packs through the engine's CLI (Bun scripts and tests only; the app reads builtin.json).
 import type { CliPack, CliWorkspace } from '../grid/index.ts'
 
-/** Keys that moved: an old `pack/item` to its new key, and a pack to the keys that moved out of it. */
+/**
+ * Keys that moved: an old `pack/item` to its new key, and a pack to the keys that moved out of it. `merged`: the old
+ * keys of items merged into another (also in `items`), whose waivers and switches-off don't carry over.
+ */
 export interface Aliases {
   items: Record<string, string>
   packs: Record<string, string[]>
+  merged?: string[]
 }
 
 const sorted = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))
@@ -30,7 +34,8 @@ export async function generateWithRecipes(
     packs,
     aliases = {},
     pack_aliases = {},
-  } = JSON.parse(out) as CliWorkspace & Partial<{ aliases: Record<string, string>; pack_aliases: Record<string, string[]> }>
+    merged = [],
+  } = JSON.parse(out) as CliWorkspace & Partial<{ aliases: Record<string, string>; pack_aliases: Record<string, string[]>; merged: string[] }>
   const recipes: Record<string, string> = {}
   for (const pack of packs) for (const item of pack.items) if (item.recipe) recipes[item.key] = item.recipe
   return {
@@ -38,6 +43,10 @@ export async function generateWithRecipes(
     recipes: Object.fromEntries(Object.entries(recipes).sort(([a], [b]) => a.localeCompare(b))),
     // The engine lists a pack's moved keys in directory order, which differs between filesystems: sorted, the file is
     // the same wherever it is generated.
-    aliases: { items: sorted(aliases), packs: sorted(Object.fromEntries(Object.entries(pack_aliases).map(([pack, keys]) => [pack, [...keys].sort()]))) },
+    aliases: {
+      items: sorted(aliases),
+      packs: sorted(Object.fromEntries(Object.entries(pack_aliases).map(([pack, keys]) => [pack, [...keys].sort()]))),
+      merged: [...merged].sort(),
+    },
   }
 }
