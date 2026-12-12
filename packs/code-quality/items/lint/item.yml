@@ -18,6 +18,7 @@ scope: repo
 fix: auto
 layer: site
 aliases: [scanners/lint-clean, nextjs/lint]
+merged: [scanners/lint-clean, nextjs/lint]
 # A PR is checked on the run's own worktree, in place.
 preview: true
 basis:

@@ -242,7 +242,7 @@ the bar** only for a real business or organisation: badssl.com (a test site) and
 verification is not counted either: its records were confirmed, but the new label wasn't.
 
 **The bar for a must:** zero false positives on at least 5 confirmed met and 5 confirmed not-met real labels. An item
-below it ships as `should` in v1 (pack v11, `severity`), back to must when it has the labels.
+below it ships as `should` in v1 (pack v12, `severity`), back to must when it has the labels.
 
 | Must (before) | Real met | Real not met | False positives | Result |
 |---|---|---|---|---|
@@ -348,7 +348,7 @@ or self-signed certificate, mixed content on a business's site) come from the co
 
 alza.sk and gov.uk are now treated alike: both failed only on `sp=none` on their own domain, which D4 makes a note.
 Neither is counted. heise.de failed on `pct=85` and `sp=none`, both notes now (D4, D6); it isn't counted either.
-That leaves 7 real met and 4 real not met: email-auth is **should in v1** (pack v12).
+That leaves 7 real met and 4 real not met: email-auth is **should in v1** (pack v13).
 
 ### `exposed-files` (must until v10)
 
@@ -418,7 +418,7 @@ code (Built well's `vulns` and secrets items, with the repo), the server's patch
    `standards sources --update --pack security` after re-reading them.
 8. **`tls` has no met fixture** (`validate --warnings`): its full pass needs a certificate the checker trusts, and
    `peer()` trusts only the system roots inside the default export. A test-only CA injection would add one.
-9. ~~The web catalog~~: regenerated with the decisions (pack v11).
+9. ~~The web catalog~~: regenerated with the decisions (pack v12).
 10. **Labels the decisions changed.** mozilla.org, bsi.bund.de and slovensko.sk (`headers`), alza.sk and gov.uk
     (`email-auth`) were verified under the old rules; a person confirms their new labels before they count.
 11. ~~`email-auth`'s `pct` rule~~: decided, D6 (section 9). email-auth is should in v1.
@@ -459,4 +459,4 @@ check couldn't measure. The sources were re-read on 2026-12-12.
 - **D6 `email-auth`'s `pct` rule becomes a note.** RFC 7489 §6.3: `pct` is OPTIONAL, "default is 100", whose purpose
   is "to allow Domain Owners to enact a slow rollout enforcement"; the RFC doesn't call a lower value
   non-conformant. Like `sp`, a `pct` under 100 is named under "to improve" (v6). heise.de (`pct=85`) then meets the
-  item, which leaves 4 real not-met labels: email-auth ships as should in v1 (pack v12, `severity`).
+  item, which leaves 4 real not-met labels: email-auth ships as should in v1 (pack v13, `severity`).

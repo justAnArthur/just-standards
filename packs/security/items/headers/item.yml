@@ -15,6 +15,7 @@ severity: must
 strength: format
 scope: crawl
 aliases: [website/security-headers, security/frame-protection]
+merged: [website/security-headers, security/frame-protection]
 owner_role: engineering
 basis:
   kind: source
