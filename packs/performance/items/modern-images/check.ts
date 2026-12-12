@@ -83,7 +83,8 @@ export default async function modernImages(visits: Visit[], _ctx: Context): Prom
       // browser's response wasn't recorded, what the checker got is only a guess at it, and is said apart.
       const recorded = mimes.get(image.src) || undefined
       const fetched = read++ < SNIFFED ? await formatOf(image.src) : {}
-      const sameVariant = !recorded || !fetched.mime || fetched.mime === recorded
+      // the same variant only when both name the same type: a fetch without one may have got anything
+      const sameVariant = !recorded || fetched.mime === recorded
       const mime = recorded ?? fetched.mime ?? ''
       const bytes = sameVariant ? fetched.bytes : undefined
       const found =

@@ -150,7 +150,8 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
 
   if (problems.length > 0) return { state: 'fail', evidence: `${page.url}: ${problems.join('; ')}` }
   const hashed = urls.length > 0 ? `${read} hashed assets immutable or cached a year` : 'no hashed assets'
-  const compressed = urls.concat(assets.plain).some(url => TEXT.test(new URL(url).pathname)) ? '; scripts and stylesheets compressed' : ''
+  const code = urls.concat(assets.plain).filter(url => TEXT.test(new URL(url).pathname)).length
+  const compressed = code > 0 ? `; the ${code} script${code === 1 ? '' : 's'} and stylesheet${code === 1 ? '' : 's'} read compressed` : ''
   const kept = assets.plain.length > 0 ? `; ${assets.plain.length} unhashed scripts and stylesheets cached or revalidated` : ''
   return { state: 'pass', evidence: `${page.url}: HTML ${encoding ?? 'small, uncompressed'}; ${hashed}${kept}${compressed}` }
 }
