@@ -28,7 +28,7 @@ Lawful, with the reason).
 | EDPB Taskforce | rejecting holds (no tracking after reject, on the next page too) | covered | `lawful-eu/cookie-consent` |
 | EDPB Taskforce, CNIL | reject as prominent as accept (size, colour, contrast) | partial | `cookie-consent` manual list; deceptive colours need a visual judge (proposal 5) |
 | Planet49 (CJEU C-673/17), EDPB 05/2020 | no pre-ticked categories | partial | `cookie-consent` manual list; reading the second layer is proposal 5 |
-| EDPB 2/2023 (technical scope of Art. 5(3)) | pixels, URL tracking and cookieless pings before consent need consent too | partial | engine treats Consent Mode's `gcs=G100` ping as no tracker (`engine/core/checks/web/trackers.ts:36`): engine request E1; named in `cookie-consent`'s manual list |
+| EDPB 2/2023 (technical scope of Art. 5(3)) | pixels, URL tracking and cookieless pings before consent need consent too | covered | `cookie-consent` v3: the engine's `trackerOf` counts Consent Mode's `gcs=G100` ping before a choice as tracking (decision 7.2); requests no known tracker's endpoint or file name gives away stay in its manual list |
 | GDPR Art. 7(3), EDPB 05/2020 § 113-116, CNIL | withdrawing as easy as giving: a way back to the choice | covered | `lawful-eu/consent-withdrawal` (new) |
 | GDPR Art. 12, WP29 transparency (WP260 § 11: a link on every page) | the notice easy to reach from every page | covered | `lawful-eu/privacy` (crawl) |
 | GDPR Art. 13(1)(a) | controller's identity and contact | covered | `lawful-eu/privacy` (names the controller) |
@@ -75,7 +75,7 @@ Lawful, with the reason).
 
 | Reference | Duty | Status | Item / reason |
 |---|---|---|---|
-| DDG § 5 (formerly TMG § 5) | the Impressum: name, address, e-mail, representative, register, VAT ID, easy to find and always reachable | covered | `lawful-de/impressum` (new, must) |
+| DDG § 5 (formerly TMG § 5) | the Impressum: name, address, e-mail, representative, register, VAT ID, easy to find and always reachable | covered | `lawful-de/impressum` (new; should in lawful-de v2 until it has the labels, §4.3) |
 | VSBG § 36 | whether the trader takes part in consumer dispute resolution | covered | `lawful-de/dispute-resolution` (new, should: the ≤ 10 employees exemption can't be detected) |
 | VSBG § 37 | after a dispute arose: name the body | rejected | happens in correspondence, not on the site |
 | TDDDG § 25 | cookies | covered | `lawful-eu/cookie-consent` |
@@ -126,9 +126,9 @@ it detects the country.
 |---|---|---|---|
 | `lawful-eu/cookie-consent` | 2 → 3 | **severity** (should), **tightened** | the bar (§4.3). A tracker served from the site's own host is known by its own file and cookie names: Exactag's `exactag.js` and `exactag_*` cookies through manufactum.de's `ext.` subdomain passed before; and Consent Mode's cookieless ping (`gcs=G100`) before any choice counts (decision 7.2). Both in the engine's tracker list (`engine/core/checks/web/trackers.ts`), the layer that owns it, with `trackers.test.ts` |
 | `lawful-eu/privacy` | 4 → 5 | **severity** (should) | the bar (§4.3) |
-| `lawful-eu/terms` | 5 → 6 | **severity** (should), **loosened** | the bar (§4.3). alnatura.de reached `met`: "Preise & Auszeichnungen" (prizes and awards) was read as a price list, so the site counted as a shop and its terms of use were judged. A price-list word (Preise, pricing, cenník) now counts only as a link's whole text or a path segment; alnatura.de is `na` |
-| `lawful-eu/company` | 4 → 5 | **severity** (should), **loosened** | the bar (§4.3). A site with a name, an address and an e-mail address but no legal form and no register ID is couldn't check, not fail (decision 7.3) |
-| `lawful-eu/withdrawal-function`, `accessibility-statement` | 1 → 2, 4 → 5 | loosened | the same sales sign as terms |
+| `lawful-eu/terms` | 5 → 6 | **severity** (should), **loosened**, **tightened** | the bar (§4.3). alnatura.de reached `met`: "Preise & Auszeichnungen" (prizes and awards) was read as a price list, so the site counted as a shop and its terms of use were judged. A price-list word (Preise, pricing, cenník) now counts only as a link's whole text or a path segment; alnatura.de is `na`. Tightened: "Prices" joins the list, so a link of that text alone is a sales sign too |
+| `lawful-eu/company` | 4 → 5 | **severity** (should), **loosened** | the bar (§4.3). An operator the page labels as such ("Prevádzkovateľ:", "Inhaber:") with an address and an e-mail address but no legal form and no register ID is couldn't check, not fail (decision 7.3); with no operator named, it still fails (Art. 5(1)(a)) |
+| `lawful-eu/withdrawal-function`, `accessibility-statement` | 1 → 2, 4 → 5 | loosened, tightened | the same sales sign as terms |
 | `lawful-de/impressum` | 1 → 2 | **severity** (should) | the bar (§4.3) |
 
 ## 3. Decisions
@@ -207,7 +207,7 @@ not the vendor's file name, so the check still passes it: a person decides, and 
 general one (a request that sets or sends the vendor's cookies), not otto's path.
 
 **The bar, applied.** A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met
-distinct real sites. None of the five has it, so all five are **should in v1** of their area (lawful-eu v2, lawful-de
+distinct real sites. None of the five has it, so all five are **should in the first release of their area** (lawful-eu v2, lawful-de
 v2), each with a `severity` changelog entry, "back to must when it has the labels". Lawful ships with no must.
 
 | Item | Met / not met (confirmed, distinct) | Missing |
@@ -286,7 +286,7 @@ Challenge", is a firewall answer, not the site) and **E11** (`visibleText` skips
 - **E1 `trackers.ts:36` (done, decision 7.2):** `gcs=G100` hits were dropped as "no tracker". Under the EDPB's Guidelines 2/2023 a request
   that reads the device before consent is in Art. 5(3)'s scope whatever it stores. Proposal: keep G100 hits as
   trackers in a separate class (`cookieless`), reported by `cookie-consent` as "Google's cookieless pings before any
-  choice", behind a version bump of `cookie-consent` (tightened). The legal reading is contested; the owner decides.
+  choice", behind a version bump of `cookie-consent` (tightened). Decided (7.2): they count; done in `trackerOf`, `cookie-consent` v3 tightened.
 - **E2:** session-recording and fingerprinting detection (Blacklight's canvas fingerprinting and keystroke capture) in
   the browser kind, for proposal 9.
 - **E3 `model.ts` `fixtureProblems`:** a `manual:` list is read as a path to the `manual` state and asks for a test
@@ -338,8 +338,9 @@ check couldn't measure.
    `gcs=G100` hit sends the device's address, browser and the page before a choice. Applied in the engine's
    `trackerOf` (the evidence names it "cookieless ping, gcs=G100"); `cookie-consent` v3 is tightened and its recipe no
    longer calls the ping a pass. E1 is closed.
-3. **Sole traders (`company`, `impressum`).** **Decided: no legal form and no register ID, with the name, address and
-   e-mail address present, is couldn't check, not fail.** Reason: Directive 2000/31/EC Art. 5(1)(a)-(c) asks every
+3. **Sole traders (`company`, `impressum`).** **Decided: an operator the page names ("Prevádzkovateľ: Ján Novák") with
+   an address and an e-mail address but no legal form and no register ID is couldn't check, not fail; with no name at
+   all it fails.** Reason: Directive 2000/31/EC Art. 5(1)(a)-(c) asks every
    provider for its name, address and e-mail address, but Art. 5(1)(d) asks for the register and number only where
    the provider is registered in a trade or similar public register. The check can't tell an unregistered trader from
    a company that hides its entry, so it neither passes nor fails (`company` v5; once the engine has the `manual`
