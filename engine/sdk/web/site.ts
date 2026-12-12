@@ -127,11 +127,12 @@ export function srcsetUrls(srcset: string) {
     let url = srcset.slice(start, at)
     if (url.endsWith(',')) url = url.replace(/,+$/, '')
     else {
-      // the descriptors run to the next comma outside parentheses
-      let depth = 0
-      while (at < srcset.length && (depth > 0 || srcset[at] !== ',')) {
-        if (srcset[at] === '(') depth++
-        else if (srcset[at] === ')') depth = Math.max(0, depth - 1)
+      // the descriptors run to the next comma outside parentheses; as in the standard's tokenizer, the first `)` ends
+      // a parenthesis (they don't nest)
+      let inParens = false
+      while (at < srcset.length && (inParens || srcset[at] !== ',')) {
+        if (srcset[at] === '(') inParens = true
+        else if (srcset[at] === ')') inParens = false
         at++
       }
     }
@@ -140,8 +141,8 @@ export function srcsetUrls(srcset: string) {
   return urls
 }
 
-/** The first URL of a srcset: one width stands for the rest, which come from the same source. */
-const firstOfSrcset = (srcset = '') => srcset.split(',')[0]?.trim().split(/\s+/)[0] ?? ''
+/** The first URL of a srcset, parsed as the standard does: one width stands for the rest, which come from the same source. */
+const firstOfSrcset = (srcset = '') => srcsetUrls(srcset)[0] ?? ''
 
 function urlOf(written: string, base: string) {
   if (!written || /^(data|blob|about|javascript):/i.test(written)) return undefined
