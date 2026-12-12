@@ -10165,7 +10165,7 @@
     "version": 11,
     "date": "2026-12-12",
     "change": "editorial",
-    "notes": "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed."
+    "notes": "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under referrer-policy, permissions-policy or server-leak (all v1, like hardening-headers) no longer counts as hardening-headers' pass: it checked one rule of three, so hardening-headers is checked again."
    },
    {
     "version": 10,
@@ -12202,7 +12202,7 @@
     "version": 7,
     "date": "2026-12-12",
     "change": "editorial",
-    "notes": "og-tags and og-image-shape mark the items merged into them as merged (og-tags: sharing/og-complete, sharing/twitter-card; og-image-shape: sharing/og-image-size, which checked the size alone and not a card per kind of page), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed."
+    "notes": "og-tags and og-image-shape mark the items merged into them as merged (og-tags: sharing/og-complete, sharing/twitter-card; og-image-shape: sharing/og-image-size, which checked the size alone and not a card per kind of page), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under og-image-size (v1, like og-image-shape) no longer counts as og-image-shape's pass: it checked the size only, not a card per kind of page, so og-image-shape is checked again."
    },
    {
     "version": 6,
