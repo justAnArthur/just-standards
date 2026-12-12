@@ -1,0 +1,39 @@
+id: global-error
+version: 1
+title: An App Router app has app/global-error to recover from an error in the root layout
+label: global error
+why: >-
+  When the root layout or a provider in it throws, no error.tsx below it can catch the error, and the visitor gets
+  Next's bare default error page with no way back to the site. The threshold is, in every App Router app,
+  `app/global-error` (or `src/app/global-error`) that is a Client Component (`'use client'` at the top), exports a
+  default component, and renders its own `<html>` and `<body>`, as it replaces the root layout. A Pages Router app is
+  n/a.
+applies_to: [repo]
+group: components
+tags: [code, accessibility]
+severity: should
+strength: substance
+scope: repo
+fix: auto
+layer: site
+owner_role: engineering
+manual:
+  - the page says what happened in the site's language and offers a way to recover (retry, or a link home)
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, Production Checklist (UI and accessibility: global-error)"
+      url: "https://nextjs.org/docs/app/guides/production-checklist"
+      type: official-docs
+      section: During development > UI and accessibility
+    - title: "Next.js docs, error.js (Global Error)"
+      url: "https://nextjs.org/docs/app/api-reference/file-conventions/error"
+      type: official-docs
+      section: Global Error
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
+check:
+  kind: script

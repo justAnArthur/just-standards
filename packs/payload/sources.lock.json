@@ -27,6 +27,13 @@
       "payload/cache-on-publish"
     ]
   },
+  "https://payloadcms.com/docs/configuration/overview": {
+    "sha256": "49a09729eb415d1317a0514b2e3ee0c38b47dad600f90e3092ed29886c9ed8ca",
+    "checked_at": "2026-12-12T17:38:12.645Z",
+    "items": [
+      "payload/secret"
+    ]
+  },
   "https://payloadcms.com/docs/database/migrations": {
     "sha256": "142ef7394a19ae003a50abbf496df4a81fdb50d033fc270fee55ce25f2723b22",
     "checked_at": "2026-12-06T22:26:07.494Z",
@@ -67,6 +74,13 @@
     "checked_at": "2026-12-06T22:26:07.823Z",
     "items": [
       "payload/redirects"
+    ]
+  },
+  "https://payloadcms.com/docs/production/deployment": {
+    "sha256": "214b2cbfdb1776f3e4eda18c53a93acd52ae22155b409d43cd793a491371bcb0",
+    "checked_at": "2026-12-12T17:38:12.575Z",
+    "items": [
+      "payload/secret"
     ]
   },
   "https://payloadcms.com/docs/upload/storage-adapters": {

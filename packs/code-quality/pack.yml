@@ -1,5 +1,5 @@
 id: code-quality
-version: 8
+version: 9
 title: Code quality
 description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
@@ -12,6 +12,7 @@ items:
   - { id: lint-rules, since: 2 }
   # deps
   - vulns
+  - { id: lockfile, since: 9 }
   - { id: deps-current, since: 2 }
   # docs
   - agents-md
@@ -24,6 +25,10 @@ items:
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: [added, loosened, tightened, editorial]
+    notes: "Built well review. New: lockfile (must): every package.json that asks for registry packages installs from one committed lockfile of one package manager (its folder's, or the workspace root's for a monorepo app) that pins every package it asks for. agents-md v5: the nearest instruction file wins (agents.md): a monorepo app without its own AGENTS.md or CLAUDE.md is held to the nearest one above it, which must name the app (its folder or package name), with its files, Makefile and scripts read from its own folder (loosened); an app's own doc is held to the workspace root's lockfile (tightened). Editorial: duplication's basis is a practice (the Pragmatic Programmer and jscpd as references); no-env cites the Next.js production checklist instead of the Twelve-Factor App."
   - version: 8
     date: 2026-12-12
     change: editorial

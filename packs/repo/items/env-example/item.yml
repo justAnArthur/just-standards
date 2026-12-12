@@ -11,11 +11,11 @@ strength: substance
 scope: repo
 owner_role: engineering
 basis:
-  kind: source
-  sources:
+  kind: practice
+  why: "A variable the code reads that no example lists is found when the app crashes in a worktree, a preview or on a new machine; no vendor or standard requires the file, so it rests on the craft (a must here, as Built well allows)."
+  references:
     - title: "The Twelve-Factor App: III. Config"
       url: "https://12factor.net/config"
-      type: official-docs
 runs_on: source
 cost: free
 level: repo
