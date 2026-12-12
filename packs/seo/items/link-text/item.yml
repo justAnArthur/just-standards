@@ -1,0 +1,29 @@
+id: link-text
+version: 1
+title: Internal links say where they lead
+label: link text
+why: search engines and AI agents read a link's text as what the page behind it is about; "read more", "click here" or a link with nothing to read tells them nothing, and leaves the target page without a description of it from the site itself
+applies_to: [website]
+group: page
+tags: [seo, accessibility, ai]
+severity: nice
+strength: substance
+scope: crawl
+owner_role: content
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Link best practices for Google (anchor text)"
+      url: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+      type: official-docs
+      section: Anchor text placement; Write good anchor text
+    - title: "Chrome for Developers: Lighthouse, links do not have descriptive text"
+      url: "https://developer.chrome.com/docs/lighthouse/seo/link-text"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # every crawled page's links to the site's own pages: some text (an image's alt counts; else a title or aria-label), and
+  # not a generic text (Lighthouse's English and German lists, Slovak and Czech ones) unless a title or aria-label says more
+  kind: script

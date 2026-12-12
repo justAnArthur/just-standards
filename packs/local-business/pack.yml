@@ -1,5 +1,5 @@
 id: local-business
-version: 6
+version: 7
 strict: true
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
@@ -12,6 +12,10 @@ items:
   - locations-schema
   - map-link
 changelog:
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The Found review (standards-review/found.md). hours-current: cost is model (it always asked the AI judge, through askAbout), and a met fixture with a stand-in judge."
   - version: 6
     date: 2026-12-12
     change: editorial

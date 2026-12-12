@@ -25,12 +25,45 @@ const dead = site({
   '/llms.txt': text('# Acme Rental\n\n- [Cars](/cars)\n- [Offers](/offers)\n- [Fleet](/fleet)\n- [Blog](https://elsewhere.example/blog)\n'),
 })
 const soft = site({ ...pages, '/llms.txt': html('<title>Acme Rental</title>', '<h1># Acme Rental</h1>') })
-afterAll(() => [good, filler, dead, soft].forEach(s => s.server.stop(true)))
+// v2.1: relative links resolve against a Base URL line (here /en/, while the file sits at the root), and point
+// at the pages' markdown twins
+const md = (title: string) => () => new Response(`# ${title}\n\nAbout ${title.toLowerCase()} at Acme.`, { headers: { 'content-type': 'text/markdown' } })
+const enHome = html(
+  '<title>Acme Rental</title>',
+  '<header><nav><a href="/en/fleet">Fleet</a><a href="/en/prices">Prices</a><a href="/en/contact">Contact</a></nav></header><h1>Acme</h1>',
+)
+const twins = site({
+  '/': enHome,
+  '/en/fleet.md': md('Fleet'),
+  '/en/prices.md': md('Prices'),
+  '/en/contact.md': md('Contact'),
+  '/llms.txt': origin =>
+    new Response(
+      `# Acme Rental\n\n> Car rental in Bratislava.\n\nBase URL: ${origin}/en\n\n## Pages\n\n- [Fleet](fleet.md)\n- [Prices](prices.md)\n- [Contact](contact.md)\n`,
+      {
+        headers: { 'content-type': 'text/plain' },
+      },
+    ),
+})
+// a single-page app that answers its home page for every path: every link "answers 200"
+const spa = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { origin, pathname } = new URL(request.url)
+    if (pathname === '/llms.txt') return new Response(map(origin), { headers: { 'content-type': 'text/plain' } })
+    return new Response(home, { headers: { 'content-type': 'text/html' } })
+  },
+})
+afterAll(() => {
+  for (const s of [good, filler, dead, soft, twins]) s.server.stop(true)
+  spa.stop(true)
+})
 
-test('parses the name, the summary and the links', () => {
+test('parses the name, the summary, the Base URL line and the links', () => {
   expect(parseLlms(map('https://a.sk'))).toEqual({
     title: 'Acme Rental',
     summary: 'Car rental in Bratislava, at the airport and in the city.',
+    base: undefined,
     links: [
       { text: 'Fleet', href: 'https://a.sk/fleet' },
       { text: 'Prices', href: '/prices' },
@@ -55,6 +88,29 @@ test('junk: links that 404, and the sections left out, fail', async () => {
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain("2 of its links don't answer: /cars answers 404, /offers answers 404")
   expect(outcome.evidence).toContain('it links 1 of the 3 sections')
+})
+
+test('relative links resolve against the Base URL line; links to markdown twins cover their pages', async () => {
+  const outcome = await llmsTxt(twins.ctx())
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain("3 links to the site's pages, all answering; it links 3 of the 3 sections")
+  expect(parseLlms('# A\n\nBase URL: https://a.sk/docs\n\n## B\n- [x](x.md)').base).toBe('https://a.sk/docs/')
+})
+
+test('junk: links a catch-all route answers with the home page fail, though each answers 200', async () => {
+  const outcome = await llmsTxt({ ...good.ctx(), asset: { id: 'site', kind: 'website', url: `http://localhost:${spa.port}` } })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/fleet answers the home page')
+})
+
+test('junk: a file past 100,000 characters fails: agents cut it there', async () => {
+  const huge = site({
+    ...pages,
+    '/llms.txt': origin => new Response(`${map(origin)}\n${'Filler line of no use. '.repeat(5000)}`, { headers: { 'content-type': 'text/plain' } }),
+  })
+  const outcome = await llmsTxt(huge.ctx())
+  huge.server.stop(true)
+  expect(outcome.evidence).toContain('over 100000: agents cut it there')
 })
 
 test('junk: an HTML page at /llms.txt fails', async () => {

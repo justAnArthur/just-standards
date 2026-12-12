@@ -82,11 +82,13 @@ export async function served(html: string) {
 const shortProblem = (page: { words: number; where: string }) =>
   `${page.words} words of visible text in ${page.where}, under ${MIN_WORDS}: the content comes only with JavaScript`
 
-/** What a crawler that runs no JavaScript loses on a page, read from the HTML as served: no h1, too few words, or filler. */
+/**
+ * What a crawler that runs no JavaScript loses on a page, read from the HTML as served: too few words, or filler. A page
+ * without an h1 is no finding here (that is seo/one-h1's): only an h1 a browser shows and the HTML lacks is (renderedProblem).
+ */
 export async function pageProblems(html: string) {
   const page = await served(html)
   const problems: string[] = []
-  if (!page.h1) problems.push('no h1 with text in the HTML as served')
   if (page.words < MIN_WORDS) problems.push(shortProblem(page))
   const filler = page.text.match(FILLER)?.[0]
   if (filler) problems.push(`the served text is filler ("${short(filler)}"), not the content`)
@@ -94,11 +96,14 @@ export async function pageProblems(html: string) {
 }
 
 /**
- * What JavaScript adds to the page: the words of the page a browser shows (its DOM once rendered) that the HTML as
+ * What JavaScript adds to the page: an h1 the browser shows that the HTML as served lacks, or the words of the page a browser shows (its DOM once rendered) that the HTML as
  * served lacks. Both are read the same way, `<script>` contents left out, so a React Server Components payload or a
  * JSON blob never counts as text: only what the browser puts on the page does.
  */
 export async function renderedProblem(servedHtml: string, renderedHtml: string) {
+  const heading = (await textOf(renderedHtml, 'h1', HIDDEN)).trim()
+  if (heading && !(await textOf(servedHtml, 'h1', HIDDEN)).trim())
+    return `a browser shows the h1 "${short(heading)}", which the HTML as served lacks: JavaScript draws the heading`
   const shown = wordSet(await textOf(renderedHtml, 'body', HIDDEN))
   if (shown.size < MIN_WORDS / 2) return undefined
   const served = wordSet(await textOf(servedHtml, 'body', HIDDEN))
@@ -153,7 +158,7 @@ function overlap(a: Set<string>, b: Set<string>) {
 }
 
 /**
- * Every crawled page's HTML as served, before any JavaScript runs, carries an h1 and its own main content (not filler,
+ * Every crawled page's HTML as served, before any JavaScript runs, carries its own main content (not filler,
  * not one shell repeated on every page), the visited pages' text in a browser is mostly in that HTML already (not drawn
  * by JavaScript), and crawlers get the page a browser gets.
  */
@@ -202,6 +207,6 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   }
   return {
     state: 'pass',
-    evidence: `every page's HTML as served has an h1 and its own content, a browser shows what the HTML already says, and crawlers get what a browser gets (${pages.length} pages, ${visits.length} in a browser)`,
+    evidence: `every page's HTML as served has its own content, a browser shows what the HTML already says, and crawlers get what a browser gets (${pages.length} pages, ${visits.length} in a browser)`,
   }
 }

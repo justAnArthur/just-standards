@@ -7,6 +7,7 @@ const robots: Record<string, string> = {
   '/gpt': 'User-agent: GPTBot\nDisallow: /\n\nUser-agent: *\nDisallow:\n',
   '/all': '# no crawlers\nUser-agent: *\nDisallow: /\n',
   '/cdn': 'User-agent: *\nAllow: /\n',
+  '/challenge': 'User-agent: *\nAllow: /\n',
 }
 // One host per fixture: robots.txt lives at the origin, so each site is its own server.
 const servers = Object.entries(robots).map(([name, text]) =>
@@ -16,7 +17,8 @@ const servers = Object.entries(robots).map(([name, text]) =>
       const { pathname } = new URL(request.url)
       if (pathname === '/robots.txt') return new Response(text)
       const ua = request.headers.get('user-agent') ?? ''
-      if (name === '/cdn' && /ClaudeBot/.test(ua)) return new Response('blocked', { status: 403 })
+      if (name === '/cdn' && /Claude-SearchBot/.test(ua)) return new Response('blocked', { status: 403 })
+      if (name === '/challenge' && /PerplexityBot/.test(ua)) return new Response('just a moment', { status: 403, headers: { 'cf-mitigated': 'challenge' } })
       return new Response('<h1>ok</h1>', { headers: { 'content-type': 'text/html' } })
     },
   }),
@@ -47,20 +49,29 @@ describe('ai-crawlers', () => {
     expect((await aiCrawlers(ctx(0))).state).toBe('pass')
   })
 
-  test('names a crawler robots.txt shuts out', async () => {
-    expect(await aiCrawlers(ctx(1))).toEqual({ state: 'fail', evidence: 'robots.txt disallows / for GPTBot' })
+  test("a training crawler shut out is the owner's choice: noted, not failed", async () => {
+    const outcome = await aiCrawlers(ctx(1))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain("it shuts out GPTBot, which train models: the owner's choice")
   })
 
   test('a site-wide Disallow under * shuts out every crawler without a group', async () => {
     const outcome = await aiCrawlers(ctx(2))
     expect(outcome.state).toBe('fail')
-    for (const bot of ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended'])
+    for (const bot of ['OAI-SearchBot', 'ChatGPT-User', 'Claude-SearchBot', 'Claude-User', 'PerplexityBot', 'Perplexity-User'])
       expect(outcome.evidence).toContain(`for ${bot}`)
+    for (const bot of ['GPTBot', 'ClaudeBot', 'Google-Extended']) expect(outcome.evidence).not.toContain(`for ${bot}`)
   })
 
   test('catches a CDN that answers 403 to one crawler', async () => {
     const outcome = await aiCrawlers(ctx(3))
-    expect(outcome).toEqual({ state: 'fail', evidence: `http://localhost:${servers[3]?.port}/ answers 403 to ClaudeBot` })
+    expect(outcome).toEqual({ state: 'fail', evidence: `http://localhost:${servers[3]?.port}/ answers 403 to Claude-SearchBot` })
+  })
+
+  test("a firewall's challenge to a crawler's user agent from the checker is no finding: the real crawler may get through", async () => {
+    const outcome = await aiCrawlers(ctx(4))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain("the firewall challenges PerplexityBot from the checker's address, as it does an impersonator")
   })
 })
 
@@ -86,7 +97,7 @@ describe('junk: what the old check let through', () => {
     try {
       const outcome = await aiCrawlers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${cloaked.port}/` } } as Context)
       expect(outcome.state).toBe('fail')
-      expect(outcome.evidence).toContain('serves gptbot other text than a browser')
+      expect(outcome.evidence).toContain('serves oai-searchbot other text than a browser')
     } finally {
       cloaked.stop(true)
     }
@@ -101,7 +112,7 @@ describe('junk: what the old check let through', () => {
     try {
       const outcome = await aiCrawlers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${narrow.port}/` } } as Context)
       expect(outcome.state).toBe('fail')
-      expect(outcome.evidence).toContain('robots.txt disallows /fleet for GPTBot')
+      expect(outcome.evidence).toContain('robots.txt disallows /fleet for OAI-SearchBot')
     } finally {
       narrow.stop(true)
     }

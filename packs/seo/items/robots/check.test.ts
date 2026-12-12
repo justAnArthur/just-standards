@@ -47,14 +47,17 @@ const sites = {
   ),
   prose: serve('User-agent: *\nAllow: /\nSitemap: {origin}/sitemap.xml', () => new Response('coming soon', { headers: { 'content-type': 'text/plain' } })),
 }
+const status = (code: number) => Bun.serve({ port: 0, fetch: () => new Response('no', { status: code }) })
+const [gone, failing] = [status(404), status(503)]
 const spa = Bun.serve({
   port: 0,
   fetch: () => new Response('<!doctype html><html><body>Sitemap: https://acme.example/sitemap.xml</body></html>', { headers: { 'content-type': 'text/html' } }),
 })
 afterAll(() => {
   for (const site of Object.values(sites)) site.server.stop(true)
-  spa.stop(true)
+  for (const server of [spa, gone, failing]) server.stop(true)
 })
+const at = (server: { port?: number }) => ({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` } }) as Context
 
 describe('parseRobots', () => {
   test('groups consecutive user agents, takes the named group over *, the longest rule, Allow on a tie', () => {
@@ -70,7 +73,7 @@ describe('parseRobots', () => {
 test('crawlers allowed, a sitemap that answers, nothing listed is disallowed: passes', async () => {
   const outcome = await robots(sites.good.ctx)
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain('list 3 URLs, none disallowed')
+  expect(outcome.evidence).toContain('names its sitemap, which answers; 3 sitemap URLs, none disallowed')
 })
 
 test('junk: a Sitemap line pointing at a URL that answers nothing fails', async () => {
@@ -91,20 +94,30 @@ test('junk: a sitemap listing pages robots.txt disallows fails', async () => {
   expect(outcome.evidence).toContain('2 sitemap URLs are disallowed for every crawler (User-agent: *): /fleet, /fleet/van')
 })
 
-test('junk: robots.txt or the sitemap served by a catch-all HTML route fails', async () => {
-  const page = await robots({ asset: { id: 'site', kind: 'website', url: `http://localhost:${spa.port}` } } as Context)
-  expect(page).toMatchObject({ state: 'fail', evidence: expect.stringContaining('is an HTML page') })
+test('robots.txt served by a catch-all HTML route has no rules: every crawler may come in, noted', async () => {
+  expect(await robots(at(spa))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('to improve: it is an HTML page') })
+})
+
+test('no robots.txt (404) lets every crawler in; one that errors (503) shuts them all out', async () => {
+  expect(await robots(at(gone))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('with no robots.txt every crawler may fetch every page') })
+  expect(await robots(at(failing))).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('answered 503: crawlers read an erroring robots.txt as disallow all'),
+  })
+})
+
+test('junk: a sitemap robots.txt names that a catch-all HTML route serves fails', async () => {
   const sitemap = await robots(sites.htmlSitemap.ctx)
   expect(sitemap).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/sitemap.xml is an HTML page: no <urlset> or <sitemapindex>') })
 })
 
-test('no Sitemap line fails', async () => {
-  expect(await robots(sites.noSitemapLine.ctx)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('no Sitemap: line') })
+test('no Sitemap line is noted, not failed: a sitemap can be submitted directly, and seo/sitemap judges it', async () => {
+  expect(await robots(sites.noSitemapLine.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('to improve: no Sitemap: line') })
 })
 
 test('a gzipped sitemap (sitemap.xml.gz) and a text sitemap of one URL per line pass', async () => {
-  expect(await robots(sites.gzip.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('list 2 URLs, none disallowed') })
-  expect(await robots(sites.plainText.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('list 3 URLs, none disallowed') })
+  expect(await robots(sites.gzip.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('2 sitemap URLs, none disallowed') })
+  expect(await robots(sites.plainText.ctx)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('3 sitemap URLs, none disallowed') })
 })
 
 test('junk: a gzipped text sitemap still has its disallowed URLs found; a text file of prose is no sitemap', async () => {

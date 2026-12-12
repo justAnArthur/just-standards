@@ -1,8 +1,8 @@
 id: og-image
-version: 3
-title: Every page shares a 1200×630 image of its own
+version: 4
+title: Every page shares a real picture
 label: "og:image"
-why: a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and posts or products that all share the home page's picture look the same in every share
+why: a link shared on LinkedIn, X, Slack or iMessage shows a picture instead of a bare URL; a missing og:image (one of the protocol's four required properties), one that doesn't answer, isn't an image, is over 5 MB or is a blank placeholder shows nothing. Its shape and a card per kind of page are sharing/og-image-shape
 applies_to: [website, webapp]
 group: media
 tags: [sharing, seo, brand]
@@ -10,7 +10,7 @@ severity: must
 strength: substance
 scope: crawl
 fix: propose
-aliases: [website/og-image, sharing/og-image-size]
+aliases: [website/og-image]
 owner_role: seo
 basis:
   kind: source
@@ -18,14 +18,15 @@ basis:
     - title: "The Open Graph protocol: basic metadata (og:image)"
       url: "https://ogp.me/#metadata"
       type: spec
-    - title: "The Open Graph protocol: structured properties (og:image:width, og:image:height)"
-      url: "https://ogp.me/#structured"
-      type: spec
+      section: "Basic Metadata: og:image is required"
+    - title: "LinkedIn Help: Make your website shareable on LinkedIn (image requirements)"
+      url: "https://www.linkedin.com/help/linkedin/answer/a521928"
+      type: official-docs
+      section: "Max file size: 5 MB"
 runs_on: anonymous
 cost: free
 interval: weekly
 check:
   # every crawled page: an absolute og:image (and twitter:image when set), each image fetched once and read by its bytes:
-  # PNG, JPEG, WebP or GIF, 1200×630 or larger at that shape (±5%), up to 5 MB, a PNG not of one colour (others at least 5 KB);
-  # and one picture (by its bytes) not the card of pages of different og:types and 5 or more titles
+  # PNG, JPEG, WebP or GIF, up to 5 MB, a PNG not of one colour (others at least 5 KB)
   kind: script

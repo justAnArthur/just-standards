@@ -21,9 +21,19 @@ const messy = site({ ...routes, '/Fleet': routes['/fleet'], '/about/': html(''),
   '/Fleet',
   '/about/',
   '/about/team/',
-  '/fleet?q=van',
+  '/fleet#van',
   '/contact',
   '/contact',
+])
+// a site that spells its pages its own way: an uppercase path, a paginated list, slashes on some paths and not others
+const styled = site({ ...routes, '/Team': html('<title>Team</title>'), '/blog': html('<title>Blog</title>'), '/about/': html('<title>About</title>') }, [
+  '/',
+  '/fleet',
+  '/fleet/van',
+  '/Team',
+  '/blog',
+  '/blog?page=2',
+  '/about/',
 ])
 const broken = site({ ...routes, '/moved': () => Response.redirect('/fleet', 301) }, [
   '/',
@@ -39,7 +49,7 @@ const none = Bun.serve({
     new URL(request.url).pathname === '/' ? new Response('<html></html>', { headers: { 'content-type': 'text/html' } }) : new Response('nope', { status: 404 }),
 })
 afterAll(() => {
-  for (const s of [clean, onlyHome, messy, broken]) s.server.stop(true)
+  for (const s of [clean, onlyHome, messy, styled, broken]) s.server.stop(true)
   none.stop(true)
 })
 
@@ -47,7 +57,8 @@ test('every linked page listed, live, spelled one way: passes', async () => {
   const outcome = await sitemap(clean.ctx())
   expect(outcome).toEqual({
     state: 'pass',
-    evidence: 'the sitemap: 4 URLs, 4 sampled; 0 pages found by links, all listed; every sampled URL answers 200, spelled one way, each page once',
+    evidence:
+      "the sitemap: 4 URLs, 4 sampled; 0 pages found by links, all listed; every sampled URL answers 200 on the site's host, each page once, under one spelling",
   })
 })
 
@@ -58,17 +69,20 @@ test('junk: a sitemap that lists only the home page fails, naming the pages the 
   expect(outcome.evidence).not.toContain('/login')
 })
 
-test('junk: listing every spelling of a page fails: uppercase, query strings, mixed slashes, duplicates', async () => {
+test('junk: listing a page twice, or under two spellings, or with a fragment, fails', async () => {
   const outcome = await sitemap(messy.ctx())
   expect(outcome.state).toBe('fail')
   for (const part of [
-    '1 with uppercase letters: /Fleet',
-    '1 with a query string or fragment: /fleet?q=van',
-    'two trailing-slash styles: 2 end in / against 6 (/about/, /about/team/)',
+    '1 with a #fragment, which search engines drop: /fleet#van',
     '1 listed more than once: /contact',
-    'pages listed under several spellings: /fleet and /Fleet and /fleet?q=van',
+    'pages listed under several spellings: /fleet and /Fleet and /fleet#van',
   ])
     expect(outcome.evidence).toContain(part)
+})
+
+test("case, a query and the trailing slash are the site's to choose: one spelling per page passes", async () => {
+  const outcome = await sitemap(styled.ctx())
+  expect(outcome.state).toBe('pass')
 })
 
 test('junk: URLs that 404, redirect or sit on a staging host fail', async () => {

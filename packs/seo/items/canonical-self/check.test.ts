@@ -13,16 +13,25 @@ const echoing = site({ '/': echo, '/fleet': echo, '/fleet/van': echo })
 const wrong = site({
   '/': own('/'),
   '/home': o => html(canonical(`${o}/`)),
-  '/relative': html(canonical('/relative')),
   '/two': o => html(canonical(`${o}/two`) + canonical(`${o}/`)),
-  '/none': html('<title>None</title>'),
 })
-afterAll(() => [good, echoing, wrong].forEach(s => s.server.stop(true)))
+// weaker, not wrong: no canonical, a relative one, and a variant URL naming its clean URL
+const weaker = site(
+  {
+    '/': own('/'),
+    '/relative': html(canonical('/relative')),
+    '/none': html('<title>None</title>'),
+    '/shirt': own('/shirt'),
+    '/shirt?colour=red': own('/shirt'),
+  },
+  ['/', '/relative', '/none', '/shirt', '/shirt?colour=red'],
+)
+afterAll(() => [good, echoing, wrong, weaker].forEach(s => s.server.stop(true)))
 
 test('one absolute canonical naming the clean URL passes', async () => {
   expect(await canonicalSelf(good.ctx())).toEqual({
     state: 'pass',
-    evidence: 'every page names its own clean URL as canonical (3 pages, 3 asked for again with ?utm_source=standards-check)',
+    evidence: 'every page that names a canonical names its own clean URL (3 pages, 3 asked for again with ?utm_source=standards-check)',
   })
 })
 
@@ -32,14 +41,16 @@ test('junk: a canonical that echoes the request URL fails', async () => {
   expect(outcome.evidence).toContain('/fleet?utm_source=standards-check names itself canonical: the canonical echoes the request URL')
 })
 
-test('junk: none, two, relative, or another page fail', async () => {
+test('junk: a canonical naming another page, or two that differ, fail', async () => {
   const outcome = await canonicalSelf(wrong.ctx())
   expect(outcome.state).toBe('fail')
-  for (const part of [
-    '/home: the canonical is http://localhost',
-    '/relative: the canonical "/relative" is not an absolute URL',
-    '/two: 2 canonicals',
-    '/none: no canonical',
-  ])
-    expect(outcome.evidence).toContain(part)
+  for (const part of ['/home: the canonical is http://localhost', '/two: 2 canonicals that differ']) expect(outcome.evidence).toContain(part)
+})
+
+test('no canonical, a relative one, or a variant naming its clean URL is no finding: none is required, and each is noted', async () => {
+  const outcome = await canonicalSelf(weaker.ctx())
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('no canonical on /none')
+  expect(outcome.evidence).toContain('to improve: a relative canonical on /relative')
+  expect(outcome.evidence).not.toContain('/shirt')
 })

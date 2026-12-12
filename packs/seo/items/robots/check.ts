@@ -38,31 +38,38 @@ async function sitemapProblem(url: string) {
 
 const who = (token: string) => (token === '*' ? 'every crawler (User-agent: *)' : token)
 
+/**
+ * robots.txt lets the search crawlers fetch the home page and every sitemap URL, and every sitemap it names answers with
+ * one. No robots.txt (a 4xx) lets every crawler in (RFC 9309 §2.3.1.3); one that errors (5xx) shuts them all out (§2.3.1.4).
+ * Naming no sitemap is reported, not failed: a sitemap can be submitted to search engines directly, and seo/sitemap
+ * judges whether there is one.
+ */
 export default async function robots({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const url = resolve('/robots.txt', asset.url)
   const file = await fetchText(url)
   if (file.status === 0) return { state: 'error', evidence: `${url} did not respond (${file.error})` }
-  if (file.status >= 500) return { state: 'error', evidence: `${url} answered ${file.status}` }
-  if (file.status !== 200) return { state: 'fail', evidence: `${url} answered ${file.status}` }
-  if (HTML.test(file.body.slice(0, 512))) return { state: 'fail', evidence: `${url} is an HTML page (${file.type || 'untyped'}), not a robots.txt` }
-
-  const parsed = parseRobots(file.body)
+  if (file.status >= 500) return { state: 'fail', evidence: `${url} answered ${file.status}: crawlers read an erroring robots.txt as disallow all` }
+  if (file.status >= 400)
+    return { state: 'pass', evidence: `${url} answered ${file.status}: with no robots.txt every crawler may fetch every page; to improve: no Sitemap: line` }
+  if (file.status !== 200) return { state: 'error', evidence: `${url} answered ${file.status}` }
+  const notes: string[] = []
+  // a catch-all route serving a page: crawlers find no rule in it and fetch everything
+  const html = HTML.test(file.body.slice(0, 512))
+  if (html) notes.push(`it is an HTML page (${file.type || 'untyped'}), which crawlers read as no rules`)
+  const parsed = parseRobots(html ? '' : file.body)
   const problems: string[] = []
-
   // the home page, for every search crawler, under the group that applies to it
   const home = new URL(asset.url).pathname || '/'
   for (const token of SEARCH_CRAWLERS) {
     const rules = rulesFor(parsed, token)
     if (!allowed(rules, home)) problems.push(`${who(token)} may not crawl ${home} (Disallow: ${ruleFor(rules, home)?.path})`)
   }
-
-  if (parsed.sitemaps.length === 0) problems.push('no Sitemap: line')
+  if (parsed.sitemaps.length === 0) notes.push('no Sitemap: line')
   for (const sitemap of parsed.sitemaps) {
     const problem = await sitemapProblem(sitemap)
     if (problem) problems.push(problem)
   }
-
   // pages the sitemap asks crawlers to index, which robots.txt forbids them to fetch
   const listed = ((await sitemapUrls(asset.url)) ?? []).filter(page => {
     try {
@@ -79,8 +86,11 @@ export default async function robots({ asset }: Context): Promise<Outcome> {
     })
     if (blocked.length) problems.push(`${blocked.length} sitemap URLs are disallowed for ${who(token)}: ${some(blocked.map(pathOf), 3, ', ')}`)
   }
-
   if (problems.length) return { state: 'fail', evidence: `${url}: ${some(problems)}` }
-  const named = parsed.sitemaps.length === 1 ? 'its sitemap' : `${parsed.sitemaps.length} sitemaps`
-  return { state: 'pass', evidence: `${url} lets search crawlers in and names ${named}, which answer and list ${listed.length} URLs, none disallowed` }
+  const named =
+    parsed.sitemaps.length === 0
+      ? 'names no sitemap'
+      : `names ${parsed.sitemaps.length === 1 ? 'its sitemap, which answers' : `${parsed.sitemaps.length} sitemaps, which answer`}`
+  const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
+  return { state: 'pass', evidence: `${url} lets search crawlers in and ${named}; ${listed.length} sitemap URLs, none disallowed${also}` }
 }

@@ -1,6 +1,6 @@
 ## Done when
-The check passes on the PR's preview, and every page that exists in several languages links each version, itself included, with `<link rel="alternate" hreflang>`: valid codes, an `x-default`, every target answering 200 and linking back. A site in more than one language that carries none fails; a single-language site is not applicable.
-Google only recommends `x-default` (a fallback for unmatched languages); this standard requires it, so add it.
+The check passes on the PR's preview, and every page that exists in several languages links each version, itself included, with hreflang alternates (`<link rel="alternate" hreflang>` in the HTML, a `Link` header, or `<xhtml:link>` in the sitemap: Google reads the three alike): valid codes, fully-qualified URLs, every target answering 200 and linking back. A site in more than one language that carries none fails; a single-language site is not applicable.
+Google recommends an `x-default` (a fallback for unmatched languages) and doesn't read `<html lang>`: a missing `x-default`, or an alternate whose `<html lang>` says another language, is reported under "to improve". Add the `x-default` while you are there.
 
 ## Make what is missing
 - **One map per page, used in both directions:** for each document, its URL in every locale where a translation exists. Every version renders the whole map plus `x-default` (the default locale's version, or a language picker page), so A→B always comes with B→A.

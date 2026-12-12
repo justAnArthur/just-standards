@@ -21,7 +21,7 @@ basis:
       url: "https://developers.google.com/search/docs/appearance/ai-features"
       type: official-docs
 runs_on: anonymous
-cost: free
+cost: model
 interval: weekly
 check:
   kind: script
