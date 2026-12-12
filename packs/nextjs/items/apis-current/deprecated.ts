@@ -24,6 +24,13 @@ const RULES: Rule[] = [
   },
   { since: '15.0.0', where: 'source', pattern: /\buseFormState\b/, imports: ['react-dom', 'useFormState'], what: "useFormState → React's useActionState" },
   { since: '16.0.0', where: 'source', pattern: /from\s+['"]next\/legacy\/image['"]/, what: 'next/legacy/image → next/image' },
+  {
+    since: '16.0.0',
+    where: 'source',
+    pattern: /\brevalidateTag\s*\(\s*(?:[^,()]|\([^()]*\))+\)/,
+    imports: ['next/cache', 'revalidateTag'],
+    what: "revalidateTag(tag) → revalidateTag(tag, 'max'), or updateTag(tag) in a Server Action",
+  },
   { since: '16.0.0', where: 'source', pattern: /\bunstable_(cacheLife|cacheTag)\b/, what: 'unstable_cacheLife / unstable_cacheTag → cacheLife / cacheTag' },
   { since: '16.0.0', where: 'app', pattern: /^\s*export\s+const\s+runtime\s*=\s*['"]edge['"]/, what: "runtime 'edge' is deprecated" },
   { since: '16.0.0', where: 'app', pattern: /^\s*export\s+const\s+preferredRegion\b/, what: 'preferredRegion is deprecated' },
@@ -31,13 +38,25 @@ const RULES: Rule[] = [
 
 const IMAGE_IMPORT = /import\s+(\w+)\s*(?:,\s*\{[^}]*\}\s*)?from\s*['"]next\/image['"]/
 
+/**
+ * The names `next/image` is rendered under: its import, and what is set to it (`const Img = NextImage`, a prop
+ * defaulted to it: `{ ImageComponent = NextImage }`).
+ */
+function imageNames(code: string) {
+  const name = code.match(IMAGE_IMPORT)?.[1]
+  if (!name) return []
+  const aliases = [...code.matchAll(new RegExp(`\\b(\\w+)\\s*(?::[^=,;{}\\n]+)?=\\s*${name}\\b(?!\\s*[.(<])`, 'g'))].map(match => match[1] as string)
+  return [name, ...new Set(aliases)]
+}
+
 /** `<Image priority>`: deprecated in 16 for `preload` (or `loading="eager"`). */
 function priorityProps(text: string) {
-  const name = text.match(IMAGE_IMPORT)?.[1]
-  if (!name) return []
-  return elements(withoutComments(text), name)
-    .filter(element => /\spriority(?=[\s=/>])(?!\s*=\s*\{\s*false\s*\})/.test(element.open))
-    .map(element => element.line)
+  const code = withoutComments(text)
+  return imageNames(code).flatMap(name =>
+    elements(code, name)
+      .filter(element => /\spriority(?=[\s=/>])(?!\s*=\s*\{\s*false\s*\})/.test(element.open))
+      .map(element => element.line),
+  )
 }
 
 /** `experimental.turbopack`: moved to the top-level `turbopack` in 16. */

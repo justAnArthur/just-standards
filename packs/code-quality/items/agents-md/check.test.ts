@@ -137,6 +137,19 @@ describe('a monorepo app: the nearest instruction file wins (agents.md)', () => 
     expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining("doesn't mention `apps/www` or `@acme/www`") })
   })
 
+  test('a root CLAUDE.md naming the app, with tmux and a bare `pnpm run` in prose, passes (precision corpus, streamystats)', async () => {
+    const doc = `${rootDoc}\nUse pnpm only (\`pnpm install\`, \`pnpm run\`).\n\n## Debugging with tmux\n\n\`\`\`bash\ntmux new-session -d -s dev\ntmux send-keys -t dev "pnpm dev" Enter\n\`\`\`\n`
+    const outcome = await at({ 'CLAUDE.md': doc, 'scripts/setup.sh': 'echo', Makefile: 'up:\n\tdocker compose up\n' })
+    expect(outcome).toMatchObject({ state: 'pass' })
+    // junk: a program the repo doesn't provide and no machine has still fails
+    const unknown = await at({
+      'CLAUDE.md': `${doc}\n\`\`\`bash\nfrobnicate --all\n\`\`\`\n`,
+      'scripts/setup.sh': 'echo',
+      Makefile: 'up:\n\tdocker compose up\n',
+    })
+    expect(unknown).toMatchObject({ state: 'fail', evidence: expect.stringContaining('runs frobnicate') })
+  })
+
   test('no instruction file in the app or above it fails', async () => {
     expect((await at({})).evidence).toContain("nor above it, up to the repo's root")
   })
