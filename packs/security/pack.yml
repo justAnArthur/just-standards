@@ -33,7 +33,7 @@ changelog:
   - version: 11
     date: 2026-12-12
     change: editorial
-    notes: "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed."
+    notes: "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under referrer-policy, permissions-policy or server-leak (all v1, like hardening-headers) no longer counts as hardening-headers' pass: it checked one rule of three, so hardening-headers is checked again."
   - version: 10
     date: 2026-12-12
     change: moved
