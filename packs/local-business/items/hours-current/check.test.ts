@@ -1,9 +1,9 @@
 import { afterAll, expect, test } from 'bun:test'
 import { CONTEXT, html, kept, ld, site, withContext } from 'just-standards/sdk/testing/places'
-import { fakeJudge } from '../../judge.ts'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import hoursCurrent, { pagesFor, staleNotices } from './check.ts'
 
-// What the AI reads is tested here; its verdict is a stand-in judge's (judge.ts).
+// What the AI reads is tested here; its verdict is a stand-in judge's (fakeJudge).
 const good = kept()
 const notices = site({
   '/': html('', '<a href="/kontakt">Kontakt</a><a href="/aktuality/vianocne-otvaracie-hodiny">Vianočné otváracie hodiny</a><a href="/blog/ako-na-to">Blog</a>'),
@@ -56,8 +56,7 @@ test('a notice for dates to come is no stale notice', async () => {
 test('current hours the judge reads as current pass', async () => {
   const judge = await fakeJudge({ state: 'pass', evidence: 'The branch pages list regular hours and no notice.', quote: 'Pondelok – Piatok' })
   try {
-    const ctx = await withContext(good.ctx(), CONTEXT)
-    const outcome = await hoursCurrent({ ...ctx, item: { ...ctx.item, dir: import.meta.dir, cost: 'model' } as typeof ctx.item })
+    const outcome = await hoursCurrent(await withContext(good.ctx('/', { dir: import.meta.dir, cost: 'model' }), CONTEXT))
     expect(outcome.state).toBe('pass')
     expect(outcome.evidence).toContain('(read /, /kontakt, /pobocky/letisko, /pobocky/mesto)')
   } finally {
