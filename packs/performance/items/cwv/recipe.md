@@ -1,5 +1,5 @@
 ## Done when
-The check passes on production: PageSpeed Insights reports, for real mobile visitors (CrUX p75), LCP under 2.5 s, INP under 200 ms and CLS under 0.1. Field data trails by up to 28 days, so the PR is done when the lab run on its preview shows the same three in the green and the change targets what the evidence names.
+The check passes on production: PageSpeed Insights reports, for real mobile visitors (CrUX p75), LCP under 2.5 s, INP under 200 ms and CLS under 0.1. Field data trails by up to 28 days, so the PR is done when the lab run on its preview shows the same three in the green and the change targets what the evidence names. A site with no CrUX data (too few Chrome visits: CrUX takes only sufficiently popular pages) can't be assessed from the field and is left for a person to review (`manual`); having no data isn't a finding, so there is nothing to fix for it.
 
 ## Make what is missing
 Fix what the failing metric points at, measured first: run Lighthouse on the preview (mobile) or open PageSpeed Insights for the page and read its LCP element, its layout shifts and its long tasks.

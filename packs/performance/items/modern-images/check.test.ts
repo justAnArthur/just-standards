@@ -20,7 +20,13 @@ const pages = (fleet: string) => ({ '/': shown('/hero.webp'), '/fleet': shown(fl
 // the cheap fix: the PNG renamed and served as image/webp, on a page behind the home page
 const junk = serve({ ...pages('/car.webp'), '/car.webp': image(png, 'image/webp') })
 const good = serve(pages('/hero.webp'))
-const optimized = serve({ ...pages('/media/hero.jpg'), '/media/hero.jpg': negotiated, '/car.jpg': image(jpeg, 'image/jpeg') })
+// a CDN that picks the format by the client (Cloudinary's f_auto): the checker's own fetch gets a JPEG whatever it asks
+const optimized = serve({
+  ...pages('/media/hero.jpg'),
+  '/media/hero.jpg': negotiated,
+  '/car.jpg': image(jpeg, 'image/jpeg'),
+  '/by-client.jpg': image(jpeg, 'image/jpeg'),
+})
 afterAll(async () => {
   junk.stop()
   good.stop()
@@ -65,4 +71,14 @@ describe('format negotiation, without a browser', () => {
     const outcome = await modernImages([visitOf(optimized.url('/car.jpg'), 'image/jpeg')], {} as Context)
     expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/car.jpg (jpeg)') })
   })
+})
+
+test("a CDN that sent the browser WebP and the checker a JPEG is judged by the browser's response, not reported as JPEG (www.dm.de, 2026-12-12)", async () => {
+  const outcome = await modernImages([visitOf(optimized.url('/by-client.jpg'), 'image/webp')], {} as Context)
+  expect(outcome).toMatchObject({ state: 'pass' })
+})
+
+test("a JPEG only the checker's own fetch saw, with no response recorded by the browser, isn't counted as the browser's: couldn't tell", async () => {
+  const outcome = await modernImages([visitOf(optimized.url('/by-client.jpg'), '')], {} as Context)
+  expect(outcome).toMatchObject({ state: 'error', evidence: expect.stringContaining("the browser's own response wasn't recorded") })
 })
