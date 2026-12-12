@@ -24,7 +24,8 @@ const FRAME_HELD = 20
 interface Probe {
   /** the cookie banner's button clicked first, so Tab starts on the page itself */
   dismissed?: string
-  targets: { id: string; tag: string; text: string }[]
+  /** what Tab must reach, with its place in document order */
+  targets: { id: string; tag: string; text: string; order: number }[]
   /** elements Tab can stop on */
   tabbable: number
   /** stops whose focus style changes only in ways nobody sees: a transparent outline or shadow */
@@ -51,7 +52,10 @@ function markTargets(max: number) {
     const box = el.getBoundingClientRect()
     return el.tabIndex < 0 || box.right <= 0 || box.left >= innerWidth || box.bottom + scrollY <= 0
   }
-  const header = [...document.querySelectorAll('header a[href], nav a[href], header button, [role=banner] a[href], [role=banner] button')]
+  // the page's navigation is the one at the top: a footer's nav lies beyond any Tab budget and is not "the menu"
+  const header = [...document.querySelectorAll('header a[href], nav a[href], header button, [role=banner] a[href], [role=banner] button')].filter(
+    el => el.getBoundingClientRect().top + scrollY < innerHeight * 2,
+  )
   const forms = [
     ...document.querySelectorAll(
       'main input:not([type=hidden]), main select, main textarea, main button, form input:not([type=hidden]), form select, form textarea',
@@ -63,8 +67,10 @@ function markTargets(max: number) {
     const group = radios.filter(other => other.name === radio.name && other.closest('form') === radio.closest('form') && shown(other))
     return group.find(other => other.matches(':checked')) ?? group[0] ?? radio
   }
+  // where each control sits in the Tab sequence's document order, to tell a skipped target from one past the Tab budget
+  const order = new Map([...document.querySelectorAll('a[href], button, input, select, textarea, summary, iframe, [tabindex]')].map((el, i) => [el, i]))
   const seen = new Set()
-  const targets: { id: string; tag: string; text: string }[] = []
+  const targets: { id: string; tag: string; text: string; order: number }[] = []
   for (const control of [...header, ...forms] as DomField[]) {
     const el = control.matches('input[type=radio][name]') ? stopOf(control) : control
     if (seen.has(el) || targets.length >= max || !shown(el)) continue
@@ -79,7 +85,7 @@ function markTargets(max: number) {
       el.getAttribute('name') ||
       el.getAttribute('title') ||
       ''
-    targets.push({ id, tag: el.tagName.toLowerCase(), text: String(label).replace(/\s+/g, ' ').trim().slice(0, 40) })
+    targets.push({ id, tag: el.tagName.toLowerCase(), text: String(label).replace(/\s+/g, ' ').trim().slice(0, 40), order: order.get(el) ?? 0 })
   }
   const tabbable = [...document.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, [tabindex], summary, iframe')].filter(
     el => el.tabIndex >= 0 && shown(el),
@@ -150,11 +156,22 @@ function focusedBox() {
   let el = document.activeElement
   while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
   if (!el || el === document.body || el.id === '__std-look' || el.tagName === 'IFRAME') return null
-  const box = el.getBoundingClientRect()
-  if (box.width < 2 || box.height < 2 || box.bottom <= 0 || box.right <= 0 || box.top >= innerHeight || box.left >= innerWidth) return null
-  const field = el as DomField & { title?: string }
+  const field = el as DomField
+  const visible = (box: { width: number; height: number; bottom: number; right: number; top: number; left: number }) =>
+    box.width >= 2 && box.height >= 2 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
+  // a visually hidden input (a custom checkbox) shows its focus on its label or its wrapper: look there
+  let box = el.getBoundingClientRect()
+  if (!visible(box) || Number(getComputedStyle(el).opacity) <= 0.05) box = (field.labels?.[0] ?? el.parentElement ?? el).getBoundingClientRect()
+  if (!visible(box)) return null
   const text = String(
-    el.innerText || el.getAttribute('aria-label') || field.labels?.[0]?.innerText || field.placeholder || field.value || el.getAttribute('title') || field.name || '',
+    el.innerText ||
+      el.getAttribute('aria-label') ||
+      field.labels?.[0]?.innerText ||
+      field.placeholder ||
+      field.value ||
+      el.getAttribute('title') ||
+      field.name ||
+      '',
   )
     .replace(/\s+/g, ' ')
     .trim()
@@ -241,12 +258,18 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
   // it was never seen, so nothing can be said about it
   const held = stops.length - stops.findLastIndex(stop => !(stop.frame && stop.key === stops.at(-1)?.key)) - 1
   if (held >= FRAME_HELD)
-    return { state: 'error', evidence: `focus stayed inside a frame for the last ${held} of ${stops.length} Tab presses; the check can't look into it or past it` }
+    return {
+      state: 'error',
+      evidence: `focus stayed inside a frame for the last ${held} of ${stops.length} Tab presses; the check can't look into it or past it`,
+    }
   const seen = new Set(drawn)
 
   const failures: string[] = []
   const reached = new Set(on.map(stop => stop.target).filter(Boolean))
-  const missed = targets.filter(target => !reached.has(target.id))
+  // a target counts as missed only when Tab went past it to a later one: one beyond the Tab budget wasn't tried
+  const last = Math.max(-1, ...targets.filter(target => reached.has(target.id)).map(target => target.order))
+  const missed = targets.filter(target => !reached.has(target.id) && (target.order < last || reached.size === 0))
+  const untried = targets.filter(target => !reached.has(target.id) && !missed.includes(target)).length
   if (missed.length) {
     failures.push(
       `${stops.length} Tab presses never reach ${missed
@@ -257,9 +280,7 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
   }
   const unseen = [
     ...new Map(
-      on
-        .filter(stop => !stop.frame && (!stop.shown || (stop.changes === false && !seen.has(stopKey(stop.tag, stop.text)))))
-        .map(stop => [stop.key, stop]),
+      on.filter(stop => !stop.frame && (!stop.shown || stop.changes === false) && !seen.has(stopKey(stop.tag, stop.text))).map(stop => [stop.key, stop]),
     ).values(),
   ]
   if (unseen.length) {
@@ -282,5 +303,9 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
   const first = dismissed ? ` after closing the cookie banner ("${dismissed}")` : ''
   if (failures.length) return { state: 'fail', evidence: `${failures.join('; ')}${first}` }
   const distinct = new Set(on.map(stop => stop.key)).size
-  return { state: 'pass', evidence: `Tab reaches all ${targets.length} header and form controls; ${distinct} stops, each with visible focus${first}` }
+  const beyond = untried ? ` (${untried} more lie beyond ${stops.length} Tab presses, not tried)` : ''
+  return {
+    state: 'pass',
+    evidence: `Tab reaches all ${targets.length - untried} header and form controls it tried${beyond}; ${distinct} stops, each with visible focus${first}`,
+  }
 }

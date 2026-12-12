@@ -37,6 +37,16 @@ const site = serve({
     `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}</style><header><nav><a href="/fleet">Fleet</a></nav></header>
      <main><h1>Tour</h1><iframe title="Video" srcdoc="<button>Play</button><button>Mute</button><button>Captions</button><button>Settings</button><button>Full screen</button>"></iframe><button>Book</button></main>`,
   ),
+  // a long page whose footer has a nav too: the menu at the top is what Tab must reach, not links 90 Tabs down
+  '/footer/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}</style><header><nav><a href="/fleet">Fleet</a></nav></header>
+     <main><h1>Cars</h1>${Array.from({ length: 90 }, (_, i) => `<p><a href="/car/${i}">Car ${i}</a></p>`).join('')}</main><footer><nav><a href="/">Home</a></nav></footer>`,
+  ),
+  // a custom checkbox: the input is hidden, its label draws the ring
+  '/checkbox/': html(
+    `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}.box{position:relative}.box input{position:absolute;opacity:0}.box input:focus-visible+span{outline:3px solid #1a5fb4}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><form><label class="box"><input type="checkbox" name="same"><span>Return to the same place</span></label> <button>Search</button></form></main>`,
+  ),
   // a consent message in a frame that holds focus: nothing past it is ever reached
   '/held/': html(
     `<iframe title="Consent" style="position:fixed;inset:0;width:100%;height:100%" srcdoc="${'<button>Option</button>'.repeat(90)}"></iframe><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Rent a car</h1></main>`,
@@ -67,6 +77,12 @@ describe.skipIf(!available)('keyboard', () => {
   })
   test('focus moving through a video player in a frame is not a trap', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/frame/'))).state).toBe('pass')
+  })
+  test('a nav in the footer, past the Tab budget, is not a missed target', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/footer/'))).state).toBe('pass')
+  })
+  test('a hidden custom checkbox whose label draws the ring shows focus', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/checkbox/'))).state).toBe('pass')
   })
   test('a frame that holds focus to the end is an error: nothing past it was checked', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/held/'))).toMatchObject({
