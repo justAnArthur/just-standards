@@ -227,3 +227,28 @@ export function vatCandidate(value: string) {
 }
 
 export const VAT_COUNTRIES = Object.keys(VAT)
+
+/** An e-mail address as written. */
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi
+/** An address written against harvesters, in brackets: `info [at] acme [dot] sk`, `info(at)acme.de`. */
+const OBFUSCATED = /[\w.+-]+\s*(?:\[at\]|\(at\)|\{at\}|\[@\]|\(@\))\s*[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\))\s*[\w-]+)*\s*(?:\.|\[dot\]|\(dot\))\s*[a-z]{2,}/gi
+/** Cloudflare's e-mail protection: the address XOR-ed with its first byte, in `data-cfemail` or after `/cdn-cgi/l/email-protection#`. */
+const CF_EMAIL = /data-cfemail=["']([0-9a-f]+)["']|\/cdn-cgi\/l\/email-protection#([0-9a-f]+)/gi
+
+/** The address Cloudflare's e-mail protection encoded: each byte XOR-ed with the first. */
+export function cfDecode(hex: string) {
+  const bytes = hex.match(/../g)?.map(pair => Number.parseInt(pair, 16)) ?? []
+  const [key = 0, ...rest] = bytes
+  const address = String.fromCharCode(...rest.map(byte => byte ^ key))
+  return /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(address) ? address : undefined
+}
+
+/** Every e-mail address a page shows: as written, in a mailto: link, in brackets against harvesters, or behind Cloudflare's protection. */
+export function emailsOf(text: string, html: string) {
+  return [
+    ...(text.match(EMAIL) ?? []),
+    ...[...html.matchAll(/href=["']mailto:([^"'?]+)/gi)].map(match => match[1] ?? ''),
+    ...(text.match(OBFUSCATED) ?? []),
+    ...[...html.matchAll(CF_EMAIL)].flatMap(match => cfDecode(match[1] ?? match[2] ?? '') ?? []),
+  ]
+}
