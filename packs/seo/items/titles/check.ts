@@ -37,15 +37,20 @@ export default async function titles(ctx: Context): Promise<Outcome> {
   const notes: string[] = []
   const byTitle = new Map<string, string[]>()
   const drawn: string[] = []
+  const shells = new Set<string>()
   for (const page of pages) {
     const path = pathOf(page.url)
     // in <head>, or right in <html> when the page leaves <head> out (HTML allows it); an inline SVG's <title> is an icon's
     const found = await select(page.html, 'head > title, html > title')
     const title = squash(found[0]?.text ?? '')
-    // a shell with no title or a template's: the title is the script's to set, which only rendering shows
+    // the title is read first: only a shell serving none leaves it to the script, which only rendering shows; a
+    // placeholder is junk whoever sets the title later, and a title of the page's own is judged as it is
     if (await shell(page.html)) {
-      drawn.push(path)
-      continue
+      if (!title) {
+        drawn.push(path)
+        continue
+      }
+      shells.add(path)
     }
     if (!found.length) problems.push(`${path}: no <title>`)
     else if (!title) problems.push(`${path}: a blank <title>`)
@@ -57,16 +62,25 @@ export default async function titles(ctx: Context): Promise<Outcome> {
     if (title.length < SHORT || title.length > LONG) notes.push(`${path}: ${title.length} characters ("${title.slice(0, 40)}${title.length > 40 ? '…' : ''}")`)
     byTitle.set(title.toLowerCase(), [...(byTitle.get(title.toLowerCase()) ?? []), path])
   }
+  // one title on shells alone is the template's, which the script replaces on each page: set aside, not failed
+  for (const [title, on] of byTitle) {
+    if (on.length < 2 || !on.every(path => shells.has(path))) continue
+    drawn.push(...on)
+    byTitle.delete(title)
+  }
   const read = pages.length - drawn.length
+  const kept = notes.filter(note => !drawn.some(path => note.startsWith(`${path}: `)))
+  notes.length = 0
+  notes.push(...kept)
   for (const [title, on] of byTitle) {
     if (on.length < 2) continue
     if (on.length >= 3 && on.length > read * TEMPLATE_SHARE)
       problems.push(`one title "${title}" on ${on.length} of ${read} pages: a template's, not the pages'`)
     else notes.push(`"${title}" on ${some(on, 3, ' and ')}`)
   }
-  const shells = drawn.length ? `; not read: ${some(drawn, 3, ', ')}, served as a shell that JavaScript draws (its title too, which Google renders)` : ''
+  const unread = drawn.length ? `; not read: ${some(drawn, 3, ', ')}, served as a shell that JavaScript draws (its title too, which Google renders)` : ''
   const also = notes.length ? `; to improve: ${some(notes, 4)}` : ''
-  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${pages.length} pages)${shells}${also}` }
+  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${pages.length} pages)${unread}${also}` }
   if (!read)
     return {
       state: 'error',
@@ -75,7 +89,7 @@ export default async function titles(ctx: Context): Promise<Outcome> {
   if (drawn.length)
     return {
       state: 'manual',
-      evidence: `every page read as served has a title that names it (${read} of ${pages.length} pages)${shells}: open them in a browser to see their titles${also}`,
+      evidence: `every page read as served has a title that names it (${read} of ${pages.length} pages)${unread}: open them in a browser to see their titles${also}`,
     }
   return { state: 'pass', evidence: `every page has a title that names it (${pages.length} pages)${also}` }
 }
