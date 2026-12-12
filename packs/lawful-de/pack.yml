@@ -2,7 +2,7 @@ id: lawful-de
 version: 1
 strict: true
 title: German law for sites run from Germany
-description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. Applies only where the jurisdiction is detected as Germany with confidence; the EU duties are in lawful-eu."
+description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu."
 kind: outcome
 area: lawful
 items:

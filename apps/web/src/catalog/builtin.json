@@ -3358,7 +3358,7 @@
   "id": "lawful-de",
   "version": 1,
   "title": "German law for sites run from Germany",
-  "description": "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. Applies only where the jurisdiction is detected as Germany with confidence; the EU duties are in lawful-eu.",
+  "description": "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu.",
   "kind": "outcome",
   "items": [
    {
@@ -4140,7 +4140,7 @@
   "id": "lawful-sk",
   "version": 1,
   "title": "Slovak law for sites run from Slovakia",
-  "description": "What Slovak law asks beyond the EU's of a site whose operator is established in Slovakia: the notice on alternative dispute resolution of zákon č. 108/2024 Z. z. Applies only where the jurisdiction is detected as Slovakia with confidence; the EU duties are in lawful-eu.",
+  "description": "What Slovak law asks beyond the EU's of a site whose operator is established in Slovakia: the notice on alternative dispute resolution of zákon č. 108/2024 Z. z. A business gets it by adopting it, and the free scan applies it only where it detects Slovakia; the EU duties are in lawful-eu.",
   "kind": "outcome",
   "items": [
    {
@@ -4162,10 +4162,7 @@
     "scope": "pages",
     "implies": [],
     "layer": "cms-content",
-    "aliases": [
-     "legal-eu/adr",
-     "eu-consumer/adr-info"
-    ],
+    "aliases": [],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4236,10 +4233,10 @@
     "version": 1,
     "date": "2026-12-12",
     "change": [
-     "moved",
+     "added",
      "fixed-false-positive"
     ],
-    "notes": "Split from legal-eu (v8): legal-eu/adr → lawful-sk/adr, its old keys kept as aliases. adr v4 (fixed-false-positive): a link to the closed EU ODR platform is named in the evidence but no longer fails on its own; the item fails only when no sentence names an ADR body (zákon č. 108/2024 § 5(1)(q) and (3)); a notice that names the SOI with its web address passes without the judge; an app shell rendered in the browser is 'couldn't check'. Its judge reads Slovak ADR bodies only, and its basis is the Slovak act (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR; Slovakia obliges every trader)."
+    "notes": "First version, made from legal-eu/adr (legal-eu v8), which leaves legal-eu without an alias: the old EU-wide keys (legal-eu/adr, eu-consumer/adr-info) are not kept, so a business that adopted legal-eu is not handed Slovak law; it gets this item only by adopting lawful-sk. adr v4 (fixed-false-positive): a link to the closed EU ODR platform is named in the evidence but no longer fails on its own; the item fails only when no sentence names an ADR body (zákon č. 108/2024 § 5(1)(q) and (3)); a notice that names the SOI with its web address passes without the judge; an app shell rendered in the browser is 'couldn't check'. Its judge reads Slovak ADR bodies only, and its basis is the Slovak act (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR; Slovakia obliges every trader)."
    }
   ],
   "strict": true,
@@ -4356,8 +4353,11 @@
    {
     "version": 9,
     "date": "2026-12-12",
-    "change": "moved",
-    "notes": "Split by jurisdiction; every item but consent-mode moved, its old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu, legal-eu/adr → lawful-sk/adr. A business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu and lawful-sk. consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
+    "change": [
+     "moved",
+     "removed"
+    ],
+    "notes": "Split by jurisdiction. Moved, old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu; a business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu. Removed: adr (old key eu-consumer/adr-info). No EU law asks every trader for an ADR notice (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR, and national law decides who is), and the item it became, lawful-sk/adr, checks Slovak law, so it keeps no alias here: a business that sells under Slovak law adopts lawful-sk, under German law lawful-de (dispute-resolution, VSBG § 36). consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
    },
    {
     "version": 8,

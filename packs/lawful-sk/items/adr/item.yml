@@ -10,7 +10,6 @@ severity: should
 strength: substance
 scope: pages
 layer: cms-content
-aliases: [legal-eu/adr, eu-consumer/adr-info]
 owner_role: legal
 basis:
   kind: source

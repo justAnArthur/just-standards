@@ -110,11 +110,15 @@ Lawful, with the reason).
 | `lawful-eu/withdrawal-function` | 1 | added (should) | CRD Art. 11a |
 | `lawful-de/impressum` | 1 | added (must) | DDG § 5 |
 | `lawful-de/dispute-resolution` | 1 | added (should) | VSBG § 36 |
-| `lawful-sk/adr` (was `legal-eu/adr`) | 3 → 4 | moved, **fixed-false-positive** | a stale ODR link failed the item even when a proper ADR notice was there; no law forbids the link. Now named in the evidence only. A notice that names the SOI with its web address passes without the AI judge (cheaper, a met fixture). Judge prompt limited to Slovak bodies. Jurisdiction `[sk]`: the EU article binds only traders committed or obliged to ADR, Slovakia obliges every trader |
+| `lawful-sk/adr` (made from `legal-eu/adr`, no alias) | 3 → 4 | removed from legal-eu, **fixed-false-positive** | a stale ODR link failed the item even when a proper ADR notice was there; no law forbids the link. Now named in the evidence only. A notice that names the SOI with its web address passes without the AI judge (cheaper, a met fixture). Judge prompt limited to Slovak bodies. Jurisdiction `[sk]`: the EU article binds only traders committed or obliged to ADR, Slovakia obliges every trader |
 | `legal-eu/consent-mode` | 2 | unchanged | see decision 1 |
 
-Moves keep every old key in `aliases`; the pack changelogs log them as `moved` / `editorial` with no version bump
-where nothing measured changed.
+Moves keep every old key in `aliases`, except into a national pack: `legal-eu/adr` and `eu-consumer/adr-info` are not
+aliases of `lawful-sk/adr`, since an alias hands the item to every business that adopted the old pack, and that would
+apply Slovak law to a site no one placed in Slovakia (`packs/lawful-sk/aliases.test.ts` keeps it so). The pack
+changelogs log the moves as `moved` / `editorial` with no version bump where nothing measured changed, and the ADR item
+as `removed` from legal-eu. The national packs reach a business that adopts them; the free scan applies them only where
+it detects the country.
 
 ## 3. Decisions
 

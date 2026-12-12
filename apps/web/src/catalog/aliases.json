@@ -5,7 +5,6 @@
   "ai-visibility/entity-facts": "content/facts",
   "analytics/analytics-present": "ops/analytics",
   "brand/theme-color": "brand/manifest",
-  "eu-consumer/adr-info": "lawful-sk/adr",
   "eu-consumer/company-identity": "lawful-eu/company",
   "eu-consumer/consent-mode": "legal-eu/consent-mode",
   "eu-consumer/cookie-consent": "lawful-eu/cookie-consent",
@@ -15,7 +14,6 @@
   "eu-consumer/terms": "lawful-eu/terms",
   "i18n/switcher-keeps-page": "i18n/switcher",
   "legal-eu/accessibility-statement": "lawful-eu/accessibility-statement",
-  "legal-eu/adr": "lawful-sk/adr",
   "legal-eu/company": "lawful-eu/company",
   "legal-eu/cookie-consent": "lawful-eu/cookie-consent",
   "legal-eu/privacy": "lawful-eu/privacy",
@@ -82,7 +80,6 @@
    "lawful-eu/cookie-consent",
    "lawful-eu/privacy",
    "lawful-eu/terms",
-   "lawful-sk/adr",
    "legal-eu/consent-mode",
    "security/email-auth",
    "security/security-txt"
@@ -92,8 +89,7 @@
    "lawful-eu/company",
    "lawful-eu/cookie-consent",
    "lawful-eu/privacy",
-   "lawful-eu/terms",
-   "lawful-sk/adr"
+   "lawful-eu/terms"
   ],
   "local-business": [
    "content/facts"
