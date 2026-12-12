@@ -8,6 +8,8 @@ import {
   closeBrowser,
   notApplicable,
   runCheck,
+  scan,
+  scannable,
   SelectionError,
   selectCells,
   writeBaseline,
@@ -58,6 +60,8 @@ const USAGE = `standards <command> [options]
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   status [business…]                 the saved state of every cell
+  scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary
+                                     (AI-judged items within STANDARDS_AI_DAILY_USD, spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
   sources                            read every source the items cite and compare with their pack's sources.lock.json
@@ -269,6 +273,7 @@ async function main() {
     process.exit(verdict.code)
   }
   if (command === 'github') return github(rest[0])
+  if (command === 'scan') return scanUrl(rest[0])
   if (command === 'workspace' && rest[0] === 'init') {
     if (!rest[1]) throw new ConfigError('usage: standards workspace init <dir>')
     return line({ dir: await initWorkspace(rest[1]) })
@@ -427,6 +432,27 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
   if (sub === 'set') return line(await setBusiness(ws, arg))
   if (sub === 'remove' && arg) return removeBusiness(ws, arg)
   throw new ConfigError("usage: standards business set --json '<Business>' | business remove <id>")
+}
+
+/** The anonymous scan of a URL: each result as it lands, then the summary ("X of Y met", what needs a person). */
+async function scanUrl(url: string | undefined) {
+  if (!url) throw new RunError('usage: standards scan <url> [--json]')
+  // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
+  await scannable(url).catch(error => {
+    throw new RunError((error as Error).message)
+  })
+  if (!json) console.log(`\n${url}`)
+  try {
+    const { results: _, ...summary } = await scan(url, { onResult: printResult })
+    if (json) return line({ type: 'summary', ...summary })
+    const { met, of, manual, error } = summary.tally
+    console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)
+    if (summary.paused.length) console.log(paint(33, `AI checks paused: ${summary.paused.length} (${summary.paused.join(', ')})`))
+    for (const entry of summary.manual) console.log(`  ${GLYPH.manual} ${entry.item.padEnd(28)} ${paint(90, short(entry.look_at.join('; ')))}`)
+    if (summary.jurisdiction) console.log(paint(90, `jurisdiction: ${summary.jurisdiction.evidence}`))
+  } finally {
+    await closeBrowser()
+  }
 }
 
 async function github(sub: string | undefined) {

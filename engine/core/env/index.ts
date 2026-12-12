@@ -35,6 +35,13 @@ export const Env = z.object({
    */
   STANDARDS_PRIVATE_HOSTS: z.string().optional(),
 
+  /**
+   * The anonymous scan's daily AI budget (USD) and the folder its spend is recorded in, a file a day: without both, the
+   * scan's AI-judged items pause and the rest runs.
+   */
+  STANDARDS_AI_DAILY_USD: z.coerce.number().nonnegative().optional(),
+  STANDARDS_AI_LEDGER: z.string().optional(),
+
   /** Tuning. */
   STANDARDS_OBSERVATORY_GRADE: z.string().optional(),
   STANDARDS_OBSERVATORY_RETRY_MS: ms(5_000),

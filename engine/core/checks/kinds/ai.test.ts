@@ -285,7 +285,7 @@ describe('ai check against a page that talks to the judge', () => {
   const ctx = (): Context => ({
     business: { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as unknown as Context['business'],
     asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` },
-    item: { title: 'The first screen says what it is', why: 'visitors decide fast' } as LoadedItem,
+    item: { key: 'content/hero', title: 'The first screen says what it is', why: 'visitors decide fast', cost: 'model' } as LoadedItem,
   })
   const judge = (verdict: object) => writeFileSync(join(dir, 'output.json'), JSON.stringify({ is_error: false, result: '', structured_output: verdict }))
 
