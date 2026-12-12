@@ -1,5 +1,5 @@
 id: keyboard
-version: 2
+version: 3
 title: The keyboard reaches the navigation and forms, with visible focus
 label: keyboard
 why: >-
@@ -20,15 +20,27 @@ basis:
     - title: "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
       type: spec
+      section: "SC 2.1.1"
     - title: "W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html"
       type: spec
+      section: "SC 2.1.2"
     - title: "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
       type: spec
+      section: "SC 2.4.7"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.2.1.1, 9.2.1.2, 9.2.4.7"
 runs_on: anonymous
 cost: free
 interval: weekly
+manual:
+  - 'the focus order follows the meaning of the page (WCAG 2.4.3)'
+  - 'focus isn''t hidden behind a sticky header or a banner (WCAG 2.4.11)'
+  - 'menus, dialogs and date pickers work with the keyboard: Escape closes, arrows move, focus returns'
+  - 'controls beyond the header and the first two screens'' forms, and pages other than the home page'
 check:
   kind: browser
   pages: [/]

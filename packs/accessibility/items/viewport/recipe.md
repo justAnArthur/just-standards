@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: every page carries `<meta name="viewport" content="width=device-width, initial-scale=1">`, without `user-scalable=no`, without a `maximum-scale` below 2 and without an `initial-scale` under 1, so the layout fits a phone and visitors can pinch to zoom.
+The check passes on the PR's preview: every page, as a phone gets it, carries `<meta name="viewport" content="width=device-width, initial-scale=1">`, without `user-scalable=no`, without a `maximum-scale` below 2 and without an `initial-scale` under 1, so the layout fits a phone and visitors can pinch to zoom.
 
 ## Make what is missing
 When zoom was turned off to stop iOS zooming into form fields, fix the cause instead: inputs with a font size of at least 16 px don't trigger it.
