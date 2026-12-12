@@ -2,7 +2,7 @@ import { type Context, env, type Outcome, run } from 'just-standards/sdk'
 
 /** Where GitHub reads a security policy, in its order: `.github/`, the root, `docs/`. */
 export const PATHS = ['.github/SECURITY.md', 'SECURITY.md', 'docs/SECURITY.md']
-const QUERY = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){isPrivate isSecurityPolicyEnabled}}'
+const QUERY = 'query($owner:String!,$name:String!){repository(owner:$owner,name:$name){isPrivate}}'
 const NOT_FOUND = /\(HTTP 404\)/
 /** A way to report: an address, a link, or GitHub's private vulnerability reporting. */
 const CHANNEL =
@@ -47,7 +47,7 @@ export default async function securityPolicy({ asset }: Context): Promise<Outcom
   const where = `github.com/${asset.repo}`
   const result = await gh('api', 'graphql', '-F', `owner=${owner}`, '-F', `name=${name}`, '-f', `query=${QUERY}`)
   if (!result.ok) return { state: 'error', evidence: result.stderr || `gh api graphql failed for ${asset.repo}` }
-  const { isPrivate } = JSON.parse(result.stdout).data.repository as { isPrivate: boolean; isSecurityPolicyEnabled?: boolean }
+  const { isPrivate } = JSON.parse(result.stdout).data.repository as { isPrivate: boolean }
   if (isPrivate) return { state: 'na', evidence: `${where} is private: it has no outside reporters to tell` }
 
   const own = await policyOf(asset.repo)

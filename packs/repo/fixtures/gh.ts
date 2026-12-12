@@ -10,7 +10,6 @@ export interface Meta {
   homepageUrl?: string | null
   licenseInfo?: { spdxId: string } | null
   isPrivate?: boolean
-  isSecurityPolicyEnabled?: boolean
   defaultBranchRef?: { name: string } | null
 }
 

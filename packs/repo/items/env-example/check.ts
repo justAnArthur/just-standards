@@ -83,8 +83,8 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
   for (const path of examples) {
     const text = (await co.read(path)) ?? ''
     for (const [, name] of text.matchAll(/^\s*#?\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)) listed.add(name as string)
-    // a commented-out line is a hint, not a value anyone loads; an empty value never runs on into the next line
-    for (const [, name, value] of text.matchAll(/^[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*['"]?([^'"\s#]*)/gm))
+    // a commented-out value is published all the same; an empty value never runs on into the next line
+    for (const [, name, value] of text.matchAll(/^[ \t]*#?[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*['"]?([^'"\s#]*)/gm))
       if (realSecret(name as string, value as string)) leaked.push(`${name} (${path})`)
   }
   // an example that is a copy of the real .env lists every name and publishes every secret
