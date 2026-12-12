@@ -1,4 +1,4 @@
-import { type Context, crawl, get, hostOf, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { type Context, crawl, get, hostOf, local, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { htmlPages, PAGES, pool, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -96,8 +96,8 @@ async function canonicalPages(ctx: Context): Promise<Page[] | Outcome> {
   const all = await crawl(ctx.asset.url as string, PAGES)
   const left: Page[] = []
   for (const page of all) {
-    // a link that lands on another host (an SSO login) leaves the site
-    if (kept.includes(page) || !page.html || page.status !== 200 || hostOf(page.final) !== hostOf(ctx.asset.url as string)) continue
+    // a link that lands on another host (an SSO login) leaves the site; on a preview, production's URLs are the preview's
+    if (kept.includes(page) || !page.html || page.status !== 200 || hostOf(local(page.final)) !== hostOf(local(ctx.asset.url as string))) continue
     const robots = (await select(page.html, 'meta[name="robots" i]')).map(tag => tag.attrs.content ?? '').join(',')
     if (!/noindex|(^|,)\s*none\s*(,|$)/i.test(`${robots},${page.headers.get('x-robots-tag') ?? ''}`)) left.push(page)
   }
