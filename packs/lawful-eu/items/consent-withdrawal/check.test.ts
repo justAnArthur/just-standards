@@ -32,6 +32,18 @@ const site = serve({
   // the cheap way: the banner is gone for good once accepted, and the policy page has no control either
   '/gone/': page('<a href="/gone/privacy">Privacy policy</a>'),
   '/gone/privacy': html('<main><h1>Privacy policy</h1><p>We use cookies. Contact us to change your mind.</p></main>'),
+  // controls left in the markup but not shown: a footer button and a manager's floating button, both hidden
+  '/hidden/': page(
+    '<button style="display:none" onclick="localStorage.clear(); location.reload()">Cookie settings</button>',
+    'document.body.insertAdjacentHTML(\'beforeend\', \'<button id="ot-sdk-btn-floating" style="visibility:hidden">Cookie preferences</button>\')',
+  ),
+  // the banner is only hidden once accepted, and its "Cookie settings" button with it
+  '/dismissed/': html(`<main><h1>Hi</h1></main><div id="cmp" style="position:fixed;bottom:0;left:0;right:0;background:#fff">
+    <p>We use cookies to measure visits.</p>
+    <button onclick="localStorage.consent='all'; cmp.style.display='none'">Accept all</button>
+    <button onclick="localStorage.consent='none'; cmp.style.display='none'">Reject all</button>
+    <button>Cookie settings</button></div>
+    <script>if (localStorage.consent) cmp.style.display='none'</script>`),
 })
 afterAll(async () => {
   site.stop()
@@ -56,6 +68,18 @@ describe.skipIf(!available)('consent-withdrawal', () => {
   })
   test('a site without a banner asked for no consent: not applicable', async () => {
     expect(await checkItem('lawful-eu/consent-withdrawal', site.url('/plain/'))).toMatchObject({ state: 'na' })
+  })
+  test('junk: a cookie-settings button and a floating button that are hidden', async () => {
+    expect(await checkItem('lawful-eu/consent-withdrawal', site.url('/hidden/'))).toEqual({
+      state: 'fail',
+      evidence: expect.stringContaining('after "Accept all", no way to change or withdraw the choice'),
+    })
+  })
+  test("junk: the dismissed banner's own settings button, hidden with it", async () => {
+    expect(await checkItem('lawful-eu/consent-withdrawal', site.url('/dismissed/'))).toEqual({
+      state: 'fail',
+      evidence: expect.stringContaining('after "Accept all", no way to change or withdraw the choice'),
+    })
   })
   test('junk: a banner gone for good once accepted, and a privacy policy that says to write in', async () => {
     expect(await checkItem('lawful-eu/consent-withdrawal', site.url('/gone/'))).toEqual({

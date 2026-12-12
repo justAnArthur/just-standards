@@ -1,8 +1,8 @@
 import type { Page } from 'playwright-core'
 import { clickConsent, consentButtons, type Context, type Outcome, type Visit } from 'just-standards/sdk'
-import type { DomDocument, DomElement, DomRoot } from 'just-standards/sdk/dom'
+import type { ComputedStyleOf, DomDocument, DomElement, DomRoot } from 'just-standards/sdk/dom'
 
-declare const document: DomDocument, location: { href: string; origin: string }
+declare const document: DomDocument, getComputedStyle: ComputedStyleOf, location: { href: string; origin: string }
 
 const AFTER_CHOICE_MS = 2500
 
@@ -57,9 +57,18 @@ interface Probe {
   policy?: string
 }
 
-/** In the page: the label of the first control that reopens the consent choice, by a manager's selector or its label. */
+/**
+ * In the page: the label of the first control a visitor can see that reopens the consent choice, by a manager's selector
+ * or its label. A control left in the markup but not rendered (display:none, visibility:hidden, transparent, or inside a
+ * banner hidden after the choice) is none; one below the fold is, since scrolling reaches it.
+ */
 function reopenControl({ selectors, reopen }: { selectors: string[]; reopen: string }) {
   const pattern = new RegExp(reopen, 'i')
+  const shown = (el: DomElement) => {
+    const rect = el.getBoundingClientRect()
+    if (rect.width <= 1 || rect.height <= 1 || el.closest('[inert], [aria-hidden="true"]')) return false
+    return el.checkVisibility ? el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) : getComputedStyle(el).visibility !== 'hidden'
+  }
   const labelOf = (el: DomElement) =>
     String(el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || '')
       .replace(/\s+/g, ' ')
@@ -68,12 +77,12 @@ function reopenControl({ selectors, reopen }: { selectors: string[]; reopen: str
   for (const host of document.querySelectorAll('*')) if (host.shadowRoot) roots.push(host.shadowRoot)
   for (const root of roots) {
     for (const selector of selectors) {
-      const el = [...root.querySelectorAll(selector)][0]
+      const el = [...root.querySelectorAll(selector)].find(shown)
       if (el) return labelOf(el) || selector
     }
     for (const el of root.querySelectorAll('a, button, [role=button]')) {
       const label = labelOf(el)
-      if (label && label.length <= 60 && pattern.test(label.toLowerCase())) return label
+      if (label && label.length <= 60 && pattern.test(label.toLowerCase()) && shown(el)) return label
     }
   }
   return undefined

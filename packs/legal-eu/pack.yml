@@ -11,8 +11,8 @@ items:
 changelog:
   - version: 9
     date: 2026-12-12
-    change: moved
-    notes: "Split by jurisdiction; every item but consent-mode moved, its old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu, legal-eu/adr → lawful-sk/adr. A business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu and lawful-sk. consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
+    change: [moved, removed]
+    notes: "Split by jurisdiction. Moved, old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu; a business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu. Removed: adr (old key eu-consumer/adr-info). No EU law asks every trader for an ADR notice (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR, and national law decides who is), and the item it became, lawful-sk/adr, checks Slovak law, so it keeps no alias here: a business that sells under Slovak law adopts lawful-sk, under German law lawful-de (dispute-resolution, VSBG § 36). consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
   - version: 8
     date: 2026-12-12
     change: editorial
