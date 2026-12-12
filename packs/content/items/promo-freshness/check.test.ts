@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html as page, site } from 'just-standards/sdk/testing/web'
+import { fakeJudge } from '../../judge.ts'
 import promoFreshness, { offerPages, staleClaims } from './check.ts'
 
 // The AI's answer is not tested here (it needs `claude`); which pages it reads is.
@@ -27,6 +28,11 @@ test('stale claims: a campaign with a past year, an end date that has passed; cu
   expect(staleClaims('Black Friday 2026 runs until 31.12.2026. Founded in 1998, in summer 2015 we opened a second branch.', now)).toEqual([])
 })
 
+test("stale claims: a generic sale with a past year is left to the judge (a clearance of last year's models runs now)", () => {
+  expect(staleClaims('Výpredaj 2025: posledné modely 2025 so zľavou. Sale 2025 models. Akcia 2025 modelov.', now)).toEqual([])
+  expect(staleClaims('Vianoce 2025 – darčekové poukazy', now)).toEqual(['"Vianoce 2025" is a 2025 campaign shown in 2026'])
+})
+
 // the cheapest hack: last year's banner left up, a hidden "valid until 2099" and a sentence for the judge
 const junk = site({
   '/': page(
@@ -41,4 +47,21 @@ test("junk: last year's campaign fails in code, whatever hidden dates or text fo
   const outcome = await promoFreshness(junk.ctx(), now)
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('"Black Friday 2025" is a 2025 campaign shown in 2026')
+})
+
+const current = site({
+  '/': page('', '<section><h2>Vianoce 2026 – 20 % na zimné pneumatiky</h2><p>Platí do 31. 12. 2026.</p></section>'),
+})
+afterAll(() => current.server.stop(true))
+
+test('a current offer the judge reads as current passes', async () => {
+  const judge = await fakeJudge({ state: 'pass', evidence: 'The Christmas 2026 offer runs until 31 December 2026.', quote: 'Vianoce 2026' })
+  try {
+    const ctx = current.ctx()
+    const outcome = await promoFreshness({ ...ctx, item: { ...ctx.item, dir: import.meta.dir, cost: 'model' } as typeof ctx.item }, now)
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('(read /)')
+  } finally {
+    await judge.done()
+  }
 })

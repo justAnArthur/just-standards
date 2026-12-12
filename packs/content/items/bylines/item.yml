@@ -1,0 +1,34 @@
+id: bylines
+version: 1
+title: Articles say who wrote them, where a reader sees it
+label: bylines
+why: a reader, a search engine and an AI assistant trust an article more when they can see who wrote it; an author named only in the markup, or nowhere, reads as content nobody stands behind
+applies_to: [website]
+group: page
+tags: [content, seo, ai]
+severity: should
+strength: substance
+scope: crawl
+layer: cms-content
+owner_role: content
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Creating helpful, reliable, people-first content (Who created the content: do pages carry a byline where one might be expected?)"
+      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+      type: official-docs
+      section: "Ask \"Who, How, and Why\" about your content: Who (created the content)"
+    - title: "Google Search Quality Rater Guidelines, 2.5.2 Finding Who is Responsible for the Website and Who Created the Content on the Page"
+      url: "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
+      type: official-docs
+      section: "2.5.2"
+    - title: "Google Search Central: Article (Article, NewsArticle, BlogPosting) structured data, author"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/article"
+      type: official-docs
+manual:
+  - the named author is a real person or organisation, with an author page where the topic calls for expertise (Google warns against made-up names)
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: script

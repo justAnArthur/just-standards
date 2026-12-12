@@ -1,26 +1,25 @@
 id: analytics
-version: 2
+version: 3
 title: The home page sends an analytics pageview, after consent where it needs one
 label: analytics
 why: without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild, or a loader that never sends a hit, goes unnoticed for months
 applies_to: [website, webapp]
 group: measurement
 tags: [analytics]
-severity: must
+severity: should
 strength: substance
 scope: home
 layer: site
 aliases: [analytics/analytics-present]
 owner_role: marketing
 basis:
-  kind: source
-  sources:
-    - title: "Google Analytics: Verify your data collection (Realtime and DebugView)"
+  kind: practice
+  why: "A site whose owner can't see which pages and campaigns bring visitors and enquiries can't tell what works; a tool that loads but never sends a hit measures nothing."
+  references:
+    - title: "Google Analytics: Set up Analytics for a website and/or app (verify in the Realtime report)"
       url: "https://support.google.com/analytics/answer/9304153"
-      type: official-docs
     - title: "Google Tag Platform: Set up consent mode on websites"
       url: "https://developers.google.com/tag-platform/security/guides/consent"
-      type: official-docs
 runs_on: anonymous
 cost: free
 interval: weekly

@@ -3,24 +3,22 @@ import type { Context } from 'just-standards/sdk'
 import notFound from './check.ts'
 
 // What the server answers for an unknown path.
-let answer: 'branded' | 'locale' | 'soft' | 'empty' | 'crash' | 'json' | 'redirect-home' | 'bare' | 'hidden' | 'top-only' = 'branded'
+let answer: 'branded' | 'bare-404' | 'forbidden' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' = 'branded'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
     const { pathname } = new URL(request.url)
-    const html = (body: string, status = 404) => new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8' } })
+    const html = (body: string, status = 404, headers: Record<string, string> = {}) =>
+      new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', ...headers } })
     if (pathname === '/' || pathname === '/shop/') return html('<h1>Acme</h1>', 200)
-    const message = '<h1>Page not found</h1><p>The page you asked for is not here.</p>'
-    if (answer === 'branded') return html(`${message}<a href="/">Home</a>`)
-    if (answer === 'locale') return html(`<h1>Stránka sa nenašla</h1><p>Táto stránka tu nie je.</p><a href="http://localhost:${server.port}/shop/sk">Domov</a>`)
-    if (answer === 'bare') return html('<a href="/">x</a>')
-    if (answer === 'hidden') return html(`${message}<div hidden><a href="/">Home</a></div>`)
-    if (answer === 'top-only') return pathname.split('/').length > 2 ? html('<h1>Acme</h1>', 200) : html(`${message}<a href="/">Home</a>`)
+    if (answer === 'branded') return html('<h1>Page not found</h1><p>The page you asked for is not here.</p><a href="/">Home</a>')
+    if (answer === 'bare-404') return Response.json({ error: 'not found' }, { status: 404 })
+    if (answer === 'forbidden') return html('<Error>AccessDenied</Error>', 403)
+    if (answer === 'top-only') return pathname.split('/').length > 2 ? html('<h1>Acme</h1>', 200) : html('<h1>Not found</h1>')
     if (answer === 'soft') return html('<h1>Acme</h1>', 200)
-    if (answer === 'empty') return html('<html><head><script>render()</script></head><body></body></html>')
     if (answer === 'crash') return html('oops', 500)
-    if (answer === 'redirect-home') return Response.redirect('/', 302)
-    return Response.json({ error: 'not found' }, { status: 404 })
+    if (answer === 'challenged') return html('Just a moment…', 403, { 'cf-mitigated': 'challenge' })
+    return Response.redirect('/', 302)
   },
 })
 afterAll(() => server.stop(true))
@@ -28,14 +26,18 @@ afterAll(() => server.stop(true))
 const check = (path = '/') => notFound({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}${path}` } } as Context)
 
 describe('not-found', () => {
-  test('passes a 404 HTML page that links home', async () => {
+  test('passes unknown URLs answering 404, whatever page they show', async () => {
     answer = 'branded'
     expect((await check()).state).toBe('pass')
+    answer = 'bare-404'
+    expect((await check('/shop/')).state).toBe('pass')
   })
 
-  test('accepts a link to a locale home under the site path', async () => {
-    answer = 'locale'
-    expect((await check('/shop/')).state).toBe('pass')
+  test('passes another client error, saying 404 is the precise status', async () => {
+    answer = 'forbidden'
+    const outcome = await check()
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('answers 403, which crawlers treat as missing too')
   })
 
   test('fails a soft 404, also behind a redirect', async () => {
@@ -52,23 +54,17 @@ describe('not-found', () => {
     answer = 'crash'
     const outcome = await check()
     expect(outcome.state).toBe('fail')
-    expect(outcome.evidence).toContain('answered 500, expected 404')
+    expect(outcome.evidence).toContain('answered 500: a server error')
   })
 
-  test('fails a 404 that is not an HTML page, or links nowhere', async () => {
-    answer = 'json'
-    expect((await check()).evidence).toContain('not an HTML page')
-    answer = 'empty'
+  test("a firewall's challenge is couldn't measure, never not met", async () => {
+    answer = 'challenged'
     const outcome = await check()
-    expect(outcome.state).toBe('fail')
-    expect(outcome.evidence).toContain('no visible link to the home page (0 links): its body is empty as served')
+    expect(outcome.state).toBe('error')
+    expect(outcome.evidence).toContain('cf-mitigated')
   })
 
-  test('junk: a 404 that is a bare link home, a hidden link, or a 404 only at the top level fails', async () => {
-    answer = 'bare'
-    expect(await check()).toMatchObject({ state: 'fail', evidence: expect.stringContaining('says nothing else') })
-    answer = 'hidden'
-    expect(await check()).toMatchObject({ state: 'fail', evidence: expect.stringContaining('no visible link to the home page') })
+  test('junk: a 404 only at the top level while deeper paths answer 200 fails', async () => {
     answer = 'top-only'
     const outcome = await check()
     expect(outcome.state).toBe('fail')

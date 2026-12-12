@@ -1,5 +1,5 @@
 id: ops
-version: 4
+version: 5
 strict: true
 title: Operations
 description: 'What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.'
@@ -13,6 +13,10 @@ items:
   # runtime
   - no-console-errors
 changelog:
+  - version: 5
+    date: 2026-12-12
+    change: [severity, editorial]
+    notes: "analytics v3 (severity): should, not must, with a practice basis: Google's docs say how to verify a tag, not that a site must measure, and a site without analytics is a choice, not a broken page. Its first reference is retitled to what the page is (Set up Analytics). ops dissolves after the area reviews: domain-expiry to Safe, analytics to Converts with legal-eu/consent-mode, no-console-errors to content (standards-review/trustworthy.md)."
   - version: 4
     date: 2026-12-12
     change: editorial

@@ -11,8 +11,12 @@ strength: substance
 scope: crawl
 owner_role: engineering
 basis:
-  kind: practice
-  why: "An image that fails to load leaves a hole in the page, and visitors read it as a site nobody looks after."
+  kind: source
+  sources:
+    - title: "HTML Living Standard: the img element, its src attribute"
+      url: "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-src"
+      type: spec
+      section: "4.8.3 The img element (src must reference an image resource)"
 runs_on: anonymous
 cost: free
 interval: weekly
