@@ -1,11 +1,4 @@
 {
-  "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console": {
-    "sha256": "0fb18e28e7f9d92fc9587ed98a7e0e66c271231d9aae5ca9ec00c73cef35a736",
-    "checked_at": "2026-11-21T12:08:29.419Z",
-    "items": [
-      "ops/no-console-errors"
-    ]
-  },
   "https://developers.google.com/tag-platform/security/guides/consent": {
     "sha256": "cc92f25bbc2fc20ece7f065ff179c808f7c3a41422b1da5797bde6960b0dd560",
     "checked_at": "2026-11-21T12:08:23.852Z",

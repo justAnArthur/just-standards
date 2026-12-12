@@ -6,6 +6,13 @@
       "content/html-valid"
     ]
   },
+  "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console": {
+    "sha256": "0fb18e28e7f9d92fc9587ed98a7e0e66c271231d9aae5ca9ec00c73cef35a736",
+    "checked_at": "2026-11-21T12:08:29.419Z",
+    "items": [
+      "content/no-console-errors"
+    ]
+  },
   "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset": {
     "sha256": "0ce2abeba53ee5ab0a07b5e00f480fcd751fe64a5af9c63668b4d2d59c770dbf",
     "checked_at": "2026-12-06T22:26:09.620Z",
