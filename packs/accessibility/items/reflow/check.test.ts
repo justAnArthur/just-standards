@@ -14,13 +14,19 @@ const fluid = `<header><nav><a href="/fleet">Fleet</a></nav></header>${main}
 const wide = `${main}<div class="hero" style="width:640px">Book a car today, collect it tomorrow</div>`
 // the cheap fix: overflow hidden on the page, so it can't scroll, while the text is cut off
 const clipped = `<style>html,body{overflow-x:hidden}</style>${main}<p class="promo" style="width:640px">Book a car today, collect it tomorrow, return it anywhere</p>`
+// the same shortcut one level down: a wrapper around the page hides its overflow
+const wrapped = `<div class="site" style="overflow-x:hidden">${main}<p class="promo" style="width:640px">Book a car today, collect it tomorrow, return it anywhere</p></div>`
+// a carousel: slides that fit the track, the next one peeking in at the edge; none of its text is lost
+const carousel = `${main}<div class="track" style="overflow-x:hidden;width:100%"><div style="display:flex;gap:16px;width:max-content"><p style="width:260px;margin:0">Škoda Octavia, an estate for five</p><p style="width:260px;margin:0">Ford Transit, a van for nine</p></div></div>`
 const site = (body: string, inner = body) => serve({ '/': html(body), '/fleet': html(inner), '/places': html(body) })
 const good = site(fluid)
 const bad = site(main, wide)
 const cheap = site(clipped)
+const cheapWrapped = site(wrapped)
+const slides = site(carousel)
 const shrunk = serve({ '/': html(main).replace('width=device-width', 'width=1024'), '/fleet': html(main).replace('width=device-width', 'width=1024') })
 afterAll(async () => {
-  for (const s of [good, bad, cheap, shrunk]) s.stop()
+  for (const s of [good, bad, cheap, cheapWrapped, slides, shrunk]) s.stop()
   await closeBrowser()
 })
 
@@ -42,6 +48,15 @@ describe.skipIf(!available)('reflow', () => {
       state: 'fail',
       evidence: expect.stringContaining('text is cut off at the right edge'),
     })
+  })
+  test('junk: overflow-x hidden on a wrapper one level down cuts the text off too', async () => {
+    expect(await checkItem('accessibility/reflow', cheapWrapped.url('/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('text is cut off at the right edge'),
+    })
+  })
+  test("a carousel's next slide peeking in at the edge is not text cut off", async () => {
+    expect((await checkItem('accessibility/reflow', slides.url('/'))).state).toBe('pass')
   })
   test('junk: a fixed-width viewport shrinks the page instead of reflowing it', async () => {
     expect(await checkItem('accessibility/reflow', shrunk.url('/'))).toMatchObject({
