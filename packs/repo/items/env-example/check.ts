@@ -107,5 +107,11 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
     ...(leaked.length > 0 ? [`the example holds what look like real secrets, not placeholders: ${leaked.slice(0, 8).join(', ')}`] : []),
   ]
   if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }
+  // the named ones are listed, but which variables a computed read takes can't be: a person checks those, never a pass
+  if (computed.length > 0)
+    return {
+      state: 'manual',
+      evidence: `${examples.join(', ')} lists the ${needed.length} variables the code reads by name; a person checks it also lists those it reads by a computed name (${computed.slice(0, 5).join(', ')}${computed.length > 5 ? ` and ${computed.length - 5} more` : ''})`,
+    }
   return { state: 'pass', evidence: `${examples.join(', ')} lists all ${needed.length} variables the code reads` }
 }
