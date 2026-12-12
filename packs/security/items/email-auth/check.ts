@@ -93,13 +93,14 @@ export async function dmarc(domain: string): Promise<Dmarc> {
     const tag = at > 0 && tags.has('sp') ? 'sp' : 'p'
     if (!enforcing)
       problems.push(`${name} ${tag}=${policy ?? '(none)'}${at > 0 ? ' (for this subdomain)' : ''}, so mail failing SPF and DKIM is still delivered`)
-    const pct = tags.get('pct')
-    if (pct !== undefined && pct !== '100') problems.push(`${name} pct=${pct}, so the policy applies to only part of the mail`)
     const rua = tags.get('rua')
     // reports don't protect anything (RFC 7489 §6.3: rua is optional), but without them nobody sees who sends as the domain
     const notes = !rua || !/(^|,)\s*mailto:[^,@\s]+@[^,\s]+/i.test(rua) ? [`${name} has no rua=mailto:, so nobody sees who sends as the domain`] : []
     // sp is optional (RFC 7489 §6.3) and judged where it applies, on a subdomain asset (above); on the domain itself a
     // sp=none protects the domain's own mail, so it is named, not failed
+    // pct is optional too (RFC 7489 §6.3, default 100) and below 100 is a rollout step, not a fault: named, not failed
+    const pct = tags.get('pct')
+    if (pct !== undefined && pct !== '100') notes.push(`${name} pct=${pct}, so the policy applies to only part of the mail failing DMARC`)
     const sp = tags.get('sp')?.toLowerCase()
     if (at === 0 && sp && !['quarantine', 'reject'].includes(sp))
       notes.push(`${name} sp=${sp} asks receivers to deliver mail failing DMARC from subdomains that publish no DMARC record of their own`)
@@ -110,7 +111,7 @@ export async function dmarc(domain: string): Promise<Dmarc> {
 
 /**
  * One SPF record that ends in -all, or ~all under an enforcing DMARC, in at most 10 DNS lookups (includes and redirects
- * followed); and a DMARC record with p=quarantine or reject, on all the mail (pct=100 or absent). A missing rua is a
+ * followed); and a DMARC record with p=quarantine or reject. A pct under 100, an sp=none on the domain and a missing rua are
  * note under "to improve", not a finding: the policy protects without it.
  * A subdomain without an SPF of its own (app.acme.com, which sends no mail) is judged by its organizational domain's
  * SPF when the DMARC it inherits enforces (sp, else p): mail claiming the subdomain then fails DMARC and is rejected.
