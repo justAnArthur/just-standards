@@ -689,6 +689,8 @@ export interface Outcome {
   cost_usd?: number
   /** Why, where the state alone doesn't say (see Reason). */
   reason?: Reason
+  /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */
+  jurisdiction?: string
 }
 
 export interface Result extends Outcome {
