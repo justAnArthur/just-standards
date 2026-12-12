@@ -121,7 +121,8 @@ const SYSTEM = new Set(
     'git gh cd ls cp mv rm mkdir cat echo printf export source . curl wget docker docker-compose podman brew apt node deno python python3 pip pip3 uv ' +
     'poetry cargo go rustup open psql createdb dropdb pg_dump mysql redis-cli vercel supabase stripe ssh scp sudo chmod chown touch sed awk grep rg find ' +
     'kill lsof env set unset claude code corepack nvm volta fnm wrangler flyctl fly railway openssl jq yq tar unzip zip make just bash sh zsh pwsh ' +
-    'cross-env dotenv xargs timeout time watch tail head less which nix direnv gitleaks true false test exit cmd npm pnpm yarn bun npx bunx pnpx'
+    'cross-env dotenv xargs timeout time watch tail head less which nix direnv gitleaks true false test exit cmd npm pnpm yarn bun npx bunx pnpx ' +
+    'tmux screen'
   ).split(' '),
 )
 /** Programs whose package is named otherwise. */
@@ -222,6 +223,8 @@ export function unresolved(words: string[], repo: Repo): string | undefined {
     // with a workspace flag the script is the first word after the flags and their values (`bun --filter web build`,
     // `yarn workspace web build`); the words after it are the script's arguments (`migrate:create add_hours`)
     const name = scoped ? scriptAfterFlags(first, rest) : sub === 'run' ? args[1] : sub
+    // `bun run` with no script names the command (it lists the scripts), as in "use `bun install`, `bun run`"
+    if (sub === 'run' && !scoped && name === undefined) return undefined
     if (sub === 'run' || scoped)
       return name && scripts.has(name)
         ? undefined
