@@ -1,5 +1,5 @@
 id: lawful-de
-version: 1
+version: 2
 strict: true
 title: German law for sites run from Germany
 description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu."
@@ -11,6 +11,10 @@ items:
   # policies
   - { id: dispute-resolution, since: 1 }
 changelog:
+  - version: 2
+    date: 2026-12-12
+    change: severity
+    notes: "impressum v2 (severity): should, not must. A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites; impressum has 7 confirmed met and no confirmed not-met site yet. Back to must when it has the labels."
   - version: 1
     date: 2026-12-12
     change: added

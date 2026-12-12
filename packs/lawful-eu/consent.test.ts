@@ -28,6 +28,22 @@ const site = serve({
       ),
       { headers: { 'content-type': 'text/html' } },
     ),
+  // manufactum.de: Exactag served from the site's own host (a first-party CNAME) before any choice and after reject
+  '/js/exactag.js': () =>
+    new Response("document.cookie = 'exactag_new_user=1; path=/'; new Image().src = '/pi.aspx?ref=' + encodeURIComponent(location.href)", {
+      headers: { 'content-type': 'text/javascript' },
+    }),
+  '/first-party/': html(
+    `<main><h1>Hi</h1></main>${banner('<button onclick="cmp.remove()">Alle akzeptieren</button><button onclick="cmp.remove()">Cookies ablehnen</button>')}<script src="/js/exactag.js"></script>`,
+  ),
+  // Consent Mode with both storages denied still sends its cookieless ping before any choice
+  '/cookieless/': req =>
+    new Response(
+      html(
+        `<main><h1>Hi</h1></main>${banner('<button onclick="cmp.remove()">Accept all</button><button onclick="cmp.remove()">Reject all</button>')}<script>new Image().src='http://127.0.0.1:${new URL(req.url).port}/g/collect?v=2&tid=G-TEST&gcs=G100'</script>`,
+      ),
+      { headers: { 'content-type': 'text/html' } },
+    ),
   '/good/': html(
     `<main><h1>Hi</h1></main>${banner('<button onclick="cmp.remove()">Alle akzeptieren</button><button onclick="cmp.remove()">Nur notwendige</button>')}`,
   ),
@@ -61,6 +77,18 @@ describe.skipIf(!available)('cookie-consent', () => {
     expect(await checkItem('lawful-eu/cookie-consent', site.url('/leaky-reject/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining(`after "Odmietnuť všetko", requests to Google Analytics (127.0.0.1:${port})`),
+    })
+  })
+  test("fails a tracker served from the site's own host before any choice", async () => {
+    expect(await checkItem('lawful-eu/cookie-consent', site.url('/first-party/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('Exactag'),
+    })
+  })
+  test("fails Consent Mode's cookieless ping before any choice (EDPB Guidelines 2/2023)", async () => {
+    expect(await checkItem('lawful-eu/cookie-consent', site.url('/cookieless/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('cookieless ping, gcs=G100'),
     })
   })
   test('passes a banner with reject beside accept', async () => {

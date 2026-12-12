@@ -4,10 +4,12 @@ import { notServed } from '../../reach.ts'
 
 const MAX_HOPS = 10
 const REDIRECT = new Set([301, 302, 303, 307, 308])
+/** The permanent redirects RFC 6797 §7.2 asks an HSTS host to answer http:// with ("such as status code 301"). */
+const PERMANENT = new Set([301, 308])
 
 /** Where `http://<host>/` leads: the hops it takes, and how it ends. */
 export type Walk =
-  | { end: 'https'; hops: string[] }
+  | { end: 'https'; hops: string[]; temporary: string[] }
   | { end: 'not-served'; reason: string }
   | { end: 'http'; hops: string[]; status: number }
   | { end: 'challenged'; reason: string }
@@ -20,6 +22,7 @@ export type Walk =
  */
 export async function walk(url: string): Promise<Walk> {
   const hops = [url]
+  const temporary: string[] = []
   let at = url
   for (let hop = 0; hop < MAX_HOPS; hop++) {
     let response: Response
@@ -35,9 +38,10 @@ export async function walk(url: string): Promise<Walk> {
     if (blocked) return { end: 'challenged', reason: `${at}: ${blocked}` }
     const location = response.headers.get('location')
     if (!REDIRECT.has(response.status) || !location) return { end: 'http', hops, status: response.status }
+    if (!PERMANENT.has(response.status)) temporary.push(`${at} answers ${response.status}`)
     at = new URL(location, at).href
     hops.push(at)
-    if (at.startsWith('https:')) return { end: 'https', hops }
+    if (at.startsWith('https:')) return { end: 'https', hops, temporary }
   }
   return { end: 'loop', hops }
 }
@@ -88,6 +92,8 @@ export default async function httpsRedirect({ asset }: Context, httpPort?: numbe
       if (hostOf(secure) !== hostOf(address))
         notes.push(`${address} reaches HTTPS only on ${hostOf(secure)}, so the HSTS of ${hostOf(address)} is never set (the Observatory takes 5 points)`)
       else if (result.hops.length > 2) notes.push(`${address} takes ${result.hops.length - 2} http:// hop before HTTPS (the Observatory takes 10 points)`)
+      // any redirect to https:// meets the item (the Observatory scores them alike); a permanent one is what RFC 6797 §7.2 and OWASP ask for
+      for (const hop of result.temporary) notes.push(`${hop}, a temporary redirect: RFC 6797 §7.2 asks for a permanent one (301 or 308)`)
     }
   }
   if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }

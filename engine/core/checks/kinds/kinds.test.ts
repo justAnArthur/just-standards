@@ -108,7 +108,7 @@ describe('dns', () => {
 })
 
 describe('psi', () => {
-  test('field data wins; the lab run stands in when there is none', async () => {
+  test('field data decides; with none, the field assessment is manual, never judged on the lab run', async () => {
     const check = { kind: 'psi', field: { lcp_ms: 2500, inp_ms: 200, cls: 0.1 }, lab: { performance: 0.9 } }
     psiAnswer = {
       loadingExperience: {
@@ -133,8 +133,8 @@ describe('psi', () => {
     }
     const lab = await run(check)
     expect(lab).toEqual({
-      state: 'pass',
-      evidence: `http://localhost:${server.port}/: LCP 1.8 s; CLS 0.02; (lab: no field data, mobile); Lighthouse performance 95`,
+      state: 'manual',
+      evidence: `http://localhost:${server.port}/: no Chrome UX Report field data for the page or its origin (CrUX takes only publicly discoverable, sufficiently popular pages), so Core Web Vitals cannot be assessed from real visits; for reference, the lab run (not a field measure): LCP 1.8 s, CLS 0.02; Lighthouse performance 95`,
     })
   })
 })

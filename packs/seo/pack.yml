@@ -1,5 +1,5 @@
 id: seo
-version: 8
+version: 9
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -26,6 +26,10 @@ items:
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: editorial
+    notes: "sitemap marks the items merged into it (website/sitemap-health, seo/url-hygiene) as merged, so a waiver or pass saved under either no longer waives or passes sitemap. Nothing measured changed."
   - version: 8
     date: 2026-12-12
     change: [added, fixed-false-positive, tightened, severity]

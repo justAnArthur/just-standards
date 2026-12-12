@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the production domain (previews are HTTPS-only by the platform, so this item isn't checked on them), and `http://<host>/` and `http://<www or bare twin>/` each answer a `301` or `308` whose `Location` is `https://` on the same host, the canonical redirect (bare to www, or the reverse) coming after it, on HTTPS.
+The check passes on the production domain (previews are HTTPS-only by the platform, so this item isn't checked on them), and `http://<host>/` and `http://<www or bare twin>/` each answer a redirect whose `Location` is `https://` on the same host, the canonical redirect (bare to www, or the reverse) coming after it, on HTTPS. Any redirect status meets the check, as the Observatory scores them alike; a redirect this fix adds is permanent (`301` or `308`), which RFC 6797 §7.2 and OWASP ask for, and an existing `302` or `307` is named under "To improve".
 
 ## Make what is missing
 - Find who answers port 80 for the domain: the platform (Vercel, Netlify, Cloudflare), a proxy (Traefik, nginx, Caddy), or a forgotten old server or parking page still named in DNS (`A`/`AAAA` records of the host and its twin).
