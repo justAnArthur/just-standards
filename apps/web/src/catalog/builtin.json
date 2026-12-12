@@ -607,17 +607,17 @@
  },
  {
   "id": "ai-visibility",
-  "version": 8,
+  "version": 9,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
   "items": [
    {
     "id": "ai-crawlers",
-    "version": 2,
-    "title": "AI crawlers are let in",
+    "version": 3,
+    "title": "AI search crawlers and assistants are let in",
     "label": "AI crawlers",
-    "why": "ChatGPT, Claude, Perplexity and Gemini only cite and recommend sites their crawlers can read; a robots.txt rule or a CDN's \"block AI bots\" switch takes the site out of their answers",
+    "why": "ChatGPT, Claude and Perplexity only cite and recommend sites their search crawlers can index and their assistants can fetch when a person asks; a robots.txt rule takes the site out of their answers, and so does a CDN's \"block AI bots\" switch, which the checker can't tell from a firewall refusing an impersonator (it doesn't come from the crawlers' addresses), so a refusal to some crawlers is reported and to all of them is an error. Training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) are the owner's choice and are reported, never required",
     "applies_to": [
      "website"
     ],
@@ -648,6 +648,17 @@
       {
        "title": "Perplexity: Perplexity crawlers (PerplexityBot, Perplexity-User)",
        "url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Crawling Infrastructure: Google's common crawlers (Google-Extended has no effect on Google Search)",
+       "url": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers",
+       "type": "official-docs",
+       "section": "Google-Extended"
+      },
+      {
+       "title": "Apple: About Applebot (Applebot-Extended)",
+       "url": "https://support.apple.com/en-us/119829",
        "type": "official-docs"
       }
      ]
@@ -680,6 +691,14 @@
      {
       "title": "Perplexity: Perplexity crawlers (PerplexityBot, Perplexity-User)",
       "url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+     },
+     {
+      "title": "Google Crawling Infrastructure: Google's common crawlers (Google-Extended has no effect on Google Search)",
+      "url": "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
+     },
+     {
+      "title": "Apple: About Applebot (Applebot-Extended)",
+      "url": "https://support.apple.com/en-us/119829"
      }
     ],
     "pack": "ai-visibility",
@@ -688,7 +707,7 @@
    },
    {
     "id": "llms-txt",
-    "version": 2,
+    "version": 3,
     "title": "llms.txt",
     "label": "llms.txt",
     "why": "AI tools and agents get a short, curated map of the site instead of crawling it blind",
@@ -713,7 +732,8 @@
       {
        "title": "llms.txt: a proposal to standardise on using an /llms.txt file",
        "url": "https://llmstxt.org/",
-       "type": "spec"
+       "type": "spec",
+       "section": "Format (v2.1: the H1, the Base URL line, file lists of links); Proposal (a file small enough to fit in context)"
       }
      ]
     },
@@ -744,8 +764,83 @@
     "since": 2
    },
    {
+    "id": "markdown",
+    "version": 1,
+    "title": "Pages have a Markdown version agents can read",
+    "label": "markdown",
+    "why": "an agent reading a page spends its context on navigation, scripts and layout before the content; a Markdown version of the same page (asked for with Accept text/markdown, linked as rel=\"alternate\", or at the page's URL with .md) gives it the content alone. One that is HTML, a stub, or served without Vary Accept (so a cache hands it to browsers) is worse than none",
+    "applies_to": [
+     "website"
+    ],
+    "group": "access",
+    "tags": [
+     "ai"
+    ],
+    "severity": "nice",
+    "strength": "substance",
+    "scope": "pages",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "llms.txt: Markdown versions of pages (page.md) and the rel=\"alternate\" type=\"text/markdown\" link",
+       "url": "https://llmstxt.org/",
+       "type": "spec",
+       "section": "Proposal"
+      },
+      {
+       "title": "RFC 9110: HTTP Semantics, content negotiation and Vary",
+       "url": "https://www.rfc-editor.org/rfc/rfc9110.html",
+       "type": "spec",
+       "section": "12.5.1 Accept; 12.5.5 Vary"
+      },
+      {
+       "title": "RFC 7763: The text/markdown Media Type",
+       "url": "https://www.rfc-editor.org/rfc/rfc7763.html",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "ai",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "llms.txt: Markdown versions of pages (page.md) and the rel=\"alternate\" type=\"text/markdown\" link",
+      "url": "https://llmstxt.org/"
+     },
+     {
+      "title": "RFC 9110: HTTP Semantics, content negotiation and Vary",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html"
+     },
+     {
+      "title": "RFC 7763: The text/markdown Media Type",
+      "url": "https://www.rfc-editor.org/rfc/rfc7763.html"
+     }
+    ],
+    "pack": "ai-visibility",
+    "key": "ai-visibility/markdown",
+    "since": 9
+   },
+   {
     "id": "server-rendered",
-    "version": 4,
+    "version": 5,
     "title": "The content is in the HTML as served",
     "label": "server-rendered",
     "why": "most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines",
@@ -852,7 +947,7 @@
      ]
     },
     "runs_on": "anonymous",
-    "cost": "free",
+    "cost": "model",
     "interval": "weekly",
     "requires": [],
     "intrusive": false,
@@ -885,6 +980,17 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "fixed-false-positive",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The Found review (standards-review/found.md), measured on 22 real sites. Added: ai-visibility/markdown (nice: a Markdown version of the page by Accept text/markdown with Vary Accept, a rel=alternate link or <url>.md, that says what the page says). ai-crawlers v3 (fixed-false-positive): the must is what robots.txt declares to the AI search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot) and the assistants that fetch for a person (ChatGPT-User, Claude-User, Perplexity-User); training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) shut out are reported as the owner's choice; it judges the home page and the sitemap's pages (an account page the sitemap leaves out is private, not an AI block) (their vendors say blocking them leaves search alone); a refusal or a challenge to some of their user agents from the checker's address is reported, since a firewall refuses an impersonator and lets the real crawler in; (tightened) a refusal to every one is an error, since it can't be told from a \"block AI bots\" switch, and another page than a browser gets (cloaking) still fails. server-rendered v5 (fixed-false-positive): a page with no h1 is no finding here (seo/one-h1's); a page short as served fails only when most of what a browser shows of it is missing from the HTML, and one the visit had no time to render is reported, an h1 a browser shows that the HTML lacks still fails; the browser's text is its innerText, so a consent panel hidden in the DOM doesn't count; a page that leaves out <body> is read as a browser reads it; what Googlebot and GPTBot get is reported, not failed. llms-txt v3 (fixed-false-positive): relative links resolve against the v2.1 Base URL line, and a link to a page's Markdown twin (page.md) covers that page; (tightened) a link answering the home page or the site's not-found page with 200 fails, as does a file over 100,000 characters; the redirect-to-home test compares with the origin's root. answers: cost is model (editorial: it always asked the AI judge, through askAbout)."
+   },
    {
     "version": 8,
     "date": "2026-12-12",
@@ -3195,14 +3301,14 @@
  },
  {
   "id": "i18n",
-  "version": 7,
+  "version": 8,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
   "items": [
    {
     "id": "copy-language",
-    "version": 4,
+    "version": 5,
     "title": "The copy is in the page's language, with its diacritics",
     "label": "copy language",
     "why": "untranslated English on a Slovak page, or Slovak without háčky and dĺžne, reads as unfinished, and search engines and AI answers match the page to the wrong audience",
@@ -3269,7 +3375,7 @@
    },
    {
     "id": "hreflang",
-    "version": 3,
+    "version": 4,
     "title": "Language versions point at each other",
     "label": "hreflang",
     "why": "hreflang sends a searcher to the page in their language; one-way, broken or misspelled alternates are ignored, and the wrong language ranks",
@@ -3295,7 +3401,8 @@
       {
        "title": "Google Search Central: Tell Google about localized versions of your page",
        "url": "https://developers.google.com/search/docs/specialty/international/localized-versions",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "Methods for indicating your alternate pages; Guidelines for all methods; Common mistakes"
       }
      ]
     },
@@ -3330,7 +3437,7 @@
    },
    {
     "id": "locales-reachable",
-    "version": 4,
+    "version": 5,
     "title": "Every language the site offers has a working home page",
     "label": "locales reachable",
     "why": "a language in the switcher or the hreflang alternates whose home is a 404, an error or a page in another language sends visitors and search engines to a dead end",
@@ -3519,6 +3626,15 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": [
+     "fixed-false-positive",
+     "tightened"
+    ],
+    "notes": "The Found review (standards-review/found.md), measured on 22 real sites. hreflang v4 (fixed-false-positive): alternates in a Link header or the sitemap count, as Google reads the three ways alike; an x-default naming the page counts as the page listing itself; a missing x-default (which Google recommends), an alternate whose <html lang> says another language (which Google doesn't read) and an alternate that redirects from the checker's location (a redirect by country) are reported, not failed; (tightened) an alternate URL that isn't fully qualified fails, as Google asks. locales-reachable v5 (fixed-false-positive): a language's home redirecting to another of the site's homes is reported (a redirect by the visitor's country), and a home is read for its language only when the detector knows that language's words (a Romanian home no longer reads as Portuguese). copy-language v5 (fixed-false-positive): the same, for the pages it reads before the AI; and met and n/a fixtures."
+   },
    {
     "version": 7,
     "date": "2026-12-12",
@@ -4611,7 +4727,7 @@
  },
  {
   "id": "local-business",
-  "version": 6,
+  "version": 7,
   "title": "Local business",
   "description": "What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.",
   "kind": "vertical",
@@ -4651,7 +4767,7 @@
      ]
     },
     "runs_on": "anonymous",
-    "cost": "free",
+    "cost": "model",
     "interval": "weekly",
     "applies_when": {
      "feature": "locations"
@@ -4879,6 +4995,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The Found review (standards-review/found.md). hours-current: cost is model (it always asked the AI judge, through askAbout), and a met fixture with a stand-in judge."
+   },
    {
     "version": 6,
     "date": "2026-12-12",
@@ -8088,17 +8210,17 @@
  },
  {
   "id": "seo",
-  "version": 7,
+  "version": 8,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
   "items": [
    {
     "id": "canonical-host",
-    "version": 2,
+    "version": 3,
     "title": "One canonical host, the others redirect to it",
     "label": "canonical host",
-    "why": "a site that answers on both www and the bare domain, or on http://, splits its ranking and its share counts between copies; a missing www record loses everyone who types it",
+    "why": "a site that answers on both www and the bare domain, or on http://, splits its ranking and its share counts between copies until search engines pick one, and a host that doesn't answer loses everyone who types it. Search engines pick a canonical themselves when a site gives none, so this is a should; a temporary redirect or a chain that still lands on the site is reported to improve",
     "applies_to": [
      "website"
     ],
@@ -8107,7 +8229,7 @@
      "seo",
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -8171,10 +8293,10 @@
    },
    {
     "id": "canonical-self",
-    "version": 2,
-    "title": "Every page names itself as canonical",
+    "version": 3,
+    "title": "A page's canonical names the page itself",
     "label": "canonical",
-    "why": "the canonical tells search engines which URL ranks; a missing, relative or wrong one splits ranking between duplicates or hands it to another page",
+    "why": "the canonical tells search engines which URL ranks; one naming another page hands that page's ranking away (a layout's canonical to the home page drops every other page from search), and two that differ are both ignored. None is required, since search engines then pick one themselves, so a missing or relative canonical is reported to improve, not failed",
     "applies_to": [
      "website"
     ],
@@ -8194,7 +8316,8 @@
       {
        "title": "Google Search Central: How to specify a canonical URL with rel=\"canonical\" and other methods",
        "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "none of them are required; Use absolute paths rather than relative paths"
       }
      ]
     },
@@ -8225,8 +8348,65 @@
     "since": 1
    },
    {
+    "id": "crawlable-links",
+    "version": 1,
+    "title": "Links are anchors a crawler can follow",
+    "label": "crawlable links",
+    "why": "search and AI crawlers find pages by following `<a href>` links to web addresses; a link made by a script (an `<a onclick>`, `href` on a span, a `javascript:` href) is a dead end to them, and the page behind it is found late or never",
+    "applies_to": [
+     "website"
+    ],
+    "group": "crawl",
+    "tags": [
+     "seo",
+     "ai"
+    ],
+    "severity": "should",
+    "strength": "format",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Link best practices for Google (make your links crawlable)",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+       "type": "official-docs",
+       "section": "Make your links crawlable"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Link best practices for Google (make your links crawlable)",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+     }
+    ],
+    "pack": "seo",
+    "key": "seo/crawlable-links",
+    "since": 8
+   },
+   {
     "id": "indexable",
-    "version": 2,
+    "version": 3,
     "title": "Pages in the sitemap can be indexed",
     "label": "indexable",
     "why": "a stray noindex (often left from staging) silently drops pages from search while the sitemap still asks for them",
@@ -8269,33 +8449,8 @@
     "tools": [],
     "owner_role": "seo",
     "check": {
-     "kind": "crawl",
-     "pages": 20,
-     "expect": [
-      {
-       "select": "meta[name=\"robots\" i]",
-       "attr": "content",
-       "not_matches": "noindex|\\bnone\\b",
-       "optional": true
-      },
-      {
-       "select": "meta[name=\"googlebot\" i]",
-       "attr": "content",
-       "not_matches": "noindex|\\bnone\\b",
-       "optional": true
-      },
-      {
-       "header": "x-robots-tag",
-       "not_matches": "noindex|\\bnone\\b",
-       "optional": true
-      },
-      {
-       "same_for_ua": [
-        "googlebot",
-        "bingbot"
-       ]
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "seo",
     "fix": "auto",
@@ -8315,10 +8470,10 @@
    },
    {
     "id": "internal-links",
-    "version": 3,
+    "version": 4,
     "title": "Internal links lead somewhere",
     "label": "internal links",
-    "why": "a link to a 404 or through a chain of redirects is a dead end for visitors and wastes the crawl budget that should reach real pages",
+    "why": "a link to a 404 or a 5xx, or one that redirects past the 10 hops Google's crawlers follow, is a dead end for visitors and crawlers alike; a chain of redirects that ends on a page is slower and wastes crawl budget, so it is reported to improve",
     "applies_to": [
      "website"
     ],
@@ -8339,6 +8494,12 @@
        "title": "Google Search Central: Link best practices for Google",
        "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
        "type": "official-docs"
+      },
+      {
+       "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (10 redirect hops)",
+       "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
+       "type": "official-docs",
+       "section": "3xx (redirection)"
       },
       {
        "title": "Google Search Central: Redirects and Google Search",
@@ -8369,6 +8530,10 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
      },
      {
+      "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (10 redirect hops)",
+      "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
+     },
+     {
       "title": "Google Search Central: Redirects and Google Search",
       "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
      }
@@ -8379,10 +8544,10 @@
    },
    {
     "id": "robots",
-    "version": 4,
-    "title": "robots.txt lets search crawlers in and names a working sitemap",
+    "version": 5,
+    "title": "robots.txt lets search crawlers in",
     "label": "robots + sitemap",
-    "why": "crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search",
+    "why": "a site-wide Disallow, or a robots.txt that answers 5xx (which crawlers read as disallow all), hides the site from search, and a page the sitemap lists that robots.txt disallows can never be indexed. Naming the sitemap helps crawlers find every page and is reported when missing or broken",
     "applies_to": [
      "website"
     ],
@@ -8404,7 +8569,8 @@
       {
        "title": "RFC 9309: Robots Exclusion Protocol",
        "url": "https://www.rfc-editor.org/rfc/rfc9309.html",
-       "type": "spec"
+       "type": "spec",
+       "section": "2.3.1.3 Unavailable status, 2.3.1.4 Unreachable status"
       },
       {
        "title": "Google Crawling Infrastructure: How Google interprets the robots.txt specification",
@@ -8454,10 +8620,10 @@
    },
    {
     "id": "sitemap",
-    "version": 2,
+    "version": 3,
     "title": "The sitemap lists every page, once, live and spelled one way",
     "label": "sitemap",
-    "why": "a sitemap full of redirects, 404s or staging hosts wastes crawl budget, one that leaves pages out hides them from search, and one that spells a page several ways splits its ranking",
+    "why": "a sitemap is how search engines find pages its links don't reach soon; one full of redirects, 404s or staging hosts wastes crawl budget, one that leaves pages out finds them late, and one that spells a page several ways splits its ranking. A small site that links every page may do without one, so this is a should",
     "applies_to": [
      "website"
     ],
@@ -8465,7 +8631,7 @@
     "tags": [
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -8477,6 +8643,11 @@
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "Google Search Central: What is a sitemap (do I need one?)",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview",
+       "type": "official-docs"
+      },
       {
        "title": "Google Search Central: Build and submit a sitemap",
        "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
@@ -8512,6 +8683,10 @@
     "fix": "auto",
     "sources": [
      {
+      "title": "Google Search Central: What is a sitemap (do I need one?)",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview"
+     },
+     {
       "title": "Google Search Central: Build and submit a sitemap",
       "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap"
      },
@@ -8527,6 +8702,72 @@
     "pack": "seo",
     "key": "seo/sitemap",
     "since": 2
+   },
+   {
+    "id": "snippets",
+    "version": 1,
+    "title": "Search engines may show and quote the pages' text",
+    "label": "snippets",
+    "why": "nosnippet (or max-snippet:0) in a robots tag or header, or data-nosnippet around the main content, leaves the page without a text snippet in search and, as Google says, keeps its text out of AI Overviews and AI Mode; it is often left from a template or an SEO plugin's setting rather than chosen",
+    "applies_to": [
+     "website"
+    ],
+    "group": "crawl",
+    "tags": [
+     "seo",
+     "ai"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag",
+       "type": "official-docs",
+       "section": "nosnippet; max-snippet; data-nosnippet"
+      },
+      {
+       "title": "Google Search Central: AI features and your website",
+       "url": "https://developers.google.com/search/docs/appearance/ai-features",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "seo",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+     },
+     {
+      "title": "Google Search Central: AI features and your website",
+      "url": "https://developers.google.com/search/docs/appearance/ai-features"
+     }
+    ],
+    "pack": "seo",
+    "key": "seo/snippets",
+    "since": 8
    },
    {
     "id": "descriptions",
@@ -8604,6 +8845,73 @@
     "since": 1
    },
    {
+    "id": "link-text",
+    "version": 1,
+    "title": "Internal links say where they lead",
+    "label": "link text",
+    "why": "search engines and AI agents read a link's text as what the page behind it is about; \"read more\", \"click here\" or a link with nothing to read tells them nothing, and leaves the target page without a description of it from the site itself",
+    "applies_to": [
+     "website"
+    ],
+    "group": "page",
+    "tags": [
+     "seo",
+     "accessibility",
+     "ai"
+    ],
+    "severity": "nice",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Link best practices for Google (anchor text)",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+       "type": "official-docs",
+       "section": "Anchor text placement; Write good anchor text"
+      },
+      {
+       "title": "Chrome for Developers: Lighthouse, links do not have descriptive text",
+       "url": "https://developer.chrome.com/docs/lighthouse/seo/link-text",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "content",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Link best practices for Google (anchor text)",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+     },
+     {
+      "title": "Chrome for Developers: Lighthouse, links do not have descriptive text",
+      "url": "https://developer.chrome.com/docs/lighthouse/seo/link-text"
+     }
+    ],
+    "pack": "seo",
+    "key": "seo/link-text",
+    "since": 8
+   },
+   {
     "id": "one-h1",
     "version": 4,
     "title": "One h1 per page",
@@ -8678,10 +8986,10 @@
    },
    {
     "id": "titles",
-    "version": 2,
+    "version": 3,
     "title": "Every page has its own title",
     "label": "titles",
-    "why": "the title is the blue link in search results and the name an AI answer gives a page; a missing, duplicated or cut-off title loses the click",
+    "why": "the title is the blue link in search results, the name an AI answer gives a page and the tab's name; a page without one, with a placeholder, or with one template title on every page names nothing (WCAG 2.4.2 asks every page for a title that describes it). Google sets no length, so a long or short title is reported to improve, not failed",
     "applies_to": [
      "website"
     ],
@@ -8702,7 +9010,13 @@
       {
        "title": "Google Search Central: Influencing your title links in search results",
        "url": "https://developers.google.com/search/docs/appearance/title-link",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "Best practices for influencing title links"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2, Success Criterion 2.4.2 Page Titled",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html",
+       "type": "spec"
       }
      ]
     },
@@ -8717,23 +9031,8 @@
     "tools": [],
     "owner_role": "seo",
     "check": {
-     "kind": "crawl",
-     "pages": 20,
-     "expect": [
-      {
-       "select": "head > title",
-       "unique": true,
-       "differs_from": [
-        {
-         "select": "meta[property=\"og:site_name\"]",
-         "attr": "content"
-        }
-       ],
-       "not_matches": "^(untitled|home ?page|new page|document|lorem ipsum.*|page \\d+)$",
-       "min_length": 10,
-       "max_length": 70
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "seo",
     "fix": "auto",
@@ -8741,6 +9040,10 @@
      {
       "title": "Google Search Central: Influencing your title links in search results",
       "url": "https://developers.google.com/search/docs/appearance/title-link"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2, Success Criterion 2.4.2 Page Titled",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html"
      }
     ],
     "pack": "seo",
@@ -9019,11 +9322,97 @@
     "pack": "seo",
     "key": "seo/faq",
     "since": 3
+   },
+   {
+    "id": "structured-data",
+    "version": 1,
+    "title": "JSON-LD parses and names schema.org types",
+    "label": "structured data",
+    "why": "search engines and AI answers read who a business is, its places, prices and FAQs from JSON-LD; a block that isn't valid JSON is dropped whole, and a node with no schema.org context or type says nothing they can read, so every rich result and fact it was meant to carry is lost",
+    "applies_to": [
+     "website"
+    ],
+    "group": "structured-data",
+    "tags": [
+     "seo",
+     "ai"
+    ],
+    "severity": "should",
+    "strength": "format",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: JSON-LD 1.1 (a JSON-LD document is valid JSON; @context and @type)",
+       "url": "https://www.w3.org/TR/json-ld11/",
+       "type": "spec"
+      },
+      {
+       "title": "Google Search Central: General structured data guidelines (technical guidelines, format)",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+       "type": "official-docs",
+       "section": "Technical guidelines"
+      },
+      {
+       "title": "Chrome for Developers: Lighthouse, structured data is valid",
+       "url": "https://developer.chrome.com/docs/lighthouse/seo/structured-data",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "seo",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: JSON-LD 1.1 (a JSON-LD document is valid JSON; @context and @type)",
+      "url": "https://www.w3.org/TR/json-ld11/"
+     },
+     {
+      "title": "Google Search Central: General structured data guidelines (technical guidelines, format)",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+     },
+     {
+      "title": "Chrome for Developers: Lighthouse, structured data is valid",
+      "url": "https://developer.chrome.com/docs/lighthouse/seo/structured-data"
+     }
+    ],
+    "pack": "seo",
+    "key": "seo/structured-data",
+    "since": 8
    }
   ],
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "fixed-false-positive",
+     "tightened",
+     "severity"
+    ],
+    "notes": "The Found review (standards-review/found.md): every must now fails only what its source says is broken, measured on 22 real sites. Added: seo/crawlable-links (should: links are <a href> to web addresses, Google's link guidelines and Lighthouse's crawlable-anchors), seo/link-text (nice: internal links say where they lead, not \"read more\"), seo/structured-data (should: every JSON-LD block parses and names a schema.org @context and @type), seo/snippets (should: no nosnippet, max-snippet:0 or data-nosnippet on the main content of the home page and sitemap pages, which Google says keeps the text out of AI Overviews and AI Mode). titles v3 (fixed-false-positive): a script; fails a missing, blank or placeholder title, the site name alone on an inner page, or one template title on most pages (WCAG 2.4.2); a title out of 10-70 characters, or shared by a few pages, is reported (Google sets no length). indexable v3 (fixed-false-positive): judges the home page and the sitemap's pages only (a noindex page reached by links alone is kept out on purpose), and asks five of them again as Googlebot, where a 200 with noindex fails and a refusal to the checker's address is not judged; noindex and none count as whole directives (max-image-preview:none is none of them); on a preview its own X-Robots-Tag doesn't count, its meta tags do. internal-links v4 (fixed-false-positive): a 401 or 403 (a login, a firewall) is reported, a chain of redirects that lands is reported, hops off the site aren't counted, and only a loop or more than the 10 hops Google follows fails. canonical-host v3 (severity: must to should, as search engines pick a canonical themselves; fixed-false-positive): a temporary redirect or an extra hop that still lands on the site is reported. canonical-self v3 (fixed-false-positive): Google requires no canonical, so a page without one, or with a relative one, is reported; a URL with a query may name its URL without it, and a copy (90 % of its own words in the page it names) may name its original, a thin page whose words are the layout's being no copy; a canonical naming another page, or two that differ, still fail. robots v5 (fixed-false-positive): no robots.txt (a 404) lets every crawler in and passes (RFC 9309 2.3.1.3); no Sitemap: line, a broken one and a robots.txt served as HTML are reported; (tightened) a robots.txt answering 5xx fails, as crawlers read it as disallow all (2.3.1.4); Googlebot and Bingbot are judged under the groups they obey, so an allowlist (User-agent: * shut, named search crawlers open) passes. sitemap v3 (severity: must to should, as Google says a small, well-linked site may not need one; fixed-false-positive): uppercase paths, query strings and mixed trailing slashes are no longer failed; a #fragment still is."
+   },
    {
     "version": 7,
     "date": "2026-12-12",
@@ -9066,17 +9455,17 @@
  },
  {
   "id": "sharing",
-  "version": 5,
+  "version": 6,
   "title": "Sharing",
   "description": "What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.",
   "kind": "outcome",
   "items": [
    {
     "id": "og-image",
-    "version": 3,
-    "title": "Every page shares a 1200×630 image of its own",
+    "version": 4,
+    "title": "Every page shares a real picture",
     "label": "og:image",
-    "why": "a link shared on LinkedIn, X, Slack or iMessage shows a large picture instead of a bare URL; one of another shape is cropped (a logo turns into a small square), one over 5 MB is skipped, and posts or products that all share the home page's picture look the same in every share",
+    "why": "a link shared on LinkedIn, X, Slack or iMessage shows a picture instead of a bare URL; a missing og:image (one of the protocol's four required properties), one that doesn't answer, isn't an image, is over 5 MB or is a blank placeholder shows nothing. Its shape and a card per kind of page are sharing/og-image-shape",
     "applies_to": [
      "website",
      "webapp"
@@ -9094,8 +9483,7 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [
-     "website/og-image",
-     "sharing/og-image-size"
+     "website/og-image"
     ],
     "basis": {
      "kind": "source",
@@ -9103,12 +9491,14 @@
       {
        "title": "The Open Graph protocol: basic metadata (og:image)",
        "url": "https://ogp.me/#metadata",
-       "type": "spec"
+       "type": "spec",
+       "section": "Basic Metadata: og:image is required"
       },
       {
-       "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
-       "url": "https://ogp.me/#structured",
-       "type": "spec"
+       "title": "LinkedIn Help: Make your website shareable on LinkedIn (image requirements)",
+       "url": "https://www.linkedin.com/help/linkedin/answer/a521928",
+       "type": "official-docs",
+       "section": "Max file size: 5 MB"
       }
      ]
     },
@@ -9133,8 +9523,8 @@
       "url": "https://ogp.me/#metadata"
      },
      {
-      "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
-      "url": "https://ogp.me/#structured"
+      "title": "LinkedIn Help: Make your website shareable on LinkedIn (image requirements)",
+      "url": "https://www.linkedin.com/help/linkedin/answer/a521928"
      }
     ],
     "pack": "sharing",
@@ -9142,11 +9532,82 @@
     "since": 2
    },
    {
+    "id": "og-image-shape",
+    "version": 1,
+    "title": "Share pictures are 1200×630, one per kind of page",
+    "label": "og:image shape",
+    "why": "LinkedIn, Facebook and X show a share picture full width at 1.91:1, and LinkedIn wants it at least 1200×627; a logo or a square is cropped to a strip or shown small, and posts or products that all share the home page's picture look the same in every share",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "media",
+    "tags": [
+     "sharing",
+     "brand"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [
+     "sharing/og-image-size"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "LinkedIn Help: Make your website shareable on LinkedIn (image requirements)",
+       "url": "https://www.linkedin.com/help/linkedin/answer/a521928",
+       "type": "official-docs",
+       "section": "Minimum image dimensions: 1200 (w) x 627 (h) pixels; Recommended ratio: 1.91:1"
+      },
+      {
+       "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
+       "url": "https://ogp.me/#structured",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [
+     "sharing/og-image"
+    ],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "seo",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "sharing",
+    "sources": [
+     {
+      "title": "LinkedIn Help: Make your website shareable on LinkedIn (image requirements)",
+      "url": "https://www.linkedin.com/help/linkedin/answer/a521928"
+     },
+     {
+      "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
+      "url": "https://ogp.me/#structured"
+     }
+    ],
+    "pack": "sharing",
+    "key": "sharing/og-image-shape",
+    "since": 6
+   },
+   {
     "id": "og-tags",
-    "version": 3,
-    "title": "Every page's share card names that page",
+    "version": 4,
+    "title": "Every page's Open Graph names that page",
     "label": "og tags",
-    "why": "a share card takes its title, text, link and image from Open Graph; a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page. The site name, locale and X's large card make it better and are reported, not required",
+    "why": "a share card takes its title, link and type from Open Graph; one that names another URL (a staging host, the home page) counts shares for the wrong page and sends people there, and a placeholder or the site name shows instead of the page. A tag left out makes the platform fall back to the page's own title, URL and description (the protocol reads a missing og:type as website), so it is reported to improve, as are the description, site name, locale and X's large card",
     "applies_to": [
      "website",
      "webapp"
@@ -9171,7 +9632,8 @@
       {
        "title": "The Open Graph protocol: basic and optional metadata",
        "url": "https://ogp.me/#metadata",
-       "type": "spec"
+       "type": "spec",
+       "section": "Basic Metadata (the four required properties); Optional Metadata"
       },
       {
        "title": "X Developer Platform: Summary card with large image",
@@ -9214,6 +9676,17 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "loosened",
+     "moved",
+     "fixed-false-positive"
+    ],
+    "notes": "The Found review (standards-review/found.md), measured on 22 real sites. og-image v4 (loosened): the must is a picture every platform shows (absolute, answers 200, a PNG, JPEG, WebP or GIF by its bytes, at most 5 MB, not a blank placeholder); an image answering 401 or 403 to the checker is reported, not judged; its 1200x630 shape and a card per kind of page moved to the new should sharing/og-image-shape (added), which takes the alias sharing/og-image-size from og-image (moved), since the Open Graph protocol sets no size and LinkedIn documents 1200x627 at 1.91:1 as its recommendation. og-tags v4 (fixed-false-positive): what a page sets must be right (og:title its own, og:url this page, its canonical or the same page under another URL (90 % of its words shared), og:type a valid type, a namespaced one such as Facebook's product.item included); what it leaves out (a platform falls back to the page's title, URL and description, and the protocol reads a missing og:type as website), og:title and og:description lengths, and an inner page with the home page's og:title are reported, not failed. og:image presence is sharing/og-image's alone."
+   },
    {
     "version": 5,
     "date": "2026-12-12",
