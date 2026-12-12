@@ -1,12 +1,12 @@
 id: company
-version: 4
+version: 5
 title: The site says which company runs it
 label: company identity
 why: the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with
 applies_to: [website, webapp]
 group: identity
 tags: [legal]
-severity: must
+severity: should
 strength: substance
 scope: pages
 layer: cms-content
@@ -21,7 +21,7 @@ basis:
       section: "Art. 5(1)"
 jurisdictions: [eu]
 manual:
-  - "a sole trader or freelancer in no trade register: the check asks for a company name with its legal form or a register ID, which such a trader may not have"
+  - "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check"
   - "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
 runs_on: anonymous
 cost: model
