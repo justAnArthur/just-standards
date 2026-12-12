@@ -1,0 +1,55 @@
+id: control-names
+version: 1
+title: Every button, link and frame has a name
+label: control names
+why: >-
+  on every page, a screen reader announces an icon button, a logo link or an embedded frame without a name as just
+  "button", "link" or "frame": the visitor can't tell the menu from the basket or the booking widget from an ad (WCAG 4.1.2, 2.4.4)
+applies_to: [website, webapp]
+group: names
+tags: [accessibility]
+severity: must
+strength: substance
+scope: crawl
+layer: ui
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+      type: spec
+      section: "SC 4.1.2"
+    - title: "W3C: Understanding WCAG 2.2 SC 2.4.4 Link Purpose (In Context)"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html"
+      type: spec
+      section: "SC 2.4.4"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.4.1.2, 9.2.4.4"
+    - title: "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+      type: law
+      section: "Annex I"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "button-name, link-name, input-button-name, aria-command-name, aria-input-field-name, aria-toggle-field-name, summary-name, frame-title"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - each name says what the control does ("Open menu", "Next photo"), not only that it has one
+  - controls built from a div or span with a click handler, which axe doesn't see as controls at all
+  - names inside third-party frames (booking engines, maps, chat), which axe doesn't enter
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe:
+        impact: [serious, critical]
+        rules: [button-name, link-name, input-button-name, aria-command-name, aria-input-field-name, aria-toggle-field-name, summary-name, frame-title]

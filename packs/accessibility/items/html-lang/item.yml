@@ -1,11 +1,11 @@
 id: html-lang
-version: 4
+version: 5
 title: Every page declares the language it is written in
 label: lang
 why: screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice
 applies_to: [website, webapp]
 group: page
-tags: [i18n, seo]
+tags: [accessibility, i18n, seo]
 severity: must
 strength: substance
 scope: crawl
@@ -18,15 +18,23 @@ basis:
     - title: "W3C: Understanding WCAG 2.2 SC 3.1.1 Language of Page"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html"
       type: spec
+      section: "SC 3.1.1"
     - title: "W3C Internationalization: Declaring language in HTML"
       url: "https://www.w3.org/International/questions/qa-html-language-declarations"
       type: spec
     - title: "MDN: lang global attribute"
       url: "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang"
       type: official-docs
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.3.1.1"
 runs_on: anonymous
 cost: free
 interval: weekly
+manual:
+  - 'passages in another language carry their own lang (WCAG 3.1.2)'
+  - 'pages with too little text, or in a language the detector doesn''t know, where only the tag''s form is checked'
 # the crawl sample: each page's lang is a language Intl knows, and its visible copy reads as that language (common words counted)
 check:
   kind: script

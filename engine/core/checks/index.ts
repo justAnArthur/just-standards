@@ -44,6 +44,7 @@ export {
   sniff,
   videoInfo,
   visibleText,
+  AXE_TAGS,
   canLaunch,
   clickConsent,
   consentButtons,

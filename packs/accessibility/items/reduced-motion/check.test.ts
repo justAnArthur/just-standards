@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { manualOf } from '../../manual.ts'
 
 setDefaultTimeout(60_000)
 const available = await browserAvailable('accessibility/reduced-motion')
@@ -32,5 +33,11 @@ describe.skipIf(!available)('reduced-motion', () => {
       state: 'pass',
       evidence: expect.stringContaining('nor as the page scrolls into view'),
     })
+  })
+})
+
+describe('manual', () => {
+  test('a met result still lists what a person checks: started by an interaction', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('started by an interaction')]))
   })
 })
