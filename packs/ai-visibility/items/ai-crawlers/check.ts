@@ -126,8 +126,8 @@ async function fetchAs(url: string, ua?: string) {
 
 /**
  * robots.txt lets each AI search crawler and each assistant that fetches for a person read the home page and a sample of
- * the crawl, the site (or its CDN) answers 200 to each one's user agent, and each gets the page a browser gets: no
- * cloaking. Training crawlers are reported, never required.
+ * the crawl: the policy the site declares to them. What each one's user agent gets from the checker's address (a 200, the
+ * page a browser gets) is reported, as are the training crawlers it shuts out.
  */
 export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -156,38 +156,30 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
       failures.push(`robots.txt disallows ${shut.slice(0, 3).join(', ')}${shut.length > 3 ? ` and ${shut.length - 3} more` : ''} for ${bot.token}`)
   }
   const training = BOTS.filter(bot => bot.role === 'training' && shutFor(bot.token).length).map(bot => bot.token)
-  const answers = await Promise.all(REQUIRED.map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
-  // A challenge to a user agent the checker sends from its own address is what a firewall does to an impersonator: the
-  // real crawler, from its published addresses, may well get through. That can't be told from outside.
-  const challenges = answers.filter(answer => answer.challenged).map(answer => answer.bot.token)
-  for (const { bot, status, challenged } of answers) {
-    if (status !== 200 && !challenged) failures.push(`${asset.url} answers ${status || 'nothing'} to ${bot.token}`)
-  }
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
-  // what each crawler reads must be what a visitor reads
-  const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]
-  if (!challenges.length) {
+  // What each one gets, asked for with its user agent from the checker's address. A firewall that refuses or challenges
+  // that is treating it as an impersonator (it doesn't come from the crawler's published addresses), and a page may vary
+  // by request: the real crawler may well get the page, so what is seen here is reported, not failed.
+  const answers = await Promise.all(REQUIRED.map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
+  const refused = answers.filter(answer => answer.status !== 200 || answer.challenged)
+  const notes = [
+    training.length && `it shuts out ${training.join(', ')}, which train models: the owner's choice, which leaves AI search alone`,
+    refused.length &&
+      `the site answers ${[...new Set(refused.map(answer => (answer.challenged ? 'a challenge' : answer.status || 'nothing')))].join(' or ')} to ${refused.map(answer => answer.bot.token).join(', ')} from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)`,
+  ].filter(Boolean)
+  if (!refused.length) {
+    const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]
     for (const url of [...new Set(urls)]) {
-      try {
-        const difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url)
-        if (difference) return { state: 'fail', evidence: difference }
-      } catch (error) {
-        return { state: 'error', evidence: (error as Error).message }
+      const difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url).catch((error: Error) => error.message)
+      if (difference) {
+        notes.push(`${difference} (asked for from the checker's address)`)
+        break
       }
     }
   }
   const source = robots.status === 200 ? robots.robots : `no robots.txt (${robots.status})`
-  const notes = [
-    training.length && `it shuts out ${training.join(', ')}, which train models: the owner's choice, which leaves AI search alone`,
-    challenges.length &&
-      `the firewall challenges ${challenges.join(', ')} from the checker's address, as it does an impersonator: whether it lets the real crawlers in can't be seen from outside`,
-  ].filter(Boolean)
-  const served = answers.filter(answer => !answer.challenged).map(answer => answer.bot.token)
-  const reach = challenges.length
-    ? `the site answers 200 to ${served.length ? served.join(', ') : 'none of them'}`
-    : "the site answers 200 to each one's user agent with the page a browser gets"
   return {
     state: 'pass',
-    evidence: `${source} allows ${REQUIRED.map(bot => bot.token).join(', ')} on ${paths.length} paths; ${reach}${notes.length ? `; ${notes.join('; ')}` : ''}`,
+    evidence: `${source} allows ${REQUIRED.map(bot => bot.token).join(', ')} on ${paths.length} paths${notes.length ? `; to improve: ${notes.join('; ')}` : ''}`,
   }
 }

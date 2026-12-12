@@ -1,8 +1,8 @@
 id: robots
 version: 5
-title: robots.txt lets search crawlers in, and the sitemaps it names work
+title: robots.txt lets search crawlers in
 label: robots + sitemap
-why: crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search
+why: a site-wide Disallow, or a robots.txt that answers 5xx (which crawlers read as disallow all), hides the site from search, and a page the sitemap lists that robots.txt disallows can never be indexed. Naming the sitemap helps crawlers find every page and is reported when missing or broken
 applies_to: [website]
 group: crawl
 tags: [seo]
@@ -29,6 +29,6 @@ cost: free
 interval: weekly
 check:
   # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for *, Googlebot and Bingbot;
-  # each Sitemap: line fetched and a real urlset or index. A 404 lets every crawler in (passes); a 5xx shuts them out (fails);
-  # no Sitemap: line and a robots.txt served as an HTML page are reported, not failed
+  # each Sitemap: line fetched and read, a broken one reported. A 404 lets every crawler in (passes); a 5xx shuts them out
+  # (fails); no Sitemap: line and a robots.txt served as an HTML page are reported, not failed
   kind: script

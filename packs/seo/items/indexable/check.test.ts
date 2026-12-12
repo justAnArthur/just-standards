@@ -1,8 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
-import { Item, type LoadedItem, runCheck } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
+import indexable from './check.ts'
 
-const item = Item.parse(Bun.YAML.parse(await Bun.file(`${import.meta.dir}/item.yml`).text())) as LoadedItem
 const page = (title: string, extra = '') =>
   html(`<title>${title}</title>${extra}`, `<h1>${title}</h1><p>Cars and vans for hire at the airport and in the city.</p>`)
 const isGooglebot = (request: Request) => /Googlebot/.test(request.headers.get('user-agent') ?? '')
@@ -19,26 +18,44 @@ const staging = site({
   '/staging': page('Staging', '<meta name="ROBOTS" content="NOINDEX, follow">'),
   '/header': () => new Response(page('Hidden by a header'), { headers: { 'content-type': 'text/html', 'x-robots-tag': 'none' } }),
 })
-afterAll(() => [good, twoTags, cloaked, staging].forEach(s => s.server.stop(true)))
+// a login page linked from the home page but not in the sitemap, kept out of search on purpose; Googlebot refused, as a
+// firewall refuses a crawler's user agent from an address that isn't the crawler's
+const purposeful = site(
+  {
+    '/': (_, request) =>
+      isGooglebot(request) ? new Response('forbidden', { status: 403 }) : page('Acme', '').replace('</body>', '<a href="/login">Log in</a></body>'),
+    '/vans': page('Vans'),
+    '/login': page('Log in', '<meta name="robots" content="noindex, nofollow">'),
+  },
+  ['/', '/vans'],
+)
+afterAll(() => [good, twoTags, cloaked, staging, purposeful].forEach(s => s.server.stop(true)))
 
-const check = (s: ReturnType<typeof site>) => runCheck({ ...s.ctx(), item })
+const check = (s: ReturnType<typeof site>) => indexable(s.ctx())
 
 test('pages without noindex, the same for crawlers, pass', async () => {
   expect((await check(good)).state).toBe('pass')
 })
 
 test('junk: an "index" tag beside a "noindex" one fails', async () => {
-  expect(await check(twoTags)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/vans: meta[name="robots" i] @content matches') })
+  expect(await check(twoTags)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/vans: <meta name="robots" content="noindex">') })
 })
 
 test('junk: noindex served to Googlebot only fails', async () => {
   const outcome = await check(cloaked)
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('tells googlebot "noindex" in its robots directives, a browser "nothing"')
+  expect(outcome.evidence).toContain('/vans: <meta name="robots" content="noindex"> for Googlebot alone')
 })
 
 test('noindex in any case, and x-robots-tag none, fail', async () => {
   const outcome = await check(staging)
-  expect(outcome.evidence).toContain('/staging: meta[name="robots" i] @content matches')
-  expect(outcome.evidence).toContain('/header: header x-robots-tag matches')
+  expect(outcome.evidence).toContain('/staging: <meta name="robots" content="NOINDEX, follow">')
+  expect(outcome.evidence).toContain('/header: X-Robots-Tag: none')
+})
+
+test('a noindex page reached by links alone is no page to judge, and a refusal to Googlebot tells nothing', async () => {
+  const outcome = await check(purposeful)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('2 of 2 pages are the home page or in the sitemap')
+  expect(outcome.evidence).toContain("1 refused to the checker's address (not judged)")
 })

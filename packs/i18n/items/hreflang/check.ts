@@ -172,10 +172,12 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
       if (first && !sameUrl(first, href)) problems.push(`${path}: hreflang ${code} names both ${first} and ${href}`)
       byCode.set(code.toLowerCase(), href)
     }
-    const self = alternates.find(a => a.code.toLowerCase() !== 'x-default' && sameUrl(a.href, page.final))
+    // the x-default page (a language chooser, or the root that serves a language) lists itself as x-default
+    const self = alternates.find(a => sameUrl(a.href, page.final))
     if (!self) problems.push(`${path}: its alternates don't include the page itself`)
     const lang = await langOf(page.html)
-    if (self && lang && primary(lang) !== primary(self.code)) notes.push(`${path}: lists itself as ${self.code} but <html lang="${lang}">`)
+    if (self && lang && self.code.toLowerCase() !== 'x-default' && primary(lang) !== primary(self.code))
+      notes.push(`${path}: lists itself as ${self.code} but <html lang="${lang}">`)
     for (const { href } of alternates) if (!sameUrl(href, page.final)) targets.add(href)
   }
 
@@ -188,6 +190,11 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
       const index = fetched.get(href)
       if (index === undefined) continue
       const answer = answers[index] as Fetched
+      if (answer.status >= 300 && answer.status < 400) {
+        // a redirect from the checker's location may be a redirect by country or language that Google's crawlers don't get
+        notes.push(`${path}: hreflang ${code} → ${pathOf(href)} redirects (${answer.status}) from the checker's location`)
+        continue
+      }
       if (answer.status !== 200) {
         problems.push(`${path}: hreflang ${code} → ${href} answered ${answer.status || 'nothing'}`)
         continue

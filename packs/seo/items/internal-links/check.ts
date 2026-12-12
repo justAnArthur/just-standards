@@ -4,9 +4,12 @@ import { anchorsOf } from 'just-standards/sdk/site'
 
 const CHECKED = 100
 const CONCURRENCY = 6
-/** One redirect (a trailing slash, an old path) is fine; a chain is not. */
+/** One redirect (a trailing slash, an old path) is fine; a chain on the site is reported. */
 const MAX_HOPS = 1
-const LOOP = 6
+/** Google's crawlers follow up to 10 redirect hops: past them, or in a loop, the link leads nowhere. */
+const LOOP = 10
+/** Answers to a page behind a login, or a firewall's to the checker: the page may well be there for its visitors. */
+const GATED = [401, 403]
 
 interface Probe {
   url: string
@@ -31,9 +34,13 @@ async function request(url: string) {
   }
 }
 
-/** Follows the redirects by hand, to count them. */
+/**
+ * Follows the redirects by hand, to count them, while they stay on the site: once one leaves it (a job board, a sign-in
+ * server), where it ends is that site's, and the link is judged by reaching it.
+ */
 async function probe(url: string): Promise<Probe> {
   const hops: string[] = []
+  const host = hostOf(url)
   let current = url
   for (;;) {
     const response = await request(current)
@@ -42,6 +49,7 @@ async function probe(url: string): Promise<Probe> {
     if (response.status < 300 || response.status >= 400 || !location || hops.length >= LOOP) return { url, status: response.status, hops }
     current = new URL(location, current).href
     hops.push(current)
+    if (hostOf(current) !== host) return { url, status: response.status, hops }
   }
 }
 
@@ -92,17 +100,30 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const origin = new URL(ctx.asset.url as string).origin
   const shown = (url: string) => (new URL(url).origin === origin ? pathOf(url) : url)
   const soft = await softNotFound(ctx.asset.url as string)
+  const gated = probes.filter(p => GATED.includes(p.status))
   const problems = probes.flatMap(({ url, status, hops }) => {
     const source = `(on ${from.get(url)})`
     if (status === 0) return [`${shown(url)} didn't answer ${source}`]
-    if (status >= 400 && status !== 429) return [`${shown(url)} → ${status}${hops.length ? ` after ${hops.length} redirects` : ''} ${source}`]
-    if (hops.length >= LOOP) return [`${shown(url)} redirects in a loop ${source}`]
-    if (hops.length > MAX_HOPS) return [`${shown(url)} → ${hops.map(shown).join(' → ')}: ${hops.length} redirects ${source}`]
+    if (status >= 400 && status !== 429 && !GATED.includes(status))
+      return [`${shown(url)} → ${status}${hops.length ? ` after ${hops.length} redirects` : ''} ${source}`]
+    if (hops.length >= LOOP) return [`${shown(url)} redirects ${LOOP} times or in a loop ${source}`]
     return []
   })
-
+  const chains = probes
+    .filter(({ status, hops }) => hops.length > MAX_HOPS && hops.length < LOOP && status < 400)
+    .map(({ url, hops }) => `${shown(url)} → ${hops.map(shown).join(' → ')} (on ${from.get(url)})`)
   if (soft) problems.unshift(soft)
+  const notes = [
+    chains.length && `${chains.length} links through a chain of redirects: ${some(chains, 2, '; ')}`,
+    gated.length &&
+      `${gated.length} answered ${[...new Set(gated.map(p => p.status))].join(' or ')} to the checker (a login or a firewall), not judged: ${some(
+        gated.map(p => shown(p.url)),
+        2,
+        ', ',
+      )}`,
+  ].filter(Boolean)
+  const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
-  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})` }
-  return { state: 'pass', evidence: `no 4xx/5xx, no redirect chains (${sample})` }
+  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
+  return { state: 'pass', evidence: `no link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}` }
 }

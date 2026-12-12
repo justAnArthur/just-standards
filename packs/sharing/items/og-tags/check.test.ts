@@ -56,11 +56,7 @@ const copied = site({
   '/': page('/', { title: 'Acme: car and van hire' }),
   '/vans': o => page('/vans', { title: 'Acme: car and van hire', url: `${o}/` })(o),
 })
-const noImage = site({
-  '/': page('/', { title: 'Acme: car and van hire', image: undefined }),
-  '/vans': page('/vans', { title: 'Vans for every move', image: undefined }),
-})
-afterAll(() => [good, placeholder, siteName, copied, noImage, legit].forEach(s => s.server.stop(true)))
+afterAll(() => [good, placeholder, siteName, copied, legit].forEach(s => s.server.stop(true)))
 
 const check = (s: ReturnType<typeof site>) => ogTags({ ...s.ctx(), item })
 
@@ -94,13 +90,18 @@ test('junk: an og:type that is neither a global type nor namespaced fails', asyn
   expect(outcome.evidence).toContain('og:type')
 })
 
-test("junk: the home page's card copied to an inner page fails: its og:url and its title", async () => {
+test("junk: the home page's card copied to an inner page fails by its og:url, its title reported", async () => {
   const outcome = await check(copied)
-  expect(outcome.evidence).toContain('/vans: meta[property="og:url"] @content is')
-  expect(outcome.evidence).toContain('not the page itself')
-  expect(outcome.evidence).toContain('meta[property="og:title"] "Acme: car and van hire" on both / and /vans')
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain(`/vans: og:url is ${copied.url}/, not this page (${copied.url}/vans)`)
+  expect(outcome.evidence).toContain("the home page's og:title (/vans)")
 })
 
-test('junk: summary_large_image with no image for it fails', async () => {
-  expect((await check(noImage)).evidence).toContain('meta[property="og:image"], meta[name="twitter:image"] not found')
+test('a page with no Open Graph at all is no finding here: platforms fall back to its title and URL, reported', async () => {
+  const bare = site({ '/': html('<title>Acme</title>'), '/vans': html('<title>Vans</title>') })
+  const outcome = await check(bare)
+  bare.server.stop(true)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('no og:title (/, /vans)')
+  expect(outcome.evidence).toContain('no og:type (/, /vans)')
 })

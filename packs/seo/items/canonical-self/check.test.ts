@@ -11,8 +11,8 @@ const echo = (_: string, request: Request) => html(canonical(request.url))
 const good = site({ '/': own('/'), '/fleet': own('/fleet'), '/fleet/van': own('/fleet/van') })
 const echoing = site({ '/': echo, '/fleet': echo, '/fleet/van': echo })
 const wrong = site({
-  '/': own('/'),
-  '/home': o => html(canonical(`${o}/`)),
+  '/': o => html(canonical(`${o}/`), '<h1>Acme</h1><p>Car and van hire in Bratislava, at the airport and in the city.</p>'),
+  '/home': o => html(canonical(`${o}/`), '<h1>Vans</h1><p>Cargo vans and minibuses for moving house, by the day or the week.</p>'),
   '/two': o => html(canonical(`${o}/two`) + canonical(`${o}/`)),
 })
 // weaker, not wrong: no canonical, a relative one, and a variant URL naming its clean URL
@@ -23,8 +23,12 @@ const weaker = site(
     '/none': html('<title>None</title>'),
     '/shirt': own('/shirt'),
     '/shirt?colour=red': own('/shirt'),
+    // an old store URL kept alive, its canonical the store's current URL: the same page
+    '/stores/79347': o => html(canonical(`${o}/stores/79347-100350`), '<h1>Rainier Ave</h1><p>Open daily from six to nine, drive-thru and mobile order.</p>'),
+    '/stores/79347-100350': o =>
+      html(canonical(`${o}/stores/79347-100350`), '<h1>Rainier Ave</h1><p>Open daily from six to nine, drive-thru and mobile order.</p>'),
   },
-  ['/', '/relative', '/none', '/shirt', '/shirt?colour=red'],
+  ['/', '/relative', '/none', '/shirt', '/shirt?colour=red', '/stores/79347'],
 )
 afterAll(() => [good, echoing, wrong, weaker].forEach(s => s.server.stop(true)))
 
@@ -44,7 +48,8 @@ test('junk: a canonical that echoes the request URL fails', async () => {
 test('junk: a canonical naming another page, or two that differ, fail', async () => {
   const outcome = await canonicalSelf(wrong.ctx())
   expect(outcome.state).toBe('fail')
-  for (const part of ['/home: the canonical is http://localhost', '/two: 2 canonicals that differ']) expect(outcome.evidence).toContain(part)
+  for (const part of ['/home: the canonical is http://localhost', 'another page than this one', '/two: 2 canonicals that differ'])
+    expect(outcome.evidence).toContain(part)
 })
 
 test('no canonical, a relative one, or a variant naming its clean URL is no finding: none is required, and each is noted', async () => {
@@ -53,4 +58,5 @@ test('no canonical, a relative one, or a variant naming its clean URL is no find
   expect(outcome.evidence).toContain('no canonical on /none')
   expect(outcome.evidence).toContain('to improve: a relative canonical on /relative')
   expect(outcome.evidence).not.toContain('/shirt')
+  expect(outcome.evidence).toContain('a copy naming its original on /stores/79347')
 })

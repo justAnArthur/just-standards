@@ -21,7 +21,8 @@ runs_on: anonymous
 cost: free
 interval: weekly
 check:
-  # every crawled page that names a canonical names itself (or its URL without the query), once; a few are asked for again
+  # every crawled page that names a canonical names itself (or its URL without the query), or a page it is a copy of (the
+  # two pages' visible words 90 % the same), once; a few are asked for again
   # with a tracking parameter, and their canonical must still be the clean URL (a canonical echoing the request URL folds
   # nothing together). No canonical, or a relative one, is reported to improve
   kind: script

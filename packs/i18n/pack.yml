@@ -16,7 +16,8 @@ changelog:
   - version: 8
     date: 2026-12-12
     change: [fixed-false-positive, tightened]
-    notes: "The Found review (standards-review/found.md). hreflang v4 (fixed-false-positive): alternates in a Link header or the sitemap count, as Google reads the three ways alike; a missing x-default (which Google recommends) and an alternate whose <html lang> says another language (which Google doesn't read) are reported to improve, not failed; (tightened) an alternate URL that isn't fully qualified fails, as Google asks. copy-language: met and n/a fixtures (no change to the check)."
+    notes: "The Found review (standards-review/found.md), measured on 22 real sites. hreflang v4 (fixed-false-positive): alternates in a Link header or the sitemap count, as Google reads the three ways alike; an x-default naming the page counts as the page listing itself; a missing x-default (which Google recommends), an alternate whose <html lang> says another language (which Google doesn't read) and an alternate that redirects from the checker's location (a redirect by country) are reported, not failed; (tightened) an alternate URL that isn't fully qualified fails, as Google asks. locales-reachable v5 (fixed-false-positive): a language's home redirecting to another of the site's homes is reported (a redirect by the visitor's country), and a home is read for its language only when the detector knows that language's words (a Romanian home no longer reads as Portuguese). copy-language v5 (fixed-false-positive): the same, for the pages it reads before the AI; and met and n/a fixtures."
+
   - version: 7
     date: 2026-12-12
     change: editorial

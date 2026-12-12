@@ -1,5 +1,5 @@
 ## Done when
-The check passes on production, and no page in the sitemap carries `noindex` (or `none`) in `<meta name="robots">`, `<meta name="googlebot">` or the `X-Robots-Tag` header, and Googlebot and Bingbot get the same page as a browser: the same status, robots directives, canonical, title and text.
+The check passes on production, and neither the home page nor any page in the sitemap carries `noindex` (or `none`) in `<meta name="robots">`, `<meta name="googlebot">` or the `X-Robots-Tag` header, for a browser or for Googlebot. A page kept out of search on purpose (a login, a thank-you page) stays out of the sitemap.
 
 ## Make what is missing
 - **Find where the noindex comes from:** page or layout metadata (`robots: { index: false }`), a CMS "hide from search" toggle on the document, a header set in the framework config, the CDN or the host, or an environment flag that is wrong on production.

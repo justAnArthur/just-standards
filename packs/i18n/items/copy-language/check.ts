@@ -1,5 +1,5 @@
 import { ai, type Context, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
-import { detectLanguage } from 'just-standards/sdk/language'
+import { DETECTABLE, detectLanguage } from 'just-standards/sdk/language'
 import { visibleText } from 'just-standards/sdk/text'
 import { crawled, isOutcome, langOf, type Locale, notMultilingual, primary, siteOf } from '../../locales.ts'
 
@@ -29,7 +29,8 @@ export async function samplesOf(locales: Locale[], pages: { url: string; final: 
  * site's languages than its `<html lang>` is untranslated. Cheap, so it reads the whole crawl before the AI reads a few.
  */
 export async function mismatchesOf(locales: Locale[], pages: { url: string; html: string }[]) {
-  const languages = [...new Set(locales.map(locale => locale.language))]
+  // only languages the detector knows: a page in another (Romanian, Thai) would read as whichever known one it resembles
+  const languages = [...new Set(locales.map(locale => locale.language))].filter(language => DETECTABLE.includes(language))
   const problems: string[] = []
   for (const page of pages) {
     const own = primary(await langOf(page.html))

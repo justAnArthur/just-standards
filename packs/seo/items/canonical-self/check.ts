@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
+import { visibleText } from 'just-standards/sdk/text'
 
 /** Pages fetched again with a tracking parameter, to see whether the canonical drops it or echoes the request. */
 const PROBED = 3
@@ -21,15 +22,46 @@ const withoutQuery = (url: string) => {
  * engines then ignore both), or one naming another page. Weaker: none (search engines pick one themselves: none is required),
  * or a relative one (supported, not recommended).
  */
-async function judge(page: Page): Promise<{ problem?: string; note?: string }> {
+async function judge(page: Page): Promise<{ problem?: string; note?: string; elsewhere?: string }> {
   const hrefs = [...new Set(await canonicalsOf(page.html))]
   if (hrefs.length === 0) return { note: 'no canonical' }
   if (hrefs.length > 1) return { problem: `${hrefs.length} canonicals that differ (${hrefs.slice(0, 2).join(', ')}): search engines ignore both` }
   const written = hrefs[0] as string
   const href = new URL(written, page.final).href
-  if (!sameUrl(href, page.final) && !sameUrl(href, withoutQuery(page.final))) return { problem: `the canonical is ${href}, not the page itself` }
+  if (!sameUrl(href, page.final) && !sameUrl(href, withoutQuery(page.final))) return { elsewhere: href }
   if (!/^https?:\/\//.test(written)) return { note: `a relative canonical ("${written}")` }
   return {}
+}
+
+/** The share of the smaller page's words the two pages share: a duplicate shares nearly all. */
+const SAME_PAGE = 0.9
+const wordsOf = (text: string) =>
+  new Set(
+    text
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .filter(word => word.length > 2),
+  )
+
+/**
+ * Whether a page whose canonical names another URL is a copy of that page (a variant, an old URL kept alive), which the
+ * canonical rightly folds into it, or another page, whose ranking the canonical hands away. Undefined when the other URL
+ * can't be read.
+ */
+async function sameAs(page: Page, href: string) {
+  try {
+    const response = await get(href)
+    if (response.status !== 200 || !/html/.test(response.headers.get('content-type') ?? '')) {
+      await response.body?.cancel()
+      return undefined
+    }
+    const [mine, theirs] = [wordsOf(await visibleText(page.html)), wordsOf(await visibleText(await response.text()))]
+    let shared = 0
+    for (const word of mine) if (theirs.has(word)) shared++
+    return shared / Math.max(1, Math.min(mine.size, theirs.size)) >= SAME_PAGE
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -62,12 +94,21 @@ export default async function canonicalSelf(ctx: Context): Promise<Outcome> {
   const problems: string[] = []
   const notes = new Map<string, string[]>()
   const clean: Page[] = []
+  const elsewhere: { page: Page; href: string }[] = []
   for (const page of pages) {
-    const { problem, note } = await judge(page)
+    const { problem, note, elsewhere: href } = await judge(page)
+    if (href) elsewhere.push({ page, href })
     if (problem) problems.push(`${pathOf(page.url)}: ${problem}`)
     else if (note) notes.set(note.replace(/ \(.*$/, ''), [...(notes.get(note.replace(/ \(.*$/, '')) ?? []), pathOf(page.url)])
-    if (!problem && note !== 'no canonical') clean.push(page)
+    if (!problem && !href && note !== 'no canonical') clean.push(page)
   }
+  const copies = await pool(elsewhere, 2, ({ page, href }) => sameAs(page, href))
+  elsewhere.forEach(({ page, href }, i) => {
+    const copy = copies[i]
+    if (copy === true) notes.set('a copy naming its original', [...(notes.get('a copy naming its original') ?? []), pathOf(page.url)])
+    else
+      problems.push(`${pathOf(page.url)}: the canonical is ${href}, ${copy === false ? 'another page than this one' : "which doesn't answer 200 with a page"}`)
+  })
   const probed = clean.slice(0, PROBED)
   for (const echo of await pool(probed, PROBED, echoes)) if (echo) problems.push(echo)
   const sample = `${pages.length} pages, ${probed.length} asked for again with ?${PROBE}`
