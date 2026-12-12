@@ -47,6 +47,16 @@ const site = serve({
     `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}.box{position:relative}.box input{position:absolute;opacity:0}.box input:focus-visible+span{outline:3px solid #1a5fb4}</style>
      <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><form><label class="box"><input type="checkbox" name="same"><span>Return to the same place</span></label> <button>Search</button></form></main>`,
   ),
+  // two links with one name: the first draws a ring, the second none; the ring on one says nothing of the other
+  '/twins/': html(
+    `<style>a,button{outline:none}.ringed:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}</style>
+     <header><nav><a class="ringed" href="/fleet">Fleet</a></nav></header><main><h1>News</h1><p>Winter tyres. <a class="ringed" href="/a">Read more</a></p><p>New vans. <a href="/b">Read more</a></p><button class="ringed">Book</button></main>`,
+  ),
+  // focus opens a menu below the link and draws nothing on the link itself: a change near it, not a focus ring
+  '/dropdown/': html(
+    `<style>a,button{outline:none}.menu{position:relative}.menu ul{display:none;position:absolute;top:100%;left:0;margin:0;padding:4px;background:#222;color:#fff;list-style:none}.menu:focus-within ul{display:block}</style>
+     <header><nav class="menu"><a href="/fleet">Fleet</a><ul><li>Vans</li><li>Cars</li></ul></nav></header><main><h1>Rent a car</h1></main>`,
+  ),
   // a consent message in a frame that holds focus: nothing past it is ever reached
   '/held/': html(
     `<iframe title="Consent" style="position:fixed;inset:0;width:100%;height:100%" srcdoc="${'<button>Option</button>'.repeat(90)}"></iframe><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Rent a car</h1></main>`,
@@ -83,6 +93,18 @@ describe.skipIf(!available)('keyboard', () => {
   })
   test('a hidden custom checkbox whose label draws the ring shows focus', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/checkbox/'))).state).toBe('pass')
+  })
+  test('junk: a ring on one "Read more" does not vouch for another "Read more" without one', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/twins/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Read more" (a)'),
+    })
+  })
+  test('junk: a menu opening below a link is not a focus ring on it', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/dropdown/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+    })
   })
   test('a frame that holds focus to the end is an error: nothing past it was checked', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/held/'))).toMatchObject({
