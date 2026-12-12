@@ -106,10 +106,13 @@ test("code that reads variables only by a computed name couldn't be measured: an
   expect(outcome.evidence).toContain('src/config.ts:1')
   expect(outcome.evidence).toContain('src/config.ts:2')
   expect(outcome.evidence).not.toContain('scripts/set.ts')
-  // a computed read beside named ones: the named ones are measured
-  const named = await run({
-    'src/config.ts': 'export const url = process.env.DATABASE_URL\nexport const get = (key: string) => process.env[key]\n',
-    '.env.example': 'DATABASE_URL=\n',
-  })
-  expect(named.state).toBe('pass')
+  // a computed read beside named ones: the named ones are measured, the computed ones go to a person (review of PR 87)
+  const code = { 'src/config.ts': 'export const url = process.env.DATABASE_URL\nexport const get = (key: string) => process.env[key]\n' }
+  const named = await run({ ...code, '.env.example': 'DATABASE_URL=\n' })
+  expect(named.state).toBe('manual')
+  expect(named.evidence).toContain('lists the 1 variables the code reads by name')
+  expect(named.evidence).toContain('src/config.ts:2')
+  expect(named.evidence).not.toContain('lists all')
+  // junk: a named variable missing still fails, computed reads or not
+  expect((await run({ ...code, '.env.example': 'OTHER=\n' })).state).toBe('fail')
 })
