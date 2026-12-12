@@ -204,10 +204,20 @@ Lighthouse's automated accessibility audits are axe rules; its scored list maps 
 | `reflow` | new probe: 320 CSS px, no sideways scroll, no text cut off by a hidden overflow, fixed and own-scrolling content allowed; should | added | 1 |
 | `alt-text` | requires `image-alternatives`; `manual:` list; sections | editorial | 3 (same) |
 | `html-lang` | tag `accessibility`; `manual:` list; EN 301 549 source; the SDK's language detector fixed (below) | fixed-false-positive | 4 → 5 |
-| `keyboard` | focus judged by pixels where styles can't tell; frames aren't traps; a frame holding focus to the end is `error`; a target counts as missed only when Tab went past it; a hidden custom checkbox is looked at on its label | fixed-false-positive | 2 → 3 |
-| `viewport` | a script that reads each crawled page as a phone gets it; a page answering 404 isn't judged; a firewall's refusal is `error` | fixed-false-positive | 2 → 3 |
+| `keyboard` | focus judged by pixels where styles can't tell (a ring: the band around the element changes on 3+ sides while the blurred band holds still, recorded on that element through its `data-std-target` mark); frames aren't traps; a frame holding focus to the end is `error`; a target counts as missed only when Tab went past it; a hidden custom checkbox is looked at on its label | fixed-false-positive | 2 → 3 |
+| `viewport` | a script that reads each crawled page as a phone gets it; a page answering 404 isn't judged; a page the phone can't read makes it `error`, never a pass on the rest | fixed-false-positive | 2 → 4 |
 | `skip-link`, `reduced-motion` | `manual:` lists; sections; EN 301 549 source | editorial | same |
-| SDK `language.ts` | Portuguese no longer counts `a o e se no na do`, Hungarian no longer `a` (Slovak's and Czech's commonest words) | `fix(sdk)` | — |
+| SDK `language.ts` | Slovak and Czech count the short words they share (`a o v na do z s k za po od`), so a Slovak menu no longer reads as Portuguese while short Portuguese is still told; unit tests for both | `fix(sdk)`; i18n v8 (copy-language, locales-reachable v5) | — |
+| SDK | `AXE_TAGS` exported; `axe-rules.test.ts` imports it | `feat(sdk)` | — |
+| `reflow` | clipped text found under any box hiding its overflow, not only html and body (a carousel's peeking slide excepted) | fixed-false-positive | 1 → 2 |
+
+**Severity.** The old `axe` must covered every serious or critical violation. The rules now in `markup`,
+`focusable-content`, `media` and `target-size` (among them `aria-required-attr`, `aria-hidden-body`,
+`aria-hidden-focus`, `bypass`, `scrollable-region-focusable`, `meta-refresh`) are `should`: recorded as a `severity`
+change in the changelog. Reason: a must needs zero false positives on 5 met and 5 not-met labels; on 46 sites
+`focusable-content` and `media` found nothing to label, `markup`'s `label-content-name-mismatch` flagged gov.uk and
+bbc.co.uk, and `target-size` (WCAG 2.2) is beyond EN 301 549 V3.2.1. Each can move back to must once it shows its
+precision (open question 1).
 
 Every new item has a recipe with **Owning layer** and **Forbidden shortcuts**; the four new musts have a `verify.md`.
 Every item's tests have a met fixture, a `junk:` fixture and a `manual` test of its list:
