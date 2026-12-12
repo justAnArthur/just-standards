@@ -13,6 +13,9 @@ const READS = [
   /\bDeno\.env\.get\(\s*['"`]([A-Za-z_]\w*)['"`]/g,
 ]
 const DESTRUCTURED = /\{([^{}]+)\}\s*=\s*(?:process\.env|import\.meta\.env|Bun\.env)\b/g
+/** A read by a computed name (`process.env[key]`, `Deno.env.get(name)`): a variable is read, but which can't be listed. */
+const COMPUTED =
+  /\b(?:(?:process\.env|import\.meta\.env|Bun\.env)\[\s*(?!['"`][A-Za-z_]\w*['"`]\s*\])[^\]]+\](?!\s*=(?!=))|Deno\.env\.get\(\s*(?!['"`])[^)]+\))/g
 const WRITES = /\b(?:process\.env|Bun\.env)\.([A-Za-z_]\w*)\s*(?:=(?!=)|\?\?=|\|\|=)/g
 
 /** Set by Node, CI, the host or the bundler, never by the repo's own config. */
@@ -47,6 +50,7 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
 
   const reads = new Map<string, string>()
   const written = new Set<string>()
+  const computed: string[] = []
   for (const path of co.files.filter(path => CODE.test(path) && !NOT_RUNTIME.test(path))) {
     const text = (await co.read(path)) ?? ''
     const at = (index: number) => `${path}:${text.slice(0, index).split('\n').length}`
@@ -66,9 +70,17 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
       }
     }
     for (const match of text.matchAll(WRITES)) written.add(match[1] as string)
+    for (const match of text.matchAll(COMPUTED)) computed.push(at(match.index))
   }
   const needed = [...reads].filter(([name]) => !PROVIDED.test(name) && !written.has(name))
-  if (needed.length === 0) return { state: 'pass', evidence: 'the code reads no environment variables of its own' }
+  // variables are read, but only by computed names: which ones can't be listed, so it can't be measured
+  if (needed.length === 0 && computed.length > 0)
+    return {
+      state: 'error',
+      evidence: `couldn't list the variables the code reads: it reads them only by a computed name (${computed.slice(0, 5).join(', ')}${computed.length > 5 ? ` and ${computed.length - 5} more` : ''}); nothing was measured`,
+    }
+  // nothing to list: the item doesn't apply, and a pass would claim an example it never checked
+  if (needed.length === 0) return { state: 'na', evidence: 'the code reads no environment variables of its own' }
 
   const examples = co.files.filter(path => EXAMPLE.test(basename(path)))
   const shown = (list: [string, string][]) =>
@@ -87,9 +99,19 @@ export default async function envExample(ctx: Context): Promise<Outcome> {
     for (const [, name, value] of text.matchAll(/^[ \t]*#?[ \t]*(?:export[ \t]+)?([A-Za-z_]\w*)[ \t]*=[ \t]*['"]?([^'"\s#]*)/gm))
       if (realSecret(name as string, value as string)) leaked.push(`${name} (${path})`)
   }
-  // an example that is a copy of the real .env lists every name and publishes every secret
-  if (leaked.length > 0) return { state: 'fail', evidence: `the example holds what look like real secrets, not placeholders: ${leaked.slice(0, 8).join(', ')}` }
+  // a variable with a default, or one an optional feature reads, is listed too: the example is where a reader learns it exists
   const missing = needed.filter(([name]) => !listed.has(name))
-  if (missing.length > 0) return { state: 'fail', evidence: `${examples.join(', ')} misses ${shown(missing)}` }
+  const problems = [
+    ...(missing.length > 0 ? [`${examples.join(', ')} misses ${shown(missing)}`] : []),
+    // an example that is a copy of the real .env lists every name and publishes every secret
+    ...(leaked.length > 0 ? [`the example holds what look like real secrets, not placeholders: ${leaked.slice(0, 8).join(', ')}`] : []),
+  ]
+  if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }
+  // the named ones are listed, but which variables a computed read takes can't be: a person checks those, never a pass
+  if (computed.length > 0)
+    return {
+      state: 'manual',
+      evidence: `${examples.join(', ')} lists the ${needed.length} variables the code reads by name; a person checks it also lists those it reads by a computed name (${computed.slice(0, 5).join(', ')}${computed.length > 5 ? ` and ${computed.length - 5} more` : ''})`,
+    }
   return { state: 'pass', evidence: `${examples.join(', ')} lists all ${needed.length} variables the code reads` }
 }

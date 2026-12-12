@@ -1,7 +1,15 @@
-import { type Checkout, closing, functionSpan, importsFrom, lineAt, type NextApp, source, withoutComments } from 'just-standards/sdk/next'
+import { ASYNC_REQUEST_APIS } from './arrived.ts'
+import { atLeast, type Checkout, closing, functionSpan, importsFrom, lineAt, type NextApp, source, withoutComments } from 'just-standards/sdk/next'
 
-/** The files Next passes `params` (and `searchParams`) to as a Promise since 15. */
-const SPECIAL = /(^|\/)(page|layout|route|default|opengraph-image|twitter-image|icon|apple-icon)\.(tsx|jsx|ts|js|mjs)$/
+/** The files Next passes `params` (and a page's `searchParams`) to as a Promise since 15. */
+const SPECIAL = /(^|\/)(page|layout|route|default)\.(tsx|jsx|ts|js|mjs)$/
+/** Image metadata routes: their `params` became a Promise in 16 (the v16 guide, "Async parameters for icon, and open-graph Image"). */
+const IMAGE_ROUTE = /(^|\/)(opengraph-image|twitter-image|icon|apple-icon)\.(tsx|jsx|ts|js|mjs)$/
+/** A route handler gets `params` only: a `searchParams` there is the request's own `URLSearchParams`. */
+const ROUTE = /(^|\/)route\.(tsx|jsx|ts|js|mjs)$/
+/** The functions Next calls with the props: the default export, metadata and viewport, route handlers. */
+const ENTRY =
+  /\bexport\s+default\b|\bexport\s+(?:async\s+)?function\s+(?:generateMetadata|generateViewport|GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b|\bexport\s+const\s+(?:generateMetadata|generateViewport|GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s*=/
 /** Functions that still get plain params: a nested `generateStaticParams` gets its parent's, `generateImageMetadata` its own. */
 const SYNC_PARAMS = /\b(generateStaticParams|generateImageMetadata|generateSitemaps)\b/g
 const REQUEST_APIS = new Set(['cookies', 'headers', 'draftMode'])
@@ -63,41 +71,71 @@ function typeBlocks(code: string) {
   return blocks
 }
 
+/**
+ * Lines of the functions that take `name` as a parameter of their own and aren't one Next calls with the props: a
+ * helper's `function parse(params: …)`, an arrow's `searchParams.then(params => …)`. A read there is of that value.
+ */
+function ownParamLines(code: string, name: string) {
+  const skip = new Set<number>()
+  const add = (from: number, span: [number, number] | undefined) => {
+    const before = code.slice(code.lastIndexOf('\n', from - 1) + 1, from)
+    if (span && !ENTRY.test(before + code.slice(from, from + 80).split('\n')[0])) for (let line = span[0]; line <= span[1]; line++) skip.add(line)
+  }
+  // function name(…, params: T, …) {
+  for (const match of code.matchAll(new RegExp(`\\bfunction\\s*\\*?\\s*\\w*\\s*\\(\\s*(?:[^()]*,\\s*)?${name}\\s*[:,)=?]`, 'g')))
+    add(match.index, functionSpan(code, match.index))
+  // (…, params: T) => …
+  for (const match of code.matchAll(new RegExp(`\\(\\s*(?:[^()]*,\\s*)?${name}\\s*(?:\\?\\s*)?(?::[^()]*(?:\\([^()]*\\)[^()]*)*)?\\)\\s*(?::[^=]+)?=>`, 'g')))
+    add(match.index, functionSpan(code, match.index))
+  // params => …
+  for (const match of code.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*=>\\s*`, 'g'))) {
+    const start = match.index + match[0].length
+    const end = '{(['.includes(code[start] as string) ? closing(code, start) : start
+    add(match.index, [lineAt(code, match.index), lineAt(code, end)])
+  }
+  return skip
+}
+
 /** `params` and `searchParams` read as plain objects in a file Next gives Promises to. */
-function syncParams(code: string) {
+function syncParams(code: string, names: string[]) {
   const skip = syncLines(code)
+  const own = new Map(names.map(name => [name, ownParamLines(code, name)]))
   const hits: number[] = []
-  const add = (index: number) => {
+  const add = (index: number, name?: string) => {
     const line = lineAt(code, index)
-    if (!skip.has(line)) hits.push(line)
+    if (!skip.has(line) && !(name && own.get(name)?.has(line))) hits.push(line)
   }
   // typed as an object, not a Promise: `{ params }: { params: { slug: string } }`
   for (const block of typeBlocks(code)) {
     const typed = block.text.match(/\b(params|searchParams)\??\s*:\s*\{/)
-    if (typed?.index !== undefined) add(block.index + typed.index)
+    if (typed?.index !== undefined && names.includes(typed[1] as string)) add(block.index + typed.index, typed[1])
   }
-  for (const name of ['params', 'searchParams']) {
+  for (const name of names) {
     // bound in the file to something resolved: `const params = await props.params`, `useParams()`, `new URL(…).searchParams`
     const bound = new RegExp(`\\b(?:const|let|var)\\s+${name}\\b|\\b(?:const|let|var)\\s*\\{[^}]*\\b${name}\\b[^}]*\\}\\s*=`).test(code)
     const prop = `(?:props|segmentData|context|ctx)\\.${name}`
     const read = bound ? prop : `(?<![\\w$.])(?:${prop}|${name})`
     // destructured without await: `const { slug } = params`
-    for (const match of code.matchAll(new RegExp(`\\b(?:const|let|var)\\s*\\{[^}]*\\}\\s*=\\s*${read}\\s*(?:[;\\n]|$)`, 'g'))) add(match.index)
+    for (const match of code.matchAll(new RegExp(`\\b(?:const|let|var)\\s*\\{[^}]*\\}\\s*=\\s*${read}\\s*(?:[;\\n]|$)`, 'g'))) add(match.index, name)
     // a property read off it: `params.slug`
-    for (const match of code.matchAll(new RegExp(`${read}\\.(?!then\\b)\\w`, 'g'))) add(match.index)
+    for (const match of code.matchAll(new RegExp(`${read}\\.(?!then\\b)\\w`, 'g'))) add(match.index, name)
   }
   return hits
 }
 
 /** Where the app reads params, searchParams, cookies(), headers() or draftMode() synchronously: `path:line (why)`. */
-export async function asyncRequestHits(app: NextApp, co: Checkout) {
+export async function asyncRequestHits(app: NextApp, co: Checkout, version: string | undefined) {
+  // a 15.0.0 prerelease before them (15.0.0-canary.53, 15.0.0-rc.0) reads them synchronously
+  if (!atLeast(version, ASYNC_REQUEST_APIS)) return []
+  const v16 = atLeast(version, '16.0.0')
   const hits: string[] = []
   for (const path of source(app.files, /\.(tsx|jsx|ts|js|mjs)$/)) {
     const text = await co.read(path)
     if (!text) continue
     const code = withoutComments(text)
     const lines = new Set(syncRequestApis(code))
-    if (SPECIAL.test(path) && app.appFiles.includes(path)) for (const line of syncParams(code)) lines.add(line)
+    const special = app.appFiles.includes(path) && (SPECIAL.test(path) || (v16 && IMAGE_ROUTE.test(path)))
+    if (special) for (const line of syncParams(code, ROUTE.test(path) ? ['params'] : ['params', 'searchParams'])) lines.add(line)
     code.split('\n').forEach((line, index) => UNWRAPPED.test(line) && lines.add(index + 1))
     for (const line of [...lines].sort((a, b) => a - b)) hits.push(`${path}:${line} (a request API read synchronously)`)
   }

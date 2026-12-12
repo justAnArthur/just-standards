@@ -153,6 +153,20 @@ Status: **covered** (by which item), **partial**, **missing** (with what to add)
 | `code-quality/no-env`: cites the Next.js checklist's Security section instead of the Twelve-Factor App | editorial | — |
 | `repo/fixtures/gh.ts`: a route for another repo's file (the owner's `.github`) | (tests) | — |
 
+**The decisions round** (branch `review/built-well-decisions`, the owner's bar and the verifier's labels). Each fix has a
+test that fails before it and passes after.
+
+| Change | Kind | Items |
+|---|---|---|
+| `code-quality/agents-md` v6: tmux and screen are system tools; a bare `bun run` in prose names the command (streamystats) | fixed-false-positive | 1 test (met + junk) |
+| `nextjs/apis-current` v3: a function's own `params`/`searchParams` parameter is no prop (airline, next16-commerce, wdcc, streamystats); a route handler has no searchParams prop; image routes' params are Promises only from 16 (commerce); a 15.0.0 prerelease predates async APIs (jherr) | fixed-false-positive | 3 tests |
+| `nextjs/apis-current` v3: `priority` on next/image under an alias (fluid); single-argument `revalidateTag` (the v16 guide, Caching APIs) | tightened | 2 tests |
+| SDK `versionOf` keeps a range's prerelease tag (E6); `atLeast` takes the first prerelease of each channel that had a change, as release channels aren't ordered by time (15.0.0-rc.0 predates 15.0.0-canary.171). apis-current's rules name theirs in `arrived.ts`, read in vercel/next.js at the tags: async APIs #68812 from 15.0.0-canary.171 and rc.1; the 16 removals and deprecations from 16.0.0-beta.0; stable cacheLife from canary.7; dynamicIO's removal from canary.5; the rest from the release (a prerelease skips them: a possible false negative, never a false positive) | fix(sdk), fixed-false-positive | SDK tests (before and after), 4 pack tests |
+| `repo/env-example`: variables read only by a computed name (`process.env[key]`) are an error, not n/a (haroldadmin reads them through `env(name)`); beside named reads the example lists, they make it manual, each computed read named (file:line) | (v4, unreleased) | 1 test (error, manual, junk) |
+| `repo/env-example` v4: optional and defaulted variables are listed too; the evidence names missing variables and a secret-looking value together (jherr); no variables read is n/a | tightened | 2 tests |
+| Severity must → should, each "back to must when it has the labels": lockfile, readme, cache-components, media-storage, vulns, tracked-secrets, secrets-history, env-vars, secret | severity | — |
+| `security-source/secrets-history` strength external → substance | editorial | — |
+
 **`level` review.** App-level (run per app folder): agents-md, deps-current, vulns, lockfile, readme, every nextjs and
 payload item, domain-glossary. Repo-level (once): lint, typecheck, lint-rules (one worktree, one install for the repo),
 gitignore, no-env, tracked-secrets, secrets-history, duplication, shared-code, env-example, description, homepage,
@@ -163,7 +177,7 @@ it reads the asset's own files, so per app it would miss an example at the works
 an app's own AGENTS.md/CLAUDE.md wins; else the nearest tracked one above it, which passes for the app only when it names
 the app's folder or package name and shows the app's commands. The root holds shared rules and points to each app.
 
-## 4. Do the secrets and vulnerability items belong in Safe? (verdict, not moved)
+## 4. Do the secrets and vulnerability items belong in Safe? (verdict; moved in PR 80)
 
 | Item | Verdict | Why |
 |---|---|---|
@@ -181,58 +195,123 @@ These moves need a Safe pack that reads the repo (e.g. `security-code`, `runs_on
 
 ## 5. Precision (repo corpus)
 
-Corpus: 29 public repos, full clones, checked 2026-12-12 (agent-proposed labels; **a person confirms each before they
-count**). Next 15/16 apps, 16 Payload 3 sites, three monorepos checked at their app folder; for cache-components 5 more
-repos with it on, and a grep of 21 shallow clones. Repos and SHAs: 9d8dev/pay 6000856b6b, PipedreamHQ/mcp-chat
-829317e968, SSWConsulting/SSW.Rules 232512d10b, Shatlyk1011/food-delivery-app e45e7cc97e, UoaWDCC/aspa-portal-v3
-a023bf20bc, UoaWDCC/ausco 27f2cba155, UoaWDCC/wdcc-website-v4 bd2b95cb3b, aliasvault/website 4840ef9af8,
-aurorascharff/next16-airline b421fc6d83, aurorascharff/next16-commerce cb8a061b93, brijr/payload-starter 84714a39eb,
-d1rshan/tsuki 782ad1f6d8 (apps/web), divyamdotfoo/studio-cms-platform 99d1395b60, fluid-design-io/payload-better-auth-starter
-94d5165484, fredrikburmester/streamystats 40a9cae4a4 (apps/nextjs-app), get-starter/payload-nextjs-intl-shadcn-starter
-3f1fa98dc2, haroldadmin/atproto-browser 96f5011703, jherr/payload-3.0-movies 8e0ce27a71, leerob/ncaam 99878b8439,
+**Method.** 29 public repos at fixed SHAs (list below). An agent proposed each label from the repo's files; an
+independent verifier re-checked every label at the same SHAs, without running any repo's code, and changed six
+(scratchpad report `labels/built-well.md`, 2026-12-12). Only its verdicts count here: **M** confirmed met, **N**
+confirmed not met, **P** needs a person (never counted). The four musts that have the label counts were then
+**re-measured**: their current checks were run on every repo at its SHA (shallow clones, deleted afterwards), and each
+state was compared with the confirmed labels. A label was never changed to reach a count.
+
+Repos and SHAs: 9d8dev/pay 6000856b6b, PipedreamHQ/mcp-chat 829317e968, SSWConsulting/SSW.Rules 232512d10b,
+Shatlyk1011/food-delivery-app e45e7cc97e, UoaWDCC/aspa-portal-v3 a023bf20bc, UoaWDCC/ausco 27f2cba155,
+UoaWDCC/wdcc-website-v4 bd2b95cb3b, aliasvault/website 4840ef9af8, aurorascharff/next16-airline b421fc6d83,
+aurorascharff/next16-commerce cb8a061b93, brijr/payload-starter 84714a39eb, d1rshan/tsuki 782ad1f6d8 (apps/web),
+divyamdotfoo/studio-cms-platform 99d1395b60, fluid-design-io/payload-better-auth-starter 94d5165484,
+fredrikburmester/streamystats 40a9cae4a4 (apps/nextjs-app), get-starter/payload-nextjs-intl-shadcn-starter 3f1fa98dc2,
+haroldadmin/atproto-browser 96f5011703, jherr/payload-3.0-movies 8e0ce27a71, leerob/ncaam 99878b8439,
 makerkit/nextjs-saas-starter-kit-lite 9ff430df9c (apps/web), miantiao-me/aigc-weekly 422096a1a6, nextjs/saas-starter
 6e33e58b1e, payloadcms/website b84732fc8b, sparanoid/sts cad610d84f, tegonal/cv-manager 0a60a260f6, vercel/chatbot
-a8989b522f, vercel/commerce f7521d57d2, wei/socialify c0e59333bd, x1xhlol/lucasvalbuena.com 4a92948176. The full report,
-with every repo's label and note per must, is in the session notes (`built-well-precision.md`).
+a8989b522f, vercel/commerce f7521d57d2, wei/socialify c0e59333bd, x1xhlol/lucasvalbuena.com 4a92948176; for
+cache-components also rohittcodes/luno, kirkwat/portfolio-blog, 47vigen/cheghadr, claireso/journal, goncy/salancy.
 
-**Result: no must reaches the bar yet** (≥ 5 met and ≥ 5 not-met labels, zero false positives). Measured before the fixes
-below (at 0fc9be8); "after" is what this branch changed, each corpus case reproduced as a fixture test, **not re-measured
-on the corpus**.
+**The bar** (owner, 2026-12-12): a must ships as must in v1 only with zero false positives on ≥ 5 confirmed met and
+≥ 5 confirmed not-met labels; otherwise as should, with a `severity` changelog entry ("back to must when it has the
+labels").
 
-| Must | Met | Not met | ? | FP (before) | FP fixed here | Bar | What's left |
-|---|---|---|---|---|---|---|---|
-| code-quality/agents-md v5 | 4 | 25 | 0 | 2 | 2 (env lines in a bash block; a dependency's bin) | no: 4 met | one more met label; streamystats fails for `tmux`, arguably a system tool |
-| code-quality/no-env | 24 | 0 | 4 | 0 | — | no: 0 clear not-met | a person decides whether template `.env*` files (empty secrets, local demo keys) are not met; proposal in §4: merge into tracked-secrets |
-| code-quality/tracked-secrets | 31 | 0 | 0 | 8 | 6 of 8 (placeholder DB URLs, PEM header without a key, variable names and `{env:X}`) | no: 0 not-met at HEAD | tegonal's dev-only `rpc_secret` in garage.toml still fails (a person decides); `CRON_SECRET=a-bunch-of-random-text-and-numbers` still fails on purpose: hyphenated words can't be told from a diceware passphrase (review of PR 79); not-met labels need repos with a real leaked key (fixtures only) |
-| code-quality/secrets-history | 16 | 6 | 4 | 3 | 0 | no: 3 FP | gitleaks' default rules: a test fixture, a truncated example key, a multi-line match on an empty `KEY=` (the threshold is "any gitleaks default finding"; fix: skip test files' fake values and the empty-value run-on, as v4 did for one shape) |
-| code-quality/vulns | 0 | 29 | 0 | 0 | — | no: 0 met | every lockfile in the wild has a critical/high OSV advisory today (cross-spawn@7.0.6, GHSA-ghv9-86vm-4v8m); a met label needs a freshly updated repo |
-| code-quality/lockfile (new) | 28 | 1 | 0 | 0 (1 false n/a) | the false n/a (pnpm `catalog:`) | no: 1 not-met | not-met cases are rare in public repos |
-| repo/readme | 19 | 4 | 1 | 4 | 4 (prose read as commands, Docker self-host READMEs, a command in three sections) | no: 4 not-met | one more not-met label |
-| repo/env-example | 11 | 17 | 2 | 2 | 2 (a commented-out placeholder; an all-zero emulator key) | after the fixes, likely; re-measure | threshold question: 7 repos miss only variables with a default (`??`, `||`); the why is about crashes |
-| nextjs/apis-current | 18 | 9 | 1 | 6 | 0 | no: 6 FP | the sync request-API heuristic: `.then` on the Promise, an already-awaited value typed `Awaited<…>`, `URLSearchParams` in a route handler, a helper's own `params`, opengraph-image params on 15 (sync until 16), a 15.0.0 canary that predates async params (`versionOf` normalises canaries, an SDK fix) |
-| nextjs/cache-components | 13 | 0 | 0 | 0 | — | no: 0 not-met | no violation in 23 repos with cacheComponents on; not-met only from fixtures |
-| nextjs/env-vars | 24 | 1 | 0 | 2 | 0 | no: 2 FP | a Datadog RUM client token (public by design) called a secret by its name; a `'1'/''` flag derived from a secret in next.config `env`. Fix: a list of browser tokens public by design (RUM client tokens, publishable keys), and read whether the inlined value is the secret or a boolean |
-| payload/media-storage | 9 | 3 | 1 | 1 | 0 | no: 1 FP | a per-collection ternary value (`media: prod ? { generateFileURL } : true`) isn't read; aliasvault (self-hosted, mounted volume) is a threshold question |
-| payload/migrations | 5–6 | 5 | 1 | 2 + 1 probable | 3 (MongoDB is n/a; a workflow's `pnpm db:migrate`; `push: true`, which Payload's SQL adapters ignore in production, `packages/db-postgres/src/connect.ts:129`) | after the fixes, likely; re-measure | sparanoid/sts's build command lives in Vercel's settings (a person) |
-| payload/secret (new) | 12 | 1 | 1 | 0 | — | no: 1 not-met | lucasvalbuena's `?? 'dev-only…'` with a production guard is not met by the threshold, met by the why: a person decides |
+| Must (version) | M | N | P | Re-measured on the corpus | Bar | v1 severity |
+|---|---|---|---|---|---|---|
+| code-quality/agents-md (v6) | 5 | 24 | 0 | 29/29 match; 0 FP, 0 FN | met | **must** |
+| repo/env-example (v4) | 8 | 17 | 2 | 25/25 labelled match; 0 FP, 0 FN | met | **must** |
+| nextjs/apis-current (v3) | 17 | 11 | 0 | 28/28 match; 0 FP, 0 FN | met | **must** |
+| payload/migrations (v4) | 6 | 5 | 1 | 11/11 match (9d8dev, not met, also fails); 0 FP | met | **must** |
+| code-quality/lockfile (v2) | 28 | 1 | 0 | not re-run (recorded: 0 FP after the `catalog:` fix) | 1 not-met | should |
+| repo/readme (v5) | 19 | 4 | 1 | not re-run (4 recorded FPs fixed by tests) | 4 not-met | should |
+| nextjs/cache-components (v5) | 13 | 0 | 0 | recorded 0 FP | 0 not-met | should |
+| payload/media-storage (v4) | 9 | 3 | 1 | recorded 1 FP (a ternary), not fixed | 3 not-met, 1 FP | should |
+| security-source/tracked-secrets (v5) | 25 | 4 | 0 | not re-run | 4 not-met | should |
+| security-source/secrets-history (v5) | 20 | 4 | 5 | recorded 3 FP (gitleaks default rules) | 4 not-met, FP | should |
+| security-source/vulns (v3) | 0 | 29 | 0 | recorded 0 FP | 0 met | should |
+| security-source/env-vars (v3) | 26 | 1 | 0 | recorded 2 FP, not fixed | 1 not-met, FP | should |
+| security-source/secret (v2) | 14 | 1 | 1 | recorded 0 FP | 1 not-met | should |
 
-**Cells that silently didn't run** (engine asks E5, E6): a `payload` range of `latest` (9d8dev/pay, food-delivery-app)
-matches no stack, so none of the payload items ran; pnpm `catalog:` ranges (makerkit) match no `next` stack either.
+"M" for media-storage and secret counts 9d8dev and food-delivery-app, whose `payload: latest` keeps the engine from
+running payload items (E5); their labels are confirmed, but the check's result there is from a direct run.
 
-**What this means for the release:** every Built well must ships as "not verified" until a person confirms the labels
-and the corpus is extended for the musts short of not-met (or met) cases. Items with zero false positives on the corpus
-(vulns, lockfile, payload/secret, cache-components, no-env) are blocked only by label counts; the rest also need the fixes
-listed above.
+**Per-repo labels (verifier's verdicts)**
 
-## 6. Open questions and engine asks
+- **agents-md.** M: brijr, socialify, aigc-weekly, lucasvalbuena, streamystats (verifier changed N→M: the root
+  CLAUDE.md names apps/nextjs-app and shows every command; `tmux` is a system tool). N: SSW.Rules (no `test` shown),
+  next16-airline, next16-commerce, tsuki, makerkit (no command), and the 19 repos without any AGENTS.md/CLAUDE.md
+  (9d8dev, aliasvault, divyam, fluid, get-starter, haroldadmin, jherr, ncaam, saas-starter, payloadcms, mcp-chat, food,
+  sts, tegonal, aspa, ausco, wdcc, chatbot, commerce).
+- **env-example.** M: 9d8dev, brijr, get-starter, saas-starter, ausco, commerce, food, tegonal. no longer M (were
+  vacuous M): ncaam is n/a (reads no variable); haroldadmin is an error, as it reads them only through `env(name)`,
+  which can't be listed (a person labels it). N: jherr (verifier changed M→N: optional `BLOB_READ_WRITE_TOKEN` unlisted, the same
+  rule as the 7 "optional" repos), streamystats, payloadcms, SSW.Rules, sts, aigc-weekly, divyam, aspa, lucasvalbuena,
+  aliasvault, next16-airline, next16-commerce, wdcc, chatbot, mcp-chat, socialify, fluid. P: tsuki (verifier changed
+  N→P: `DATABASE_URL` is in `.secrets/neon.env.example`), makerkit (a committed apps/web/.env lists the public
+  variables, not CAPTCHA_SECRET_TOKEN).
+- **apis-current.** M: next16-airline, next16-commerce, streamystats, wdcc, commerce, jherr, 9d8dev, haroldadmin,
+  saas-starter, sts, SSW.Rules, tegonal, ausco, chatbot, aigc-weekly, food, aspa. N: fluid (verifier changed M→N:
+  `priority` on next/image through an alias), socialify (runtime `'edge'`), aliasvault and mcp-chat (`next lint`,
+  `priority`), payloadcms (sync searchParams), get-starter (webpack config, `next build` on 16), brijr, tsuki, ncaam,
+  divyam, lucasvalbuena (`priority`).
+- **migrations.** M: aliasvault, tegonal (prodMigrations), jherr, aigc-weekly, divyam, lucasvalbuena (deploy runs
+  `payload migrate`). N: brijr, fluid, get-starter, wdcc (pg, no migrations), aspa (never migrated on deploy); 9d8dev
+  (not run by the engine, E5). n/a: payloadcms, ausco, food (MongoDB). P: sts (`build:db` migrates, `build` doesn't;
+  the Vercel build command is in its settings).
+- **lockfile.** N: get-starter (no lockfile). M: the other 28 (makerkit's `catalog:` pins confirmed).
+- **readme.** N: tsuki, ncaam, makerkit's app, wdcc. P: ausco (a BUGS list on top, never says what it is). M: the
+  other 19.
+- **cache-components.** M: next16-airline, next16-commerce, tsuki, fluid, streamystats, haroldadmin, ncaam, mcp-chat,
+  chatbot, cheghadr, journal, salancy, portfolio-blog (+ makerkit, not run). n/a: luno. N: none found.
+- **media-storage.** M: wdcc, jherr, payloadcms, tegonal, fluid, aigc-weekly, brijr, ausco, divyam (+ 9d8dev).
+  N: get-starter, aspa, lucasvalbuena (+ food). P: aliasvault (sqlite and disk uploads on a mounted Docker volume).
+  n/a: sts.
+- **tracked-secrets** (v4 rule, a tracked env file a program loads). N: brijr (`.env.docker`), tegonal
+  (`docker-compose/.env`), aspa (`.env.development`), makerkit (`apps/web/.env*`): the verifier changed all four
+  from M; none is a live key. M: the other 25.
+- **secrets-history.** N: jherr (a pulled `.env.production`), saas-starter (Stripe test keys in the README), ausco
+  (a MongoDB URI with credentials), brijr (a billing-portal token in a saved HTML page). P: commerce and streamystats
+  (verifier changed N→P: a CORS-scoped storefront token; a self-host default SECRET_KEY_BASE), get-starter (a sample's
+  generated secret), payloadcms (a third party's expired JWT in a docs dump), tegonal (dev-only keys). M: the other 20.
+- **vulns.** N: all 29 (critical/high advisories in every lockfile on 2026-12-12; get-starter has no lockfile).
+- **env-vars.** N: streamystats (a non-public variable read in a client component). M: the other 26.
+- **secret.** N: jherr (`|| 'set-a-secret-in-your-env'`). P: lucasvalbuena (a literal fallback, but production throws
+  without the variable). M: the other 12 run + 9d8dev and food.
 
-**For the owner**
-1. **Safe moves** (section 4): create a repo-reading Safe pack and move vulns, tracked-secrets (with no-env as alias), secrets-history, nextjs/env-vars, payload/secret?
-2. **Strength of musts:** `secrets-history` and `vulns` are `must` with `strength: external`. The README calls a run of a tool `substance`; gitleaks and OSV matching run here, so I'd call secrets-history `substance` and keep vulns `external` (OSV's verdict). The architecture doc says external verdicts are never must (for Observatory/SSL Labs). Is OSV's advisory data the exception, as I propose?
-3. **New musts from the proposals:** `payload/auto-login` is a clear security exposure but rare on real repos, so it can't reach 5 not-met labels; ship it as must with fixtures only, or as should until the corpus finds cases?
-4. **Community health files** beyond SECURITY.md: confirm they stay out of the standard (open-source concerns).
-5. **`repo/env-example`** passes a repo that reads no variable ("the code reads no environment variables"): by the "never pass because the thing is absent" rule it should be `na`. A result change (pass → na); which changelog kind? None fits exactly; I left it.
-6. **The web app's catalog** (`apps/web`, `bun scripts/catalog.ts`) isn't regenerated here, to avoid conflicts with the other area branches: regenerate once in the serial step.
+**Labels that need a person:** env-example tsuki, makerkit, haroldadmin; migrations sts; readme ausco; media-storage aliasvault;
+secrets-history commerce, streamystats, get-starter, payloadcms, tegonal; secret lucasvalbuena. Also for a person:
+the verifier's six label changes listed above.
+
+## 6. Decisions (owner's rule, 2026-12-12) and engine asks
+
+The rule: take the answer the cited source supports; where it is silent, the one that never passes what it couldn't
+measure.
+
+1. **Safe moves:** done in PR 80 (`security-source`). Every moved item is should in v1 by the bar (section 5).
+2. **vulns: the rule and the "every lockfile has an advisory" case.** The rule stays "a critical or high advisory,
+   fixed or not". OWASP Top 10:2025 A03 (Description, "You are likely vulnerable if") counts software that is
+   vulnerable, unsupported or out of date, with no fix-available condition, and says to migrate when patching isn't
+   possible (How to prevent). GitHub's Dependabot alerts (About Dependabot alerts, Understanding alerts) show the
+   fixed version "when available", so an alert stands without one. When every lockfile has one, the item fails and
+   says so: each advisory with the version that fixes it, or "no fixed version yet". It never passes. Strength stays
+   `external`, since the verdict rests on OSV's advisory data. It ships as should because there are 0 confirmed met labels.
+3. **secrets-history strength:** `substance`, not `external`. packs/README.md (Strength) calls a run of the tool
+   substance, and this item runs gitleaks itself.
+4. **payload/auto-login:** a must needs real labels, and fixtures alone don't count. The item would ship as **should**.
+   Its basis is Payload's docs, Authentication › Auto-Login: "The recommended way to use this feature is behind an
+   Environment Variable" (the example guards it with `NODE_ENV === 'development'`). It isn't built on this branch:
+   it is a new item, left as a follow-up.
+5. **Community health files beyond SECURITY.md:** they stay out. GitHub's community health files serve public
+   repositories that take outside contributions, which no source requires of a business's site. SECURITY.md is in
+   (should) for its reporting channel.
+6. **env-example on a repo that reads no variables:** `na`. There is nothing to list, and a pass would claim an
+   example it never checked. The changelog kind is `tightened`, the nearest of the defined kinds: fewer repos count
+   as met, though none becomes not met.
+7. **env-example and optional variables:** listed too. jherr's optional `BLOB_READ_WRITE_TOKEN` is not met, like the 7
+   repos whose only missing variables have defaults. The `why` now says a defaulted variable is otherwise never found.
+8. **The web app's catalog** is regenerated on this branch (`apps/web`, `bun scripts/catalog.ts`).
 
 **Engine asks (for the engine session; written precisely, not done here)**
 - E1 `engine/core/catalog/model.ts` `fixtureProblems`: `codeOf` follows a pack's shared modules, so an item whose own code never returns `na` is asked for an `na` fixture because a sibling's helper in the same module does: `code-quality/typecheck` (via `repo-run.ts` → `linters.ts`), `payload/live-preview` and `payload/redirects` (via `apps.ts`'s `perPayloadAppOrNa`, which they don't call). Fix: scan only the functions the item's script reaches, or accept an `// returns-na: no` marker in the item's check.ts.
@@ -241,6 +320,7 @@ listed above.
 - E5 stack matching: a `payload` (or any) dependency range of `latest`, or a pnpm `catalog:` range, matches no `stacks`
   entry, so the stack's items silently don't run. Read the version from the lockfile (as `framework-current` does), and
   never drop a stack item silently: an unreadable range is an `error` on the cell.
-- E6 `versionOf` (`engine/sdk/code/next.ts`) normalises `15.0.0-canary.53` to 15.0.0, so a canary before a release meets
-  `>=15` and `apis-current` holds it to 15's async params.
+- E6 done here (`fix(sdk)`): `versionOf` keeps a range's prerelease tag (`15.0.0-canary.53`), and `atLeast` takes the
+  first prerelease of each channel that had a change. Only `nextjs/apis-current` calls them. The stack match (E5) still
+  reads ranges itself.
 - E4 `standards sources`: 33 locked pages of these packs read as changed (likely dynamic page bytes). A content-only hash (main text, without navigation and build ids) would make "changed" mean changed.

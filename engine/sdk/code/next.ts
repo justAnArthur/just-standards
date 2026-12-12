@@ -97,7 +97,7 @@ export async function rangeOf(app: NextApp, co: Checkout) {
   return (name && name !== 'default' ? workspace?.catalogs?.[name] : workspace?.catalog)?.next
 }
 
-/** The `next` version the app runs: the installed one in a local checkout, else the lowest its range allows. Undefined for `latest` and the like. */
+/** The `next` version the app runs: the installed one in a local checkout, else the lowest its range allows, a prerelease tag kept. Undefined for `latest` and the like. */
 export async function versionOf(app: NextApp, co: Checkout) {
   if (co.local) {
     const installed = Bun.file(join(co.where, app.root, 'node_modules/next/package.json'))
@@ -106,15 +106,41 @@ export async function versionOf(app: NextApp, co: Checkout) {
       if (version) return version
     }
   }
-  const found = (await rangeOf(app, co))?.match(/\d+(\.\d+){0,2}/)?.[0]
+  const found = (await rangeOf(app, co))?.match(/(\d+(?:\.\d+){0,2})(-[0-9A-Za-z.-]+)?/)
   if (!found) return undefined
-  const parts = found.split('.')
+  const parts = (found[1] as string).split('.')
+  // a prerelease tag belongs to a full version: `^15.0.0-canary.53` is that canary; `15-rc` names no version
+  const prerelease = parts.length === 3 ? (found[2] ?? '') : ''
   while (parts.length < 3) parts.push('0')
-  return parts.join('.')
+  return parts.join('.') + prerelease
 }
 
-/** Whether `version` is `min` or later; an unknown version counts as the latest. */
-export const atLeast = (version: string | undefined, min: string) => version === undefined || Bun.semver.order(version, min) >= 0
+/** `canary.171` → channel `canary`, number 171; `rc` → `rc`, 0. */
+const prereleaseOf = (version: string) => {
+  const tag = version.match(/^[^-]*-([A-Za-z]+)\.?(\d*)/)
+  return tag ? { channel: tag[1] as string, number: Number(tag[2] || 0) } : undefined
+}
+
+/**
+ * Whether `version` has what arrived in `since`: a release (`16.0.0`), or the first prerelease of each channel that
+ * had it, all of one release (`['15.0.0-canary.171', '15.0.0-rc.1']`). Release channels aren't ordered by time
+ * (15.0.0-rc.0 was cut months before 15.0.0-canary.171), so a prerelease of that release counts only from the first
+ * one named for its own channel; a channel not named never does. Any later release has it, and an unknown version
+ * counts as the latest.
+ */
+export function atLeast(version: string | undefined, since: string | readonly string[]) {
+  if (version === undefined) return true
+  const firsts = typeof since === 'string' ? [since] : since
+  const release = (firsts[0] as string).replace(/-.*/, '')
+  const order = Bun.semver.order(version.replace(/[-+].*/, ''), release)
+  if (order !== 0) return order > 0
+  const pre = prereleaseOf(version)
+  if (!pre) return true
+  return firsts.some(first => {
+    const at = prereleaseOf(first)
+    return at !== undefined && at.channel === pre.channel && pre.number >= at.number
+  })
+}
 
 /** The app's package.json scripts. */
 export async function scriptsOf(app: NextApp, co: Checkout): Promise<Record<string, string>> {
