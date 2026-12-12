@@ -1,5 +1,5 @@
 id: content
-version: 10
+version: 11
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -24,6 +24,10 @@ items:
   # runtime
   - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: editorial
+    notes: "facts marks the two items merged into it (ai-visibility/entity-facts, local-business/nap-consistent) as merged, so a waiver or pass saved under either no longer waives or passes facts. Nothing measured changed."
   - version: 10
     date: 2026-12-12
     change: moved
