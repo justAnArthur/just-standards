@@ -1,5 +1,5 @@
 id: https-redirect
-version: 1
+version: 2
 title: http:// sends visitors to https://
 label: HTTPS redirect
 why: >-
@@ -10,7 +10,7 @@ why: >-
 applies_to: [website, webapp]
 group: transport
 tags: [security]
-severity: must
+severity: should
 strength: substance
 scope: home
 layer: infra
