@@ -164,13 +164,30 @@
  },
  "merged": [
   "ai-visibility/entity-facts",
+  "brand/theme-color",
   "code-quality/no-env",
   "local-business/nap-consistent",
   "nextjs/async-request-apis",
   "nextjs/deprecated-apis",
+  "nextjs/error-pages",
+  "nextjs/lint",
   "nextjs/no-segment-config",
   "nextjs/removed-apis",
   "nextjs/use-cache-scope",
-  "repo/no-env"
+  "repo/no-env",
+  "scanners/lint-clean",
+  "security/frame-protection",
+  "security/permissions-policy",
+  "security/referrer-policy",
+  "security/server-leak",
+  "seo/url-hygiene",
+  "sharing/og-complete",
+  "sharing/og-image-size",
+  "sharing/twitter-card",
+  "website/manifest",
+  "website/not-found",
+  "website/security-headers",
+  "website/sitemap-health",
+  "website/theme-color"
  ]
 }

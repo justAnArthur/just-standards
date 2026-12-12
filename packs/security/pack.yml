@@ -1,5 +1,5 @@
 id: security
-version: 10
+version: 11
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -30,6 +30,10 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: editorial
+    notes: "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under referrer-policy, permissions-policy or server-leak (all v1, like hardening-headers) no longer counts as hardening-headers' pass: it checked one rule of three, so hardening-headers is checked again."
   - version: 10
     date: 2026-12-12
     change: moved

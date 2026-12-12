@@ -12,6 +12,7 @@ scope: crawl
 fix: propose
 requires: [sharing/og-image]
 aliases: [sharing/og-image-size]
+merged: [sharing/og-image-size]
 owner_role: seo
 basis:
   kind: source
