@@ -167,56 +167,97 @@ Status: **covered** (by an item), **partial**, **missing** (with what would cove
 
 ## 4. Precision
 
-### `cwv` (the only must): not measured
+The labels are the independent verifier's: each label the review proposed was re-checked live on 2026-12-12 from Slovakia, with curl for headers and TTFB and Chromium on a mobile viewport for the rest. Most checks were on home pages only, so a label resting only on a sampled sitemap page is "needs a person". No label was raised to reach a count. Verdicts:
+- **confirmed:** the verifier saw what the label says.
+- **disagrees:** the verifier saw the opposite.
+- **needs a person:** the verifier couldn't settle it.
 
-The bar asks for at least 5 met and 5 not-met real labels with zero false positives. It couldn't be run on 2026-12-12:
-there is no PSI key in this workspace, and PageSpeed Insights' shared keyless quota answered "Quota exceeded … Queries per day".
-- **Status:** needs the `psi-key` (or the CrUX API, E-F3) and a person to confirm labels.
-- **Known false-positive source without running it:** E-F1 (lab fallback judged against field thresholds). Until E-F1 lands, `cwv` doesn't meet the bar on sites with no CrUX data.
-- **How to label:** the label is PSI's own Core Web Vitals assessment for the page or origin (all three good at p75; INP may be missing). Proposed corpus: the 12 sites below plus 3 small business sites without CrUX data (the E-F1 case).
+### The bar
 
-### The anonymous items on 12 real sites (agent-proposed labels; a person confirms)
+A `must` ships as a must only with no false positive on at least 5 confirmed met and 5 confirmed not-met labels. Otherwise it ships as `should`, with a `severity` changelog entry: "back to must when it has the labels".
 
-Run 2026-12-12 from this Mac (Slovakia), mobile viewport, against the code in this branch. Sites: sme.sk, heise.de, nextjs.org, gov.uk, allbirds.com, wordpress.org/news, bbc.com, example.com, alza.sk, stripe.com, ikea.com/de/de, dm.de: news, government, framework docs, Shopify, WordPress, e-commerce (DE, SK), static.
+- **`cwv`** is the only `must` in the pack. It has no labels: there was no PSI key, so no field data was read, and none is invented. **It ships as `should` (pack v10, cwv v3).**
+- Every other Fast item is already `should` (`lighthouse` is `nice`), so the bar doesn't bind them. Their labels below are for false positives.
 
-None of these items is a `must`, so the bar doesn't bind them. The run's purpose was to find false positives before the free scan shows these items.
+### Labels by item (confirmed met / confirmed not met / confirmed na / disagrees / needs a person)
 
-| Item | Met | Not met | Not applicable | False positives found → fixed | Open (needs a person) |
+| Item | Met | Not met | na | Disagrees | Needs a person |
 |---|---|---|---|---|---|
-| `redirects` | 11 | 1: stripe.com (`www.stripe.com` → `stripe.com` → `/en-sk`, 2 redirects) | 0 | none | — |
-| `static-cache` | 9 | 3: dm.de (HTML uncompressed; `/scripts/head.js` `no-cache` with no validator), ikea.com (hashed scripts `max-age=21486820`, about 249 days), heise.de (hash-named images `max-age=7200, private`) | 0 | `apple-touch-icon-180x180.png` read as a content hash (heise.de) → fixed, a size isn't a hash | ikea: 249 days is under the item's year; heise: is `-6916fa7f900bf022.jpeg` a content hash? |
-| `ttfb` | 12 (slowest: stripe.com 237 ms cold, 332 ms warm) | 0 | 0 | none | no not-met site in the sample |
-| `lcp-image` | 3: allbirds, stripe, ikea (ikea with `fetchpriority`) | 4: heise.de (`<a-img>` custom element; the raw HTML names another URL than the one the script loads, read by hand), bbc.com (`loading="lazy"` on the LCP image), alza.sk (CSS background, no preload), sme.sk | 5 (text LCP): nextjs, gov.uk, wordpress, example, dm | the first version re-fetched the HTML with the checker's `get`; sme.sk answered it with a Cloudflare challenge page → fixed, the HTML is read from inside the page | sme.sk: the checker can't read its HTML outside the browser to confirm by hand |
-| `image-dimensions` | 5: nextjs, gov.uk, allbirds, bbc, ikea | 6: heise.de (11 SVG icons, 11–17 px), alza.sk (32, energy-label SVGs), dm.de (9 small graphics), stripe.com (1 PNG), sme.sk (1 weather icon), wordpress.org (1 audio icon on an old post) | 1: example.com | the first version read the CSS from a copy of the image; selectors by id or position would miss it → fixed, the image itself is read | small icons (11 px): the rule has no size floor, as web.dev has none; a person may want one |
-| `web-fonts` | 7 | 4: nextjs.org (Geist Mono `block`), bbc.com (Reith `block`), sme.sk (Material Icons, Open Sans `block`), alza.sk (Roboto `auto`) | 1: example.com | next/font's and BBC's `… Fallback` faces (`local()` only, nothing downloaded) were counted → fixed | icon fonts on `block` (sme.sk): Lighthouse flags them too |
-| `page-weight` | 4: gov.uk 201 KB, heise 860 KB, wordpress 910 KB, example | 8: nextjs (JS 696 KB), sme 2,965 KB, allbirds 7,089 KB, bbc 3,183 KB, alza 3,853 KB, stripe 3,132 KB, ikea 6,758 KB, dm 4,941 KB | 0 | none | — |
-| `modern-images` | 6 | 6: gov.uk (1 PNG), wordpress (2 oversized PNGs), bbc (`grey-placeholder.png`), sme, alza, dm (JPEG) | 0 | — | bbc.com: a placeholder PNG counted as a content image |
-| `third-party` | 9 | 3: sme.sk (`googleadservices.com/pagead/conversion.js`), stripe.com (`b.stripecdn.com` stylesheets), alza.sk (`*.rsc.cdn77.org` stylesheets) | 0 | — | stripe and alza: their own static assets on a CDN host of another domain. By the item's words (another host holds the render) they are findings; a person may call them first-party |
+| `cwv` | 0 | 0 | 0 | 0 | none measured |
+| `redirects` | 8 | 1: stripe.com (2 hops) | 0 | 0 | 3: wordpress.org/news, ikea.com/de/de (2 hops or 1, depending on the asset URL's slash); alza.sk (2 hops to m.alza.sk on a mobile UA, 1 on desktop) |
+| `static-cache` | 6 | 3: heise.de, ikea.com, dm.de | 0 | 1: allbirds.com (false negative) → **fixed** | 2: sme.sk, alza.sk (a plain client gets a challenge; the check says `error`) |
+| `ttfb` | 12 | 0 | 0 | 0 | 0 (the sample has no slow site) |
+| `lcp-image` | 3: allbirds, stripe, ikea | 3: heise.de, bbc.com, alza.sk | 5 (text LCP) | 1: sme.sk (false positive) → **fixed** | 0 |
+| `image-dimensions` | 5 (home) | 5: heise, alza, dm, stripe, sme | 1: example.com | 0 | 1: wordpress.org/news (the failing image is on a sampled post) |
+| `web-fonts` | 7 | 4: nextjs, bbc, sme, alza | 1: example.com | 0 | 0 |
+| `page-weight` | 4 | 8 | 0 | 0 | 0 |
+| `modern-images` | 6 (home; example.com vacuous) | 3: sme, alza, dm (dm's evidence was wrong) → **fixed** | 0 | 0 | 3: gov.uk, wordpress.org/news (sampled pages), bbc.com (is a grey placeholder a content image?) |
+| `third-party` | 9 (home) | 1: sme.sk | 0 | 0 | 2: stripe.com, alza.sk; decision 6c makes both "not met" by the rule, but they stay out of the confirmed count, since the verifier didn't label them |
 
-Raw results (one JSON line per site and item, both runs): `fast-precision-run-2026-12-12.ndjson` in the Stage 2 shared notes folder.
+### What the verifier found, and what changed
 
-## 5. Engine and SDK needs (for the engine session; nothing changed here)
+- **`lcp-image` on sme.sk, false positive: not the challenge, a rule bug.**
+  - Run again with the challenge fix in place, the check still failed. The cause was the parser: the served HTML's `srcset` and preload `imagesrcset` write `…jpg 150w,https://…` with no space after the comma, and the check split candidates only on a comma followed by a space.
+  - **Fix:** `srcsetUrls` in `just-standards/sdk/site` parses a srcset as the HTML standard does: a URL is a run of non-space characters, so Cloudinary's `w_100,h_100` stays whole.
+  - **Tests:** a regression test from sme.sk's markup fails before the fix and passes after; the SDK has its own test. Live on 2026-12-12, sme.sk now passes ("in the HTML as served, not lazy, fetchpriority=high").
+- **`static-cache` on allbirds.com, false negative.**
+  - Only the first 4 unhashed scripts and stylesheets were read, so `/checkouts/internal/preloads.js` (`no-store`, no validator) was missed.
+  - **Fix:** every unhashed script and stylesheet is read. Each is set up on its own, and a platform's file sits beside the theme's.
+  - Hashed assets stay a sample of 6, a couple of each kind: one build names them and one rule caches them. The evidence now says "2 sampled of the 5 hashed assets" when it is a sample. Tests fail before and pass after.
+- **`modern-images` on dm.de: right verdict, wrong evidence.**
+  - The check fetched each image again and judged that response. Cloudinary's `f_auto` sent the checker a JPEG and the browser JPEG XL or WebP.
+  - **Fix:** the browser's own response type decides the format. The checker's re-read bytes count only when it got the same variant, which still catches a PNG served as `image/webp`. An image the browser recorded no response for is listed apart and never counted as the browser's: `error` when nothing measured fails.
+  - Oversizing now names CSS and device pixels, for example "1094×1094 shown at 112×112 CSS px (224×224 device px)". A test fails before and passes after.
+  - **Live on dm.de:** still not met, now for what the browser got: 24 oversized images, and 6 round teaser images the browser itself received as PNG or JPEG on the sampled inner pages.
 
-- **E-F1 (blocks `cwv` reaching the bar) `engine/core/checks/kinds/psi.ts` lines 86–94:** with no field data for the page or the origin, the `field` check judges Lighthouse's lab LCP and CLS against the field thresholds. PSI's own rule ("Core Web Vitals", PSI About) is that such a page can't be assessed, and a lab LCP on a simulated Moto G4 is often over 2.5 s for sites whose visitors are fast: a false "not met" on a `must`. Fix: a `field` check without field data returns `na` with the reason ("no Chrome field data: too few visits for CrUX", the CrUX methodology's "sufficiently popular"), lab numbers in the evidence as notes. Test: an answer with neither `loadingExperience.metrics` nor `originLoadingExperience.metrics` is `na`, never `fail`. (`manual` is the alternative if the owner prefers it listed for review.)
-- **E-F2 `psi.ts` `measure`:** a metric the answer lacks is silently skipped. Per PSI: INP missing → judged on LCP and CLS, and the evidence should say "INP: no data"; LCP or CLS missing → not assessable (`na`, as E-F1). Today a page with only CLS in the field can pass.
-- **E-F3 a `crux` check kind (or `psi` field-only through the CrUX API):** `chromeuxreport.googleapis.com/v1/records:queryRecord` (URL, then origin, `formFactor: PHONE`) answers in about 200 ms without running Lighthouse, so `cwv` could run on the anonymous scan with our key, within its per-minute quota. PSI stays for lab data until row 8.
-- **E-F4 the lighthouse kind (row 8)** covers the missing lab rows: LCP breakdown, legacy and duplicated JavaScript, unused JS/CSS, bfcache, layout-shift culprits beyond images. Each becomes its own `should` or `nice` item, never a must (lab).
-- **E-F5 `engine/core/checks/web/browser.ts` `Request`:** no HTTP protocol. Recording it (CDP `Network.responseReceived` `response.protocol`) would let one item check HTTP/2 or HTTP/3 (Modern HTTP insight).
-- **E-F6 the DOM facade `engine/core/checks/web/dom.ts`:** three items declare what it lacks themselves: `PerformanceObserver` (largest-contentful-paint), `document.fonts` (FontFace `display`, `status`), `document.styleSheets` with `CSSFontFaceRule`, in-page `fetch` and `location`, and `removeAttribute` on elements. They belong in the facade.
-- **E-F9 re-reading a page after a browser visit:** a firewall can let the browser in and still challenge the checker's plain `get` (sme.sk answered `get` with a 403 `cf-mitigated: challenge` "Security Verification" page). `lcp-image` first judged that page and reported a false "not met"; it now reads the HTML from inside the page. Any pack that pairs a browser visit with a `get` of the same page has the same risk; the SDK could offer `htmlAsServed(page)` for probes.
-- **E-F7 (known, Found note 7):** a browser check's `pages: [/]` resolves under the asset URL's own path, so fixtures need a trailing slash (`/none/`).
-- **E-F8 `standards validate` and `manual:`:** a `manual:` list asks for a test that expects the `manual` state (Lawful's E3). `lcp-image` had "the LCP element is the image a visitor should see first" on its list; it was dropped to keep validate clean. It belongs back once the rule asks for the list only when the script returns `manual`.
+Raw results of the review's own run: `fast-precision-run-2026-12-12.ndjson` in the Stage 2 shared notes folder. The verifier's notes: `labels/fast.md` in the product-strategy session's scratchpad.
 
-## 6. Open questions for the owner
+## 5. Engine and SDK needs
 
-1. **`cwv` is a `must` that can't reach the precision bar today**: no PSI key here and the keyless quota was spent (2026-12-12), and E-F1 makes it fail low-traffic sites on lab numbers. Keep it out of the first release (shown as a field-data item on saved sites only), or ship it once E-F1 lands and the 10 labels are measured with our key?
-2. **No field data:** `na` (doesn't apply: no real-visitor data to judge) or `manual`?
-3. **`ttfb` from where:** the checker's location decides the cold request (DNS, TLS); a US-hosted site checked from Europe pays the ocean. Keep 800 ms for every site, or measure from a region near the site's visitors?
-4. **`page-weight` 400 KiB of script:** web.dev's example is 170 KB. Keep ours (lenient, fewer findings) or follow the example?
-5. **A desktop `cwv`:** worth a second item once the CrUX API is in (E-F3)?
-6. **`third-party` and a site's own CDN:** stripe.com's `b.stripecdn.com` and alza.sk's `*.rsc.cdn77.org` serve their own stylesheets. Keep them as findings (another host does hold the render), or treat a host as first-party when it serves the site's own build (an entity map such as Lighthouse's third-party-web, an SDK addition)?
-7. **`static-cache` "a year":** ikea.com's hashed scripts are cached about 249 days. Keep the year (web.dev's number), or accept any `max-age` of 180 days or more?
-8. **`image-dimensions` and tiny icons:** a size floor (say 24 px) or none, as now?
+Done on this branch:
+- **E-F1 and E-F2**, in the `psi` kind, `engine/core/checks/kinds/psi.ts`: decision 6a.
+- **E-F6**, the DOM facade: the PR #75 review.
+- **`srcsetUrls`**, in `just-standards/sdk/site`.
+
+Still open:
+- **E-F3 a `crux` check kind** (or `psi` field-only through the CrUX API): `chromeuxreport.googleapis.com/v1/records:queryRecord` (URL, then origin, `formFactor: PHONE`) would let `cwv` run on the anonymous scan without running Lighthouse.
+- **E-F4 the lighthouse kind (row 8):** LCP breakdown, legacy and duplicated JavaScript, unused JS and CSS, bfcache, and layout-shift culprits beyond images, each as its own `should` or `nice` item.
+- **E-F5 `Request` has no HTTP protocol:** recording CDP's `response.protocol` would let an item check HTTP/2 or HTTP/3.
+- **E-F7:** `pages: [/]` resolves under the asset's own path, so fixtures need a trailing slash.
+- **E-F8:** a `manual:` list asks for a test that expects `manual`. `lcp-image`'s list was dropped for this.
+- **E-F9:** a firewall can let the browser in and challenge a plain `get`. `lcp-image` reads the HTML in the page; an SDK `htmlAsServed(page)` would serve every pack.
+- **E-F10 (new):**
+  - `firstOfSrcset` in `engine/sdk/web/site.ts` and `security/tls` split a srcset on every comma, which cuts Cloudinary URLs (`w_100,h_100`). They should use `srcsetUrls`; that is for the owners of those modules.
+  - The browser kind could record the first bytes of image responses, so `modern-images` would never need to fetch an image again.
+
+## 6. Decisions (owner, 2026-12-12)
+
+Rule: take the answer the cited source supports. Where it is silent, take the one that never passes what it couldn't measure.
+
+a. **`cwv` with no field data → `manual`, never pass, never fail.**
+   - PSI About, "Core Web Vitals": with no LCP or CLS, "the page or origin-level aggregation cannot be assessed". "Real-user experience data": with too little origin data, PSI "will be unable to show any real-user experience data".
+   - The CrUX methodology, "Eligibility", "Sufficiently popular": pages and origins under the popularity threshold "are not included". It says nothing about speed, so a low-traffic site isn't wrong for having no data.
+   - **Not `na`:** the standard applies to every site. **Not `error`:** nothing broke. **Not the lab run:** a lab LCP isn't a field measure.
+   - Implemented in the `psi` kind. With no field data for the page and the origin, or no LCP or CLS, the result is `manual`, and the lab LCP and CLS go in the evidence "for reference, not a field measure". With no INP, LCP and CLS decide and the evidence says so.
+   - Tests: `kinds.test.ts` and `cwv/check.test.ts`, which fail before and pass after. The `lighthouse` item (lab only) is unchanged.
+b. **`page-weight`'s 400 KB of JavaScript is our number, and the item says so.**
+   - web.dev "Performance budgets 101", "Establish a baseline": its 170 KB covers all critical-path resources (compressed), as "good default numbers to get you started". The 170 KB of JavaScript in "Examples of budgets" is an example.
+   - "Your first performance budget" gives a table (JS 100 KB on slow 3G) "as a starting point". No source states a JavaScript budget as a recommendation.
+   - The 1,600 KB total stays Lighthouse's target ("Avoid enormous network payloads"). The title says "our 400 KB budget", and the why and the recipe say no source states one.
+c. **A site's own CDN on another domain counts as third party.**
+   - Lighthouse, "How the Lighthouse audit for third-party code fails": "A third-party script is any script hosted on a domain that's different to the domain" of the page. The cost being measured, a new connection before the first paint, is the same whoever owns the host.
+   - Subdomains of the site's own domain stay first party.
+   - stripe.com (`b.stripecdn.com`) and alza.sk (`*.rsc.cdn77.org`) are not met by this rule. The third-party recipe says so.
+d. **`static-cache` keeps a year, so ikea.com's 249 days is not met.**
+   - web.dev "HTTP caching", "Long-lived caching for versioned URLs": `max-age=31536000`.
+   - Lighthouse "Serve static assets with an efficient cache policy", "How to cache static resources": "such as a year or longer".
+e. **`image-dimensions` keeps no size floor, so icons count.**
+   - web.dev "Optimize CLS", "Images without dimensions": "Always include width and height size attributes", with no exemption.
+   - Lighthouse's unsized-images page answers 404, so what it skips couldn't be read and isn't assumed.
+
+Still open, not part of this round:
+1. **`ttfb` from where:** one location (Europe) for every site, or a region near the site's visitors.
+2. **A desktop `cwv`:** once E-F3 is in.
 
 ## 7. Items for other areas
 

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: on a phone (390×844), the home page transfers under 1,600 KB in all (compressed, until the network is quiet) and under 400 KB of JavaScript. The evidence names the heaviest files: start there. The weight counts what loads as the page is scrolled to the end, lazy images included.
+The check passes on the PR's preview: on a phone (390×844), the home page transfers under 1,600 KB in all (compressed, until the network is quiet) and under 400 KB of JavaScript (our budget: no source states one for JavaScript alone). The evidence names the heaviest files: start there. The weight counts what loads as the page is scrolled to the end, lazy images included.
 
 ## Make what is missing
 - **JavaScript:** find what is in the bundles (`next build` output, `@next/bundle-analyzer`, `npx vite-bundle-visualizer`). Move client components that don't need state back to server components; lazy-load what is below the fold or behind a click (`next/dynamic`, `import()`): maps, galleries, date pickers, chat widgets. Replace heavy libraries used for little (moment → `Intl`/date-fns, lodash → native).

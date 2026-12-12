@@ -67,6 +67,7 @@ const short = (url: string) => tail(pathOf(url))
 export default async function modernImages(visits: Visit[], _ctx: Context): Promise<Outcome> {
   const legacy: string[] = []
   const oversized: string[] = []
+  const unrecorded: string[] = []
   let content = 0
   let read = 0
   const seen = new Set<string>()
@@ -76,17 +77,28 @@ export default async function modernImages(visits: Visit[], _ctx: Context): Prom
       if (image.width * image.height < CONTENT_AREA || seen.has(image.src)) continue
       seen.add(image.src)
       content++
-      // the bytes and type a browser's Accept gets, over the type the page's request recorded
+      // The browser's own response decides the format. Fetched again, an image's bytes show what it really is (a PNG
+      // served as image/webp), but only when that fetch got the variant the browser got: a CDN that picks the format
+      // by the client (Cloudinary's f_auto) can send the checker a JPEG and the browser a WebP or JPEG XL. When the
+      // browser's response wasn't recorded, what the checker got is only a guess at it, and is said apart.
+      const recorded = mimes.get(image.src) || undefined
       const fetched = read++ < SNIFFED ? await formatOf(image.src) : {}
-      const mime = fetched.mime ?? mimes.get(image.src) ?? ''
-      const bytes = fetched.bytes
-      if (bytes && LEGACY_BYTES.has(bytes)) {
-        legacy.push(`${short(image.src)} (${bytes}${LEGACY.test(mime) || !mime ? '' : `, served as ${mime}`})`)
-      } else if (!bytes && LEGACY.test(mime)) legacy.push(`${short(image.src)} (${mime.slice(6)})`)
+      const sameVariant = !recorded || !fetched.mime || fetched.mime === recorded
+      const mime = recorded ?? fetched.mime ?? ''
+      const bytes = sameVariant ? fetched.bytes : undefined
+      const found =
+        bytes && LEGACY_BYTES.has(bytes)
+          ? `${short(image.src)} (${bytes}${LEGACY.test(mime) || !mime ? '' : `, served as ${mime}`})`
+          : !bytes && LEGACY.test(mime)
+            ? `${short(image.src)} (served as ${mime})`
+            : undefined
+      if (found) (recorded ? legacy : unrecorded).push(found)
       const needW = image.width * visit.dpr
       const needH = image.height * visit.dpr
       if (image.naturalWidth > OVERSIZED * needW && image.naturalHeight > OVERSIZED * needH) {
-        oversized.push(`${short(image.src)} ${image.naturalWidth}×${image.naturalHeight} shown at ${Math.round(needW)}×${Math.round(needH)} device px`)
+        oversized.push(
+          `${short(image.src)} ${image.naturalWidth}×${image.naturalHeight} shown at ${Math.round(image.width)}×${Math.round(image.height)} CSS px (${Math.round(needW)}×${Math.round(needH)} device px)`,
+        )
       }
     }
   }
@@ -96,6 +108,10 @@ export default async function modernImages(visits: Visit[], _ctx: Context): Prom
       : []),
     ...(oversized.length ? [`${oversized.length} oversized: ${oversized.slice(0, SHOWN).join(', ')}${oversized.length > SHOWN ? '…' : ''}`] : []),
   ]
-  if (failures.length) return { state: 'fail', evidence: failures.join('; ') }
+  const unsure = unrecorded.length
+    ? `${unrecorded.length} more JPEG or PNG only when the checker fetched ${unrecorded.length === 1 ? 'it' : 'them'} again (the browser's own response wasn't recorded, and a CDN may send a browser another format): ${unrecorded.slice(0, SHOWN).join(', ')}${unrecorded.length > SHOWN ? '…' : ''}`
+    : ''
+  if (failures.length) return { state: 'fail', evidence: [...failures, ...(unsure ? [`not counted: ${unsure}`] : [])].join('; ') }
+  if (unsure) return { state: 'error', evidence: `couldn't tell the format the browser got: ${unsure}` }
   return { state: 'pass', evidence: `${content} content images on ${visits.length} pages, all AVIF, WebP or SVG and sized to fit` }
 }
