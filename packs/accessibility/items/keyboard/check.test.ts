@@ -22,6 +22,25 @@ const site = serve({
      <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px">
      <button>Search</button></form></main>`,
   ),
+  // the ring is drawn by a wrapper two levels up (:focus-within), which a style comparison of the element doesn't read
+  '/within/': html(
+    `<style>a,button,input{outline:none}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #1a5fb4}</style>
+     <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>Rent a car</h1><form><span class="ring"><span><label>Pick-up <input name="from"></label></span></span> <span class="ring"><span><button>Search</button></span></span></form></main>`,
+  ),
+  // a skip link keeps a transparent outline (for Windows high contrast) and shows focus by coming into view
+  '/skip/': html(
+    `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}.skip{position:absolute;top:-80px;left:8px;padding:8px;background:#ffd;color:#000}.skip:focus{top:8px;outline:2px solid transparent}</style>
+     <a class="skip" href="#main">Skip to content</a><header><nav><a href="/fleet">Fleet</a></nav></header><main id="main" tabindex="-1"><h1>Rent a car</h1><button>Search</button></main>`,
+  ),
+  // a video player in a frame takes several Tabs inside it, then focus comes back to the page
+  '/frame/': html(
+    `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}</style><header><nav><a href="/fleet">Fleet</a></nav></header>
+     <main><h1>Tour</h1><iframe title="Video" srcdoc="<button>Play</button><button>Mute</button><button>Captions</button><button>Settings</button><button>Full screen</button>"></iframe><button>Book</button></main>`,
+  ),
+  // a consent message in a frame that holds focus: nothing past it is ever reached
+  '/held/': html(
+    `<iframe title="Consent" style="position:fixed;inset:0;width:100%;height:100%" srcdoc="${'<button>Option</button>'.repeat(90)}"></iframe><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Rent a car</h1></main>`,
+  ),
 })
 afterAll(async () => {
   site.stop()
@@ -38,6 +57,21 @@ describe.skipIf(!available)('keyboard', () => {
     expect(await checkItem('accessibility/keyboard', site.url('/ring/'))).toMatchObject({
       state: 'pass',
       evidence: expect.stringContaining('Tab reaches all 4 header and form controls'),
+    })
+  })
+  test('a ring drawn by a wrapper shows in pixels, so it passes', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/within/'))).state).toBe('pass')
+  })
+  test('a skip link with a transparent outline that comes into view on focus passes', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/skip/'))).state).toBe('pass')
+  })
+  test('focus moving through a video player in a frame is not a trap', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/frame/'))).state).toBe('pass')
+  })
+  test('a frame that holds focus to the end is an error: nothing past it was checked', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/held/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('focus stayed inside a frame'),
     })
   })
   test('a radio group is one Tab stop, and a honeypot out of the Tab order is not a target', async () => {

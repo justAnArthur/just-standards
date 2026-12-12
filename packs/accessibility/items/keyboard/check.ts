@@ -9,10 +9,17 @@ declare const document: DomDocument,
   scrollY: number,
   getComputedStyle: ComputedStyleOf,
   CSSStyleSheet: StyleSheetConstructor
-declare const window: { __stdLook?: { el: DomElement; raw: string; seen: string }; __stdInvisible?: string[]; scrollTo(x: number, y: number): void }
+declare const window: {
+  __stdLook?: { el: DomElement; raw: string; seen: string }
+  __stdInvisible?: string[]
+  __stdHeld?: DomElement
+  scrollTo(x: number, y: number): void
+}
 
 const TARGETS = 20
 const SHOWN = 4
+/** Tab presses in a row inside one frame, to the end of the run, that mean focus never came back to the page. */
+const FRAME_HELD = 20
 
 interface Probe {
   /** the cookie banner's button clicked first, so Tab starts on the page itself */
@@ -22,7 +29,14 @@ interface Probe {
   tabbable: number
   /** stops whose focus style changes only in ways nobody sees: a transparent outline or shadow */
   invisible?: string[]
+  /** stops whose pixels differ focused and blurred: focus a visitor sees, wherever its style is drawn */
+  drawn?: string[]
 }
+
+/** A stop's name as the engine's Focus gives it, and its tag: how the probe's pixel verdicts find the recorded stops. */
+const stopKey = (tag: string, text: string) => `${tag}|${text}`
+/** Pixels around the element a focus ring may be drawn in (an outline offset, a parent's :focus-within). */
+const PAD = 8
 
 /** In the page: marks what Tab must reach, the visible header links and buttons and the form controls of the first two screens. */
 function markTargets(max: number) {
@@ -131,18 +145,71 @@ function look(last: boolean) {
   return last ? [...new Set(window.__stdInvisible ?? [])] : []
 }
 
+/** In the page: the focused element's box, its name as the engine records it and as `look` labels it; null when no box shows. */
+function focusedBox() {
+  let el = document.activeElement
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+  if (!el || el === document.body || el.id === '__std-look' || el.tagName === 'IFRAME') return null
+  const box = el.getBoundingClientRect()
+  if (box.width < 2 || box.height < 2 || box.bottom <= 0 || box.right <= 0 || box.top >= innerHeight || box.left >= innerWidth) return null
+  const field = el as DomField & { title?: string }
+  const text = String(
+    el.innerText || el.getAttribute('aria-label') || field.labels?.[0]?.innerText || field.placeholder || field.value || el.getAttribute('title') || field.name || '',
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+  const label = String(el.innerText || el.getAttribute('aria-label') || el.tagName)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40)
+  return { x: box.left, y: box.top, width: box.width, height: box.height, tag: el.tagName.toLowerCase(), text, label, vw: innerWidth, vh: innerHeight }
+}
+
+/**
+ * Whether focus on the element Tab just reached shows in pixels: the area around it focused, then blurred (the caret
+ * hidden), then focused again so Tab goes on from it. Only a difference counts: a ring drawn by a parent, a pseudo
+ * element or anything the style comparison doesn't read.
+ */
+async function drawnFocus(page: Page) {
+  const box = await page.evaluate(focusedBox)
+  if (!box) return
+  const x = Math.max(0, Math.floor(box.x - PAD))
+  const y = Math.max(0, Math.floor(box.y - PAD))
+  const clip = { x, y, width: Math.min(box.vw, Math.ceil(box.x + box.width + PAD)) - x, height: Math.min(box.vh, Math.ceil(box.y + box.height + PAD)) - y }
+  if (clip.width < 2 || clip.height < 2) return
+  const shot = () => page.screenshot({ clip, animations: 'disabled', caret: 'hide' })
+  const focused = await shot()
+  await page.evaluate(() => {
+    const held = document.activeElement
+    window.__stdHeld = held ?? undefined
+    held?.blur?.()
+  })
+  const blurred = await shot()
+  await page.evaluate(() => window.__stdHeld?.focus())
+  return { ...box, drawn: !focused.equals(blurred) }
+}
+
 export async function probe(page: Page): Promise<Probe> {
   const dismissed = await closeBanner(page)
   const marked = await page.evaluate(markTargets, TARGETS)
   await page.evaluate(fromTheTop)
+  const drawn = new Set<string>()
+  const labels = new Set<string>()
   for (let i = 0; i < LOOKS; i++) {
     await page.keyboard.press('Tab')
     await page.evaluate(look, false)
+    const pixels = await drawnFocus(page)
+    if (pixels?.drawn) {
+      drawn.add(stopKey(pixels.tag, pixels.text))
+      labels.add(`"${pixels.label}" (${pixels.tag})`)
+    }
   }
   await page.evaluate(() => document.activeElement?.blur?.())
-  const invisible = await page.evaluate(look, true)
+  // a transparent outline beside a ring drawn some other way (a parent, a pseudo element, the box moving into view) is fine
+  const invisible = (await page.evaluate(look, true)).filter(label => !labels.has(label))
   await page.evaluate(() => document.getElementById('__std-look')?.remove())
-  return { ...dismissed, ...marked, invisible }
+  return { ...dismissed, ...marked, invisible, drawn: [...drawn] }
 }
 
 const name = (stop: Focus) => `"${stop.text || stop.href || stop.tag}" (${stop.tag})`
@@ -151,7 +218,8 @@ const name = (stop: Focus) => `"${stop.text || stop.href || stop.tag}" (${stop.t
 function trapOf(stops: Focus[], tabbable: number) {
   for (let i = 2; i < stops.length; i++) {
     const [a, b, c] = [stops[i - 2]!, stops[i - 1]!, stops[i]!]
-    if (a.none || a.key !== b.key || b.key !== c.key) continue
+    // focus moving inside a frame (a video player's controls) leaves the page's focus on the frame: not a trap
+    if (a.none || a.frame || a.key !== b.key || b.key !== c.key) continue
     // A native date or time input takes a Tab per part (day, month, year): three in a row is normal there, four is a trap.
     if (a.tag === 'input' && stops[i + 1]?.key !== a.key) continue
     return `focus stays on ${name(a)}`
@@ -166,9 +234,15 @@ function trapOf(stops: Focus[], tabbable: number) {
 /** Tab reaches the header's links and buttons and the first forms' controls, every stop shows focus, and nothing traps it. */
 export default async function keyboardNav([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   const stops = visit?.keyboard ?? []
-  const { targets, tabbable, dismissed, invisible = [] } = (visit?.probe ?? { targets: [], tabbable: 0 }) as Probe
+  const { targets, tabbable, dismissed, invisible = [], drawn = [] } = (visit?.probe ?? { targets: [], tabbable: 0 }) as Probe
   const on = stops.filter(stop => !stop.none)
   if (on.length === 0) return { state: 'fail', evidence: `${stops.length} Tab presses focused nothing on the page` }
+  // focus held inside a frame to the end (a consent message in an iframe the banner closer can't reach): what is beyond
+  // it was never seen, so nothing can be said about it
+  const held = stops.length - stops.findLastIndex(stop => !(stop.frame && stop.key === stops.at(-1)?.key)) - 1
+  if (held >= FRAME_HELD)
+    return { state: 'error', evidence: `focus stayed inside a frame for the last ${held} of ${stops.length} Tab presses; the check can't look into it or past it` }
+  const seen = new Set(drawn)
 
   const failures: string[] = []
   const reached = new Set(on.map(stop => stop.target).filter(Boolean))
@@ -181,7 +255,13 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
         .join(', ')}${missed.length > SHOWN ? ` and ${missed.length - SHOWN} more` : ''}`,
     )
   }
-  const unseen = [...new Map(on.filter(stop => !stop.frame && (!stop.shown || stop.changes === false)).map(stop => [stop.key, stop])).values()]
+  const unseen = [
+    ...new Map(
+      on
+        .filter(stop => !stop.frame && (!stop.shown || (stop.changes === false && !seen.has(stopKey(stop.tag, stop.text)))))
+        .map(stop => [stop.key, stop]),
+    ).values(),
+  ]
   if (unseen.length) {
     const why = (stop: Focus) => (stop.shown ? '' : ', off screen')
     failures.push(
