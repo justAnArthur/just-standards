@@ -45,7 +45,7 @@
   "seo/image-alt": "accessibility/alt-text",
   "seo/url-hygiene": "seo/sitemap",
   "sharing/og-complete": "sharing/og-tags",
-  "sharing/og-image-size": "sharing/og-image",
+  "sharing/og-image-size": "sharing/og-image-shape",
   "sharing/twitter-card": "sharing/og-tags",
   "website/canonical-host": "seo/canonical-host",
   "website/charset": "content/charset",
