@@ -1,0 +1,31 @@
+id: redirects
+version: 1
+title: The home page answers after at most one redirect
+label: redirects
+why: >-
+  every redirect is another round trip before the page starts to load, a few hundred milliseconds each on a phone; a
+  visitor sent from the bare domain to www, then to a language, then to a trailing slash waits for all of them
+applies_to: [website, webapp]
+group: lab
+tags: [performance]
+severity: should
+strength: substance
+scope: home
+layer: infra
+preview: false
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Optimize Time to First Byte"
+      url: "https://web.dev/articles/optimize-ttfb"
+      type: official-docs
+      section: Avoid multiple page redirects
+    - title: "Chrome for Developers (Lighthouse): Avoid multiple page redirects"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/redirects"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: script

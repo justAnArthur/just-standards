@@ -1,0 +1,40 @@
+id: lcp-image
+version: 1
+title: The main image is in the HTML and not lazy-loaded
+label: LCP image
+why: >-
+  the largest image on a phone's first screen is the Largest Contentful Paint for most pages; when a script or a stylesheet
+  has to run before the browser finds it, or it is lazy-loaded, it starts late and the page feels slow however fast the
+  server is
+applies_to: [website, webapp]
+group: lab
+tags: [performance]
+severity: should
+strength: substance
+scope: home
+layer: site
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Optimize Largest Contentful Paint"
+      url: "https://web.dev/articles/optimize-lcp"
+      type: official-docs
+      section: 1. Eliminate resource load delay
+    - title: "web.dev: Browser-level image lazy loading for the web"
+      url: "https://web.dev/articles/browser-level-image-lazy-loading"
+      type: official-docs
+      section: Always eager-load images visible in the first viewport
+    - title: "Chrome for Developers: Performance insights (LCP request discovery)"
+      url: "https://developer.chrome.com/docs/performance/insights"
+      type: official-docs
+      section: LCP request discovery
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: browser
+  pages: [/]
+  viewport: mobile
+  # the probe reads the browser's own LCP entry before any scroll or click; the judge re-reads the HTML as served
+  script: check.ts

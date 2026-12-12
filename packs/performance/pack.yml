@@ -1,22 +1,30 @@
 id: performance
-version: 8
+version: 9
 strict: true
 title: Performance
-description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page''s weight, console errors, render-blocking third parties and image formats.'
+description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page''s weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.'
 kind: outcome
 area: fast
 items:
   # delivery
   - { id: modern-images, since: 2 }
+  - { id: image-dimensions, since: 9 }
+  - { id: web-fonts, since: 9 }
   - static-cache
   - { id: third-party, since: 2 }
+  - { id: redirects, since: 9 }
   # field
   - cwv
   # lab
   - lighthouse
+  - { id: lcp-image, since: 9 }
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: [added, tightened, loosened, fixed-false-positive, editorial]
+    notes: "The Fast review (standards-review/fast.md). Added, all should and anonymous: lcp-image (the LCP image named in the HTML as served and not lazy-loaded), image-dimensions (every image in the flow reserves its space), web-fonts (font-display swap, fallback or optional, and WOFF2 by the bytes), redirects (at most one redirect to the home page, from its address and from www added or taken away). Tightened: static-cache v3 compresses scripts and stylesheets too, and `immutable` counts only with a year's max-age (RFC 8246: it holds while fresh). Fixed false positives: static-cache v3 no longer takes a size in a file name for a content hash (`apple-touch-icon-180x180.png`, read on heise.de); ttfb v5 and static-cache v3 report a firewall's challenge (cf-mitigated, x-vercel-mitigated, 429) as couldn't measure, not as a slow or uncompressed site. Loosened: page-weight v3, 1,600 KiB in all, Lighthouse's own target (was 1,500). Editorial: sections and further sources for cwv (PSI's Core Web Vitals rule, the CrUX methodology), ttfb, modern-images."
   - version: 8
     date: 2026-12-12
     change: editorial

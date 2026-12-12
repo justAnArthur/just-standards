@@ -19,6 +19,10 @@ basis:
     - title: "web.dev: Choose the right image format"
       url: "https://web.dev/articles/choose-the-right-image-format"
       type: official-docs
+    - title: "web.dev: Image performance"
+      url: "https://web.dev/learn/performance/image-performance"
+      type: official-docs
+      section: Image size; File formats
     - title: "Chrome for Developers (Lighthouse): Serve images in modern formats"
       url: "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images"
       type: official-docs

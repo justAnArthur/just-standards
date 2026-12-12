@@ -1,5 +1,5 @@
 id: ttfb
-version: 4
+version: 5
 title: Home page answers within 800 ms, cold, cached and uncached
 label: TTFB
 why: nothing renders before the first byte; a cold start, a slow server or an uncached page delays every other metric
@@ -17,6 +17,10 @@ basis:
   sources:
     - title: "web.dev: Time to First Byte (TTFB)"
       url: "https://web.dev/articles/ttfb"
+      type: official-docs
+      section: What is a good TTFB score? (0.8 s or less)
+    - title: "web.dev: Optimize Time to First Byte"
+      url: "https://web.dev/articles/optimize-ttfb"
       type: official-docs
 runs_on: anonymous
 cost: free
