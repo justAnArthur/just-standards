@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { survey } from 'just-standards/sdk/places'
 import { html, kept, ld, neglected, site } from 'just-standards/sdk/testing/places'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import facts, { contactProblem, napProblems } from './check.ts'
 
 // The AI's answer is not tested here (it needs `claude`); the comparison that runs before it is.
@@ -66,4 +67,14 @@ test('junk: a phone in JSON-LD other than the footer, and an address only in a h
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain("the JSON-LD phone +421 900 111 222 (Acme) isn't in the visible text, which shows +421 900 999 888")
   expect(outcome.evidence).toContain("1 of 1 JSON-LD addresses aren't in the visible text: Acme: Hlavná 1")
+})
+
+test('facts in the visible text the judge reads as complete pass', async () => {
+  const judge = await fakeJudge({ state: 'pass', evidence: 'Name, address, phone and hours are on the home and contact pages.', quote: '+421 900 200 200' })
+  try {
+    const outcome = await facts(good.ctx('/', { dir: import.meta.dir, cost: 'model' }))
+    expect(outcome.state).toBe('pass')
+  } finally {
+    await judge.done()
+  }
 })

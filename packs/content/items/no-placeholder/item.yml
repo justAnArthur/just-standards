@@ -12,8 +12,12 @@ scope: crawl
 layer: cms-content
 owner_role: content
 basis:
-  kind: practice
-  why: "Template text such as lorem ipsum, a TODO or a price of NaN on a live page reads as broken, and search and AI tools quote it."
+  kind: source
+  sources:
+    - title: "Google Search Central: Creating helpful, reliable, people-first content (is the content sloppy or hastily produced?)"
+      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+      type: official-docs
+      section: "Content and quality questions"
 runs_on: anonymous
 cost: free
 interval: weekly

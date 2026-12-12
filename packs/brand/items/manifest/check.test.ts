@@ -33,9 +33,9 @@ const missingIcon = site({
 })
 const none = site({ '/': html('<title>Acme</title>') })
 const broken = site({ '/': html('<link rel="manifest" href="/m.json">'), '/m.json': html('soft 404') })
-// the cheapest hack: icons claimed at 192 and 512 in the JSON, each a 1×1 PNG; theme-color any word
+// the cheapest hack: icons claimed at 192 and 512 in the JSON, each a 1×1 PNG; theme-color a word that is no colour
 const junk = site({
-  '/': html('<link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="red">'),
+  '/': html('<link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="brand">'),
   '/site.webmanifest': json(full),
   '/icon-192.png': png(1),
   '/icon-512.png': () => new Response('<!doctype html><p>not found</p>', { headers: { 'content-type': 'image/png' } }),
@@ -46,14 +46,15 @@ describe('the rules', () => {
   test('what a manifest needs', () => {
     expect(manifestProblems(full)).toEqual([])
     expect(manifestProblems({ short_name: 'A', icons: [{ src: '/a.png', sizes: '192x192 512x512', purpose: 'maskable' }] })).toEqual([
-      'no name',
       'no start_url',
       'no theme_color',
       'no background_color',
     ])
     expect(manifestProblems({ ...full, icons: [{ src: '/logo.svg', sizes: 'any', type: 'image/svg+xml' }] })).toEqual([])
     expect(manifestProblems({ ...full, icons: [{ src: '/a.png', sizes: '180x180' }] })).toEqual(['no 192×192 icon', 'no 512×512 icon'])
-    expect(manifestProblems({ ...full, theme_color: 'blue' })).toEqual(['theme_color "blue" is not a colour code'])
+    expect(manifestProblems({ ...full, theme_color: 'white', background_color: 'RebeccaPurple' })).toEqual([])
+    expect(manifestProblems({ ...full, name: undefined, short_name: undefined })).toEqual(['no name or short_name'])
+    expect(manifestProblems({ ...full, theme_color: 'brand-blue' })).toEqual(['theme_color "brand-blue" is not a colour'])
   })
 
   test('theme-color: a colour code, the manifest one; a dark variant may differ', () => {
@@ -61,6 +62,18 @@ describe('the rules', () => {
     expect(themeProblems([], '#30296C')).toEqual(['the home page has no <meta name="theme-color">'])
     expect(themeProblems([{ content: '#ff0000' }], '#30296C')).toEqual(['<meta name="theme-color"> #ff0000 is not the manifest\'s theme_color #30296C'])
     expect(colourKey('#ABC')).toBe('#aabbcc')
+    expect(themeProblems([{ content: 'white' }], '#ffffff')).toEqual([])
+    expect(themeProblems([{ content: 'navy' }], 'white')).toEqual(['<meta name="theme-color"> navy is not the manifest\'s theme_color white'])
+  })
+
+  test('theme-color: a named colour is compared with a code by its value', () => {
+    expect(themeProblems([{ content: 'navy' }], '#ffffff')).toEqual(['<meta name="theme-color"> navy is not the manifest\'s theme_color #ffffff'])
+    expect(themeProblems([{ content: '#FFF' }], 'Navy')).toEqual(['<meta name="theme-color"> #FFF is not the manifest\'s theme_color Navy'])
+    expect(themeProblems([{ content: 'navy' }], '#000080')).toEqual([])
+    expect(themeProblems([{ content: 'WHITE' }], 'rgb(255, 255, 255)')).toEqual([])
+    expect(themeProblems([{ content: '#ffffffff' }], 'white')).toEqual([])
+    // hsl() against a code needs colour maths: not compared
+    expect(themeProblems([{ content: 'hsl(0 0% 100%)' }], '#000000')).toEqual([])
   })
 
   test('icons by their decoded pixels', () => {
@@ -83,10 +96,10 @@ test('a missing link, a non-JSON manifest and an icon that 404s fail', async () 
   expect((await manifest(missingIcon.ctx())).evidence).toContain('the 512×512 icon http://localhost:')
 })
 
-test('junk: icons only claimed at size (a 1×1 PNG, an HTML page served as image/png) and theme-color "red" fail', async () => {
+test('junk: icons only claimed at size (a 1×1 PNG, an HTML page served as image/png) and a theme-color that is no colour fail', async () => {
   const outcome = await manifest(junk.ctx())
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('icon-192.png is 1×1, not 192×192')
   expect(outcome.evidence).toContain('icon-512.png is html bytes, not a PNG or WebP')
-  expect(outcome.evidence).toContain('<meta name="theme-color"> "red" is not a colour code')
+  expect(outcome.evidence).toContain('<meta name="theme-color"> "brand" is not a colour')
 })
