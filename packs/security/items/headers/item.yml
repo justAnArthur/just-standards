@@ -1,20 +1,20 @@
 id: headers
-version: 3
-title: Security headers on every response
+version: 4
+title: HSTS, nosniff and frame protection on every response
 label: security headers
 why: >-
-  HSTS keeps visitors on HTTPS, nosniff stops browsers guessing content types, frame protection stops clickjacking, a
-  referrer policy keeps booking IDs and search parameters away from third parties, a permissions policy stops an embedded
-  or injected third party asking for the camera, microphone or location in the site's name, and no version banner tells
-  a scanner which known vulnerabilities to try. One headers() block sets them for every response, inner pages and error
-  pages included; scanners and buyers check all of them.
+  HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers
+  running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks
+  (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's
+  absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions,
+  version banners) are security/hardening-headers.
 applies_to: [website, webapp]
 group: headers
-tags: [security, privacy]
+tags: [security]
 severity: must
 strength: format
 scope: crawl
-aliases: [website/security-headers, security/frame-protection, security/referrer-policy, security/permissions-policy, security/server-leak]
+aliases: [website/security-headers, security/frame-protection]
 owner_role: engineering
 basis:
   kind: source
@@ -37,24 +37,10 @@ basis:
     - title: "OWASP Clickjacking Defense Cheat Sheet"
       url: "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html"
       type: official-docs
-    - title: "MDN: Referrer-Policy"
-      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
+    - title: "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)"
+      url: "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js"
       type: official-docs
-    - title: "OWASP HTTP Headers Cheat Sheet: Referrer-Policy"
-      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy"
-      type: official-docs
-    - title: "MDN: Permissions-Policy"
-      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy"
-      type: official-docs
-    - title: "OWASP HTTP Headers Cheat Sheet: Permissions-Policy"
-      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy"
-      type: official-docs
-    - title: "OWASP HTTP Headers Cheat Sheet: Server and X-Powered-By"
-      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server"
-      type: official-docs
-    - title: "OWASP WSTG: Fingerprint web server"
-      url: "https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/"
-      type: official-docs
+      section: hsts-*, x-content-type-options-*, x-frame-options-*
 runs_on: anonymous
 cost: free
 interval: daily

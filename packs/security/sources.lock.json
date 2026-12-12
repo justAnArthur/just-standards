@@ -13,25 +13,32 @@
       "security/csp"
     ]
   },
+  "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#access-control-allow-origin": {
+    "sha256": "1cbb2e0658bf07ad3d0d46b0d495337aa775583bdd2cd0b3535d8356353ae17e",
+    "checked_at": "2026-12-12T17:36:07.492Z",
+    "items": [
+      "security/cors"
+    ]
+  },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy": {
     "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
     "checked_at": "2026-12-06T22:26:04.467Z",
     "items": [
-      "security/headers"
+      "security/hardening-headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy": {
     "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
     "checked_at": "2026-12-06T22:26:04.428Z",
     "items": [
-      "security/headers"
+      "security/hardening-headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server": {
     "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
     "checked_at": "2026-12-06T22:26:04.467Z",
     "items": [
-      "security/headers"
+      "security/hardening-headers"
     ]
   },
   "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts": {
@@ -48,11 +55,39 @@
       "security/cookie-flags"
     ]
   },
+  "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#only-support-strong-protocols": {
+    "sha256": "9d6cdddad99be40710c720af3b34c2b4ef6045dd11b30354dfdb38ee8c6ea4d1",
+    "checked_at": "2026-12-12T17:36:08.953Z",
+    "items": [
+      "security/legacy-tls"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-caa-records-to-restrict-which-cas-can-issue-certificates": {
+    "sha256": "9d6cdddad99be40710c720af3b34c2b4ef6045dd11b30354dfdb38ee8c6ea4d1",
+    "checked_at": "2026-12-12T17:36:09.542Z",
+    "items": [
+      "security/caa"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-tls-for-all-pages": {
+    "sha256": "9d6cdddad99be40710c720af3b34c2b4ef6045dd11b30354dfdb38ee8c6ea4d1",
+    "checked_at": "2026-12-12T17:36:08.728Z",
+    "items": [
+      "security/https-redirect"
+    ]
+  },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP": {
     "sha256": "4d21349a27dbcd7284401538c94b19338ba9ad6690ea03dd1328486243bf066c",
     "checked_at": "2026-12-06T22:26:03.451Z",
     "items": [
       "security/csp"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials": {
+    "sha256": "b0bc15190c8e5e00c84890a6cd006c9296d1eb9492ef09ecddf4d74d137a43f6",
+    "checked_at": "2026-12-12T17:36:07.737Z",
+    "items": [
+      "security/cors"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors": {
@@ -66,14 +101,14 @@
     "sha256": "66a8c7693d9d41836b93aa0665013d7291ab66d35a20e7e8ee4d8e57eed0cd4e",
     "checked_at": "2026-12-06T22:26:04.467Z",
     "items": [
-      "security/headers"
+      "security/hardening-headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy": {
     "sha256": "826e8b9bd59b19b466b22215b094495de0ddc2b91aa876548006380add92132a",
     "checked_at": "2026-12-06T22:26:04.428Z",
     "items": [
-      "security/headers"
+      "security/hardening-headers"
     ]
   },
   "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie": {
@@ -132,9 +167,32 @@
       "security/observatory"
     ]
   },
+  "https://github.com/ssllabs/research/wiki/SSL-Server-Rating-Guide": {
+    "sha256": "00c6de4231dbbd964ae1d1b7f8a3b02f2be37c83878f6d99807c7c48c73999ef",
+    "checked_at": "2026-12-12T17:36:09.347Z",
+    "items": [
+      "security/legacy-tls"
+    ]
+  },
+  "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js": {
+    "sha256": "5a80152537adb7d0ada14822b32b11f50f59f937e94eb64bcc0cdf92e2baaafd",
+    "checked_at": "2026-12-12T17:36:07.287Z",
+    "items": [
+      "security/headers",
+      "security/cors",
+      "security/https-redirect"
+    ]
+  },
   "https://senders.yahooinc.com/best-practices/": {
     "sha256": "4b1300578420814b2fb304ee14e195bc5daef4e644c8b4fa374c6ffc0899a406",
     "checked_at": "2026-11-21T12:08:22.406Z",
+    "items": [
+      "security/email-auth"
+    ]
+  },
+  "https://support.google.com/a/answer/81126": {
+    "sha256": "f4d570485132bb7b8dbab910bf721227b46ddb9ec2ae1eb1864ff935fe74bb4a",
+    "checked_at": "2026-12-12T17:36:04.495Z",
     "items": [
       "security/email-auth"
     ]
@@ -157,7 +215,7 @@
     "sha256": "7a394e53a69ac3d6d8f79895d05f77936ccfbae14782008f92fecbd2c7930d6e",
     "checked_at": "2026-12-06T22:26:04.645Z",
     "items": [
-      "security/headers"
+      "security/hardening-headers"
     ]
   },
   "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/": {
@@ -165,6 +223,13 @@
     "checked_at": "2026-12-06T22:26:02.739Z",
     "items": [
       "security/exposed-files"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc6797.html#section-7.2": {
+    "sha256": "13f49b9a1c60cb122d08cd00b444ea5f817117b4128ee5e2fd57112e8aa6b5ba",
+    "checked_at": "2026-12-12T17:36:08.566Z",
+    "items": [
+      "security/https-redirect"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc7208.html": {
@@ -179,6 +244,34 @@
     "checked_at": "2026-11-21T12:16:54.950Z",
     "items": [
       "security/email-auth"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc8460.html": {
+    "sha256": "ab2c1237dc7bf9f3d723d5fd8e5b688818413d7f7368b91dec1a0ad3bb2d8829",
+    "checked_at": "2026-12-12T17:36:05.095Z",
+    "items": [
+      "security/mta-sts"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc8461.html": {
+    "sha256": "384ca1ea610d46d515e7da0268820ed0b7604abec41c47abee2ed095006c1791",
+    "checked_at": "2026-12-12T17:36:04.904Z",
+    "items": [
+      "security/mta-sts"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc8659.html": {
+    "sha256": "a34cbf598ad8cd972c48b6d44d5193b0d9276d86d0447604c32aa03c599228e7",
+    "checked_at": "2026-12-12T17:36:09.542Z",
+    "items": [
+      "security/caa"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc8996.html": {
+    "sha256": "9487c07ec5731a7ed703817a7b7de179357614b6e970e3b324226022ef4217a6",
+    "checked_at": "2026-12-12T17:36:08.952Z",
+    "items": [
+      "security/legacy-tls"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc9116.html": {
