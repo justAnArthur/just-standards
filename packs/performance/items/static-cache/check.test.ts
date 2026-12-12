@@ -11,6 +11,10 @@ const pages: Record<string, string> = {
   '/vite': `<html><head><script src="/assets/index-CLh-Jx_K.js"></script><link rel="stylesheet" href="/assets/index-D_c3eZ9a.css"></head><body>${filler}</body></html>`,
   '/guarded': `<html><head><script src="/_next/static/chunks/guarded-1a2b3c4d.js"></script></head><body>${filler}</body></html>`,
   '/gone': `<html><head><script src="/_next/static/chunks/gone-1a2b3c4d.js"></script></head><body>${filler}</body></html>`,
+  // the theme's scripts are cached; the fifth, the platform's own, is downloaded on every visit (allbirds.com, 2026-12-12)
+  '/many': `<html><head>${['a', 'b', 'c', 'd'].map(name => `<script src="/theme/${name}.js"></script>`).join('')}<script src="/checkouts/internal/preloads.js"></script></head><body>${filler}</body></html>`,
+  // more hashed assets than are read
+  '/lots': `<html><head>${[1, 2, 3, 4, 5].map(n => `<script src="/_next/static/chunks/c${n}-0f1e2d3c.js"></script>`).join('')}</head><body>${filler}</body></html>`,
   '/bad': `<html><head><script src="/assets/index-BkXaQzfq.js"></script><link href="/assets/tailwind.css" rel="stylesheet"></head><body>${filler}</body></html>`,
 }
 const server = Bun.serve({
@@ -32,6 +36,8 @@ const server = Bun.serve({
     // a missing script, its 404 page big and uncompressed
     if (pathname === '/_next/static/chunks/gone-1a2b3c4d.js') return new Response('not found '.repeat(500), { status: 404 })
     if (pathname.startsWith('/_next/static/')) return new Response('x', { headers: { 'cache-control': 'public, max-age=31536000, immutable' } })
+    if (pathname.startsWith('/theme/')) return new Response('x', { headers: { 'cache-control': 'public, max-age=86400' } })
+    if (pathname === '/checkouts/internal/preloads.js') return new Response('x', { headers: { 'cache-control': 'no-store' } })
     if (pathname === '/app.js' || pathname === '/style.css') return new Response('x')
     if (pathname === '/assets/index-BkXaQzfq.js') return new Response('x', { headers: { 'cache-control': 'public, max-age=3600' } })
     if (pathname === '/challenged')
@@ -51,7 +57,7 @@ const url = (path: string) => `http://localhost:${server.port}${path}`
 test('compressed HTML and immutable hashed assets pass; other hosts and sizes in a name (180x180) are not sampled', async () => {
   expect(await check(contextOf({ url: url('/good') }))).toEqual({
     state: 'pass',
-    evidence: `${url('/good')}: HTML gzip; 2 hashed assets immutable or cached a year; scripts and stylesheets compressed`,
+    evidence: `${url('/good')}: HTML gzip; 2 hashed assets immutable or cached a year; the 2 scripts and stylesheets read compressed`,
   })
 })
 
@@ -102,4 +108,19 @@ test('a missing script is reported as missing, not as sent uncompressed', async 
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('/_next/static/chunks/gone-1a2b3c4d.js answered 404')
   expect(outcome.evidence).not.toContain('uncompressed')
+})
+
+test('junk: every unhashed script is read, so a fifth one downloaded on every visit fails', async () => {
+  const outcome = await check(contextOf({ url: url('/many') }))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain(
+    '1 of 5 unhashed scripts and stylesheets are downloaded again on every visit: /checkouts/internal/preloads.js: Cache-Control "no-store"',
+  )
+})
+
+test('the evidence says when the hashed assets read are a sample', async () => {
+  expect(await check(contextOf({ url: url('/lots') }))).toMatchObject({
+    state: 'pass',
+    evidence: expect.stringContaining('2 sampled of the 5 hashed assets immutable or cached a year; the 2 scripts and stylesheets read compressed'),
+  })
 })

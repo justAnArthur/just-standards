@@ -1,5 +1,5 @@
 id: bylines
-version: 1
+version: 2
 title: Articles say who wrote them, where a reader sees it
 label: bylines
 why: a reader, a search engine and an AI assistant trust an article more when they can see who wrote it; an author named only in the markup, or nowhere, reads as content nobody stands behind
