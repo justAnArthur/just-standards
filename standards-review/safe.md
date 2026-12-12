@@ -7,7 +7,7 @@ Before this review it had 8 items; after it, 14:
 |---|---|---|---|
 | cookies | `cookie-flags` | should | unchanged |
 | disclosure | `security-txt` | should | v3: a `tel:` contact and a file without `Canonical` are met (RFC 9116 allows both) |
-| email | `email-auth` | must | v4: a DMARC without `rua` is met (named under "to improve"); a resolver failure is `error`. v5: `sp=none` on the domain itself is a note (decision D4) |
+| email | `email-auth` | should | v4: a DMARC without `rua` is met (named under "to improve"); a resolver failure is `error`. v5: `sp=none` on the domain itself is a note (D4). v6: `pct` under 100 is a note (D6); should in v1, 4 real not-met labels |
 | email | `mta-sts` | nice | **new** |
 | exposure | `exposed-files` | should | v3: should in v1, no labels (section 4) |
 | external | `observatory` | nice | unchanged |
@@ -247,7 +247,7 @@ below it ships as `should` in v1 (pack v11, `severity`), back to must when it ha
 | Must (before) | Real met | Real not met | False positives | Result |
 |---|---|---|---|---|
 | `headers` | 6 | 7 | 0 (lidl.de's was found and fixed in v4) | **stays must** |
-| `email-auth` | 7 | 5 | 0 | **stays must** |
+| `email-auth` | 7 | 4 | 0 | **should in v1** (v6, after D6) |
 | `tls` | 8 | 1 (gov.uk) | 0 | **should in v1** |
 | `https-redirect` | 9 | 4 | 0 | **should in v1** |
 | `exposed-files` | 0 | 0 | not measured | **should in v1** |
@@ -326,7 +326,7 @@ or self-signed certificate, mixed content on a business's site) come from the co
 
 9 real met, 4 real not met: **should in v1**.
 
-### `email-auth` (must)
+### `email-auth` (must until v11)
 
 | Domain | Proposed | Verifier | Check (v5) | Counts |
 |---|---|---|---|---|
@@ -340,14 +340,15 @@ or self-signed certificate, mixed content on a business's site) come from the co
 | lidl.de | not met | confirmed not met: `p=none` | fail | not met |
 | sme.sk | not met | confirmed not met: `p=none` | fail | not met |
 | slovensko.sk | not met | confirmed not met: `p=none` | fail | not met |
-| heise.de | not met | confirmed not met: `pct=85` | fail | not met |
 | info.cern.ch | not met | confirmed not met: no SPF on the host, cern.ch `?all`, `sp=none` in force for the subdomain | fail | not met |
 | example.com | met | confirmed met | pass | no (demo domain) |
 | alza.sk | not met | confirmed not met, **only by the `sp` rule** (`p=quarantine; sp=none`, SPF `-all`) | pass, `sp=none` named under "to improve" (D4) | no (relabelled after verification) |
+| heise.de | not met | confirmed not met: `p=quarantine; pct=85; sp=none` | pass, `pct=85` and `sp=none` named under "to improve" (D6, D4) | no (relabelled after verification) |
 | gov.uk | needs a person | **disagrees: not met** by the item's text (`p=reject; sp=none; np=reject`) | pass, `sp=none` named under "to improve" (D4) | no (relabelled after verification) |
 
 alza.sk and gov.uk are now treated alike: both failed only on `sp=none` on their own domain, which D4 makes a note.
-Neither is counted. heise.de still fails on `pct=85` with `sp=none` no longer part of its finding.
+Neither is counted. heise.de failed on `pct=85` and `sp=none`, both notes now (D4, D6); it isn't counted either.
+That leaves 7 real met and 4 real not met: email-auth is **should in v1** (pack v12).
 
 ### `exposed-files` (must until v10)
 
@@ -420,9 +421,9 @@ code (Built well's `vulns` and secrets items, with the repo), the server's patch
 9. ~~The web catalog~~: regenerated with the decisions (pack v11).
 10. **Labels the decisions changed.** mozilla.org, bsi.bund.de and slovensko.sk (`headers`), alza.sk and gov.uk
     (`email-auth`) were verified under the old rules; a person confirms their new labels before they count.
-11. **`email-auth`'s `pct` rule** is the item's own too: RFC 7489 §6.3 makes `pct` optional (default 100). heise.de's
-    not-met label rests on it. It wasn't among the owner's questions and stays; the same reasoning as D4 would make it a
-    note, and then email-auth would have 4 real not-met labels.
+11. ~~`email-auth`'s `pct` rule~~: decided, D6 (section 9). email-auth is should in v1.
+12. **Real not-met labels for the five musts now at should** (tls, https-redirect, email-auth, exposed-files): the
+    corpus (row 9) or the owner's own sites, so they can go back to must.
 
 ## 9. Decisions (the owner's rule, 2026-12-12)
 
@@ -454,4 +455,7 @@ check couldn't measure. The sources were re-read on 2026-12-12.
   names a 301; the Observatory's redirection test follows the route and doesn't score the status. A 302 still sends
   every visitor to HTTPS, which is what the item measures, so it passes; the check names a 302, 303 or 307 under "to
   improve", and the recipe asks a fix for 301 or 308 without saying the check needs one.
-
+- **D6 `email-auth`'s `pct` rule becomes a note.** RFC 7489 §6.3: `pct` is OPTIONAL, "default is 100", whose purpose
+  is "to allow Domain Owners to enact a slow rollout enforcement"; the RFC doesn't call a lower value
+  non-conformant. Like `sp`, a `pct` under 100 is named under "to improve" (v6). heise.de (`pct=85`) then meets the
+  item, which leaves 4 real not-met labels: email-auth ships as should in v1 (pack v12, `severity`).
