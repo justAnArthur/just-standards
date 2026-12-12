@@ -34,6 +34,11 @@ describe('localesOf', () => {
     expect(locales.map(l => l.code)).toEqual(['en-US', 'de-DE'])
     expect(['mac', 'ara', 'eng', 'mk', 'ach', 'fil', 'ast'].map(isLanguage)).toEqual([false, false, false, true, true, true, true])
   })
+
+  test('individual languages of a macrolanguage are registry subtags: cmn, swh, zsm, arb stay languages', () => {
+    expect(['cmn', 'swh', 'zsm', 'arb', 'cmn-Hans-CN', 'yue-HK'].map(isLanguage)).toEqual([true, true, true, true, true, true])
+    expect(['ger', 'fre', 'slo', 'cze', 'nob'].map(isLanguage)).toEqual([false, false, false, false, false])
+  })
 })
 
 test('every declared locale answers 200 in its language', async () => {
