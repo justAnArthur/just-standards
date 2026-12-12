@@ -1,7 +1,7 @@
 [
  {
   "id": "accessibility",
-  "version": 5,
+  "version": 6,
   "title": "Accessibility",
   "description": "What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor's setting, and an accessibility statement.",
   "kind": "outcome",
@@ -26,20 +26,30 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "W3C: Web Content Accessibility Guidelines (WCAG) 2.2",
-      "url": "https://www.w3.org/TR/WCAG22/"
-     },
-     {
-      "title": "axe-core: rule descriptions and their WCAG success criteria",
-      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
-     },
-     {
-      "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Web Content Accessibility Guidelines (WCAG) 2.2",
+       "url": "https://www.w3.org/TR/WCAG22/",
+       "type": "spec"
+      },
+      {
+       "title": "axe-core: rule descriptions and their WCAG success criteria",
+       "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
+       "type": "official-docs"
+      },
+      {
+       "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I",
+       "type": "law",
+       "section": "Annex I"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -69,6 +79,20 @@
     },
     "category": "accessibility",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Web Content Accessibility Guidelines (WCAG) 2.2",
+      "url": "https://www.w3.org/TR/WCAG22/"
+     },
+     {
+      "title": "axe-core: rule descriptions and their WCAG success criteria",
+      "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+     },
+     {
+      "title": "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+     }
+    ],
     "pack": "accessibility",
     "key": "accessibility/axe",
     "since": 1
@@ -95,16 +119,24 @@
     "aliases": [
      "seo/image-alt"
     ],
-    "sources": [
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"
-     },
-     {
-      "title": "Google Search Central: Google image SEO best practices (descriptive alt text)",
-      "url": "https://developers.google.com/search/docs/appearance/google-images"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html",
+       "type": "spec"
+      },
+      {
+       "title": "Google Search Central: Google image SEO best practices (descriptive alt text)",
+       "url": "https://developers.google.com/search/docs/appearance/google-images",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -118,6 +150,16 @@
     },
     "category": "accessibility",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"
+     },
+     {
+      "title": "Google Search Central: Google image SEO best practices (descriptive alt text)",
+      "url": "https://developers.google.com/search/docs/appearance/google-images"
+     }
+    ],
     "pack": "accessibility",
     "key": "accessibility/alt-text",
     "since": 2
@@ -145,6 +187,42 @@
     "aliases": [
      "website/html-lang"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 3.1.1 Language of Page",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html",
+       "type": "spec"
+      },
+      {
+       "title": "W3C Internationalization: Declaring language in HTML",
+       "url": "https://www.w3.org/International/questions/qa-html-language-declarations",
+       "type": "spec"
+      },
+      {
+       "title": "MDN: lang global attribute",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "i18n",
+    "fix": "auto",
     "sources": [
      {
       "title": "W3C: Understanding WCAG 2.2 SC 3.1.1 Language of Page",
@@ -159,19 +237,6 @@
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "i18n",
-    "fix": "auto",
     "pack": "accessibility",
     "key": "accessibility/html-lang",
     "since": 2
@@ -198,16 +263,24 @@
     "aliases": [
      "website/viewport"
     ],
-    "sources": [
-     {
-      "title": "MDN: meta name=\"viewport\"",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport"
-     },
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN: meta name=\"viewport\"",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport",
+       "type": "official-docs"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -229,6 +302,16 @@
     },
     "category": "accessibility",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "MDN: meta name=\"viewport\"",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+     }
+    ],
     "pack": "accessibility",
     "key": "accessibility/viewport",
     "since": 2
@@ -255,20 +338,29 @@
     "aliases": [
      "accessibility/keyboard-nav"
     ],
-    "sources": [
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
-     },
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html"
-     },
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html",
+       "type": "spec"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html",
+       "type": "spec"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -293,6 +385,20 @@
     },
     "category": "accessibility",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
+     }
+    ],
     "pack": "accessibility",
     "key": "accessibility/keyboard",
     "since": 1
@@ -317,20 +423,29 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 2.3.3 Animation from Interactions",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html"
-     },
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html"
-     },
-     {
-      "title": "MDN: prefers-reduced-motion",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.3.3 Animation from Interactions",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html",
+       "type": "spec"
+      },
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html",
+       "type": "spec"
+      },
+      {
+       "title": "MDN: prefers-reduced-motion",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -352,6 +467,20 @@
     },
     "category": "accessibility",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.3.3 Animation from Interactions",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html"
+     },
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html"
+     },
+     {
+      "title": "MDN: prefers-reduced-motion",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion"
+     }
+    ],
     "pack": "accessibility",
     "key": "accessibility/reduced-motion",
     "since": 1
@@ -376,16 +505,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks",
-      "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
-     },
-     {
-      "title": "W3C WCAG technique G1: adding a link at the top of each page that goes directly to the main content",
-      "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G1"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks",
+       "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html",
+       "type": "spec"
+      },
+      {
+       "title": "W3C WCAG technique G1: adding a link at the top of each page that goes directly to the main content",
+       "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G1",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -410,12 +547,30 @@
     },
     "category": "accessibility",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks",
+      "url": "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+     },
+     {
+      "title": "W3C WCAG technique G1: adding a link at the top of each page that goes directly to the main content",
+      "url": "https://www.w3.org/WAI/WCAG22/Techniques/general/G1"
+     }
+    ],
     "pack": "accessibility",
     "key": "accessibility/skip-link",
     "since": 1
    }
   ],
+  "area": "usable",
+  "verified": false,
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is usable; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 5,
     "date": "2026-12-10",
@@ -452,7 +607,7 @@
  },
  {
   "id": "ai-visibility",
-  "version": 7,
+  "version": 8,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
@@ -477,6 +632,42 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OpenAI: Overview of OpenAI crawlers (OAI-SearchBot, GPTBot, ChatGPT-User)",
+       "url": "https://developers.openai.com/api/docs/bots",
+       "type": "official-docs"
+      },
+      {
+       "title": "Anthropic: Does Anthropic crawl data from the web, and how can site owners block the crawler?",
+       "url": "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler",
+       "type": "official-docs"
+      },
+      {
+       "title": "Perplexity: Perplexity crawlers (PerplexityBot, Perplexity-User)",
+       "url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "ai",
+    "fix": "auto",
     "sources": [
      {
       "title": "OpenAI: Overview of OpenAI crawlers (OAI-SearchBot, GPTBot, ChatGPT-User)",
@@ -491,19 +682,6 @@
       "url": "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": false,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "ai",
-    "fix": "auto",
     "pack": "ai-visibility",
     "key": "ai-visibility/ai-crawlers",
     "since": 1
@@ -529,12 +707,19 @@
     "aliases": [
      "website/llms-txt"
     ],
-    "sources": [
-     {
-      "title": "llms.txt: a proposal to standardise on using an /llms.txt file",
-      "url": "https://llmstxt.org/"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "llms.txt: a proposal to standardise on using an /llms.txt file",
+       "url": "https://llmstxt.org/",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -548,6 +733,12 @@
     },
     "category": "ai",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "llms.txt: a proposal to standardise on using an /llms.txt file",
+      "url": "https://llmstxt.org/"
+     }
+    ],
     "pack": "ai-visibility",
     "key": "ai-visibility/llms-txt",
     "since": 2
@@ -572,16 +763,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Understand JavaScript SEO basics",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
-     },
-     {
-      "title": "web.dev: Rendering on the Web",
-      "url": "https://web.dev/articles/rendering-on-the-web"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Understand JavaScript SEO basics",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics",
+       "type": "official-docs"
+      },
+      {
+       "title": "web.dev: Rendering on the Web",
+       "url": "https://web.dev/articles/rendering-on-the-web",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -603,6 +802,16 @@
     },
     "category": "ai",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Understand JavaScript SEO basics",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+     },
+     {
+      "title": "web.dev: Rendering on the Web",
+      "url": "https://web.dev/articles/rendering-on-the-web"
+     }
+    ],
     "pack": "ai-visibility",
     "key": "ai-visibility/server-rendered",
     "since": 1
@@ -627,16 +836,24 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Creating helpful, reliable, people-first content",
-      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
-     },
-     {
-      "title": "Google Search Central: AI features and your website",
-      "url": "https://developers.google.com/search/docs/appearance/ai-features"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Creating helpful, reliable, people-first content",
+       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: AI features and your website",
+       "url": "https://developers.google.com/search/docs/appearance/ai-features",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -650,12 +867,30 @@
     },
     "category": "ai",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Creating helpful, reliable, people-first content",
+      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+     },
+     {
+      "title": "Google Search Central: AI features and your website",
+      "url": "https://developers.google.com/search/docs/appearance/ai-features"
+     }
+    ],
     "pack": "ai-visibility",
     "key": "ai-visibility/answers",
     "since": 1
    }
   ],
+  "area": "found",
+  "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 7,
     "date": "2026-12-10",
@@ -697,7 +932,7 @@
  },
  {
   "id": "architecture",
-  "version": 4,
+  "version": 5,
   "title": "Architecture",
   "description": "A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each module entered through its interface with no cycles between neighbours, and the domain's words written down. The vocabulary and the fixer are Matt Pocock's engineering skills (github.com/mattpocock/skills): improve-codebase-architecture, codebase-design and domain-modeling. The checks read the asset's local checkout (`path`) and measure the import graph, so a pass can't be argued into.",
   "kind": "implementation",
@@ -722,16 +957,25 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "mattpocock/skills: domain-modeling, GLOSSARY.md format",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
-     },
-     {
-      "title": "Martin Fowler: Ubiquitous Language",
-      "url": "https://martinfowler.com/bliki/UbiquitousLanguage.html"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "mattpocock/skills: domain-modeling, GLOSSARY.md format",
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md",
+       "type": "official-docs"
+      },
+      {
+       "title": "Martin Fowler: Ubiquitous Language",
+       "url": "https://martinfowler.com/bliki/UbiquitousLanguage.html",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -746,6 +990,16 @@
      "file": "check.ts"
     },
     "category": "docs",
+    "sources": [
+     {
+      "title": "mattpocock/skills: domain-modeling, GLOSSARY.md format",
+      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
+     },
+     {
+      "title": "Martin Fowler: Ubiquitous Language",
+      "url": "https://martinfowler.com/bliki/UbiquitousLanguage.html"
+     }
+    ],
     "pack": "architecture",
     "key": "architecture/domain-glossary",
     "since": 1
@@ -770,16 +1024,25 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "mattpocock/skills: improve-codebase-architecture",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
-     },
-     {
-      "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "mattpocock/skills: improve-codebase-architecture",
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md",
+       "type": "official-docs"
+      },
+      {
+       "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -794,6 +1057,16 @@
      "file": "check.ts"
     },
     "category": "code",
+    "sources": [
+     {
+      "title": "mattpocock/skills: improve-codebase-architecture",
+      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
+     },
+     {
+      "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
+      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
+     }
+    ],
     "pack": "architecture",
     "key": "architecture/module-layout",
     "since": 1
@@ -818,16 +1091,25 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "mattpocock/skills: improve-codebase-architecture",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
-     },
-     {
-      "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "mattpocock/skills: improve-codebase-architecture",
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md",
+       "type": "official-docs"
+      },
+      {
+       "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -842,12 +1124,30 @@
      "file": "check.ts"
     },
     "category": "code",
+    "sources": [
+     {
+      "title": "mattpocock/skills: improve-codebase-architecture",
+      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
+     },
+     {
+      "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
+      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
+     }
+    ],
     "pack": "architecture",
     "key": "architecture/module-seams",
     "since": 1
    }
   ],
+  "area": "built-well",
+  "verified": false,
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 4,
     "date": "2026-12-11",
@@ -874,7 +1174,7 @@
  },
  {
   "id": "brand",
-  "version": 2,
+  "version": 3,
   "title": "Brand",
   "description": "How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.",
   "kind": "outcome",
@@ -901,16 +1201,24 @@
     "aliases": [
      "website/icons"
     ],
-    "sources": [
-     {
-      "title": "Google Search Central: Define a favicon to show in search results",
-      "url": "https://developers.google.com/search/docs/appearance/favicon-in-search"
-     },
-     {
-      "title": "Apple Safari Web Content Guide: Configuring web applications (apple-touch-icon)",
-      "url": "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Define a favicon to show in search results",
+       "url": "https://developers.google.com/search/docs/appearance/favicon-in-search",
+       "type": "official-docs"
+      },
+      {
+       "title": "Apple Safari Web Content Guide: Configuring web applications (apple-touch-icon)",
+       "url": "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -950,6 +1258,16 @@
     },
     "category": "brand",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Define a favicon to show in search results",
+      "url": "https://developers.google.com/search/docs/appearance/favicon-in-search"
+     },
+     {
+      "title": "Apple Safari Web Content Guide: Configuring web applications (apple-touch-icon)",
+      "url": "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html"
+     }
+    ],
     "pack": "brand",
     "key": "brand/icons",
     "since": 1
@@ -978,6 +1296,47 @@
      "brand/theme-color",
      "website/theme-color"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN: Web application manifest",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest",
+       "type": "official-docs"
+      },
+      {
+       "title": "web.dev: Add a web app manifest",
+       "url": "https://web.dev/articles/add-manifest",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: meta name=\"theme-color\"",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/theme-color",
+       "type": "official-docs"
+      },
+      {
+       "title": "HTML Living Standard: the theme-color meta name",
+       "url": "https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "brand",
+    "fix": "auto",
     "sources": [
      {
       "title": "MDN: Web application manifest",
@@ -996,25 +1355,20 @@
       "url": "https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "brand",
-    "fix": "auto",
     "pack": "brand",
     "key": "brand/manifest",
     "since": 1
    }
   ],
+  "area": "trustworthy",
+  "verified": false,
   "changelog": [
+   {
+    "version": 3,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 2,
     "date": "2026-12-06",
@@ -1031,7 +1385,7 @@
  },
  {
   "id": "code-quality",
-  "version": 7,
+  "version": 8,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1059,6 +1413,52 @@
      "scanners/lint-clean",
      "nextjs/lint"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ESLint: command line interface",
+       "url": "https://eslint.org/docs/latest/use/command-line-interface",
+       "type": "official-docs"
+      },
+      {
+       "title": "ESLint: configuration files (flat config)",
+       "url": "https://eslint.org/docs/latest/use/configure/configuration-files",
+       "type": "official-docs"
+      },
+      {
+       "title": "Biome: biome lint",
+       "url": "https://biomejs.dev/reference/cli/#biome-lint",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, ESLint Plugin",
+       "url": "https://nextjs.org/docs/app/api-reference/config/eslint",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, upgrading to version 16 (next lint removed)",
+       "url": "https://nextjs.org/docs/app/guides/upgrading/version-16",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
     "sources": [
      {
       "title": "ESLint: command line interface",
@@ -1081,18 +1481,6 @@
       "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
     "pack": "code-quality",
     "key": "code-quality/lint",
     "since": 1
@@ -1119,19 +1507,30 @@
     "aliases": [
      "scanners/typecheck-clean"
     ],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "TypeScript: tsc CLI options (noEmit, listFilesOnly)",
+       "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html",
+       "type": "official-docs"
+      },
+      {
+       "title": "TypeScript: tsconfig reference (files, include, references)",
+       "url": "https://www.typescriptlang.org/tsconfig/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "TypeScript: tsc CLI options (noEmit, listFilesOnly)",
-      "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html"
-     },
-     {
-      "title": "TypeScript: tsconfig reference (files, include, references)",
-      "url": "https://www.typescriptlang.org/tsconfig/"
+      "name": "typescript"
      }
     ],
-    "applies_when": {
-     "dependency": "typescript"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1144,6 +1543,16 @@
      "file": "check.ts"
     },
     "category": "code",
+    "sources": [
+     {
+      "title": "TypeScript: tsc CLI options (noEmit, listFilesOnly)",
+      "url": "https://www.typescriptlang.org/docs/handbook/compiler-options.html"
+     },
+     {
+      "title": "TypeScript: tsconfig reference (files, include, references)",
+      "url": "https://www.typescriptlang.org/tsconfig/"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/typecheck",
     "since": 1
@@ -1168,6 +1577,52 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "typescript-eslint: no-explicit-any",
+       "url": "https://typescript-eslint.io/rules/no-explicit-any/",
+       "type": "official-docs"
+      },
+      {
+       "title": "ESLint: no-empty (allowEmptyCatch)",
+       "url": "https://eslint.org/docs/latest/rules/no-empty",
+       "type": "official-docs"
+      },
+      {
+       "title": "ESLint: disabling rules with inline comments (descriptions)",
+       "url": "https://eslint.org/docs/latest/use/configure/rules#disabling-rules",
+       "type": "official-docs"
+      },
+      {
+       "title": "Biome: noExplicitAny",
+       "url": "https://biomejs.dev/linter/rules/no-explicit-any/",
+       "type": "official-docs"
+      },
+      {
+       "title": "TypeScript: noImplicitAny",
+       "url": "https://www.typescriptlang.org/tsconfig/#noImplicitAny",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
     "sources": [
      {
       "title": "typescript-eslint: no-explicit-any",
@@ -1190,18 +1645,6 @@
       "url": "https://www.typescriptlang.org/tsconfig/#noImplicitAny"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
     "pack": "code-quality",
     "key": "code-quality/lint-rules",
     "since": 2
@@ -1228,24 +1671,35 @@
     "aliases": [
      "scanners/dependency-vulns"
     ],
-    "sources": [
-     {
-      "title": "OSV API: POST /v1/querybatch",
-      "url": "https://google.github.io/osv.dev/post-v1-querybatch/"
-     },
-     {
-      "title": "OSV API: GET /v1/vulns/{id}",
-      "url": "https://google.github.io/osv.dev/get-v1-vulns/"
-     },
-     {
-      "title": "OSV schema (severity",
-      "url": "https://ossf.github.io/osv-schema/"
-     },
-     {
-      "title": "CVSS v3.1 specification",
-      "url": "https://www.first.org/cvss/v3-1/specification-document"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OSV API: POST /v1/querybatch",
+       "url": "https://google.github.io/osv.dev/post-v1-querybatch/",
+       "type": "official-docs"
+      },
+      {
+       "title": "OSV API: GET /v1/vulns/{id}",
+       "url": "https://google.github.io/osv.dev/get-v1-vulns/",
+       "type": "official-docs"
+      },
+      {
+       "title": "OSV schema (severity, affected ranges)",
+       "url": "https://ossf.github.io/osv-schema/",
+       "type": "spec"
+      },
+      {
+       "title": "CVSS v3.1 specification",
+       "url": "https://www.first.org/cvss/v3-1/specification-document",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1258,6 +1712,24 @@
      "file": "check.ts"
     },
     "category": "security",
+    "sources": [
+     {
+      "title": "OSV API: POST /v1/querybatch",
+      "url": "https://google.github.io/osv.dev/post-v1-querybatch/"
+     },
+     {
+      "title": "OSV API: GET /v1/vulns/{id}",
+      "url": "https://google.github.io/osv.dev/get-v1-vulns/"
+     },
+     {
+      "title": "OSV schema (severity, affected ranges)",
+      "url": "https://ossf.github.io/osv-schema/"
+     },
+     {
+      "title": "CVSS v3.1 specification",
+      "url": "https://www.first.org/cvss/v3-1/specification-document"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/vulns",
     "since": 1
@@ -1283,6 +1755,42 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "npm docs: package.json dependencies (version ranges)",
+       "url": "https://docs.npmjs.com/cli/v11/configuring-npm/package-json#dependencies",
+       "type": "official-docs"
+      },
+      {
+       "title": "npm registry API: a package's dist-tags",
+       "url": "https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md",
+       "type": "official-docs"
+      },
+      {
+       "title": "Semantic Versioning 2.0.0",
+       "url": "https://semver.org/",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
     "sources": [
      {
       "title": "npm docs: package.json dependencies (version ranges)",
@@ -1297,18 +1805,6 @@
       "url": "https://semver.org/"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
     "pack": "code-quality",
     "key": "code-quality/deps-current",
     "since": 2
@@ -1336,16 +1832,25 @@
     "aliases": [
      "repo/agents-md"
     ],
-    "sources": [
-     {
-      "title": "AGENTS.md: the open format for guiding coding agents",
-      "url": "https://agents.md/"
-     },
-     {
-      "title": "Claude Code docs: Manage Claude's memory (CLAUDE.md, imports)",
-      "url": "https://code.claude.com/docs/en/memory"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "AGENTS.md: the open format for guiding coding agents",
+       "url": "https://agents.md/",
+       "type": "spec"
+      },
+      {
+       "title": "Claude Code docs: Manage Claude's memory (CLAUDE.md, imports)",
+       "url": "https://code.claude.com/docs/en/memory",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1358,6 +1863,16 @@
      "file": "check.ts"
     },
     "category": "docs",
+    "sources": [
+     {
+      "title": "AGENTS.md: the open format for guiding coding agents",
+      "url": "https://agents.md/"
+     },
+     {
+      "title": "Claude Code docs: Manage Claude's memory (CLAUDE.md, imports)",
+      "url": "https://code.claude.com/docs/en/memory"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/agents-md",
     "since": 1
@@ -1385,6 +1900,42 @@
     "aliases": [
      "repo/gitignore"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Git documentation: gitignore",
+       "url": "https://git-scm.com/docs/gitignore",
+       "type": "official-docs"
+      },
+      {
+       "title": "Git documentation: check-ignore",
+       "url": "https://git-scm.com/docs/git-check-ignore",
+       "type": "official-docs"
+      },
+      {
+       "title": "GitHub Docs: Ignoring files",
+       "url": "https://docs.github.com/en/get-started/git-basics/ignoring-files",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
     "sources": [
      {
       "title": "Git documentation: gitignore",
@@ -1399,18 +1950,6 @@
       "url": "https://docs.github.com/en/get-started/git-basics/ignoring-files"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
     "pack": "code-quality",
     "key": "code-quality/gitignore",
     "since": 1
@@ -1437,20 +1976,30 @@
     "aliases": [
      "repo/no-env"
     ],
-    "sources": [
-     {
-      "title": "GitHub Docs: Removing sensitive data from a repository",
-      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
-     },
-     {
-      "title": "OWASP Secrets Management Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
-     },
-     {
-      "title": "The Twelve-Factor App: III. Config",
-      "url": "https://12factor.net/config"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GitHub Docs: Removing sensitive data from a repository",
+       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP Secrets Management Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+       "type": "official-docs"
+      },
+      {
+       "title": "The Twelve-Factor App: III. Config",
+       "url": "https://12factor.net/config",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1476,6 +2025,20 @@
      ]
     },
     "category": "security",
+    "sources": [
+     {
+      "title": "GitHub Docs: Removing sensitive data from a repository",
+      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+     },
+     {
+      "title": "OWASP Secrets Management Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+     },
+     {
+      "title": "The Twelve-Factor App: III. Config",
+      "url": "https://12factor.net/config"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/no-env",
     "since": 1
@@ -1500,6 +2063,42 @@
     "fix": "auto",
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OWASP Secrets Management Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+       "type": "official-docs"
+      },
+      {
+       "title": "GitHub Docs: Supported secret scanning patterns",
+       "url": "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns",
+       "type": "official-docs"
+      },
+      {
+       "title": "Gitleaks (rules and gitleaks:allow)",
+       "url": "https://github.com/gitleaks/gitleaks",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
     "sources": [
      {
       "title": "OWASP Secrets Management Cheat Sheet",
@@ -1514,18 +2113,6 @@
       "url": "https://github.com/gitleaks/gitleaks"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
     "pack": "code-quality",
     "key": "code-quality/tracked-secrets",
     "since": 2
@@ -1552,16 +2139,25 @@
     "aliases": [
      "scanners/secrets-history"
     ],
-    "sources": [
-     {
-      "title": "Gitleaks",
-      "url": "https://github.com/gitleaks/gitleaks"
-     },
-     {
-      "title": "GitHub: removing sensitive data from a repository",
-      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Gitleaks",
+       "url": "https://github.com/gitleaks/gitleaks",
+       "type": "official-docs"
+      },
+      {
+       "title": "GitHub: removing sensitive data from a repository",
+       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1576,6 +2172,16 @@
      "file": "check.ts"
     },
     "category": "security",
+    "sources": [
+     {
+      "title": "Gitleaks",
+      "url": "https://github.com/gitleaks/gitleaks"
+     },
+     {
+      "title": "GitHub: removing sensitive data from a repository",
+      "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/secrets-history",
     "since": 1
@@ -1601,16 +2207,25 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "jscpd: copy/paste detector",
-      "url": "https://github.com/kucherenko/jscpd"
-     },
-     {
-      "title": "The Pragmatic Programmer: DRY",
-      "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "jscpd: copy/paste detector",
+       "url": "https://github.com/kucherenko/jscpd",
+       "type": "official-docs"
+      },
+      {
+       "title": "The Pragmatic Programmer: DRY",
+       "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1625,6 +2240,16 @@
      "file": "check.ts"
     },
     "category": "code",
+    "sources": [
+     {
+      "title": "jscpd: copy/paste detector",
+      "url": "https://github.com/kucherenko/jscpd"
+     },
+     {
+      "title": "The Pragmatic Programmer: DRY",
+      "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/duplication",
     "since": 2
@@ -1650,16 +2275,25 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "npm docs: workspaces",
-      "url": "https://docs.npmjs.com/cli/v11/using-npm/workspaces"
-     },
-     {
-      "title": "Turborepo: structuring a repository (internal packages)",
-      "url": "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "npm docs: workspaces",
+       "url": "https://docs.npmjs.com/cli/v11/using-npm/workspaces",
+       "type": "official-docs"
+      },
+      {
+       "title": "Turborepo: structuring a repository (internal packages)",
+       "url": "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1672,12 +2306,30 @@
      "file": "check.ts"
     },
     "category": "code",
+    "sources": [
+     {
+      "title": "npm docs: workspaces",
+      "url": "https://docs.npmjs.com/cli/v11/using-npm/workspaces"
+     },
+     {
+      "title": "Turborepo: structuring a repository (internal packages)",
+      "url": "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository"
+     }
+    ],
     "pack": "code-quality",
     "key": "code-quality/shared-code",
     "since": 2
    }
   ],
+  "area": "built-well",
+  "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); applies_when.dependency became stacks."
+   },
    {
     "version": 7,
     "date": "2026-12-10",
@@ -1719,7 +2371,7 @@
  },
  {
   "id": "content",
-  "version": 6,
+  "version": 8,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -1746,16 +2398,24 @@
      "website/not-found",
      "nextjs/error-pages"
     ],
-    "sources": [
-     {
-      "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
-      "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
-     },
-     {
-      "title": "RFC 9110: HTTP Semantics, 404 Not Found",
-      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
+       "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
+       "type": "official-docs"
+      },
+      {
+       "title": "RFC 9110: HTTP Semantics, 404 Not Found",
+       "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1769,6 +2429,16 @@
     },
     "category": "ops",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
+      "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
+     },
+     {
+      "title": "RFC 9110: HTTP Semantics, 404 Not Found",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404"
+     }
+    ],
     "pack": "content",
     "key": "content/not-found",
     "since": 2
@@ -1796,16 +2466,24 @@
      "ai-visibility/entity-facts",
      "local-business/nap-consistent"
     ],
-    "sources": [
-     {
-      "title": "Google Search Central: Local business (LocalBusiness) structured data",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business"
-     },
-     {
-      "title": "Google Search Central: General structured data guidelines (content must be visible on the page)",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Local business (LocalBusiness) structured data",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: General structured data guidelines (content must be visible on the page)",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1819,6 +2497,16 @@
     },
     "category": "ai",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Local business (LocalBusiness) structured data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business"
+     },
+     {
+      "title": "Google Search Central: General structured data guidelines (content must be visible on the page)",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+     }
+    ],
     "pack": "content",
     "key": "content/facts",
     "since": 2
@@ -1845,16 +2533,24 @@
     "aliases": [
      "website/charset"
     ],
-    "sources": [
-     {
-      "title": "HTML Living Standard: specifying the document's character encoding",
-      "url": "https://html.spec.whatwg.org/multipage/semantics.html#charset"
-     },
-     {
-      "title": "MDN: the meta element, charset",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "HTML Living Standard: specifying the document's character encoding",
+       "url": "https://html.spec.whatwg.org/multipage/semantics.html#charset",
+       "type": "spec"
+      },
+      {
+       "title": "MDN: the meta element, charset",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1868,6 +2564,16 @@
     },
     "category": "content",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "HTML Living Standard: specifying the document's character encoding",
+      "url": "https://html.spec.whatwg.org/multipage/semantics.html#charset"
+     },
+     {
+      "title": "MDN: the meta element, charset",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset"
+     }
+    ],
     "pack": "content",
     "key": "content/charset",
     "since": 2
@@ -1894,6 +2600,47 @@
     "aliases": [
      "scanners/html-valid"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "The Nu Html Checker (v.Nu)",
+       "url": "https://validator.github.io/validator/",
+       "type": "official-docs"
+      },
+      {
+       "title": "Nu web service: POST body input",
+       "url": "https://github.com/validator/validator/wiki/Service-%C2%BB-Input-%C2%BB-POST-body",
+       "type": "official-docs"
+      },
+      {
+       "title": "Nu web service: JSON output",
+       "url": "https://github.com/validator/validator/wiki/Output-%C2%BB-JSON",
+       "type": "official-docs"
+      },
+      {
+       "title": "Validator.nu terms of service",
+       "url": "https://about.validator.nu/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "fix": "auto",
     "sources": [
      {
       "title": "The Nu Html Checker (v.Nu)",
@@ -1912,26 +2659,13 @@
       "url": "https://about.validator.nu/"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
-    "fix": "auto",
     "pack": "content",
     "key": "content/html-valid",
     "since": 2
    },
    {
     "id": "broken-images",
-    "version": 3,
+    "version": 4,
     "title": "Every image loads",
     "label": "broken images",
     "why": "a broken image is a hole in the page (a car with no photo, a missing logo) and tells visitors and crawlers the site is neglected",
@@ -1943,13 +2677,19 @@
     "tags": [
      "content"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [],
+    "basis": {
+     "kind": "practice",
+     "why": "An image that fails to load leaves a hole in the page, and visitors read it as a site nobody looks after."
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -1963,6 +2703,7 @@
     },
     "category": "content",
     "fix": "auto",
+    "sources": [],
     "pack": "content",
     "key": "content/broken-images",
     "since": 1
@@ -1986,6 +2727,42 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided (incl. e-mail address)",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
+       "type": "law"
+      },
+      {
+       "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4",
+       "type": "law"
+      },
+      {
+       "title": "RFC 3966: The tel URI for Telephone Numbers",
+       "url": "https://www.rfc-editor.org/rfc/rfc3966.html",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "content",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "conversion",
+    "fix": "auto",
     "sources": [
      {
       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided (incl. e-mail address)",
@@ -2000,19 +2777,6 @@
       "url": "https://www.rfc-editor.org/rfc/rfc3966.html"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "content",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "conversion",
-    "fix": "auto",
     "pack": "content",
     "key": "content/contact-reachable",
     "since": 1
@@ -2039,7 +2803,13 @@
     "aliases": [
      "website/hero"
     ],
-    "sources": [],
+    "basis": {
+     "kind": "practice",
+     "why": "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next."
+    },
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2053,13 +2823,14 @@
     },
     "category": "content",
     "fix": "auto",
+    "sources": [],
     "pack": "content",
     "key": "content/hero",
     "since": 2
    },
    {
     "id": "no-placeholder",
-    "version": 3,
+    "version": 4,
     "title": "No placeholder or broken template text",
     "label": "placeholders",
     "why": "Lorem ipsum, a TODO, \"{{name}}\" or a price of \"NaN €\" on a live page reads as broken, and search and AI tools quote it",
@@ -2071,13 +2842,19 @@
     "tags": [
      "content"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "format",
     "scope": "crawl",
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
-    "sources": [],
+    "basis": {
+     "kind": "practice",
+     "why": "Template text such as lorem ipsum, a TODO or a price of NaN on a live page reads as broken, and search and AI tools quote it."
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2091,6 +2868,7 @@
     },
     "category": "content",
     "fix": "auto",
+    "sources": [],
     "pack": "content",
     "key": "content/no-placeholder",
     "since": 1
@@ -2114,16 +2892,25 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Unfair Commercial Practices Directive 2005/29/EC (consolidated), Article 6: misleading actions",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6"
-     },
-     {
-      "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 10 Klamlivé konanie",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Unfair Commercial Practices Directive 2005/29/EC (consolidated), Article 6: misleading actions",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6",
+       "type": "law",
+       "section": "Art. 6"
+      },
+      {
+       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 10 Klamlivé konanie",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10",
+       "type": "law"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2137,12 +2924,36 @@
     },
     "category": "conversion",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Unfair Commercial Practices Directive 2005/29/EC (consolidated), Article 6: misleading actions",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6"
+     },
+     {
+      "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 10 Klamlivé konanie",
+      "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10"
+     }
+    ],
     "pack": "content",
     "key": "content/promo-freshness",
     "since": 1
    }
   ],
+  "area": "trustworthy",
+  "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "severity",
+    "notes": "broken-images v4 and no-placeholder v4 (severity): should, not must. Both rest on a practice, no cited source, and a practice is must only in Built well; the area review gives them a source and makes them must again, or keeps them should."
+   },
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); the items that cited no source have a practice basis, provisional until the area review."
+   },
    {
     "version": 6,
     "date": "2026-12-10",
@@ -2179,7 +2990,7 @@
  },
  {
   "id": "i18n",
-  "version": 6,
+  "version": 7,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
@@ -2203,16 +3014,24 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Managing multi-regional and multilingual sites",
-      "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites"
-     },
-     {
-      "title": "W3C Internationalization: Declaring language in HTML",
-      "url": "https://www.w3.org/International/questions/qa-html-language-declarations"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Managing multi-regional and multilingual sites",
+       "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites",
+       "type": "official-docs"
+      },
+      {
+       "title": "W3C Internationalization: Declaring language in HTML",
+       "url": "https://www.w3.org/International/questions/qa-html-language-declarations",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "weekly",
     "applies_when": {
      "feature": "multilingual"
     },
@@ -2229,6 +3048,16 @@
     },
     "category": "i18n",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Managing multi-regional and multilingual sites",
+      "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites"
+     },
+     {
+      "title": "W3C Internationalization: Declaring language in HTML",
+      "url": "https://www.w3.org/International/questions/qa-html-language-declarations"
+     }
+    ],
     "pack": "i18n",
     "key": "i18n/copy-language",
     "since": 1
@@ -2255,12 +3084,19 @@
     "aliases": [
      "seo/hreflang"
     ],
-    "sources": [
-     {
-      "title": "Google Search Central: Tell Google about localized versions of your page",
-      "url": "https://developers.google.com/search/docs/specialty/international/localized-versions"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Tell Google about localized versions of your page",
+       "url": "https://developers.google.com/search/docs/specialty/international/localized-versions",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "multilingual"
     },
@@ -2277,6 +3113,12 @@
     },
     "category": "i18n",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Tell Google about localized versions of your page",
+      "url": "https://developers.google.com/search/docs/specialty/international/localized-versions"
+     }
+    ],
     "pack": "i18n",
     "key": "i18n/hreflang",
     "since": 2
@@ -2300,12 +3142,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Tell Google about localized versions of your page",
-      "url": "https://developers.google.com/search/docs/specialty/international/localized-versions"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Tell Google about localized versions of your page",
+       "url": "https://developers.google.com/search/docs/specialty/international/localized-versions",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "multilingual"
     },
@@ -2322,6 +3171,12 @@
     },
     "category": "i18n",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Tell Google about localized versions of your page",
+      "url": "https://developers.google.com/search/docs/specialty/international/localized-versions"
+     }
+    ],
     "pack": "i18n",
     "key": "i18n/locales-reachable",
     "since": 1
@@ -2347,12 +3202,19 @@
     "aliases": [
      "i18n/switcher-keeps-page"
     ],
-    "sources": [
-     {
-      "title": "Google Search Central: Managing multi-regional and multilingual sites",
-      "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Managing multi-regional and multilingual sites",
+       "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "multilingual"
     },
@@ -2369,6 +3231,12 @@
     },
     "category": "i18n",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Managing multi-regional and multilingual sites",
+      "url": "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites"
+     }
+    ],
     "pack": "i18n",
     "key": "i18n/switcher",
     "since": 1
@@ -2392,16 +3260,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
-      "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
-     },
-     {
-      "title": "RFC 9110: HTTP Semantics, 404 Not Found",
-      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
+       "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
+       "type": "official-docs"
+      },
+      {
+       "title": "RFC 9110: HTTP Semantics, 404 Not Found",
+       "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "multilingual"
     },
@@ -2420,12 +3296,30 @@
     },
     "category": "i18n",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
+      "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
+     },
+     {
+      "title": "RFC 9110: HTTP Semantics, 404 Not Found",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404"
+     }
+    ],
     "pack": "i18n",
     "key": "i18n/unknown-locale",
     "since": 1
    }
   ],
+  "area": "found",
+  "verified": false,
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 6,
     "date": "2026-12-10",
@@ -2462,7 +3356,7 @@
  },
  {
   "id": "legal-eu",
-  "version": 7,
+  "version": 8,
   "title": "EU consumer law",
   "description": "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking.",
   "kind": "outcome",
@@ -2490,20 +3384,38 @@
     "aliases": [
      "eu-consumer/consent-mode"
     ],
-    "sources": [
-     {
-      "title": "Google Tag Platform: Set up consent mode on websites",
-      "url": "https://developers.google.com/tag-platform/security/guides/consent"
-     },
-     {
-      "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
-      "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode"
-     },
-     {
-      "title": "Google: EU user consent policy",
-      "url": "https://www.google.com/about/company/user-consent-policy/"
-     }
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Tag Platform: Set up consent mode on websites",
+       "url": "https://developers.google.com/tag-platform/security/guides/consent",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
+       "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google: EU user consent policy",
+       "url": "https://www.google.com/about/company/user-consent-policy/",
+       "type": "official-docs"
+      },
+      {
+       "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5",
+       "type": "law",
+       "section": "Art. 5"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
     ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2524,6 +3436,24 @@
      "script": "check.ts"
     },
     "category": "privacy",
+    "sources": [
+     {
+      "title": "Google Tag Platform: Set up consent mode on websites",
+      "url": "https://developers.google.com/tag-platform/security/guides/consent"
+     },
+     {
+      "title": "Google Tag Platform: Consent mode overview (consent types and how they affect tags)",
+      "url": "https://developers.google.com/tag-platform/security/concepts/consent-mode"
+     },
+     {
+      "title": "Google: EU user consent policy",
+      "url": "https://www.google.com/about/company/user-consent-policy/"
+     },
+     {
+      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
+     }
+    ],
     "pack": "legal-eu",
     "key": "legal-eu/consent-mode",
     "since": 2
@@ -2551,20 +3481,33 @@
     "aliases": [
      "eu-consumer/cookie-consent"
     ],
-    "sources": [
-     {
-      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
-     },
-     {
-      "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
-      "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en"
-     },
-     {
-      "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
-      "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
-     }
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5",
+       "type": "law",
+       "section": "Art. 5"
+      },
+      {
+       "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
+       "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en",
+       "type": "regulator"
+      },
+      {
+       "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
+       "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en",
+       "type": "regulator"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
     ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2589,6 +3532,20 @@
      "script": "check.ts"
     },
     "category": "privacy",
+    "sources": [
+     {
+      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
+     },
+     {
+      "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
+      "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en"
+     },
+     {
+      "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
+      "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
+     }
+    ],
     "pack": "legal-eu",
     "key": "legal-eu/cookie-consent",
     "since": 2
@@ -2615,16 +3572,28 @@
     "aliases": [
      "eu-consumer/company-identity"
     ],
-    "sources": [
-     {
-      "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4"
-     },
-     {
-      "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
-     }
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4",
+       "type": "law"
+      },
+      {
+       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
+       "type": "law"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu",
+     "sk"
     ],
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "monthly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2638,6 +3607,16 @@
     },
     "category": "legal",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
+      "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4"
+     },
+     {
+      "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
+     }
+    ],
     "pack": "legal-eu",
     "key": "legal-eu/company",
     "since": 1
@@ -2664,6 +3643,47 @@
     "aliases": [
      "accessibility/accessibility-statement"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V",
+       "type": "law",
+       "section": "Annex V"
+      },
+      {
+       "title": "Zákon č. 351/2022 Z. z. o prístupnosti služieb, § 6 Povinnosti poskytovateľa služby",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2022/351/20260530.html#paragraf-6",
+       "type": "law"
+      },
+      {
+       "title": "W3C WAI: Developing an Accessibility Statement",
+       "url": "https://www.w3.org/WAI/planning/statements/",
+       "type": "spec"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu",
+     "sk"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "accessibility",
+    "fix": "auto",
     "sources": [
      {
       "title": "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements",
@@ -2678,19 +3698,6 @@
       "url": "https://www.w3.org/WAI/planning/statements/"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "accessibility",
-    "fix": "auto",
     "pack": "legal-eu",
     "key": "legal-eu/accessibility-statement",
     "since": 3
@@ -2717,6 +3724,47 @@
     "aliases": [
      "eu-consumer/adr-info"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13",
+       "type": "law",
+       "section": "Art. 13"
+      },
+      {
+       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5",
+       "type": "law"
+      },
+      {
+       "title": "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228",
+       "type": "law"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu",
+     "sk"
+    ],
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "monthly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
     "sources": [
      {
       "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
@@ -2731,19 +3779,6 @@
       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "legal",
-    "fix": "auto",
     "pack": "legal-eu",
     "key": "legal-eu/adr",
     "since": 1
@@ -2770,6 +3805,47 @@
     "aliases": [
      "eu-consumer/privacy-policy"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GDPR (Regulation 2016/679), Article 12: transparent information",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12",
+       "type": "law",
+       "section": "Art. 12"
+      },
+      {
+       "title": "GDPR (Regulation 2016/679), Article 13: information to be provided where personal data are collected from the data subject",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13",
+       "type": "law",
+       "section": "Art. 13"
+      },
+      {
+       "title": "Article 29 Working Party (endorsed by the EDPB): Guidelines on transparency under Regulation 2016/679",
+       "url": "https://ec.europa.eu/newsroom/article29/items/622227",
+       "type": "regulator"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "privacy",
+    "fix": "auto",
     "sources": [
      {
       "title": "GDPR (Regulation 2016/679), Article 12: transparent information",
@@ -2784,19 +3860,6 @@
       "url": "https://ec.europa.eu/newsroom/article29/items/622227"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "privacy",
-    "fix": "auto",
     "pack": "legal-eu",
     "key": "legal-eu/privacy",
     "since": 1
@@ -2823,6 +3886,47 @@
     "aliases": [
      "eu-consumer/terms"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6",
+       "type": "law",
+       "section": "Art. 6"
+      },
+      {
+       "title": "E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
+       "type": "law"
+      },
+      {
+       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 Všeobecné informačné povinnosti obchodníka",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5",
+       "type": "law"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu",
+     "sk"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
     "sources": [
      {
       "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts",
@@ -2837,25 +3941,20 @@
       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "legal",
-    "fix": "auto",
     "pack": "legal-eu",
     "key": "legal-eu/terms",
     "since": 1
    }
   ],
+  "area": "lawful",
+  "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is lawful; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); every item names its jurisdictions, and consent-mode cites ePrivacy Article 5(3), the law its why rests on."
+   },
    {
     "version": 7,
     "date": "2026-12-10",
@@ -2897,7 +3996,7 @@
  },
  {
   "id": "local-business",
-  "version": 5,
+  "version": 6,
   "title": "Local business",
   "description": "What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.",
   "kind": "vertical",
@@ -2921,16 +4020,24 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Local business structured data, opening hours",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business"
-     },
-     {
-      "title": "schema.org: specialOpeningHoursSpecification",
-      "url": "https://schema.org/specialOpeningHoursSpecification"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Local business structured data, opening hours",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+       "type": "official-docs"
+      },
+      {
+       "title": "schema.org: specialOpeningHoursSpecification",
+       "url": "https://schema.org/specialOpeningHoursSpecification",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "locations"
     },
@@ -2947,6 +4054,16 @@
     },
     "category": "content",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Local business structured data, opening hours",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business"
+     },
+     {
+      "title": "schema.org: specialOpeningHoursSpecification",
+      "url": "https://schema.org/specialOpeningHoursSpecification"
+     }
+    ],
     "pack": "local-business",
     "key": "local-business/hours-current",
     "since": 1
@@ -2970,12 +4087,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Local business (LocalBusiness) structured data",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Local business (LocalBusiness) structured data",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "locations"
     },
@@ -2992,6 +4116,12 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Local business (LocalBusiness) structured data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business"
+     }
+    ],
     "pack": "local-business",
     "key": "local-business/location-pages",
     "since": 1
@@ -3015,20 +4145,29 @@
     "implies": [],
     "layer": "cms-content",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Local business structured data, required and recommended properties",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions"
-     },
-     {
-      "title": "schema.org: AutoRental",
-      "url": "https://schema.org/AutoRental"
-     },
-     {
-      "title": "schema.org: LocalBusiness",
-      "url": "https://schema.org/LocalBusiness"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Local business structured data, required and recommended properties",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions",
+       "type": "official-docs"
+      },
+      {
+       "title": "schema.org: AutoRental",
+       "url": "https://schema.org/AutoRental",
+       "type": "spec"
+      },
+      {
+       "title": "schema.org: LocalBusiness",
+       "url": "https://schema.org/LocalBusiness",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "locations"
     },
@@ -3045,6 +4184,20 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Local business structured data, required and recommended properties",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions"
+     },
+     {
+      "title": "schema.org: AutoRental",
+      "url": "https://schema.org/AutoRental"
+     },
+     {
+      "title": "schema.org: LocalBusiness",
+      "url": "https://schema.org/LocalBusiness"
+     }
+    ],
     "pack": "local-business",
     "key": "local-business/locations-schema",
     "since": 1
@@ -3068,12 +4221,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Maps Platform: Get started with Maps URLs",
-      "url": "https://developers.google.com/maps/documentation/urls/get-started"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Maps Platform: Get started with Maps URLs",
+       "url": "https://developers.google.com/maps/documentation/urls/get-started",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "applies_when": {
      "feature": "locations"
     },
@@ -3090,12 +4250,26 @@
     },
     "category": "conversion",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Maps Platform: Get started with Maps URLs",
+      "url": "https://developers.google.com/maps/documentation/urls/get-started"
+     }
+    ],
     "pack": "local-business",
     "key": "local-business/map-link",
     "since": 1
    }
   ],
+  "area": "found",
+  "verified": false,
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 5,
     "date": "2026-12-10",
@@ -3127,7 +4301,7 @@
  },
  {
   "id": "nextjs",
-  "version": 9,
+  "version": 10,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -3155,6 +4329,54 @@
      "nextjs/deprecated-apis",
      "nextjs/removed-apis"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, upgrading to version 16",
+       "url": "https://nextjs.org/docs/app/guides/upgrading/version-16",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, upgrading to version 15",
+       "url": "https://nextjs.org/docs/app/guides/upgrading/version-15",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Image Component",
+       "url": "https://nextjs.org/docs/app/api-reference/components/image",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Route Segment Config",
+       "url": "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "next",
+      "version": ">=15"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "fix": "auto",
     "sources": [
      {
       "title": "Next.js docs, upgrading to version 16",
@@ -3173,23 +4395,6 @@
       "url": "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config"
      }
     ],
-    "applies_when": {
-     "dependency": "next",
-     "version": ">=15"
-    },
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
-    "fix": "auto",
     "pack": "nextjs",
     "key": "nextjs/apis-current",
     "since": 4
@@ -3216,6 +4421,53 @@
      "nextjs/no-segment-config",
      "nextjs/use-cache-scope"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Route Segment Config",
+       "url": "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, cacheComponents",
+       "url": "https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Migrating to Cache Components",
+       "url": "https://nextjs.org/docs/app/guides/migrating-to-cache-components",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, use cache",
+       "url": "https://nextjs.org/docs/app/api-reference/directives/use-cache",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "next"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "fix": "auto",
     "sources": [
      {
       "title": "Next.js docs, Route Segment Config",
@@ -3234,22 +4486,6 @@
       "url": "https://nextjs.org/docs/app/api-reference/directives/use-cache"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
-    "fix": "auto",
     "pack": "nextjs",
     "key": "nextjs/cache-components",
     "since": 4
@@ -3273,6 +4509,53 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Production Checklist (Environment Variables)",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, How to use environment variables",
+       "url": "https://nextjs.org/docs/app/guides/environment-variables",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Server and Client Components (Preventing environment poisoning)",
+       "url": "https://nextjs.org/docs/app/getting-started/server-and-client-components",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Data Security",
+       "url": "https://nextjs.org/docs/app/guides/data-security",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "next"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
     "sources": [
      {
       "title": "Next.js docs, Production Checklist (Environment Variables)",
@@ -3291,22 +4574,6 @@
       "url": "https://nextjs.org/docs/app/guides/data-security"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "fix": "auto",
     "pack": "nextjs",
     "key": "nextjs/env-vars",
     "since": 2
@@ -3330,19 +4597,30 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Image Component (remotePatterns, domains, dangerouslyAllowSVG)",
+       "url": "https://nextjs.org/docs/app/api-reference/components/image",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, upgrading to version 16 (images.domains)",
+       "url": "https://nextjs.org/docs/app/guides/upgrading/version-16",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Next.js docs, Image Component (remotePatterns, domains, dangerouslyAllowSVG)",
-      "url": "https://nextjs.org/docs/app/api-reference/components/image"
-     },
-     {
-      "title": "Next.js docs, upgrading to version 16 (images.domains)",
-      "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
+      "name": "next"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3356,6 +4634,16 @@
     },
     "category": "security",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Next.js docs, Image Component (remotePatterns, domains, dangerouslyAllowSVG)",
+      "url": "https://nextjs.org/docs/app/api-reference/components/image"
+     },
+     {
+      "title": "Next.js docs, upgrading to version 16 (images.domains)",
+      "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
+     }
+    ],
     "pack": "nextjs",
     "key": "nextjs/image-config",
     "since": 2
@@ -3379,20 +4667,31 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, upgrading to version 16 (middleware to proxy)",
+       "url": "https://nextjs.org/docs/app/guides/upgrading/version-16",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, proxy.js",
+       "url": "https://nextjs.org/docs/app/api-reference/file-conventions/proxy",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Next.js docs, upgrading to version 16 (middleware to proxy)",
-      "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
-     },
-     {
-      "title": "Next.js docs, proxy.js",
-      "url": "https://nextjs.org/docs/app/api-reference/file-conventions/proxy"
+      "name": "next",
+      "version": ">=16"
      }
     ],
-    "applies_when": {
-     "dependency": "next",
-     "version": ">=16"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3406,6 +4705,16 @@
     },
     "category": "code",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Next.js docs, upgrading to version 16 (middleware to proxy)",
+      "url": "https://nextjs.org/docs/app/guides/upgrading/version-16"
+     },
+     {
+      "title": "Next.js docs, proxy.js",
+      "url": "https://nextjs.org/docs/app/api-reference/file-conventions/proxy"
+     }
+    ],
     "pack": "nextjs",
     "key": "nextjs/proxy",
     "since": 2
@@ -3430,19 +4739,30 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js Support Policy",
+       "url": "https://nextjs.org/support-policy",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Upgrade Guides",
+       "url": "https://nextjs.org/docs/app/guides/upgrading",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Next.js Support Policy",
-      "url": "https://nextjs.org/support-policy"
-     },
-     {
-      "title": "Next.js docs, Upgrade Guides",
-      "url": "https://nextjs.org/docs/app/guides/upgrading"
+      "name": "next"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3455,6 +4775,16 @@
      "file": "check.ts"
     },
     "category": "code",
+    "sources": [
+     {
+      "title": "Next.js Support Policy",
+      "url": "https://nextjs.org/support-policy"
+     },
+     {
+      "title": "Next.js docs, Upgrade Guides",
+      "url": "https://nextjs.org/docs/app/guides/upgrading"
+     }
+    ],
     "pack": "nextjs",
     "key": "nextjs/framework-current",
     "since": 1
@@ -3479,6 +4809,48 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Metadata and OG images",
+       "url": "https://nextjs.org/docs/app/getting-started/metadata-and-og-images",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, generateMetadata",
+       "url": "https://nextjs.org/docs/app/api-reference/functions/generate-metadata",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Production Checklist",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "next"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "fix": "auto",
     "sources": [
      {
       "title": "Next.js docs, Metadata and OG images",
@@ -3493,22 +4865,6 @@
       "url": "https://nextjs.org/docs/app/guides/production-checklist"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "code",
-    "fix": "auto",
     "pack": "nextjs",
     "key": "nextjs/metadata-api",
     "since": 1
@@ -3533,19 +4889,30 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Font Module",
+       "url": "https://nextjs.org/docs/app/api-reference/components/font",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Production Checklist",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Next.js docs, Font Module",
-      "url": "https://nextjs.org/docs/app/api-reference/components/font"
-     },
-     {
-      "title": "Next.js docs, Production Checklist",
-      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+      "name": "next"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3559,6 +4926,16 @@
     },
     "category": "code",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Next.js docs, Font Module",
+      "url": "https://nextjs.org/docs/app/api-reference/components/font"
+     },
+     {
+      "title": "Next.js docs, Production Checklist",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+     }
+    ],
     "pack": "nextjs",
     "key": "nextjs/next-font",
     "since": 1
@@ -3583,19 +4960,30 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Image Component",
+       "url": "https://nextjs.org/docs/app/api-reference/components/image",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, Production Checklist",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Next.js docs, Image Component",
-      "url": "https://nextjs.org/docs/app/api-reference/components/image"
-     },
-     {
-      "title": "Next.js docs, Production Checklist",
-      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+      "name": "next"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3609,6 +4997,16 @@
     },
     "category": "code",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Next.js docs, Image Component",
+      "url": "https://nextjs.org/docs/app/api-reference/components/image"
+     },
+     {
+      "title": "Next.js docs, Production Checklist",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+     }
+    ],
     "pack": "nextjs",
     "key": "nextjs/next-image",
     "since": 1
@@ -3632,19 +5030,30 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Production Checklist",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, How to load and optimize scripts",
+       "url": "https://nextjs.org/docs/app/guides/scripts",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Next.js docs, Production Checklist",
-      "url": "https://nextjs.org/docs/app/guides/production-checklist"
-     },
-     {
-      "title": "Next.js docs, How to load and optimize scripts",
-      "url": "https://nextjs.org/docs/app/guides/scripts"
+      "name": "next"
      }
     ],
-    "applies_when": {
-     "dependency": "next"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3658,12 +5067,30 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Next.js docs, Production Checklist",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+     },
+     {
+      "title": "Next.js docs, How to load and optimize scripts",
+      "url": "https://nextjs.org/docs/app/guides/scripts"
+     }
+    ],
     "pack": "nextjs",
     "key": "nextjs/next-script",
     "since": 2
    }
   ],
+  "area": "built-well",
+  "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); applies_when.dependency became stacks."
+   },
    {
     "version": 9,
     "date": "2026-12-10",
@@ -3715,7 +5142,7 @@
  },
  {
   "id": "ops",
-  "version": 3,
+  "version": 4,
   "title": "Operations",
   "description": "What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.",
   "kind": "outcome",
@@ -3743,12 +5170,19 @@
     "aliases": [
      "website/domain-expiry"
     ],
-    "sources": [
-     {
-      "title": "ICANN: Expired Registration Recovery Policy",
-      "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ICANN: Expired Registration Recovery Policy",
+       "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3761,6 +5195,12 @@
      "file": "check.ts"
     },
     "category": "ops",
+    "sources": [
+     {
+      "title": "ICANN: Expired Registration Recovery Policy",
+      "url": "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en"
+     }
+    ],
     "pack": "ops",
     "key": "ops/domain-expiry",
     "since": 1
@@ -3787,16 +5227,24 @@
     "aliases": [
      "analytics/analytics-present"
     ],
-    "sources": [
-     {
-      "title": "Google Analytics: Verify your data collection (Realtime and DebugView)",
-      "url": "https://support.google.com/analytics/answer/9304153"
-     },
-     {
-      "title": "Google Tag Platform: Set up consent mode on websites",
-      "url": "https://developers.google.com/tag-platform/security/guides/consent"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Analytics: Verify your data collection (Realtime and DebugView)",
+       "url": "https://support.google.com/analytics/answer/9304153",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Tag Platform: Set up consent mode on websites",
+       "url": "https://developers.google.com/tag-platform/security/guides/consent",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3818,6 +5266,16 @@
     },
     "category": "analytics",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Analytics: Verify your data collection (Realtime and DebugView)",
+      "url": "https://support.google.com/analytics/answer/9304153"
+     },
+     {
+      "title": "Google Tag Platform: Set up consent mode on websites",
+      "url": "https://developers.google.com/tag-platform/security/guides/consent"
+     }
+    ],
     "pack": "ops",
     "key": "ops/analytics",
     "since": 1
@@ -3844,12 +5302,19 @@
     "aliases": [
      "performance/no-console-errors"
     ],
-    "sources": [
-     {
-      "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
-      "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
+       "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3875,12 +5340,26 @@
     },
     "category": "ops",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Chrome for Developers (Lighthouse): Browser errors were logged to the console",
+      "url": "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console"
+     }
+    ],
     "pack": "ops",
     "key": "ops/no-console-errors",
     "since": 1
    }
   ],
+  "area": "trustworthy",
+  "verified": false,
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 3,
     "date": "2026-12-08",
@@ -3907,7 +5386,7 @@
  },
  {
   "id": "payload",
-  "version": 8,
+  "version": 9,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
@@ -3931,15 +5410,25 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Live Preview",
+       "url": "https://payloadcms.com/docs/live-preview/overview",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Payload docs, Live Preview",
-      "url": "https://payloadcms.com/docs/live-preview/overview"
+      "name": "payload"
      }
     ],
-    "applies_when": {
-     "dependency": "payload"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -3953,6 +5442,12 @@
     },
     "category": "content",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Payload docs, Live Preview",
+      "url": "https://payloadcms.com/docs/live-preview/overview"
+     }
+    ],
     "pack": "payload",
     "key": "payload/live-preview",
     "since": 1
@@ -3977,19 +5472,30 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Storage Adapters",
+       "url": "https://payloadcms.com/docs/upload/storage-adapters",
+       "type": "official-docs"
+      },
+      {
+       "title": "Vercel docs, Functions limitations (read-only filesystem)",
+       "url": "https://vercel.com/docs/functions/limitations",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Payload docs, Storage Adapters",
-      "url": "https://payloadcms.com/docs/upload/storage-adapters"
-     },
-     {
-      "title": "Vercel docs, Functions limitations (read-only filesystem)",
-      "url": "https://vercel.com/docs/functions/limitations"
+      "name": "payload"
      }
     ],
-    "applies_when": {
-     "dependency": "payload"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4002,6 +5508,16 @@
      "file": "check.ts"
     },
     "category": "ops",
+    "sources": [
+     {
+      "title": "Payload docs, Storage Adapters",
+      "url": "https://payloadcms.com/docs/upload/storage-adapters"
+     },
+     {
+      "title": "Vercel docs, Functions limitations (read-only filesystem)",
+      "url": "https://vercel.com/docs/functions/limitations"
+     }
+    ],
     "pack": "payload",
     "key": "payload/media-storage",
     "since": 1
@@ -4026,19 +5542,30 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Migrations",
+       "url": "https://payloadcms.com/docs/database/migrations",
+       "type": "official-docs"
+      },
+      {
+       "title": "Payload docs, Postgres (push)",
+       "url": "https://payloadcms.com/docs/database/postgres",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Payload docs, Migrations",
-      "url": "https://payloadcms.com/docs/database/migrations"
-     },
-     {
-      "title": "Payload docs, Postgres (push)",
-      "url": "https://payloadcms.com/docs/database/postgres"
+      "name": "payload"
      }
     ],
-    "applies_when": {
-     "dependency": "payload"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4051,6 +5578,16 @@
      "file": "check.ts"
     },
     "category": "ops",
+    "sources": [
+     {
+      "title": "Payload docs, Migrations",
+      "url": "https://payloadcms.com/docs/database/migrations"
+     },
+     {
+      "title": "Payload docs, Postgres (push)",
+      "url": "https://payloadcms.com/docs/database/postgres"
+     }
+    ],
     "pack": "payload",
     "key": "payload/migrations",
     "since": 1
@@ -4075,19 +5612,30 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Redirects Plugin",
+       "url": "https://payloadcms.com/docs/plugins/redirects",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central, Redirects and Google Search",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Payload docs, Redirects Plugin",
-      "url": "https://payloadcms.com/docs/plugins/redirects"
-     },
-     {
-      "title": "Google Search Central, Redirects and Google Search",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
+      "name": "payload"
      }
     ],
-    "applies_when": {
-     "dependency": "payload"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4100,6 +5648,16 @@
      "file": "check.ts"
     },
     "category": "seo",
+    "sources": [
+     {
+      "title": "Payload docs, Redirects Plugin",
+      "url": "https://payloadcms.com/docs/plugins/redirects"
+     },
+     {
+      "title": "Google Search Central, Redirects and Google Search",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
+     }
+    ],
     "pack": "payload",
     "key": "payload/redirects",
     "since": 1
@@ -4124,15 +5682,25 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
-    "sources": [
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Blocks field (imageURL, imageAltText)",
+       "url": "https://payloadcms.com/docs/fields/blocks#block-configs",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
      {
-      "title": "Payload docs, Blocks field (imageURL, imageAltText)",
-      "url": "https://payloadcms.com/docs/fields/blocks#block-configs"
+      "name": "payload"
      }
     ],
-    "applies_when": {
-     "dependency": "payload"
-    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4145,6 +5713,12 @@
      "file": "check.ts"
     },
     "category": "content",
+    "sources": [
+     {
+      "title": "Payload docs, Blocks field (imageURL, imageAltText)",
+      "url": "https://payloadcms.com/docs/fields/blocks#block-configs"
+     }
+    ],
     "pack": "payload",
     "key": "payload/block-images",
     "since": 1
@@ -4170,6 +5744,52 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, revalidateTag",
+       "url": "https://nextjs.org/docs/app/api-reference/functions/revalidateTag",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, cacheTag",
+       "url": "https://nextjs.org/docs/app/api-reference/functions/cacheTag",
+       "type": "official-docs"
+      },
+      {
+       "title": "Next.js docs, cacheLife",
+       "url": "https://nextjs.org/docs/app/api-reference/functions/cacheLife",
+       "type": "official-docs"
+      },
+      {
+       "title": "Payload docs, Collection hooks (afterChange, afterDelete)",
+       "url": "https://payloadcms.com/docs/hooks/collections",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "payload"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "performance",
     "sources": [
      {
       "title": "Next.js docs, revalidateTag",
@@ -4188,27 +5808,20 @@
       "url": "https://payloadcms.com/docs/hooks/collections"
      }
     ],
-    "applies_when": {
-     "dependency": "payload"
-    },
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "performance",
     "pack": "payload",
     "key": "payload/cache-on-publish",
     "since": 1
    }
   ],
+  "area": "built-well",
+  "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); applies_when.dependency became stacks."
+   },
    {
     "version": 8,
     "date": "2026-12-10",
@@ -4255,7 +5868,7 @@
  },
  {
   "id": "performance",
-  "version": 7,
+  "version": 8,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page's weight, console errors, render-blocking third parties and image formats.",
   "kind": "outcome",
@@ -4280,20 +5893,29 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "web.dev: Choose the right image format",
-      "url": "https://web.dev/articles/choose-the-right-image-format"
-     },
-     {
-      "title": "Chrome for Developers (Lighthouse): Serve images in modern formats",
-      "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images"
-     },
-     {
-      "title": "Chrome for Developers (Lighthouse): Properly size images",
-      "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-responsive-images"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Choose the right image format",
+       "url": "https://web.dev/articles/choose-the-right-image-format",
+       "type": "official-docs"
+      },
+      {
+       "title": "Chrome for Developers (Lighthouse): Serve images in modern formats",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images",
+       "type": "official-docs"
+      },
+      {
+       "title": "Chrome for Developers (Lighthouse): Properly size images",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-responsive-images",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4315,6 +5937,20 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Choose the right image format",
+      "url": "https://web.dev/articles/choose-the-right-image-format"
+     },
+     {
+      "title": "Chrome for Developers (Lighthouse): Serve images in modern formats",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images"
+     },
+     {
+      "title": "Chrome for Developers (Lighthouse): Properly size images",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-responsive-images"
+     }
+    ],
     "pack": "performance",
     "key": "performance/modern-images",
     "since": 2
@@ -4339,6 +5975,42 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Prevent unnecessary network requests with the HTTP Cache",
+       "url": "https://web.dev/articles/http-cache",
+       "type": "official-docs"
+      },
+      {
+       "title": "Chrome for Developers (Lighthouse): Serve static assets with an efficient cache policy",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-long-cache-ttl",
+       "type": "official-docs"
+      },
+      {
+       "title": "Chrome for Developers (Lighthouse): Enable text compression",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "performance",
+    "fix": "auto",
     "sources": [
      {
       "title": "web.dev: Prevent unnecessary network requests with the HTTP Cache",
@@ -4353,19 +6025,6 @@
       "url": "https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "performance",
-    "fix": "auto",
     "pack": "performance",
     "key": "performance/static-cache",
     "since": 1
@@ -4390,16 +6049,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Chrome for Developers (Lighthouse): Eliminate render-blocking resources",
-      "url": "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources"
-     },
-     {
-      "title": "web.dev: Loading third-party JavaScript",
-      "url": "https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Chrome for Developers (Lighthouse): Eliminate render-blocking resources",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources",
+       "type": "official-docs"
+      },
+      {
+       "title": "web.dev: Loading third-party JavaScript",
+       "url": "https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4421,6 +6088,16 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Chrome for Developers (Lighthouse): Eliminate render-blocking resources",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources"
+     },
+     {
+      "title": "web.dev: Loading third-party JavaScript",
+      "url": "https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript"
+     }
+    ],
     "pack": "performance",
     "key": "performance/third-party",
     "since": 2
@@ -4447,16 +6124,24 @@
     "aliases": [
      "performance/cwv-field"
     ],
-    "sources": [
-     {
-      "title": "web.dev: Web Vitals",
-      "url": "https://web.dev/articles/vitals"
-     },
-     {
-      "title": "Google Search Central: Understanding Core Web Vitals and Google search results",
-      "url": "https://developers.google.com/search/docs/appearance/core-web-vitals"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Web Vitals",
+       "url": "https://web.dev/articles/vitals",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: Understanding Core Web Vitals and Google search results",
+       "url": "https://developers.google.com/search/docs/appearance/core-web-vitals",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "site",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4476,6 +6161,16 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Web Vitals",
+      "url": "https://web.dev/articles/vitals"
+     },
+     {
+      "title": "Google Search Central: Understanding Core Web Vitals and Google search results",
+      "url": "https://developers.google.com/search/docs/appearance/core-web-vitals"
+     }
+    ],
     "pack": "performance",
     "key": "performance/cwv",
     "since": 1
@@ -4500,16 +6195,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Chrome for Developers: Lighthouse performance scoring",
-      "url": "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring"
-     },
-     {
-      "title": "PageSpeed Insights: About PageSpeed Insights",
-      "url": "https://developers.google.com/speed/docs/insights/v5/about"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Chrome for Developers: Lighthouse performance scoring",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring",
+       "type": "official-docs"
+      },
+      {
+       "title": "PageSpeed Insights: About PageSpeed Insights",
+       "url": "https://developers.google.com/speed/docs/insights/v5/about",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "site",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4527,6 +6230,16 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Chrome for Developers: Lighthouse performance scoring",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring"
+     },
+     {
+      "title": "PageSpeed Insights: About PageSpeed Insights",
+      "url": "https://developers.google.com/speed/docs/insights/v5/about"
+     }
+    ],
     "pack": "performance",
     "key": "performance/lighthouse",
     "since": 1
@@ -4551,16 +6264,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Chrome for Developers (Lighthouse): Avoid enormous network payloads",
-      "url": "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight"
-     },
-     {
-      "title": "web.dev: Performance budgets 101",
-      "url": "https://web.dev/articles/performance-budgets-101"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Chrome for Developers (Lighthouse): Avoid enormous network payloads",
+       "url": "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight",
+       "type": "official-docs"
+      },
+      {
+       "title": "web.dev: Performance budgets 101",
+       "url": "https://web.dev/articles/performance-budgets-101",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4589,6 +6310,16 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Chrome for Developers (Lighthouse): Avoid enormous network payloads",
+      "url": "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight"
+     },
+     {
+      "title": "web.dev: Performance budgets 101",
+      "url": "https://web.dev/articles/performance-budgets-101"
+     }
+    ],
     "pack": "performance",
     "key": "performance/page-weight",
     "since": 2
@@ -4613,12 +6344,19 @@
     "implies": [],
     "layer": "infra",
     "aliases": [],
-    "sources": [
-     {
-      "title": "web.dev: Time to First Byte (TTFB)",
-      "url": "https://web.dev/articles/ttfb"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "web.dev: Time to First Byte (TTFB)",
+       "url": "https://web.dev/articles/ttfb",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4632,12 +6370,26 @@
     },
     "category": "performance",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "web.dev: Time to First Byte (TTFB)",
+      "url": "https://web.dev/articles/ttfb"
+     }
+    ],
     "pack": "performance",
     "key": "performance/ttfb",
     "since": 1
    }
   ],
+  "area": "fast",
+  "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is fast; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 7,
     "date": "2026-12-08",
@@ -4679,7 +6431,7 @@
  },
  {
   "id": "repo",
-  "version": 9,
+  "version": 10,
   "title": "Repo",
   "description": "What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.",
   "kind": "implementation",
@@ -4703,12 +6455,20 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "GitHub Docs: About READMEs",
-      "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GitHub Docs: About READMEs",
+       "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4722,6 +6482,12 @@
     },
     "category": "docs",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "GitHub Docs: About READMEs",
+      "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes"
+     }
+    ],
     "pack": "repo",
     "key": "repo/readme",
     "since": 1
@@ -4745,7 +6511,14 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
-    "sources": [],
+    "basis": {
+     "kind": "practice",
+     "why": "The one-line description is what GitHub search, link previews and profile pages show of a repo."
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4768,6 +6541,7 @@
     },
     "category": "docs",
     "fix": "auto",
+    "sources": [],
     "pack": "repo",
     "key": "repo/description",
     "since": 1
@@ -4791,7 +6565,14 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
-    "sources": [],
+    "basis": {
+     "kind": "practice",
+     "why": "The homepage link on a repo is how a visitor gets from the code to the running site or its docs."
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4815,6 +6596,7 @@
     },
     "category": "docs",
     "fix": "auto",
+    "sources": [],
     "pack": "repo",
     "key": "repo/homepage",
     "since": 1
@@ -4838,16 +6620,25 @@
     "implies": [],
     "layer": "person",
     "aliases": [],
-    "sources": [
-     {
-      "title": "GitHub Docs: Licensing a repository",
-      "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository"
-     },
-     {
-      "title": "Choose an open source license (by GitHub)",
-      "url": "https://choosealicense.com/"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GitHub Docs: Licensing a repository",
+       "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository",
+       "type": "official-docs"
+      },
+      {
+       "title": "Choose an open source license (by GitHub)",
+       "url": "https://choosealicense.com/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4861,6 +6652,16 @@
     },
     "category": "legal",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "GitHub Docs: Licensing a repository",
+      "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository"
+     },
+     {
+      "title": "Choose an open source license (by GitHub)",
+      "url": "https://choosealicense.com/"
+     }
+    ],
     "pack": "repo",
     "key": "repo/license",
     "since": 1
@@ -4884,12 +6685,20 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "The Twelve-Factor App: III. Config",
-      "url": "https://12factor.net/config"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "The Twelve-Factor App: III. Config",
+       "url": "https://12factor.net/config",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -4903,12 +6712,26 @@
     },
     "category": "docs",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "The Twelve-Factor App: III. Config",
+      "url": "https://12factor.net/config"
+     }
+    ],
     "pack": "repo",
     "key": "repo/env-example",
     "since": 3
    }
   ],
+  "area": "built-well",
+  "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); the items that cited no source have a practice basis, provisional until the area review."
+   },
    {
     "version": 9,
     "date": "2026-12-10",
@@ -4960,7 +6783,7 @@
  },
  {
   "id": "security",
-  "version": 7,
+  "version": 8,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -4986,16 +6809,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "MDN: Set-Cookie header",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie"
-     },
-     {
-      "title": "OWASP Session Management Cheat Sheet: cookies",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN: Set-Cookie header",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP Session Management Cheat Sheet: cookies",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5009,6 +6840,16 @@
     },
     "category": "security",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "MDN: Set-Cookie header",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie"
+     },
+     {
+      "title": "OWASP Session Management Cheat Sheet: cookies",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies"
+     }
+    ],
     "pack": "security",
     "key": "security/cookie-flags",
     "since": 1
@@ -5035,12 +6876,19 @@
     "aliases": [
      "eu-consumer/security-txt"
     ],
-    "sources": [
-     {
-      "title": "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure",
-      "url": "https://www.rfc-editor.org/rfc/rfc9116.html"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure",
+       "url": "https://www.rfc-editor.org/rfc/rfc9116.html",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5054,6 +6902,12 @@
     },
     "category": "security",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "RFC 9116: A File Format to Aid in Security Vulnerability Disclosure",
+      "url": "https://www.rfc-editor.org/rfc/rfc9116.html"
+     }
+    ],
     "pack": "security",
     "key": "security/security-txt",
     "since": 3
@@ -5080,6 +6934,42 @@
     "aliases": [
      "eu-consumer/email-auth"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 7208: Sender Policy Framework (SPF)",
+       "url": "https://www.rfc-editor.org/rfc/rfc7208.html",
+       "type": "spec"
+      },
+      {
+       "title": "RFC 7489: Domain-based Message Authentication, Reporting, and Conformance (DMARC)",
+       "url": "https://www.rfc-editor.org/rfc/rfc7489.html",
+       "type": "spec"
+      },
+      {
+       "title": "Yahoo Sender Hub: Sender best practices (requirements for bulk senders)",
+       "url": "https://senders.yahooinc.com/best-practices/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
     "sources": [
      {
       "title": "RFC 7208: Sender Policy Framework (SPF)",
@@ -5094,19 +6984,6 @@
       "url": "https://senders.yahooinc.com/best-practices/"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": false,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "fix": "auto",
     "pack": "security",
     "key": "security/email-auth",
     "since": 3
@@ -5131,12 +7008,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "OWASP WSTG: Review old backup and unreferenced files for sensitive information",
-      "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OWASP WSTG: Review old backup and unreferenced files for sensitive information",
+       "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "site",
+    "cost": "free",
+    "interval": "daily",
     "requires": [],
     "intrusive": true,
     "ratchet": false,
@@ -5150,6 +7034,12 @@
     },
     "category": "security",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "OWASP WSTG: Review old backup and unreferenced files for sensitive information",
+      "url": "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/"
+     }
+    ],
     "pack": "security",
     "key": "security/exposed-files",
     "since": 1
@@ -5176,6 +7066,42 @@
     "aliases": [
      "scanners/observatory"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN HTTP Observatory",
+       "url": "https://developer.mozilla.org/en-US/observatory",
+       "type": "official-docs"
+      },
+      {
+       "title": "HTTP Observatory API v2 (README)",
+       "url": "https://github.com/mdn/mdn-http-observatory",
+       "type": "official-docs"
+      },
+      {
+       "title": "Observatory tests and scoring",
+       "url": "https://developer.mozilla.org/en-US/observatory/docs/tests_and_scoring",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "site",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
     "sources": [
      {
       "title": "MDN HTTP Observatory",
@@ -5190,19 +7116,6 @@
       "url": "https://developer.mozilla.org/en-US/observatory/docs/tests_and_scoring"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": false,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "fix": "auto",
     "pack": "security",
     "key": "security/observatory",
     "since": 3
@@ -5228,6 +7141,41 @@
     "fix": "propose",
     "layer": "site",
     "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN: Content Security Policy (CSP)",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP",
+       "type": "official-docs"
+      },
+      {
+       "title": "web.dev: Mitigate cross-site scripting (XSS) with a strict Content Security Policy",
+       "url": "https://web.dev/articles/strict-csp",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP Content Security Policy Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
     "sources": [
      {
       "title": "MDN: Content Security Policy (CSP)",
@@ -5242,18 +7190,6 @@
       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
     "pack": "security",
     "key": "security/csp",
     "since": 1
@@ -5285,6 +7221,87 @@
      "security/permissions-policy",
      "security/server-leak"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN: Strict-Transport-Security",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: X-Content-Type-Options",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: Content-Security-Policy frame-ancestors",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: X-Frame-Options",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP Clickjacking Defense Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: Referrer-Policy",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP HTTP Headers Cheat Sheet: Referrer-Policy",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: Permissions-Policy",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP HTTP Headers Cheat Sheet: Permissions-Policy",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP HTTP Headers Cheat Sheet: Server and X-Powered-By",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server",
+       "type": "official-docs"
+      },
+      {
+       "title": "OWASP WSTG: Fingerprint web server",
+       "url": "https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
     "sources": [
      {
       "title": "MDN: Strict-Transport-Security",
@@ -5335,19 +7352,6 @@
       "url": "https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "security",
-    "fix": "auto",
     "pack": "security",
     "key": "security/headers",
     "since": 3
@@ -5374,16 +7378,24 @@
     "aliases": [
      "website/tls"
     ],
-    "sources": [
-     {
-      "title": "MDN: Mixed content",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content"
-     },
-     {
-      "title": "web.dev: What is mixed content?",
-      "url": "https://web.dev/articles/what-is-mixed-content"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "MDN: Mixed content",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content",
+       "type": "official-docs"
+      },
+      {
+       "title": "web.dev: What is mixed content?",
+       "url": "https://web.dev/articles/what-is-mixed-content",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5397,12 +7409,30 @@
     },
     "category": "security",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "MDN: Mixed content",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content"
+     },
+     {
+      "title": "web.dev: What is mixed content?",
+      "url": "https://web.dev/articles/what-is-mixed-content"
+     }
+    ],
     "pack": "security",
     "key": "security/tls",
     "since": 3
    }
   ],
+  "area": "safe",
+  "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is safe; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 7,
     "date": "2026-12-10",
@@ -5444,7 +7474,7 @@
  },
  {
   "id": "seo",
-  "version": 6,
+  "version": 7,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -5471,6 +7501,42 @@
     "aliases": [
      "website/canonical-host"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: How to specify a canonical URL (redirects)",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: Redirects and Google Search",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects",
+       "type": "official-docs"
+      },
+      {
+       "title": "HSTS Preload List: submission requirements (redirect to HTTPS on the same host first)",
+       "url": "https://hstspreload.org/",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
     "sources": [
      {
       "title": "Google Search Central: How to specify a canonical URL (redirects)",
@@ -5485,19 +7551,6 @@
       "url": "https://hstspreload.org/"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": false,
-    "history": false,
-    "tools": [],
-    "owner_role": "engineering",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "seo",
-    "fix": "auto",
     "pack": "seo",
     "key": "seo/canonical-host",
     "since": 2
@@ -5521,12 +7574,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: How to specify a canonical URL with rel=\"canonical\" and other methods",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: How to specify a canonical URL with rel=\"canonical\" and other methods",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5540,6 +7600,12 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: How to specify a canonical URL with rel=\"canonical\" and other methods",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
+     }
+    ],
     "pack": "seo",
     "key": "seo/canonical-self",
     "since": 1
@@ -5563,16 +7629,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
-     },
-     {
-      "title": "Google Search Central: Block search indexing with noindex",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/block-indexing"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: Block search indexing with noindex",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/block-indexing",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5611,6 +7685,16 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+     },
+     {
+      "title": "Google Search Central: Block search indexing with noindex",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/block-indexing"
+     }
+    ],
     "pack": "seo",
     "key": "seo/indexable",
     "since": 1
@@ -5634,16 +7718,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Link best practices for Google",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
-     },
-     {
-      "title": "Google Search Central: Redirects and Google Search",
-      "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Link best practices for Google",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: Redirects and Google Search",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5657,6 +7749,16 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Link best practices for Google",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+     },
+     {
+      "title": "Google Search Central: Redirects and Google Search",
+      "url": "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
+     }
+    ],
     "pack": "seo",
     "key": "seo/internal-links",
     "since": 1
@@ -5682,6 +7784,42 @@
     "aliases": [
      "website/robots-sitemap"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 9309: Robots Exclusion Protocol",
+       "url": "https://www.rfc-editor.org/rfc/rfc9309.html",
+       "type": "spec"
+      },
+      {
+       "title": "Google Crawling Infrastructure: How Google interprets the robots.txt specification",
+       "url": "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec",
+       "type": "official-docs"
+      },
+      {
+       "title": "sitemaps.org: Specifying the sitemap location in your robots.txt file",
+       "url": "https://www.sitemaps.org/protocol.html#submit_robots",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "seo",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
     "sources": [
      {
       "title": "RFC 9309: Robots Exclusion Protocol",
@@ -5696,19 +7834,6 @@
       "url": "https://www.sitemaps.org/protocol.html#submit_robots"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "seo",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "seo",
-    "fix": "auto",
     "pack": "seo",
     "key": "seo/robots",
     "since": 2
@@ -5735,6 +7860,42 @@
      "website/sitemap-health",
      "seo/url-hygiene"
     ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Build and submit a sitemap",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap",
+       "type": "official-docs"
+      },
+      {
+       "title": "sitemaps.org: Sitemaps XML format, sitemap file location",
+       "url": "https://www.sitemaps.org/protocol.html#location",
+       "type": "spec"
+      },
+      {
+       "title": "Google Search Central: URL structure best practices for Google",
+       "url": "https://developers.google.com/search/docs/crawling-indexing/url-structure",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "seo",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "seo",
+    "fix": "auto",
     "sources": [
      {
       "title": "Google Search Central: Build and submit a sitemap",
@@ -5749,19 +7910,6 @@
       "url": "https://developers.google.com/search/docs/crawling-indexing/url-structure"
      }
     ],
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "seo",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "seo",
-    "fix": "auto",
     "pack": "seo",
     "key": "seo/sitemap",
     "since": 2
@@ -5786,12 +7934,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Control your snippets in search results, meta descriptions",
-      "url": "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Control your snippets in search results, meta descriptions",
+       "url": "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5824,6 +7979,12 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Control your snippets in search results, meta descriptions",
+      "url": "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions"
+     }
+    ],
     "pack": "seo",
     "key": "seo/descriptions",
     "since": 1
@@ -5848,16 +8009,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "W3C WAI tutorial: Page structure, headings",
-      "url": "https://www.w3.org/WAI/tutorials/page-structure/headings/"
-     },
-     {
-      "title": "Google Search Central: Influencing your title links (main visual title)",
-      "url": "https://developers.google.com/search/docs/appearance/title-link"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "W3C WAI tutorial: Page structure, headings",
+       "url": "https://www.w3.org/WAI/tutorials/page-structure/headings/",
+       "type": "spec"
+      },
+      {
+       "title": "Google Search Central: Influencing your title links (main visual title)",
+       "url": "https://developers.google.com/search/docs/appearance/title-link",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5879,6 +8048,16 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "W3C WAI tutorial: Page structure, headings",
+      "url": "https://www.w3.org/WAI/tutorials/page-structure/headings/"
+     },
+     {
+      "title": "Google Search Central: Influencing your title links (main visual title)",
+      "url": "https://developers.google.com/search/docs/appearance/title-link"
+     }
+    ],
     "pack": "seo",
     "key": "seo/one-h1",
     "since": 1
@@ -5903,12 +8082,19 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Influencing your title links in search results",
-      "url": "https://developers.google.com/search/docs/appearance/title-link"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Influencing your title links in search results",
+       "url": "https://developers.google.com/search/docs/appearance/title-link",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5937,6 +8123,12 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Influencing your title links in search results",
+      "url": "https://developers.google.com/search/docs/appearance/title-link"
+     }
+    ],
     "pack": "seo",
     "key": "seo/titles",
     "since": 1
@@ -5960,16 +8152,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: Breadcrumb (BreadcrumbList) structured data",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/breadcrumb"
-     },
-     {
-      "title": "schema.org: BreadcrumbList",
-      "url": "https://schema.org/BreadcrumbList"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Breadcrumb (BreadcrumbList) structured data",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/breadcrumb",
+       "type": "official-docs"
+      },
+      {
+       "title": "schema.org: BreadcrumbList",
+       "url": "https://schema.org/BreadcrumbList",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -5983,6 +8183,16 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Breadcrumb (BreadcrumbList) structured data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/breadcrumb"
+     },
+     {
+      "title": "schema.org: BreadcrumbList",
+      "url": "https://schema.org/BreadcrumbList"
+     }
+    ],
     "pack": "seo",
     "key": "seo/breadcrumbs",
     "since": 1
@@ -6009,20 +8219,29 @@
     "aliases": [
      "website/structured-data"
     ],
-    "sources": [
-     {
-      "title": "Google Search Central: Organization structured data",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/organization"
-     },
-     {
-      "title": "Google Search Central: Introduction to structured data markup",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
-     },
-     {
-      "title": "schema.org: Organization",
-      "url": "https://schema.org/Organization"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Organization structured data",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/organization",
+       "type": "official-docs"
+      },
+      {
+       "title": "Google Search Central: Introduction to structured data markup",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data",
+       "type": "official-docs"
+      },
+      {
+       "title": "schema.org: Organization",
+       "url": "https://schema.org/Organization",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -6078,6 +8297,20 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Organization structured data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/organization"
+     },
+     {
+      "title": "Google Search Central: Introduction to structured data markup",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+     },
+     {
+      "title": "schema.org: Organization",
+      "url": "https://schema.org/Organization"
+     }
+    ],
     "pack": "seo",
     "key": "seo/organization",
     "since": 2
@@ -6102,16 +8335,24 @@
     "implies": [],
     "layer": "site",
     "aliases": [],
-    "sources": [
-     {
-      "title": "Google Search Central: FAQ (FAQPage, Question, Answer) structured data",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage"
-     },
-     {
-      "title": "schema.org: FAQPage",
-      "url": "https://schema.org/FAQPage"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: FAQ (FAQPage, Question, Answer) structured data",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage",
+       "type": "official-docs"
+      },
+      {
+       "title": "schema.org: FAQPage",
+       "url": "https://schema.org/FAQPage",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -6151,12 +8392,30 @@
     },
     "category": "seo",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: FAQ (FAQPage, Question, Answer) structured data",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage"
+     },
+     {
+      "title": "schema.org: FAQPage",
+      "url": "https://schema.org/FAQPage"
+     }
+    ],
     "pack": "seo",
     "key": "seo/faq",
     "since": 3
    }
   ],
+  "area": "found",
+  "verified": false,
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 6,
     "date": "2026-12-10",
@@ -6193,7 +8452,7 @@
  },
  {
   "id": "sharing",
-  "version": 4,
+  "version": 5,
   "title": "Sharing",
   "description": "What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.",
   "kind": "outcome",
@@ -6224,16 +8483,24 @@
      "website/og-image",
      "sharing/og-image-size"
     ],
-    "sources": [
-     {
-      "title": "The Open Graph protocol: basic metadata (og:image)",
-      "url": "https://ogp.me/#metadata"
-     },
-     {
-      "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
-      "url": "https://ogp.me/#structured"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "The Open Graph protocol: basic metadata (og:image)",
+       "url": "https://ogp.me/#metadata",
+       "type": "spec"
+      },
+      {
+       "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
+       "url": "https://ogp.me/#structured",
+       "type": "spec"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -6246,6 +8513,16 @@
      "file": "check.ts"
     },
     "category": "sharing",
+    "sources": [
+     {
+      "title": "The Open Graph protocol: basic metadata (og:image)",
+      "url": "https://ogp.me/#metadata"
+     },
+     {
+      "title": "The Open Graph protocol: structured properties (og:image:width, og:image:height)",
+      "url": "https://ogp.me/#structured"
+     }
+    ],
     "pack": "sharing",
     "key": "sharing/og-image",
     "since": 2
@@ -6274,16 +8551,24 @@
      "sharing/og-complete",
      "sharing/twitter-card"
     ],
-    "sources": [
-     {
-      "title": "The Open Graph protocol: basic and optional metadata",
-      "url": "https://ogp.me/#metadata"
-     },
-     {
-      "title": "X Developer Platform: Summary card with large image",
-      "url": "https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image"
-     }
-    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "The Open Graph protocol: basic and optional metadata",
+       "url": "https://ogp.me/#metadata",
+       "type": "spec"
+      },
+      {
+       "title": "X Developer Platform: Summary card with large image",
+       "url": "https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -6297,12 +8582,30 @@
     },
     "category": "sharing",
     "fix": "auto",
+    "sources": [
+     {
+      "title": "The Open Graph protocol: basic and optional metadata",
+      "url": "https://ogp.me/#metadata"
+     },
+     {
+      "title": "X Developer Platform: Summary card with large image",
+      "url": "https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image"
+     }
+    ],
     "pack": "sharing",
     "key": "sharing/og-tags",
     "since": 1
    }
   ],
+  "area": "found",
+  "verified": false,
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
+   },
    {
     "version": 4,
     "date": "2026-12-06",
