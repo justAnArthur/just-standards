@@ -1,5 +1,5 @@
 id: content
-version: 7
+version: 8
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -20,6 +20,10 @@ items:
   - no-placeholder
   - promo-freshness
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: severity
+    notes: "broken-images v4 and no-placeholder v4 (severity): should, not must. Both rest on a practice, no cited source, and a practice is must only in Built well; the area review gives them a source and makes them must again, or keeps them should."
   - version: 7
     date: 2026-12-12
     change: editorial
