@@ -3491,7 +3491,7 @@
  },
  {
   "id": "content",
-  "version": 10,
+  "version": 11,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -3650,7 +3650,10 @@
      "ai-visibility/entity-facts",
      "local-business/nap-consistent"
     ],
-    "merged": [],
+    "merged": [
+     "ai-visibility/entity-facts",
+     "local-business/nap-consistent"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4329,6 +4332,12 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "facts marks the two items merged into it (ai-visibility/entity-facts, local-business/nap-consistent) as merged, so a waiver or pass saved under either no longer waives or passes facts. Nothing measured changed."
+   },
    {
     "version": 10,
     "date": "2026-12-12",
@@ -6185,7 +6194,7 @@
  },
  {
   "id": "nextjs",
-  "version": 12,
+  "version": 13,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -6213,7 +6222,11 @@
      "nextjs/deprecated-apis",
      "nextjs/removed-apis"
     ],
-    "merged": [],
+    "merged": [
+     "nextjs/async-request-apis",
+     "nextjs/deprecated-apis",
+     "nextjs/removed-apis"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6306,7 +6319,10 @@
      "nextjs/no-segment-config",
      "nextjs/use-cache-scope"
     ],
-    "merged": [],
+    "merged": [
+     "nextjs/no-segment-config",
+     "nextjs/use-cache-scope"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -6967,6 +6983,12 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 13,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "apis-current and cache-components mark the items merged into them as merged (apis-current: async-request-apis, deprecated-apis, removed-apis; cache-components: no-segment-config, use-cache-scope), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed."
+   },
    {
     "version": 12,
     "date": "2026-12-12",

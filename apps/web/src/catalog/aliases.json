@@ -163,7 +163,14 @@
   ]
  },
  "merged": [
+  "ai-visibility/entity-facts",
   "code-quality/no-env",
+  "local-business/nap-consistent",
+  "nextjs/async-request-apis",
+  "nextjs/deprecated-apis",
+  "nextjs/no-segment-config",
+  "nextjs/removed-apis",
+  "nextjs/use-cache-scope",
   "repo/no-env"
  ]
 }
