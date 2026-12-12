@@ -1,5 +1,5 @@
 id: focusable-content
-version: 1
+version: 2
 title: The keyboard can reach scrolling regions and frames, and skip the header
 label: focusable
 why: >-

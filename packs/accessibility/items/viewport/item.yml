@@ -1,5 +1,5 @@
 id: viewport
-version: 4
+version: 5
 title: The page fits the phone and can be zoomed
 label: viewport
 why: without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page
