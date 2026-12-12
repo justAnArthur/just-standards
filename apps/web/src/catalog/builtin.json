@@ -9022,7 +9022,7 @@
  },
  {
   "id": "security",
-  "version": 11,
+  "version": 13,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -9215,7 +9215,7 @@
    },
    {
     "id": "email-auth",
-    "version": 4,
+    "version": 6,
     "title": "A strict SPF and an enforcing DMARC on the domain",
     "label": "SPF + DMARC",
     "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none, or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same: the missing reports are named under \"to improve\"",
@@ -9227,7 +9227,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "dns",
     "implies": [],
@@ -9370,7 +9370,7 @@
    },
    {
     "id": "exposed-files",
-    "version": 2,
+    "version": 3,
     "title": "No source, secrets or server internals are served",
     "label": "exposed files",
     "why": "a served .git folder (HEAD, config, index, logs) hands out the source and its history, a served .env or a copy of it (.env.bak, .env.old), a database dump or a backup archive hands out database and API keys; bots probe these paths on every site within hours of launch",
@@ -9382,7 +9382,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -9579,7 +9579,7 @@
    },
    {
     "id": "headers",
-    "version": 4,
+    "version": 5,
     "title": "HSTS, nosniff and frame protection on every response",
     "label": "security headers",
     "why": "HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions, version banners) are security/hardening-headers.",
@@ -9607,6 +9607,11 @@
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797#section-6.1",
+       "type": "spec"
+      },
       {
        "title": "MDN: Strict-Transport-Security",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security",
@@ -9663,6 +9668,10 @@
     "fix": "auto",
     "sources": [
      {
+      "title": "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797#section-6.1"
+     },
+     {
       "title": "MDN: Strict-Transport-Security",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
      },
@@ -9697,10 +9706,10 @@
    },
    {
     "id": "hardening-headers",
-    "version": 1,
-    "title": "Responses keep paths, device features and software versions to themselves",
+    "version": 2,
+    "title": "HSTS covers the subdomains, and responses keep paths, device features and software versions to themselves",
     "label": "hardening headers",
-    "why": "a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
+    "why": "an HSTS without includeSubDomains lets a subdomain reached over http set cookies for the whole domain (RFC 6797 §14.4); a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
     "applies_to": [
      "website",
      "webapp"
@@ -9728,6 +9737,16 @@
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797#section-14.4",
+       "type": "spec"
+      },
+      {
+       "title": "OWASP HTTP Strict Transport Security Cheat Sheet: Problems",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems",
+       "type": "official-docs"
+      },
       {
        "title": "MDN: Referrer-Policy",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
@@ -9777,6 +9796,14 @@
     "category": "security",
     "fix": "auto",
     "sources": [
+     {
+      "title": "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797#section-14.4"
+     },
+     {
+      "title": "OWASP HTTP Strict Transport Security Cheat Sheet: Problems",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems"
+     },
      {
       "title": "MDN: Referrer-Policy",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
@@ -9884,7 +9911,7 @@
    },
    {
     "id": "tls",
-    "version": 4,
+    "version": 5,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -9896,7 +9923,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -9952,7 +9979,7 @@
    },
    {
     "id": "https-redirect",
-    "version": 1,
+    "version": 2,
     "title": "http:// sends visitors to https://",
     "label": "HTTPS redirect",
     "why": "someone who types the domain, or follows an old http:// link, starts on http://; a site that answers there with a page (or a meta refresh or script that only later moves to https) serves that first visit in the clear, where a network in between can read and change it. A redirect status to https://, on the asset's host and on its www or bare twin, closes that, and lets HSTS take over from the second visit. A host that doesn't listen on http at all is met too",
@@ -9964,7 +9991,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -10177,6 +10204,26 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 13,
+    "date": "2026-12-12",
+    "change": [
+     "loosened",
+     "severity"
+    ],
+    "notes": "email-auth v6 (loosened): a DMARC pct under 100 is named under \"to improve\" instead of failing; pct is OPTIONAL with a default of 100 (RFC 7489 §6.3), and the RFC doesn't call a lower value non-conformant (decision D6, standards-review/safe.md). Severity: email-auth is should, not must, in v1: heise.de, which failed only on pct=85, now meets it, which leaves 4 confirmed real not-met labels, under the bar of 5. Back to must when it has the labels."
+   },
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "loosened",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The owner's decisions on the Safe review (standards-review/safe.md, sections 4 and 8). Severity: tls v5, https-redirect v2 and exposed-files v3 are should, not must, in v1: a must needs zero false positives on at least 5 confirmed met and 5 confirmed not-met labels of real businesses, and tls has 1 real not-met (gov.uk; the rest are badssl.com test hosts), https-redirect 4 (example.com and example.org are demo domains), and exposed-files none (its probes aren't sent to other people's sites). Back to must when it has the labels. headers and email-auth meet the bar and stay must. Loosened: headers v5 no longer asks for includeSubDomains (OPTIONAL in RFC 6797 §6.1.2; the Observatory doesn't penalise omitting it); email-auth v5 names sp=none on the domain itself under \"to improve\" instead of failing (sp is OPTIONAL, RFC 7489 §6.3; on a subdomain asset the sp in force is still judged). Tightened: hardening-headers v2 asks for includeSubDomains where HSTS is set (RFC 6797 §14.4, OWASP's HSTS cheat sheet). Editorial: https-redirect accepts any redirect to https:// as before, and names a temporary one (302, 303, 307) under \"to improve\" (RFC 6797 §7.2 asks for a permanent one); its recipe no longer says the check needs 301 or 308."
+   },
    {
     "version": 11,
     "date": "2026-12-12",

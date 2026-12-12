@@ -130,3 +130,11 @@ test("the host's firewall challenging the checker is an error, not a finding", a
   const port = serve(() => new Response('Just a moment...', { status: 403, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' } }))
   expect((await run(port)).state).toBe('error')
 })
+
+test('a 302 to https:// meets the item, with a note asking for a permanent redirect (RFC 6797 §7.2)', async () => {
+  const port = serve(() => to('https://localhost/', 302))
+  expect(await run(port)).toEqual({
+    state: 'pass',
+    evidence: `http://localhost:${port}/ → https://localhost/. To improve: http://localhost:${port}/ answers 302, a temporary redirect: RFC 6797 §7.2 asks for a permanent one (301 or 308)`,
+  })
+})
