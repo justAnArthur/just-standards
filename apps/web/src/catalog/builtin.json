@@ -1038,7 +1038,7 @@
  },
  {
   "id": "architecture",
-  "version": 5,
+  "version": 6,
   "title": "Architecture",
   "description": "A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each module entered through its interface with no cycles between neighbours, and the domain's words written down. The vocabulary and the fixer are Matt Pocock's engineering skills (github.com/mattpocock/skills): improve-codebase-architecture, codebase-design and domain-modeling. The checks read the asset's local checkout (`path`) and measure the import graph, so a pass can't be argued into.",
   "kind": "implementation",
@@ -1064,17 +1064,16 @@
     "layer": "site",
     "aliases": [],
     "basis": {
-     "kind": "source",
-     "sources": [
+     "kind": "practice",
+     "why": "When the code, the docs and the people use different words for one thing, every change starts with translation; a written glossary is domain-driven design's ubiquitous language, a craft practice with no authority behind it.",
+     "references": [
       {
        "title": "mattpocock/skills: domain-modeling, GLOSSARY.md format",
-       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md",
-       "type": "official-docs"
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
       },
       {
        "title": "Martin Fowler: Ubiquitous Language",
-       "url": "https://martinfowler.com/bliki/UbiquitousLanguage.html",
-       "type": "official-docs"
+       "url": "https://martinfowler.com/bliki/UbiquitousLanguage.html"
       }
      ]
     },
@@ -1096,16 +1095,7 @@
      "file": "check.ts"
     },
     "category": "docs",
-    "sources": [
-     {
-      "title": "mattpocock/skills: domain-modeling, GLOSSARY.md format",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
-     },
-     {
-      "title": "Martin Fowler: Ubiquitous Language",
-      "url": "https://martinfowler.com/bliki/UbiquitousLanguage.html"
-     }
-    ],
+    "sources": [],
     "pack": "architecture",
     "key": "architecture/domain-glossary",
     "since": 1
@@ -1131,17 +1121,16 @@
     "layer": "site",
     "aliases": [],
     "basis": {
-     "kind": "source",
-     "sources": [
+     "kind": "practice",
+     "why": "A folder of dozens of ungrouped files has no shape: a reader or an agent must open them one by one to learn what belongs together. No authority sets the rule; it is the craft's.",
+     "references": [
       {
        "title": "mattpocock/skills: improve-codebase-architecture",
-       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md",
-       "type": "official-docs"
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
       },
       {
        "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
-       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md",
-       "type": "official-docs"
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
       }
      ]
     },
@@ -1163,16 +1152,7 @@
      "file": "check.ts"
     },
     "category": "code",
-    "sources": [
-     {
-      "title": "mattpocock/skills: improve-codebase-architecture",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
-     },
-     {
-      "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
-     }
-    ],
+    "sources": [],
     "pack": "architecture",
     "key": "architecture/module-layout",
     "since": 1
@@ -1198,17 +1178,16 @@
     "layer": "site",
     "aliases": [],
     "basis": {
-     "kind": "source",
-     "sources": [
+     "kind": "practice",
+     "why": "An import past a module's entry file couples the caller to its internals, and folders importing each other can't change, be tested or move apart. No authority sets the rule; it is the craft's.",
+     "references": [
       {
        "title": "mattpocock/skills: improve-codebase-architecture",
-       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md",
-       "type": "official-docs"
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
       },
       {
        "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
-       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md",
-       "type": "official-docs"
+       "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
       }
      ]
     },
@@ -1230,16 +1209,7 @@
      "file": "check.ts"
     },
     "category": "code",
-    "sources": [
-     {
-      "title": "mattpocock/skills: improve-codebase-architecture",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
-     },
-     {
-      "title": "mattpocock/skills: codebase-design (module, interface, depth, seam)",
-      "url": "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
-     }
-    ],
+    "sources": [],
     "pack": "architecture",
     "key": "architecture/module-seams",
     "since": 1
@@ -1248,6 +1218,12 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "Built well review: domain-glossary, module-layout and module-seams rest on a practice, with mattpocock/skills and Martin Fowler as references (they are craft, not the docs of what the items check)."
+   },
    {
     "version": 5,
     "date": "2026-12-12",
@@ -1500,7 +1476,7 @@
  },
  {
   "id": "code-quality",
-  "version": 8,
+  "version": 9,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -1850,6 +1826,84 @@
     "since": 1
    },
    {
+    "id": "lockfile",
+    "version": 1,
+    "title": "One committed lockfile pins every package the repo installs",
+    "label": "lockfile",
+    "why": "Without a committed lockfile every install resolves the version ranges anew, so the build that passed review is not the one that ships, and a compromised release lands on the next deploy; two package managers' lockfiles side by side, or a lockfile that doesn't pin what package.json asks for, mean the same. The threshold is every package.json that asks for registry packages installing from a committed lockfile (bun.lock, bun.lockb, pnpm-lock.yaml, yarn.lock, package-lock.json) in its folder or the nearest one above it (a monorepo app installs from the workspace root's), one package manager's per folder, and that lockfile pinning a version of every dependency, devDependency and optionalDependency of the package.json beside it and of the app's own. Workspace links, paths, git URLs and aliases need no pin. A repo whose package.json asks for no registry package is n/a.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "deps",
+    "tags": [
+     "code",
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "npm docs: package-lock.json",
+       "url": "https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json",
+       "type": "official-docs",
+       "section": "Description"
+      },
+      {
+       "title": "npm docs: npm ci (installs exactly what the lockfile pins, fails when it disagrees with package.json)",
+       "url": "https://docs.npmjs.com/cli/v11/commands/npm-ci",
+       "type": "official-docs",
+       "section": "Description"
+      },
+      {
+       "title": "pnpm docs: Working with Git (lockfiles)",
+       "url": "https://pnpm.io/git",
+       "type": "official-docs",
+       "section": "Lockfiles"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "sources": [
+     {
+      "title": "npm docs: package-lock.json",
+      "url": "https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json"
+     },
+     {
+      "title": "npm docs: npm ci (installs exactly what the lockfile pins, fails when it disagrees with package.json)",
+      "url": "https://docs.npmjs.com/cli/v11/commands/npm-ci"
+     },
+     {
+      "title": "pnpm docs: Working with Git (lockfiles)",
+      "url": "https://pnpm.io/git"
+     }
+    ],
+    "pack": "code-quality",
+    "key": "code-quality/lockfile",
+    "since": 9
+   },
+   {
     "id": "deps-current",
     "version": 1,
     "title": "Direct dependencies within one major of the latest",
@@ -1926,10 +1980,10 @@
    },
    {
     "id": "agents-md",
-    "version": 4,
+    "version": 5,
     "title": "AGENTS.md says how to install, run, build, test and lint, with commands that exist",
     "label": "AGENTS.md",
-    "why": "An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one that follows a stale doc runs scripts that no longer exist. The threshold is a root AGENTS.md or CLAUDE.md (with the files it imports) showing, as commands in code, how to install and how to run each of run, build, test and lint that package.json has a script for; and every command the root docs name resolving in the repo, without running any: a package manager's script in a package.json, the package manager the lockfile says, a program that is a dependency, a tracked file, a Makefile target, or a common system tool.",
+    "why": "An agent that has to guess the commands runs the wrong ones, or none, and ships code nobody built or tested; one that follows a stale doc runs scripts that no longer exist. The threshold is the nearest AGENTS.md or CLAUDE.md (with the files it imports): the checkout's own at its root, else, for a monorepo app, the nearest one above its folder, which must then name the app (its folder or package name). It shows, as commands in code, how to install and how to run each of run, build, test and lint that the app's package.json has a script for; and every command it names resolves, without running any: a package manager's script in a package.json, the package manager the lockfile says (the workspace root's for an app), a program that is a dependency, a file or Makefile target of the doc's folder, or a common system tool.",
     "applies_to": [
      "repo"
     ],
@@ -1953,7 +2007,8 @@
       {
        "title": "AGENTS.md: the open format for guiding coding agents",
        "url": "https://agents.md/",
-       "type": "spec"
+       "type": "spec",
+       "section": "How to use AGENTS.md (cover what matters; nested AGENTS.md in monorepos, the closest wins)"
       },
       {
        "title": "Claude Code docs: Manage Claude's memory (CLAUDE.md, imports)",
@@ -2100,13 +2155,14 @@
        "type": "official-docs"
       },
       {
-       "title": "OWASP Secrets Management Cheat Sheet",
-       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
-       "type": "official-docs"
+       "title": "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs",
+       "section": "During development > Security"
       },
       {
-       "title": "The Twelve-Factor App: III. Config",
-       "url": "https://12factor.net/config",
+       "title": "OWASP Secrets Management Cheat Sheet",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
        "type": "official-docs"
       }
      ]
@@ -2146,12 +2202,12 @@
       "url": "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
      },
      {
-      "title": "OWASP Secrets Management Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+      "title": "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
      },
      {
-      "title": "The Twelve-Factor App: III. Config",
-      "url": "https://12factor.net/config"
+      "title": "OWASP Secrets Management Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
      }
     ],
     "pack": "code-quality",
@@ -2160,7 +2216,7 @@
    },
    {
     "id": "tracked-secrets",
-    "version": 2,
+    "version": 3,
     "title": "No secret in any tracked file",
     "label": "tracked secrets",
     "why": "A key committed under another name than `.env` (in `.env.example`, `config.json`, `.envrc`, a source file) leaks to everyone who can read the repo just the same, and `secrets/no-env` doesn't see it. The threshold is no match, in any tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm, SendGrid, private keys), no database URL with a password to a non-local host, and no high-entropy value (20+ characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON, YAML, TOML, INI). A line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, never the value.",
@@ -2323,17 +2379,16 @@
     "layer": "site",
     "aliases": [],
     "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "jscpd: copy/paste detector",
-       "url": "https://github.com/kucherenko/jscpd",
-       "type": "official-docs"
-      },
+     "kind": "practice",
+     "why": "Copied code is fixed in one copy and forgotten in the others, so the same bug ships twice and every change costs double; no authority sets a threshold, so the 5% bar is the craft's.",
+     "references": [
       {
        "title": "The Pragmatic Programmer: DRY",
-       "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/",
-       "type": "official-docs"
+       "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
+      },
+      {
+       "title": "jscpd: copy/paste detector (the tool the check runs)",
+       "url": "https://github.com/kucherenko/jscpd"
       }
      ]
     },
@@ -2355,16 +2410,7 @@
      "file": "check.ts"
     },
     "category": "code",
-    "sources": [
-     {
-      "title": "jscpd: copy/paste detector",
-      "url": "https://github.com/kucherenko/jscpd"
-     },
-     {
-      "title": "The Pragmatic Programmer: DRY",
-      "url": "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
-     }
-    ],
+    "sources": [],
     "pack": "code-quality",
     "key": "code-quality/duplication",
     "since": 2
@@ -2439,6 +2485,18 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "loosened",
+     "tightened",
+     "fixed-false-positive",
+     "editorial"
+    ],
+    "notes": "Built well review. New: lockfile (must): every package.json that asks for registry packages installs from one committed lockfile of one package manager (its folder's, or the workspace root's for a monorepo app) that pins every package it asks for. agents-md v5: the nearest instruction file wins (agents.md): a monorepo app without its own AGENTS.md or CLAUDE.md is held to the nearest one above it, which must name the app (its folder or package name), with its files, Makefile and scripts read from its own folder (loosened); an app's own doc is held to the workspace root's lockfile (tightened); a line that only sets variables (an .env shown in a bash block) is no command, and more dependency bins resolve (changeset, turbo, prisma…) (fixed-false-positive). tracked-secrets v3 (fixed-false-positive, from the precision corpus): a database URL with a blank password on a placeholder host (`user:pass@host`, `USER:PASSWORD@HOST.neon.tech`) or, in a test file, any obvious fake password is not a secret; a PEM header with no key after it (a regex, help text, a truncated example) isn't counted outside fixtures; a setting whose value names a variable (`CROWDIN_PERSONAL_TOKEN`), references one (`{env:X}`, `$X`) or is hyphenated words isn't a high-entropy secret. Editorial: duplication's basis is a practice (the Pragmatic Programmer and jscpd as references); no-env cites the Next.js production checklist instead of the Twelve-Factor App."
+   },
    {
     "version": 8,
     "date": "2026-12-12",
@@ -5038,7 +5096,7 @@
  },
  {
   "id": "nextjs",
-  "version": 10,
+  "version": 11,
   "title": "Next.js",
   "description": "What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site's code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo's Next apps are each checked, when the asset's path is the app (or its root package.json names next).",
   "kind": "implementation",
@@ -5749,6 +5807,82 @@
     "since": 1
    },
    {
+    "id": "global-error",
+    "version": 1,
+    "title": "An App Router app has app/global-error to recover from an error in the root layout",
+    "label": "global error",
+    "why": "When the root layout or a provider in it throws, no error.tsx below it can catch the error, and the visitor gets Next's bare default error page with no way back to the site. The threshold is, in every App Router app, `app/global-error` (or `src/app/global-error`) that is a Client Component (`'use client'` at the top), exports a default component, and renders its own `<html>` and `<body>`, as it replaces the root layout. A Pages Router app is n/a.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "components",
+    "tags": [
+     "code",
+     "accessibility"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Next.js docs, Production Checklist (UI and accessibility: global-error)",
+       "url": "https://nextjs.org/docs/app/guides/production-checklist",
+       "type": "official-docs",
+       "section": "During development > UI and accessibility"
+      },
+      {
+       "title": "Next.js docs, error.js (Global Error)",
+       "url": "https://nextjs.org/docs/app/api-reference/file-conventions/error",
+       "type": "official-docs",
+       "section": "Global Error"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "next"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "manual": [
+     "the page says what happened in the site's language and offers a way to recover (retry, or a link home)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "code",
+    "sources": [
+     {
+      "title": "Next.js docs, Production Checklist (UI and accessibility: global-error)",
+      "url": "https://nextjs.org/docs/app/guides/production-checklist"
+     },
+     {
+      "title": "Next.js docs, error.js (Global Error)",
+      "url": "https://nextjs.org/docs/app/api-reference/file-conventions/error"
+     }
+    ],
+    "pack": "nextjs",
+    "key": "nextjs/global-error",
+    "since": 11
+   },
+   {
     "id": "next-script",
     "version": 2,
     "title": "Scripts load through next/script",
@@ -5822,6 +5956,12 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "added",
+    "notes": "Built well review. New: global-error (should): every App Router app has app/global-error, a Client Component that renders its own <html> and <body> (the production checklist's UI and accessibility section)."
+   },
    {
     "version": 10,
     "date": "2026-12-12",
@@ -6122,7 +6262,7 @@
  },
  {
   "id": "payload",
-  "version": 9,
+  "version": 10,
   "title": "Payload CMS",
   "description": "What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset's local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app's folder (`apps/www` in a monorepo).",
   "kind": "implementation",
@@ -6260,10 +6400,10 @@
    },
    {
     "id": "migrations",
-    "version": 3,
+    "version": 4,
     "title": "Schema changes ship as committed migrations",
     "label": "Migrations",
-    "why": "with push on, Payload alters the production database from whatever code booted, and a deploy can drop columns with content in them; committed migrations, run before the build, change it on purpose and the same way everywhere",
+    "why": "Payload's SQL adapters push schema changes only outside production, so production's schema changes only through migrations: without committed migrations that the deploy runs, a new field reaches the code but not the database and the site breaks, or the schema drifts between environments. Committed migrations, run on deploy, change it on purpose and the same way everywhere. A MongoDB app is n/a: it has no SQL schema to migrate.",
     "applies_to": [
      "repo"
     ],
@@ -6547,11 +6687,92 @@
     "pack": "payload",
     "key": "payload/cache-on-publish",
     "since": 1
+   },
+   {
+    "id": "secret",
+    "version": 1,
+    "title": "Payload's secret comes from the environment, with no fallback in the code",
+    "label": "Secret",
+    "why": "Payload signs every login session and encrypts with its secret, so a secret written into the repo, or a fallback like `process.env.PAYLOAD_SECRET || 'dev-secret'` that a deploy missing the variable silently uses, lets anyone who can read the code forge an admin's session. The threshold is buildConfig's `secret` reading the environment (`process.env.X`, `env.X`), directly or through a constant in the config file, with no non-empty string literal in the expression and no NEXT_PUBLIC_ variable; an empty fallback (`|| ''`) is allowed, as Payload refuses to start without a secret. A secret defined in another file can't be read and is reported as not measured, never as met.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "config",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "repo",
+    "implies": [],
+    "fix": "auto",
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Payload docs, Production Deployment: The Secret Key",
+       "url": "https://payloadcms.com/docs/production/deployment",
+       "type": "official-docs",
+       "section": "Security > The Secret Key"
+      },
+      {
+       "title": "Payload docs, The Payload Config (secret)",
+       "url": "https://payloadcms.com/docs/configuration/overview",
+       "type": "official-docs",
+       "section": "Config Options (secret)"
+      }
+     ]
+    },
+    "stacks": [
+     {
+      "name": "payload"
+     }
+    ],
+    "runs_on": "source",
+    "cost": "free",
+    "level": "app",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "sources": [
+     {
+      "title": "Payload docs, Production Deployment: The Secret Key",
+      "url": "https://payloadcms.com/docs/production/deployment"
+     },
+     {
+      "title": "Payload docs, The Payload Config (secret)",
+      "url": "https://payloadcms.com/docs/configuration/overview"
+     }
+    ],
+    "pack": "payload",
+    "key": "payload/secret",
+    "since": 10
    }
   ],
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "fixed-false-positive"
+    ],
+    "notes": "Built well review. New: secret (must): buildConfig's secret reads the environment with no non-empty literal fallback and no NEXT_PUBLIC_ variable (an empty fallback is fine: Payload refuses to start without a secret); a secret defined in another file is reported as not measured. migrations v4 (fixed-false-positive, from the precision corpus): `push: true` is no longer a finding, as the SQL adapters push only when NODE_ENV isn't production (db-postgres connect.ts); a MongoDB app is n/a; a CI workflow that runs a package script that runs payload migrate (`pnpm db:migrate`) counts."
+   },
    {
     "version": 9,
     "date": "2026-12-12",
@@ -7563,14 +7784,14 @@
  },
  {
   "id": "repo",
-  "version": 10,
+  "version": 11,
   "title": "Repo",
   "description": "What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.",
   "kind": "implementation",
   "items": [
    {
     "id": "readme",
-    "version": 3,
+    "version": 4,
     "title": "README written from the code",
     "label": "README",
     "why": "the README is the page people and AI tools read first; a thin, boilerplate or padded one hides what the repo does, and one naming commands the repo doesn't have sends them the wrong way",
@@ -7625,6 +7846,73 @@
     "since": 1
    },
    {
+    "id": "security-policy",
+    "version": 1,
+    "title": "A public repo says how to report a vulnerability privately",
+    "label": "security policy",
+    "why": "Someone who finds a hole in public code and sees no private way to report it opens a public issue, posts it, or gives up, and the hole stays open for everyone to read. The threshold is, on a public repo, a SECURITY.md where GitHub reads it (.github/, the root or docs/, else the owner's default `.github` repo) with at least 60 characters of text, no unfilled template blanks, and a way to report: an address, a link, or GitHub's private vulnerability reporting. A private repo is n/a.",
+    "applies_to": [
+     "repo"
+    ],
+    "group": "docs",
+    "tags": [
+     "docs",
+     "security"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "github",
+    "implies": [],
+    "layer": "person",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GitHub Docs: Adding a security policy to your repository",
+       "url": "https://docs.github.com/en/code-security/getting-started/adding-a-security-policy-to-your-repository",
+       "type": "official-docs"
+      },
+      {
+       "title": "GitHub Docs: Creating a default community health file",
+       "url": "https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file",
+       "type": "official-docs",
+       "section": "Supported file types (SECURITY.md)"
+      }
+     ]
+    },
+    "runs_on": "source",
+    "cost": "free",
+    "level": "repo",
+    "interval": "monthly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "docs",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "GitHub Docs: Adding a security policy to your repository",
+      "url": "https://docs.github.com/en/code-security/getting-started/adding-a-security-policy-to-your-repository"
+     },
+     {
+      "title": "GitHub Docs: Creating a default community health file",
+      "url": "https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file"
+     }
+    ],
+    "pack": "repo",
+    "key": "repo/security-policy",
+    "since": 11
+   },
+   {
     "id": "description",
     "version": 2,
     "title": "One-line description",
@@ -7645,7 +7933,17 @@
     "aliases": [],
     "basis": {
      "kind": "practice",
-     "why": "The one-line description is what GitHub search, link previews and profile pages show of a repo."
+     "why": "The one-line description is what GitHub search, link previews and profile pages show of a repo; GitHub documents the field but recommends no content, so it rests on the craft.",
+     "references": [
+      {
+       "title": "GitHub Docs: REST API, Update a repository (description)",
+       "url": "https://docs.github.com/en/rest/repos/repos#update-a-repository"
+      },
+      {
+       "title": "GitHub Docs: Classifying your repository with topics (the About section)",
+       "url": "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics"
+      }
+     ]
     },
     "runs_on": "source",
     "cost": "free",
@@ -7699,7 +7997,13 @@
     "aliases": [],
     "basis": {
      "kind": "practice",
-     "why": "The homepage link on a repo is how a visitor gets from the code to the running site or its docs."
+     "why": "The homepage link on a repo is how a visitor gets from the code to the running site or its docs; GitHub documents the field (a URL with more information about the repository) but asks for none, so it rests on the craft.",
+     "references": [
+      {
+       "title": "GitHub Docs: REST API, Update a repository (homepage)",
+       "url": "https://docs.github.com/en/rest/repos/repos#update-a-repository"
+      }
+     ]
     },
     "runs_on": "source",
     "cost": "free",
@@ -7800,7 +8104,7 @@
    },
    {
     "id": "env-example",
-    "version": 2,
+    "version": 3,
     "title": ".env.example lists every variable the code reads",
     "label": ".env.example",
     "why": "a variable missing from the example is found when the app crashes in a worktree, a preview or a new machine",
@@ -7818,12 +8122,12 @@
     "layer": "site",
     "aliases": [],
     "basis": {
-     "kind": "source",
-     "sources": [
+     "kind": "practice",
+     "why": "A variable the code reads that no example lists is found when the app crashes in a worktree, a preview or on a new machine; no vendor or standard requires the file, so it rests on the craft (a must here, as Built well allows).",
+     "references": [
       {
        "title": "The Twelve-Factor App: III. Config",
-       "url": "https://12factor.net/config",
-       "type": "official-docs"
+       "url": "https://12factor.net/config"
       }
      ]
     },
@@ -7844,12 +8148,7 @@
     },
     "category": "docs",
     "fix": "auto",
-    "sources": [
-     {
-      "title": "The Twelve-Factor App: III. Config",
-      "url": "https://12factor.net/config"
-     }
-    ],
+    "sources": [],
     "pack": "repo",
     "key": "repo/env-example",
     "since": 3
@@ -7858,6 +8157,17 @@
   "area": "built-well",
   "verified": false,
   "changelog": [
+   {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "fixed-false-positive",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "Built well review. New: security-policy (should): a public repo has a SECURITY.md where GitHub reads it (its own, or its owner's default .github repo) that says how to report a vulnerability privately; private repos are n/a. readme v4 (from the precision corpus): the commands it names are read from its code (fenced blocks and inline code), not prose (the pnpm package manager), a self-hosted product's README that runs the repo's Docker setup (`docker compose up`) says how to run it, and a command shown in several sections is no filler (fixed-false-positive); a script named only in prose no longer counts (tightened). env-example v3 (fixed-false-positive): a commented-out line, or a value of mostly one character (an emulator's all-zero key), is no leaked secret, and an empty value no longer runs on into the next line. Editorial: env-example's basis is a practice must (Built well), the Twelve-Factor App a reference; description and homepage keep a practice basis with GitHub's docs of the fields as references (GitHub documents them but recommends no content)."
+   },
    {
     "version": 10,
     "date": "2026-12-12",
