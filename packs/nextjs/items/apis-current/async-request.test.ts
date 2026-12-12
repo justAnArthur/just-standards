@@ -4,8 +4,8 @@ import { contextOf, gitRepo } from 'just-standards/sdk/testing/next'
 import check from './check.ts'
 
 const dirs: string[] = []
-const run = async (files: Record<string, string>) => {
-  const dir = await gitRepo({ 'package.json': '{"dependencies":{"next":"16.2.0"}}', ...files })
+const run = async (files: Record<string, string>, next = '16.2.0') => {
+  const dir = await gitRepo({ 'package.json': JSON.stringify({ dependencies: { next } }), ...files })
   dirs.push(dir)
   return check(contextOf({ path: dir }))
 }
@@ -80,4 +80,42 @@ test('headers() of another module and object literals named params are not reque
       "import { headers } from './lib'\nexport default function Page() {\n  const h = headers()\n  return <Link href={{ pathname: '/x', params: { slug: 'a' } }} />\n}\n",
   })
   expect(outcome.state).toBe('pass')
+})
+
+test("a value of its own named params or searchParams is no prop: an arrow on the Promise, a helper, a route handler's URLSearchParams (precision corpus)", async () => {
+  const outcome = await run({
+    // aurorascharff/next16-airline: the Promise's value, read in .then
+    'app/search/page.tsx':
+      "export default function Search({ searchParams }: PageProps<'/search'>) {\n  const query = searchParams.then(params => ({\n    from: params.from,\n  }))\n  return <Results query={query} />\n}\n",
+    // aurorascharff/next16-commerce, UoaWDCC/wdcc-website-v4: a helper gets the awaited object
+    'app/all/page.tsx':
+      "export default async function All({ searchParams }: PageProps<'/all'>) {\n  return <List {...parse(await searchParams)} />\n}\nfunction parse(searchParams: Awaited<PageProps<'/all'>['searchParams']>) {\n  const { q } = searchParams\n  return { q, page: searchParams.page }\n}\n",
+    'app/[year]/page.tsx':
+      'export default async function Page({ params }: Props) {\n  const { year } = await params\n  return load({ year })\n}\nasync function load(params: { year: string }) {\n  const { year } = params\n  return year\n}\n',
+    // fredrikburmester/streamystats: a route handler has no searchParams prop
+    'app/api/r/route.ts':
+      'export async function GET(request: NextRequest) {\n  return Response.json(parse(request.nextUrl.searchParams))\n}\nfunction parse(searchParams: URLSearchParams) {\n  return searchParams.get("limit")\n}\nconst read = (searchParams: URLSearchParams) => searchParams.get("type")\n',
+  })
+  expect(outcome).toMatchObject({ state: 'pass' })
+})
+
+test('junk: the props read synchronously in the default export, generateMetadata or a route handler still fail', async () => {
+  const outcome = await run({
+    'app/a/page.tsx': 'export default function Page({ params }) {\n  return params.slug\n}\n',
+    'app/b/page.tsx': 'export async function generateMetadata({ searchParams }) {\n  const { q } = searchParams\n  return { title: q }\n}\n',
+    'app/api/[id]/route.ts': 'export async function GET(request, { params }) {\n  return Response.json(params.id)\n}\n',
+  })
+  expect(outcome.state).toBe('fail')
+  for (const hit of ['app/a/page.tsx:2', 'app/b/page.tsx:2', 'app/api/[id]/route.ts:2']) expect(outcome.evidence).toContain(hit)
+})
+
+test("image routes' params are sync before 16, and a 15 canary before 15.0.0 predates async request APIs (precision corpus: vercel/commerce, jherr)", async () => {
+  const og = { 'app/[page]/opengraph-image.tsx': 'export default async function Image({ params }) {\n  return render(params.page)\n}\n' }
+  expect((await run(og, '15.6.0-canary.60')).state).toBe('pass')
+  const on16 = await run(og, '16.0.0')
+  expect(on16.state).toBe('fail')
+  expect(on16.evidence).toContain('app/[page]/opengraph-image.tsx:2')
+  const page = { 'app/movie/[slug]/page.tsx': 'export default async function Movie({ params }) {\n  return params.slug\n}\n' }
+  expect((await run(page, '15.0.0-canary.53')).state).toBe('pass')
+  expect((await run(page, '15.0.0')).state).toBe('fail')
 })

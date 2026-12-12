@@ -1,5 +1,5 @@
 id: code-quality
-version: 11
+version: 12
 title: Code quality
 description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
@@ -21,6 +21,10 @@ items:
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 12
+    date: 2026-12-12
+    change: [fixed-false-positive, severity]
+    notes: "The Built well decisions (standards-review/built-well.md). agents-md v6 (fixed-false-positive): tmux and screen are system tools, and a bare `bun run` (or `npm run`) in prose names the command, not an empty script; streamystats' root CLAUDE.md, which names apps/nextjs-app and shows every command, now passes. Re-measured on the 29-repo corpus at its recorded SHAs: 5 met and 24 not-met labels, all confirmed by an independent verifier, and no false positive, so agents-md stays must. lockfile v2 (severity): should, not must; 1 confirmed not-met label (get-starter), back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
   - version: 11
     date: 2026-12-12
     change: editorial

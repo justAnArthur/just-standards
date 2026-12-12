@@ -1,5 +1,5 @@
 id: secrets-history
-version: 4
+version: 5
 title: No secret in the repo's git history
 label: secrets in history
 why: >-
@@ -10,8 +10,8 @@ why: >-
 applies_to: [repo]
 group: secrets
 tags: [security]
-severity: must
-strength: external
+severity: should
+strength: substance
 scope: repo
 fix: propose
 layer: person

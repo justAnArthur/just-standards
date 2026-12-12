@@ -1,5 +1,5 @@
 id: nextjs
-version: 13
+version: 14
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
@@ -22,6 +22,10 @@ items:
   - { id: global-error, since: 11 }
   - { id: next-script, since: 2 }
 changelog:
+  - version: 14
+    date: 2026-12-12
+    change: [fixed-false-positive, tightened, severity]
+    notes: "The Built well decisions (standards-review/built-well.md). apis-current v3 (fixed-false-positive): a value a function takes as its own parameter named params or searchParams (a helper, `searchParams.then(params => …)`) is no prop; a route handler's searchParams is the request's URLSearchParams; image metadata routes get Promise params only from 16 (the v16 guide, Async parameters for icon, and open-graph Image); a 15.0.0 prerelease predates async request APIs (the SDK's versionOf keeps a range's prerelease tag). (tightened) `priority` on next/image rendered under an alias (`const ImageComponent = NextImage`) and single-argument revalidateTag (the v16 guide, Caching APIs) are deprecated on 16. Re-measured on the corpus: 17 met and 11 not-met confirmed labels, no false positive and no false negative (fluid now fails); stays must. cache-components v5 (severity): should, not must; no confirmed not-met label in 23 repos with cacheComponents on, back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
   - version: 13
     date: 2026-12-12
     change: editorial

@@ -66,8 +66,8 @@ test('placeholders and local defaults are not secrets', async () => {
   expect(outcome.state).toBe('pass')
 })
 
-test('code that reads no variables passes', async () => {
-  expect((await run({ 'index.ts': 'console.log(1)\n' })).state).toBe('pass')
+test('code that reads no variables is na: there is nothing to list', async () => {
+  expect((await run({ 'index.ts': 'console.log(1)\n' })).state).toBe('na')
 })
 
 test('precision corpus (2026-12-12): a commented-out placeholder and an all-zero emulator key are no leaked secrets', async () => {
@@ -85,4 +85,14 @@ test('junk: a real-looking secret in a commented-out line is published all the s
     '.env.example': 'PAYMENT_API_KEY=\n# PAYMENT_API_KEY=pk9Xq2LmV7tR4sW8yB3nC6dF1gH5jK0z\n',
   })
   expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('PAYMENT_API_KEY (.env.example)') })
+})
+
+test('junk: an optional variable or one with a default is listed too, and the evidence names it beside a leaked value (precision corpus, jherr)', async () => {
+  const outcome = await run({
+    'payload.config.ts':
+      "export default { secret: process.env.PAYLOAD_SECRET || '', plugins: process.env.BLOB_READ_WRITE_TOKEN ? [blob({ token: process.env.BLOB_READ_WRITE_TOKEN })] : [], url: process.env.SITE_URL ?? 'http://localhost:3000' }\n",
+    '.env.example': `# PAYLOAD_SECRET=${PASSWORD}${PASSWORD}${PASSWORD}\n`,
+  })
+  expect(outcome.state).toBe('fail')
+  for (const part of ['misses BLOB_READ_WRITE_TOKEN', 'SITE_URL', 'real secrets, not placeholders: PAYLOAD_SECRET']) expect(outcome.evidence).toContain(part)
 })

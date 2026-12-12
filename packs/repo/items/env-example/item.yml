@@ -1,8 +1,10 @@
 id: env-example
-version: 3
+version: 4
 title: .env.example lists every variable the code reads
 label: .env.example
-why: a variable missing from the example is found when the app crashes in a worktree, a preview or a new machine
+why: >-
+  a variable missing from the example is found when the app crashes in a worktree, a preview or a new machine, or, when
+  it has a default or turns on an optional feature, never found at all; every variable the code reads is listed
 applies_to: [repo]
 group: env
 tags: [docs]

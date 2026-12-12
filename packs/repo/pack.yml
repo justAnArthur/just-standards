@@ -1,5 +1,5 @@
 id: repo
-version: 11
+version: 12
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
@@ -16,6 +16,10 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 12
+    date: 2026-12-12
+    change: [tightened, severity]
+    notes: "The Built well decisions (standards-review/built-well.md). env-example v4 (tightened): a variable with a default, or one an optional feature reads, is listed too, as the 7 other repos with only such variables missing were labelled not met; the evidence names the missing variables and a value that looks like a real secret together; a repo whose code reads no variables is n/a, not a pass it never checked. Re-measured on the corpus: 8 met and 17 not-met confirmed labels, no false positive; stays must. readme v5 (severity): should, not must; 4 confirmed not-met labels (tsuki, ncaam, makerkit's app, wdcc), back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
   - version: 11
     date: 2026-12-12
     change: [added, fixed-false-positive, tightened, editorial]
