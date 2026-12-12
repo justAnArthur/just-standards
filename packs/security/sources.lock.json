@@ -225,6 +225,13 @@
       "security/exposed-files"
     ]
   },
+  "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en": {
+    "sha256": "25cdcf5b7c9aee9da77e897e4b08e437323c03c7156af073416a9539faeb2368",
+    "checked_at": "2026-11-21T12:16:42.692Z",
+    "items": [
+      "security/domain-expiry"
+    ]
+  },
   "https://www.rfc-editor.org/rfc/rfc6797.html#section-7.2": {
     "sha256": "13f49b9a1c60cb122d08cd00b444ea5f817117b4128ee5e2fd57112e8aa6b5ba",
     "checked_at": "2026-12-12T17:36:08.566Z",
