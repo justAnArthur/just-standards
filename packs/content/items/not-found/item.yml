@@ -1,8 +1,8 @@
 id: not-found
-version: 3
-title: Unknown pages answer 404 with a page that links home
+version: 4
+title: Unknown pages answer 404, never 200 or a server error
 label: "404"
-why: a soft 404 (200 for a page that isn't there) gets junk URLs indexed, a 500 looks like an outage, and a dead end without a link home loses the visitor
+why: a soft 404 (200 for a page that isn't there) gets junk URLs indexed and tells a visitor a broken link worked, and a 500 looks like an outage; the page a 404 shows is content/not-found-page's
 applies_to: [website]
 group: errors
 tags: [ops]
@@ -17,9 +17,11 @@ basis:
     - title: "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)"
       url: "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
       type: official-docs
+      section: "4xx (client errors); Soft 404 errors"
     - title: "RFC 9110: HTTP Semantics, 404 Not Found"
       url: "https://www.rfc-editor.org/rfc/rfc9110.html#status.404"
       type: spec
+      section: "15.5.5 404 Not Found"
 runs_on: anonymous
 cost: free
 interval: weekly

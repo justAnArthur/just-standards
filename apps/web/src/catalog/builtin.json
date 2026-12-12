@@ -1174,7 +1174,7 @@
  },
  {
   "id": "brand",
-  "version": 3,
+  "version": 4,
   "title": "Brand",
   "description": "How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.",
   "kind": "outcome",
@@ -1274,7 +1274,7 @@
    },
    {
     "id": "manifest",
-    "version": 2,
+    "version": 3,
     "title": "A web app manifest with name, icons and colours, and the brand's theme-color",
     "label": "manifest",
     "why": "Android's \"add to home screen\", Chrome's install prompt and the splash screen take the name, the 192 and 512 px icons and the colours from the manifest, and mobile browsers tint their toolbar with theme-color; without them the shortcut is a blurry screenshot under a grey bar",
@@ -1363,6 +1363,15 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 4,
+    "date": "2026-12-12",
+    "change": [
+     "loosened",
+     "fixed-false-positive"
+    ],
+    "notes": "manifest v3: a manifest with short_name and no name meets it (web.dev: at least one of them), a CSS named colour (white, navy) is a colour (MDN's own examples use them), and the page's theme-color is compared with the manifest's only when both are codes or both names."
+   },
    {
     "version": 3,
     "date": "2026-12-12",
@@ -2371,17 +2380,17 @@
  },
  {
   "id": "content",
-  "version": 8,
+  "version": 9,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
   "items": [
    {
     "id": "not-found",
-    "version": 3,
-    "title": "Unknown pages answer 404 with a page that links home",
+    "version": 4,
+    "title": "Unknown pages answer 404, never 200 or a server error",
     "label": "404",
-    "why": "a soft 404 (200 for a page that isn't there) gets junk URLs indexed, a 500 looks like an outage, and a dead end without a link home loses the visitor",
+    "why": "a soft 404 (200 for a page that isn't there) gets junk URLs indexed and tells a visitor a broken link worked, and a 500 looks like an outage; the page a 404 shows is content/not-found-page's",
     "applies_to": [
      "website"
     ],
@@ -2404,12 +2413,14 @@
       {
        "title": "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)",
        "url": "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes",
-       "type": "official-docs"
+       "type": "official-docs",
+       "section": "4xx (client errors); Soft 404 errors"
       },
       {
        "title": "RFC 9110: HTTP Semantics, 404 Not Found",
        "url": "https://www.rfc-editor.org/rfc/rfc9110.html#status.404",
-       "type": "spec"
+       "type": "spec",
+       "section": "15.5.5 404 Not Found"
       }
      ]
     },
@@ -2444,6 +2455,66 @@
     "since": 2
    },
    {
+    "id": "not-found-page",
+    "version": 1,
+    "title": "The 404 page says the page isn't there and links home",
+    "label": "404 page",
+    "why": "a visitor who follows a dead link and gets a blank or bare error page leaves; a page in the site's own words that says what happened and links home keeps them",
+    "applies_to": [
+     "website"
+    ],
+    "group": "errors",
+    "tags": [
+     "content",
+     "ops"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "pages",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "practice",
+     "why": "An error page should say in plain words what went wrong and offer a way on; a 404 with no message or no link home is a dead end.",
+     "references": [
+      {
+       "title": "NN/g: 10 Usability Heuristics for User Interface Design (heuristic 9: help users recognize, diagnose, and recover from errors)",
+       "url": "https://www.nngroup.com/articles/ten-usability-heuristics/"
+      },
+      {
+       "title": "NN/g: Error-Message Guidelines",
+       "url": "https://www.nngroup.com/articles/error-message-guidelines/"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the 404 page's wording is in the site's language and offers more than the home page (search, the main sections) where the site has them"
+    ],
+    "requires": [
+     "content/not-found"
+    ],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "content",
+    "fix": "auto",
+    "sources": [],
+    "pack": "content",
+    "key": "content/not-found-page",
+    "since": 9
+   },
+   {
     "id": "facts",
     "version": 5,
     "title": "Name, address, contact and hours are stated in plain text",
@@ -2454,8 +2525,8 @@
     ],
     "group": "identity",
     "tags": [
-     "ai",
-     "legal"
+     "content",
+     "ai"
     ],
     "severity": "should",
     "strength": "substance",
@@ -2478,11 +2549,17 @@
        "title": "Google Search Central: General structured data guidelines (content must be visible on the page)",
        "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
        "type": "official-docs"
+      },
+      {
+       "title": "Google Search Quality Rater Guidelines, 2.5.2 and 2.5.3: who is responsible for the website, and its contact information",
+       "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+       "type": "official-docs",
+       "section": "2.5.2, 2.5.3"
       }
      ]
     },
     "runs_on": "anonymous",
-    "cost": "free",
+    "cost": "model",
     "interval": "weekly",
     "requires": [],
     "intrusive": false,
@@ -2495,7 +2572,7 @@
      "kind": "script",
      "file": "check.ts"
     },
-    "category": "ai",
+    "category": "content",
     "fix": "auto",
     "sources": [
      {
@@ -2505,6 +2582,10 @@
      {
       "title": "Google Search Central: General structured data guidelines (content must be visible on the page)",
       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+     },
+     {
+      "title": "Google Search Quality Rater Guidelines, 2.5.2 and 2.5.3: who is responsible for the website, and its contact information",
+      "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
      }
     ],
     "pack": "content",
@@ -2684,8 +2765,15 @@
     "layer": "site",
     "aliases": [],
     "basis": {
-     "kind": "practice",
-     "why": "An image that fails to load leaves a hole in the page, and visitors read it as a site nobody looks after."
+     "kind": "source",
+     "sources": [
+      {
+       "title": "HTML Living Standard: the img element, its src attribute",
+       "url": "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-src",
+       "type": "spec",
+       "section": "4.8.3 The img element (src must reference an image resource)"
+      }
+     ]
     },
     "runs_on": "anonymous",
     "cost": "free",
@@ -2703,14 +2791,99 @@
     },
     "category": "content",
     "fix": "auto",
-    "sources": [],
+    "sources": [
+     {
+      "title": "HTML Living Standard: the img element, its src attribute",
+      "url": "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-src"
+     }
+    ],
     "pack": "content",
     "key": "content/broken-images",
     "since": 1
    },
    {
+    "id": "bylines",
+    "version": 1,
+    "title": "Articles say who wrote them, where a reader sees it",
+    "label": "bylines",
+    "why": "a reader, a search engine and an AI assistant trust an article more when they can see who wrote it; an author named only in the markup, or nowhere, reads as content nobody stands behind",
+    "applies_to": [
+     "website"
+    ],
+    "group": "page",
+    "tags": [
+     "content",
+     "seo",
+     "ai"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Creating helpful, reliable, people-first content (Who created the content: do pages carry a byline where one might be expected?)",
+       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+       "type": "official-docs",
+       "section": "Ask \"Who, How, and Why\" about your content: Who (created the content)"
+      },
+      {
+       "title": "Google Search Quality Rater Guidelines, 2.5.2 Finding Who is Responsible for the Website and Who Created the Content on the Page",
+       "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+       "type": "official-docs",
+       "section": "2.5.2"
+      },
+      {
+       "title": "Google Search Central: Article (Article, NewsArticle, BlogPosting) structured data, author",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/article",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the named author is a real person or organisation, with an author page where the topic calls for expertise (Google warns against made-up names)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "content",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "content",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Google Search Central: Creating helpful, reliable, people-first content (Who created the content: do pages carry a byline where one might be expected?)",
+      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+     },
+     {
+      "title": "Google Search Quality Rater Guidelines, 2.5.2 Finding Who is Responsible for the Website and Who Created the Content on the Page",
+      "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
+     },
+     {
+      "title": "Google Search Central: Article (Article, NewsArticle, BlogPosting) structured data, author",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/article"
+     }
+    ],
+    "pack": "content",
+    "key": "content/bylines",
+    "since": 9
+   },
+   {
     "id": "contact-reachable",
-    "version": 3,
+    "version": 4,
     "title": "Every page offers a way to get in touch",
     "label": "contact reachable",
     "why": "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone",
@@ -2719,9 +2892,10 @@
     ],
     "group": "page",
     "tags": [
+     "content",
      "conversion"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -2731,14 +2905,10 @@
      "kind": "source",
      "sources": [
       {
-       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided (incl. e-mail address)",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
-       "type": "law"
-      },
-      {
-       "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
-       "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4",
-       "type": "law"
+       "title": "Google Search Quality Rater Guidelines, 2.5.3 Finding About Us, Contact Information, and Customer Service Information",
+       "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+       "type": "official-docs",
+       "section": "2.5.3"
       },
       {
        "title": "RFC 3966: The tel URI for Telephone Numbers",
@@ -2761,16 +2931,12 @@
      "kind": "script",
      "file": "check.ts"
     },
-    "category": "conversion",
+    "category": "content",
     "fix": "auto",
     "sources": [
      {
-      "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided (incl. e-mail address)",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
-     },
-     {
-      "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4"
+      "title": "Google Search Quality Rater Guidelines, 2.5.3 Finding About Us, Contact Information, and Customer Service Information",
+      "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
      },
      {
       "title": "RFC 3966: The tel URI for Telephone Numbers",
@@ -2805,7 +2971,17 @@
     ],
     "basis": {
      "kind": "practice",
-     "why": "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next."
+     "why": "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next.",
+     "references": [
+      {
+       "title": "NN/g: Top 10 Guidelines for Homepage Usability (make the site's purpose clear: explain who you are and what you do)",
+       "url": "https://www.nngroup.com/articles/top-ten-guidelines-for-homepage-usability/"
+      },
+      {
+       "title": "Google Search Central: Creating helpful content (does the main heading provide a descriptive, helpful summary?)",
+       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+      }
+     ]
     },
     "runs_on": "anonymous",
     "cost": "model",
@@ -2849,8 +3025,15 @@
     "layer": "cms-content",
     "aliases": [],
     "basis": {
-     "kind": "practice",
-     "why": "Template text such as lorem ipsum, a TODO or a price of NaN on a live page reads as broken, and search and AI tools quote it."
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Google Search Central: Creating helpful, reliable, people-first content (is the content sloppy or hastily produced?)",
+       "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+       "type": "official-docs",
+       "section": "Content and quality questions"
+      }
+     ]
     },
     "runs_on": "anonymous",
     "cost": "free",
@@ -2868,14 +3051,19 @@
     },
     "category": "content",
     "fix": "auto",
-    "sources": [],
+    "sources": [
+     {
+      "title": "Google Search Central: Creating helpful, reliable, people-first content (is the content sloppy or hastily produced?)",
+      "url": "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+     }
+    ],
     "pack": "content",
     "key": "content/no-placeholder",
     "since": 1
    },
    {
     "id": "promo-freshness",
-    "version": 3,
+    "version": 4,
     "title": "No expired offer is shown as current",
     "label": "promo freshness",
     "why": "an offer that ended, a summer deal in November or a Black Friday from last year costs trust and invites complaints from customers who expect the price; consumer law treats an advertised price as an offer",
@@ -2884,6 +3072,7 @@
     ],
     "group": "page",
     "tags": [
+     "content",
      "conversion"
     ],
     "severity": "must",
@@ -2902,15 +3091,19 @@
        "section": "Art. 6"
       },
       {
-       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 10 Klamlivé konanie",
-       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10",
-       "type": "law"
+       "title": "Google Search Quality Rater Guidelines, 9.4 Pages with Outdated Content",
+       "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf",
+       "type": "official-docs",
+       "section": "9.4 Pages with Outdated Content"
       }
      ]
     },
     "runs_on": "anonymous",
     "cost": "model",
     "interval": "weekly",
+    "manual": [
+     "whether an undated offer (\"-30 % on every rental\") still runs: only the business knows"
+    ],
     "requires": [],
     "intrusive": false,
     "ratchet": false,
@@ -2922,7 +3115,7 @@
      "kind": "script",
      "file": "check.ts"
     },
-    "category": "conversion",
+    "category": "content",
     "fix": "auto",
     "sources": [
      {
@@ -2930,8 +3123,8 @@
       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6"
      },
      {
-      "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 10 Klamlivé konanie",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10"
+      "title": "Google Search Quality Rater Guidelines, 9.4 Pages with Outdated Content",
+      "url": "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
      }
     ],
     "pack": "content",
@@ -2942,6 +3135,18 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "loosened",
+     "fixed-false-positive",
+     "severity",
+     "editorial"
+    ],
+    "notes": "The Trustworthy review (standards-review/trustworthy.md). not-found v4 (loosened): the must holds what Google and RFC 9110 say, that an unknown URL answers a client error, never 200 or a server error; another 4xx than 404 passes with a note, and a firewall's challenge is an error, never a fail. What the 404 page shows moved to not-found-page (added, should, a practice: the page says so in words and links home). bylines (added, should): article pages name their author in visible text, the one their JSON-LD declares. promo-freshness v4 (fixed-false-positive): the code rule fails only campaigns tied to a day of the year with a past year (Black Friday 2025, Vianoce 2025); a generic 'Výpredaj 2025' is a clearance of last year's models as often as a stale offer, and is left to the judge; its basis cites the rater guidelines' 9.4 instead of Slovak law (the UCPD covers the EU). contact-reachable v4 (severity): should, not must; its legal duty (an e-mail address, e-Commerce Directive Art. 5) is lawful-eu/company's, so its basis is the rater guidelines' 2.5.3 and RFC 3966. Editorial (no item version bumped): broken-images cites the HTML standard (an img's src references an image), no-placeholder Google's helpful content questions (sloppy or hastily produced), facts the rater guidelines and declares cost: model (it asks the AI judge through askAbout) and drops the legal tag; hero keeps a practice basis with NN/g and Google references."
+   },
    {
     "version": 8,
     "date": "2026-12-12",
@@ -5552,7 +5757,7 @@
  },
  {
   "id": "ops",
-  "version": 4,
+  "version": 5,
   "title": "Operations",
   "description": "What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.",
   "kind": "outcome",
@@ -5617,7 +5822,7 @@
    },
    {
     "id": "analytics",
-    "version": 2,
+    "version": 3,
     "title": "The home page sends an analytics pageview, after consent where it needs one",
     "label": "analytics",
     "why": "without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild, or a loader that never sends a hit, goes unnoticed for months",
@@ -5629,7 +5834,7 @@
     "tags": [
      "analytics"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5638,17 +5843,16 @@
      "analytics/analytics-present"
     ],
     "basis": {
-     "kind": "source",
-     "sources": [
+     "kind": "practice",
+     "why": "A site whose owner can't see which pages and campaigns bring visitors and enquiries can't tell what works; a tool that loads but never sends a hit measures nothing.",
+     "references": [
       {
-       "title": "Google Analytics: Verify your data collection (Realtime and DebugView)",
-       "url": "https://support.google.com/analytics/answer/9304153",
-       "type": "official-docs"
+       "title": "Google Analytics: Set up Analytics for a website and/or app (verify in the Realtime report)",
+       "url": "https://support.google.com/analytics/answer/9304153"
       },
       {
        "title": "Google Tag Platform: Set up consent mode on websites",
-       "url": "https://developers.google.com/tag-platform/security/guides/consent",
-       "type": "official-docs"
+       "url": "https://developers.google.com/tag-platform/security/guides/consent"
       }
      ]
     },
@@ -5676,16 +5880,7 @@
     },
     "category": "analytics",
     "fix": "auto",
-    "sources": [
-     {
-      "title": "Google Analytics: Verify your data collection (Realtime and DebugView)",
-      "url": "https://support.google.com/analytics/answer/9304153"
-     },
-     {
-      "title": "Google Tag Platform: Set up consent mode on websites",
-      "url": "https://developers.google.com/tag-platform/security/guides/consent"
-     }
-    ],
+    "sources": [],
     "pack": "ops",
     "key": "ops/analytics",
     "since": 1
@@ -5764,6 +5959,15 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 5,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "editorial"
+    ],
+    "notes": "analytics v3 (severity): should, not must, with a practice basis: Google's docs say how to verify a tag, not that a site must measure, and a site without analytics is a choice, not a broken page. Its first reference is retitled to what the page is (Set up Analytics). ops dissolves after the area reviews: domain-expiry to Safe, analytics to Converts with legal-eu/consent-mode, no-console-errors to content (standards-review/trustworthy.md)."
+   },
    {
     "version": 4,
     "date": "2026-12-12",
