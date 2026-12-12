@@ -20,12 +20,28 @@ layer: site
 aliases: [scanners/lint-clean, nextjs/lint]
 # A PR is checked on the run's own worktree, in place.
 preview: true
-sources:
-  - { title: "ESLint: command line interface", url: "https://eslint.org/docs/latest/use/command-line-interface" }
-  - { title: "ESLint: configuration files (flat config)", url: "https://eslint.org/docs/latest/use/configure/configuration-files" }
-  - { title: "Biome: biome lint", url: "https://biomejs.dev/reference/cli/#biome-lint" }
-  - { title: "Next.js docs, ESLint Plugin", url: "https://nextjs.org/docs/app/api-reference/config/eslint" }
-  - { title: "Next.js docs, upgrading to version 16 (next lint removed)", url: "https://nextjs.org/docs/app/guides/upgrading/version-16" }
+basis:
+  kind: source
+  sources:
+    - title: "ESLint: command line interface"
+      url: "https://eslint.org/docs/latest/use/command-line-interface"
+      type: official-docs
+    - title: "ESLint: configuration files (flat config)"
+      url: "https://eslint.org/docs/latest/use/configure/configuration-files"
+      type: official-docs
+    - title: "Biome: biome lint"
+      url: "https://biomejs.dev/reference/cli/#biome-lint"
+      type: official-docs
+    - title: "Next.js docs, ESLint Plugin"
+      url: "https://nextjs.org/docs/app/api-reference/config/eslint"
+      type: official-docs
+    - title: "Next.js docs, upgrading to version 16 (next lint removed)"
+      url: "https://nextjs.org/docs/app/guides/upgrading/version-16"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

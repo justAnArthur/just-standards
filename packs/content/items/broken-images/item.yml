@@ -10,5 +10,11 @@ severity: must
 strength: substance
 scope: crawl
 owner_role: engineering
+basis:
+  kind: practice
+  why: "An image that fails to load leaves a hole in the page, and visitors read it as a site nobody looks after."
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

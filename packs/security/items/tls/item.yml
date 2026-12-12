@@ -13,10 +13,17 @@ layer: infra
 aliases: [website/tls]
 preview: false
 owner_role: engineering
-sources:
-  - title: 'MDN: Mixed content'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content'
-  - title: 'web.dev: What is mixed content?'
-    url: 'https://web.dev/articles/what-is-mixed-content'
+basis:
+  kind: source
+  sources:
+    - title: "MDN: Mixed content"
+      url: "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content"
+      type: official-docs
+    - title: "web.dev: What is mixed content?"
+      url: "https://web.dev/articles/what-is-mixed-content"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: daily
 check:
   kind: script

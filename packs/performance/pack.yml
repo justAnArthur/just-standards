@@ -1,9 +1,10 @@
 id: performance
-version: 7
+version: 8
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights (an optional `psi-key` in secrets.yml lifts its rate limit), time to first byte, and caching and compression of what the home page loads; in a real browser, the page''s weight, console errors, render-blocking third parties and image formats.'
 kind: outcome
+area: fast
 items:
   # delivery
   - { id: modern-images, since: 2 }
@@ -16,6 +17,10 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is fast; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 7
     date: 2026-12-08
     notes: "ttfb v4: the first request is no longer discarded as a warm-up. Its time is reported as the cold first byte, apart from the warm median of the three after it, and it fails over 800 ms: a function's cold start or a cold edge cache is what the first visitor after a quiet spell waits."

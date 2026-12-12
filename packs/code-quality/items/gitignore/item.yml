@@ -19,12 +19,21 @@ fix: auto
 layer: site
 aliases: [repo/gitignore]
 owner_role: engineering
-sources:
-  - title: 'Git documentation: gitignore'
-    url: 'https://git-scm.com/docs/gitignore'
-  - title: 'Git documentation: check-ignore'
-    url: 'https://git-scm.com/docs/git-check-ignore'
-  - title: 'GitHub Docs: Ignoring files'
-    url: 'https://docs.github.com/en/get-started/git-basics/ignoring-files'
+basis:
+  kind: source
+  sources:
+    - title: "Git documentation: gitignore"
+      url: "https://git-scm.com/docs/gitignore"
+      type: official-docs
+    - title: "Git documentation: check-ignore"
+      url: "https://git-scm.com/docs/git-check-ignore"
+      type: official-docs
+    - title: "GitHub Docs: Ignoring files"
+      url: "https://docs.github.com/en/get-started/git-basics/ignoring-files"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: script

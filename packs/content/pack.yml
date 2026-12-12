@@ -1,8 +1,9 @@
 id: content
-version: 6
+version: 7
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
+area: trustworthy
 strict: true
 items:
   # errors
@@ -19,6 +20,10 @@ items:
   - no-placeholder
   - promo-freshness
 changelog:
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); the items that cited no source have a practice basis, provisional until the area review."
   - version: 6
     date: 2026-12-10
     notes: "facts v5 (fix): text in hidden=\"until-found\" panels and across line breaks is read as visitors read it."

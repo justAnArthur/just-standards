@@ -16,9 +16,19 @@ scope: repo
 fix: propose
 layer: site
 tools: [jscpd]
-sources:
-  - { title: "jscpd: copy/paste detector", url: "https://github.com/kucherenko/jscpd" }
-  - { title: "The Pragmatic Programmer: DRY", url: "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/" }
+basis:
+  kind: source
+  sources:
+    - title: "jscpd: copy/paste detector"
+      url: "https://github.com/kucherenko/jscpd"
+      type: official-docs
+    - title: "The Pragmatic Programmer: DRY"
+      url: "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

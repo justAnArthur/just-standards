@@ -19,11 +19,25 @@ scope: repo
 fix: auto
 layer: site
 aliases: [scanners/dependency-vulns]
-sources:
-  - { title: "OSV API: POST /v1/querybatch", url: "https://google.github.io/osv.dev/post-v1-querybatch/" }
-  - { title: "OSV API: GET /v1/vulns/{id}", url: "https://google.github.io/osv.dev/get-v1-vulns/" }
-  - { title: OSV schema (severity, affected ranges), url: "https://ossf.github.io/osv-schema/" }
-  - { title: CVSS v3.1 specification, url: "https://www.first.org/cvss/v3-1/specification-document" }
+basis:
+  kind: source
+  sources:
+    - title: "OSV API: POST /v1/querybatch"
+      url: "https://google.github.io/osv.dev/post-v1-querybatch/"
+      type: official-docs
+    - title: "OSV API: GET /v1/vulns/{id}"
+      url: "https://google.github.io/osv.dev/get-v1-vulns/"
+      type: official-docs
+    - title: "OSV schema (severity, affected ranges)"
+      url: "https://ossf.github.io/osv-schema/"
+      type: spec
+    - title: "CVSS v3.1 specification"
+      url: "https://www.first.org/cvss/v3-1/specification-document"
+      type: spec
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

@@ -16,30 +16,47 @@ strength: format
 scope: crawl
 aliases: [website/security-headers, security/frame-protection, security/referrer-policy, security/permissions-policy, security/server-leak]
 owner_role: engineering
-sources:
-  - title: 'MDN: Strict-Transport-Security'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security'
-  - title: 'MDN: X-Content-Type-Options'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options'
-  - title: 'OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts'
-  - title: 'MDN: Content-Security-Policy frame-ancestors'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors'
-  - title: 'MDN: X-Frame-Options'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options'
-  - title: 'OWASP Clickjacking Defense Cheat Sheet'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html'
-  - title: 'MDN: Referrer-Policy'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy'
-  - title: 'OWASP HTTP Headers Cheat Sheet: Referrer-Policy'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy'
-  - title: 'MDN: Permissions-Policy'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy'
-  - title: 'OWASP HTTP Headers Cheat Sheet: Permissions-Policy'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy'
-  - title: 'OWASP HTTP Headers Cheat Sheet: Server and X-Powered-By'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server'
-  - title: 'OWASP WSTG: Fingerprint web server'
-    url: 'https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/'
+basis:
+  kind: source
+  sources:
+    - title: "MDN: Strict-Transport-Security"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
+      type: official-docs
+    - title: "MDN: X-Content-Type-Options"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options"
+      type: official-docs
+    - title: "OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts"
+      type: official-docs
+    - title: "MDN: Content-Security-Policy frame-ancestors"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors"
+      type: official-docs
+    - title: "MDN: X-Frame-Options"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options"
+      type: official-docs
+    - title: "OWASP Clickjacking Defense Cheat Sheet"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html"
+      type: official-docs
+    - title: "MDN: Referrer-Policy"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
+      type: official-docs
+    - title: "OWASP HTTP Headers Cheat Sheet: Referrer-Policy"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy"
+      type: official-docs
+    - title: "MDN: Permissions-Policy"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy"
+      type: official-docs
+    - title: "OWASP HTTP Headers Cheat Sheet: Permissions-Policy"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy"
+      type: official-docs
+    - title: "OWASP HTTP Headers Cheat Sheet: Server and X-Powered-By"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server"
+      type: official-docs
+    - title: "OWASP WSTG: Fingerprint web server"
+      url: "https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: daily
 check:
   kind: script

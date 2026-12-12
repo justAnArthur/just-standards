@@ -12,5 +12,11 @@ scope: home
 layer: cms-content
 aliases: [website/hero]
 owner_role: content
+basis:
+  kind: practice
+  why: "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next."
+runs_on: anonymous
+cost: model
+interval: weekly
 check:
   kind: script

@@ -11,11 +11,18 @@ severity: should
 strength: substance
 scope: home
 owner_role: engineering
-sources:
-  - title: 'Google Crawling Infrastructure: How HTTP status codes affect Google''s crawlers (soft 404)'
-    url: 'https://developers.google.com/crawling/docs/troubleshooting/http-status-codes'
-  - title: 'RFC 9110: HTTP Semantics, 404 Not Found'
-    url: 'https://www.rfc-editor.org/rfc/rfc9110.html#status.404'
+basis:
+  kind: source
+  sources:
+    - title: "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (soft 404)"
+      url: "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
+      type: official-docs
+    - title: "RFC 9110: HTTP Semantics, 404 Not Found"
+      url: "https://www.rfc-editor.org/rfc/rfc9110.html#status.404"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 requires: [content/not-found]
 check:
   kind: script

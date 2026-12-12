@@ -10,11 +10,18 @@ severity: must
 strength: substance
 scope: crawl
 owner_role: engineering
-sources:
-  - title: 'Google Search Central: Understand JavaScript SEO basics'
-    url: 'https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics'
-  - title: 'web.dev: Rendering on the Web'
-    url: 'https://web.dev/articles/rendering-on-the-web'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Understand JavaScript SEO basics"
+      url: "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics"
+      type: official-docs
+    - title: "web.dev: Rendering on the Web"
+      url: "https://web.dev/articles/rendering-on-the-web"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: browser
   # the HTML as served is read on a crawl of eight pages; these are also rendered in a browser, to compare their text

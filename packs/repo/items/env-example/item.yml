@@ -10,8 +10,15 @@ severity: must
 strength: substance
 scope: repo
 owner_role: engineering
-sources:
-  - title: 'The Twelve-Factor App: III. Config'
-    url: 'https://12factor.net/config'
+basis:
+  kind: source
+  sources:
+    - title: "The Twelve-Factor App: III. Config"
+      url: "https://12factor.net/config"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: script

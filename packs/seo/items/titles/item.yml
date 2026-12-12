@@ -10,9 +10,15 @@ severity: must
 strength: format
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Influencing your title links in search results'
-    url: 'https://developers.google.com/search/docs/appearance/title-link'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Influencing your title links in search results"
+      url: "https://developers.google.com/search/docs/appearance/title-link"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: crawl
   expect:

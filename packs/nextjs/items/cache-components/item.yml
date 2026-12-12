@@ -14,16 +14,26 @@ strength: substance
 scope: repo
 layer: site
 aliases: [nextjs/no-segment-config, nextjs/use-cache-scope]
-sources:
-  - title: Next.js docs, Route Segment Config
-    url: https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config
-  - title: Next.js docs, cacheComponents
-    url: https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents
-  - title: Next.js docs, Migrating to Cache Components
-    url: https://nextjs.org/docs/app/guides/migrating-to-cache-components
-  - title: Next.js docs, use cache
-    url: https://nextjs.org/docs/app/api-reference/directives/use-cache
-applies_when: { dependency: next }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, Route Segment Config"
+      url: "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config"
+      type: official-docs
+    - title: "Next.js docs, cacheComponents"
+      url: "https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents"
+      type: official-docs
+    - title: "Next.js docs, Migrating to Cache Components"
+      url: "https://nextjs.org/docs/app/guides/migrating-to-cache-components"
+      type: official-docs
+    - title: "Next.js docs, use cache"
+      url: "https://nextjs.org/docs/app/api-reference/directives/use-cache"
+      type: official-docs
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

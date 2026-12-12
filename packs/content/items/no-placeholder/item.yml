@@ -11,5 +11,11 @@ strength: format
 scope: crawl
 layer: cms-content
 owner_role: content
+basis:
+  kind: practice
+  why: "Template text such as lorem ipsum, a TODO or a price of NaN on a live page reads as broken, and search and AI tools quote it."
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

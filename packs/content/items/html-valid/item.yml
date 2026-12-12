@@ -13,11 +13,24 @@ severity: should
 strength: external
 scope: crawl
 aliases: [scanners/html-valid]
-sources:
-  - { title: The Nu Html Checker (v.Nu), url: "https://validator.github.io/validator/" }
-  - { title: "Nu web service: POST body input", url: "https://github.com/validator/validator/wiki/Service-%C2%BB-Input-%C2%BB-POST-body" }
-  - { title: "Nu web service: JSON output", url: "https://github.com/validator/validator/wiki/Output-%C2%BB-JSON" }
-  - { title: Validator.nu terms of service, url: "https://about.validator.nu/" }
+basis:
+  kind: source
+  sources:
+    - title: "The Nu Html Checker (v.Nu)"
+      url: "https://validator.github.io/validator/"
+      type: official-docs
+    - title: "Nu web service: POST body input"
+      url: "https://github.com/validator/validator/wiki/Service-%C2%BB-Input-%C2%BB-POST-body"
+      type: official-docs
+    - title: "Nu web service: JSON output"
+      url: "https://github.com/validator/validator/wiki/Output-%C2%BB-JSON"
+      type: official-docs
+    - title: "Validator.nu terms of service"
+      url: "https://about.validator.nu/"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 owner_role: engineering
 check:
   kind: script

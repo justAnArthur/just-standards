@@ -1,9 +1,10 @@
 id: i18n
-version: 6
+version: 7
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
 kind: vertical
+area: found
 items:
   # locales
   - copy-language
@@ -12,6 +13,10 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 6
     date: 2026-12-10
     notes: "copy-language v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese. locales-reachable v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."

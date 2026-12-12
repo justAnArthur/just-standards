@@ -13,11 +13,18 @@ layer: site
 aliases: [performance/cwv-field]
 preview: false
 owner_role: engineering
-sources:
-  - title: 'web.dev: Web Vitals'
-    url: 'https://web.dev/articles/vitals'
-  - title: 'Google Search Central: Understanding Core Web Vitals and Google search results'
-    url: 'https://developers.google.com/search/docs/appearance/core-web-vitals'
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Web Vitals"
+      url: "https://web.dev/articles/vitals"
+      type: official-docs
+    - title: "Google Search Central: Understanding Core Web Vitals and Google search results"
+      url: "https://developers.google.com/search/docs/appearance/core-web-vitals"
+      type: official-docs
+runs_on: site
+cost: free
+interval: weekly
 check:
   kind: psi
   strategy: mobile

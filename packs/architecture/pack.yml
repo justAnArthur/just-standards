@@ -1,8 +1,9 @@
 id: architecture
-version: 4
+version: 5
 title: Architecture
 description: 'A codebase a person or an agent can find their way around: code grouped into modules rather than flat folders, each module entered through its interface with no cycles between neighbours, and the domain''s words written down. The vocabulary and the fixer are Matt Pocock''s engineering skills (github.com/mattpocock/skills): improve-codebase-architecture, codebase-design and domain-modeling. The checks read the asset''s local checkout (`path`) and measure the import graph, so a pass can''t be argued into.'
 kind: implementation
+area: built-well
 strict: true
 items:
   # structure
@@ -10,6 +11,10 @@ items:
   - module-layout
   - module-seams
 changelog:
+  - version: 5
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 4
     date: 2026-12-11
     notes: "domain-glossary v2 reads a monorepo app's glossary at the repo root, above the app's folder (the nearest tracked GLOSSARY.md or GLOSSARY-MAP.md, whose links are read from its own folder), still judged against the app's own code."

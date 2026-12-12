@@ -11,8 +11,14 @@ strength: substance
 scope: pages
 aliases: [website/llms-txt]
 owner_role: seo
-sources:
-  - title: 'llms.txt: a proposal to standardise on using an /llms.txt file'
-    url: 'https://llmstxt.org/'
+basis:
+  kind: source
+  sources:
+    - title: "llms.txt: a proposal to standardise on using an /llms.txt file"
+      url: "https://llmstxt.org/"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: monthly
 check:
   kind: script

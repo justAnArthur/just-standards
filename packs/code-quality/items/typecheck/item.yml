@@ -11,7 +11,6 @@ why: >-
   TypeScript files: a tsconfig that checks no file (`files: []`, `include: []`) or narrows the code away fails.
   `strict` is `build/lint-rules`'s.
 applies_to: [repo]
-applies_when: { dependency: typescript }
 group: build
 tags: [code]
 severity: should
@@ -22,9 +21,20 @@ layer: site
 aliases: [scanners/typecheck-clean]
 # A PR is checked on the run's own worktree, in place.
 preview: true
-sources:
-  - { title: "TypeScript: tsc CLI options (noEmit, listFilesOnly)", url: "https://www.typescriptlang.org/docs/handbook/compiler-options.html" }
-  - { title: "TypeScript: tsconfig reference (files, include, references)", url: "https://www.typescriptlang.org/tsconfig/" }
+basis:
+  kind: source
+  sources:
+    - title: "TypeScript: tsc CLI options (noEmit, listFilesOnly)"
+      url: "https://www.typescriptlang.org/docs/handbook/compiler-options.html"
+      type: official-docs
+    - title: "TypeScript: tsconfig reference (files, include, references)"
+      url: "https://www.typescriptlang.org/tsconfig/"
+      type: official-docs
+stacks: [typescript]
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

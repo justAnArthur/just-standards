@@ -11,12 +11,20 @@ severity: must
 strength: substance
 scope: repo
 fix: propose
-sources:
-  - title: Payload docs, Storage Adapters
-    url: https://payloadcms.com/docs/upload/storage-adapters
-  - title: Vercel docs, Functions limitations (read-only filesystem)
-    url: https://vercel.com/docs/functions/limitations
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Payload docs, Storage Adapters"
+      url: "https://payloadcms.com/docs/upload/storage-adapters"
+      type: official-docs
+    - title: "Vercel docs, Functions limitations (read-only filesystem)"
+      url: "https://vercel.com/docs/functions/limitations"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

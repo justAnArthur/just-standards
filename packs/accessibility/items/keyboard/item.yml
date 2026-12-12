@@ -14,13 +14,21 @@ scope: home
 layer: ui
 aliases: [accessibility/keyboard-nav]
 owner_role: engineering
-sources:
-  - title: 'W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard'
-    url: 'https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html'
-  - title: 'W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap'
-    url: 'https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html'
-  - title: 'W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible'
-    url: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html'
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
+      type: spec
+    - title: "W3C: Understanding WCAG 2.2 SC 2.1.2 No Keyboard Trap"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html"
+      type: spec
+    - title: "W3C: Understanding WCAG 2.2 SC 2.4.7 Focus Visible"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: browser
   pages: [/]

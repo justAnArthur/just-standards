@@ -11,12 +11,20 @@ severity: must
 strength: substance
 scope: repo
 fix: propose
-sources:
-  - title: Payload docs, Migrations
-    url: https://payloadcms.com/docs/database/migrations
-  - title: Payload docs, Postgres (push)
-    url: https://payloadcms.com/docs/database/postgres
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Payload docs, Migrations"
+      url: "https://payloadcms.com/docs/database/migrations"
+      type: official-docs
+    - title: "Payload docs, Postgres (push)"
+      url: "https://payloadcms.com/docs/database/postgres"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

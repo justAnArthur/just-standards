@@ -11,12 +11,20 @@ tags: [security]
 severity: should
 strength: format
 scope: repo
-sources:
-  - title: Next.js docs, Image Component (remotePatterns, domains, dangerouslyAllowSVG)
-    url: https://nextjs.org/docs/app/api-reference/components/image
-  - title: Next.js docs, upgrading to version 16 (images.domains)
-    url: https://nextjs.org/docs/app/guides/upgrading/version-16
-applies_when: { dependency: next }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, Image Component (remotePatterns, domains, dangerouslyAllowSVG)"
+      url: "https://nextjs.org/docs/app/api-reference/components/image"
+      type: official-docs
+    - title: "Next.js docs, upgrading to version 16 (images.domains)"
+      url: "https://nextjs.org/docs/app/guides/upgrading/version-16"
+      type: official-docs
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

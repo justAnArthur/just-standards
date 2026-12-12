@@ -32,6 +32,7 @@
     "sha256": "82ec515ca024e3d8957be8fef1ff496463afa486cdcce67e7c3f855812e2fb41",
     "checked_at": "2026-11-21T12:08:22.634Z",
     "items": [
+      "legal-eu/consent-mode",
       "legal-eu/cookie-consent"
     ]
   },

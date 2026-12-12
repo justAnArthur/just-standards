@@ -11,10 +11,17 @@ strength: substance
 scope: pages
 layer: cms-content
 owner_role: content
-sources:
-  - title: 'Google Search Central: Creating helpful, reliable, people-first content'
-    url: 'https://developers.google.com/search/docs/fundamentals/creating-helpful-content'
-  - title: 'Google Search Central: AI features and your website'
-    url: 'https://developers.google.com/search/docs/appearance/ai-features'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Creating helpful, reliable, people-first content"
+      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+      type: official-docs
+    - title: "Google Search Central: AI features and your website"
+      url: "https://developers.google.com/search/docs/appearance/ai-features"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

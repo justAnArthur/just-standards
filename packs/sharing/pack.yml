@@ -1,8 +1,9 @@
 id: sharing
-version: 4
+version: 5
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
+area: found
 strict: true
 items:
   # media
@@ -10,6 +11,10 @@ items:
   # tags
   - og-tags
 changelog:
+  - version: 5
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 4
     date: 2026-12-06
     notes: "og-tags v3 (a script): og:title needs 3 letters or digits (\"Contact\", \"FAQ\"), not 10, and may be the site name on the home page only; og:site_name, og:locale and twitter:card = summary_large_image are reported under \"to improve\", not failed: must stays on title, description, url, type and an image. og-image v3: a PNG is decoded and fails when one colour covers 99.5% of it (a flat card of a few kilobytes passes; a JPEG, WebP or GIF still only fails under 5 KB, the documented limit); images are compared by their bytes, so og.png?p=2 is the same picture; and one site-wide card no longer fails a small site: it fails when the same picture is the card of pages of different og:types and 5 or more titles (posts or products sharing the home page's card), else the evidence notes it."

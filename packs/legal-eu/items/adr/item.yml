@@ -12,12 +12,22 @@ scope: pages
 layer: cms-content
 aliases: [eu-consumer/adr-info]
 owner_role: legal
-sources:
-  - title: 'ADR Directive 2013/11/EU, Article 13: consumer information by traders'
-    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13'
-  - title: 'Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov'
-    url: 'https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5'
-  - title: 'Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)'
-    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228'
+basis:
+  kind: source
+  sources:
+    - title: "ADR Directive 2013/11/EU, Article 13: consumer information by traders"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13"
+      type: law
+      section: "Art. 13"
+    - title: "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov"
+      url: "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5"
+      type: law
+    - title: "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228"
+      type: law
+jurisdictions: [eu, sk]
+runs_on: anonymous
+cost: model
+interval: monthly
 check:
   kind: script

@@ -10,11 +10,18 @@ severity: should
 strength: substance
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: FAQ (FAQPage, Question, Answer) structured data'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/faqpage'
-  - title: 'schema.org: FAQPage'
-    url: 'https://schema.org/FAQPage'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: FAQ (FAQPage, Question, Answer) structured data"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/faqpage"
+      type: official-docs
+    - title: "schema.org: FAQPage"
+      url: "https://schema.org/FAQPage"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: crawl
   expect:

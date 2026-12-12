@@ -1,14 +1,19 @@
 id: brand
-version: 2
+version: 3
 title: Brand
 description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
 kind: outcome
+area: trustworthy
 strict: true
 items:
   # identity
   - icons
   - manifest
 changelog:
+  - version: 3
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 2
     date: 2026-12-06
     notes: "Strict: every item has a junk fixture, recipes name the owning layer and forbidden shortcuts. icons (version 2) reads the files: each favicon is an image by its bytes, the touch icon a PNG of at least 180×180 decoded. manifest (version 2) decodes the 192 and 512 px icons instead of trusting the JSON's sizes, wants colour codes, and absorbs theme-color: the page's <meta name=\"theme-color\"> must be the manifest's theme_color. brand/theme-color merged into brand/manifest (aliases brand/theme-color, website/theme-color)."

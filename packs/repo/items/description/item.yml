@@ -11,6 +11,13 @@ strength: format
 scope: github
 layer: person
 owner_role: engineering
+basis:
+  kind: practice
+  why: "The one-line description is what GitHub search, link previews and profile pages show of a repo."
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: github
   expect:

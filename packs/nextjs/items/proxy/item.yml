@@ -11,12 +11,20 @@ tags: [code]
 severity: should
 strength: format
 scope: repo
-sources:
-  - title: Next.js docs, upgrading to version 16 (middleware to proxy)
-    url: https://nextjs.org/docs/app/guides/upgrading/version-16
-  - title: Next.js docs, proxy.js
-    url: https://nextjs.org/docs/app/api-reference/file-conventions/proxy
-applies_when: { dependency: next, version: ">=16" }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, upgrading to version 16 (middleware to proxy)"
+      url: "https://nextjs.org/docs/app/guides/upgrading/version-16"
+      type: official-docs
+    - title: "Next.js docs, proxy.js"
+      url: "https://nextjs.org/docs/app/api-reference/file-conventions/proxy"
+      type: official-docs
+stacks: [{ name: next, version: ">=16" }]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

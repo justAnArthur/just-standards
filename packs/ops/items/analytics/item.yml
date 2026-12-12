@@ -12,11 +12,18 @@ scope: home
 layer: site
 aliases: [analytics/analytics-present]
 owner_role: marketing
-sources:
-  - title: 'Google Analytics: Verify your data collection (Realtime and DebugView)'
-    url: 'https://support.google.com/analytics/answer/9304153'
-  - title: 'Google Tag Platform: Set up consent mode on websites'
-    url: 'https://developers.google.com/tag-platform/security/guides/consent'
+basis:
+  kind: source
+  sources:
+    - title: "Google Analytics: Verify your data collection (Realtime and DebugView)"
+      url: "https://support.google.com/analytics/answer/9304153"
+      type: official-docs
+    - title: "Google Tag Platform: Set up consent mode on websites"
+      url: "https://developers.google.com/tag-platform/security/guides/consent"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 # in a real browser: the home page loads, the cookie banner is accepted if there is one, and a pageview request must go out
 check:
   kind: browser

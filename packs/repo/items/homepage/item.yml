@@ -11,6 +11,13 @@ strength: format
 scope: github
 layer: person
 owner_role: engineering
+basis:
+  kind: practice
+  why: "The homepage link on a repo is how a visitor gets from the code to the running site or its docs."
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: github
   public_only: true
