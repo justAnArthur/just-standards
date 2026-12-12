@@ -1,5 +1,5 @@
 id: impressum
-version: 2
+version: 3
 title: Every page reaches an imprint that names the operator, its address, e-mail, representative and register
 label: Impressum
 why: >-
@@ -10,7 +10,7 @@ why: >-
 applies_to: [website, webapp]
 group: identity
 tags: [legal]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: cms-content

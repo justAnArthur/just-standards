@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: no script or stylesheet from another host is render-blocking on the home page (Chromium's own `renderBlockingStatus` for each resource). The page paints even when a third party is slow. On the home page and the pages sampled from the sitemap, no script or stylesheet from another host blocks the first render.
+The check passes on the PR's preview: no script or stylesheet from another host is render-blocking on the home page (Chromium's own `renderBlockingStatus` for each resource). The page paints even when a third party is slow. On the home page and the pages sampled from the sitemap, no script or stylesheet from another host blocks the first render. The site's own files on a CDN under another domain (`b.stripecdn.com`, `*.cdn77.org`) count as another host: Lighthouse calls a script third-party when it is hosted on a different domain, and the browser opens a new connection for it before it can paint. Subdomains of the site (`assets.example.com`) are the site's own.
 
 ## Make what is missing
 - **Google Fonts or another font CDN stylesheet:** self-host the fonts (`next/font/google` downloads them at build time; Astro's `@fontsource/*`), or at least load the stylesheet with `media="print" onload="this.media='all'"`.

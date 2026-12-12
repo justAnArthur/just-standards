@@ -1,5 +1,5 @@
 id: withdrawal-function
-version: 2
+version: 3
 title: A site that sells shows a "withdraw from contract here" function
 label: withdrawal button
 why: >-

@@ -1,5 +1,5 @@
 id: performance
-version: 10
+version: 11
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page''s weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.'
@@ -21,10 +21,14 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
-  - version: 10
+  - version: 11
     date: 2026-12-12
     change: tightened
     notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (image-dimensions, modern-images, third-party) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 10
+    date: 2026-12-12
+    change: [severity, fixed-false-positive, tightened, editorial]
+    notes: "The owner's decisions on the Fast review (standards-review/fast.md, sections 4 and 6). Severity: cwv v3 must → should, back to must when it has the labels (5 met and 5 not met, confirmed, no false positive); none was measured, as no field data was read. Fixed false positives: cwv v3 no longer judges the lab run against the field thresholds when CrUX has no data for the page or origin; that, or field data without LCP or CLS, is manual (PSI: cannot be assessed), and without INP LCP and CLS decide; lcp-image v2 parses srcset as the HTML standard does, so candidates with no space after the comma count (www.sme.sk); modern-images v4 judges the format by the browser's own response, and the checker's fetch only when it got the same variant (Cloudinary's f_auto sent the checker JPEG and the browser JPEG XL on www.dm.de), and says oversizing in CSS and device pixels. Tightened: static-cache v4 reads every unhashed script and stylesheet, not the first four (allbirds.com's no-store /checkouts/internal/preloads.js was missed), and says when the hashed assets are a sample. Editorial: page-weight names its 400 KB script budget as ours; third-party says a site's own CDN on another domain counts (Lighthouse, by domain); image-dimensions says small icons count (web.dev names no floor)."
   - version: 9
     date: 2026-12-12
     change: [added, tightened, loosened, fixed-false-positive, editorial]

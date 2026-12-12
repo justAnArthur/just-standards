@@ -1,9 +1,10 @@
 id: hardening-headers
-version: 2
-title: Responses keep paths, device features and software versions to themselves
+version: 3
+title: HSTS covers the subdomains, and responses keep paths, device features and software versions to themselves
 label: hardening headers
 why: >-
-  a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to
+  an HSTS without includeSubDomains lets a subdomain reached over http set cookies for the whole domain (RFC 6797
+  §14.4); a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to
   or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party
   script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a
   version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found
@@ -21,6 +22,12 @@ owner_role: engineering
 basis:
   kind: source
   sources:
+    - title: "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains"
+      url: "https://www.rfc-editor.org/rfc/rfc6797#section-14.4"
+      type: spec
+    - title: "OWASP HTTP Strict Transport Security Cheat Sheet: Problems"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems"
+      type: official-docs
     - title: "MDN: Referrer-Policy"
       url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
       type: official-docs

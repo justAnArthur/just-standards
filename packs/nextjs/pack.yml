@@ -1,5 +1,5 @@
 id: nextjs
-version: 13
+version: 14
 title: Next.js
 description: 'What the official Next.js docs require or strongly recommend (the production checklist, the version 15 and 16 upgrade guides, the API reference), as far as code and config show it. Every item applies only to an asset whose local checkout depends on next, in the version range the item names, so a repo without Next.js gets none of them. The items read a checkout, so a site''s code is its own asset: `kind: repo` with `path` (a local checkout) and `repo`. A monorepo''s Next apps are each checked, when the asset''s path is the app (or its root package.json names next).'
 kind: implementation
@@ -22,6 +22,10 @@ items:
   - { id: global-error, since: 11 }
   - { id: next-script, since: 2 }
 changelog:
+  - version: 14
+    date: 2026-12-12
+    change: [fixed-false-positive, tightened, severity]
+    notes: "The Built well decisions (standards-review/built-well.md). apis-current v3 (fixed-false-positive): a value a function takes as its own parameter named params or searchParams (a helper, `searchParams.then(params => …)`) is no prop; a route handler's searchParams is the request's URLSearchParams; image metadata routes get Promise params only from 16 (the v16 guide, Async parameters for icon, and open-graph Image); a prerelease is held to a change only from the first prerelease that had it (the SDK's versionOf keeps a range's prerelease tag, and atLeast takes the first prerelease of each channel: async request APIs from 15.0.0-canary.171 and 15.0.0-rc.1, vercel/next.js#68812, so 15.0.0-canary.53 and 15.0.0-rc.0 are not held to them; the 16 removals and deprecations read in vercel/next.js at 16.0.0-beta.0, the first 16.0.0 prerelease, from it; stable cacheLife from 16.0.0-canary.7; dynamicIO's removal from 16.0.0-canary.5; the rest from the release). (tightened) `priority` on next/image rendered under an alias (`const ImageComponent = NextImage`), and single-argument revalidateTag whose argument is a call (`revalidateTag(tagFor(x))`), fail on 16; and a 16.0.0 beta or canary is held to the 16 changes it already had. Re-measured on the corpus: 17 met and 11 not-met confirmed labels, no false positive and no false negative (fluid now fails); stays must. cache-components v5 (severity): should, not must; no confirmed not-met label in 23 repos with cacheComponents on, back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5)."
   - version: 13
     date: 2026-12-12
     change: editorial
