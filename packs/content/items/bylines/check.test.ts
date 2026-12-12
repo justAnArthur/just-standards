@@ -64,7 +64,20 @@ const gallery = site({
   ),
   '/news/b': html(post('Jana Nováková'), `<article><h1>B</h1><p>${filler}</p><address>Jana Nováková, jana@example.com</address></article>`),
 })
-afterAll(() => [good, none, index, junk, anonymous, chrome, body, header, gallery].forEach(s => s.server.stop(true)))
+// the business's address, not the article's: in a footer that is a <div>, and in a <footer> inside <main> but outside the
+// article; an <address> whose nearest article ancestor is none is the page's contact, not its author's (HTML 4.3.10)
+const pageAddress = site({
+  '/': html('', '<a href="/blog/a">A</a><a href="/blog/b">B</a>'),
+  '/blog/a': html(
+    post({ '@type': 'Organization', name: 'Acme' }),
+    `<main><article><h1>A</h1><p>${filler}</p></article></main><div class="site-footer"><address>Acme, Main Street 1</address></div>`,
+  ),
+  '/blog/b': html(
+    post({ '@type': 'Organization', name: 'Acme' }),
+    `<main><article><h1>B</h1><p>${filler}</p></article><footer><address>Acme, Main Street 1</address></footer></main>`,
+  ),
+})
+afterAll(() => [good, none, index, junk, anonymous, chrome, body, header, gallery, pageAddress].forEach(s => s.server.stop(true)))
 
 describe('bylines', () => {
   test('authors as a string, a node or a list', () => {
@@ -110,5 +123,11 @@ describe('bylines', () => {
 
   test("a byline in the article's markup passes however far from the headline: rel=author, an article's <address>", async () => {
     expect((await bylines(gallery.ctx())).state).toBe('pass')
+  })
+
+  test("junk: the business's address outside the article, in a footer div or a footer inside main, is no byline", async () => {
+    const outcome = await bylines(pageAddress.ctx())
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('2 of 2 articles')
   })
 })
