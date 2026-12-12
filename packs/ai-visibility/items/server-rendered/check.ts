@@ -192,13 +192,22 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
     probes.find(({ visit }) => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))?.rendered ??
     probes.flatMap(({ rendered }) => rendered.short ?? []).find(other => sameUrl(other.url, page.final))
   const failures: string[] = []
+  const unrendered: string[] = []
   const texts: Set<string>[] = []
   for (const page of pages) {
     const { page: read, problems } = await pageProblems(page.sent)
     // a page short in the HTML and short in a browser too is a short page, not one JavaScript draws
     const rendered = read.words < MIN_WORDS ? renderedFor(page) : undefined
-    const shortForAll = rendered !== undefined && words(rendered.text) < MIN_WORDS
-    for (const problem of problems) if (!(shortForAll && problem === shortProblem(read))) failures.push(`${pathOf(page.url)}: ${problem}`)
+    for (const problem of problems) {
+      if (problem !== shortProblem(read)) failures.push(`${pathOf(page.url)}: ${problem}`)
+      // short as served: a fail only when what the browser shows is mostly missing from the HTML (a short page with a
+      // header, a menu and a footer shows more words, all of them served); a page the visit had no time to render isn't judged
+      else if (rendered === undefined) unrendered.push(pathOf(page.url))
+      else if (words(rendered.text) >= MIN_WORDS) {
+        const drawn = await renderedProblem(page.sent, rendered)
+        if (drawn) failures.push(`${pathOf(page.url)}: ${problem}; ${drawn}`)
+      }
+    }
     texts.push(wordSet(read.text))
   }
   // one shell on every page: the same "main content" whatever the URL
@@ -220,7 +229,12 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages)` }
   // what crawlers get, asked for with their user agents from the checker's address: a firewall may refuse an impersonator,
   // and a page may vary by request, so a difference is reported, not failed (ai-crawlers and seo/indexable judge access)
-  const note = await crawlersNote(home.final)
+  const note = [
+    unrendered.length && `${unrendered.length} short pages not rendered in the time a visit has, not judged (${some(unrendered, 3, ', ')})`,
+    await crawlersNote(home.final),
+  ]
+    .filter(Boolean)
+    .join('; ')
   return {
     state: 'pass',
     evidence: `every page's HTML as served has its own content, and a browser shows what the HTML already says (${pages.length} pages, ${visits.length} in a browser)${note ? `; to improve: ${note}` : ''}`,

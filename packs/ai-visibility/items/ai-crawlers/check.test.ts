@@ -108,6 +108,11 @@ describe('what the old check let through', () => {
   test('junk: a robots.txt that opens / only, and shuts the pages a crawler would quote, fails', async () => {
     const narrow = site((_, pathname) => {
       if (pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nDisallow: /\n')
+      // the sitemap asks for the fleet page that robots.txt shuts
+      if (pathname === '/sitemap.xml')
+        return new Response('<urlset><url><loc>/fleet</loc></url></urlset>'.replace('/fleet', `http://localhost:${narrow.port}/fleet`), {
+          headers: { 'content-type': 'application/xml' },
+        })
       if (pathname === '/') return page('<h1>Acme</h1><a href="/fleet">Fleet</a>')
       return page('<h1>Fleet</h1>')
     })
@@ -119,4 +124,23 @@ describe('what the old check let through', () => {
       narrow.stop(true)
     }
   })
+})
+
+test('an account page the sitemap leaves out, shut to every crawler, is private, not an AI block', async () => {
+  const shop = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { origin, pathname } = new URL(request.url)
+      if (pathname === '/robots.txt') return new Response(`User-agent: *\nDisallow: /my-account/\nSitemap: ${origin}/sitemap.xml`)
+      if (pathname === '/sitemap.xml')
+        return new Response(`<urlset><url><loc>${origin}/</loc></url></urlset>`, { headers: { 'content-type': 'application/xml' } })
+      return new Response('<html><body><h1>Shop</h1><a href="/my-account/orders">Orders</a></body></html>', { headers: { 'content-type': 'text/html' } })
+    },
+  })
+  try {
+    const outcome = await aiCrawlers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${shop.port}/` } } as Context)
+    expect(outcome.state).toBe('pass')
+  } finally {
+    shop.stop(true)
+  }
 })

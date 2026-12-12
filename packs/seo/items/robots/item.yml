@@ -28,7 +28,7 @@ runs_on: anonymous
 cost: free
 interval: weekly
 check:
-  # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for *, Googlebot and Bingbot;
+  # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for Googlebot and Bingbot (each under its own group, else *);
   # each Sitemap: line fetched and read, a broken one reported. A 404 lets every crawler in (passes); a 5xx shuts them out
   # (fails); no Sitemap: line and a robots.txt served as an HTML page are reported, not failed
   kind: script

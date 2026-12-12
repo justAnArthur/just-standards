@@ -148,7 +148,10 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   const groups = parseRobots(robots.text)
   const failures: string[] = []
   const pages = (await crawl(asset.url, PAGES)).filter(page => page.status === 200 && page.html)
-  const paths = [...new Set([path, ...pages.map(page => new URL(page.final).pathname)])]
+  // the pages the site wants found: the home page and the sitemap's (every page, without one); a linked account page
+  // the sitemap leaves out and robots.txt shuts is private, not an AI block
+  const wanted = pages.filter(page => page.via !== 'link' || page.listed !== false)
+  const paths = [...new Set([path, ...wanted.map(page => new URL(page.final).pathname)])]
   const shutFor = (token: string) => paths.filter(each => !allowed(rulesFor(groups, token), each))
   for (const bot of REQUIRED) {
     const shut = shutFor(bot.token)

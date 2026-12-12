@@ -91,11 +91,18 @@ test('junk: Disallow: / in a later group, for Googlebot, fails', async () => {
 test('junk: a sitemap listing pages robots.txt disallows fails', async () => {
   const outcome = await robots(sites.blocksListed.ctx)
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('2 sitemap URLs are disallowed for every crawler (User-agent: *): /fleet, /fleet/van')
+  expect(outcome.evidence).toContain('2 sitemap URLs are disallowed for googlebot: /fleet, /fleet/van')
 })
 
 test('robots.txt served by a catch-all HTML route has no rules: every crawler may come in, noted', async () => {
   expect(await robots(at(spa))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('to improve: it is an HTML page') })
+})
+
+test('an allowlist (User-agent: * shut, Googlebot and Bingbot open) lets search crawlers in', async () => {
+  const allowlist = serve('User-agent: *\nDisallow: /\n\nUser-agent: Googlebot\nUser-agent: Bingbot\nAllow: /\n\nSitemap: {origin}/sitemap.xml')
+  const outcome = await robots(allowlist.ctx)
+  allowlist.server.stop(true)
+  expect(outcome.state).toBe('pass')
 })
 
 test('no robots.txt (404) lets every crawler in; one that errors (503) shuts them all out', async () => {
