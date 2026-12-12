@@ -1,4 +1,5 @@
 import { type Context, type Outcome, timed } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
 
 const LIMIT_MS = 800
 const RUNS = 3
@@ -7,6 +8,8 @@ interface Sample {
   ms: number
   status: number
   url: string
+  /** the host's firewall answered instead of the site: its time says nothing about the site */
+  challenge?: string
   /** The CDN's word for how it served the page (x-vercel-cache, cf-cache-status, x-cache), upper case. */
   cache?: string
   headers: string
@@ -34,7 +37,8 @@ async function firstByte(url: string): Promise<Sample> {
   const { response, ms } = await timed(url)
   await response.body?.cancel()
   const { cache, shown } = cacheOf(response.headers)
-  return { ms, status: response.status, url: response.url || url, ...(cache ? { cache } : {}), headers: shown }
+  const challenge = challenged(response)
+  return { ms, status: response.status, url: response.url || url, ...(cache ? { cache } : {}), ...(challenge ? { challenge } : {}), headers: shown }
 }
 
 /** What the busted request measured: the origin only when the CDN says it missed. */
@@ -67,6 +71,8 @@ export default async function ttfb({ asset }: Context): Promise<Outcome> {
     return { state: 'error', evidence: `${busted.href} did not respond: ${(error as Error).message}` }
   }
   const last = runs.at(-1)!
+  const turnedAway = [cold, ...runs, origin].find(sample => sample.challenge)
+  if (turnedAway) return { state: 'error', evidence: `${turnedAway.url}: ${turnedAway.challenge}` }
   if (last.status !== 200) return { state: 'fail', evidence: `${last.url} answered ${last.status} (${last.headers})` }
   const times = runs.map(run => Math.round(run.ms)).sort((a, b) => a - b)
   const median = times[Math.floor(times.length / 2)]!
