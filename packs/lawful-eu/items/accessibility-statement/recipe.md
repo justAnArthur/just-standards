@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: every page of the crawl links (in the shared footer) an accessibility statement, an HTML page of at least 120 words that names the standard the site is measured against (WCAG 2.1 AA / EN 301 549) and the law (the European Accessibility Act, in Slovakia Act 351/2022), states how far the site conforms (fully, partially or not, with the known gaps), gives a way to report a barrier (an e-mail, a phone, a form or a contact link) and is dated.
+The check passes on the PR's preview: on a site that sells, the pages of the crawl link (in the shared footer) an accessibility statement, an HTML page of at least 120 words that names the standard the site is measured against (WCAG 2.1 AA / EN 301 549) and the law (the European Accessibility Act, in Slovakia Act 351/2022, in Germany the BFSG). The evidence also names what the W3C model adds, which the fix should give too: how far the site conforms (fully, partially or not, with the known gaps), a way to report a barrier (an e-mail, a phone, a form or a contact link) and a date.
 
 ## Make what is missing
 Write the statement from what the site is and what the checks found, in every site language:

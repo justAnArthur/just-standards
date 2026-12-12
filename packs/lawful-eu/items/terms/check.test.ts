@@ -47,13 +47,16 @@ test('fails terms in another language, a broken link, and no link at all', async
   const bad = serve({
     '/': home('sk', '<a href="/terms">Terms and conditions</a>'),
     '/en/': home('en', '<a href="/missing">Rental conditions</a>'),
-    '/de/': home('de', '<a href="/datenschutz">Datenschutz</a>'),
+    '/de/': home('de', '<a href="/datenschutz">Datenschutz</a>', 'Autovermietung ab 29 € pro Tag'),
   })
   expect((await terms(bad.ctx())).evidence).toBe(
-    'the home page links no terms or rental conditions in its language (sk); it links "terms and conditions", not in sk',
+    'the site sells (a link to "rezervovať"), and the home page links no terms or rental conditions in its language (sk); it links "terms and conditions", not in sk',
   )
   expect((await terms(bad.ctx('/en/'))).evidence).toBe('"rental conditions" /missing answered 404')
-  expect(await terms(bad.ctx('/de/'))).toEqual({ state: 'fail', evidence: 'the home page links no terms or rental conditions in its language (de)' })
+  expect(await terms(bad.ctx('/de/'))).toEqual({
+    state: 'fail',
+    evidence: 'the site sells (the price "29 €"), and the home page links no terms or rental conditions in its language (de)',
+  })
 })
 
 test('junk: "Obchodné podmienky" linked to a page of one line, to the home page served again, and to a PDF', async () => {
@@ -88,15 +91,23 @@ const TERMS_OF_USE = html(
   'en',
 )
 
-test('a site that sells nothing needs substantive terms of use only, not the price, withdrawal and complaints', async () => {
+test('a site that shows no sign of selling is not applicable, with or without terms of use: no law asks a brochure site for terms', async () => {
   const blog = serve({
     '/': home('en', '<a href="/terms-of-use">Terms of use</a>', 'Notes on architecture, published weekly.'),
     '/terms-of-use': TERMS_OF_USE,
+    '/bare/': home('en', '<a href="/about">About</a>', 'Notes on architecture, published weekly.'),
   })
-  expect(await terms(blog.ctx())).toEqual({
-    state: 'pass',
-    evidence: expect.stringContaining('"terms of use" /terms-of-use are terms to read; the home page sells nothing'),
+  for (const path of ['/', '/bare/'])
+    expect(await terms(blog.ctx(path))).toEqual({ state: 'na', evidence: expect.stringContaining('the home page shows no sign of selling') })
+})
+
+test('a link to a price list or a booking, written in capitals, is a sign of selling', async () => {
+  const studio = serve({
+    '/': home('en', '<a href="/about">About</a>', 'Yoga classes in Vienna <a href="/pricing">Pricing</a>'),
+    '/book/': home('en', '<a href="/about">About</a>', 'Yoga classes in Vienna <a href="/classes">Book Now</a>'),
   })
+  expect((await terms(studio.ctx())).evidence).toStartWith('the site sells (a link to "pricing")')
+  expect((await terms(studio.ctx('/book/'))).evidence).toStartWith('the site sells (a link to "book now")')
 })
 
 test('Hungarian terms that state the "ár" (price) of a selling site pass: word edges read accented letters', async () => {
@@ -113,9 +124,9 @@ test('Hungarian terms that state the "ár" (price) of a selling site pass: word 
   expect(await terms(shop.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('cover the price') })
 })
 
-test('junk: a site that sells nothing still needs terms to read, not one line', async () => {
+test('junk: a selling site whose terms are one line of text', async () => {
   const junk = serve({
-    '/': home('en', '<a href="/terms">Terms of use</a>', 'Notes on architecture.'),
+    '/': home('en', '<a href="/terms">Terms of use</a>', 'Architecture courses from €49 <a href="/checkout">Checkout</a>'),
     '/terms': html('', '<p>Use at your own risk.</p>', 'en'),
   })
   expect(await terms(junk.ctx())).toEqual({ state: 'fail', evidence: expect.stringMatching(/"terms of use" \/terms \d+ words, under 250/) })

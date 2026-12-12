@@ -1,0 +1,23 @@
+id: lawful-eu
+version: 1
+strict: true
+title: EU law for sites that deal with consumers
+description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
+kind: outcome
+area: lawful
+items:
+  # consent
+  - cookie-consent
+  - { id: consent-withdrawal, since: 1 }
+  # identity
+  - company
+  # policies
+  - privacy
+  - terms
+  - { id: withdrawal-function, since: 1 }
+  - accessibility-statement
+changelog:
+  - version: 1
+    date: 2026-12-12
+    change: [moved, added, fixed-false-positive, loosened, tightened, editorial]
+    notes: "Split from legal-eu (v8) by jurisdiction; old keys kept as aliases. Moved, nothing measured changed: legal-eu/cookie-consent → lawful-eu/cookie-consent, legal-eu/privacy → lawful-eu/privacy (editorial: a manual list of what the check never reads). company v4 (tightened): the operator's e-mail address is required, as Directive 2000/31/EC Art. 5(1)(c) asks, and read when obfuscated (info [at] example.com) or behind Cloudflare's e-mail protection; a phone alone no longer counts; its basis cites the EU law only (the Slovak and German transpositions are in lawful-sk and lawful-de). terms v5 (fixed-false-positive): a site that shows no sign of selling (no price, cart, checkout, booking, pricing page or Product/Offer data) is not applicable, where it used to fail for linking no terms: no law asks a brochure site for terms. accessibility-statement v4 (loosened): applies only to a site that sells, the e-commerce services the European Accessibility Act covers (Art. 2(2)(f)), not applicable elsewhere; its basis cites the EAA's Art. 13 and Annex V, without the Slovak act. Added consent-withdrawal (should): after accepting cookies, a way to change the choice stays on the page (GDPR Art. 7(3)). Added withdrawal-function (should): a site that sells shows the 'withdraw from contract here' function Directive 2011/83/EU Art. 11a asks for since 19 June 2026."

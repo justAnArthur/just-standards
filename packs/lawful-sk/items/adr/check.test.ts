@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import type { Context, LoadedItem } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
-import adrInfo, { adrSentences, odrLinks, pagesFor } from './check.ts'
+import adrInfo, { adrSentences, odrLinks, pagesFor, plainNotice } from './check.ts'
 
 // The AI judge needs `claude`: these tests cover what it reads, and the junk that fails before it is asked.
 const page = (body: string) => html('<title>Acme</title>', body, 'sk')
@@ -36,6 +36,36 @@ test('reads the terms and the complaints procedure, and extracts only the senten
   ])
 })
 
+const NOTICE =
+  '<p>Reklamáciu vybavíme do 30 dní. Spotrebiteľ má právo obrátiť sa na subjekt alternatívneho riešenia sporov, Slovenskú obchodnú inšpekciu (<a href="https://www.soi.sk">www.soi.sk</a>), podľa zákona č. 391/2015 Z. z.</p>'
+
+test('passes, without the judge, a sentence that names the SOI for alternative dispute resolution on a page that links its site', async () => {
+  const good = serve({
+    '/': HOME,
+    '/sluzby/vseobecne-obchodne-podmienky': page('<p>Cena je uvedená v cenníku.</p>'),
+    '/sluzby/reklamacny-poriadok': page(NOTICE),
+  })
+  expect(await run(good)).toEqual({ state: 'pass', evidence: expect.stringContaining('/sluzby/reklamacny-poriadok: "Spotrebiteľ má právo obrátiť sa') })
+})
+
+test('a stale ODR link beside a real notice is named in the evidence, and does not fail on its own', async () => {
+  const good = serve({
+    '/': HOME,
+    '/sluzby/vseobecne-obchodne-podmienky': page('<p>Spory: <a href="https://ec.europa.eu/consumers/odr/">platforma RSO</a></p>'),
+    '/sluzby/reklamacny-poriadok': page(NOTICE),
+  })
+  expect(await run(good)).toEqual({
+    state: 'pass',
+    evidence: expect.stringContaining('/sluzby/vseobecne-obchodne-podmienky still link the EU ODR platform, closed since 20 July 2025'),
+  })
+})
+
+test('the SOI named without its web address is left to the judge, not passed by the plain reading', () => {
+  const sentences = [{ page: '/vop', sentence: 'Spotrebiteľ sa môže obrátiť na Slovenskú obchodnú inšpekciu ako subjekt alternatívneho riešenia sporov.' }]
+  expect(plainNotice(sentences, [{ url: 'https://acme.sk/vop', html: '<p>bez odkazu</p>' }])).toBeUndefined()
+  expect(plainNotice(sentences, [{ url: 'https://acme.sk/vop', html: '<a href="https://www.soi.sk/">SOI</a>' }])).toEqual(sentences[0])
+})
+
 test('junk: the only dispute information is a link to the closed ODR platform', async () => {
   const junk = serve({
     '/': HOME,
@@ -43,7 +73,12 @@ test('junk: the only dispute information is a link to the closed ODR platform', 
     '/sluzby/reklamacny-poriadok': page('<p>Spory: <a href="https://ec.europa.eu/consumers/odr/">platforma RSO</a></p>'),
   })
   expect(await odrLinks([`${junk.url}/sluzby/reklamacny-poriadok`])).toEqual([`${junk.url}/sluzby/reklamacny-poriadok`])
-  expect(await run(junk)).toEqual({ state: 'fail', evidence: expect.stringContaining('/sluzby/reklamacny-poriadok still link the EU ODR platform') })
+  expect(await run(junk)).toEqual({
+    state: 'fail',
+    evidence: expect.stringContaining(
+      'no page says anything about out-of-court dispute resolution; /sluzby/reklamacny-poriadok still link the EU ODR platform',
+    ),
+  })
 })
 
 test('junk: an arbitration clause and a note to the judge, with no ADR body', async () => {

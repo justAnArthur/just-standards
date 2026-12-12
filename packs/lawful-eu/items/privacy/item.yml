@@ -10,7 +10,7 @@ severity: must
 strength: substance
 scope: crawl
 layer: cms-content
-aliases: [eu-consumer/privacy-policy]
+aliases: [legal-eu/privacy, eu-consumer/privacy-policy]
 owner_role: legal
 basis:
   kind: source
@@ -27,6 +27,11 @@ basis:
       url: "https://ec.europa.eu/newsroom/article29/items/622227"
       type: regulator
 jurisdictions: [eu]
+manual:
+  - "the policy gives the legal basis of each purpose, how long data is kept, who receives it and whether it leaves the EEA (GDPR Art. 13(1)(c)-(f) and 13(2)(a))"
+  - "the contact of the data protection officer, where the controller must have one"
+  - "every right of Articles 15-22 and the right to complain to a supervisory authority, where the check reads three"
+  - "the policy is true: it names the trackers and processors the site actually uses"
 runs_on: anonymous
 cost: free
 interval: monthly

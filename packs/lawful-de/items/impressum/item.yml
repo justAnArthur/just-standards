@@ -1,0 +1,38 @@
+id: impressum
+version: 1
+title: Every page reaches an imprint that names the operator, its address, e-mail, representative and register
+label: Impressum
+why: >-
+  the Digitale-Dienste-Gesetz (§ 5) asks every commercial site run from Germany for an imprint that is easy to find and
+  always reachable, with the operator's name and address, for a company its legal form, representative and register
+  entry, and an e-mail address; a missing or incomplete Impressum is a fine and one of the most common cease-and-desist
+  letters (Abmahnung) in Germany
+applies_to: [website, webapp]
+group: identity
+tags: [legal]
+severity: must
+strength: substance
+scope: crawl
+layer: cms-content
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "Digitale-Dienste-Gesetz (DDG), § 5 Allgemeine Informationspflichten"
+      url: "https://www.gesetze-im-internet.de/ddg/__5.html"
+      type: law
+      section: "§ 5(1) Nr. 1, 2, 4, 6"
+    - title: "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
+      type: law
+      section: "Art. 5(1)"
+jurisdictions: [de]
+manual:
+  - "a sole trader's or freelancer's own name, which the check can't tell from other words when no legal form is written"
+  - "a second quick way to reach the operator besides e-mail (a phone, a form), the supervisory authority where the activity needs a licence, and the chamber, professional title and rules of a regulated profession (§ 5(1) Nr. 2, 3, 5)"
+  - "a GmbH or AG that states its capital also states unpaid contributions (§ 5(1) Nr. 1)"
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  kind: script

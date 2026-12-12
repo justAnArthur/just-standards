@@ -8,6 +8,11 @@ export const ODR = /(?:webgate\.)?ec\.europa\.eu\/(?:consumers\/)?odr\b/i
 /** What a sentence about out-of-court dispute resolution says, in the languages the packs read; an arbitration clause alone isn't it. */
 const ADR =
   /alternatívn\S* riešen\S* spor|391\/2015|obchodn\S* inšpekci|\bSOI\b|alternative dispute|dispute resolution|out-of-court|schlichtungsstelle|streitbeilegung|nævnenes hus|forbrugerklagenævn|mimosoudní řešení|obchodní inspekc|\bČOI\b|kærunevnd|pozasądow|békéltető|médiateur|mediación de consumo|risoluzione alternativa|\bADR\b/i
+/** A sentence that names the Slovak ADR body most traders use, the SOI, as the place for alternative dispute resolution. */
+const SOI = /slovensk\S* obchodn\S* inšpekci|\bSOI\b/i
+const SK_ADR = /alternatívn\S* riešen\S* spor|391\/2015/i
+/** The web page § 5(1)(q) asks a link to: the SOI's or the Ministry of Economy's list of ADR bodies. */
+const BODY_SITE = /soi\.sk|mhsr\.sk|mh\.gov\.sk|economy\.gov\.sk/i
 const MAX_SENTENCES = 12
 const MAX_CHARS = 400
 
@@ -33,21 +38,38 @@ export async function adrSentences(pages: { url: string; html: string }[]) {
   return found.slice(0, MAX_SENTENCES)
 }
 
+/**
+ * The notice the law asks for, read without a model: a sentence about alternative dispute resolution that names the SOI,
+ * on a page that gives the address of its web site or of the ministry's list.
+ */
+export function plainNotice(sentences: { page: string; sentence: string }[], pages: { url: string; html: string }[]) {
+  return sentences.find(
+    ({ page, sentence }) => SOI.test(sentence) && SK_ADR.test(sentence) && BODY_SITE.test(pages.find(candidate => pathOf(candidate.url) === page)?.html ?? ''),
+  )
+}
+
+/**
+ * The terms, the complaints procedure or the home page tell a consumer which ADR body handles a dispute, with the web
+ * address that names it (zákon č. 108/2024 § 5(1)(q) and (3)). A link to the closed EU ODR platform is named in the
+ * evidence: it is stale, but no substitute for the notice and no breach on its own.
+ */
 export default async function adrInfo(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const urls = await pagesFor(ctx.asset.url)
   if (!urls) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
   const read = `(read ${urls.map(pathOf).join(', ')})`
   const stale = await odrLinks(urls)
-  if (stale.length) return { state: 'fail', evidence: `${stale.map(pathOf).join(', ')} still link the EU ODR platform, closed since 20 July 2025 ${read}` }
+  const odr = stale.length ? `; ${stale.map(pathOf).join(', ')} still link the EU ODR platform, closed since 20 July 2025` : ''
 
   const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
   const sentences = await adrSentences(pages)
-  if (sentences.length === 0) return { state: 'fail', evidence: `no page says anything about out-of-court dispute resolution ${read}` }
+  if (sentences.length === 0) return { state: 'fail', evidence: `no page says anything about out-of-court dispute resolution${odr} ${read}` }
+  const plain = plainNotice(sentences, pages)
+  if (plain) return { state: 'pass', evidence: `${plain.page}: "${plain.sentence}"${odr} ${read}` }
 
   // the judge reads the extracted sentences only, never a whole page that could address it
   const prompt = (await Bun.file(`${ctx.item.dir}/prompt.md`).text()).trim()
   const block = `\`\`\`json\n${JSON.stringify(sentences, null, 1).replaceAll('```', "'''")}\n\`\`\``
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `${prompt}\n\n${block}`, pages: [] }, ctx)
-  return { ...outcome, evidence: `${outcome.evidence} ${read}` }
+  return { ...outcome, evidence: `${outcome.evidence}${odr} ${read}` }
 }

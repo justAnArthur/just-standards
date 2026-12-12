@@ -1,0 +1,36 @@
+id: withdrawal-function
+version: 1
+title: A site that sells shows a "withdraw from contract here" function
+label: withdrawal button
+why: >-
+  since 19 June 2026 the Consumer Rights Directive (Art. 11a, added by Directive 2023/2673) asks every trader that makes
+  distance contracts through a web site to offer a withdrawal function labelled "withdraw from contract here" (in
+  Germany "Vertrag widerrufen", in Slovakia "odstúpiť od zmluvy tu"), prominently displayed and available throughout
+  the withdrawal period, so that withdrawing is as easy online as ordering
+applies_to: [website, webapp]
+group: policies
+tags: [legal]
+severity: should
+strength: format
+scope: crawl
+layer: site
+fix: propose
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "Consumer Rights Directive 2011/83/EU (consolidated), Article 11a: withdrawal from distance contracts concluded by means of an online interface"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_11a"
+      type: law
+      section: "Art. 11a(1)"
+jurisdictions: [eu]
+manual:
+  - "the contracts the site makes carry a right of withdrawal at all: services fully performed, goods made to order, sealed hygiene goods, and leisure services for a set date (car rental, hotels, events) are exempt (Art. 16)"
+  - "a function placed only in the customer account: it must be reachable for every order, a guest's included"
+  - "the function's form asks only for the name, the contract and the e-mail for the confirmation, ends in a 'confirm withdrawal' button, and sends an acknowledgement (Art. 11a(2)-(4))"
+  - "the site sells to consumers, not only to businesses"
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: script

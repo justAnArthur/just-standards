@@ -1,5 +1,6 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
+import { salesSign } from '../../sells.ts'
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage } from 'just-standards/sdk/legal'
 
 const SHOWN = 4
@@ -29,22 +30,30 @@ const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/
 const CONTACT_LINK = /contact|kontakt|feedback|spätn|zpětn|rückmeld|samband/
 const DATE = /\b(?:19|20)\d\d\b/
 
-/** What a statement page lacks; empty when it names a standard, a conformance status, a way to report a barrier and a date. */
+/**
+ * What a statement page lacks, in two kinds. `law`: what the EAA's Annex V asks and the check can read, a page of a
+ * statement's length that says against which standard or law the service meets the accessibility requirements. `model`:
+ * what the W3C model and the public-sector statements add (a conformance status, a way to report a barrier, a date),
+ * named in the evidence but never failing on its own.
+ */
 export async function statementGaps(page: Extract<LegalPage, { text: string }>) {
-  const gaps: string[] = []
-  if (page.words < MIN_WORDS) gaps.push(`${page.words} words, under ${MIN_WORDS}`)
-  if (!STANDARD.test(page.text)) gaps.push('names no standard (WCAG, EN 301 549, the EAA or its national law)')
-  if (!matchIn(STATUS, page.lang, page.text)) gaps.push('states no conformance status (fully, partially or not conformant)')
+  const law: string[] = []
+  const model: string[] = []
+  if (page.words < MIN_WORDS) law.push(`${page.words} words, under ${MIN_WORDS}`)
+  if (!STANDARD.test(page.text)) law.push('names no standard (WCAG, EN 301 549, the EAA or its national law)')
+  if (!matchIn(STATUS, page.lang, page.text)) model.push('states no conformance status')
   const reach = await select(page.html, 'a[href^="mailto:" i], a[href^="tel:" i], form')
   const contactLink = (await linksOf(page.html, page.final)).some(link => CONTACT_LINK.test(link.text))
-  if (reach.length === 0 && !EMAIL.test(page.text) && !contactLink) gaps.push('gives no way to report a barrier (an e-mail, a phone, a form or a contact link)')
-  if (!DATE.test(page.text)) gaps.push('is not dated')
-  return gaps
+  if (reach.length === 0 && !EMAIL.test(page.text) && !contactLink) model.push('gives no way to report a barrier')
+  if (!DATE.test(page.text)) model.push('is not dated')
+  return { law, model }
 }
 
 /**
- * Every page of the crawl links an accessibility statement, and it is one: an HTML page that names the standard and the
- * law, states how far the service conforms, gives a way to report a barrier, and is dated (EAA Annex V, W3C's model).
+ * A site that sells (an e-commerce service, which the European Accessibility Act covers) links an accessibility
+ * statement from its pages, and it is one: an HTML page that says against which standard or law the service meets the
+ * accessibility requirements (Annex V). What the W3C model adds (status, contact, date) and the pages that don't link
+ * it are named in the evidence. A site that shows no sign of selling is outside the EAA's services: not applicable.
  */
 export default async function accessibilityStatement({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -52,6 +61,13 @@ export default async function accessibilityStatement({ asset }: Context): Promis
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
   if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  const sells = await salesSign(home.html, await linksOf(home.html, home.final))
+  if (!sells)
+    return {
+      state: 'na',
+      evidence:
+        'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): not an e-commerce service the EAA covers',
+    }
 
   const read = pages.filter(page => page.status === 200 && page.html)
   const linksFrom = new Map<string, string[]>()
@@ -60,36 +76,34 @@ export default async function accessibilityStatement({ asset }: Context): Promis
     linksFrom.set(page.url, [...new Set(links.map(link => link.href))].slice(0, 3))
   }
   const linked = [...new Set([...linksFrom.values()].flat())]
+  if (linked.length === 0) return { state: 'fail', evidence: `the site sells (${sells}), and none of ${read.length} pages links an accessibility statement` }
   const baseline = await baselineOf(home.final)
   const gaps = new Map(
     await Promise.all(
       linked.map(async url => {
         const page = await readLegalPage(url, baseline)
-        return [url, 'problem' in page ? [page.problem] : await statementGaps(page)] as const
+        return [url, 'problem' in page ? { law: [page.problem], model: [] } : await statementGaps(page)] as const
       }),
     ),
   )
-  const good = linked.filter(url => gaps.get(url)?.length === 0)
-
-  const unlinked: string[] = []
-  const short: string[] = []
-  for (const page of read) {
-    const links = linksFrom.get(page.url) ?? []
-    if (links.length === 0) {
-      // the statement itself needn't link itself
-      if (!linked.some(url => sameUrl(url, page.url) || sameUrl(url, page.final))) unlinked.push(pathOf(page.url))
-    } else if (!links.some(url => good.includes(url))) short.push(pathOf(page.url))
+  const good = linked.filter(url => gaps.get(url)?.law.length === 0)
+  if (good.length === 0) {
+    const reasons = linked.map(url => `${pathOf(url)} ${gaps.get(url)?.law.join(', ')}`)
+    return { state: 'fail', evidence: `the site sells (${sells}), and the accessibility statement it links falls short: ${reasons.slice(0, SHOWN).join('; ')}` }
   }
 
-  const failures: string[] = []
-  if (unlinked.length) failures.push(`${unlinked.length} of ${read.length} pages link no accessibility statement (${unlinked.slice(0, 3).join(', ')})`)
-  if (short.length) {
-    const reasons = linked.filter(url => !good.includes(url)).map(url => `${pathOf(url)} ${gaps.get(url)?.join(', ')}`)
-    failures.push(`${short.length} pages link only a statement that falls short: ${reasons.slice(0, SHOWN).join('; ')}`)
-  }
-  if (failures.length) return { state: 'fail', evidence: failures.join('; ') }
+  // the statement itself needn't link itself
+  const unlinked = read
+    .filter(page => !(linksFrom.get(page.url) ?? []).length && !linked.some(url => sameUrl(url, page.url) || sameUrl(url, page.final)))
+    .map(page => pathOf(page.url))
+  const best = good.sort((a, b) => (gaps.get(a)?.model.length ?? 0) - (gaps.get(b)?.model.length ?? 0))[0] as string
+  const model = gaps.get(best)?.model ?? []
+  const notes = [
+    ...(model.length ? [`beyond the law, the W3C model also asks for what it lacks: it ${model.join(', ')}`] : []),
+    ...(unlinked.length ? [`${unlinked.length} of ${read.length} pages don't link it (${unlinked.slice(0, 3).join(', ')})`] : []),
+  ]
   return {
     state: 'pass',
-    evidence: `${read.length} pages link ${good.slice(0, 2).map(pathOf).join(', ')}, which names the standard, the conformance status, a contact and a date`,
+    evidence: `${pathOf(best)} says against which standard or law the service is accessible${notes.length ? `; ${notes.join('; ')}` : ', with a conformance status, a contact and a date, linked from every page checked'}`,
   }
 }

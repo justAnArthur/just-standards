@@ -1,0 +1,17 @@
+id: lawful-de
+version: 1
+strict: true
+title: German law for sites run from Germany
+description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. Applies only where the jurisdiction is detected as Germany with confidence; the EU duties are in lawful-eu."
+kind: outcome
+area: lawful
+items:
+  # identity
+  - { id: impressum, since: 1 }
+  # policies
+  - { id: dispute-resolution, since: 1 }
+changelog:
+  - version: 1
+    date: 2026-12-12
+    change: added
+    notes: "First version. impressum (must): every page reaches an imprint (DDG § 5) that names the operator with its legal form, an address with a postcode, an e-mail address, the representative of a company, and its register and number. dispute-resolution (should): the site says whether the operator takes part in consumer dispute resolution (VSBG § 36)."
