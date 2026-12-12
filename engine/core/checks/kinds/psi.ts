@@ -128,6 +128,8 @@ export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<O
     else notes.push(`Lighthouse performance ${Math.round(score * 100)}`)
   }
   if (failures.length > 0) return { state: 'fail', evidence: `${page}: ${[...failures, ...notes, ...(unassessed ? [unassessed] : [])].join('; ')}` }
+  // A check with both field and lab: a failing lab score fails (with the field's reason above); otherwise a field that
+  // can't be assessed leaves it to a person, whatever the lab score.
   if (unassessed) return { state: 'manual', evidence: `${page}: ${[unassessed, ...notes].join('; ')}` }
   return { state: 'pass', evidence: `${page}: ${notes.join('; ')}` }
 }
