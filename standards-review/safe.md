@@ -43,10 +43,10 @@ Flash tests removed, CORP added, redirection must reach HTTPS on the same host f
 | Content Security Policy (−25 … +10) | covered | `csp` (should): script-src without `unsafe-inline`/wildcards unless nonce or hash, `object-src 'none'`, `base-uri`, fresh nonces, on the crawl sample. Stricter than the Observatory, which only scores the home page |
 | Cookies (−40 … +5) | covered | `cookie-flags` (should): Secure, SameSite, HttpOnly on session cookies, from every Set-Cookie of the crawl and redirect hops |
 | Cross-origin resource sharing (universal access −50) | covered | `cors` (new, should): a foreign Origin echoed with credentials, on `/`, `/api/` and a not-found path |
-| Redirection (−20 … 0) | covered | `https-redirect` (new, must): http:// answers with a redirect to https://, host and www/bare twin; reaching HTTPS on another host first (−5) or after an http hop (−10) is named under "to improve" |
+| Redirection (−20 … 0) | covered | `https-redirect` (new; should in v1, section 4): http:// answers with a redirect to https://, any status (a temporary one is named under "to improve", D5), host and www/bare twin; reaching HTTPS on another host first (−5) or after an http hop (−10) is named under "to improve" |
 | Referrer Policy (−5 … +5) | covered | `hardening-headers` (new, should): the Observatory's own good and bad lists; no header at all is met (the Observatory scores it 0) |
-| Strict-Transport-Security (−20 … +5) | covered | `headers` (must): a year and `includeSubDomains`, stricter than the Observatory's six months; preload is rejected below |
-| Subresource Integrity (−50 … +5) | partial | the −50 case (external script over http) is mixed content, `tls` (must). SRI on external https scripts: rejected below |
+| Strict-Transport-Security (−20 … +5) | covered | `headers` (must): a year, stricter than the Observatory's six months; `includeSubDomains` is `hardening-headers` (should, D3); preload is rejected below |
+| Subresource Integrity (−50 … +5) | partial | the −50 case (external script over http) is mixed content, `tls` (should in v1). SRI on external https scripts: rejected below |
 | X-Content-Type-Options (−5 … 0) | covered | `headers` (must) |
 | X-Frame-Options / frame-ancestors (−20 … +5) | covered | `headers` (must) |
 | Cross-Origin-Resource-Policy (−5 … +10) | rejected | bonus only, and `same-site` breaks images and fonts other sites embed on purpose; nothing for a visitor of a typical site |
@@ -61,15 +61,15 @@ Read: [SSL Server Rating Guide](https://github.com/ssllabs/research/wiki/SSL-Ser
 
 | Criterion | Status | Item / reason |
 |---|---|---|
-| Certificate: expired, not yet valid, name mismatch, self-signed, untrusted, revoked (score 0, grade T/M) | covered | `tls` (must), except revocation: Node's handshake doesn't check OCSP/CRL (rejected: revoked certificates of live sites are rare, and browsers' own revocation checking is soft-fail) |
-| Incomplete chain (cap B) | covered | `tls` (must) fails it, now with evidence that says so; see open question 2 on whether it belongs in a must |
+| Certificate: expired, not yet valid, name mismatch, self-signed, untrusted, revoked (score 0, grade T/M) | covered | `tls` (should in v1), except revocation: Node's handshake doesn't check OCSP/CRL (rejected: revoked certificates of live sites are rare, and browsers' own revocation checking is soft-fail) |
+| Incomplete chain (cap B) | covered | `tls` (should in v1) fails it, with evidence that says so; it stays a failure (D2) |
 | SSL 2/3 (F) | covered | the client can't speak them; a server that offers only them fails `tls` (no TLS 1.2+) |
 | TLS 1.0 / 1.1 (cap B since 2020) | covered | `legacy-tls` (new, should) |
 | No TLS 1.2 (cap C) / no TLS 1.3 (cap A−, 2009r) | covered / rejected | no TLS 1.2 or 1.3 fails `tls`; "no TLS 1.3" alone rejected: TLS 1.2 with AEAD is sound and the cap is a warning |
 | No forward secrecy, no AEAD, RC4, 3DES, weak DH, export suites (caps B–F) | missing | a cipher enumeration needs one handshake per suite; proposed as engine work (E2, below), not a pack item |
 | Key exchange and key size (RSA < 2048 caps B) | missing | readable from the certificate `tls` already gets (`bits`, `asn1Curve`); proposal P1 |
 | Heartbleed, ROBOT, POODLE… (F) | rejected | vulnerability probes are intrusive and belong to a scanner with the owner's consent, not the free scan |
-| HSTS for A+ (6 months), A− without it (2009r) | covered | `headers` (must) |
+| HSTS for A+ (6 months), A− without it (2009r) | covered | `headers` (must): HSTS a year; `includeSubDomains` is `hardening-headers` (D3) |
 | The grade itself | rejected for now | the SSL Labs API v4 needs a registered e-mail per caller and allows few scans; an `ssllabs` external item (nice) waits for that account (open question 5) |
 
 ### OWASP Secure Headers Project and cheat sheets
@@ -87,7 +87,7 @@ repository as the source of truth (its list matches the cheat sheet).
 | Referrer-Policy (strict-origin-when-cross-origin) | covered | `hardening-headers` |
 | Content-Type with charset | rejected | browsers sniff the charset safely with nosniff on; no exposure |
 | Set-Cookie flags | covered | `cookie-flags` |
-| Strict-Transport-Security (2 years, includeSubDomains, preload) | covered / rejected | `headers` asks a year and includeSubDomains; preload rejected: the cheat sheet itself warns of lock-out, and it is a person's commitment |
+| Strict-Transport-Security (2 years, includeSubDomains, preload) | covered / rejected | `headers` (must) asks a year; `hardening-headers` (should) asks includeSubDomains (D3); preload rejected: the cheat sheet itself warns of lock-out, and it is a person's commitment |
 | Expect-CT, Public-Key-Pins: remove | rejected | deprecated and ignored; a leftover harms nothing |
 | Content-Security-Policy | covered | `csp` |
 | Access-Control-Allow-Origin / -Credentials | covered | `cors` (new) |
@@ -101,7 +101,7 @@ repository as the source of truth (its list matches the cheat sheet).
 | TLS: RSA ≥ 2048 or ECDSA P-384, SHA-256 signatures | missing | proposal P1 |
 | TLS: CAA records | covered | `caa` (new, nice) |
 | TLS: automate renewal, shorter lifetimes | covered | `tls`: 21 days or a third of the lifetime left |
-| TLS on all pages, 301 from http | covered | `https-redirect` (new, must) |
+| TLS on all pages, 301 from http | covered | `https-redirect` (new; should in v1): any redirect meets it, a non-301/308 is named under "to improve" (D5) |
 | No mixed content | covered | `tls` (crawl sample) |
 | Secure cookies, `__Secure-`/`__Host-` prefixes | covered / rejected | `cookie-flags` (Secure); prefixes rejected: hardening without a visible exposure |
 
@@ -132,8 +132,8 @@ Read: [RFC 7208](https://www.rfc-editor.org/rfc/rfc7208.html) (SPF), [RFC 7489](
 
 | Requirement | Status | Item / reason |
 |---|---|---|
-| SPF: one record, ≤ 10 lookups, a failing `all` | covered | `email-auth` (must) |
-| DMARC: `p=quarantine`/`reject`, `pct=100`, `sp` not `none` | covered | `email-auth` (must) |
+| SPF: one record, ≤ 10 lookups, a failing `all` | covered | `email-auth` (should in v1) |
+| DMARC: `p=quarantine`/`reject`; `pct=100`, `sp` not `none` | covered | `email-auth` (should in v1): `p` must enforce; a `pct` under 100 (D6) and an `sp=none` on the domain (D4) are named under "to improve"; on a subdomain the `sp` in force is judged |
 | DMARC `rua` | covered as a note | **loosened**: RFC 7489 §6.3 makes `rua` optional and the policy protects without it; named under "to improve" |
 | Google: SPF and DKIM and DMARC (p=none allowed) for bulk senders | partial | `email-auth` asks more than Google (an enforcing DMARC: spoofing is the security question, delivery is Google's); DKIM below |
 | DKIM | rejected as an item | a DKIM key can only be looked up with its selector, which DNS doesn't list; a "no DKIM" finding would be a guess. Probing common selectors (`google`, `selector1`, `k1`) can report a found key as evidence: open question 6 |
@@ -158,7 +158,7 @@ list no security-header grading; for CSP, HSTS and TLS they point to the Observa
 
 | Check | Status | Item / reason |
 |---|---|---|
-| Exposed `.git`, `.env`, backups, dumps (OWASP WSTG-CONF-04) | covered | `exposed-files` (must, `runs_on: site`: probes the owner allows) |
+| Exposed `.git`, `.env`, backups, dumps (OWASP WSTG-CONF-04) | covered | `exposed-files` (should in v1, no labels; `runs_on: site`: probes the owner allows) |
 | DNSSEC | rejected | registrar-level, not offered by many; browsers don't validate it |
 | Subdomain takeover (dangling CNAMEs) | missing | needs the zone's subdomains, which aren't public; with a saved site the owner could list them: proposal P2 |
 | Open redirects, XSS, SQLi | rejected | active attacks; a pentest with consent, not a standard |
@@ -168,7 +168,7 @@ list no security-header grading; for CSP, HSTS and TLS they point to the Observa
 
 ## 2. Changes
 
-- **`headers` v4 (loosened):** the must keeps HSTS (a year, includeSubDomains), nosniff and frame protection, each an
+- **`headers` v4 (loosened):** the must keeps HSTS (a year, includeSubDomains; v5 drops includeSubDomains, D3), nosniff and frame protection, each an
   exposure the Observatory penalises 5–20 points, on every response of the crawl sample and a not-found path. The
   referrer policy, the permissions policy and version banners leave it: they are hardening, not exposures, and a must
   that fails a site for a missing `Permissions-Policy` overstates the risk. Its aliases keep `website/security-headers`
@@ -179,7 +179,7 @@ list no security-header grading; for CSP, HSTS and TLS they point to the Observa
   `origin`/`origin-when-cross-origin` are named for what they send (the origin to http:// pages), not "the full URL".
   The permissions finding no longer claims "any embedded frame may ask": frames need an `allow` attribute; the risk is
   the page's own scripts.
-- **`https-redirect` (new, must):** `http://<host>/` and `http://<www or bare twin>/` reach `https://` through redirect
+- **`https-redirect` (new, must; should in v1 since v11, section 4):** `http://<host>/` and `http://<www or bare twin>/` reach `https://` through redirect
   statuses; a page served over http, a meta refresh, or a hop that stays on http fails; a host that refuses the
   connection on port 80, or has no address (ENOTFOUND confirmed over DNS-over-HTTPS, `packs/security/reach.ts`), is met.
   Any other failure (a timeout, a reset, the checker offline) is `error` (independent review). Off-host or late HTTPS is
@@ -248,7 +248,7 @@ below it ships as `should` in v1 (pack v11, `severity`), back to must when it ha
 |---|---|---|---|---|
 | `headers` | 6 | 7 | 0 (lidl.de's was found and fixed in v4) | **stays must** |
 | `email-auth` | 7 | 4 | 0 | **should in v1** (v6, after D6) |
-| `tls` | 8 | 1 (gov.uk) | 0 | **should in v1** |
+| `tls` | 7 | 1 (gov.uk) | 0 | **should in v1** |
 | `https-redirect` | 9 | 4 | 0 | **should in v1** |
 | `exposed-files` | 0 | 0 | not measured | **should in v1** |
 
@@ -441,8 +441,9 @@ check couldn't measure. The sources were re-read on 2026-12-12.
   be validated by a client that doesn't fetch intermediates itself, the checker included, and the check doesn't pass
   what it couldn't validate. SSL Labs' guide caps it at B. No code change; `tls` is should in v1 for its labels.
 - **D3 includeSubDomains leaves the must.** RFC 6797 §6.1.2: "The OPTIONAL includeSubDomains directive"; max-age is
-  REQUIRED (§6.1.1). The Observatory's HSTS test (`strict-transport-security.js`) parses includeSubDomains but scores
-  only max-age (at least six months, 0; less, −10). So `headers` v5 asks for HSTS with a max-age of a year (MDN's and
+  REQUIRED (§6.1.1). The Observatory's HSTS test (`strict-transport-security.js`) doesn't penalise omitting
+  includeSubDomains: a max-age of at least six months scores 0, less −10, and only its preload bonus (+5, which
+  needs includeSubDomains) rewards it. So `headers` v5 asks for HSTS with a max-age of a year (MDN's and
   OWASP's recommendation, which the item cites) and no longer for includeSubDomains. It moves to
   `hardening-headers` v2 (should), on RFC 6797 §14.4 ("The Need for includeSubDomains": domain cookies) and OWASP's HSTS
   cheat sheet, which recommends it and says that omitting it "permits a broad range of cookie-related attacks".
