@@ -151,6 +151,16 @@ test('a sole trader and a municipality named next to a valid IČO are an operato
   expect((await factsFor(`${FOOTER} Web vytvorilo Studio Pixel s.r.o.`)).names).toEqual(['Acme Rent s.r.o.'])
 })
 
+test('a trader who shows no legal form and no register ID, but a name, an address and an e-mail address, needs a person: one in no register needs neither (Art. 5(1)(d))', async () => {
+  const freelancer = serve({ '/': page('<p>Ján Novák – fotograf, Hlavná 5, 900 01 Modra. <a href="mailto:novak@example.sk">novak@example.sk</a></p>') })
+  expect(await run(freelancer)).toEqual({
+    state: 'error',
+    evidence: expect.stringContaining(
+      'no legal form and no register ID: a trader in no register needs neither (Directive 2000/31/EC Art. 5(1)(d)), a company does; whether this one is in a register needs a person',
+    ),
+  })
+})
+
 test("junk: a person's name next to a made-up IČO is no operator", async () => {
   const facts = await factsFor('Ján Novák, IČO 12345678, Hlavná 5, 900 01 Modra. novak@example.sk')
   expect(facts.holders).toEqual([])
