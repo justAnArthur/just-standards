@@ -57,7 +57,7 @@ const url = (path: string) => `http://localhost:${server.port}${path}`
 test('compressed HTML and immutable hashed assets pass; other hosts and sizes in a name (180x180) are not sampled', async () => {
   expect(await check(contextOf({ url: url('/good') }))).toEqual({
     state: 'pass',
-    evidence: `${url('/good')}: HTML gzip; 2 hashed assets immutable or cached a year; scripts and stylesheets compressed`,
+    evidence: `${url('/good')}: HTML gzip; 2 hashed assets immutable or cached a year; the 2 scripts and stylesheets read compressed`,
   })
 })
 
@@ -121,6 +121,6 @@ test('junk: every unhashed script is read, so a fifth one downloaded on every vi
 test('the evidence says when the hashed assets read are a sample', async () => {
   expect(await check(contextOf({ url: url('/lots') }))).toMatchObject({
     state: 'pass',
-    evidence: expect.stringContaining('2 sampled of the 5 hashed assets immutable or cached a year'),
+    evidence: expect.stringContaining('2 sampled of the 5 hashed assets immutable or cached a year; the 2 scripts and stylesheets read compressed'),
   })
 })

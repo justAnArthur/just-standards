@@ -82,3 +82,26 @@ test("a JPEG only the checker's own fetch saw, with no response recorded by the 
   const outcome = await modernImages([visitOf(optimized.url('/by-client.jpg'), '')], {} as Context)
   expect(outcome).toMatchObject({ state: 'error', evidence: expect.stringContaining("the browser's own response wasn't recorded") })
 })
+
+test("a fetch with no content type isn't taken for the browser's variant: the browser's own WebP decides", async () => {
+  // Bun.serve always adds a content type, so a raw socket answers: JPEG bytes, no Content-Type
+  const head = 'HTTP/1.1 200 OK\r\nContent-Length: ' + jpeg.length + '\r\nConnection: close\r\n\r\n'
+  const untyped = Bun.listen({
+    hostname: '127.0.0.1',
+    port: 0,
+    socket: {
+      data(socket) {
+        socket.write(head)
+        socket.write(jpeg)
+        socket.end()
+      },
+    },
+  })
+  try {
+    const src = `http://127.0.0.1:${untyped.port}/untyped.jpg`
+    expect(await formatOf(src)).toEqual({ bytes: 'jpeg', mime: undefined })
+    expect(await modernImages([visitOf(src, 'image/webp')], {} as Context)).toMatchObject({ state: 'pass' })
+  } finally {
+    untyped.stop(true)
+  }
+})
