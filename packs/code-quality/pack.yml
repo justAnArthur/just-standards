@@ -1,5 +1,5 @@
 id: code-quality
-version: 10
+version: 11
 title: Code quality
 description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
@@ -21,6 +21,10 @@ items:
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: editorial
+    notes: "lint marks the items merged into it (scanners/lint-clean, nextjs/lint) as merged, so a waiver or pass saved under either no longer waives or passes lint. Nothing measured changed."
   - version: 10
     date: 2026-12-12
     change: moved
