@@ -37,7 +37,7 @@ Packs are of three kinds (`kind` in `pack.yml`), so a pack answers one question:
 
 | Kind | Checked on | Built-in packs |
 |---|---|---|
-| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `legal-eu`, `content`, `brand`, `ops` |
+| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `lawful-eu`, `lawful-de`, `lawful-sk`, `content`, `brand`, `measurement` |
 | `vertical` | the live URL, only when the site has the feature | `i18n` (more than one language), `local-business` (places to visit) |
 | `implementation` | the repo | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
 
@@ -104,13 +104,13 @@ A pack answers one of eight questions, its `area` in `pack.yml`. Every item take
 
 | Area | What it answers | Built-in packs |
 |---|---|---|
-| `lawful` | Does it meet the law where it sells? | `legal-eu` |
+| `lawful` | Does it meet the law where it sells? | `lawful-eu`, `lawful-de`, `lawful-sk` |
 | `found` | Can search engines and AI agents find, read and cite it? | `seo`, `ai-visibility`, `sharing`, `i18n`, `local-business` |
 | `fast` | Does it load and respond fast for real visitors? | `performance` |
 | `safe` | Is it secure for its visitors and its owner? | `security` |
 | `usable` | Can everyone use it, with any ability or device? | `accessibility` |
-| `trustworthy` | Is it honest, current and complete, and does it look the part? | `content`, `brand`, `ops` |
-| `converts` | Can a visitor do what the site is for? | none yet |
+| `trustworthy` | Is it honest, current and complete, and does it look the part? | `content`, `brand` |
+| `converts` | Can a visitor do what the site is for? | `measurement` |
 | `built-well` | Is the code maintainable and correct? (needs the repo) | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
 
 An item that belongs to another area moves to a pack of that area, with its old key in `aliases`. Tags stay, as topics to search and filter by.

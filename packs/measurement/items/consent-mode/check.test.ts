@@ -4,7 +4,7 @@ import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/tes
 import consentMode from './check.ts'
 
 setDefaultTimeout(60_000)
-const available = await browserAvailable('legal-eu/consent-mode')
+const available = await browserAvailable('measurement/consent-mode')
 
 const gtag = (calls: string) => `<script>window.dataLayer = window.dataLayer || []; function gtag(){ dataLayer.push(arguments) }
   ${calls}
@@ -25,7 +25,7 @@ afterAll(async () => {
 
 describe.skipIf(!available)('consent-mode', () => {
   test('junk: denied defaults granted by an update before any choice fail', async () => {
-    expect(await checkItem('legal-eu/consent-mode', site.url('/auto-grant/'))).toMatchObject({
+    expect(await checkItem('measurement/consent-mode', site.url('/auto-grant/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining(
         'consent is updated to granted for ad_storage, analytics_storage, ad_user_data, ad_personalization before the visitor chose anything',
@@ -33,7 +33,7 @@ describe.skipIf(!available)('consent-mode', () => {
     })
   })
   test('denied v2 defaults, left alone until a choice, pass', async () => {
-    expect((await checkItem('legal-eu/consent-mode', site.url('/denied/'))).state).toBe('pass')
+    expect((await checkItem('measurement/consent-mode', site.url('/denied/'))).state).toBe('pass')
   })
 })
 

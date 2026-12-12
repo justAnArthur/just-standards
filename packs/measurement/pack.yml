@@ -1,0 +1,16 @@
+id: measurement
+version: 1
+strict: true
+title: Measurement
+description: "Whether the owner can see what visitors do on the site: an analytics tool that sends a pageview, after consent where it needs one, and Google tags that start with Consent Mode v2 denied, so Google Ads keeps the EEA conversions it measures. One fix site, the site's tag setup. Checked in a real browser on the home page."
+kind: outcome
+area: converts
+items:
+  # measurement
+  - analytics
+  - consent-mode
+changelog:
+  - version: 1
+    date: 2026-12-12
+    change: [moved, editorial]
+    notes: "First version, the first pack of Converts: can the owner see whether visitors do what the site is for. Moved, old keys kept as aliases, nothing measured changed: ops/analytics → measurement/analytics (v3, should; ops dissolves, standards-review/trustworthy.md section 4) and legal-eu/consent-mode → measurement/consent-mode (v2, should; it checks Google's EU user consent policy and Ads measurement, not the law, standards-review/lawful.md decision 1; the law's part, nothing tracks before consent, is lawful-eu/cookie-consent). Editorial: both sit in one group, measurement, as the tag setup is one fix site (consent-mode was in consent); analytics' recipe names lawful-eu/cookie-consent, the key that item has now. ops and legal-eu are retired with this move: a business adopting either keeps getting every item through the aliases (security/domain-expiry, content/no-console-errors, the lawful-eu items and these two), and standards validate says which packs to adopt instead."

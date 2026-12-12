@@ -10,7 +10,7 @@ severity: should
 strength: substance
 scope: home
 layer: site
-aliases: [analytics/analytics-present]
+aliases: [analytics/analytics-present, ops/analytics]
 owner_role: marketing
 basis:
   kind: practice
