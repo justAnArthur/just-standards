@@ -1,0 +1,43 @@
+id: reflow
+version: 1
+title: The page fits a narrow screen without scrolling sideways
+label: reflow
+why: >-
+  on every page, content that makes the page scroll sideways at 320 CSS pixels wide (a phone, or a desktop zoomed to
+  400 %) makes visitors with low vision read every line by scrolling back and forth (WCAG 1.4.10)
+applies_to: [website, webapp]
+group: visual
+tags: [accessibility]
+severity: should
+strength: substance
+scope: crawl
+layer: site
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.10 Reflow"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html"
+      type: spec
+      section: "SC 1.4.10"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.4.10"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - images and boxes cut off at the right edge under overflow-x hidden (the check catches cut-off text only)
+  - the desktop layout at 400 % browser zoom, which can differ from the phone layout
+  - the page works in landscape and portrait (WCAG 1.3.4)
+  - content shown on hover or focus can be dismissed, hovered and stays put (WCAG 1.4.13)
+check:
+  kind: browser
+  pages: [/]
+  # and two pages from the sitemap: the layout every page shares
+  sample: 2
+  viewport: mobile
+  # the probe narrows the page to 320 CSS pixels and tries to scroll it sideways
+  script: check.ts

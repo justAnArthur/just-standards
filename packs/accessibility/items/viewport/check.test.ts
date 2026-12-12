@@ -1,6 +1,7 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { type Check, type LoadedItem, runCheck } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
+import { manualOf } from '../../manual.ts'
 
 // The item is a `crawl` check: its regexes, run through the engine over every page of the fixture site.
 const { check } = Bun.YAML.parse(await Bun.file(`${import.meta.dir}/item.yml`).text()) as { check: Extract<Check, { kind: 'crawl' }> }
@@ -42,4 +43,10 @@ test('junk: a right viewport on the home page alone fails on the inner page', as
 
 test('junk: a second, clean viewport tag does not hide one that turns zoom off', async () => {
   expect((await outcome(doubled)).state).toBe('fail')
+})
+
+describe('manual', () => {
+  test('a met result still lists what a person checks: text-only zoom', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('text-only zoom')]))
+  })
 })

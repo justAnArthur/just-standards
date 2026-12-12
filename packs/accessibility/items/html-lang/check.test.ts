@@ -1,6 +1,7 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
 import htmlLang from './check.ts'
+import { manualOf } from '../../manual.ts'
 
 const slovak =
   '<h1>Požičovňa áut</h1><p>Sme požičovňa áut v Bratislave a na letisku. Ponúkame autá pre rodiny aj firmy, ktoré sa dajú vyzdvihnúť už ráno. Ceny sú bez skrytých poplatkov a pri dlhšom prenájme máme zľavy. Môžete si vybrať auto, ktoré vám vyhovuje, alebo nám zavolajte a poradíme vám, ako je to s poistením a so zálohou.</p>'
@@ -49,4 +50,10 @@ test("a Slovak price list's `od … €` doesn't read as Polish; a Polish page d
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).not.toContain('/vozovy-park')
   expect(outcome.evidence).toContain('/pl: lang="sk", but the copy reads as Polish (pl)')
+})
+
+describe('manual', () => {
+  test('a met result still lists what a person checks: carry their own lang', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('carry their own lang')]))
+  })
 })

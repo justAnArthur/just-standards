@@ -17,12 +17,21 @@ basis:
     - title: "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
       type: spec
+      section: "SC 2.4.1"
     - title: "W3C WCAG technique G1: adding a link at the top of each page that goes directly to the main content"
       url: "https://www.w3.org/WAI/WCAG22/Techniques/general/G1"
       type: spec
+      section: "Technique G1"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.2.4.1"
 runs_on: anonymous
 cost: free
 interval: weekly
+manual:
+  - 'the link''s text is in the page''s language and says where it goes'
+  - 'layouts other than the three sampled pages (a checkout, a blog post)'
 check:
   kind: browser
   pages: [/]

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { manualOf } from '../../manual.ts'
 
 setDefaultTimeout(60_000)
 const available = await browserAvailable('accessibility/keyboard')
@@ -44,5 +45,11 @@ describe.skipIf(!available)('keyboard', () => {
       state: 'pass',
       evidence: expect.stringContaining('Tab reaches all 3 header and form controls'),
     })
+  })
+})
+
+describe('manual', () => {
+  test('a met result still lists what a person checks: focus order', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('focus order')]))
   })
 })

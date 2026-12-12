@@ -1,0 +1,41 @@
+id: target-size
+version: 1
+title: Buttons and links are big enough to tap
+label: target size
+why: >-
+  on every page, icons and links smaller than 24 by 24 CSS pixels and packed against each other make visitors with tremors,
+  big fingers or a bumpy tram ride hit the wrong one (WCAG 2.5.8, new in WCAG 2.2)
+applies_to: [website, webapp]
+group: visual
+tags: [accessibility, conversion]
+severity: should
+strength: substance
+scope: crawl
+layer: ui
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 2.5.8 Target Size (Minimum)"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html"
+      type: spec
+      section: "SC 2.5.8"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "target-size"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - targets on the phone layout and in menus the check doesn't open (it reads the desktop layout)
+  - anything done by dragging has a single-tap alternative (WCAG 2.5.7)
+  - gestures with more than one finger or a path have a single-pointer alternative, and an action fires on release (WCAG 2.5.1, 2.5.2)
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe: { impact: [serious, critical], rules: [target-size] }
