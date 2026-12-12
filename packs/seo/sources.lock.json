@@ -20,6 +20,13 @@
       "seo/robots"
     ]
   },
+  "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-12T17:17:42.721Z",
+    "items": [
+      "seo/internal-links"
+    ]
+  },
   "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions": {
     "sha256": "a1fd5757f8d53e88943578c1b9aca9ee1b99a056349eb11590b9eaad1f569e1b",
     "checked_at": "2026-12-06T22:26:45.759Z",
@@ -191,6 +198,13 @@
     "checked_at": "2026-11-21T12:08:32.715Z",
     "items": [
       "seo/one-h1"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html": {
+    "sha256": "3e1e1e8ac9cc0ed3b560604cffc25bbc6a4a24b289dc70f0018fb4f08927af0d",
+    "checked_at": "2026-12-12T17:17:48.899Z",
+    "items": [
+      "seo/titles"
     ]
   }
 }

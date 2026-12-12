@@ -11,7 +11,7 @@ const server = Bun.serve({
     const canonical = `http://localhost:${server.port}`
     if (hostname === 'localhost') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
     if (alias === 'duplicate') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
-    if (alias === 'temporary') return Response.redirect(`${canonical}${pathname}`, 302)
+    if (alias === 'temporary') return Response.redirect(`${canonical}${pathname}${search}`, 302)
     if (alias === 'chain' && pathname === '/') return Response.redirect(`http://127.0.0.1:${server.port}/home`, 301)
     // the cheapest alias: every path to the home page
     if (alias === 'root') return Response.redirect(`${canonical}/`, 308)
@@ -38,7 +38,7 @@ describe('judgeHosts', () => {
     alias = 'redirect'
     const outcome = await judgeHosts(site, [site, other])
     expect(outcome.state).toBe('pass')
-    expect(outcome.evidence).toBe(`${site} answers 200; ${other} redirects to it permanently`)
+    expect(outcome.evidence).toBe(`${site} answers 200; ${other} redirects to it, keeping the path`)
   })
 
   test('finds the canonical host from where the start URL lands', async () => {
@@ -55,17 +55,18 @@ describe('judgeHosts', () => {
     )
   })
 
-  test('fails a temporary redirect', async () => {
+  test('a temporary redirect still lands there: reported, not failed', async () => {
     alias = 'temporary'
     const outcome = await judgeHosts(site, [other])
-    expect(outcome.state).toBe('fail')
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('to improve: ')
     expect(outcome.evidence).toContain('redirects temporarily (302')
   })
 
-  test('fails a chain where one hop is allowed', async () => {
+  test('a chain where one hop would do still lands there: reported, not failed', async () => {
     alias = 'chain'
     const outcome = await judgeHosts(site, [other])
-    expect(outcome.state).toBe('fail')
+    expect(outcome.state).toBe('pass')
     expect(outcome.evidence).toContain('takes 2 redirects')
   })
 

@@ -1,8 +1,8 @@
 id: og-tags
 version: 4
-title: Every page's share card names that page
+title: Every page's Open Graph names that page
 label: og tags
-why: a share card takes its title, link, type and image from Open Graph (the protocol's four required properties); a tag missing, copied from another page or naming another URL leaves the platform guessing, shows the site name instead of the page, or counts shares for the wrong page. The description, site name, locale and X's large card make it better and are reported, not required
+why: a share card takes its title, link and type from Open Graph; one that names another URL (a staging host, the home page) counts shares for the wrong page and sends people there, and a placeholder or the site name shows instead of the page. A tag left out makes the platform fall back to the page's own title, URL and description (the protocol reads a missing og:type as website), so it is reported to improve, as are the description, site name, locale and X's large card
 applies_to: [website, webapp]
 group: tags
 tags: [sharing, seo]

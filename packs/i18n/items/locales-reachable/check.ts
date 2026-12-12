@@ -1,6 +1,6 @@
-import { type Context, get, type Outcome, streamed } from 'just-standards/sdk'
+import { type Context, get, type Outcome, sameUrl, streamed } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
-import { detectLanguage } from 'just-standards/sdk/language'
+import { DETECTABLE, detectLanguage } from 'just-standards/sdk/language'
 import { visibleText } from 'just-standards/sdk/text'
 import { isOutcome, langOf, type Locale, notMultilingual, primary, siteOf } from '../../locales.ts'
 
@@ -17,10 +17,14 @@ function alike(a: Set<string>, b: Set<string>) {
   return shared / (a.size + b.size - shared) >= SAME
 }
 
-type Answer = { problem: string } | { blocked: string } | { text: string }
+type Answer = { problem: string } | { blocked: string } | { text: string } | { note: string }
 
-/** A locale's home: what's wrong with it, or its visible text when it answers 200 in its own language. */
-async function homeOf(locale: Locale): Promise<Answer> {
+/**
+ * A locale's home: what's wrong with it, or its visible text when it answers 200 in its own language. A redirect to another
+ * of the site's language homes is reported, not failed: it may be a redirect by the visitor's country or language, which
+ * the checker's location gets and crawlers from elsewhere don't.
+ */
+async function homeOf(locale: Locale, others: Locale[]): Promise<Answer> {
   let response: Response
   try {
     response = await get(locale.home)
@@ -39,7 +43,11 @@ async function homeOf(locale: Locale): Promise<Answer> {
   }
   const html = /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
   const lang = html ? await langOf(html) : undefined
-  if (lang && primary(lang) !== locale.language) return { problem: `${locale.code} (${locale.home}) serves a page in <html lang="${lang}">${where}` }
+  if (lang && primary(lang) !== locale.language) {
+    const landed = where && others.find(other => other.language === primary(lang) && sameUrl(other.home, response.url))
+    if (landed) return { note: `${locale.code} (${locale.home}) redirects to ${landed.code}'s home from the checker's location` }
+    return { problem: `${locale.code} (${locale.home}) serves a page in <html lang="${lang}">${where}` }
+  }
   return { text: html ? await visibleText(html) : '' }
 }
 
@@ -52,7 +60,8 @@ export default async function localesReachable(ctx: Context): Promise<Outcome> {
   if (isOutcome(site)) return site
   const single = notMultilingual(site)
   if (single) return single
-  const answers = await Promise.all(site.locales.map(homeOf))
+  const answers = await Promise.all(site.locales.map(locale => homeOf(locale, site.locales)))
+  const notes = answers.flatMap(answer => ('note' in answer ? [answer.note] : []))
   const blocked = answers.find(answer => 'blocked' in answer)
   if (blocked && 'blocked' in blocked) return { state: 'error', evidence: blocked.blocked }
 
@@ -66,15 +75,19 @@ export default async function localesReachable(ctx: Context): Promise<Outcome> {
     const same = [...texts].find(([, other]) => alike(words, other))
     if (same) problems.push(`${locale.code} (${new URL(locale.home).pathname}) shows the same copy as ${same[0]}: not translated`)
     else texts.set(locale.code, words)
-    const read = detectLanguage(answer.text, [...new Set(languages)])
+    // the detector knows the stopwords of some languages: a home in another (Romanian, Thai) can't be read, and would
+    // read as whichever known language it resembles
+    const known = [...new Set(languages)].filter(language => DETECTABLE.includes(language))
+    const read = known.includes(locale.language) ? detectLanguage(answer.text, known) : undefined
     if (read && read.language !== locale.language) {
       problems.push(`${locale.code} (${new URL(locale.home).pathname}) is written in ${names.of(read.language) ?? read.language}`)
     }
   })
   const codes = site.locales.map(locale => locale.code).join(', ')
-  if (problems.length > 0) return { state: 'fail', evidence: `${problems.join('; ')} (declared: ${codes})` }
+  const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
+  if (problems.length > 0) return { state: 'fail', evidence: `${problems.join('; ')} (declared: ${codes})${also}` }
   return {
     state: 'pass',
-    evidence: `${site.locales.map(locale => `${locale.code} ${new URL(locale.home).pathname}`).join(', ')}: each answers 200 in its language, with its own copy`,
+    evidence: `${site.locales.map(locale => `${locale.code} ${new URL(locale.home).pathname}`).join(', ')}: each answers 200 in its language, with its own copy${also}`,
   }
 }

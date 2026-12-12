@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, serve } from 'just-standards/sdk/testing/browser'
 import { html } from 'just-standards/sdk/testing/web'
-import { MIN_WORDS, pageProblems, renderedProblem, served } from './check.ts'
+import { MIN_WORDS, pageProblems, renderedOf, renderedProblem, served } from './check.ts'
 
 setDefaultTimeout(90_000)
 
@@ -34,6 +34,12 @@ describe('one page', () => {
     expect((await pageProblems(pages['/main'] as string)).problems).toEqual([])
   })
 
+  test('a page that leaves out <head> and <body> (HTML allows it) reads as a browser reads it', async () => {
+    const bare = `<!doctype html><title>Essays</title><main><h1>Essays</h1><p>${words(130, 'essay')}</p></main>`
+    expect((await pageProblems(bare)).problems).toEqual([])
+    expect(await renderedProblem(bare, await renderedOf(bare))).toBeUndefined()
+  })
+
   test('streamed content in a hidden boundary counts; scripts do not', async () => {
     expect(await served(pages['/streamed'] as string)).toMatchObject({ h1: 'Vans', words: 131 })
   })
@@ -52,7 +58,7 @@ describe('one page', () => {
     const page = `<html><body><main><h1>UTEG</h1><p>${words(150, 'uteg')}</p></main>${flight(words(150, 'uteg'))}</body></html>`
     expect((await pageProblems(page)).problems).toEqual([])
     // hydrated, the DOM shows the same text; the flight scripts are still there and still not text
-    expect(await renderedProblem(page, page)).toBeUndefined()
+    expect(await renderedProblem(page, await renderedOf(page))).toBeUndefined()
   })
 })
 
@@ -60,22 +66,28 @@ describe('served against rendered', () => {
   const servedPage = `<html><body><main><h1>Fleet</h1><p>${words(130, 'intro')}</p><div id="cars"></div></main></body></html>`
   test('copy a browser shows that the HTML lacks fails, even past the word count', async () => {
     const rendered = servedPage.replace('<div id="cars"></div>', `<div id="cars">${words(400, 'car')}</div>`)
-    expect(await renderedProblem(servedPage, rendered)).toBe(
+    expect(await renderedProblem(servedPage, await renderedOf(rendered))).toBe(
       'a browser shows 531 distinct words, 25 % of them in the HTML as served: JavaScript draws the content',
     )
   })
   test('an h1 a browser shows that the HTML lacks fails', async () => {
     const headless = servedPage.replace('<h1>Fleet</h1>', '<div id="heading"></div>')
-    expect(await renderedProblem(headless, servedPage)).toBe('a browser shows the h1 "Fleet", which the HTML as served lacks: JavaScript draws the heading')
+    expect(await renderedProblem(headless, await renderedOf(servedPage))).toBe(
+      'a browser shows the h1 "Fleet", which the HTML as served lacks: JavaScript draws the heading',
+    )
   })
   test('a server-rendered page with no h1 at all is no finding here (seo/one-h1 judges headings)', async () => {
     const page = `<html><body><main><h2>Fleet</h2><p>${words(130, 'intro')}</p></main></body></html>`
     expect((await pageProblems(page)).problems).toEqual([])
-    expect(await renderedProblem(page, page)).toBeUndefined()
+    expect(await renderedProblem(page, await renderedOf(page))).toBeUndefined()
+  })
+  test('text the browser hides (a consent panel in the DOM) is not what it shows', async () => {
+    const rendered = servedPage.replace('</main>', `</main><div style="display:none">${words(400, 'consent')}</div>`)
+    expect(await renderedProblem(servedPage, { html: rendered, text: (await renderedOf(servedPage)).text })).toBeUndefined()
   })
   test('a banner or widget a script adds to a server-rendered page passes', async () => {
     const rendered = servedPage.replace('</main>', `</main><div role="dialog">${words(40, 'cookie')}</div>`)
-    expect(await renderedProblem(servedPage, rendered)).toBeUndefined()
+    expect(await renderedProblem(servedPage, await renderedOf(rendered))).toBeUndefined()
   })
 })
 

@@ -39,10 +39,10 @@ async function sitemapProblem(url: string) {
 const who = (token: string) => (token === '*' ? 'every crawler (User-agent: *)' : token)
 
 /**
- * robots.txt lets the search crawlers fetch the home page and every sitemap URL, and every sitemap it names answers with
- * one. No robots.txt (a 4xx) lets every crawler in (RFC 9309 §2.3.1.3); one that errors (5xx) shuts them all out (§2.3.1.4).
- * Naming no sitemap is reported, not failed: a sitemap can be submitted to search engines directly, and seo/sitemap
- * judges whether there is one.
+ * robots.txt lets the search crawlers fetch the home page and every sitemap URL. No robots.txt (a 4xx) lets every
+ * crawler in (RFC 9309 §2.3.1.3); one that errors (5xx) shuts them all out (§2.3.1.4). Naming no sitemap, or one that
+ * doesn't answer with one, is reported, not failed: a sitemap can be submitted to search engines directly, no crawler is
+ * shut out by it, and seo/sitemap judges the sitemap itself.
  */
 export default async function robots({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -66,10 +66,13 @@ export default async function robots({ asset }: Context): Promise<Outcome> {
     if (!allowed(rules, home)) problems.push(`${who(token)} may not crawl ${home} (Disallow: ${ruleFor(rules, home)?.path})`)
   }
   if (parsed.sitemaps.length === 0) notes.push('no Sitemap: line')
+  // a Sitemap: line that leads nowhere blocks no crawler: reported, and seo/sitemap judges the sitemap itself
+  const broken: string[] = []
   for (const sitemap of parsed.sitemaps) {
     const problem = await sitemapProblem(sitemap)
-    if (problem) problems.push(problem)
+    if (problem) broken.push(problem)
   }
+  notes.push(...broken)
   // pages the sitemap asks crawlers to index, which robots.txt forbids them to fetch
   const listed = ((await sitemapUrls(asset.url)) ?? []).filter(page => {
     try {
@@ -87,10 +90,11 @@ export default async function robots({ asset }: Context): Promise<Outcome> {
     if (blocked.length) problems.push(`${blocked.length} sitemap URLs are disallowed for ${who(token)}: ${some(blocked.map(pathOf), 3, ', ')}`)
   }
   if (problems.length) return { state: 'fail', evidence: `${url}: ${some(problems)}` }
+  const working = parsed.sitemaps.length - broken.length
   const named =
     parsed.sitemaps.length === 0
       ? 'names no sitemap'
-      : `names ${parsed.sitemaps.length === 1 ? 'its sitemap, which answers' : `${parsed.sitemaps.length} sitemaps, which answer`}`
+      : `names ${parsed.sitemaps.length} sitemap${parsed.sitemaps.length === 1 ? '' : 's'}, ${working} answering`
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
   return { state: 'pass', evidence: `${url} lets search crawlers in and ${named}; ${listed.length} sitemap URLs, none disallowed${also}` }
 }

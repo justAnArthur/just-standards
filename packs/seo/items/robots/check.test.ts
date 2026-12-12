@@ -73,13 +73,13 @@ describe('parseRobots', () => {
 test('crawlers allowed, a sitemap that answers, nothing listed is disallowed: passes', async () => {
   const outcome = await robots(sites.good.ctx)
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain('names its sitemap, which answers; 3 sitemap URLs, none disallowed')
+  expect(outcome.evidence).toContain('names 1 sitemap, 1 answering; 3 sitemap URLs, none disallowed')
 })
 
-test('junk: a Sitemap line pointing at a URL that answers nothing fails', async () => {
+test('a Sitemap line pointing at a URL that answers nothing shuts no crawler out: reported', async () => {
   const outcome = await robots(sites.missingSitemap.ctx)
-  expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('the sitemap http://localhost:1/none.xml answered nothing')
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('to improve: the sitemap http://localhost:1/none.xml answered nothing')
 })
 
 test('junk: Disallow: / in a later group, for Googlebot, fails', async () => {
@@ -106,9 +106,9 @@ test('no robots.txt (404) lets every crawler in; one that errors (503) shuts the
   })
 })
 
-test('junk: a sitemap robots.txt names that a catch-all HTML route serves fails', async () => {
+test('a sitemap robots.txt names that a catch-all HTML route serves is reported', async () => {
   const sitemap = await robots(sites.htmlSitemap.ctx)
-  expect(sitemap).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/sitemap.xml is an HTML page: no <urlset> or <sitemapindex>') })
+  expect(sitemap).toMatchObject({ state: 'pass', evidence: expect.stringContaining('/sitemap.xml is an HTML page: no <urlset> or <sitemapindex>') })
 })
 
 test('no Sitemap line is noted, not failed: a sitemap can be submitted directly, and seo/sitemap judges it', async () => {
@@ -121,6 +121,6 @@ test('a gzipped sitemap (sitemap.xml.gz) and a text sitemap of one URL per line 
 })
 
 test('junk: a gzipped text sitemap still has its disallowed URLs found; a text file of prose is no sitemap', async () => {
-  expect((await robots(sites.gzipBlocksListed.ctx)).evidence).toContain('1 sitemap URLs are disallowed')
+  expect(await robots(sites.gzipBlocksListed.ctx)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('1 sitemap URLs are disallowed') })
   expect((await robots(sites.prose.ctx)).evidence).toContain('is not a sitemap: no <urlset>, nor one URL per line')
 })

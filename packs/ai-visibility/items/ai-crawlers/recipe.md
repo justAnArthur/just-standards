@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: `robots.txt` lets the AI search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot) and the assistants that fetch a page for a person (ChatGPT-User, Claude-User, Perplexity-User) fetch the home page and every crawled page, the site answers 200 (no 403) to each one's user agent, and each gets the page a browser gets: the same status, robots directives, canonical, title and text.
+The check passes on the PR's preview: `robots.txt` lets the AI search crawlers (OAI-SearchBot, Claude-SearchBot, PerplexityBot) and the assistants that fetch a page for a person (ChatGPT-User, Claude-User, Perplexity-User) fetch the home page and every crawled page. What each one's user agent gets from the checker's address (a 200 and the page a browser gets) is reported under "to improve": a firewall may refuse the checker as an impersonator while it lets the real crawler in, so make sure the bot protection allows verified bots, and never serve crawlers another page.
 
 Training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) are the owner's choice: blocking them leaves AI search and Google Search alone. Never open or shut them without the owner's word.
 

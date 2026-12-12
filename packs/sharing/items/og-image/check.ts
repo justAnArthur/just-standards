@@ -22,11 +22,16 @@ export default async function ogImage(ctx: Context): Promise<Outcome> {
   // each image once, however many pages share it
   const images = [...pagesOf.keys()]
   const judged = await pool(images, CONCURRENCY, inspect)
-  judged.forEach(({ problem }, i) => {
+  const unread: string[] = []
+  judged.forEach(({ problem, unread: why }, i) => {
     if (problem) problems.push(`${problem} (on ${some(pagesOf.get(images[i] as string) ?? [], 3, ', ')})`)
+    if (why) unread.push(why)
   })
+  // a firewall may answer the checker and still serve the platforms' crawlers: not judged, but said
+  const also = unread.length ? `; not read: ${some(unread, 2, ', ')}, which a firewall gives an unknown client` : ''
   const sample = `${pages.length} pages, ${images.length} images`
-  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})` }
+  if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
+  if (unread.length === images.length && images.length) return { state: 'error', evidence: `no share picture could be read: ${some(unread, 2, ', ')}` }
   const sizes = [...new Set(judged.map(({ size }) => (size ? `${size.width}×${size.height}` : '')).filter(Boolean))]
-  return { state: 'pass', evidence: `every page has a share picture under ${megabytes(MAX_BYTES)}: ${some(sizes, 3, ', ')} (${sample})` }
+  return { state: 'pass', evidence: `every page has a share picture under ${megabytes(MAX_BYTES)}: ${some(sizes, 3, ', ')} (${sample})${also}` }
 }

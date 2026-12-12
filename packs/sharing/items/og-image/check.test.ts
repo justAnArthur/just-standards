@@ -71,6 +71,19 @@ test('junk: a blank placeholder, a huge file, HTML served as image/png, SVG and 
   expect(evidence).toContain('/og/gone.png answered 404 (on /gone)')
 })
 
+test("an image answering 403 to the checker isn't judged: the platforms' crawlers may get it", async () => {
+  const walled = site({
+    ...files,
+    '/': page('Acme', '/og/home.png'),
+    '/menu': page('Menu', '/og/walled.png'),
+    '/og/walled.png': () => new Response('forbidden', { status: 403 }),
+  })
+  const outcome = await ogImage(walled.ctx())
+  walled.server.stop(true)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('/og/walled.png answered 403 to the checker')
+})
+
 test('no og:image, or a relative one, fails', async () => {
   const outcome = await ogImage(missing.ctx())
   expect(outcome.evidence).toContain('/none: no og:image')
