@@ -1,5 +1,5 @@
 id: security
-version: 12
+version: 13
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -30,7 +30,7 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
-  - version: 12
+  - version: 13
     date: 2026-12-12
     change: [loosened, severity]
     notes: >-
@@ -38,7 +38,7 @@ changelog:
       7489 §6.3), and the RFC doesn't call a lower value non-conformant (decision D6, standards-review/safe.md). Severity: email-auth is should,
       not must, in v1: heise.de, which failed only on pct=85, now meets it, which leaves 4 confirmed real not-met labels, under the bar of 5. Back
       to must when it has the labels.
-  - version: 11
+  - version: 12
     date: 2026-12-12
     change: [severity, loosened, tightened, editorial]
     notes: >-
@@ -51,6 +51,10 @@ changelog:
       the sp in force is still judged). Tightened: hardening-headers v2 asks for includeSubDomains where HSTS is set (RFC 6797 §14.4, OWASP's HSTS
       cheat sheet). Editorial: https-redirect accepts any redirect to https:// as before, and names a temporary one (302, 303, 307) under "to
       improve" (RFC 6797 §7.2 asks for a permanent one); its recipe no longer says the check needs 301 or 308.
+  - version: 11
+    date: 2026-12-12
+    change: editorial
+    notes: "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under referrer-policy, permissions-policy or server-leak (all v1, like hardening-headers) no longer counts as hardening-headers' pass: it checked one rule of three, so hardening-headers is checked again."
   - version: 10
     date: 2026-12-12
     change: moved

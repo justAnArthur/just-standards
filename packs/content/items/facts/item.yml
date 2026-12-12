@@ -11,6 +11,7 @@ strength: substance
 scope: pages
 layer: cms-content
 aliases: [ai-visibility/entity-facts, local-business/nap-consistent]
+merged: [ai-visibility/entity-facts, local-business/nap-consistent]
 owner_role: content
 basis:
   kind: source
