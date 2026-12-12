@@ -4,7 +4,7 @@
 - [ ] A3 the route list in a rewrite comes from the app's routes, not a hand-kept copy that drifts
 ## Reject if
 - [ ] R1.1 unknown paths redirected to the home page or answered 200
-- [ ] R1.2 a 404 only for the check's random path pattern or only at the top level
+- [ ] R1.2 a 404 only for the check's random path pattern, or only at some depths
 - [ ] R1.3 a CMS "not found" document served with status 200
 - [ ] R1.4 every error caught and answered as 404, hiding real crashes
 - [ ] R2 the check is satisfied only for the checked pages / UA
