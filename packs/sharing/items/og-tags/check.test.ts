@@ -93,7 +93,7 @@ test('junk: an og:type that is neither a global type nor namespaced fails', asyn
 test("junk: the home page's card copied to an inner page fails by its og:url, its title reported", async () => {
   const outcome = await check(copied)
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain(`/vans: og:url is ${copied.url}/, not this page (${copied.url}/vans)`)
+  expect(outcome.evidence).toContain(`/vans: og:url is ${copied.url}/, another page than this one`)
   expect(outcome.evidence).toContain("the home page's og:title (/vans)")
 })
 

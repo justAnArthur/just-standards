@@ -83,5 +83,8 @@ export function ruleFor(rules: Rule[], path: string): Rule | undefined {
 /** Whether the rules let a crawler fetch `path`. */
 export const allowed = (rules: Rule[], path: string) => ruleFor(rules, path)?.allow ?? true
 
-/** The crawlers whose robots.txt groups a search site is read by: the default group, Google and Bing. */
-export const SEARCH_CRAWLERS = ['*', 'googlebot', 'bingbot']
+/**
+ * The search crawlers a site is read by, Google's and Bing's, each under the group it obeys (its own, else `*`). The `*`
+ * group alone is no crawler: a site that shuts it and opens named search crawlers (an allowlist) is open to search.
+ */
+export const SEARCH_CRAWLERS = ['googlebot', 'bingbot']
