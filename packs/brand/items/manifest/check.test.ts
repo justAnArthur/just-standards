@@ -66,6 +66,16 @@ describe('the rules', () => {
     expect(themeProblems([{ content: 'navy' }], 'white')).toEqual(['<meta name="theme-color"> navy is not the manifest\'s theme_color white'])
   })
 
+  test('theme-color: a named colour is compared with a code by its value', () => {
+    expect(themeProblems([{ content: 'navy' }], '#ffffff')).toEqual(['<meta name="theme-color"> navy is not the manifest\'s theme_color #ffffff'])
+    expect(themeProblems([{ content: '#FFF' }], 'Navy')).toEqual(['<meta name="theme-color"> #FFF is not the manifest\'s theme_color Navy'])
+    expect(themeProblems([{ content: 'navy' }], '#000080')).toEqual([])
+    expect(themeProblems([{ content: 'WHITE' }], 'rgb(255, 255, 255)')).toEqual([])
+    expect(themeProblems([{ content: '#ffffffff' }], 'white')).toEqual([])
+    // hsl() against a code needs colour maths: not compared
+    expect(themeProblems([{ content: 'hsl(0 0% 100%)' }], '#000000')).toEqual([])
+  })
+
   test('icons by their decoded pixels', () => {
     expect(iconProblem(pngOf(512), 512)).toBeUndefined()
     expect(iconProblem(pngOf(180), 192)).toBe('is 180×180, not 192×192')

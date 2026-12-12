@@ -33,7 +33,28 @@ const junk = site({
   '/blog/a': html(post('Jana Nováková'), '<article><h1>A</h1><span class="author" style="display:none">Jana Nováková</span><p>Text.</p></article>'),
 })
 const anonymous = site({ '/': html('', '<a href="/news/x">X</a>'), '/news/x': html(ld({ '@type': 'NewsArticle', headline: 'X' }), '<h1>X</h1><p>Text.</p>') })
-afterAll(() => [good, none, index, junk, anonymous].forEach(s => s.server.stop(true)))
+const filler = 'Winter tyres grip better below seven degrees, and the rubber stays soft on cold roads. '.repeat(8)
+// the author only in the site's header and footer, or a person named deep in the body: neither is a byline
+const chrome = site({
+  '/': html('', '<a href="/blog/a">A</a>'),
+  '/blog/a': html(
+    post({ '@type': 'Organization', name: 'Acme' }),
+    '<header><a href="/">Acme</a></header><nav><a href="/">Acme</a></nav><article><h1>A</h1><p>Text.</p></article><footer>© 2026 Acme</footer>',
+  ),
+})
+const body = site({
+  '/': html('', '<a href="/blog/a">A</a>'),
+  '/blog/a': html(post('Jana Nováková'), `<article><h1>A</h1><p>${filler}</p><p>We asked Jana Nováková about tyres.</p></article>`),
+})
+// a byline in the article's own header, above the headline, counts
+const header = site({
+  '/': html('', '<a href="/blog/a">A</a>'),
+  '/blog/a': html(
+    post({ '@type': 'Organization', name: 'Acme' }),
+    `<header>Acme</header><article><header><span>Written by Acme</span><h1>A</h1></header><p>${filler}</p></article>`,
+  ),
+})
+afterAll(() => [good, none, index, junk, anonymous, chrome, body, header].forEach(s => s.server.stop(true)))
 
 describe('bylines', () => {
   test('authors as a string, a node or a list', () => {
@@ -61,5 +82,19 @@ describe('bylines', () => {
     const outcome = await bylines(junk.ctx())
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain(`names "Jana Nováková" as its author in its markup, but a visitor doesn't read it`)
+  })
+
+  test("an author seen only in the site's header and footer fails", async () => {
+    const outcome = await bylines(chrome.ctx())
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('names "Acme" as its author')
+  })
+
+  test('a person named only deep in the body, not in a byline, fails', async () => {
+    expect((await bylines(body.ctx())).state).toBe('fail')
+  })
+
+  test("a byline in the article's own header passes", async () => {
+    expect((await bylines(header.ctx())).state).toBe('pass')
   })
 })

@@ -3,13 +3,14 @@ import type { Context } from 'just-standards/sdk'
 import notFound from './check.ts'
 
 // What the server answers for an unknown path.
-let answer: 'branded' | 'bare-404' | 'forbidden' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' = 'branded'
+let answer: 'branded' | 'bare-404' | 'forbidden' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' | 'walled' = 'branded'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
     const { pathname } = new URL(request.url)
     const html = (body: string, status = 404, headers: Record<string, string> = {}) =>
       new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', ...headers } })
+    if (answer === 'walled') return html('<h1>403 Forbidden</h1>', 403)
     if (pathname === '/' || pathname === '/shop/') return html('<h1>Acme</h1>', 200)
     if (answer === 'branded') return html('<h1>Page not found</h1><p>The page you asked for is not here.</p><a href="/">Home</a>')
     if (answer === 'bare-404') return Response.json({ error: 'not found' }, { status: 404 })
@@ -70,5 +71,12 @@ describe('not-found', () => {
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('/__standards/404-check/')
     expect(outcome.evidence).toContain('a soft 404')
+  })
+
+  test('a host refusing every URL with 403, the home page too, is an error, never met', async () => {
+    answer = 'walled'
+    const outcome = await check()
+    expect(outcome.state).toBe('error')
+    expect(outcome.evidence).toContain('answers 403 too: the host refuses the checker')
   })
 })
