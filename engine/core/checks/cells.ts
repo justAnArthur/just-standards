@@ -128,9 +128,9 @@ function usesDependency(item: LoadedItem, asset: Asset) {
 
 export function waiverOf(business: Business, cell: Cell) {
   return business.waivers.find(
-    // a waiver written for an item's old key keeps waiving it
+    // a waiver written for an item's old key keeps waiving it; one for an item merged into it waived less, and doesn't
     waiver =>
-      (waiver.item === cell.item.key || cell.item.aliases.includes(waiver.item)) &&
+      (waiver.item === cell.item.key || (cell.item.aliases.includes(waiver.item) && !cell.item.merged.includes(waiver.item))) &&
       (!waiver.asset || waiver.asset === cell.asset.id) &&
       (!waiver.until || waiver.until >= today()),
   )
@@ -200,8 +200,11 @@ function stateOf(item: LoadedItem, result: Result | undefined): CellState {
   const age = (Date.now() - Date.parse(result.checked_at)) / 86_400_000
   if (age > STALE_DAYS) return 'stale'
   // a pass of an older version is a pass of something else; one saved under the item's old key at the same version
-  // (it moved, or its wording changed: an editorial change) is a pass of this item (O3)
-  if (result.state === 'pass' && (result.item_version < item.version || (result.item !== item.key && result.item_version !== item.version))) return 'pass-older'
+  // (it moved, or its wording changed: an editorial change) is a pass of this item (O3); one of an item merged into it
+  // passed a narrower check, and isn't
+  const other = result.item !== item.key
+  if (result.state === 'pass' && (result.item_version < item.version || (other && (result.item_version !== item.version || item.merged.includes(result.item)))))
+    return 'pass-older'
   return result.state
 }
 

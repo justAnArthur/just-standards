@@ -53,7 +53,16 @@ import {
   syncRuns,
   transcriptOf,
 } from '../core/fix/index.ts'
-import { adoptionWarnings, checkSources, importProblems, modelProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
+import {
+  adoptionWarnings,
+  checkSources,
+  droppedWaivers,
+  importProblems,
+  modelProblems,
+  recipeProblems,
+  strictProblems,
+  taxonomyProblems,
+} from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
 import { env } from '../core/env/index.ts'
 
@@ -256,6 +265,8 @@ async function model(ws: Workspace) {
     workers: ws.workers,
     aliases: Object.fromEntries(ws.aliases),
     pack_aliases: Object.fromEntries(ws.packAliases),
+    // the old keys of items merged into another: their waivers don't carry over
+    merged: [...ws.packs.values()].flatMap(pack => pack.entries.flatMap(item => item.merged)).sort(),
   }
 }
 
@@ -315,7 +326,7 @@ async function main() {
     const modelled = await modelProblems(ws)
     const model = modelled.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
     const modelWarned = modelled.filter(finding => !finding.strict)
-    for (const warning of [...adoptionWarnings(ws), ...(ws.shadowed ?? [])]) console.error(`warning: ${warning}`)
+    for (const warning of [...adoptionWarnings(ws), ...droppedWaivers(ws), ...(ws.shadowed ?? [])]) console.error(`warning: ${warning}`)
     const strict = findings.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
     const warned = findings.filter(finding => !finding.strict)
     const report = (title: string, problems: string[]) => (problems.length ? [`${problems.length} ${title}:`, ...problems.map(p => `  ${p}`)] : [])

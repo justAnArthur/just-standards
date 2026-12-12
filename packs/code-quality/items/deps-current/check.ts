@@ -3,7 +3,7 @@ import { above, type Checkout, checkout, isOutcome } from 'just-standards/sdk/ch
 import { listed } from 'just-standards/sdk/exec'
 import { npmLatest, scopedLatest, scopeRegistries, Unreadable } from 'just-standards/sdk/npm'
 import { pool } from 'just-standards/sdk/site'
-import { lockfilesFor, manifestsOf, readLockfile } from '../../lockfiles.ts'
+import { lockfilesFor, manifestsOf, readLockfile } from 'just-standards/sdk/lockfiles'
 
 const SHOWN = 6
 /** Release lines behind npm latest that still pass: one. */

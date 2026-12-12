@@ -37,9 +37,9 @@ Packs are of three kinds (`kind` in `pack.yml`), so a pack answers one question:
 
 | Kind | Checked on | Built-in packs |
 |---|---|---|
-| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `legal-eu`, `content`, `brand`, `ops` |
+| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `lawful-eu`, `lawful-de`, `lawful-sk`, `content`, `brand`, `measurement` |
 | `vertical` | the live URL, only when the site has the feature | `i18n` (more than one language), `local-business` (places to visit) |
-| `implementation` | the repo | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
+| `implementation` | the repo | `security-source`, `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
 
 Inside a pack, items sit in **groups**: a group is one fix site (`security/headers` is one `headers()` block). The key stays `pack/item`; the group is a field.
 
@@ -58,6 +58,7 @@ implies: []                       # passing this makes those not applicable (a s
 fix: auto                         # auto | propose: propose never writes code, it files a proposal
 layer: site                       # site | toolkit | ui | cms-content | infra | person: who owns the fix
 aliases: [website/og-image]       # keys it had before it moved
+merged: []                        # those aliases that were other items merged into it: their waivers don't carry over
 history: false                    # true when its check reads the repo's git history: the checkout is a full clone, never shallow
 ```
 
@@ -94,6 +95,8 @@ What a ratchet item must and mustn't do:
 
 **Moving an item.** Give it `aliases: [old/key]`. Saved results, waivers, `std:` labels, `requires` and `--item` find it by the old key, and a business adopting the old pack keeps getting it (`standards validate` warns, saying which packs to adopt and drop).
 
+**Merging items.** When another item is merged into this one, its key goes into `aliases` and also into `merged`. It still finds the item, but a waiver saved under it doesn't waive this one (it waived a narrower check; `standards validate` names it as dropped), and a pass saved under it never counts as this item's.
+
 ## The model
 
 Every pack and item says what it answers, why we may say it, where it applies, and where and how often it runs. `standards validate` holds every pack to this, built-in or from a pack source; loading never refuses an older pack, so a source can migrate at its own pace.
@@ -104,13 +107,13 @@ A pack answers one of eight questions, its `area` in `pack.yml`. Every item take
 
 | Area | What it answers | Built-in packs |
 |---|---|---|
-| `lawful` | Does it meet the law where it sells? | `legal-eu` |
+| `lawful` | Does it meet the law where it sells? | `lawful-eu`, `lawful-de`, `lawful-sk` |
 | `found` | Can search engines and AI agents find, read and cite it? | `seo`, `ai-visibility`, `sharing`, `i18n`, `local-business` |
 | `fast` | Does it load and respond fast for real visitors? | `performance` |
-| `safe` | Is it secure for its visitors and its owner? | `security` |
+| `safe` | Is it secure for its visitors and its owner? | `security` (the live site), `security-source` (the repo) |
 | `usable` | Can everyone use it, with any ability or device? | `accessibility` |
-| `trustworthy` | Is it honest, current and complete, and does it look the part? | `content`, `brand`, `ops` |
-| `converts` | Can a visitor do what the site is for? | none yet |
+| `trustworthy` | Is it honest, current and complete, and does it look the part? | `content`, `brand` |
+| `converts` | Can a visitor do what the site is for? | `measurement` |
 | `built-well` | Is the code maintainable and correct? (needs the repo) | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
 
 An item that belongs to another area moves to a pack of that area, with its old key in `aliases`. Tags stay, as topics to search and filter by.
@@ -237,7 +240,8 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `isPreview` (a URL on the deploy preview being checked), `get`, `timed` (a request and its time to first byte, its wait in the site's queue left out), `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types `closeBrowser` and `AXE_TAGS` (the axe tags the engine runs); `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub; `above(co, names)`: files above a monorepo app's folder (its workspace's lockfile, `.npmrc`) |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
-| `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
+| `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `perPayloadAppOrNa` (`na` when no app applies), `PayloadApp`, `codeOf`, `callArgs` (the `{…}` argument of each call to a function) |
+| `just-standards/sdk/lockfiles` | The versions a lockfile pins, without installing: `parseLockfile`, `readLockfile`, `lockfilesFor`, `lockfilesOf`, `LOCKFILES`, `markDev`; the package.json files asking for them: `manifestsOf`, `productionRoots` |
 | `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
 | `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
 | `just-standards/sdk/legal` | A site's legal pages, for any jurisdiction's pack: `readLegalPage`, `baselineOf` (a real page, not a soft 404), `matchIn` and `reads` (patterns per language), `legalNames`, `operatorNames`, `companyIds`, `validId`, `validVat`, `vatCandidate`, `emailsOf` (an e-mail address as written, in brackets against harvesters or behind Cloudflare's protection) and `cfDecode` (a Cloudflare-protected address), `readLanguage` (a page's language, its declared one unless the text plainly reads as the one its link expects), `rendersInBrowser` (an app shell or bot challenge, not a page to read)… |

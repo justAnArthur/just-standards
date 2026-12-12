@@ -65,27 +65,6 @@
       "nextjs/metadata-api"
     ]
   },
-  "https://nextjs.org/docs/app/getting-started/server-and-client-components": {
-    "sha256": "29ef7ac1cf6f24160ac3a0e08d044825c2e820ee5676b50fba3a2a066eec888c",
-    "checked_at": "2026-12-06T22:26:25.113Z",
-    "items": [
-      "nextjs/env-vars"
-    ]
-  },
-  "https://nextjs.org/docs/app/guides/data-security": {
-    "sha256": "5f18a11ca42a9b97edeb374a6fb5367d7d845ce2882f71b84ad7c55162512746",
-    "checked_at": "2026-12-06T22:26:25.426Z",
-    "items": [
-      "nextjs/env-vars"
-    ]
-  },
-  "https://nextjs.org/docs/app/guides/environment-variables": {
-    "sha256": "2fff89c32e915cc5b16890fbca1085da983d98e4255774b02b640eab50016d1b",
-    "checked_at": "2026-12-06T22:26:24.659Z",
-    "items": [
-      "nextjs/env-vars"
-    ]
-  },
   "https://nextjs.org/docs/app/guides/migrating-to-cache-components": {
     "sha256": "bd13df14960e9be6ae9ac9cd32b3cde4a476687a080ea58b705b24b93d0a2000",
     "checked_at": "2026-12-06T22:26:23.261Z",
@@ -97,7 +76,6 @@
     "sha256": "c1787e078ac9e9de310f405f2d7f6764434168df1e7bfe8cf78d1185d6251908",
     "checked_at": "2026-12-06T22:26:24.107Z",
     "items": [
-      "nextjs/env-vars",
       "nextjs/metadata-api",
       "nextjs/next-font",
       "nextjs/next-image",

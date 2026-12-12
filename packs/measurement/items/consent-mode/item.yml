@@ -1,0 +1,42 @@
+id: consent-mode
+version: 2
+title: Google tags start with Consent Mode v2 denied
+label: consent mode
+why: >-
+  without Consent Mode v2 defaults of "denied" before any choice, Google tags store and send identifiers before consent,
+  and since March 2024 Google Ads stops using conversions and audiences from the EEA that carry no consent signals
+applies_to: [website, webapp]
+group: measurement
+tags: [privacy]
+severity: should
+strength: substance
+scope: home
+layer: site
+fix: propose
+aliases: [eu-consumer/consent-mode, legal-eu/consent-mode]
+owner_role: marketing
+basis:
+  kind: source
+  sources:
+    - title: "Google Tag Platform: Set up consent mode on websites"
+      url: "https://developers.google.com/tag-platform/security/guides/consent"
+      type: official-docs
+    - title: "Google Tag Platform: Consent mode overview (consent types and how they affect tags)"
+      url: "https://developers.google.com/tag-platform/security/concepts/consent-mode"
+      type: official-docs
+    - title: "Google: EU user consent policy"
+      url: "https://www.google.com/about/company/user-consent-policy/"
+      type: official-docs
+    - title: "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
+      type: law
+      section: "Art. 5"
+jurisdictions: [eu]
+runs_on: anonymous
+cost: free
+interval: daily
+check:
+  kind: browser
+  pages: [/]
+  viewport: mobile
+  script: check.ts

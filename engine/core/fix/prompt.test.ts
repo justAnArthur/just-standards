@@ -11,7 +11,10 @@ let ws: Workspace
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'prompt-'))
-  await Bun.write(join(dir, 'businesses/acme.yml'), 'id: acme\nname: Acme\nassets:\n  - { id: site, kind: website, url: "https://acme.example" }\npacks: [seo]\n')
+  await Bun.write(
+    join(dir, 'businesses/acme.yml'),
+    'id: acme\nname: Acme\nassets:\n  - { id: site, kind: website, url: "https://acme.example" }\npacks: [seo]\n',
+  )
   ws = await loadWorkspace(dir)
 })
 afterAll(() => rm(dir, { recursive: true, force: true }))

@@ -1,0 +1,52 @@
+id: tracked-secrets
+version: 4
+title: No secret in any tracked file
+label: tracked secrets
+why: >-
+  A key committed to the repo, in a `.env` file or under any other name (`.env.example`, `config.json`, `.envrc`, a
+  source file), leaks to everyone who can read the repo and stays in its history. The threshold is no match, in any
+  tracked file, of a provider's credential format (AWS, GitHub, Stripe live, Slack, Google, OpenAI, Anthropic, npm,
+  SendGrid, private keys), no database URL with a password to a non-local host, no high-entropy value (20+
+  characters, 3.5+ bits per character) under a secret-sounding name in a config file (env files of any name, JSON,
+  YAML, TOML, INI), and no env file a program loads tracked at all (`.env`, `.env.local`, `.env_staging`,
+  `apps/web/.env.production`, fixtures included), whatever it holds: its values are the ones in use. Its examples
+  (`.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `.env.*.example`) are read like any config file. A
+  line marked `gitleaks:allow` is a known false positive. The evidence names the rule and the line, and for an env
+  file the names it sets that look like credentials, never a value.
+applies_to: [repo]
+group: secrets
+tags: [security]
+severity: must
+strength: substance
+scope: repo
+fix: auto
+layer: site
+aliases: [code-quality/tracked-secrets, code-quality/no-env, repo/no-env]
+# no-env checked less (a tracked env file only): its waivers don't waive this item
+merged: [code-quality/no-env, repo/no-env]
+basis:
+  kind: source
+  sources:
+    - title: "OWASP Secrets Management Cheat Sheet"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+      type: official-docs
+    - title: "GitHub Docs: Removing sensitive data from a repository"
+      url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+      type: official-docs
+    - title: "Next.js docs, Production Checklist (Security: add .env.* files to .gitignore)"
+      url: "https://nextjs.org/docs/app/guides/production-checklist"
+      type: official-docs
+      section: During development > Security
+    - title: "GitHub Docs: Supported secret scanning patterns"
+      url: "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns"
+      type: official-docs
+    - title: "Gitleaks (rules and gitleaks:allow)"
+      url: "https://github.com/gitleaks/gitleaks"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
+owner_role: engineering
+check:
+  kind: script

@@ -2,7 +2,7 @@ import { dirname, join, normalize } from 'node:path'
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { NESTED_SKIP } from '../../lockfiles.ts'
+import { NESTED_SKIP } from 'just-standards/sdk/lockfiles'
 import { isOwnSource } from '../../sources.ts'
 
 const SHOWN = 5

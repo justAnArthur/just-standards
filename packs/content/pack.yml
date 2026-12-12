@@ -1,7 +1,7 @@
 id: content
-version: 9
+version: 10
 title: Content
-description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
+description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
 area: trustworthy
 strict: true
@@ -21,7 +21,13 @@ items:
   - { id: hero, since: 2 }
   - no-placeholder
   - promo-freshness
+  # runtime
+  - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 10
+    date: 2026-12-12
+    change: moved
+    notes: "Moved from ops, which dissolves (standards-review/trustworthy.md, section 4), old key kept as an alias: ops/no-console-errors → content/no-console-errors (v2, nothing measured changed, still should), in its own group, runtime. A feature that broke silently (a form that doesn't send, a gallery that doesn't open) is what a site that looks finished and complete is about. A business adopting ops keeps getting it, and standards validate says to adopt content."
   - version: 9
     date: 2026-12-12
     change: [added, loosened, fixed-false-positive, severity, editorial]

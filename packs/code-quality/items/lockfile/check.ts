@@ -2,7 +2,7 @@ import { dirname } from 'node:path'
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome, trackedAbove } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { LOCKFILES, lockfilesOf, type Manifest, manifestsOf, readLockfile } from '../../lockfiles.ts'
+import { LOCKFILES, lockfilesOf, type Manifest, manifestsOf, readLockfile } from 'just-standards/sdk/lockfiles'
 
 /** A version the registry serves: not a workspace link, a path, a git URL, a tarball or an alias to another package (a pnpm `catalog:` range is the registry's, set in pnpm-workspace.yaml). */
 const REGISTRY = (spec: string) => !/^(workspace:|file:|link:|portal:|npm:|git|github:|https?:)|\//.test(spec.trim())

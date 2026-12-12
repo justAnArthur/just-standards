@@ -179,7 +179,7 @@ test('junk: a phone number alone is not the e-mail address the e-Commerce Direct
   expect(factGaps(facts)).toEqual(['no e-mail address (only a phone): Directive 2000/31/EC Art. 5(1)(c) asks for one'])
 })
 
-test('met: a full operator block passes on the judge\'s verdict, quoting the operator', async () => {
+test("met: a full operator block passes on the judge's verdict, quoting the operator", async () => {
   const fixture = serve({ '/': page(FOOTER) })
   const judge = await fakeJudge({ state: 'pass', evidence: 'Acme Rent s.r.o. is named with its address, IČO and e-mail.', quote: 'Acme Rent s.r.o.' })
   try {

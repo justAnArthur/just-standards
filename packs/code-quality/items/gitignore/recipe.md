@@ -4,7 +4,7 @@ The check passes on the PR's branch: the repo's `.gitignore` ignores env files (
 ## Make what is missing
 - **Start from the root `.gitignore`:** the github/gitignore template for the main language, plus `.env*` with `!.env.example`, `node_modules/`, the build output (`.next/`, `out/`, `dist/`, `build/` as the apps use them), `.DS_Store`, `.idea/`. Patterns without a leading slash match in every folder, so one root file covers a monorepo's apps.
 - **Untrack what is now ignored:** `git rm -r --cached node_modules .next` (or the folders the evidence names). Never delete the working copies.
-- **An env file that was tracked:** that is `secrets/no-env`; untrack it there and name the secrets to rotate.
+- **An env file that was tracked:** that is `security-source/tracked-secrets`; untrack it there and name the secrets to rotate.
 
 ## Hand off only when
 Never: the ignore rules and the untracking are all in the repo.

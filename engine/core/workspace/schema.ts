@@ -504,6 +504,11 @@ const ItemFields = z.object({
   layer: Layer.default('site'),
   /** Keys this item had before it moved or merged (`website/og-image`): saved results, waivers, labels and `requires` still find it. */
   aliases: z.array(z.lazy(() => ItemKey)).default([]),
+  /**
+   * Those of `aliases` that were other items merged into this one, not this item under an older key: a waiver saved
+   * under one doesn't carry over (it waived a narrower check), and a pass saved under one never counts as this item's.
+   */
+  merged: z.array(z.lazy(() => ItemKey)).default([]),
   /** Why we may say it: its sources or a practice (see Basis). Shown to workers and in specs; its URLs are watched by `standards sources`. */
   basis: Basis.optional(),
   /** Older: the sources it follows, before `basis`. Read as they are; `standards validate` asks for a basis instead. */
