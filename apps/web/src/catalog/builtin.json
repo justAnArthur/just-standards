@@ -1847,17 +1847,17 @@
  },
  {
   "id": "ai-visibility",
-  "version": 9,
+  "version": 10,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
   "items": [
    {
     "id": "ai-crawlers",
-    "version": 3,
+    "version": 4,
     "title": "AI search crawlers and assistants are let in",
     "label": "AI crawlers",
-    "why": "ChatGPT, Claude and Perplexity only cite and recommend sites their search crawlers can index and their assistants can fetch when a person asks; a robots.txt rule takes the site out of their answers, and so does a CDN's \"block AI bots\" switch, which the checker can't tell from a firewall refusing an impersonator (it doesn't come from the crawlers' addresses), so a refusal to some crawlers is reported and to all of them is an error. Training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) are the owner's choice and are reported, never required",
+    "why": "ChatGPT, Claude and Perplexity only cite and recommend sites their search crawlers can index and their assistants can fetch when a person asks; a robots.txt rule takes the site out of their answers, and so does a CDN's \"block AI bots\" switch, which the checker can't tell from a firewall refusing an impersonator (it doesn't come from the crawlers' addresses), so a refusal to some crawlers is left to a person and to all of them is an error. A ChatGPT-User block is reported, not failed, since OpenAI says robots.txt may not apply to it and it doesn't decide what ChatGPT search shows. Training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) are the owner's choice and are reported, never required",
     "applies_to": [
      "website"
     ],
@@ -1866,7 +1866,7 @@
      "ai",
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -1948,7 +1948,7 @@
    },
    {
     "id": "llms-txt",
-    "version": 3,
+    "version": 4,
     "title": "llms.txt",
     "label": "llms.txt",
     "why": "AI tools and agents get a short, curated map of the site instead of crawling it blind",
@@ -2083,7 +2083,7 @@
    },
    {
     "id": "server-rendered",
-    "version": 5,
+    "version": 6,
     "title": "The content is in the HTML as served",
     "label": "server-rendered",
     "why": "most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines",
@@ -2095,7 +2095,7 @@
      "ai",
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -2225,6 +2225,17 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "loosened",
+     "tightened",
+     "fixed-false-positive"
+    ],
+    "notes": "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: ai-crawlers v4 (6 met, 3 not met); server-rendered v6 (6 met, 2 not met). ai-crawlers (loosened): ChatGPT-User shut out by robots.txt is reported, not failed: OpenAI's bots page (re-read, lock updated) says robots.txt rules may not apply to it and it isn't used to decide what appears in ChatGPT search. (tightened) A refusal or challenge to some crawlers' user agents from the checker, or a browser turned away so cloaking can't be compared, is left to a person (manual), never a pass. llms-txt v4 (fixed-false-positive): the file read is the most specific one that covers the asset, under its own path first and then each parent's up to /llms.txt, as llms.txt says (\"a file covers the URLs under its path, and where more than one file applies, agents should use the most specific one\"). server-rendered (tightened): short pages a visit had no time to render are left to a person (manual), never a pass."
+   },
    {
     "version": 9,
     "date": "2026-12-12",
@@ -4432,7 +4443,7 @@
  },
  {
   "id": "i18n",
-  "version": 9,
+  "version": 10,
   "title": "Languages",
   "description": "For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.",
   "kind": "vertical",
@@ -4507,7 +4518,7 @@
    },
    {
     "id": "hreflang",
-    "version": 4,
+    "version": 5,
     "title": "Language versions point at each other",
     "label": "hreflang",
     "why": "hreflang sends a searcher to the page in their language; one-way, broken or misspelled alternates are ignored, and the wrong language ranks",
@@ -4519,7 +4530,7 @@
      "i18n",
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -4570,7 +4581,7 @@
    },
    {
     "id": "locales-reachable",
-    "version": 6,
+    "version": 7,
     "title": "Every language the site offers has a working home page",
     "label": "locales reachable",
     "why": "a language in the switcher or the hreflang alternates whose home is a 404, an error or a page in another language sends visitors and search engines to a dead end",
@@ -4581,7 +4592,7 @@
     "tags": [
      "i18n"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -4762,6 +4773,15 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "fixed-false-positive"
+    ],
+    "notes": "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: hreflang v5 (3 met, 2 not met, a false positive on apple (fixed)); locales-reachable v7 (5 met, 0 not met, a false positive on apple (fixed)). hreflang and locales-reachable (fixed-false-positive): a product called Mac is no Macedonian home: the engine reads a three-letter code as a language only when the language has no two-letter code (RFC 5646 §2.2.1), so apple.com's /mac/ link no longer declares a language. The Google multi-regional sites guide was re-read (it still says to let the user switch language and not to redirect by guessed language, and that Google reads the visible content's language) and its lock updated."
+   },
    {
     "version": 9,
     "date": "2026-12-12",
@@ -5717,7 +5737,7 @@
  },
  {
   "id": "local-business",
-  "version": 7,
+  "version": 8,
   "title": "Local business",
   "description": "What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.",
   "kind": "vertical",
@@ -5851,7 +5871,7 @@
    },
    {
     "id": "locations-schema",
-    "version": 3,
+    "version": 4,
     "title": "Every location is a LocalBusiness in JSON-LD",
     "label": "locations schema",
     "why": "search engines and maps read a branch's address, phone, position and hours from LocalBusiness structured data (AutoRental for car rental); without it, a branch shows up with wrong or missing hours, or not at all",
@@ -5862,7 +5882,7 @@
     "tags": [
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -5989,6 +6009,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": "severity",
+    "notes": "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: locations-schema v4 (no labels: no site in the corpus has locations). schema.org specialOpeningHoursSpecification, AutoRental and LocalBusiness, and Google's Maps URLs guide were re-read (they still say what the items cite) and their locks updated."
+   },
    {
     "version": 7,
     "date": "2026-12-12",
@@ -10699,7 +10725,7 @@
  },
  {
   "id": "seo",
-  "version": 9,
+  "version": 10,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -10783,7 +10809,7 @@
    },
    {
     "id": "canonical-self",
-    "version": 3,
+    "version": 4,
     "title": "A page's canonical names the page itself",
     "label": "canonical",
     "why": "the canonical tells search engines which URL ranks; one naming another page hands that page's ranking away (a layout's canonical to the home page drops every other page from search), and two that differ are both ignored. None is required, since search engines then pick one themselves, so a missing or relative canonical is reported to improve, not failed",
@@ -10794,7 +10820,7 @@
     "tags": [
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -10898,7 +10924,7 @@
    },
    {
     "id": "indexable",
-    "version": 3,
+    "version": 4,
     "title": "Pages in the sitemap can be indexed",
     "label": "indexable",
     "why": "a stray noindex (often left from staging) silently drops pages from search while the sitemap still asks for them",
@@ -10909,7 +10935,7 @@
     "tags": [
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -10963,7 +10989,7 @@
    },
    {
     "id": "internal-links",
-    "version": 4,
+    "version": 5,
     "title": "Internal links lead somewhere",
     "label": "internal links",
     "why": "a link to a 404 or a 5xx, or one that redirects past the 10 hops Google's crawlers follow, is a dead end for visitors and crawlers alike; a chain of redirects that ends on a page is slower and wastes crawl budget, so it is reported to improve",
@@ -10974,7 +11000,7 @@
     "tags": [
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -11038,7 +11064,7 @@
    },
    {
     "id": "robots",
-    "version": 5,
+    "version": 6,
     "title": "robots.txt lets search crawlers in",
     "label": "robots + sitemap",
     "why": "a site-wide Disallow, or a robots.txt that answers 5xx (which crawlers read as disallow all), hides the site from search, and a page the sitemap lists that robots.txt disallows can never be indexed. Naming the sitemap helps crawlers find every page and is reported when missing or broken",
@@ -11049,7 +11075,7 @@
     "tags": [
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "sitemap",
     "implies": [],
@@ -11271,7 +11297,7 @@
    },
    {
     "id": "descriptions",
-    "version": 2,
+    "version": 3,
     "title": "Every page has its own description",
     "label": "descriptions",
     "why": "search engines show the description under the title when it fits the query; a missing or shared one gets replaced by a random snippet",
@@ -11320,7 +11346,7 @@
        "unique": true,
        "differs_from": [
         {
-         "select": "head > title"
+         "select": "head > title, html > title"
         },
         {
          "select": "meta[property=\"og:site_name\"]",
@@ -11489,7 +11515,7 @@
    },
    {
     "id": "titles",
-    "version": 3,
+    "version": 4,
     "title": "Every page has its own title",
     "label": "titles",
     "why": "the title is the blue link in search results, the name an AI answer gives a page and the tab's name; a page without one, with a placeholder, or with one template title on every page names nothing (WCAG 2.4.2 asks every page for a title that describes it). Google sets no length, so a long or short title is reported to improve, not failed",
@@ -11501,7 +11527,7 @@
      "seo",
      "sharing"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "format",
     "scope": "crawl",
     "implies": [],
@@ -11740,10 +11766,10 @@
    },
    {
     "id": "faq",
-    "version": 3,
+    "version": 4,
     "title": "FAQ markup says what the page says",
     "label": "faq schema",
-    "why": "search engines and AI answers quote FAQPage questions and answers as the site's own words; markup whose answers aren't on the page is spam to Google and a wrong answer in an AI summary",
+    "why": "FAQPage markup states the page's questions and answers as the site's own words for any reader of structured data; Google's structured data guidelines forbid marking up what readers of the page can't see, and markup whose answers aren't on the page tells machines something the page doesn't. Google no longer shows FAQ rich results (since May 2026), so this is about the markup being true, not a search feature",
     "applies_to": [
      "website"
     ],
@@ -11763,9 +11789,10 @@
      "kind": "source",
      "sources": [
       {
-       "title": "Google Search Central: FAQ (FAQPage, Question, Answer) structured data",
-       "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage",
-       "type": "official-docs"
+       "title": "Google Search Central: General structured data guidelines (don't mark up content that is not visible to readers of the page)",
+       "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies",
+       "type": "official-docs",
+       "section": "Quality guidelines"
       },
       {
        "title": "schema.org: FAQPage",
@@ -11818,8 +11845,8 @@
     "fix": "auto",
     "sources": [
      {
-      "title": "Google Search Central: FAQ (FAQPage, Question, Answer) structured data",
-      "url": "https://developers.google.com/search/docs/appearance/structured-data/faqpage"
+      "title": "Google Search Central: General structured data guidelines (don't mark up content that is not visible to readers of the page)",
+      "url": "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
      },
      {
       "title": "schema.org: FAQPage",
@@ -11911,6 +11938,17 @@
   "verified": false,
   "changelog": [
    {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "fixed-false-positive",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: canonical-self v4 (24 met, 0 not met); indexable v4 (6 met, 3 not met); internal-links v5 (5 met, 1 not met); robots v6 (5 met, 4 not met); titles v4 (6 met, 2 not met). canonical-self (fixed-false-positive, the other way: a miss): a page found by a link whose canonical names another URL is judged, though the crawl keeps such pages out of page standards, so a canonical to a URL answering 404 (danluu.com/simple-architectures/) fails. titles (fixed-false-positive): a link that lands on another host (lidl's /mla/ redirects to the sign-in page of accounts.lidl.com) isn't the site's page: the engine's crawl sample leaves it out. titles (fixed-false-positive): a <title> right in <html>, in a page that leaves <head> out as HTML allows (danluu.com's posts), is the page's title; a page served as a shell that JavaScript draws, title and all, is left to a person (manual), since Google renders JavaScript and reads a title a script sets (JavaScript SEO basics), and a site of shells is an error. indexable: what Googlebot gets from a page that refused the checker is left to a person (manual: Search Console's URL Inspection), never a pass. descriptions v3 (tightened): the title it must differ from is found in a page without <head> too. faq v4 (editorial): Google removed the FAQ rich result and its documentation (May 2026); the basis is Google's general structured data guidelines (don't mark up content readers of the page can't see) and schema.org FAQPage; the check is unchanged. Sources re-read and their locks updated: build-sitemap, schema.org BreadcrumbList, Organization and FAQPage."
+   },
+   {
     "version": 9,
     "date": "2026-12-12",
     "change": "editorial",
@@ -11969,14 +12007,14 @@
  },
  {
   "id": "sharing",
-  "version": 7,
+  "version": 8,
   "title": "Sharing",
   "description": "What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.",
   "kind": "outcome",
   "items": [
    {
     "id": "og-image",
-    "version": 4,
+    "version": 5,
     "title": "Every page shares a real picture",
     "label": "og:image",
     "why": "a link shared on LinkedIn, X, Slack or iMessage shows a picture instead of a bare URL; a missing og:image (one of the protocol's four required properties), one that doesn't answer, isn't an image, is over 5 MB or is a blank placeholder shows nothing. Its shape and a card per kind of page are sharing/og-image-shape",
@@ -12122,7 +12160,7 @@
    },
    {
     "id": "og-tags",
-    "version": 4,
+    "version": 5,
     "title": "Every page's Open Graph names that page",
     "label": "og tags",
     "why": "a share card takes its title, link and type from Open Graph; one that names another URL (a staging host, the home page) counts shares for the wrong page and sends people there, and a placeholder or the site name shows instead of the page. A tag left out makes the platform fall back to the page's own title, URL and description (the protocol reads a missing og:type as website), so it is reported to improve, as are the description, site name, locale and X's large card",
@@ -12135,7 +12173,7 @@
      "sharing",
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -12198,6 +12236,15 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 8,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "tightened"
+    ],
+    "notes": "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: og-tags v5 (6 met, 1 not met). og-image stays must: 6 confirmed met and 9 not met, no false positive. og-image v5 (tightened): a picture that answered 401 or 403 to the checker is left to a person (manual: a platform's share preview), never a pass; the evidence says which pictures were read."
+   },
    {
     "version": 7,
     "date": "2026-12-12",
