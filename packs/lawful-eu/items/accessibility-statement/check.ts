@@ -1,7 +1,7 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
 import { salesSign } from '../../sells.ts'
-import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage } from 'just-standards/sdk/legal'
+import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, rendersInBrowser } from 'just-standards/sdk/legal'
 
 const SHOWN = 4
 /** Fewer words than this is a badge or a sentence, not a statement. */
@@ -9,7 +9,7 @@ export const MIN_WORDS = 120
 
 /** What the link to the statement says, by text or by its path. */
 const LINK =
-  /accessib|a11y|prístupnos|pristupnos|přístupnost|barrierefrei|aðgengi|tilgængelighed|tilgaengelighed|accessibilit|accesibilidad|accessibilità|dostępnoś|akadálymentes|wcag/i
+  /accessib|a11y|prístupnos|pristupnos|přístupnost|barrierefreiheit|aðgengi|tilgængelighed|tilgaengelighed|accessibilit|accesibilidad|accessibilità|dostępnoś|akadálymentes|wcag/i
 /** The standard or the law it is measured against. */
 const STANDARD = /WCAG|EN\s?301\s?549|2019\/882|accessibility act|351\/2022|zákon\S* o prístupnosti|barrierefreiheitsstärkungsgesetz|\bBFSG\b|BITV/i
 /** How far the service conforms: fully, partly, or not. */
@@ -61,6 +61,11 @@ export default async function accessibilityStatement({ asset }: Context): Promis
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
   if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (await rendersInBrowser(home.html))
+    return {
+      state: 'error',
+      evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
+    }
   const sells = await salesSign(home.html, await linksOf(home.html, home.final))
   if (!sells)
     return {

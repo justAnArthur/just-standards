@@ -28,8 +28,13 @@ test('reads a button and the labels of other languages, and not the withdrawal i
   ).toEqual([])
 })
 
-test('a site that shows no sign of selling is not applicable', async () => {
-  const brochure = serve({ '/': page('Architekturbüro in Köln', '<a href="/impressum">Impressum</a>') })
+test('a site that shows no sign of selling is not applicable: an article slug about prizes is not a price list', async () => {
+  const brochure = serve({
+    '/': page(
+      'Architekturbüro in Köln',
+      '<a href="/impressum">Impressum</a> <a href="/wissenswertes/preise-und-auszeichnungen-fuer-uns">Unsere Auszeichnungen</a>',
+    ),
+  })
   expect(await withdrawalFunction(brochure.ctx())).toEqual({ state: 'na', evidence: expect.stringContaining('no distance contracts to withdraw from') })
 })
 

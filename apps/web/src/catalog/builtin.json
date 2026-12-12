@@ -3407,6 +3407,7 @@
     "manual": [
      "a sole trader's or freelancer's own name, which the check can't tell from other words when no legal form is written",
      "a second quick way to reach the operator besides e-mail (a phone, a form), the supervisory authority where the activity needs a licence, and the chamber, professional title and rules of a regulated profession (§ 5(1) Nr. 2, 3, 5)",
+     "the register court beside the register number (Amtsgericht Hamburg, often written \"AG Hamburg\")",
      "a GmbH or AG that states its capital also states unpaid contributions (§ 5(1) Nr. 1)"
     ],
     "requires": [],
@@ -3519,7 +3520,7 @@
     "version": 1,
     "date": "2026-12-12",
     "change": "added",
-    "notes": "First version. impressum (must): every page reaches an imprint (DDG § 5) that names the operator with its legal form, an address with a postcode, an e-mail address, the representative of a company, and its register and number. dispute-resolution (should): the site says whether the operator takes part in consumer dispute resolution (VSBG § 36)."
+    "notes": "First version. impressum (must): every page reaches an imprint (DDG § 5) that names the operator with its legal form, an address with a postcode, an e-mail address, the representative of a company, and its register and number. dispute-resolution (should): the site says whether the operator takes part in consumer dispute resolution (VSBG § 36). Both report an app shell rendered in the browser as 'couldn't check'."
    }
   ],
   "strict": true,
@@ -3809,7 +3810,7 @@
    },
    {
     "id": "privacy",
-    "version": 3,
+    "version": 4,
     "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
     "label": "privacy policy",
     "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
@@ -4129,7 +4130,7 @@
      "tightened",
      "editorial"
     ],
-    "notes": "Split from legal-eu (v8) by jurisdiction; old keys kept as aliases. Moved, nothing measured changed: legal-eu/cookie-consent → lawful-eu/cookie-consent, legal-eu/privacy → lawful-eu/privacy (editorial: a manual list of what the check never reads). company v4 (tightened): the operator's e-mail address is required, as Directive 2000/31/EC Art. 5(1)(c) asks, and read when obfuscated (info [at] example.com) or behind Cloudflare's e-mail protection; a phone alone no longer counts; its basis cites the EU law only (the Slovak and German transpositions are in lawful-sk and lawful-de). terms v5 (fixed-false-positive): a site that shows no sign of selling (no price, cart, checkout, booking, pricing page or Product/Offer data) is not applicable, where it used to fail for linking no terms: no law asks a brochure site for terms. accessibility-statement v4 (loosened): applies only to a site that sells, the e-commerce services the European Accessibility Act covers (Art. 2(2)(f)), not applicable elsewhere; its basis cites the EAA's Art. 13 and Annex V, without the Slovak act. Added consent-withdrawal (should): after accepting cookies, a way to change the choice stays on the page (GDPR Art. 7(3)). Added withdrawal-function (should): a site that sells shows the 'withdraw from contract here' function Directive 2011/83/EU Art. 11a asks for since 19 June 2026."
+    "notes": "Split from legal-eu (v8) by jurisdiction; old keys kept as aliases. Moved, nothing measured changed: legal-eu/cookie-consent → lawful-eu/cookie-consent (editorial: EDPB 2/2023 and CNIL sources, a manual list of what the check never reads). privacy v4 (fixed-false-positive), moved from legal-eu/privacy: a page whose <html lang> contradicts its text (lang=\"en\" on a Slovak page) is read in the language of its text, where its policy failed as 'not in en'; and a home page that is an app shell rendered in the browser is 'couldn't check' (error), where every page failed for linking no policy. The same two fixes hold in terms, company, accessibility-statement and withdrawal-function. company v4 (tightened): the operator's e-mail address is required, as Directive 2000/31/EC Art. 5(1)(c) asks, and read when obfuscated (info [at] example.com) or behind Cloudflare's e-mail protection; a phone alone no longer counts; its basis cites the EU law only (the Slovak and German transpositions are in lawful-sk and lawful-de). terms v5 (fixed-false-positive): a site that shows no sign of selling (no price, cart, checkout, booking, pricing page or Product/Offer data, read from link texts of up to 40 characters and path segments of up to 20, short words whole) is not applicable, where it used to fail for linking no terms: no law asks a brochure site for terms. accessibility-statement v4 (loosened): applies only to a site that sells, the e-commerce services the European Accessibility Act covers (Art. 2(2)(f)), not applicable elsewhere; its basis cites the EAA's Art. 13 and Annex V, without the Slovak act; a German link counts only for \"Barrierefreiheit\", not any word starting \"barrierefrei\" (a bathroom). Added consent-withdrawal (should): after accepting cookies, a way to change the choice stays on the page (GDPR Art. 7(3)). Added withdrawal-function (should): a site that sells shows the 'withdraw from contract here' function Directive 2011/83/EU Art. 11a asks for since 19 June 2026."
    }
   ],
   "strict": true,
@@ -4238,7 +4239,7 @@
      "moved",
      "fixed-false-positive"
     ],
-    "notes": "Split from legal-eu (v8): legal-eu/adr → lawful-sk/adr, its old keys kept as aliases. adr v4 (fixed-false-positive): a link to the closed EU ODR platform is named in the evidence but no longer fails on its own; the item fails only when no sentence names an ADR body (zákon č. 108/2024 § 5(1)(q) and (3)). Its judge reads Slovak ADR bodies only, and its basis is the Slovak act (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR; Slovakia obliges every trader)."
+    "notes": "Split from legal-eu (v8): legal-eu/adr → lawful-sk/adr, its old keys kept as aliases. adr v4 (fixed-false-positive): a link to the closed EU ODR platform is named in the evidence but no longer fails on its own; the item fails only when no sentence names an ADR body (zákon č. 108/2024 § 5(1)(q) and (3)); a notice that names the SOI with its web address passes without the judge; an app shell rendered in the browser is 'couldn't check'. Its judge reads Slovak ADR bodies only, and its basis is the Slovak act (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR; Slovakia obliges every trader)."
    }
   ],
   "strict": true,

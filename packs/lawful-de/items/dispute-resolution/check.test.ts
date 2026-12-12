@@ -55,3 +55,21 @@ test('junk: only the ODR link, and a heading "Streitschlichtung" without the sta
     evidence: expect.stringContaining('no page says whether the operator takes part in consumer dispute resolution'),
   })
 })
+
+test('the statements of real imprints and terms: in the third person, and on "Schlichtungsverfahren"', async () => {
+  const sentences = await statements([
+    {
+      url: 'https://acme.de/impressum',
+      html: page(
+        '<p>Gemäß § 36 Verbraucherstreitbeilegungsgesetz (VSBG) weisen wir darauf hin, dass die Acme Handels GmbH nicht an einem Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teilnimmt und hierzu auch nicht verpflichtet ist.</p>',
+      ),
+    },
+    {
+      url: 'https://acme.de/agb',
+      html: page(
+        '<p>Wir sind immer bemüht, Meinungsverschiedenheiten einvernehmlich beizulegen. Darüber hinaus haben wir uns entschieden, nicht an einem Schlichtungsverfahren teilzunehmen.</p>',
+      ),
+    },
+  ])
+  expect(sentences.map(entry => entry.page)).toEqual(['/impressum', '/agb'])
+})

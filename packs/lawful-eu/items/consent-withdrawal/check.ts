@@ -79,17 +79,17 @@ function reopenControl({ selectors, reopen }: { selectors: string[]; reopen: str
   return undefined
 }
 
-/** In the page: the first link on the same site to its cookie or privacy policy. */
+/** In the page: a link on the same site to its cookie policy, else to its privacy policy. */
 function policyLink(policy: string) {
   const pattern = new RegExp(policy, 'i')
+  const found: { url: string; cookies: boolean }[] = []
   for (const link of document.querySelectorAll('a[href]')) {
-    const href = link.getAttribute('href') ?? ''
-    const url = new URL(href, location.href)
+    const url = new URL(link.getAttribute('href') ?? '', location.href)
     if (url.origin !== location.origin) continue
-    const text = String(link.textContent ?? '').toLowerCase()
-    if (pattern.test(text) || pattern.test(url.pathname)) return url.href
+    const text = `${String(link.textContent ?? '')} ${url.pathname}`.toLowerCase()
+    if (pattern.test(text)) found.push({ url: url.href, cookies: /cookie/.test(text) })
   }
-  return undefined
+  return (found.find(entry => entry.cookies) ?? found[0])?.url
 }
 
 const lookFor = (page: Page) => page.evaluate(reopenControl, { selectors: MANAGER_SELECTORS, reopen: REOPEN.source }).catch(() => undefined)

@@ -1,7 +1,7 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
-import { companyIds, emailsOf, legalNameBefore, legalNames, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
+import { companyIds, emailsOf, legalNameBefore, legalNames, rendersInBrowser, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
@@ -129,6 +129,11 @@ export default async function companyIdentity(ctx: Context): Promise<Outcome> {
   if (!urls) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
   const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
   const home = pages[0]?.html ?? ''
+  if (await rendersInBrowser(home))
+    return {
+      state: 'error',
+      evidence: `${urls[0]} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
+    }
   const site = home.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']+)/i)?.[1] ?? home.match(/<title>([^<]*)<\/title>/i)?.[1] ?? ''
   const facts = await factsOf(site.trim().slice(0, 120), pages)
   const read = `(read ${urls.map(pathOf).join(', ')})`

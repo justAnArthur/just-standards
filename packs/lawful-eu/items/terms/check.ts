@@ -1,6 +1,7 @@
 import type { Context, Outcome } from 'just-standards/sdk'
-import { htmlOf, langOf, legalLinks, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
-import { baselineOf, type LegalPage, type Lexicon, matchIn, readLegalPage, reads } from 'just-standards/sdk/legal'
+import { htmlOf, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standards/sdk/links'
+import { baselineOf, type LegalPage, type Lexicon, matchIn, readLanguage, readLegalPage, reads, rendersInBrowser } from 'just-standards/sdk/legal'
+import { legalLinksOf } from '../../language.ts'
 import { salesSign } from '../../sells.ts'
 
 export { salesSign }
@@ -77,7 +78,8 @@ export const TOPICS: Record<string, Lexicon> = {
 export function termsGaps(page: Extract<LegalPage, { text: string }>, lang: string | undefined) {
   const gaps: string[] = []
   if (page.words < MIN_WORDS) gaps.push(`${page.words} words, under ${MIN_WORDS}`)
-  if (lang && page.lang && page.lang !== lang) gaps.push(`is in ${page.lang}, not ${lang}`)
+  const read = lang ? readLanguage(page.html, page.text, lang) : page.lang
+  if (lang && read && read !== lang) gaps.push(`is in ${read}, not ${lang}`)
   return gaps
 }
 
@@ -91,7 +93,11 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const home = await htmlOf(asset.url)
   if (!home) return { state: 'error', evidence: `${asset.url} did not answer 200` }
-  const lang = langOf(home.html)
+  if (await rendersInBrowser(home.html))
+    return {
+      state: 'error',
+      evidence: `${home.final} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
+    }
   const links = await linksOf(home.html, home.final)
   const sells = await salesSign(home.html, links)
   if (!sells)
@@ -99,7 +105,7 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
       state: 'na',
       evidence: 'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no terms are asked of it',
     }
-  const { named, also } = legalLinks(links, TERMS, TERMS_HREF, lang, NOT_TERMS)
+  const { named, also, lang } = await legalLinksOf(home.html, links, TERMS, TERMS_HREF, NOT_TERMS)
   if (named.length === 0) {
     const elsewhere = also[0] ? `; it links "${also[0].text}", not in ${lang}` : ''
     return {

@@ -1,7 +1,7 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
 import { visibleText } from 'just-standards/sdk/text'
-import { baselineOf, emailsOf, type LegalPage, legalNames, readLegalPage, validVat } from 'just-standards/sdk/legal'
+import { baselineOf, emailsOf, legalNames, type LegalPage, readLegalPage, rendersInBrowser, validVat } from 'just-standards/sdk/legal'
 
 const SHOWN = 3
 /** How a link to the imprint is labelled, or its path: Impressum, Imprint, Anbieterkennzeichnung, Legal notice. */
@@ -15,21 +15,25 @@ const REGISTERED = /GmbH|\bUG\b|\bAG\b|\bSE\b|\bKG\b|\bOHG\b|\be\.\s?K\.|\beG\b|
 const REPRESENTATIVE =
   /geschäftsführ|vertreten durch|vertretungsberechtigt|vorstand|inhaber(?:in)?\b|komplementär|managing director|represented by|\bceo\b|director/i
 const REGISTER_NUMBER = /\b(?:HRB|HRA|GnR|GsR|VR|PR)\s*:?\s*\d{1,6}(?:\s?[A-Z]{1,2}\b)?/
-const REGISTER_COURT =
-  /amtsgericht|registergericht|handelsregister|vereinsregister|genossenschaftsregister|partnerschaftsregister|register court|commercial register/i
 const VAT_ID = /(?:USt\.?-?Id(?:Nr)?\.?|Umsatzsteuer-?Identifikationsnummer|VAT(?:\s?ID|\s?No\.?)?)\s*[:.]?\s*([A-Z]{2}(?:[\s.]?[\dA-Z]){2,14})(?![\dA-Z])/
-/** Headings a name with a legal form may run back over: "Impressum Acme GmbH", "Angaben gemäß § 5 DDG Acme GmbH". */
-const HEADING = /^(?:(?:impressum|imprint|anbieterkennzeichnung|angaben|gemäß|nach|ddg|tmg|§|\d+)\s+)+/i
+/**
+ * Headings a name with a legal form may run back over, up to the last of them: "Hilfe Impressum Acme GmbH", "Angaben
+ * gemäß § 5 DDG Acme GmbH", "Impressum Verantwortlich Acme GmbH".
+ */
+const HEADING = /^.*(?<!\p{L})(?:impressum|imprint|anbieterkennzeichnung|verantwortlich|herausgeber|anbieter|betreiber|ddg|tmg)(?!\p{L})[:\s]+/iu
+/** German legal forms: the operator of a German site is the first company named with one, not a processor it names. */
+const GERMAN_FORM = /GmbH|\bUG\b|\bAG\b|\bSE\b|\bKG\b|\bOHG\b|\be\.\s?K\.|\beG\b|\be\.\s?V\.|KGaA|PartG/
 
 /** What an imprint page lacks of what § 5 DDG asks and the check can read; empty when it holds all of it. */
 export function imprintGaps(text: string, html: string) {
   const gaps: string[] = []
-  const company = legalNames(text)[0]?.replace(HEADING, '')
+  const named = legalNames(text)
+  const company = (named.find(name => GERMAN_FORM.test(name)) ?? named[0])?.replace(HEADING, '')
   if (!POSTCODE.test(text)) gaps.push('no address with a postcode')
   if (emailsOf(text, html).length === 0) gaps.push('no e-mail address')
   if (company && LEGAL_PERSON.test(company) && !REPRESENTATIVE.test(text)) gaps.push(`names no representative of ${company} (Geschäftsführer, Vorstand)`)
-  if (company && REGISTERED.test(company) && !(REGISTER_NUMBER.test(text) && REGISTER_COURT.test(text)))
-    gaps.push(`gives no register and number for ${company} (Amtsgericht …, HRB …)`)
+  // HRB, HRA, VR… name the register by their prefix; the court is often written "AG Hamburg", which reads as a legal form
+  if (company && REGISTERED.test(company) && !REGISTER_NUMBER.test(text)) gaps.push(`gives no register number for ${company} (HRB …, HRA …)`)
   const vat = text.match(VAT_ID)?.[1]?.replace(/[\s.]/g, '')
   // text glued to the number ("DE123456789Impressum") is read off before it is judged
   if (vat && !validVat(vat) && !validVat(vat.replace(/[A-Z]+$/, ''))) gaps.push(`USt-IdNr. ${vat} is not in its format`)
@@ -47,6 +51,11 @@ export default async function impressum({ asset }: Context): Promise<Outcome> {
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
   if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (await rendersInBrowser(home.html))
+    return {
+      state: 'error',
+      evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
+    }
 
   const read = pages.filter(page => page.status === 200 && page.html)
   const linksFrom = new Map<string, string[]>()
