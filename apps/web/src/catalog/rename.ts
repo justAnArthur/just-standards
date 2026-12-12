@@ -165,12 +165,12 @@ async function applyMoves(tx: Tx, catalog: LoadedPack[], items: Record<string, s
         mine.some(move => move.kinds.includes(one.kind) && follows(one.id, move.source, before) && switchOf(one.id, move.from) !== false)
       // Without assets the business's own packs are what it follows.
       const wanted = theirs.length ? theirs.some(had) : mine.some(move => before.has(move.source))
-      const on = wanted ? true : before.has(into) ? undefined : false
+      // An owner's switch-off of the new pack stays: the moved item doesn't run there, as they chose. So no switch is
+      // ever overwritten: one is written only where none was.
+      const switchedOff = switches.some(row => row.pack === into && !row.on)
+      const on = wanted ? (switchedOff ? undefined : true) : before.has(into) ? undefined : false
       if (on !== undefined && on !== after.has(into)) {
-        await tx
-          .insert(businessPack)
-          .values({ businessId: id, pack: into, on })
-          .onConflictDoUpdate({ target: [businessPack.businessId, businessPack.pack], set: { on } })
+        await tx.insert(businessPack).values({ businessId: id, pack: into, on })
         if (on) after.add(into)
         else after.delete(into)
         renamed.businessPack++
@@ -179,12 +179,10 @@ async function applyMoves(tx: Tx, catalog: LoadedPack[], items: Record<string, s
       for (const one of theirs) {
         const is = follows(one.id, into, after)
         // An asset that had the item follows the new pack; one that didn't, and didn't follow it, still doesn't.
-        const next = had(one) ? (is ? undefined : true) : is && !follows(one.id, into, before) && kinds.has(one.kind) ? false : undefined
+        const off = switchedOff || switchOf(one.id, into) === false
+        const next = had(one) ? (is || off ? undefined : true) : is && !follows(one.id, into, before) && kinds.has(one.kind) ? false : undefined
         if (next === undefined) continue
-        await tx
-          .insert(assetStandard)
-          .values({ assetId: one.id, key: into, on: next })
-          .onConflictDoUpdate({ target: [assetStandard.assetId, assetStandard.key], set: { on: next } })
+        await tx.insert(assetStandard).values({ assetId: one.id, key: into, on: next })
         renamed.assetStandard++
       }
     }

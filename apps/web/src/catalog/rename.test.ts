@@ -199,3 +199,39 @@ test('a move reaches only the businesses and assets that had the item, not the o
   ])
   expect(await applyAliases(db, builtinPacks())).toEqual(nothing)
 })
+
+async function website(db: Db, accountId: string, businessId: string, assetId: string) {
+  await db.insert(schema.business).values({ id: businessId, accountId, slug: businessId, name: businessId })
+  await db.insert(schema.asset).values({ id: assetId, businessId, slug: assetId, kind: 'website', name: assetId })
+}
+
+test("an owner's switch-off of the pack an item moved to stays off, for a business and for an asset", async () => {
+  const db = await memoryDb()
+  await account(db, 'acct', ['seo', 'accessibility'])
+  await website(db, 'acct', 'b', 'b-site')
+  await website(db, 'acct', 'c', 'c-site')
+  await db.insert(schema.businessPack).values({ businessId: 'b', pack: 'accessibility', on: false })
+  await db.insert(schema.assetStandard).values({ assetId: 'c-site', key: 'accessibility', on: false })
+
+  await applyAliases(db, builtinPacks())
+  const accessibility = await db.select().from(schema.businessPack).where(eq(schema.businessPack.pack, 'accessibility'))
+  expect(accessibility.map(row => [row.businessId, row.on])).toEqual([['b', false]])
+  expect((await db.select().from(schema.assetStandard).where(eq(schema.assetStandard.key, 'accessibility'))).map(row => [row.assetId, row.on])).toEqual([
+    ['c-site', false],
+  ])
+  expect(await adoptedBy(db, 'acct')).toEqual(['accessibility', 'i18n', 'lawful-eu', 'seo'])
+})
+
+test('a pack an item moved to that the account already adopted: no second adoption, no switch', async () => {
+  const db = await memoryDb()
+  await account(db, 'acct', ['code-quality', 'security-source'])
+  await repoOf(db, 'acct', 'b', ['r'])
+
+  const renamed = await applyAliases(db, builtinPacks())
+  expect(renamed.adoption).toBe(0)
+  expect(renamed.businessPack).toBe(0)
+  expect(renamed.assetStandard).toBe(0)
+  expect(await adoptedBy(db, 'acct')).toEqual(['code-quality', 'security-source'])
+  expect(await db.select().from(schema.businessPack)).toEqual([])
+  expect(await db.select().from(schema.assetStandard)).toEqual([])
+})
