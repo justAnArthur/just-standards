@@ -1,7 +1,7 @@
 import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { fold } from 'just-standards/sdk/places'
 import { some } from 'just-standards/sdk/site'
-import { visibleText } from 'just-standards/sdk/text'
+import { type JsonLdNode, ownJsonLdNodes, visibleText } from 'just-standards/sdk/text'
 import { htmlPages, quote } from '../../shared.ts'
 
 /** The schema.org types of an article: a piece someone wrote, where a reader expects to see who. */
@@ -17,33 +17,7 @@ const ARTICLE = [
   'ReviewNewsArticle',
 ]
 
-/**
- * The page's own JSON-LD nodes: each block's top level and its `@graph`, plus a WebPage's `mainEntity`. Not every nested
- * node: a blog index lists its posts as BlogPosting items of an ItemList, and the index is no article.
- */
-export async function ownNodes(html: string): Promise<Record<string, unknown>[]> {
-  const nodes: Record<string, unknown>[] = []
-  const add = (value: unknown) => {
-    for (const node of Array.isArray(value) ? value : [value]) {
-      if (!node || typeof node !== 'object') continue
-      const record = node as Record<string, unknown>
-      nodes.push(record)
-      if (record['@graph']) add(record['@graph'])
-      if (record.mainEntity) add(record.mainEntity)
-    }
-  }
-  for (const block of await select(html, 'script[type="application/ld+json" i]')) {
-    try {
-      add(JSON.parse(block.text))
-    } catch {
-      // a block that doesn't parse declares nothing: seo/structured-data reports it
-    }
-  }
-  return nodes
-}
-
-const typesOf = (node: Record<string, unknown>) =>
-  (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]).map(type => String(type ?? '').replace(/^.*[/#]/, ''))
+const typesOf = (node: JsonLdNode) => (Array.isArray(node['@type']) ? node['@type'] : [node['@type']]).map(type => String(type ?? '').replace(/^.*[/#]/, ''))
 
 /** Markup a theme uses for the byline it shows, when no author is declared. */
 const BYLINE = '[rel~="author" i], [itemprop~="author" i], [class~="author" i], [class~="byline" i], [class*="post-author" i], [class*="entry-author" i]'
@@ -119,7 +93,7 @@ function nearHeadline(text: string) {
 
 /** What a page says about being an article and who wrote it. */
 export async function articleOf(html: string): Promise<Article> {
-  const articles = (await ownNodes(html)).filter(node => typesOf(node).some(type => ARTICLE.includes(type)))
+  const articles = (await ownJsonLdNodes(html)).filter(node => typesOf(node).some(type => ARTICLE.includes(type)))
   const meta = (await select(html, 'meta[name="author" i]')).flatMap(tag => authorNames(tag.attrs.content))
   const declared = [...new Set([...articles.flatMap(node => authorNames(node.author)), ...meta])]
   const area = await articleArea(html)

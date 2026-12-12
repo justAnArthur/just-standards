@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
-import { fakeJudge } from '../../judge.ts'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import hero, { firstScreen } from './check.ts'
 
 // The AI's verdict is not tested here (it needs `claude`; engine/core/checks/kinds/ai.test.ts tests what it is shown); the gate before it is.
@@ -50,8 +50,7 @@ afterAll(() => clear.server.stop(true))
 test('a visible heading and call to action the judge reads as clear pass', async () => {
   const judge = await fakeJudge({ state: 'pass', evidence: 'Car rental, for travellers, book a car.', quote: 'Car rental in Bratislava for travellers' })
   try {
-    const ctx = clear.ctx()
-    const outcome = await hero({ ...ctx, item: { ...ctx.item, dir: import.meta.dir, cost: 'model' } as typeof ctx.item })
+    const outcome = await hero(clear.ctx('/', { dir: import.meta.dir, cost: 'model' }))
     expect(outcome.state).toBe('pass')
   } finally {
     await judge.done()

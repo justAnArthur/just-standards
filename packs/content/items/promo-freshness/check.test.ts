@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html as page, site } from 'just-standards/sdk/testing/web'
-import { fakeJudge } from '../../judge.ts'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import promoFreshness, { offerPages, staleClaims } from './check.ts'
 
 // The AI's answer is not tested here (it needs `claude`); which pages it reads is.
@@ -57,8 +57,7 @@ afterAll(() => current.server.stop(true))
 test('a current offer the judge reads as current passes', async () => {
   const judge = await fakeJudge({ state: 'pass', evidence: 'The Christmas 2026 offer runs until 31 December 2026.', quote: 'Vianoce 2026' })
   try {
-    const ctx = current.ctx()
-    const outcome = await promoFreshness({ ...ctx, item: { ...ctx.item, dir: import.meta.dir, cost: 'model' } as typeof ctx.item }, now)
+    const outcome = await promoFreshness(current.ctx('/', { dir: import.meta.dir, cost: 'model' }), now)
     expect(outcome.state).toBe('pass')
     expect(outcome.evidence).toContain('(read /)')
   } finally {
