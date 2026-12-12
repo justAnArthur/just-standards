@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { manualOf } from '../../manual.ts'
 
 setDefaultTimeout(60_000)
 const available = await browserAvailable('accessibility/skip-link')
@@ -52,5 +53,11 @@ describe.skipIf(!available)('skip-link', () => {
       state: 'fail',
       evidence: expect.stringContaining('no skip link: the first Tab stop is "Fleet" (a → /fleet)'),
     })
+  })
+})
+
+describe('manual', () => {
+  test('a met result still lists what a person checks: the link text in the page language', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining("page's language")]))
   })
 })

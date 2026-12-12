@@ -21,9 +21,16 @@ basis:
     - title: "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text"
       url: "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
       type: spec
+      section: "SC 1.4.4"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.4.4"
 runs_on: anonymous
 cost: free
 interval: weekly
+manual:
+  - 'text enlarged to 200 % with the browser''s text-only zoom stays readable, nothing cut off or overlapping (WCAG 1.4.4)'
 # the crawl sample: every page, not only the home page's layout
 check:
   kind: crawl
