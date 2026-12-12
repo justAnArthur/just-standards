@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every article (a page with Article, BlogPosting or NewsArticle JSON-LD) shows its author's name in its visible text, the same name its JSON-LD `author` gives, ideally linked to an author page.
+The check passes on the PR's preview, and every article (a page with Article, BlogPosting or NewsArticle JSON-LD) shows its author's name in a byline or by the headline (not only in the site's header or footer), the same name its JSON-LD `author` gives, ideally linked to an author page.
 
 ## Make what is missing
 - Take the author from the CMS: the post's author relation, or the site's author field. Render it as a byline under the headline ("By Jana Nováková"), and give the same value to the JSON-LD `author` (a `Person` with `name` and `url`, or the `Organization` when the business writes its own posts).
