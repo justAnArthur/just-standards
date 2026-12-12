@@ -9,15 +9,26 @@ import { decode, select } from './html.ts'
  */
 const UNSEEN = 'script, style, noscript, template, svg, head, [hidden]:not([hidden="until-found" i]), [aria-hidden="true" i]'
 
+/**
+ * Elements a browser lays out as their own block or line (HTML's flow content that isn't phrasing, plus table cells and
+ * line breaks): the text either side of one, at its start or its end tag, is two words, never one.
+ */
+const BLOCK =
+  'address, article, aside, blockquote, br, caption, dd, details, dialog, div, dl, dt, fieldset, figcaption, figure, footer, form, h1, h2, h3, h4, h5, h6, header, hgroup, hr, legend, li, main, nav, ol, option, p, pre, section, summary, table, td, th, tr, ul'
+
 /** The text a visitor reads on a served page: no scripts, styles, head or hidden elements; entities decoded, spaces collapsed. */
 export async function visibleText(html: string) {
   const parts: string[] = []
   const rewriter = new HTMLRewriter()
   const hidden = unseenDepth(rewriter, UNSEEN)
   rewriter
-    .on('br, p, div, li, h1, h2, h3, h4, h5, h6, td, th, tr, section, article, footer, header, nav, address', {
-      element() {
+    .on(BLOCK, {
+      element(element) {
         if (!hidden.value) parts.push(' ')
+        // through unseenDepth: an element keeps only its last end-tag handler
+        hidden.onEnd(element, () => {
+          if (!hidden.value) parts.push(' ')
+        })
       },
     })
     .onDocument({

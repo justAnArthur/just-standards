@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and browser tabs, bookmarks and home-screen shortcuts show the brand mark: a favicon (SVG, plus a square PNG or ICO fallback of at least 48×48, which Google Search recommends) and a 180×180 `apple-touch-icon` PNG, each answering 200 with the bytes of a real image (an SVG or a PNG of the right size, decoded, not a renamed page).
+The check passes on the PR's preview, and browser tabs, bookmarks and home-screen shortcuts show the brand mark: a favicon (SVG, plus a square PNG or ICO fallback of at least 48×48, which Google Search recommends) and a 180×180 `apple-touch-icon` PNG (linked, or `/apple-touch-icon.png` at the site's root, where Safari looks when no link names one), each answering 200 with the bytes of a real image (an SVG or a PNG of the right size, decoded, not a renamed page).
 
 ## Make what is missing
 Make every size from the logo SVG in the repo's brand folder, with `rsvg-convert` or `sharp`: 48×48 (or 96×96), 180×180 (on the brand background, no transparency: iOS fills it black), and for a web app also 192×192, 512×512 and a maskable 512×512 with a `site.webmanifest`. Use the logo's mark (the symbol) rather than the full wordmark when the brand has one: a wordmark is unreadable at 32 px.

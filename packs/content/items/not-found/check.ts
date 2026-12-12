@@ -12,7 +12,7 @@ export function statusProblem({ url, status, final }: Answer): string | undefine
   if (status < 400) return `${url} answered ${status}${where}, expected 404`
 }
 
-/** Unknown URLs, at the top and deep in a section, answer a client error (404), never 200 or a server error. */
+/** Unknown URLs, one to four segments deep, answer a client error (404), never 200 or a server error. */
 export default async function notFound({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const answers = await askUnknown(asset.url)

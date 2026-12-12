@@ -2504,14 +2504,14 @@
  },
  {
   "id": "brand",
-  "version": 5,
+  "version": 6,
   "title": "Brand",
   "description": "How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.",
   "kind": "outcome",
   "items": [
    {
     "id": "icons",
-    "version": 2,
+    "version": 3,
     "title": "Favicon and touch icon",
     "label": "icons",
     "why": "tabs, bookmarks, home-screen shortcuts and search results show the brand mark instead of a blank page",
@@ -2558,34 +2558,8 @@
     "tools": [],
     "owner_role": "engineering",
     "check": {
-     "kind": "http",
-     "requests": [
-      {
-       "path": "/",
-       "expect": [
-        {
-         "select": "link[rel~=\"icon\"]",
-         "attr": "href",
-         "follow": {
-          "status": 200,
-          "min_bytes": 100,
-          "sniff": "image"
-         }
-        },
-        {
-         "select": "link[rel=\"apple-touch-icon\"]",
-         "attr": "href",
-         "follow": {
-          "status": 200,
-          "image": {
-           "min_width": 180,
-           "min_height": 180
-          }
-         }
-        }
-       ]
-      }
-     ]
+     "kind": "script",
+     "file": "check.ts"
     },
     "category": "brand",
     "fix": "auto",
@@ -2699,6 +2673,12 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 6,
+    "date": "2026-12-12",
+    "change": "fixed-false-positive",
+    "notes": "icons v3: a script instead of an http check, so a site with no <link rel=\"apple-touch-icon\"> and a 180×180 /apple-touch-icon.png at its root passes: Apple's Safari guide says the root is searched when no link names an icon (standards-review/trustworthy.md, section 8). Favicons and the touch icon are still read by their bytes; a firewall's challenge is an error."
+   },
    {
     "version": 5,
     "date": "2026-12-12",
@@ -3510,14 +3490,14 @@
  },
  {
   "id": "content",
-  "version": 12,
+  "version": 13,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
   "items": [
    {
     "id": "not-found",
-    "version": 4,
+    "version": 5,
     "title": "Unknown pages answer 404, never 200 or a server error",
     "label": "404",
     "why": "a soft 404 (200 for a page that isn't there) gets junk URLs indexed and tells a visitor a broken link worked, and a 500 looks like an outage; the page a 404 shows is content/not-found-page's",
@@ -3590,7 +3570,7 @@
    },
    {
     "id": "not-found-page",
-    "version": 1,
+    "version": 2,
     "title": "The 404 page says the page isn't there and links home",
     "label": "404 page",
     "why": "a visitor who follows a dead link and gets a blank or bare error page leaves; a page in the site's own words that says what happened and links home keeps them",
@@ -3945,7 +3925,7 @@
    },
    {
     "id": "bylines",
-    "version": 1,
+    "version": 2,
     "title": "Articles say who wrote them, where a reader sees it",
     "label": "bylines",
     "why": "a reader, a search engine and an AI assistant trust an article more when they can see who wrote it; an author named only in the markup, or nowhere, reads as content nobody stands behind",
@@ -4209,7 +4189,7 @@
    },
    {
     "id": "promo-freshness",
-    "version": 4,
+    "version": 5,
     "title": "No expired offer is shown as current",
     "label": "promo freshness",
     "why": "an offer that ended, a summer deal in November or a Black Friday from last year costs trust and invites complaints from customers who expect the price; consumer law treats an advertised price as an offer",
@@ -4221,7 +4201,7 @@
      "content",
      "conversion"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -4354,6 +4334,16 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 13,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "tightened",
+     "fixed-false-positive"
+    ],
+    "notes": "The Trustworthy decisions (standards-review/trustworthy.md, sections 5 and 8). promo-freshness v5 (severity): should, back to must when it has the labels; no site the precision run read showed a stale campaign, so it has no confirmed not-met label, and a must ships only with zero false positives on 5 met and 5 not-met. not-found v5 (tightened): unknown URLs are asked at every depth from one to four segments, not only one and four; avis.sk answered 200 at exactly three (a catch-all route at one depth) and passed. not-found-page v2 (fixed-false-positive): a 404 whose body is empty as served and drawn by JavaScript is an error, not a fail; what a visitor sees there, which the item's source is about, can't be read without a browser. bylines v2 (fixed-false-positive): an article's <address> counts as its byline (the HTML Standard gives it the article's author), and a byline followed by a <details> dateline is read as words (a fix in the engine's visible text): theguardian.com's galleries show their author and failed."
+   },
    {
     "version": 12,
     "date": "2026-12-12",

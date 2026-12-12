@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and a visitor who asks for a page that doesn't exist, at the top level or deep in a section, sees a page in the site's own look, served as HTML, that says in words that the page isn't there and shows a visible link home (`/`, or the locale's home such as `/sk`), ideally also to search, the main sections and contact.
+The check passes on the PR's preview, and a visitor who asks for a page that doesn't exist, at any depth, sees a page in the site's own look, served as HTML, that says in words that the page isn't there and shows a visible link home (`/`, or the locale's home such as `/sk`), ideally also to search, the main sections and contact. A page drawn only by JavaScript (an empty body as served) may look right to a visitor, but the check can't read it and reports an error: render it on the server.
 
 ## Make what is missing
 Build the page from the site's own layout and design system: the header and footer, a short heading in the site's language ("Stránka sa nenašla"), one sentence, and the links. Every language version gets its own copy.
@@ -21,7 +21,7 @@ Never.
 - Don't touch the status: that is `content/not-found`'s.
 
 ## Forbidden shortcuts
-- A 404 page that is only a bare link home (`<a href="/">x</a>`) or an empty body filled in by JavaScript.
+- A 404 page that is only a bare link home (`<a href="/">x</a>`).
 - A link home hidden from visitors, or present only in the 404 for the top-level path.
 - Text written only for the check (hidden, or a word count padded with filler).
 
