@@ -16,6 +16,7 @@ severity: should
 strength: format
 scope: crawl
 aliases: [security/referrer-policy, security/permissions-policy, security/server-leak]
+merged: [security/referrer-policy, security/permissions-policy, security/server-leak]
 owner_role: engineering
 basis:
   kind: source

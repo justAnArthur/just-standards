@@ -1,5 +1,5 @@
 id: content
-version: 11
+version: 12
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -24,6 +24,10 @@ items:
   # runtime
   - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 12
+    date: 2026-12-12
+    change: editorial
+    notes: "not-found marks the items merged into it (website/not-found, nextjs/error-pages) as merged, so a waiver or pass saved under either no longer waives or passes not-found. Nothing measured changed."
   - version: 11
     date: 2026-12-12
     change: editorial

@@ -1,5 +1,5 @@
 id: brand
-version: 4
+version: 5
 title: Brand
 description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
 kind: outcome
@@ -10,6 +10,10 @@ items:
   - icons
   - manifest
 changelog:
+  - version: 5
+    date: 2026-12-12
+    change: editorial
+    notes: "manifest marks the items merged into it (website/manifest, brand/theme-color, website/theme-color) as merged, so a waiver or pass saved under one of them no longer waives or passes manifest. Nothing measured changed."
   - version: 4
     date: 2026-12-12
     change: [loosened, fixed-false-positive]

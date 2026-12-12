@@ -10,6 +10,7 @@ severity: must
 strength: substance
 scope: crawl
 aliases: [sharing/og-complete, sharing/twitter-card]
+merged: [sharing/og-complete, sharing/twitter-card]
 owner_role: seo
 basis:
   kind: source
