@@ -13,7 +13,10 @@ layer: person
 owner_role: engineering
 basis:
   kind: practice
-  why: "The homepage link on a repo is how a visitor gets from the code to the running site or its docs."
+  why: "The homepage link on a repo is how a visitor gets from the code to the running site or its docs; GitHub documents the field (a URL with more information about the repository) but asks for none, so it rests on the craft."
+  references:
+    - title: "GitHub Docs: REST API, Update a repository (homepage)"
+      url: "https://docs.github.com/en/rest/repos/repos#update-a-repository"
 runs_on: source
 cost: free
 level: repo

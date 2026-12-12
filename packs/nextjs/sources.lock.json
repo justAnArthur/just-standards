@@ -29,6 +29,13 @@
       "nextjs/cache-components"
     ]
   },
+  "https://nextjs.org/docs/app/api-reference/file-conventions/error": {
+    "sha256": "43e21913c47ef0d7707ac29ab7f4c6a97af6f9f03bbb6d4ed978bdff706c4019",
+    "checked_at": "2026-12-12T17:37:44.167Z",
+    "items": [
+      "nextjs/global-error"
+    ]
+  },
   "https://nextjs.org/docs/app/api-reference/file-conventions/proxy": {
     "sha256": "9d83ec0aa12b6031b4b27ee69689f86df023e002397b985f92effd2bdfe0673b",
     "checked_at": "2026-12-06T22:26:25.830Z",
@@ -94,6 +101,7 @@
       "nextjs/metadata-api",
       "nextjs/next-font",
       "nextjs/next-image",
+      "nextjs/global-error",
       "nextjs/next-script"
     ]
   },

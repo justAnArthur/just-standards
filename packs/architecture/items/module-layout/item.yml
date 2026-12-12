@@ -15,14 +15,13 @@ fix: propose
 owner_role: engineering
 tools: [npx]
 basis:
-  kind: source
-  sources:
+  kind: practice
+  why: "A folder of dozens of ungrouped files has no shape: a reader or an agent must open them one by one to learn what belongs together. No authority sets the rule; it is the craft's."
+  references:
     - title: "mattpocock/skills: improve-codebase-architecture"
       url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
-      type: official-docs
     - title: "mattpocock/skills: codebase-design (module, interface, depth, seam)"
       url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
-      type: official-docs
 runs_on: source
 cost: free
 level: repo
