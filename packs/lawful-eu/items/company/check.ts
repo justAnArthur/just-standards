@@ -15,6 +15,8 @@ export interface Facts {
   names: string[]
   /** a name written right before a valid company ID, without a legal form: a sole trader ("Ján Novák - NOVASTAV"), a municipality */
   holders: string[]
+  /** a name the page labels as the operator ("Prevádzkovateľ: Ján Novák", "Inhaber: Max Muster"), with or without a legal form */
+  operators: string[]
   /** company IDs with their label: `IČO 31322832`, `HRB 12345`, `CVR 12345678` */
   ids: string[]
   /** each valid company ID with the company name written right before it: `Acme s.r.o.: IČO 31322832` */
@@ -44,6 +46,12 @@ const AROUND = 50
 /** Two to six capitalised words ending a phrase, a dash or ampersand between: "Ján Novák - NOVASTAV", "Mesto Senec". */
 const HOLDER = /(?<![\p{L}'’-])\p{Lu}[\p{L}'’-]*(?:\s+(?:[-–&]\s+)?\p{Lu}[\p{L}'’-]*){1,5}$/u
 
+/** A label that names the operator, in the languages the check reads; the name follows it. Lowercased before it is matched. */
+const OPERATOR_LABEL =
+  /(?<!\p{L})(?:prevádzkovateľ|provozovatel|majiteľ|vlastník|betreiber(?:in)?|inhaber(?:in)?|diensteanbieter(?:in)?|anbieter(?:in)?|operator|operated by|owner|exploitant|éditeur|titolare|gestore|titular)(?:\s+(?:webu|stránky|e-?shopu|obchodu|der website|dieser website|of (?:this|the) (?:site|website)|du site|del sito))?\s*[:–-]\s*/gu
+/** The name after an operator label: two to five capitalised words, as a person's or a trade name is written. */
+const LABELLED_NAME = /^\p{Lu}[\p{L}.'’-]*(?:\s+(?:[-–&]\s+)?\p{Lu}[\p{L}.'’-]*){1,4}/u
+
 const distinct = (values: string[]) => [...new Set(values.map(value => value.replace(/\s+/g, ' ').trim()).filter(Boolean))]
 
 /** The name right before a company ID: the capitalised words that end its sentence's first phrase (up to a comma). */
@@ -61,7 +69,21 @@ const separated = (html: string) => html.replace(/<\/(span|a|strong|b|em|i|small
 
 /** The operator facts of each page (visible text and JSON-LD), merged. */
 export async function factsOf(site: string, pages: { url: string; html: string }[]): Promise<Facts> {
-  const facts: Facts = { site, names: [], holders: [], ids: [], registered: [], dic: [], vat: [], emails: [], phones: [], addresses: [], jsonLd: [], pages: [] }
+  const facts: Facts = {
+    site,
+    names: [],
+    holders: [],
+    operators: [],
+    ids: [],
+    registered: [],
+    dic: [],
+    vat: [],
+    emails: [],
+    phones: [],
+    addresses: [],
+    jsonLd: [],
+    pages: [],
+  }
   for (const { url, html } of pages) {
     const text = await visibleText(separated(html))
     const before = JSON.stringify(facts)
@@ -75,6 +97,10 @@ export async function factsOf(site: string, pages: { url: string; html: string }
       if (company) facts.registered.push(`${company}: ${id.label} ${id.number}`)
       const holder = holderBefore(text, id.index)
       if (holder) facts.holders.push(holder)
+    }
+    for (const label of text.toLowerCase().matchAll(OPERATOR_LABEL)) {
+      const name = text.slice((label.index ?? 0) + label[0].length).match(LABELLED_NAME)?.[0]
+      if (name) facts.operators.push(name)
     }
     facts.dic.push(...[...text.matchAll(DIC)].map(match => match[1] ?? ''))
     facts.vat.push(...[...text.matchAll(VAT_ID)].flatMap(match => vatCandidate(match[1] ?? '') ?? []))
@@ -95,7 +121,8 @@ export async function factsOf(site: string, pages: { url: string; html: string }
     }
     if (JSON.stringify(facts) !== before) facts.pages.push(pathOf(url))
   }
-  for (const key of ['names', 'holders', 'ids', 'registered', 'dic', 'vat', 'emails', 'phones', 'addresses'] as const) facts[key] = distinct(facts[key])
+  for (const key of ['names', 'holders', 'operators', 'ids', 'registered', 'dic', 'vat', 'emails', 'phones', 'addresses'] as const)
+    facts[key] = distinct(facts[key])
   return facts
 }
 
@@ -140,12 +167,14 @@ export default async function companyIdentity(ctx: Context): Promise<Outcome> {
   const facts = await factsOf(site.trim().slice(0, 120), pages)
   const read = `(read ${urls.map(pathOf).join(', ')})`
   const gaps = factGaps(facts)
-  // Art. 5(1)(d) asks for the register only of a trader in one: with nothing else missing, no legal form and no ID is a
-  // trader in no register or a company that hides its entry, and the checker can't tell which
-  if (gaps.length === 2 && gaps.includes(NO_NAME) && gaps.includes(NO_ID))
+  // Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered: an
+  // operator named without a legal form or ID, with nothing else missing, is a trader in no register or a company that
+  // hides its entry, and the checker can't tell which
+  const operator = facts.operators[0]
+  if (operator && gaps.length === 2 && gaps.includes(NO_NAME) && gaps.includes(NO_ID))
     return {
       state: 'error',
-      evidence: `no legal form and no register ID: a trader in no register needs neither (Directive 2000/31/EC Art. 5(1)(d)), a company does; whether this one is in a register needs a person ${read}`,
+      evidence: `the operator "${operator}" shows no legal form and no register ID: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether this one is needs a person ${read}`,
     }
   if (gaps.length) return { state: 'fail', evidence: `${gaps.join('; ')} ${read}` }
 
