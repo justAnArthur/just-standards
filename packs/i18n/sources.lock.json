@@ -1,0 +1,39 @@
+{
+  "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-06T22:26:08.500Z",
+    "items": [
+      "i18n/unknown-locale"
+    ]
+  },
+  "https://developers.google.com/search/docs/specialty/international/localized-versions": {
+    "sha256": "cc966f1214955720442a0224980d132a6581cda2d1d7a5b10330b5a87e327ae7",
+    "checked_at": "2026-12-06T22:26:40.474Z",
+    "items": [
+      "i18n/hreflang",
+      "i18n/locales-reachable"
+    ]
+  },
+  "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites": {
+    "sha256": "8b28e199f3efe09b987041cc0c78b3769f34d4fdb90bc1fb6117a1902adf87de",
+    "checked_at": "2026-12-06T22:26:39.829Z",
+    "items": [
+      "i18n/copy-language",
+      "i18n/switcher"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9110.html#status.404": {
+    "sha256": "a154d47bd964c40995d96629b8bf50059f9fe459e139723a244b09d6e69da4fb",
+    "checked_at": "2026-11-21T12:16:39.729Z",
+    "items": [
+      "i18n/unknown-locale"
+    ]
+  },
+  "https://www.w3.org/International/questions/qa-html-language-declarations": {
+    "sha256": "437aee0db91fc48bb9518d54e9b017eab9503e7205b5bad324b5a945e674a9c2",
+    "checked_at": "2026-11-21T12:08:12.307Z",
+    "items": [
+      "i18n/copy-language"
+    ]
+  }
+}

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { cellsOf } from '../checks/index.ts'
 import { loadWorkspace } from '../workspace/index.ts'
 import { fixPrompt } from '../fix/index.ts'
-import { checkSources } from './sources.ts'
+import { checkSources, type SourcesOptions } from './sources.ts'
 
 let text = 'Use the Metadata API.'
 const server = Bun.serve({
@@ -61,11 +61,19 @@ test('a fix prompt names the sources an item follows', async () => {
 
 test('sources: new, then the same despite noise in scripts, then changed when the text changes; a 404 is gone', async () => {
   const ws = await loadWorkspace(dir, join(dir, 'no-bundled-packs'))
-  const lockFile = join(dir, 'sources.lock.json')
-  const states = async (update = true) => Object.fromEntries((await checkSources(ws, { update, lockFile })).map(c => [new URL(c.url).pathname, c.state]))
+  // each pack keeps its own lock, beside its pack.yml
+  const lockFile = join(dir, 'packs/fw/sources.lock.json')
+  const states = async (options: SourcesOptions = { update: true }) =>
+    Object.fromEntries((await checkSources(ws, options)).map(c => [new URL(c.url).pathname, c.state]))
   expect(await states()).toEqual({ '/checklist': 'new', '/gone': 'gone' })
   expect(await states()).toEqual({ '/checklist': 'same', '/gone': 'gone' })
   text = 'Use the Metadata API, and cacheComponents.'
-  expect(await states(false)).toEqual({ '/checklist': 'changed', '/gone': 'gone' })
-  expect((await Bun.file(lockFile).json())[`${server.url.origin}/checklist`].items).toEqual(['fw/new-only'])
+  expect(await states({ update: false })).toEqual({ '/checklist': 'changed', '/gone': 'gone' })
+  const locked = (await Bun.file(lockFile).json())[`${server.url.origin}/checklist`]
+  expect(locked.items).toEqual(['fw/new-only'])
+  // adding new sources never accepts a changed one: that waits for a person to re-read it and --update
+  expect(await states({ add: true })).toEqual({ '/checklist': 'changed', '/gone': 'gone' })
+  expect((await Bun.file(lockFile).json())[`${server.url.origin}/checklist`].sha256).toBe(locked.sha256)
+  expect(await states()).toEqual({ '/checklist': 'changed', '/gone': 'gone' })
+  expect(await states({ update: false })).toEqual({ '/checklist': 'same', '/gone': 'gone' })
 })

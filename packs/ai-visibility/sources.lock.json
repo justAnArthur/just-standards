@@ -1,0 +1,58 @@
+{
+  "https://developers.google.com/search/docs/appearance/ai-features": {
+    "sha256": "3234ffc3f5c1655ce5f37789a7db6330318fd04447621be4dac2583586759678",
+    "checked_at": "2026-12-06T22:26:01.338Z",
+    "items": [
+      "ai-visibility/answers"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics": {
+    "sha256": "e6c2c66caae04ee52e6021348875f11691ecc8b58f6411c0319734060986f6fc",
+    "checked_at": "2026-12-06T22:25:59.572Z",
+    "items": [
+      "ai-visibility/server-rendered"
+    ]
+  },
+  "https://developers.google.com/search/docs/fundamentals/creating-helpful-content": {
+    "sha256": "2191454ebedb2f1e533de796644718a7719d44ce26117a45ac8a6c941323fb67",
+    "checked_at": "2026-12-06T22:26:00.463Z",
+    "items": [
+      "ai-visibility/answers"
+    ]
+  },
+  "https://developers.openai.com/api/docs/bots": {
+    "sha256": "707443205a048cc39ce007e398d1c436f6616b755e6da17e608b387a02625e16",
+    "checked_at": "2026-12-06T22:25:57.872Z",
+    "items": [
+      "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://docs.perplexity.ai/docs/resources/perplexity-crawlers": {
+    "sha256": "cfc071f66da458634583e55ce7f3560a7f573dbf3e500fddcc754a5aaf6de505",
+    "checked_at": "2026-12-06T22:25:58.936Z",
+    "items": [
+      "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://llmstxt.org/": {
+    "sha256": "9cb025a6a085f25502d55eb3547ce2428d1afd1701d0d8b07442cdcccf2cb802",
+    "checked_at": "2026-12-06T22:25:59.084Z",
+    "items": [
+      "ai-visibility/llms-txt"
+    ]
+  },
+  "https://support.claude.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler": {
+    "sha256": "8b66816860a372c90ae2c74e91a6c90ad9f653c7f71c2d3a112324cac51629de",
+    "checked_at": "2026-12-06T22:25:58.772Z",
+    "items": [
+      "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://web.dev/articles/rendering-on-the-web": {
+    "sha256": "aa8bb303fd2c3542227a42a1eeb36a4dfb6153effc95b89a5482f6c2badccc9c",
+    "checked_at": "2026-11-21T12:07:59.436Z",
+    "items": [
+      "ai-visibility/server-rendered"
+    ]
+  }
+}

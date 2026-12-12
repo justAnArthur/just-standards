@@ -1,0 +1,191 @@
+{
+  "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html": {
+    "sha256": "5dd597b6401df18a8b612b03ac1d36c9c5bf8d881a57852d23d9f20e2fa49f99",
+    "checked_at": "2026-12-06T22:26:04.392Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html": {
+    "sha256": "3e75e79f11261534619d59bb8d932a9e9b0f03f869879e79a01e88d71385b0d0",
+    "checked_at": "2026-12-06T22:26:03.894Z",
+    "items": [
+      "security/csp"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#permissions-policy-formerly-feature-policy": {
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.467Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#referrer-policy": {
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.428Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#server": {
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.467Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts": {
+    "sha256": "61eefccc41e24e29424ad1e44a682886cfc7cfc9275cee4b65f26bd323f0bc0a",
+    "checked_at": "2026-12-06T22:26:04.158Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies": {
+    "sha256": "85bd8c2f7464031701f2cd4de0f8662e7e2345f70879d93cb993f05c2ba417b2",
+    "checked_at": "2026-12-06T22:26:01.624Z",
+    "items": [
+      "security/cookie-flags"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP": {
+    "sha256": "4d21349a27dbcd7284401538c94b19338ba9ad6690ea03dd1328486243bf066c",
+    "checked_at": "2026-12-06T22:26:03.451Z",
+    "items": [
+      "security/csp"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors": {
+    "sha256": "2fe33f0e1884045f12a3e10a28b3b7eb0a43c13a74caac3277a5daa5041f724c",
+    "checked_at": "2026-12-06T22:26:04.197Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy": {
+    "sha256": "66a8c7693d9d41836b93aa0665013d7291ab66d35a20e7e8ee4d8e57eed0cd4e",
+    "checked_at": "2026-12-06T22:26:04.467Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy": {
+    "sha256": "826e8b9bd59b19b466b22215b094495de0ddc2b91aa876548006380add92132a",
+    "checked_at": "2026-12-06T22:26:04.428Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie": {
+    "sha256": "071a8abef5005fdf3284ca79be97c8b3deb6060bbe2b223410ab69acd691472c",
+    "checked_at": "2026-12-06T22:26:01.422Z",
+    "items": [
+      "security/cookie-flags"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security": {
+    "sha256": "b1b25c4cc4eef8fcf70098d45e8d708d397f1c7041bc25b20d81988aee43551a",
+    "checked_at": "2026-12-06T22:26:03.935Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options": {
+    "sha256": "a670ce968ce3fd37dbdf8dc8ce581159ff2a4dd05d1c75f83f3ef3270f9bf7d7",
+    "checked_at": "2026-12-06T22:26:03.973Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options": {
+    "sha256": "095f1ad4adcc390a26625d8abbeaab84972d003d84bd74e2d943151d91215f17",
+    "checked_at": "2026-12-06T22:26:04.234Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content": {
+    "sha256": "68ccdcb107521fc58503aa713deddf18443688ec26b6fdf010b84293d6dc1ccf",
+    "checked_at": "2026-12-06T22:26:04.682Z",
+    "items": [
+      "security/tls"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/observatory": {
+    "sha256": "ccdeccec3187d32331d1ebd3e080be18196d518c534b323ebe9c72385e22ecc0",
+    "checked_at": "2026-12-06T22:26:02.756Z",
+    "items": [
+      "security/observatory"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/observatory/docs/tests_and_scoring": {
+    "sha256": "5b0b54905c5e6e97277d483e293d658d23d76cdceff44599cea589f5a1ff8633",
+    "checked_at": "2026-12-06T22:26:03.408Z",
+    "items": [
+      "security/observatory"
+    ]
+  },
+  "https://github.com/mdn/mdn-http-observatory": {
+    "sha256": "172e4bcd6fe3af358f0ac2bc30f0c88d772808539522e8477a11287f83053738",
+    "checked_at": "2026-12-06T22:26:03.392Z",
+    "items": [
+      "security/observatory"
+    ]
+  },
+  "https://senders.yahooinc.com/best-practices/": {
+    "sha256": "4b1300578420814b2fb304ee14e195bc5daef4e644c8b4fa374c6ffc0899a406",
+    "checked_at": "2026-11-21T12:08:22.406Z",
+    "items": [
+      "security/email-auth"
+    ]
+  },
+  "https://web.dev/articles/strict-csp": {
+    "sha256": "5d62b33571ae0cde5aaccbe7a536a2441527c153470d71e44b464ea9f9767f53",
+    "checked_at": "2026-11-21T12:08:03.751Z",
+    "items": [
+      "security/csp"
+    ]
+  },
+  "https://web.dev/articles/what-is-mixed-content": {
+    "sha256": "d69b74239444ca1c223302ea2c46ba17b75277448e3fd470e9c1fd0c729410ee",
+    "checked_at": "2026-11-21T12:08:12.137Z",
+    "items": [
+      "security/tls"
+    ]
+  },
+  "https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/": {
+    "sha256": "7a394e53a69ac3d6d8f79895d05f77936ccfbae14782008f92fecbd2c7930d6e",
+    "checked_at": "2026-12-06T22:26:04.645Z",
+    "items": [
+      "security/headers"
+    ]
+  },
+  "https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/": {
+    "sha256": "467dc10a08d478728a16adc703f2e853b7968ce58077120e5823677f40748aea",
+    "checked_at": "2026-12-06T22:26:02.739Z",
+    "items": [
+      "security/exposed-files"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc7208.html": {
+    "sha256": "a6508c2eb2f4641a37eab75fb34818278ed0f2ba427691a7db2e655905ea609b",
+    "checked_at": "2026-11-21T12:16:54.662Z",
+    "items": [
+      "security/email-auth"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc7489.html": {
+    "sha256": "ca81f9ed7e5d11b23d9d3a97f38329a3b8146bd5ee0160381ad4bc317316dc26",
+    "checked_at": "2026-11-21T12:16:54.950Z",
+    "items": [
+      "security/email-auth"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9116.html": {
+    "sha256": "aca3021a81b4c8e834e6df1730418dfacfb5fb4c696b306587a579e68dacdc9c",
+    "checked_at": "2026-11-21T12:08:21.826Z",
+    "items": [
+      "security/security-txt"
+    ]
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec": {
+    "sha256": "e7d0b9a25e446e6be56123241f65a70ce65e229e3ecc3cf4fa8144974957162e",
+    "checked_at": "2026-12-06T22:26:43.897Z",
+    "items": [
+      "seo/robots"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions": {
+    "sha256": "a1fd5757f8d53e88943578c1b9aca9ee1b99a056349eb11590b9eaad1f569e1b",
+    "checked_at": "2026-12-06T22:26:45.759Z",
+    "items": [
+      "seo/descriptions"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/breadcrumb": {
+    "sha256": "1384b9d5abed87faa6e5fe5e53e96c92810d285eb7803c50e3b55069cb5a69a5",
+    "checked_at": "2026-12-06T22:26:47.046Z",
+    "items": [
+      "seo/breadcrumbs"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/faqpage": {
+    "sha256": "f6a11382e9138c9d402ca2648fbc4f67ff65599816cdc157ffb7eff604af3f38",
+    "checked_at": "2026-12-06T22:26:49.693Z",
+    "items": [
+      "seo/faq"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data": {
+    "sha256": "c70cc316755aec6da759a638b8213678d711a3c31cab7f609cf5e0a6ea995852",
+    "checked_at": "2026-12-06T22:26:48.416Z",
+    "items": [
+      "seo/organization"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/organization": {
+    "sha256": "2d40661d87264d4d5d40c889bee3e9d88186f302996ea5730f2b5874172b2df4",
+    "checked_at": "2026-12-06T22:26:47.843Z",
+    "items": [
+      "seo/organization"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/title-link": {
+    "sha256": "a792617118767c5cab3103580787195f7875ce5adeafc85a96c9de1fefd8d475",
+    "checked_at": "2026-12-06T22:26:46.157Z",
+    "items": [
+      "seo/one-h1",
+      "seo/titles"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/301-redirects": {
+    "sha256": "018ec26199c67d6e00803c8a3d5d9a22daf09b785a8932c9c488086ef3caf521",
+    "checked_at": "2026-12-06T22:26:08.200Z",
+    "items": [
+      "seo/canonical-host",
+      "seo/internal-links"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/block-indexing": {
+    "sha256": "2e9c3c551fad6c79153c4a00a9e744857747e5ef8c6e9427b194e2f35c43586f",
+    "checked_at": "2026-12-06T22:26:42.276Z",
+    "items": [
+      "seo/indexable"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls": {
+    "sha256": "554c8396f0a0382724d81c444fb9ba9c8bee9710c1fe8a8b38ef4c6747620ed6",
+    "checked_at": "2026-12-06T22:26:40.940Z",
+    "items": [
+      "seo/canonical-host",
+      "seo/canonical-self"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/links-crawlable": {
+    "sha256": "db11f5bfda541dc5f517fa333c7c1db8ac19f9842132bce451f7bc0147a1ddb0",
+    "checked_at": "2026-12-06T22:26:42.972Z",
+    "items": [
+      "seo/internal-links"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag": {
+    "sha256": "7c08d7ce2e0f46c7ddaf47464b08869a9004cca31c637653df3d229b690fc62e",
+    "checked_at": "2026-12-06T22:26:41.918Z",
+    "items": [
+      "seo/indexable"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap": {
+    "sha256": "81ccafd8d3444680c5046df4e534daccaf526b1ace73068b35882a98dad3e15f",
+    "checked_at": "2026-12-06T22:26:45.009Z",
+    "items": [
+      "seo/sitemap"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/url-structure": {
+    "sha256": "7cc89442fc0469ed4e710db52fb934180c47e70b36a8c12dc449ea0e2df0bda9",
+    "checked_at": "2026-12-06T22:26:45.371Z",
+    "items": [
+      "seo/sitemap"
+    ]
+  },
+  "https://hstspreload.org/": {
+    "sha256": "ce385cb401594773ca4bc6724223df795b779bc419cd9057ff0f4ace025b5ba7",
+    "checked_at": "2026-11-21T12:16:38.986Z",
+    "items": [
+      "seo/canonical-host"
+    ]
+  },
+  "https://schema.org/BreadcrumbList": {
+    "sha256": "60c5a1862b177e55d2854c87ad30e94afd561111dd089d831b008cdd1e9c24fe",
+    "checked_at": "2026-11-21T12:08:35.411Z",
+    "items": [
+      "seo/breadcrumbs"
+    ]
+  },
+  "https://schema.org/FAQPage": {
+    "sha256": "db77b0e62f7942e5eef644e5b0882811726864cb48c6f7a406e05eb67b92eb6d",
+    "checked_at": "2026-12-06T22:26:49.745Z",
+    "items": [
+      "seo/faq"
+    ]
+  },
+  "https://schema.org/Organization": {
+    "sha256": "565f156fddb66cbee46c51fbe7fa1de64c971ac249c3e95fec187a5e58f72bb6",
+    "checked_at": "2026-11-21T12:16:36.940Z",
+    "items": [
+      "seo/organization"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9309.html": {
+    "sha256": "b1f30c7caa61895cd9a19007a829fb91f4e6d2f3caa7a825da93e10c4cea900a",
+    "checked_at": "2026-11-21T12:08:07.117Z",
+    "items": [
+      "seo/robots"
+    ]
+  },
+  "https://www.sitemaps.org/protocol.html#location": {
+    "sha256": "803e80d58813e6aa1c551c58df33f215ea140e5fd1b08fa450f4c66dd203f537",
+    "checked_at": "2026-11-21T12:08:10.356Z",
+    "items": [
+      "seo/sitemap"
+    ]
+  },
+  "https://www.sitemaps.org/protocol.html#submit_robots": {
+    "sha256": "803e80d58813e6aa1c551c58df33f215ea140e5fd1b08fa450f4c66dd203f537",
+    "checked_at": "2026-11-21T12:08:08.168Z",
+    "items": [
+      "seo/robots"
+    ]
+  },
+  "https://www.w3.org/WAI/tutorials/page-structure/headings/": {
+    "sha256": "f9a3130cd69b0b4e30c7f8cf6fc8a44aee3007aacfe35683b55b4b32013f91d2",
+    "checked_at": "2026-11-21T12:08:32.715Z",
+    "items": [
+      "seo/one-h1"
+    ]
+  }
+}

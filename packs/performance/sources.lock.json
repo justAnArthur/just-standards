@@ -1,0 +1,107 @@
+{
+  "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring": {
+    "sha256": "f75f81fceefeb79dd762a214df83fa3b60f96d2fc9675d3c168d834a750fba27",
+    "checked_at": "2026-11-21T12:08:25.887Z",
+    "items": [
+      "performance/lighthouse"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources": {
+    "sha256": "47018e6a2a3a4d0111e19a176ee84c6033e0c964a1ffec60066bb9a291198388",
+    "checked_at": "2026-11-21T12:08:30.257Z",
+    "items": [
+      "performance/third-party"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/total-byte-weight": {
+    "sha256": "ed8ecfb18b7145c307369ac068dce7fccfaaf90abf511d427b6cddf875f05536",
+    "checked_at": "2026-11-21T12:08:28.739Z",
+    "items": [
+      "performance/page-weight"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/uses-long-cache-ttl": {
+    "sha256": "f81b038fff5fbcb37a2e63c40f9a259504c3c314af4320738a1183c587aaa1a9",
+    "checked_at": "2026-11-21T12:16:59.995Z",
+    "items": [
+      "performance/static-cache"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/uses-responsive-images": {
+    "sha256": "e09b55293e0d0589adab20b112b406b0a26b2846092ff94f4fa6fb883c0b3935",
+    "checked_at": "2026-11-21T12:08:31.868Z",
+    "items": [
+      "performance/modern-images"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression": {
+    "sha256": "91d6b175e56bed58b935b65b3ee0efe4e2d261fe786762fc56ded934d307311c",
+    "checked_at": "2026-11-21T12:08:28.296Z",
+    "items": [
+      "performance/static-cache"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images": {
+    "sha256": "c634e2f98b51f3bb10608bc1cb4b34882c683730f611a12321b5734a41698aa5",
+    "checked_at": "2026-11-21T12:08:31.454Z",
+    "items": [
+      "performance/modern-images"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/core-web-vitals": {
+    "sha256": "34467ae6d0119dd36f67d4ce0fdc02e7c656d4d1222c04ea5240374402cf6385",
+    "checked_at": "2026-12-06T22:26:37.580Z",
+    "items": [
+      "performance/cwv"
+    ]
+  },
+  "https://developers.google.com/speed/docs/insights/v5/about": {
+    "sha256": "65ba1c0e6a9a768123efce9e7ecbb8fb6435e8eb865656e945a26bd527281b6b",
+    "checked_at": "2026-11-21T12:08:26.639Z",
+    "items": [
+      "performance/lighthouse"
+    ]
+  },
+  "https://web.dev/articles/choose-the-right-image-format": {
+    "sha256": "c9ea6aa84dc05c6a3aa7777e437ac4f6128a21c2922b530b80df2b6a2dde3dbf",
+    "checked_at": "2026-11-21T12:08:31.052Z",
+    "items": [
+      "performance/modern-images"
+    ]
+  },
+  "https://web.dev/articles/http-cache": {
+    "sha256": "5c615b4219f94f39ead4192e5eda3b6210d81a62915fad55075e2be3007ff22d",
+    "checked_at": "2026-11-21T12:16:59.636Z",
+    "items": [
+      "performance/static-cache"
+    ]
+  },
+  "https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript": {
+    "sha256": "1ebbcd5e905dce26a0b91fa334f1b5356888bf327d6572d07402961079b97c7b",
+    "checked_at": "2026-11-21T12:08:30.715Z",
+    "items": [
+      "performance/third-party"
+    ]
+  },
+  "https://web.dev/articles/performance-budgets-101": {
+    "sha256": "2efcaa82152370f2d23a69cde1b181cabac69d4e4f6fc92e8f4a47158684d698",
+    "checked_at": "2026-11-21T12:08:29.092Z",
+    "items": [
+      "performance/page-weight"
+    ]
+  },
+  "https://web.dev/articles/ttfb": {
+    "sha256": "24dff626b1171a52c219da588e89eda2fd67a4701d96c7b8b3bf043c6bd5d568",
+    "checked_at": "2026-11-21T12:08:27.019Z",
+    "items": [
+      "performance/ttfb"
+    ]
+  },
+  "https://web.dev/articles/vitals": {
+    "sha256": "feab421882e2ef79ab109cf6e8609db8aae239b1f3f524b95ce7ad162369bdbf",
+    "checked_at": "2026-12-06T22:26:37.222Z",
+    "items": [
+      "performance/cwv"
+    ]
+  }
+}
