@@ -1,5 +1,5 @@
 id: keyboard
-version: 3
+version: 4
 title: The keyboard reaches the navigation and forms, with visible focus
 label: keyboard
 why: >-
@@ -41,6 +41,7 @@ manual:
   - 'focus isn''t hidden behind a sticky header or a banner (WCAG 2.4.11)'
   - 'menus, dialogs and date pickers work with the keyboard: Escape closes, arrows move, focus returns'
   - 'controls beyond the header and the first two screens'' forms, and pages other than the home page'
+  - 'the cookie banner''s own Tab order and visible focus: the check closes it first so that Tab reaches the page, yet it is part of the page while it shows (WCAG conformance requirement 2)'
 check:
   kind: browser
   pages: [/]
