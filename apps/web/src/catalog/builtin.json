@@ -3355,10 +3355,898 @@
   "source": "built-in"
  },
  {
+  "id": "lawful-de",
+  "version": 1,
+  "title": "German law for sites run from Germany",
+  "description": "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu.",
+  "kind": "outcome",
+  "items": [
+   {
+    "id": "impressum",
+    "version": 1,
+    "title": "Every page reaches an imprint that names the operator, its address, e-mail, representative and register",
+    "label": "Impressum",
+    "why": "the Digitale-Dienste-Gesetz (§ 5) asks every commercial site run from Germany for an imprint that is easy to find and always reachable, with the operator's name and address, for a company its legal form, representative and register entry, and an e-mail address; a missing or incomplete Impressum is a fine and one of the most common cease-and-desist letters (Abmahnung) in Germany",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "identity",
+    "tags": [
+     "legal"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Digitale-Dienste-Gesetz (DDG), § 5 Allgemeine Informationspflichten",
+       "url": "https://www.gesetze-im-internet.de/ddg/__5.html",
+       "type": "law",
+       "section": "§ 5(1) Nr. 1, 2, 4, 6"
+      },
+      {
+       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
+       "type": "law",
+       "section": "Art. 5(1)"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "de"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "manual": [
+     "a sole trader's or freelancer's own name, which the check can't tell from other words when no legal form is written",
+     "a second quick way to reach the operator besides e-mail (a phone, a form), the supervisory authority where the activity needs a licence, and the chamber, professional title and rules of a regulated profession (§ 5(1) Nr. 2, 3, 5)",
+     "the register court beside the register number (Amtsgericht Hamburg, often written \"AG Hamburg\")",
+     "a GmbH or AG that states its capital also states unpaid contributions (§ 5(1) Nr. 1)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Digitale-Dienste-Gesetz (DDG), § 5 Allgemeine Informationspflichten",
+      "url": "https://www.gesetze-im-internet.de/ddg/__5.html"
+     },
+     {
+      "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
+     }
+    ],
+    "pack": "lawful-de",
+    "key": "lawful-de/impressum",
+    "since": 1
+   },
+   {
+    "id": "dispute-resolution",
+    "version": 1,
+    "title": "The site says whether the operator takes part in consumer dispute resolution",
+    "label": "VSBG statement",
+    "why": "the Verbraucherstreitbeilegungsgesetz (§ 36) asks a trader with a web site or general terms to tell consumers, easy to find, whether it is willing or obliged to take part in proceedings before a consumer conciliation body, and to name that body when it is; a missing statement is a frequent cease-and-desist letter (Abmahnung)",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "policies",
+    "tags": [
+     "legal"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "pages",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Verbraucherstreitbeilegungsgesetz (VSBG), § 36 Allgemeine Informationspflicht",
+       "url": "https://www.gesetze-im-internet.de/vsbg/__36.html",
+       "type": "law",
+       "section": "§ 36(1), (2), (3)"
+      },
+      {
+       "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13",
+       "type": "law",
+       "section": "Art. 13"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "de"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "manual": [
+     "the operator employed more than ten people on 31 December of the year before: a smaller trader is exempt from saying whether it takes part (§ 36(3))",
+     "the site deals with consumers, not only with businesses",
+     "where the operator takes part or must, the statement names the conciliation body with its address and web site (§ 36(1) Nr. 2)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Verbraucherstreitbeilegungsgesetz (VSBG), § 36 Allgemeine Informationspflicht",
+      "url": "https://www.gesetze-im-internet.de/vsbg/__36.html"
+     },
+     {
+      "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13"
+     }
+    ],
+    "pack": "lawful-de",
+    "key": "lawful-de/dispute-resolution",
+    "since": 1
+   }
+  ],
+  "area": "lawful",
+  "verified": false,
+  "changelog": [
+   {
+    "version": 1,
+    "date": "2026-12-12",
+    "change": "added",
+    "notes": "First version. impressum (must): every page reaches an imprint (DDG § 5) that names the operator with its legal form, an address with a postcode, an e-mail address, the representative of a company, and its register and number. dispute-resolution (should): the site says whether the operator takes part in consumer dispute resolution (VSBG § 36). Both report an app shell rendered in the browser as 'couldn't check'."
+   }
+  ],
+  "strict": true,
+  "source": "built-in"
+ },
+ {
+  "id": "lawful-eu",
+  "version": 1,
+  "title": "EU law for sites that deal with consumers",
+  "description": "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs.",
+  "kind": "outcome",
+  "items": [
+   {
+    "id": "cookie-consent",
+    "version": 2,
+    "title": "Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner",
+    "label": "cookie consent",
+    "why": "the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide \"reject\" behind a settings screen",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "consent",
+    "tags": [
+     "privacy"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [
+     "legal-eu/cookie-consent",
+     "eu-consumer/cookie-consent"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5",
+       "type": "law",
+       "section": "Art. 5"
+      },
+      {
+       "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
+       "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en",
+       "type": "regulator"
+      },
+      {
+       "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
+       "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en",
+       "type": "regulator"
+      },
+      {
+       "title": "EDPB: Guidelines 2/2023 on the technical scope of Art. 5(3) of the ePrivacy Directive",
+       "url": "https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-22023-technical-scope-art-53-eprivacy-directive_en",
+       "type": "regulator"
+      },
+      {
+       "title": "CNIL: Lignes directrices et recommandation « cookies et autres traceurs »",
+       "url": "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/lignes-directrices-modificatives-et-recommandation",
+       "type": "regulator"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "manual": [
+     "reject is as easy to see and use as accept: the same size, weight and colour contrast, not a faint link",
+     "the banner names the purposes and who receives the data before the choice, and no category is ticked in advance in its settings",
+     "Google's cookieless pings (gcs=G100) and other requests that read the device before a choice: the check lets them through, while the EDPB's Guidelines 2/2023 count them under Art. 5(3)",
+     "cookies set by the site's own server for analytics, which the check reads only when they carry a known tracker's name"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 0,
+     "viewport": "mobile",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [
+      {
+       "trackers": {}
+      }
+     ],
+     "script": "check.ts"
+    },
+    "category": "privacy",
+    "sources": [
+     {
+      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
+     },
+     {
+      "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
+      "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en"
+     },
+     {
+      "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
+      "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
+     },
+     {
+      "title": "EDPB: Guidelines 2/2023 on the technical scope of Art. 5(3) of the ePrivacy Directive",
+      "url": "https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-22023-technical-scope-art-53-eprivacy-directive_en"
+     },
+     {
+      "title": "CNIL: Lignes directrices et recommandation « cookies et autres traceurs »",
+      "url": "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/lignes-directrices-modificatives-et-recommandation"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/cookie-consent",
+    "since": 1
+   },
+   {
+    "id": "consent-withdrawal",
+    "version": 1,
+    "title": "After a cookie choice, a way to change or withdraw it stays on the page",
+    "label": "withdraw consent",
+    "why": "GDPR Art. 7(3) makes withdrawing consent as easy as giving it, and the EDPB and the CNIL read that for cookies as a control that stays reachable after the choice (a footer link or a floating button), not a banner that is gone for good once accepted",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "consent",
+    "tags": [
+     "privacy"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GDPR (Regulation 2016/679), Article 7(3): withdrawing consent as easy as giving it",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_7",
+       "type": "law",
+       "section": "Art. 7(3)"
+      },
+      {
+       "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
+       "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en",
+       "type": "regulator",
+       "section": "§ 113-116"
+      },
+      {
+       "title": "CNIL: Lignes directrices et recommandation « cookies et autres traceurs »",
+       "url": "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/lignes-directrices-modificatives-et-recommandation",
+       "type": "regulator"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the control is reachable from the other pages too, not only the home page and its cookie policy",
+     "using it actually withdraws: the trackers stop once the visitor rejects there"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "browser",
+     "pages": [
+      "/"
+     ],
+     "sample": 0,
+     "viewport": "desktop",
+     "reduced_motion": false,
+     "axe": false,
+     "expect": [],
+     "script": "check.ts"
+    },
+    "category": "privacy",
+    "sources": [
+     {
+      "title": "GDPR (Regulation 2016/679), Article 7(3): withdrawing consent as easy as giving it",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_7"
+     },
+     {
+      "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
+      "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
+     },
+     {
+      "title": "CNIL: Lignes directrices et recommandation « cookies et autres traceurs »",
+      "url": "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/lignes-directrices-modificatives-et-recommandation"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/consent-withdrawal",
+    "since": 1
+   },
+   {
+    "id": "company",
+    "version": 4,
+    "title": "The site says which company runs it",
+    "label": "company identity",
+    "why": "the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "identity",
+    "tags": [
+     "legal"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "pages",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [
+     "legal-eu/company",
+     "eu-consumer/company-identity"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
+       "type": "law",
+       "section": "Art. 5(1)"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "monthly",
+    "manual": [
+     "a sole trader or freelancer in no trade register: the check asks for a company name with its legal form or a register ID, which such a trader may not have",
+     "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/company",
+    "since": 1
+   },
+   {
+    "id": "privacy",
+    "version": 4,
+    "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
+    "label": "privacy policy",
+    "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "policies",
+    "tags": [
+     "privacy"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [
+     "legal-eu/privacy",
+     "eu-consumer/privacy-policy"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "GDPR (Regulation 2016/679), Article 12: transparent information",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12",
+       "type": "law",
+       "section": "Art. 12"
+      },
+      {
+       "title": "GDPR (Regulation 2016/679), Article 13: information to be provided where personal data are collected from the data subject",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13",
+       "type": "law",
+       "section": "Art. 13"
+      },
+      {
+       "title": "Article 29 Working Party (endorsed by the EDPB): Guidelines on transparency under Regulation 2016/679",
+       "url": "https://ec.europa.eu/newsroom/article29/items/622227",
+       "type": "regulator"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "manual": [
+     "the policy gives the legal basis of each purpose, how long data is kept, who receives it and whether it leaves the EEA (GDPR Art. 13(1)(c)-(f) and 13(2)(a))",
+     "the contact of the data protection officer, where the controller must have one",
+     "every right of Articles 15-22 and the right to complain to a supervisory authority, where the check reads three",
+     "the policy is true: it names the trackers and processors the site actually uses"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "privacy",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "GDPR (Regulation 2016/679), Article 12: transparent information",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12"
+     },
+     {
+      "title": "GDPR (Regulation 2016/679), Article 13: information to be provided where personal data are collected from the data subject",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13"
+     },
+     {
+      "title": "Article 29 Working Party (endorsed by the EDPB): Guidelines on transparency under Regulation 2016/679",
+      "url": "https://ec.europa.eu/newsroom/article29/items/622227"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/privacy",
+    "since": 1
+   },
+   {
+    "id": "terms",
+    "version": 5,
+    "title": "A site that sells links its terms from the home page, and they cover the price, cancellation and complaints",
+    "label": "terms",
+    "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; EU consumer law asks a trader to give the price, withdrawal and complaints information before a distance contract, and terms bind only when they were available to store",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "policies",
+    "tags": [
+     "legal"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [
+     "legal-eu/terms",
+     "eu-consumer/terms"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6",
+       "type": "law",
+       "section": "Art. 6"
+      },
+      {
+       "title": "E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
+       "type": "law"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "manual": [
+     "the site sells to consumers, not only to businesses: consumer law doesn't cover a B2B-only shop",
+     "the terms give every item of Art. 6(1) that applies: the total price with taxes and delivery, payment and delivery terms, the legal guarantee, the right of withdrawal or why there is none, and the model withdrawal form"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6"
+     },
+     {
+      "title": "E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/terms",
+    "since": 1
+   },
+   {
+    "id": "withdrawal-function",
+    "version": 1,
+    "title": "A site that sells shows a \"withdraw from contract here\" function",
+    "label": "withdrawal button",
+    "why": "since 19 June 2026 the Consumer Rights Directive (Art. 11a, added by Directive 2023/2673) asks every trader that makes distance contracts through a web site to offer a withdrawal function labelled \"withdraw from contract here\" (in Germany \"Vertrag widerrufen\", in Slovakia \"odstúpiť od zmluvy tu\"), prominently displayed and available throughout the withdrawal period, so that withdrawing is as easy online as ordering",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "policies",
+    "tags": [
+     "legal"
+    ],
+    "severity": "should",
+    "strength": "format",
+    "scope": "crawl",
+    "implies": [],
+    "fix": "propose",
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 11a: withdrawal from distance contracts concluded by means of an online interface",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_11a",
+       "type": "law",
+       "section": "Art. 11a(1)"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "manual": [
+     "the contracts the site makes carry a right of withdrawal at all: services fully performed, goods made to order, sealed hygiene goods, and leisure services for a set date (car rental, hotels, events) are exempt (Art. 16)",
+     "a function placed only in the customer account: it must be reachable for every order, a guest's included",
+     "the function's form asks only for the name, the contract and the e-mail for the confirmation, ends in a 'confirm withdrawal' button, and sends an acknowledgement (Art. 11a(2)-(4))",
+     "the site sells to consumers, not only to businesses"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "sources": [
+     {
+      "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 11a: withdrawal from distance contracts concluded by means of an online interface",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_11a"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/withdrawal-function",
+    "since": 1
+   },
+   {
+    "id": "accessibility-statement",
+    "version": 4,
+    "title": "A site that sells links an accessibility statement that names the standard it meets",
+    "label": "a11y statement",
+    "why": "since 28 June 2025 the European Accessibility Act (Art. 13 and Annex V, transposed as Slovakia's 351/2022 and Germany's BFSG) asks an e-commerce service to publish how it meets the accessibility requirements; visitors and market-surveillance authorities look for it in the footer",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "policies",
+    "tags": [
+     "accessibility"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [
+     "legal-eu/accessibility-statement",
+     "accessibility/accessibility-statement"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V",
+       "type": "law",
+       "section": "Art. 2(2)(f), Art. 13(2), Annex V"
+      },
+      {
+       "title": "W3C WAI: Developing an Accessibility Statement",
+       "url": "https://www.w3.org/WAI/planning/statements/",
+       "type": "spec"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "eu"
+    ],
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "monthly",
+    "manual": [
+     "the operator is not a microenterprise (fewer than 10 people and at most €2 million turnover or balance sheet), which the EAA exempts for services (Art. 4(5))",
+     "the statement is true: the status it gives matches what the accessibility checks find",
+     "the national law may ask for more, such as the market-surveillance authority (Germany's BFSG, Annex 3)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "accessibility",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V"
+     },
+     {
+      "title": "W3C WAI: Developing an Accessibility Statement",
+      "url": "https://www.w3.org/WAI/planning/statements/"
+     }
+    ],
+    "pack": "lawful-eu",
+    "key": "lawful-eu/accessibility-statement",
+    "since": 1
+   }
+  ],
+  "area": "lawful",
+  "verified": false,
+  "changelog": [
+   {
+    "version": 1,
+    "date": "2026-12-12",
+    "change": [
+     "moved",
+     "added",
+     "fixed-false-positive",
+     "loosened",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "Split from legal-eu (v8) by jurisdiction; old keys kept as aliases. Moved, nothing measured changed: legal-eu/cookie-consent → lawful-eu/cookie-consent (editorial: EDPB 2/2023 and CNIL sources, a manual list of what the check never reads). privacy v4 (fixed-false-positive), moved from legal-eu/privacy: a page whose <html lang> contradicts its text (lang=\"en\" on a Slovak page) is read in the language of its text, where its policy failed as 'not in en'; and a home page that is an app shell rendered in the browser is 'couldn't check' (error), where every page failed for linking no policy. The same two fixes hold in terms, company, accessibility-statement and withdrawal-function. company v4 (tightened): the operator's e-mail address is required, as Directive 2000/31/EC Art. 5(1)(c) asks, and read when obfuscated (info [at] example.com) or behind Cloudflare's e-mail protection; a phone alone no longer counts; its basis cites the EU law only (the Slovak and German transpositions are in lawful-sk and lawful-de). terms v5 (fixed-false-positive): a site that shows no sign of selling (no price, cart, checkout, booking, pricing page or Product/Offer data, read from link texts of up to 40 characters and path segments of up to 20, short words whole) is not applicable, where it used to fail for linking no terms: no law asks a brochure site for terms. accessibility-statement v4 (loosened): applies only to a site that sells, the e-commerce services the European Accessibility Act covers (Art. 2(2)(f)), not applicable elsewhere; its basis cites the EAA's Art. 13 and Annex V, without the Slovak act; a German link counts only for \"Barrierefreiheit\", not any word starting \"barrierefrei\" (a bathroom). Added consent-withdrawal (should): after accepting cookies, a way to change the choice stays on the page (GDPR Art. 7(3)). Added withdrawal-function (should): a site that sells shows the 'withdraw from contract here' function Directive 2011/83/EU Art. 11a asks for since 19 June 2026."
+   }
+  ],
+  "strict": true,
+  "source": "built-in"
+ },
+ {
+  "id": "lawful-sk",
+  "version": 1,
+  "title": "Slovak law for sites run from Slovakia",
+  "description": "What Slovak law asks beyond the EU's of a site whose operator is established in Slovakia: the notice on alternative dispute resolution of zákon č. 108/2024 Z. z. A business gets it by adopting it, and the free scan applies it only where it detects Slovakia; the EU duties are in lawful-eu.",
+  "kind": "outcome",
+  "items": [
+   {
+    "id": "adr",
+    "version": 4,
+    "title": "The terms name the body that resolves a consumer dispute out of court",
+    "label": "ADR info",
+    "why": "Slovak law asks every trader to tell consumers, in its terms and on its web site, which ADR body handles their disputes, with a link to that body's page (zákon 108/2024 § 5(1)(q) and (3), under the ADR Directive's Art. 13); the EU ODR platform closed on 20 July 2025 (Regulation 2024/3228), so a link to it is no substitute",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "policies",
+    "tags": [
+     "legal"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "pages",
+    "implies": [],
+    "layer": "cms-content",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13",
+       "type": "law",
+       "section": "Art. 13"
+      },
+      {
+       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov",
+       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5",
+       "type": "law",
+       "section": "§ 5(1)(q), § 5(3)"
+      },
+      {
+       "title": "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)",
+       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228",
+       "type": "law"
+      }
+     ]
+    },
+    "jurisdictions": [
+     "sk"
+    ],
+    "runs_on": "anonymous",
+    "cost": "model",
+    "interval": "monthly",
+    "manual": [
+     "the body named is the one competent for the trader's sector (the SOI by default; the NBS for financial services, the regulator for energy and telecoms)"
+    ],
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "legal",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "legal",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13"
+     },
+     {
+      "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov",
+      "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5"
+     },
+     {
+      "title": "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228"
+     }
+    ],
+    "pack": "lawful-sk",
+    "key": "lawful-sk/adr",
+    "since": 1
+   }
+  ],
+  "area": "lawful",
+  "verified": false,
+  "changelog": [
+   {
+    "version": 1,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "fixed-false-positive"
+    ],
+    "notes": "First version, made from legal-eu/adr (legal-eu v8), which leaves legal-eu without an alias: the old EU-wide keys (legal-eu/adr, eu-consumer/adr-info) are not kept, so a business that adopted legal-eu is not handed Slovak law; it gets this item only by adopting lawful-sk. adr v4 (fixed-false-positive): a link to the closed EU ODR platform is named in the evidence but no longer fails on its own; the item fails only when no sentence names an ADR body (zákon č. 108/2024 § 5(1)(q) and (3)); a notice that names the SOI with its web address passes without the judge; an app shell rendered in the browser is 'couldn't check'. Its judge reads Slovak ADR bodies only, and its basis is the Slovak act (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR; Slovakia obliges every trader)."
+   }
+  ],
+  "strict": true,
+  "source": "built-in"
+ },
+ {
   "id": "legal-eu",
-  "version": 8,
-  "title": "EU consumer law",
-  "description": "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking.",
+  "version": 9,
+  "title": "Google Consent Mode (leaving Lawful)",
+  "description": "What is left of legal-eu after its split by jurisdiction into lawful-eu, lawful-de and lawful-sk: consent-mode, which checks Google's Ads policy, not the law (the law's part, nothing tracks before consent, is lawful-eu/cookie-consent). It moves to the pack that holds the site's analytics when that area takes it; until then this pack holds it alone.",
   "kind": "outcome",
   "items": [
    {
@@ -3457,498 +4345,20 @@
     "pack": "legal-eu",
     "key": "legal-eu/consent-mode",
     "since": 2
-   },
-   {
-    "id": "cookie-consent",
-    "version": 2,
-    "title": "Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner",
-    "label": "cookie consent",
-    "why": "the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide \"reject\" behind a settings screen",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "consent",
-    "tags": [
-     "privacy"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "home",
-    "implies": [],
-    "fix": "propose",
-    "layer": "site",
-    "aliases": [
-     "eu-consumer/cookie-consent"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5",
-       "type": "law",
-       "section": "Art. 5"
-      },
-      {
-       "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
-       "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en",
-       "type": "regulator"
-      },
-      {
-       "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
-       "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en",
-       "type": "regulator"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu"
-    ],
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "daily",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "browser",
-     "pages": [
-      "/"
-     ],
-     "sample": 0,
-     "viewport": "mobile",
-     "reduced_motion": false,
-     "axe": false,
-     "expect": [
-      {
-       "trackers": {}
-      }
-     ],
-     "script": "check.ts"
-    },
-    "category": "privacy",
-    "sources": [
-     {
-      "title": "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
-     },
-     {
-      "title": "EDPB: Report of the work undertaken by the Cookie Banner Taskforce",
-      "url": "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en"
-     },
-     {
-      "title": "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679",
-      "url": "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/cookie-consent",
-    "since": 2
-   },
-   {
-    "id": "company",
-    "version": 3,
-    "title": "The site says which company runs it",
-    "label": "company identity",
-    "why": "e-commerce law (SK zákon 22/2004, EU Directive 2000/31/EC Art. 5) asks for the operator's name, seat, register entry, tax IDs and contact on the site; customers and AI answers check who they deal with",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "identity",
-    "tags": [
-     "legal"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "pages",
-    "implies": [],
-    "layer": "cms-content",
-    "aliases": [
-     "eu-consumer/company-identity"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
-       "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4",
-       "type": "law"
-      },
-      {
-       "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
-       "type": "law"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu",
-     "sk"
-    ],
-    "runs_on": "anonymous",
-    "cost": "model",
-    "interval": "monthly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "legal",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4"
-     },
-     {
-      "title": "E-Commerce Directive 2000/31/EC, Article 5: general information to be provided",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/company",
-    "since": 1
-   },
-   {
-    "id": "accessibility-statement",
-    "version": 3,
-    "title": "Every page links an accessibility statement with the standard, the conformance status and a contact",
-    "label": "a11y statement",
-    "why": "the EAA (Annex V) and its national laws (Slovakia's 351/2022, Germany's BFSG) ask a service to say how it meets the accessibility requirements, against which standard, and how to report a barrier; visitors and regulators look for it in the footer",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "policies",
-    "tags": [
-     "accessibility"
-    ],
-    "severity": "should",
-    "strength": "substance",
-    "scope": "crawl",
-    "implies": [],
-    "layer": "cms-content",
-    "aliases": [
-     "accessibility/accessibility-statement"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V",
-       "type": "law",
-       "section": "Annex V"
-      },
-      {
-       "title": "Zákon č. 351/2022 Z. z. o prístupnosti služieb, § 6 Povinnosti poskytovateľa služby",
-       "url": "https://static.slov-lex.sk/static/SK/ZZ/2022/351/20260530.html#paragraf-6",
-       "type": "law"
-      },
-      {
-       "title": "W3C WAI: Developing an Accessibility Statement",
-       "url": "https://www.w3.org/WAI/planning/statements/",
-       "type": "spec"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu",
-     "sk"
-    ],
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "monthly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "accessibility",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V"
-     },
-     {
-      "title": "Zákon č. 351/2022 Z. z. o prístupnosti služieb, § 6 Povinnosti poskytovateľa služby",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2022/351/20260530.html#paragraf-6"
-     },
-     {
-      "title": "W3C WAI: Developing an Accessibility Statement",
-      "url": "https://www.w3.org/WAI/planning/statements/"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/accessibility-statement",
-    "since": 3
-   },
-   {
-    "id": "adr",
-    "version": 3,
-    "title": "Out-of-court dispute resolution is explained",
-    "label": "ADR info",
-    "why": "traders must tell consumers which ADR body handles disputes (Directive 2013/11/EU Art. 13, SK zákon 108/2024 § 5 and 391/2015); the EU ODR platform closed on 20 July 2025 (Regulation 2024/3228), so a link to it is stale",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "policies",
-    "tags": [
-     "legal"
-    ],
-    "severity": "should",
-    "strength": "substance",
-    "scope": "pages",
-    "implies": [],
-    "layer": "cms-content",
-    "aliases": [
-     "eu-consumer/adr-info"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13",
-       "type": "law",
-       "section": "Art. 13"
-      },
-      {
-       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov",
-       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5",
-       "type": "law"
-      },
-      {
-       "title": "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228",
-       "type": "law"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu",
-     "sk"
-    ],
-    "runs_on": "anonymous",
-    "cost": "model",
-    "interval": "monthly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "legal",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "ADR Directive 2013/11/EU, Article 13: consumer information by traders",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13"
-     },
-     {
-      "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 ods. 1 písm. q): poučenie o alternatívnom riešení sporov",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5"
-     },
-     {
-      "title": "Regulation (EU) 2024/3228 repealing the ODR Regulation (the ODR platform closed on 20 July 2025)",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/adr",
-    "since": 1
-   },
-   {
-    "id": "privacy",
-    "version": 3,
-    "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
-    "label": "privacy policy",
-    "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "policies",
-    "tags": [
-     "privacy"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "crawl",
-    "implies": [],
-    "layer": "cms-content",
-    "aliases": [
-     "eu-consumer/privacy-policy"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "GDPR (Regulation 2016/679), Article 12: transparent information",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12",
-       "type": "law",
-       "section": "Art. 12"
-      },
-      {
-       "title": "GDPR (Regulation 2016/679), Article 13: information to be provided where personal data are collected from the data subject",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13",
-       "type": "law",
-       "section": "Art. 13"
-      },
-      {
-       "title": "Article 29 Working Party (endorsed by the EDPB): Guidelines on transparency under Regulation 2016/679",
-       "url": "https://ec.europa.eu/newsroom/article29/items/622227",
-       "type": "regulator"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu"
-    ],
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "monthly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "privacy",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "GDPR (Regulation 2016/679), Article 12: transparent information",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_12"
-     },
-     {
-      "title": "GDPR (Regulation 2016/679), Article 13: information to be provided where personal data are collected from the data subject",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679#art_13"
-     },
-     {
-      "title": "Article 29 Working Party (endorsed by the EDPB): Guidelines on transparency under Regulation 2016/679",
-      "url": "https://ec.europa.eu/newsroom/article29/items/622227"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/privacy",
-    "since": 1
-   },
-   {
-    "id": "terms",
-    "version": 4,
-    "title": "The home page links the terms, and a selling site's terms cover the price, cancellation and complaints",
-    "label": "terms",
-    "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; Slovak and EU consumer law make them binding only when they were available",
-    "applies_to": [
-     "website",
-     "webapp"
-    ],
-    "group": "policies",
-    "tags": [
-     "legal"
-    ],
-    "severity": "must",
-    "strength": "substance",
-    "scope": "home",
-    "implies": [],
-    "layer": "cms-content",
-    "aliases": [
-     "eu-consumer/terms"
-    ],
-    "basis": {
-     "kind": "source",
-     "sources": [
-      {
-       "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6",
-       "type": "law",
-       "section": "Art. 6"
-      },
-      {
-       "title": "E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce",
-       "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217",
-       "type": "law"
-      },
-      {
-       "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 Všeobecné informačné povinnosti obchodníka",
-       "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5",
-       "type": "law"
-      }
-     ]
-    },
-    "jurisdictions": [
-     "eu",
-     "sk"
-    ],
-    "runs_on": "anonymous",
-    "cost": "free",
-    "interval": "monthly",
-    "requires": [],
-    "intrusive": false,
-    "ratchet": false,
-    "preview": true,
-    "history": false,
-    "tools": [],
-    "owner_role": "legal",
-    "check": {
-     "kind": "script",
-     "file": "check.ts"
-    },
-    "category": "legal",
-    "fix": "auto",
-    "sources": [
-     {
-      "title": "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6"
-     },
-     {
-      "title": "E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce",
-      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
-     },
-     {
-      "title": "Zákon č. 108/2024 Z. z. o ochrane spotrebiteľa, § 5 Všeobecné informačné povinnosti obchodníka",
-      "url": "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5"
-     }
-    ],
-    "pack": "legal-eu",
-    "key": "legal-eu/terms",
-    "since": 1
    }
   ],
   "area": "lawful",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": [
+     "moved",
+     "removed"
+    ],
+    "notes": "Split by jurisdiction. Moved, old key kept as an alias: legal-eu/cookie-consent, legal-eu/privacy, legal-eu/terms, legal-eu/company and legal-eu/accessibility-statement → lawful-eu; a business adopting legal-eu keeps getting them, and standards validate says to adopt lawful-eu. Removed: adr (old key eu-consumer/adr-info). No EU law asks every trader for an ADR notice (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR, and national law decides who is), and the item it became, lawful-sk/adr, checks Slovak law, so it keeps no alias here: a business that sells under Slovak law adopts lawful-sk, under German law lawful-de (dispute-resolution, VSBG § 36). consent-mode is not Lawful: it stays here until the pack holding analytics takes it."
+   },
    {
     "version": 8,
     "date": "2026-12-12",

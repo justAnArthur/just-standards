@@ -1,19 +1,23 @@
 {
  "items": {
-  "accessibility/accessibility-statement": "legal-eu/accessibility-statement",
+  "accessibility/accessibility-statement": "lawful-eu/accessibility-statement",
   "accessibility/keyboard-nav": "accessibility/keyboard",
   "ai-visibility/entity-facts": "content/facts",
   "analytics/analytics-present": "ops/analytics",
   "brand/theme-color": "brand/manifest",
-  "eu-consumer/adr-info": "legal-eu/adr",
-  "eu-consumer/company-identity": "legal-eu/company",
+  "eu-consumer/company-identity": "lawful-eu/company",
   "eu-consumer/consent-mode": "legal-eu/consent-mode",
-  "eu-consumer/cookie-consent": "legal-eu/cookie-consent",
+  "eu-consumer/cookie-consent": "lawful-eu/cookie-consent",
   "eu-consumer/email-auth": "security/email-auth",
-  "eu-consumer/privacy-policy": "legal-eu/privacy",
+  "eu-consumer/privacy-policy": "lawful-eu/privacy",
   "eu-consumer/security-txt": "security/security-txt",
-  "eu-consumer/terms": "legal-eu/terms",
+  "eu-consumer/terms": "lawful-eu/terms",
   "i18n/switcher-keeps-page": "i18n/switcher",
+  "legal-eu/accessibility-statement": "lawful-eu/accessibility-statement",
+  "legal-eu/company": "lawful-eu/company",
+  "legal-eu/cookie-consent": "lawful-eu/cookie-consent",
+  "legal-eu/privacy": "lawful-eu/privacy",
+  "legal-eu/terms": "lawful-eu/terms",
   "local-business/nap-consistent": "content/facts",
   "nextjs/async-request-apis": "nextjs/apis-current",
   "nextjs/deprecated-apis": "nextjs/apis-current",
@@ -63,7 +67,7 @@
  },
  "packs": {
   "accessibility": [
-   "legal-eu/accessibility-statement"
+   "lawful-eu/accessibility-statement"
   ],
   "ai-visibility": [
    "content/facts"
@@ -72,14 +76,20 @@
    "ops/analytics"
   ],
   "eu-consumer": [
-   "legal-eu/adr",
-   "legal-eu/company",
+   "lawful-eu/company",
+   "lawful-eu/cookie-consent",
+   "lawful-eu/privacy",
+   "lawful-eu/terms",
    "legal-eu/consent-mode",
-   "legal-eu/cookie-consent",
-   "legal-eu/privacy",
-   "legal-eu/terms",
    "security/email-auth",
    "security/security-txt"
+  ],
+  "legal-eu": [
+   "lawful-eu/accessibility-statement",
+   "lawful-eu/company",
+   "lawful-eu/cookie-consent",
+   "lawful-eu/privacy",
+   "lawful-eu/terms"
   ],
   "local-business": [
    "content/facts"

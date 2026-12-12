@@ -1,0 +1,55 @@
+id: cookie-consent
+version: 2
+title: Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner
+label: cookie consent
+why: >-
+  the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators
+  (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide "reject" behind a settings screen
+applies_to: [website, webapp]
+group: consent
+tags: [privacy]
+severity: must
+strength: substance
+scope: home
+layer: site
+fix: propose
+aliases: [legal-eu/cookie-consent, eu-consumer/cookie-consent]
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "ePrivacy Directive 2002/58/EC (consolidated), Article 5(3): consent for storing or reading information on a device"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02002L0058-20091219#art_5"
+      type: law
+      section: "Art. 5"
+    - title: "EDPB: Report of the work undertaken by the Cookie Banner Taskforce"
+      url: "https://www.edpb.europa.eu/documents/task-force-report/report-of-the-work-undertaken-by-the-cookie-banner-taskforce_en"
+      type: regulator
+    - title: "EDPB: Guidelines 05/2020 on consent under Regulation 2016/679"
+      url: "https://www.edpb.europa.eu/documents/guideline/guidelines-052020-on-consent-under-regulation-2016679_en"
+      type: regulator
+    - title: "EDPB: Guidelines 2/2023 on the technical scope of Art. 5(3) of the ePrivacy Directive"
+      url: "https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-22023-technical-scope-art-53-eprivacy-directive_en"
+      type: regulator
+    - title: "CNIL: Lignes directrices et recommandation « cookies et autres traceurs »"
+      url: "https://www.cnil.fr/fr/cookies-et-autres-traceurs/regles/cookies/lignes-directrices-modificatives-et-recommandation"
+      type: regulator
+jurisdictions: [eu]
+manual:
+  - "reject is as easy to see and use as accept: the same size, weight and colour contrast, not a faint link"
+  - "the banner names the purposes and who receives the data before the choice, and no category is ticked in advance in its settings"
+  - "Google's cookieless pings (gcs=G100) and other requests that read the device before a choice: the check lets them through, while the EDPB's Guidelines 2/2023 count them under Art. 5(3)"
+  - "cookies set by the site's own server for analytics, which the check reads only when they carry a known tracker's name"
+runs_on: anonymous
+cost: free
+interval: daily
+check:
+  kind: browser
+  pages: [/]
+  viewport: mobile
+  expect:
+    # loaded fresh, with nothing clicked: no request to a known tracker, no tracker or third-party cookie
+    - trackers: {}
+  # the banner: a reject as easy as accept, and nothing tracks after it is clicked, on the home page and the next page;
+  # without a banner, nothing may track even after scrolling; the accept path, from a fresh start, shows what the banner guards
+  script: check.ts

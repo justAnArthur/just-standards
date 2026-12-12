@@ -1,0 +1,15 @@
+id: lawful-sk
+version: 1
+strict: true
+title: Slovak law for sites run from Slovakia
+description: "What Slovak law asks beyond the EU's of a site whose operator is established in Slovakia: the notice on alternative dispute resolution of zákon č. 108/2024 Z. z. A business gets it by adopting it, and the free scan applies it only where it detects Slovakia; the EU duties are in lawful-eu."
+kind: outcome
+area: lawful
+items:
+  # policies
+  - adr
+changelog:
+  - version: 1
+    date: 2026-12-12
+    change: [added, fixed-false-positive]
+    notes: "First version, made from legal-eu/adr (legal-eu v8), which leaves legal-eu without an alias: the old EU-wide keys (legal-eu/adr, eu-consumer/adr-info) are not kept, so a business that adopted legal-eu is not handed Slovak law; it gets this item only by adopting lawful-sk. adr v4 (fixed-false-positive): a link to the closed EU ODR platform is named in the evidence but no longer fails on its own; the item fails only when no sentence names an ADR body (zákon č. 108/2024 § 5(1)(q) and (3)); a notice that names the SOI with its web address passes without the judge; an app shell rendered in the browser is 'couldn't check'. Its judge reads Slovak ADR bodies only, and its basis is the Slovak act (the ADR Directive's Art. 13 binds only traders committed or obliged to use ADR; Slovakia obliges every trader)."

@@ -1,6 +1,7 @@
 // What checks of a site's legal pages share, whichever jurisdiction's pack they are in: reading a linked legal page as
 // text, the operator's name, and the shape of company and VAT numbers.
 import { get, streamed } from '../../core/checks/index.ts'
+import { compatibleLanguages, detectLanguage } from '../language.ts'
 import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from './text.ts'
 
 /** A legal page, read: its visible text and language, or why it isn't a page that could hold a legal text. */
@@ -48,8 +49,33 @@ export async function readLegalPage(url: string, baseline: string[]): Promise<Le
   const html = streamed(await response.text())
   const text = await visibleText(html)
   if (baseline.some(other => other === text)) return { url, problem: 'serves the same text as the home page or a page that does not exist (a soft 404)' }
-  const lang = html.match(/<html\b[^>]*\blang\s*=\s*["']?([a-z]{2,3})/i)?.[1]?.toLowerCase()
-  return { url, final: response.url || url, html, text, words: wordCount(text), lang }
+  return { url, final: response.url || url, html, text, words: wordCount(text), lang: readLanguage(html, text) }
+}
+
+/**
+ * The language a page is read in: its `<html lang>`, unless the page is plainly written in `expected`, the language a
+ * check has reason to expect (the one its own legal links are named in): `lang="en"` on a Slovak page linking "Ochrana
+ * súkromia". Only those two are compared, which a short or listing-heavy page can't tip. A wrong attribute is Usable's
+ * finding; the law asks for what visitors read.
+ */
+export function readLanguage(html: string, text: string, expected?: string) {
+  const declared = html.match(/<html\b[^>]*\blang\s*=\s*["']?([a-z]{2,3})/i)?.[1]?.toLowerCase()
+  if (!expected || !declared || compatibleLanguages(declared, expected)) return declared
+  return detectLanguage(text, [declared, expected], PLAINLY)?.language === expected ? expected : declared
+}
+/** How many times the declared language's common words the expected language's must count. */
+const PLAINLY = 3
+
+/** Under this much visible text, with no link either, the page is an app shell its scripts fill in, or a bot challenge. */
+const SHELL_CHARS = 500
+
+/**
+ * Whether the served page is an empty shell a client-side app renders, or a bot challenge served as a page (no text to
+ * speak of, no link): checks that read
+ * the served HTML can't tell what visitors see there, so they report that they couldn't check, never a finding.
+ */
+export async function rendersInBrowser(html: string) {
+  return !/<a\b[^>]*\bhref=/i.test(html) && (await visibleText(html)).length < SHELL_CHARS
 }
 
 /** Patterns per language, `*` for any; `matchIn` reads the patterns for `lang`, or every language when it's unknown. */
@@ -227,3 +253,28 @@ export function vatCandidate(value: string) {
 }
 
 export const VAT_COUNTRIES = Object.keys(VAT)
+
+/** An e-mail address as written. */
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi
+/** An address written against harvesters, in brackets: `info [at] acme [dot] sk`, `info(at)acme.de`. */
+const OBFUSCATED = /[\w.+-]+\s*(?:\[at\]|\(at\)|\{at\}|\[@\]|\(@\))\s*[\w-]+(?:\s*(?:\.|\[dot\]|\(dot\))\s*[\w-]+)*\s*(?:\.|\[dot\]|\(dot\))\s*[a-z]{2,}/gi
+/** Cloudflare's e-mail protection: the address XOR-ed with its first byte, in `data-cfemail` or after `/cdn-cgi/l/email-protection#`. */
+const CF_EMAIL = /data-cfemail=["']([0-9a-f]+)["']|\/cdn-cgi\/l\/email-protection#([0-9a-f]+)/gi
+
+/** The address Cloudflare's e-mail protection encoded: each byte XOR-ed with the first. */
+export function cfDecode(hex: string) {
+  const bytes = hex.match(/../g)?.map(pair => Number.parseInt(pair, 16)) ?? []
+  const [key = 0, ...rest] = bytes
+  const address = String.fromCharCode(...rest.map(byte => byte ^ key))
+  return /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(address) ? address : undefined
+}
+
+/** Every e-mail address a page shows: as written, in a mailto: link, in brackets against harvesters, or behind Cloudflare's protection. */
+export function emailsOf(text: string, html: string) {
+  return [
+    ...(text.match(EMAIL) ?? []),
+    ...[...html.matchAll(/href=["']mailto:([^"'?]+)/gi)].map(match => match[1] ?? ''),
+    ...(text.match(OBFUSCATED) ?? []),
+    ...[...html.matchAll(CF_EMAIL)].flatMap(match => cfDecode(match[1] ?? match[2] ?? '') ?? []),
+  ]
+}

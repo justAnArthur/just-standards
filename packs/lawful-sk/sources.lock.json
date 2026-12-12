@@ -1,0 +1,23 @@
+{
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13": {
+    "sha256": "0eb33f614abf9736ef64cb0bfb963c4d1e18f30da8f7c1e170492209ffe1724e",
+    "checked_at": "2026-12-06T22:26:15.657Z",
+    "items": [
+      "lawful-sk/adr"
+    ]
+  },
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32024R3228": {
+    "sha256": "f64790e5d097f16a2da8a7c76e983bc34c5081a2019adf7ce3350aa34ac679c7",
+    "checked_at": "2026-12-06T22:26:15.853Z",
+    "items": [
+      "lawful-sk/adr"
+    ]
+  },
+  "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-5": {
+    "sha256": "c6e31304e50cd8e8e8c3ded95e74a10eaf34cac8c8e5aad5af644dbebdc9fbef",
+    "checked_at": "2026-12-12T17:02:29.805Z",
+    "items": [
+      "lawful-sk/adr"
+    ]
+  }
+}
