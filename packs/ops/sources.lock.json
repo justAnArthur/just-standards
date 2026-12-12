@@ -19,12 +19,5 @@
     "items": [
       "ops/analytics"
     ]
-  },
-  "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en": {
-    "sha256": "25cdcf5b7c9aee9da77e897e4b08e437323c03c7156af073416a9539faeb2368",
-    "checked_at": "2026-11-21T12:16:42.692Z",
-    "items": [
-      "ops/domain-expiry"
-    ]
   }
 }

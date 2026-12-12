@@ -11,7 +11,7 @@ strength: external
 scope: dns
 fix: propose
 layer: person
-aliases: [website/domain-expiry]
+aliases: [website/domain-expiry, ops/domain-expiry]
 preview: false
 owner_role: engineering
 basis:

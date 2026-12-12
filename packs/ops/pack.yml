@@ -6,8 +6,6 @@ description: 'What keeps a site running and measured: the domain renewed in time
 kind: outcome
 area: trustworthy
 items:
-  # domain
-  - domain-expiry
   # measurement
   - analytics
   # runtime
