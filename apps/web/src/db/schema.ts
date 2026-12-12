@@ -648,3 +648,60 @@ export const approval = pgTable(
   // One approval per run and head: a second press on the same commit is the same approval, already spent.
   table => [uniqueIndex('approval_run_head_idx').on(table.runId, table.headSha)],
 )
+
+// The free anonymous scan of a URL (src/scans): its result kept 30 days under an unguessable link, and the limits and
+// the AI budget that hold across instances.
+
+/**
+ * One anonymous scan. The link's token is never stored: `id` is its SHA-256, so the table alone opens no result. Kept
+ * until `expires_at` (30 days), then deleted; nothing about who asked is kept here.
+ */
+export const anonymousScan = pgTable(
+  'anonymous_scan',
+  {
+    id: text('id').primaryKey(),
+    /** The URL as the guard accepted it, and the host the per-host limit counts. */
+    url: text('url').notNull(),
+    host: text('host').notNull(),
+    state: text('state', { enum: ['queued', 'running', 'done', 'failed'] }).notNull(),
+    /** Each result as it landed, for progress: the item and its state in the contract's words. */
+    landed: jsonb('landed').$type<{ item: string; state: string }[]>().default([]).notNull(),
+    /** The v1 result contract, as `standards scan --json` printed it and src/scans/contract.ts accepted it. */
+    result: jsonb('result').$type<Record<string, unknown>>(),
+    /** Why it failed, in a sentence: never the engine's raw output. */
+    error: text('error'),
+    /** The AI budget day (UTC) this scan reserved from, what it reserved and spent, in millionths of a USD. */
+    aiDay: text('ai_day').notNull(),
+    aiReserved: bigint('ai_reserved', { mode: 'number' }).default(0).notNull(),
+    aiSpent: bigint('ai_spent', { mode: 'number' }).default(0).notNull(),
+    /** The reservation was given back to the day, its spend counted: once. */
+    aiSettled: boolean('ai_settled').default(false).notNull(),
+    createdAt: created(),
+    startedAt: timestamp('started_at'),
+    finishedAt: timestamp('finished_at'),
+    expiresAt: timestamp('expires_at').notNull(),
+  },
+  table => [index('anonymous_scan_expires_idx').on(table.expiresAt), index('anonymous_scan_state_idx').on(table.state, table.createdAt)],
+)
+
+/**
+ * The scan limits, a row per fixed window: scans per client (`ip`, an HMAC of the address, never the address), per
+ * target host (`host`) and in all (`all`). A scan takes one of each in one transaction, or none.
+ */
+export const scanLimit = pgTable(
+  'scan_limit',
+  {
+    kind: text('kind', { enum: ['ip', 'host', 'all'] }).notNull(),
+    key: text('key').notNull(),
+    windowStart: timestamp('window_start').notNull(),
+    count: integer('count').notNull(),
+  },
+  table => [primaryKey({ columns: [table.kind, table.key, table.windowStart] }), index('scan_limit_window_idx').on(table.windowStart)],
+)
+
+/** The anonymous scans' AI spend per day (UTC), in millionths of a USD: spent, and reserved by scans still running. */
+export const scanAiDay = pgTable('scan_ai_day', {
+  day: text('day').primaryKey(),
+  spent: bigint('spent', { mode: 'number' }).default(0).notNull(),
+  reserved: bigint('reserved', { mode: 'number' }).default(0).notNull(),
+})

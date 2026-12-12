@@ -1,7 +1,7 @@
 // Runs the unchanged standards CLI in a Vercel Sandbox, booted from the snapshot scripts/sandbox-snapshot.ts builds.
 // Functions only orchestrate: no check code runs in them. The SDK loads only when a run starts: it needs Node's undici,
 // which Bun replaces, so tests under Bun import the pure helpers below without it.
-import type { CheckAsset, CheckRequest, Executor, Prepared } from './executor.ts'
+import type { CheckAsset, CheckRequest, Executor, Prepared, ScanRequest } from './executor.ts'
 
 /** Where the snapshot keeps the engine, and where a run writes its workspace. */
 export const ENGINE_DIR = '/opt/just-standards'
@@ -339,6 +339,30 @@ export const npmLatestCommand = (plan: CheckoutPlan, token: string) => ({
   env: { NODE_AUTH_TOKEN: token },
 })
 
+/** Where a scan's engine records its AI spend inside the sandbox: empty in each fresh sandbox, so it spends its reservation only. */
+export const SCAN_AI_LEDGER = '/tmp/standards-ai-ledger'
+
+/** The engine's anonymous scan of a URL: each result on a line as it lands, then the v1 result contract. */
+export const scanCommand = (url: string) => [`${ENGINE_DIR}/engine/cli/standards.ts`, 'scan', url, '--json', '--stream']
+
+/**
+ * The environment of a scan's engine: the browser, the PageSpeed key, and the AI budget it reserved (the engine pauses
+ * the AI-judged items once it is spent). The judge signs in with the Anthropic API key alone, and only when the scan
+ * may spend: a hosted run never uses a subscription's token (trust.md). No GitHub token: a scan reads no repo.
+ */
+export function scanEnv(request: ScanRequest, options: Pick<SandboxExecutorOptions, 'chromium' | 'claude' | 'psiKey'>): Record<string, string> {
+  const { chromium, claude = {}, psiKey } = options
+  const env: Record<string, string> = {
+    PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright',
+    STANDARDS_AI_DAILY_USD: String(request.aiUsd),
+    STANDARDS_AI_LEDGER: SCAN_AI_LEDGER,
+  }
+  if (chromium) env.STANDARDS_CHROMIUM = chromium
+  if (psiKey) env.PSI_KEY = psiKey
+  if (request.aiUsd > 0 && claude.ANTHROPIC_API_KEY) env.ANTHROPIC_API_KEY = claude.ANTHROPIC_API_KEY
+  return env
+}
+
 /** Splits a stream of text chunks into lines, whatever the chunk boundaries; empty lines are dropped. */
 export function lineSplitter() {
   let rest = ''
@@ -369,6 +393,20 @@ export function lineSplitter() {
 }
 
 type Sandbox = import('@vercel/sandbox').Sandbox
+type Command = import('@vercel/sandbox').Command
+
+/** A detached command's stdout, line by line to onLine as it comes, then its exit code and the tail of its stderr. */
+async function follow(command: Command, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
+  let stderr = ''
+  const lines = lineSplitter()
+  for await (const log of command.logs({ signal })) {
+    if (log.stream === 'stdout') for (const line of lines.push(log.data)) await onLine(line)
+    else stderr = (stderr + log.data).slice(-STDERR_MAX)
+  }
+  for (const line of lines.end()) await onLine(line)
+  const done = await command.wait({ signal })
+  return { exitCode: done.exitCode, stderr }
+}
 
 /**
  * Runs checks in a fresh sandbox per request, and always stops it. `prepare` sets an asset up once and snapshots it,
@@ -403,18 +441,24 @@ export class SandboxExecutor implements Executor {
     return { sandbox, stop }
   }
 
+  /** Moves the snapshot's engine to the deployment's commit, when one is set; why it couldn't, or nothing. */
+  private async syncEngine(sandbox: Sandbox, signal?: AbortSignal): Promise<{ error: string } | undefined> {
+    const { engineRef } = this.options
+    if (!engineRef) return undefined
+    const synced = await sandbox.runCommand({ cmd: 'bash', args: ['-euo', 'pipefail', '-c', engineSyncScript(engineRef)], signal })
+    if (synced.exitCode === 0) return undefined
+    return { error: `couldn't move the engine to ${engineRef.slice(0, 7)}: ${await synced.stderr().catch(() => '')}` }
+  }
+
   /**
    * Everything before the checks: the engine at the deployment's commit, the pack sources, and each repo asset cloned
    * (and installed, where an item needs it). A clone or an install that fails is a note, not the end: the checks that
    * needed it say so. Returns the assets cloned, or why nothing can run.
    */
   private async setUp(sandbox: Sandbox, request: CheckRequest, signal?: AbortSignal): Promise<{ checkouts: string[]; notes: string[] } | { error: string }> {
-    const { engineRef } = this.options
     const said = async (done: { stderr: (o: { signal?: AbortSignal }) => Promise<string> }) => done.stderr({ signal }).catch(() => '')
-    if (engineRef) {
-      const synced = await sandbox.runCommand({ cmd: 'bash', args: ['-euo', 'pipefail', '-c', engineSyncScript(engineRef)], signal })
-      if (synced.exitCode !== 0) return { error: `couldn't move the engine to ${engineRef.slice(0, 7)}: ${await said(synced)}` }
-    }
+    const synced = await this.syncEngine(sandbox, signal)
+    if (synced) return synced
     await sandbox.fs.mkdir(`${WORKSPACE_DIR}/businesses`, { recursive: true, signal })
     for (const { args, secret } of sourceCommands(request)) {
       const done = await sandbox.runCommand({ cmd: 'git', args, cwd: WORKSPACE_DIR, signal })
@@ -484,16 +528,35 @@ export class SandboxExecutor implements Executor {
       let stderr = notes.length ? `${notes.join('\n')}\n` : ''
       for (const args of checkCommands(request)) {
         const command = await sandbox.runCommand({ cmd: 'bun', args, env, cwd: WORKSPACE_DIR, detached: true, signal })
-        const lines = lineSplitter()
-        for await (const log of command.logs({ signal })) {
-          if (log.stream === 'stdout') for (const line of lines.push(log.data)) await onLine(line)
-          else stderr = (stderr + log.data).slice(-STDERR_MAX)
-        }
-        for (const line of lines.end()) await onLine(line)
-        const done = await command.wait({ signal })
+        const done = await follow(command, onLine, signal)
+        stderr = (stderr + done.stderr).slice(-STDERR_MAX)
         if (exitCode === 0) exitCode = done.exitCode
       }
       return { exitCode, stderr: redact(stderr, secrets) }
+    } finally {
+      signal?.removeEventListener('abort', stop)
+      await stop()
+    }
+  }
+
+  async scan(request: ScanRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
+    signal?.throwIfAborted()
+    const { sandbox, stop } = await this.boot(this.options.snapshotId, request.runId, signal)
+    signal?.addEventListener('abort', stop, { once: true })
+    const { claude = {}, psiKey } = this.options
+    try {
+      const synced = await this.syncEngine(sandbox, signal)
+      if (synced) return { exitCode: 1, stderr: redact(synced.error, [claude.ANTHROPIC_API_KEY, psiKey]).slice(-STDERR_MAX) }
+      const command = await sandbox.runCommand({
+        cmd: 'bun',
+        args: scanCommand(request.url),
+        env: scanEnv(request, this.options),
+        cwd: ENGINE_DIR,
+        detached: true,
+        signal,
+      })
+      const done = await follow(command, onLine, signal)
+      return { exitCode: done.exitCode, stderr: redact(done.stderr, [claude.ANTHROPIC_API_KEY, claude.CLAUDE_CODE_OAUTH_TOKEN, psiKey]) }
     } finally {
       signal?.removeEventListener('abort', stop)
       await stop()

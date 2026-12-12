@@ -1,0 +1,368 @@
+// The free anonymous scan of a URL: anyone may start one, within the limits; the execution layer's executor runs the
+// engine's scan in a Workflow; its result is read by its link alone, and deleted after 30 days. Every guard fails
+// closed: a URL the private-address guard refuses, a limit reached, or a database that can't be read refuses the scan.
+import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { guarding, PrivateAddressError, scannable } from '../../../../engine/core/guard/index.ts'
+import { type Db, schema } from '../db/index.ts'
+import { type Env, isProduction, mayMigrate } from '../env/index.ts'
+import type { Executor } from '../execution/index.ts'
+import { contractState, ScanResult } from './contract.ts'
+
+/** How long a result is kept, and readable by its link: the promise made on the checker page (trust.md). */
+export const RETENTION_DAYS = 30
+/** A scan still queued or running this long after it was asked for has stopped: its workflow is gone. */
+export const SCAN_STALE_MS = 20 * 60_000
+/** Limit windows are kept this long after they start, then deleted: none is longer than a day. */
+const LIMIT_KEEP_MS = 2 * 86_400_000
+const DAY_MS = 86_400_000
+/** Money is counted in millionths of a USD. */
+const MICRO = 1_000_000
+const MAX_URL = 2048
+
+/** A scan that may not start: the HTTP status to answer with, and why, in a sentence the checker page can show. */
+export class ScanRefused extends Error {
+  constructor(
+    readonly status: 400 | 429 | 503,
+    message: string,
+    readonly limit?: 'host' | 'client' | 'daily',
+    /** Seconds until the limit's window ends. */
+    readonly retryAfter?: number,
+  ) {
+    super(message)
+  }
+}
+
+/** A scan's id in the database: the SHA-256 of its link's token, so the table alone opens no result. */
+export const idOf = (token: string) => createHash('sha256').update(token).digest('hex')
+/** 24 random bytes, base64url: what a link carries. */
+const TOKEN = /^[A-Za-z0-9_-]{32}$/
+
+/**
+ * Who is asking, as the per-client limit counts it: an HMAC of their address, never the address. On Vercel the
+ * address is `x-real-ip`, which Vercel sets itself; a production deployment without it refuses. Elsewhere (local
+ * development) the first `x-forwarded-for` hop, or one shared bucket.
+ */
+export function clientKey(headers: Headers, e: Env): string | undefined {
+  const real = headers.get('x-real-ip')?.trim()
+  const address = e.VERCEL_ENV || isProduction(e) ? real : real || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+  if (!address || !e.SCAN_LIMIT_SECRET) return undefined
+  return createHmac('sha256', e.SCAN_LIMIT_SECRET).update(address).digest('base64url')
+}
+
+/** The host the per-host limit counts: `www.example.com` and `example.com` are one site. */
+export const hostKey = (url: string) => new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+
+/** The fixed window of `minutes` that `now` falls in; a day's starts at UTC midnight. */
+const windowOf = (now: Date, minutes: number) => {
+  const ms = minutes * 60_000
+  const start = Math.floor(now.getTime() / ms) * ms
+  return { start: new Date(start), secondsLeft: Math.ceil((start + ms - now.getTime()) / 1000) }
+}
+
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+
+/** Takes one scan from a limit's window, or none when it is used up: one statement, so instances can't both take the last. */
+async function take(tx: Tx, kind: 'ip' | 'host' | 'all', key: string, windowStart: Date, limit: number): Promise<boolean> {
+  const { scanLimit } = schema
+  const taken = await tx
+    .insert(scanLimit)
+    .values({ kind, key, windowStart, count: 1 })
+    .onConflictDoUpdate({
+      target: [scanLimit.kind, scanLimit.key, scanLimit.windowStart],
+      set: { count: sql`${scanLimit.count} + 1` },
+      setWhere: lt(scanLimit.count, limit),
+    })
+    .returning({ count: scanLimit.count })
+  return taken.length > 0
+}
+
+/**
+ * What this scan's AI-judged items may spend, in millionths of a USD, reserved from the day's budget under a row lock:
+ * a whole SCAN_AI_PER_SCAN_USD, or nothing when less than that is left or no budget is set (they pause; the rest runs).
+ */
+async function reserveAi(tx: Tx, day: string, e: Env): Promise<number> {
+  if (e.SCAN_AI_DAILY_USD === undefined) return 0
+  const { scanAiDay } = schema
+  await tx.insert(scanAiDay).values({ day }).onConflictDoNothing()
+  const [row] = await tx.select().from(scanAiDay).where(eq(scanAiDay.day, day)).for('update')
+  if (!row) throw new Error(`the AI budget's day ${day} has no row`)
+  const perScan = Math.round(e.SCAN_AI_PER_SCAN_USD * MICRO)
+  if (Math.round(e.SCAN_AI_DAILY_USD * MICRO) - row.spent - row.reserved < perScan) return 0
+  await tx
+    .update(scanAiDay)
+    .set({ reserved: sql`${scanAiDay.reserved} + ${perScan}` })
+    .where(eq(scanAiDay.day, day))
+  return perScan
+}
+
+/** What a typed URL means: `example.com` is `https://example.com`. */
+const withScheme = (url: string) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`)
+
+/** The URL as the private-address guard accepts it, or why not, said plainly. */
+async function guarded(typed: string): Promise<string> {
+  let url: string
+  try {
+    url = await scannable(withScheme(typed))
+  } catch (error) {
+    if (error instanceof PrivateAddressError) throw new ScanRefused(400, `${error.host} can't be scanned: it is a private or reserved address`)
+    const code = (error as { code?: string }).code
+    if (code === 'ENOTFOUND' || code === 'ENODATA') throw new ScanRefused(400, `${typed} wasn't found: check the address`)
+    throw new ScanRefused(400, (error as Error).message)
+  }
+  const parsed = new URL(url)
+  if (parsed.username || parsed.password) throw new ScanRefused(400, 'give the URL without a user name or password')
+  return url
+}
+
+export interface StartedScan {
+  /** The link's token: given to the person who asked, never stored. */
+  token: string
+  /** The scan's id in the database, for its workflow. */
+  id: string
+}
+
+/**
+ * Starts a scan of `url` for the client whose request carried `headers`: refused (ScanRefused) when the deployment
+ * isn't set up for scans, the URL can't be scanned, a limit is reached or the database can't be read or written. In
+ * one transaction it takes one scan from the host's, the client's and the day's limits, reserves its AI budget and
+ * records it, queued: all of it or none.
+ */
+export async function startScan(db: Db, { url: typed, headers }: { url: unknown; headers: Headers }, e: Env, now = new Date()): Promise<StartedScan> {
+  if (!e.SCAN_LIMIT_SECRET) throw new ScanRefused(503, 'scans are not set up on this deployment (SCAN_LIMIT_SECRET)')
+  if (!mayMigrate(e)) throw new ScanRefused(503, "this preview shares production's database: scans run on production, or a preview with its own database")
+  if (!guarding() && isProduction(e))
+    throw new ScanRefused(503, 'the private-address guard is off (STANDARDS_PRIVATE_HOSTS): production scans nothing without it')
+  if (typeof typed !== 'string' || !typed.trim() || typed.length > MAX_URL) throw new ScanRefused(400, 'give the URL to scan, like https://example.com')
+  const client = clientKey(headers, e)
+  if (!client) throw new ScanRefused(503, "this request doesn't say who is asking (x-real-ip), so no limit can count it")
+
+  const url = await guarded(typed.trim())
+  const host = hostKey(url)
+  const token = randomBytes(24).toString('base64url')
+  const id = idOf(token)
+  const day = now.toISOString().slice(0, 10)
+  const hostWindow = windowOf(now, e.SCAN_HOST_WINDOW_MIN)
+  const clientWindow = windowOf(now, e.SCAN_CLIENT_WINDOW_MIN)
+  const dayWindow = windowOf(now, 24 * 60)
+  try {
+    await db.transaction(async tx => {
+      if (!(await take(tx, 'host', host, hostWindow.start, e.SCAN_PER_HOST)))
+        throw new ScanRefused(
+          429,
+          `${host} was scanned a moment ago: to go easy on it, scan it again in ${minutes(hostWindow.secondsLeft)}`,
+          'host',
+          hostWindow.secondsLeft,
+        )
+      if (!(await take(tx, 'ip', client, clientWindow.start, e.SCAN_PER_CLIENT)))
+        throw new ScanRefused(
+          429,
+          `you have started ${e.SCAN_PER_CLIENT} scans in a short while: start the next one in ${minutes(clientWindow.secondsLeft)}`,
+          'client',
+          clientWindow.secondsLeft,
+        )
+      if (!(await take(tx, 'all', 'all', dayWindow.start, e.SCAN_DAILY_CAP)))
+        throw new ScanRefused(429, "today's free scans are used up: scan again tomorrow (UTC)", 'daily', dayWindow.secondsLeft)
+      const aiReserved = await reserveAi(tx, day, e)
+      await tx.insert(schema.anonymousScan).values({
+        id,
+        url,
+        host,
+        state: 'queued',
+        aiDay: day,
+        aiReserved,
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + RETENTION_DAYS * DAY_MS),
+      })
+    })
+  } catch (error) {
+    if (error instanceof ScanRefused) throw error
+    // The limits and the budget hold only while they can be read and written: without them, no scan.
+    console.error('anonymous scan refused: the limits or the AI budget could not be read or written', error)
+    throw new ScanRefused(503, "scans can't start right now: try again in a few minutes")
+  }
+  return { token, id }
+}
+
+const minutes = (seconds: number) => {
+  const m = Math.max(1, Math.ceil(seconds / 60))
+  return m === 1 ? 'a minute' : `${m} minutes`
+}
+
+export type ScanState = (typeof schema.anonymousScan.$inferSelect)['state']
+
+/** A scan as its link shows it while it runs: where it is, and each result as it landed. */
+export interface ScanView {
+  state: ScanState
+  url: string
+  created_at: string
+  expires_at: string
+  /** Results so far: the item, and its state in the contract's words (`na` for not applicable). */
+  landed: { item: string; state: string }[]
+  error?: string
+}
+
+/** The scan a link's token opens, with its result once done; undefined for an unknown, malformed or expired one. */
+export async function scanOf(db: Db, token: string, now = new Date()): Promise<{ view: ScanView; result?: ScanResult } | undefined> {
+  if (!TOKEN.test(token)) return undefined
+  const { anonymousScan } = schema
+  const [row] = await db
+    .select()
+    .from(anonymousScan)
+    .where(and(eq(anonymousScan.id, idOf(token)), gt(anonymousScan.expiresAt, now)))
+  if (!row) return undefined
+  // a scan whose workflow is gone reads as failed before the cleanup records it
+  const stale = (row.state === 'queued' || row.state === 'running') && now.getTime() - (row.startedAt ?? row.createdAt).getTime() > SCAN_STALE_MS
+  const state = stale ? 'failed' : row.state
+  const error = stale ? STOPPED : row.error
+  return {
+    view: {
+      state,
+      url: row.url,
+      created_at: row.createdAt.toISOString(),
+      expires_at: row.expiresAt.toISOString(),
+      landed: row.landed,
+      ...(error ? { error } : {}),
+    },
+    // parsed again on the way out: jsonb keeps keys in its own order, the contract's comes back from its schema
+    ...(state === 'done' && row.result ? { result: ScanResult.parse(row.result) } : {}),
+  }
+}
+
+const STOPPED = 'the scan stopped before it finished'
+
+/** Moves a queued scan to running; what to scan and what it may spend, or undefined when it isn't queued (already run). */
+export async function claimScan(db: Db, id: string, now = new Date()) {
+  const { anonymousScan } = schema
+  const [claimed] = await db
+    .update(anonymousScan)
+    .set({ state: 'running', startedAt: now })
+    .where(and(eq(anonymousScan.id, id), eq(anonymousScan.state, 'queued')))
+    .returning({ url: anonymousScan.url, aiReserved: anonymousScan.aiReserved })
+  return claimed
+}
+
+/**
+ * One line the engine printed: a result is added to the scan's progress and its AI cost to its spend; the v1 contract
+ * is checked and returned. Anything else is ignored.
+ */
+export async function recordLine(db: Db, id: string, line: string): Promise<{ result: ScanResult } | { invalid: string } | undefined> {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(line)
+  } catch {
+    return undefined
+  }
+  if (!parsed || typeof parsed !== 'object') return undefined
+  const object = parsed as Record<string, unknown>
+  if (object.type === 'result' && typeof object.item === 'string' && typeof object.state === 'string') {
+    const cost = typeof object.cost_usd === 'number' && object.cost_usd > 0 ? Math.ceil(object.cost_usd * MICRO) : 0
+    const { anonymousScan } = schema
+    await db
+      .update(anonymousScan)
+      .set({
+        landed: sql`${anonymousScan.landed} || ${JSON.stringify([{ item: object.item, state: contractState(object.state) }])}::jsonb`,
+        aiSpent: sql`${anonymousScan.aiSpent} + ${cost}`,
+      })
+      .where(eq(anonymousScan.id, id))
+    return undefined
+  }
+  if ('contract' in object) {
+    const checked = ScanResult.safeParse(object)
+    if (checked.success) return { result: checked.data }
+    return { invalid: checked.error.issues.map(issue => `${issue.path.join('.')}: ${issue.message}`).join('; ') }
+  }
+  return undefined
+}
+
+/** Ends a running scan: done with its result, or failed with why. */
+export async function finishScan(db: Db, id: string, ended: { result?: ScanResult; error?: string }, now = new Date()) {
+  const { anonymousScan } = schema
+  await db
+    .update(anonymousScan)
+    .set(ended.result ? { state: 'done', result: ended.result, finishedAt: now } : { state: 'failed', error: ended.error ?? STOPPED, finishedAt: now })
+    .where(and(eq(anonymousScan.id, id), inArray(anonymousScan.state, ['queued', 'running'])))
+}
+
+/**
+ * Runs a claimed scan with `executor` and records it as the lines come: the step a scan's workflow runs. The engine's
+ * own output goes to the log, never to the scan: a failed scan keeps a sentence.
+ */
+export async function runScan(db: Db, id: string, executor: Executor, signal?: AbortSignal): Promise<void> {
+  const claimed = await claimScan(db, id)
+  if (!claimed) return
+  if (!executor.scan) throw new Error('this executor runs no scans')
+  let result: ScanResult | undefined
+  let invalid: string | undefined
+  const outcome = await executor.scan(
+    { runId: `scan-${id.slice(0, 12)}`, url: claimed.url, aiUsd: claimed.aiReserved / MICRO },
+    async line => {
+      const recorded = await recordLine(db, id, line)
+      if (recorded && 'result' in recorded) result = recorded.result
+      if (recorded && 'invalid' in recorded) invalid = recorded.invalid
+    },
+    signal,
+  )
+  if (result) return finishScan(db, id, { result })
+  console.error(
+    `anonymous scan ${id.slice(0, 12)} failed (exit ${outcome.exitCode})${invalid ? `: the result broke the contract: ${invalid}` : ''}\n${outcome.stderr}`,
+  )
+  await finishScan(db, id, { error: invalid ? "the scan's result couldn't be read" : "the scan couldn't finish" })
+}
+
+/** Ends a scan whose run stopped, with why. */
+export const failScan = (db: Db, id: string, why: string) => finishScan(db, id, { error: why })
+
+/**
+ * Gives a finished scan's AI reservation back to its day and counts what it spent: once. A scan that didn't finish
+ * may have spent more than it recorded, so it is charged at least its reservation.
+ */
+export async function settleAi(db: Db, id: string): Promise<void> {
+  const { anonymousScan, scanAiDay } = schema
+  await db.transaction(async tx => {
+    const [scan] = await tx
+      .select()
+      .from(anonymousScan)
+      .where(and(eq(anonymousScan.id, id), eq(anonymousScan.aiSettled, false), inArray(anonymousScan.state, ['done', 'failed'])))
+      .for('update')
+    if (!scan) return
+    const charged = scan.state === 'done' ? scan.aiSpent : Math.max(scan.aiSpent, scan.aiReserved)
+    if (scan.aiReserved || charged)
+      await tx
+        .update(scanAiDay)
+        .set({ reserved: sql`greatest(${scanAiDay.reserved} - ${scan.aiReserved}, 0)`, spent: sql`${scanAiDay.spent} + ${charged}` })
+        .where(eq(scanAiDay.day, scan.aiDay))
+    await tx.update(anonymousScan).set({ aiSettled: true }).where(eq(anonymousScan.id, id))
+  })
+}
+
+/**
+ * The daily cleanup: scans past their 30 days are deleted, with their results; scans whose workflow is gone are failed
+ * and their AI reservation settled; limit windows and budget days past use are deleted.
+ */
+export async function expireScans(db: Db, now = new Date()) {
+  const { anonymousScan, scanLimit, scanAiDay } = schema
+  const stale = await db
+    .update(anonymousScan)
+    .set({ state: 'failed', error: STOPPED, finishedAt: now })
+    .where(
+      and(
+        inArray(anonymousScan.state, ['queued', 'running']),
+        or(
+          and(isNotNull(anonymousScan.startedAt), lt(anonymousScan.startedAt, new Date(now.getTime() - SCAN_STALE_MS))),
+          and(isNull(anonymousScan.startedAt), lt(anonymousScan.createdAt, new Date(now.getTime() - SCAN_STALE_MS))),
+        ),
+      ),
+    )
+    .returning({ id: anonymousScan.id })
+  const unsettled = await db
+    .select({ id: anonymousScan.id })
+    .from(anonymousScan)
+    .where(and(eq(anonymousScan.aiSettled, false), inArray(anonymousScan.state, ['done', 'failed'])))
+  for (const { id } of unsettled) await settleAi(db, id)
+  const deleted = await db.delete(anonymousScan).where(lte(anonymousScan.expiresAt, now)).returning({ id: anonymousScan.id })
+  await db.delete(scanLimit).where(lt(scanLimit.windowStart, new Date(now.getTime() - LIMIT_KEEP_MS)))
+  const oldDay = new Date(now.getTime() - RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10)
+  await db.delete(scanAiDay).where(lt(scanAiDay.day, oldDay))
+  return { deleted: deleted.length, stopped: stale.length, settled: unsettled.length }
+}

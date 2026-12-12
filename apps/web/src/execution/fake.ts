@@ -1,8 +1,9 @@
 // An executor that makes results up, the same ones every time: for end-to-end tests and local development. It never
 // runs check code.
 import { createHash } from 'node:crypto'
+import sample from '../../../site/sample-result.json' with { type: 'json' }
 import { builtinPacks } from '../catalog/index.ts'
-import type { CheckRequest, Executor } from './executor.ts'
+import type { CheckRequest, Executor, ScanRequest } from './executor.ts'
 
 /** The made-up verdict for one cell: mostly pass, some fail, a few errors, fixed by the asset and item. */
 export function fakeState(asset: string, item: string): 'pass' | 'fail' | 'error' {
@@ -46,6 +47,27 @@ export class FakeExecutor implements Executor {
         }),
       )
     }
+    return { exitCode: 0, stderr: '' }
+  }
+
+  /**
+   * A scan made up from the frozen sample result (apps/site/sample-result.json), the same every time: its findings as
+   * the engine's results, one line each, then the sample itself for this URL and moment.
+   */
+  async scan(request: ScanRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {
+    const checked_at = new Date().toISOString()
+    const ENGINE_STATE = { met: 'pass', not_met: 'fail', manual: 'manual', couldnt_measure: 'error' } as const
+    const lines = [
+      ...sample.findings.map(finding => ({ item: finding.item, state: ENGINE_STATE[finding.state as keyof typeof ENGINE_STATE], evidence: finding.evidence })),
+      ...sample.not_applicable.map(entry => ({ item: entry.item, state: 'na', evidence: entry.reason })),
+    ]
+    for (const { item, state, evidence } of lines) {
+      if (signal?.aborted) return { exitCode: 130, stderr: 'stopped' }
+      if (this.delayMs) await sleep(this.delayMs)
+      await onLine(JSON.stringify({ type: 'result', business: 'scan', asset: 'site', item, item_version: 1, state, evidence, checked_at, ms: 1 }))
+    }
+    const label = sample.standard.label.replace(/\d{4}-\d{2}-\d{2}$/, checked_at.slice(0, 10))
+    await onLine(JSON.stringify({ ...sample, url: request.url, checked_at, standard: { ...sample.standard, label } }))
     return { exitCode: 0, stderr: '' }
   }
 }

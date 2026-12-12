@@ -1,6 +1,6 @@
 // Where checks run: the Executor interface, its sandbox and fake implementations, and a check run's life.
 export { executorFor, executorKind, readToken } from './choose.ts'
-export type { CheckAsset, CheckRequest, Executor, Prepared } from './executor.ts'
+export type { CheckAsset, CheckRequest, Executor, Prepared, ScanRequest } from './executor.ts'
 export { FakeExecutor, fakeState } from './fake.ts'
 export {
   type AssetOutcome,
@@ -22,7 +22,7 @@ export {
   startCheckRuns,
   stepBudgetMs,
 } from './runs.ts'
-export { SandboxExecutor } from './sandbox.ts'
+export { SandboxExecutor, scanEnv } from './sandbox.ts'
 export { CHECK_CLAIM_MS, CHECK_REPORT_MS, CHECK_RUN_MS, NIGHTLY_ON_SANDBOX, NO_BYPASS_ON_MEMBER, routeCheckRun, sandboxError } from './machine.ts'
 export {
   CHECK_REPORT_LINES,

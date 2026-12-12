@@ -74,6 +74,16 @@ export interface Prepared {
   notes: string
 }
 
+/** An anonymous scan of one URL: `standards scan <url> --json --stream`, every anonymous item of the bundled packs. */
+export interface ScanRequest {
+  /** Names the sandbox (its tag); never the scan's link. */
+  runId: string
+  /** A URL the private-address guard accepted. */
+  url: string
+  /** What the scan's AI-judged items may spend, USD, reserved from the day's budget: 0 pauses them. */
+  aiUsd: number
+}
+
 export interface Executor {
   /** Runs the checks and calls onLine for each NDJSON line standards prints, in order. Resolves when the CLI exits. */
   run(request: CheckRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal): Promise<{ exitCode: number; stderr: string }>
@@ -82,6 +92,11 @@ export interface Executor {
    * from. Absent where there is nothing to set up (the fake).
    */
   prepare?(request: CheckRequest, signal?: AbortSignal): Promise<Prepared>
+  /**
+   * Scans a URL: calls onLine for each NDJSON line `standards scan --json --stream` prints, each result first, the v1
+   * result contract last. Resolves when the CLI exits. Absent where scans don't run.
+   */
+  scan?(request: ScanRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal): Promise<{ exitCode: number; stderr: string }>
   /** Throws away what `prepare` made; never throws. */
   release?(prepared: Prepared): Promise<void>
 }

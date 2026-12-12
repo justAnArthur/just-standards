@@ -89,6 +89,27 @@ export const Env = z.object({
   /** Vercel Cron's bearer token for /api/cron/nightly (the nightly check); the route refuses every call while unset. */
   CRON_SECRET: z.string().min(16, 'at least 16 characters').optional(),
 
+  /**
+   * The free anonymous scan (src/scans). Keys the per-client limit: a client is counted by an HMAC of its address under
+   * this secret, never by the address. At least 32 characters (`openssl rand -base64 32`); every scan is refused
+   * while it is unset.
+   */
+  SCAN_LIMIT_SECRET: secret.optional(),
+  /** Scans one client may start per window, and the window in minutes. */
+  SCAN_PER_CLIENT: z.coerce.number().int().positive().default(5),
+  SCAN_CLIENT_WINDOW_MIN: z.coerce.number().int().positive().default(60),
+  /** Scans of one host (whoever asks) per window, and the window in minutes: no hammering one site. */
+  SCAN_PER_HOST: z.coerce.number().int().positive().default(1),
+  SCAN_HOST_WINDOW_MIN: z.coerce.number().int().positive().default(15),
+  /** Scans in all per day (UTC). */
+  SCAN_DAILY_CAP: z.coerce.number().int().positive().default(500),
+  /**
+   * The AI-judged items' budget for anonymous scans, USD a day (UTC), shared by every instance through the database;
+   * unset, AI-judged items pause on every scan and the rest runs. Each scan reserves at most SCAN_AI_PER_SCAN_USD of it.
+   */
+  SCAN_AI_DAILY_USD: z.coerce.number().nonnegative().optional(),
+  SCAN_AI_PER_SCAN_USD: z.coerce.number().positive().default(0.1),
+
   /** Turns on the test-only sign-in (Playwright). Ignored in production. */
   TEST_SIGN_IN_SECRET: secret.optional(),
 })
