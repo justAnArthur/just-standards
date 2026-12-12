@@ -8,6 +8,9 @@ const pages: Record<string, string> = {
   '/plain': `<html><head><script src="/app.js"></script><link rel="stylesheet" href="/style.css"></head><body>${filler}</body></html>`,
   '/minute': `<html><head><script src="/_next/static/chunks/app-9a8b7c6d.js"></script></head><body>${filler}</body></html>`,
   '/raw': `<html><head><script src="/_next/static/chunks/big-5e4d3c2b.js"></script></head><body>${filler}</body></html>`,
+  '/vite': `<html><head><script src="/assets/index-CLh-Jx_K.js"></script><link rel="stylesheet" href="/assets/index-D_c3eZ9a.css"></head><body>${filler}</body></html>`,
+  '/guarded': `<html><head><script src="/_next/static/chunks/guarded-1a2b3c4d.js"></script></head><body>${filler}</body></html>`,
+  '/gone': `<html><head><script src="/_next/static/chunks/gone-1a2b3c4d.js"></script></head><body>${filler}</body></html>`,
   '/bad': `<html><head><script src="/assets/index-BkXaQzfq.js"></script><link href="/assets/tailwind.css" rel="stylesheet"></head><body>${filler}</body></html>`,
 }
 const server = Bun.serve({
@@ -21,6 +24,13 @@ const server = Bun.serve({
       return new Response('let a = 1;\n'.repeat(2000), {
         headers: { 'cache-control': 'public, max-age=31536000, immutable', 'content-type': 'text/javascript' },
       })
+    // Vite names files by a base64url hash, `-` and `_` included; cached for an hour
+    if (pathname === '/assets/index-CLh-Jx_K.js' || pathname === '/assets/index-D_c3eZ9a.css')
+      return new Response('x', { headers: { 'cache-control': 'public, max-age=3600' } })
+    // the firewall rate-limits the asset, not the page
+    if (pathname === '/_next/static/chunks/guarded-1a2b3c4d.js') return new Response('slow down', { status: 429 })
+    // a missing script, its 404 page big and uncompressed
+    if (pathname === '/_next/static/chunks/gone-1a2b3c4d.js') return new Response('not found '.repeat(500), { status: 404 })
     if (pathname.startsWith('/_next/static/')) return new Response('x', { headers: { 'cache-control': 'public, max-age=31536000, immutable' } })
     if (pathname === '/app.js' || pathname === '/style.css') return new Response('x')
     if (pathname === '/assets/index-BkXaQzfq.js') return new Response('x', { headers: { 'cache-control': 'public, max-age=3600' } })
@@ -74,4 +84,22 @@ test('a hashed script cached for a year but sent uncompressed fails', async () =
 
 test("a firewall's challenge is couldn't measure, never not met", async () => {
   expect(await check(contextOf({ url: url('/challenged') }))).toMatchObject({ state: 'error', evidence: expect.stringContaining('cf-mitigated: challenge') })
+})
+
+test("junk: Vite's hashes with - and _ in them are hashed, so an hour's Cache-Control fails", async () => {
+  const outcome = await check(contextOf({ url: url('/vite') }))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain("2 of 2 hashed assets aren't cached for a year: /assets/index-CLh-Jx_K.js")
+  expect(outcome.evidence).toContain('/assets/index-D_c3eZ9a.css: Cache-Control "public, max-age=3600"')
+})
+
+test("an asset the firewall turns away (429) is couldn't measure, never not met", async () => {
+  expect(await check(contextOf({ url: url('/guarded') }))).toMatchObject({ state: 'error', evidence: expect.stringContaining('guarded-1a2b3c4d.js') })
+})
+
+test('a missing script is reported as missing, not as sent uncompressed', async () => {
+  const outcome = await check(contextOf({ url: url('/gone') }))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/_next/static/chunks/gone-1a2b3c4d.js answered 404')
+  expect(outcome.evidence).not.toContain('uncompressed')
 })
