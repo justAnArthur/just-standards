@@ -2504,7 +2504,7 @@
  },
  {
   "id": "brand",
-  "version": 4,
+  "version": 5,
   "title": "Brand",
   "description": "How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.",
   "kind": "outcome",
@@ -2627,7 +2627,11 @@
      "brand/theme-color",
      "website/theme-color"
     ],
-    "merged": [],
+    "merged": [
+     "website/manifest",
+     "brand/theme-color",
+     "website/theme-color"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2696,6 +2700,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 5,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "manifest marks the items merged into it (website/manifest, brand/theme-color, website/theme-color) as merged, so a waiver or pass saved under one of them no longer waives or passes manifest. Nothing measured changed."
+   },
+   {
     "version": 4,
     "date": "2026-12-12",
     "change": [
@@ -2726,7 +2736,7 @@
  },
  {
   "id": "code-quality",
-  "version": 10,
+  "version": 11,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -2754,7 +2764,10 @@
      "scanners/lint-clean",
      "nextjs/lint"
     ],
-    "merged": [],
+    "merged": [
+     "scanners/lint-clean",
+     "nextjs/lint"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3427,6 +3440,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "lint marks the items merged into it (scanners/lint-clean, nextjs/lint) as merged, so a waiver or pass saved under either no longer waives or passes lint. Nothing measured changed."
+   },
+   {
     "version": 10,
     "date": "2026-12-12",
     "change": "moved",
@@ -3491,7 +3510,7 @@
  },
  {
   "id": "content",
-  "version": 11,
+  "version": 12,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -3518,7 +3537,10 @@
      "website/not-found",
      "nextjs/error-pages"
     ],
-    "merged": [],
+    "merged": [
+     "website/not-found",
+     "nextjs/error-pages"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4333,6 +4355,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "not-found marks the items merged into it (website/not-found, nextjs/error-pages) as merged, so a waiver or pass saved under either no longer waives or passes not-found. Nothing measured changed."
+   },
+   {
     "version": 11,
     "date": "2026-12-12",
     "change": "editorial",
@@ -4791,14 +4819,14 @@
  },
  {
   "id": "lawful-de",
-  "version": 1,
+  "version": 2,
   "title": "German law for sites run from Germany",
   "description": "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu.",
   "kind": "outcome",
   "items": [
    {
     "id": "impressum",
-    "version": 1,
+    "version": 2,
     "title": "Every page reaches an imprint that names the operator, its address, e-mail, representative and register",
     "label": "Impressum",
     "why": "the Digitale-Dienste-Gesetz (§ 5) asks every commercial site run from Germany for an imprint that is easy to find and always reachable, with the operator's name and address, for a company its legal form, representative and register entry, and an e-mail address; a missing or incomplete Impressum is a fine and one of the most common cease-and-desist letters (Abmahnung) in Germany",
@@ -4810,7 +4838,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -4954,6 +4982,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": "severity",
+    "notes": "impressum v2 (severity): should, not must. A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites; impressum has 7 confirmed met and no confirmed not-met site yet. Back to must when it has the labels."
+   },
+   {
     "version": 1,
     "date": "2026-12-12",
     "change": "added",
@@ -4965,14 +4999,14 @@
  },
  {
   "id": "lawful-eu",
-  "version": 1,
+  "version": 2,
   "title": "EU law for sites that deal with consumers",
   "description": "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs.",
   "kind": "outcome",
   "items": [
    {
     "id": "cookie-consent",
-    "version": 2,
+    "version": 3,
     "title": "Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner",
     "label": "cookie consent",
     "why": "the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide \"reject\" behind a settings screen",
@@ -4984,7 +5018,7 @@
     "tags": [
      "privacy"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5035,7 +5069,7 @@
     "manual": [
      "reject is as easy to see and use as accept: the same size, weight and colour contrast, not a faint link",
      "the banner names the purposes and who receives the data before the choice, and no category is ticked in advance in its settings",
-     "Google's cookieless pings (gcs=G100) and other requests that read the device before a choice: the check lets them through, while the EDPB's Guidelines 2/2023 count them under Art. 5(3)",
+     "requests that read the device before a choice without a known tracker's endpoint or file name (fingerprinting, a tracker unknown to the check)",
      "cookies set by the site's own server for analytics, which the check reads only when they carry a known tracker's name"
     ],
     "requires": [],
@@ -5182,7 +5216,7 @@
    },
    {
     "id": "company",
-    "version": 4,
+    "version": 5,
     "title": "The site says which company runs it",
     "label": "company identity",
     "why": "the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with",
@@ -5194,7 +5228,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -5222,7 +5256,7 @@
     "cost": "model",
     "interval": "monthly",
     "manual": [
-     "a sole trader or freelancer in no trade register: the check asks for a company name with its legal form or a register ID, which such a trader may not have",
+     "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check",
      "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
     ],
     "requires": [],
@@ -5250,7 +5284,7 @@
    },
    {
     "id": "privacy",
-    "version": 4,
+    "version": 5,
     "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
     "label": "privacy policy",
     "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
@@ -5262,7 +5296,7 @@
     "tags": [
      "privacy"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -5339,7 +5373,7 @@
    },
    {
     "id": "terms",
-    "version": 5,
+    "version": 6,
     "title": "A site that sells links its terms from the home page, and they cover the price, cancellation and complaints",
     "label": "terms",
     "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; EU consumer law asks a trader to give the price, withdrawal and complaints information before a distance contract, and terms bind only when they were available to store",
@@ -5351,7 +5385,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5416,7 +5450,7 @@
    },
    {
     "id": "withdrawal-function",
-    "version": 1,
+    "version": 2,
     "title": "A site that sells shows a \"withdraw from contract here\" function",
     "label": "withdrawal button",
     "why": "since 19 June 2026 the Consumer Rights Directive (Art. 11a, added by Directive 2023/2673) asks every trader that makes distance contracts through a web site to offer a withdrawal function labelled \"withdraw from contract here\" (in Germany \"Vertrag widerrufen\", in Slovakia \"odstúpiť od zmluvy tu\"), prominently displayed and available throughout the withdrawal period, so that withdrawing is as easy online as ordering",
@@ -5483,7 +5517,7 @@
    },
    {
     "id": "accessibility-statement",
-    "version": 4,
+    "version": 5,
     "title": "A site that sells links an accessibility statement that names the standard it meets",
     "label": "a11y statement",
     "why": "since 28 June 2025 the European Accessibility Act (Art. 13 and Annex V, transposed as Slovakia's 351/2022 and Germany's BFSG) asks an e-commerce service to publish how it meets the accessibility requirements; visitors and market-surveillance authorities look for it in the footer",
@@ -5563,6 +5597,16 @@
   "area": "lawful",
   "verified": false,
   "changelog": [
+   {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "tightened",
+     "loosened"
+    ],
+    "notes": "The Lawful review's decisions (standards-review/lawful.md §3, §4, §7). Severity: cookie-consent v3, privacy v5, terms v6 and company v5 are should, not must: a must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites, and none has them yet (cookie-consent 2 confirmed met and 3 not met; privacy and terms no confirmed not-met site; company never labelled). Back to must when it has the labels. cookie-consent v3 (tightened): a tracker served from the site's own host is known by its own file and cookie names (Exactag's exactag.js and exactag_* cookies through a first-party subdomain, as on manufactum.de, now fail); and Consent Mode's cookieless ping (gcs=G100) sent before any choice counts as tracking, as the EDPB's Guidelines 2/2023 read Art. 5(3) of the ePrivacy Directive. company v5 (loosened): an operator the page labels as such ('Prevádzkovateľ: Ján Novák', 'Inhaber: …') with an address and an e-mail address but no legal form and no register ID is couldn't check, not fail: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered, and the check can't tell an unregistered trader from a company that hides its entry; with no operator named it still fails. terms v6, withdrawal-function v2 and accessibility-statement v5 (loosened and tightened): a price-list word (Preise, pricing, cenník) is a sign of selling only as a link's whole text or a path's segment, since 'Preise' is also prizes ('Preise & Auszeichnungen' made alnatura.de, which sells nothing online, a shop); and 'Prices' joins the price-list words, so a link of that text alone is a sign of selling too."
+   },
    {
     "version": 1,
     "date": "2026-12-12",
@@ -8989,7 +9033,7 @@
  },
  {
   "id": "security",
-  "version": 10,
+  "version": 13,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -9182,7 +9226,7 @@
    },
    {
     "id": "email-auth",
-    "version": 4,
+    "version": 6,
     "title": "A strict SPF and an enforcing DMARC on the domain",
     "label": "SPF + DMARC",
     "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none, or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same: the missing reports are named under \"to improve\"",
@@ -9194,7 +9238,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "dns",
     "implies": [],
@@ -9337,7 +9381,7 @@
    },
    {
     "id": "exposed-files",
-    "version": 2,
+    "version": 3,
     "title": "No source, secrets or server internals are served",
     "label": "exposed files",
     "why": "a served .git folder (HEAD, config, index, logs) hands out the source and its history, a served .env or a copy of it (.env.bak, .env.old), a database dump or a backup archive hands out database and API keys; bots probe these paths on every site within hours of launch",
@@ -9349,7 +9393,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -9546,7 +9590,7 @@
    },
    {
     "id": "headers",
-    "version": 4,
+    "version": 5,
     "title": "HSTS, nosniff and frame protection on every response",
     "label": "security headers",
     "why": "HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions, version banners) are security/hardening-headers.",
@@ -9567,10 +9611,18 @@
      "website/security-headers",
      "security/frame-protection"
     ],
-    "merged": [],
+    "merged": [
+     "website/security-headers",
+     "security/frame-protection"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797#section-6.1",
+       "type": "spec"
+      },
       {
        "title": "MDN: Strict-Transport-Security",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security",
@@ -9627,6 +9679,10 @@
     "fix": "auto",
     "sources": [
      {
+      "title": "RFC 6797: HTTP Strict Transport Security, §6.1 (max-age REQUIRED, includeSubDomains OPTIONAL)",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797#section-6.1"
+     },
+     {
       "title": "MDN: Strict-Transport-Security",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
      },
@@ -9661,10 +9717,10 @@
    },
    {
     "id": "hardening-headers",
-    "version": 1,
-    "title": "Responses keep paths, device features and software versions to themselves",
+    "version": 2,
+    "title": "HSTS covers the subdomains, and responses keep paths, device features and software versions to themselves",
     "label": "hardening headers",
-    "why": "a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
+    "why": "an HSTS without includeSubDomains lets a subdomain reached over http set cookies for the whole domain (RFC 6797 §14.4); a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
     "applies_to": [
      "website",
      "webapp"
@@ -9684,10 +9740,24 @@
      "security/permissions-policy",
      "security/server-leak"
     ],
-    "merged": [],
+    "merged": [
+     "security/referrer-policy",
+     "security/permissions-policy",
+     "security/server-leak"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797#section-14.4",
+       "type": "spec"
+      },
+      {
+       "title": "OWASP HTTP Strict Transport Security Cheat Sheet: Problems",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems",
+       "type": "official-docs"
+      },
       {
        "title": "MDN: Referrer-Policy",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
@@ -9737,6 +9807,14 @@
     "category": "security",
     "fix": "auto",
     "sources": [
+     {
+      "title": "RFC 6797: HTTP Strict Transport Security, §14.4 The Need for includeSubDomains",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797#section-14.4"
+     },
+     {
+      "title": "OWASP HTTP Strict Transport Security Cheat Sheet: Problems",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems"
+     },
      {
       "title": "MDN: Referrer-Policy",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
@@ -9844,7 +9922,7 @@
    },
    {
     "id": "tls",
-    "version": 4,
+    "version": 5,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -9856,7 +9934,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -9912,7 +9990,7 @@
    },
    {
     "id": "https-redirect",
-    "version": 1,
+    "version": 2,
     "title": "http:// sends visitors to https://",
     "label": "HTTPS redirect",
     "why": "someone who types the domain, or follows an old http:// link, starts on http://; a site that answers there with a page (or a meta refresh or script that only later moves to https) serves that first visit in the clear, where a network in between can read and change it. A redirect status to https://, on the asset's host and on its www or bare twin, closes that, and lets HSTS take over from the second visit. A host that doesn't listen on http at all is met too",
@@ -9924,7 +10002,7 @@
     "tags": [
      "security"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -10137,6 +10215,32 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 13,
+    "date": "2026-12-12",
+    "change": [
+     "loosened",
+     "severity"
+    ],
+    "notes": "email-auth v6 (loosened): a DMARC pct under 100 is named under \"to improve\" instead of failing; pct is OPTIONAL with a default of 100 (RFC 7489 §6.3), and the RFC doesn't call a lower value non-conformant (decision D6, standards-review/safe.md). Severity: email-auth is should, not must, in v1: heise.de, which failed only on pct=85, now meets it, which leaves 4 confirmed real not-met labels, under the bar of 5. Back to must when it has the labels."
+   },
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "loosened",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The owner's decisions on the Safe review (standards-review/safe.md, sections 4 and 8). Severity: tls v5, https-redirect v2 and exposed-files v3 are should, not must, in v1: a must needs zero false positives on at least 5 confirmed met and 5 confirmed not-met labels of real businesses, and tls has 1 real not-met (gov.uk; the rest are badssl.com test hosts), https-redirect 4 (example.com and example.org are demo domains), and exposed-files none (its probes aren't sent to other people's sites). Back to must when it has the labels. headers and email-auth meet the bar and stay must. Loosened: headers v5 no longer asks for includeSubDomains (OPTIONAL in RFC 6797 §6.1.2; the Observatory doesn't penalise omitting it); email-auth v5 names sp=none on the domain itself under \"to improve\" instead of failing (sp is OPTIONAL, RFC 7489 §6.3; on a subdomain asset the sp in force is still judged). Tightened: hardening-headers v2 asks for includeSubDomains where HSTS is set (RFC 6797 §14.4, OWASP's HSTS cheat sheet). Editorial: https-redirect accepts any redirect to https:// as before, and names a temporary one (302, 303, 307) under \"to improve\" (RFC 6797 §7.2 asks for a permanent one); its recipe no longer says the check needs 301 or 308."
+   },
+   {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under referrer-policy, permissions-policy or server-leak (all v1, like hardening-headers) no longer counts as hardening-headers' pass: it checked one rule of three, so hardening-headers is checked again."
+   },
    {
     "version": 10,
     "date": "2026-12-12",
@@ -10669,7 +10773,7 @@
  },
  {
   "id": "seo",
-  "version": 8,
+  "version": 9,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -11105,7 +11209,10 @@
      "website/sitemap-health",
      "seo/url-hygiene"
     ],
-    "merged": [],
+    "merged": [
+     "website/sitemap-health",
+     "seo/url-hygiene"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11878,6 +11985,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "sitemap marks the items merged into it (website/sitemap-health, seo/url-hygiene) as merged, so a waiver or pass saved under either no longer waives or passes sitemap. Nothing measured changed."
+   },
+   {
     "version": 8,
     "date": "2026-12-12",
     "change": [
@@ -11930,7 +12043,7 @@
  },
  {
   "id": "sharing",
-  "version": 6,
+  "version": 7,
   "title": "Sharing",
   "description": "What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.",
   "kind": "outcome",
@@ -12031,7 +12144,9 @@
     "aliases": [
      "sharing/og-image-size"
     ],
-    "merged": [],
+    "merged": [
+     "sharing/og-image-size"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -12103,7 +12218,10 @@
      "sharing/og-complete",
      "sharing/twitter-card"
     ],
-    "merged": [],
+    "merged": [
+     "sharing/og-complete",
+     "sharing/twitter-card"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -12154,6 +12272,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "og-tags and og-image-shape mark the items merged into them as merged (og-tags: sharing/og-complete, sharing/twitter-card; og-image-shape: sharing/og-image-size, which checked the size alone and not a card per kind of page), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under og-image-size (v1, like og-image-shape) no longer counts as og-image-shape's pass: it checked the size only, not a card per kind of page, so og-image-shape is checked again."
+   },
    {
     "version": 6,
     "date": "2026-12-12",

@@ -1,5 +1,6 @@
 ## Done when
 The check passes on the PR's preview, and every page (inner pages and the not-found page included) carries:
+- a `Strict-Transport-Security` (set by `security/headers`) with `includeSubDomains`;
 - no `Referrer-Policy` at all (browsers then use `strict-origin-when-cross-origin`), or one of `strict-origin-when-cross-origin`, `same-origin`, `strict-origin`, `no-referrer`;
 - a `Permissions-Policy` that names `camera`, `microphone` and `geolocation`, each `()` or limited to `self` and named origins, and turns off what else the site doesn't use: `camera=(), microphone=(), geolocation=(), payment=(), usb=()`;
 
@@ -7,6 +8,7 @@ and no response names its software version: no `X-Powered-By`, `X-Generator` or 
 
 ## Make what is missing
 - **The same block as `security/headers`.** Set these where the other security headers are set, for every path (`source: '/(.*)'`).
+- **HSTS includeSubDomains:** list the domain's subdomains (DNS zone, the host's domain settings) and confirm each answers over HTTPS before adding `includeSubDomains`; one that doesn't is fixed first or named in the PR, and the owner decides.
 - **Permissions:** read the code for what it uses: `navigator.geolocation` (a "nearest branch" button), a payment request, an embedded map or video that needs `fullscreen`. Allow those for `self` (and the embed's origin); turn the rest off with `()`.
 - **Banners:** turn them off where they are produced (the framework's option, the server's config), and drop the version from a generator meta the CMS or theme prints.
 
@@ -25,6 +27,7 @@ The headers can only be set in a proxy or CDN whose config is not in this repo a
 - Don't touch page components to set headers.
 
 ## Forbidden shortcuts
+- `includeSubDomains` added without checking every subdomain answers over HTTPS: a subdomain that serves only http goes dark for a year.
 - A `Permissions-Policy` that names only a harmless feature (`fullscreen=(self)`) or allows `camera=*`.
 - `Referrer-Policy: unsafe-url` or `no-referrer-when-downgrade`, or a safe one followed by one of them in the same list.
 - A fake `Server` or `X-Powered-By` value instead of removing it; stripping `X-Powered-By` while `Server` keeps its version.
