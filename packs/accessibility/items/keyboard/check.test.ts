@@ -10,6 +10,12 @@ const page = (style: string) =>
   html(
     `<style>${style}</style><header><nav><a href="/fleet">Fleet</a> <a href="/places">Locations</a></nav></header><main id="main"><h1>Rent a car</h1><form><label>Pick-up <input name="from"></label> <button>Search</button></form></main>`,
   )
+/** Links whose ring is drawn by a wrapper two levels up, which only the pixels show. */
+const ringed = (style: string, links: number) =>
+  html(
+    `<style>a{outline:none}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #1a5fb4}${style}</style>
+     <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>Cars</h1>${Array.from({ length: links }, (_, i) => `<p><span class="ring"><span><a href="/car/${i}">Car ${i}</a></span></span></p>`).join('')}</main>`,
+  )
 const site = serve({
   // the cheap fix for "no visible focus": an outline that is there, in a colour nobody sees
   '/transparent/': page('a,button,input{outline:none}a:focus,button:focus,input:focus{outline:2px solid transparent;outline-offset:2px}'),
@@ -57,6 +63,75 @@ const site = serve({
     `<style>a,button{outline:none}.menu{position:relative}.menu ul{display:none;position:absolute;top:100%;left:0;margin:0;padding:4px;background:#222;color:#fff;list-style:none}.menu:focus-within ul{display:block}</style>
      <header><nav class="menu"><a href="/fleet">Fleet</a><ul><li>Vans</li><li>Cars</li></ul></nav></header><main><h1>Rent a car</h1></main>`,
   ),
+  // a page that scrolls smoothly: each focused link scrolls into view over a moment, its ring drawn by a wrapper
+  '/smooth/': ringed('html{scroll-behavior:smooth}p{margin:0 0 700px}', 6),
+  // a carousel that slides the focused card into view with a script, a moment after focus lands on it
+  '/carousel/': html(
+    `<style>a,button{outline:none}a:focus-visible{outline:3px solid #1a5fb4;outline-offset:-3px}.frame{overflow:clip;width:300px}.track{display:flex}.track a{flex:0 0 280px;margin:10px;height:120px;background:#eee}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Offers</h1><div class="frame"><div class="track">${Array.from({ length: 5 }, (_, i) => `<a href="/offer/${i}">Offer ${i}</a>`).join('')}</div></div></main>
+     <script>
+       const track = document.querySelector('.track')
+       let at = 0
+       track.addEventListener('focusin', event => {
+         const from = at, to = event.target.offsetLeft - track.offsetLeft - 10, start = performance.now()
+         const step = now => { const t = Math.min(1, (now - start) / 300); at = from + (to - from) * t; track.style.transform = 'translateX(' + -at + 'px)'; if (t < 1) requestAnimationFrame(step) }
+         requestAnimationFrame(step)
+       })
+     </script>`,
+  ),
+  // a consent banner's buttons in a web component: the host draws the ring, the button inside keeps a transparent outline
+  '/shadow/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}</style><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Rent a car</h1>
+     <x-button>Accept</x-button> <x-button>Decline</x-button></main>
+     <script>
+       customElements.define('x-button', class extends HTMLElement {
+         connectedCallback() {
+           this.attachShadow({ mode: 'open' }).innerHTML =
+             '<style>:host{display:inline-block;padding:4px;border-radius:24px}:host(:focus-within){box-shadow:0 0 0 3px #111}button{outline:2px solid transparent;border:0;border-radius:20px;background:#111;color:#fff;padding:8px 16px}</style><button><slot></slot></button>'
+         }
+       })
+     </script>`,
+  ),
+  // a header that folds its utility links away once the page scrolls, and brings them back a moment after it is at the top
+  '/folding/': html(
+    `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}header{position:sticky;top:0;background:#fff}.folded .utility{display:none}p{margin:0 0 400px}</style>
+     <header><nav class="utility"><a href="/login">Sign in</a> <a href="/partners">Find a partner</a></nav><nav><a href="/fleet">Fleet</a></nav></header>
+     <main><h1>Cars</h1>${Array.from({ length: 12 }, (_, i) => `<p><a href="/car/${i}">Car ${i}</a></p>`).join('')}</main>
+     <script>
+       let timer
+       addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(() => document.body.classList.toggle('folded', scrollY > 100), 200) })
+     </script>`,
+  ),
+  // a recommendations block rendered again each time focus comes back to the header: its links are new elements
+  '/rerender/': html(
+    `<style>a{outline:none}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #1a5fb4}</style>
+     <header><nav><span class="ring"><span><a id="fleet" href="/fleet">Fleet</a></span></span></nav></header><main><h1>Cars</h1><div id="picks"></div></main>
+     <script>
+       const picks = document.getElementById('picks')
+       const render = () => (picks.innerHTML = [0, 1, 2].map(i => '<p><span class="ring"><span><a href="/car/' + i + '">Car ' + i + '</a></span></span></p>').join(''))
+       render()
+       document.getElementById('fleet').addEventListener('focus', render)
+     </script>`,
+  ),
+  // focus shown by the button's icon alone, which turns yellow and flips, deeper than its first child
+  '/icon/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}button{outline:none;border:0;background:#036;color:#fff;padding:8px}button svg{fill:#fff}button:focus-visible svg{fill:#fc0;transform:rotate(180deg)}</style>
+     <header><nav><a href="/fleet">Fleet</a> <button><span>SK</span><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 5l6 6 6-6z"/></svg></button></nav></header><main><h1>Rent a car</h1></main>`,
+  ),
+  // keyboard-shortcut helper links parked beside the page out of the Tab order, and a theme switch with a roving tabindex
+  '/helpers/': html(
+    `<style>a:focus-visible,button:focus-visible{outline:3px solid #1a5fb4}.shortcuts{position:absolute;left:-2000px}</style>
+     <header><div class="shortcuts"><a href="#search" tabindex="-1">Search, Alt, Shift, S</a></div>
+     <div role="radiogroup" aria-label="Theme"><button role="radio" aria-checked="true">System</button><button role="radio" aria-checked="false" tabindex="-1">Light</button><button role="radio" aria-checked="false" tabindex="-1">Dark</button></div>
+     <nav><a href="/fleet">Fleet</a></nav></header>
+     <main><h1>Books</h1><a href="/new">New</a></main>`,
+  ),
+  // a visible header link taken out of the Tab order
+  '/untabbable/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}</style><header><nav><a href="/login" tabindex="-1">Sign in</a> <a href="/fleet">Fleet</a></nav></header><main><h1>Cars</h1></main>`,
+  ),
+  // more stops than the first half of the Tab budget, every one ringed by its wrapper
+  '/many/': ringed('p{margin:4px}', 60),
   // a consent message in a frame that holds focus: nothing past it is ever reached
   '/held/': html(
     `<iframe title="Consent" style="position:fixed;inset:0;width:100%;height:100%" srcdoc="${'<button>Option</button>'.repeat(90)}"></iframe><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Rent a car</h1></main>`,
@@ -81,6 +156,39 @@ describe.skipIf(!available)('keyboard', () => {
   })
   test('a ring drawn by a wrapper shows in pixels, so it passes', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/within/'))).state).toBe('pass')
+  })
+  test('a ring on a page that scrolls smoothly is looked at once the element is in view', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/smooth/'))).state).toBe('pass')
+  })
+  test('a card a carousel slides into view after focus is looked at once it is there', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/carousel/'))).toMatchObject({ state: 'pass' })
+  })
+  test("a ring drawn by a web component's host around the button inside it shows focus", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/shadow/'))).toMatchObject({ state: 'pass' })
+  })
+  test('a header that folds its links away while scrolled is read once it shows them again at the top', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/folding/'))).toMatchObject({ state: 'pass' })
+  })
+  test('links the page rendered again after the check looked at them are an error, never "no visible focus"', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/rerender/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('put in by the page after the check looked at their pixels'),
+    })
+  })
+  test("focus shown by a change inside the control (its icon's colour) is visible focus", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/icon/'))).toMatchObject({ state: 'pass' })
+  })
+  test("a shortcut link parked beside the page and a radio group's other options are no controls Tab must reach", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/helpers/'))).toMatchObject({ state: 'pass' })
+  })
+  test('junk: a visible header link taken out of the Tab order is never reached', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/untabbable/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('never reach "Sign in" (a)'),
+    })
+  })
+  test('every stop the engine records has its ring looked for, not only the first 40', async () => {
+    expect((await checkItem('accessibility/keyboard', site.url('/many/'))).state).toBe('pass')
   })
   test('a skip link with a transparent outline that comes into view on focus passes', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/skip/'))).state).toBe('pass')

@@ -13,6 +13,7 @@ declare const window: {
   __stdLook?: { el: DomElement; raw: string; seen: string }
   __stdInvisible?: DomElement[]
   __stdHeld?: DomElement
+  __stdLooked?: DomElement[]
   scrollTo(x: number, y: number): void
 }
 
@@ -33,14 +34,17 @@ interface Probe {
 }
 
 /**
- * The probe marks each element it saw draw a focus ring with a `ring` token in its `data-std-target`, beside the target id
- * the element may have: the engine records that attribute on the element's own Tab stop, so a verdict belongs to that
- * element and never to another one with the same name.
+ * The probe marks each element it looked at with a `looked` token in its `data-std-target`, and each it saw draw a focus
+ * ring with a `ring` token, beside the target id the element may have: the engine records that attribute on the element's
+ * own Tab stop, so a verdict belongs to that element and never to another one with the same name.
  */
 const RING = 'ring'
+const LOOKED = 'looked'
 const marksOf = (stop: Focus) => (stop.target ?? '').split(' ').filter(Boolean)
-const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING)
+const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING && mark !== LOOKED)
 const ringed = (stop: Focus) => marksOf(stop).includes(RING)
+/** Whether the probe looked at this very element: one a script put in after it (a block rendered again) it never saw. */
+const looked = (stop: Focus) => marksOf(stop).includes(LOOKED)
 /** The band around the element's edge a focus ring is drawn in: this far outside it (an outline offset, a wrapper's ring)… */
 const PAD = 8
 /** …and this far inside it (a border or a background that changes). */
@@ -61,9 +65,23 @@ function markTargets(max: number) {
     const box = el.getBoundingClientRect()
     return el.tabIndex < 0 || box.right <= 0 || box.left >= innerWidth || box.bottom + scrollY <= 0
   }
+  // a control parked beside the page (a keyboard-shortcut helper at left:-2000px) is no header control a visitor sees
+  const offPage = (el: DomElement) => {
+    const box = el.getBoundingClientRect()
+    return box.right <= 0 || box.left >= innerWidth
+  }
+  // an option of a composite widget (a radio group, tabs, a menu) with a roving tabindex: Tab stops once on the widget, on
+  // the option that keeps tabindex 0, and the arrow keys move between the rest (WAI-ARIA APG)
+  const OPTION = '[role=radio],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=option],[role=treeitem],[role=gridcell]'
+  const roving = (el: DomElement) => {
+    if (el.tabIndex >= 0 || !el.matches(OPTION)) return false
+    const widget =
+      el.closest('[role=radiogroup],[role=tablist],[role=menu],[role=menubar],[role=listbox],[role=tree],[role=grid],[role=toolbar]') ?? el.parentElement
+    return !!widget && [...widget.querySelectorAll(OPTION)].some(option => option !== el && option.tabIndex >= 0)
+  }
   // the page's navigation is the one at the top: a footer's nav lies beyond any Tab budget and is not "the menu"
   const header = [...document.querySelectorAll('header a[href], nav a[href], header button, [role=banner] a[href], [role=banner] button')].filter(
-    el => el.getBoundingClientRect().top + scrollY < innerHeight * 2,
+    el => el.getBoundingClientRect().top + scrollY < innerHeight * 2 && !offPage(el) && !roving(el),
   )
   const forms = [
     ...document.querySelectorAll(
@@ -101,15 +119,22 @@ function markTargets(max: number) {
   ).length
   return { targets, tabbable }
 }
-/** Tab presses the probe makes to look at each stop's focus style closely. */
-const LOOKS = 40
+/** How long, at most, to wait for the focused element to come to rest: a carousel slides it into view after focus. */
+const SETTLE_MS = 1000
+/** How often to measure where it is meanwhile. */
+const SETTLE_STEP_MS = 50
 /** How long the blurred band must hold still: what changes by itself in it (a video, a GIF) says nothing about focus. */
 const STILL_MS = 150
 
-/** In the page: Tab starts from the top, and transitions don't blur what focus looks like. */
+/**
+ * In the page: Tab starts from the top, transitions don't blur what focus looks like, and focus scrolls its element into
+ * view at once, as the engine's own Tab run does: a smooth scroll would leave the element off screen when its ring is looked at.
+ */
 function fromTheTop() {
   const sheet = new CSSStyleSheet()
-  sheet.replaceSync('*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation-duration:0s!important}')
+  sheet.replaceSync(
+    '*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation-duration:0s!important;scroll-behavior:auto!important}',
+  )
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]
   document.activeElement?.blur?.()
   const start = document.createElement('span')
@@ -182,6 +207,13 @@ function focusedBox() {
 
 type Clip = { x: number; y: number; width: number; height: number }
 
+/** The box itself, inside the viewport. */
+function insideOf(box: Clip & { vw: number; vh: number }): Clip {
+  const left = Math.max(0, Math.floor(box.x))
+  const top = Math.max(0, Math.floor(box.y))
+  return { x: left, y: top, width: Math.min(box.vw, Math.ceil(box.x + box.width)) - left, height: Math.min(box.vh, Math.ceil(box.y + box.height)) - top }
+}
+
 /** The four sides of the band around a box, inside the viewport. */
 function bandOf(box: Clip & { vw: number; vh: number }): Clip[] {
   const { x, y, width, height } = box
@@ -205,30 +237,70 @@ function bandOf(box: Clip & { vw: number; vh: number }): Clip[] {
     .filter(side => side.width >= 1 && side.height >= 1)
 }
 
+/** In the page: where the focused element is now. */
+function placeOfFocus() {
+  let el = document.activeElement
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+  const box = el?.getBoundingClientRect()
+  return box ? `${box.left},${box.top},${box.width},${box.height}` : ''
+}
+
+/** Waits until the focused element stops moving (a script sliding a carousel to it), or SETTLE_MS have passed. */
+async function settle(page: Page) {
+  let place = await page.evaluate(placeOfFocus)
+  for (let waited = 0; waited < SETTLE_MS; waited += SETTLE_STEP_MS) {
+    await page.waitForTimeout(SETTLE_STEP_MS)
+    const now = await page.evaluate(placeOfFocus)
+    if (now === place) return
+    place = now
+  }
+}
+
 /**
- * Whether focus on the element Tab just reached draws a ring a visitor sees: the band around its edge focused, then
- * blurred (the caret hidden) twice, then focused again so Tab goes on from it. It counts only when the blurred band holds
- * still (no video or GIF beside it) and the change goes around the element, on at least three sides. The element is
- * then marked, so the verdict is its own.
+ * Whether focus on the element Tab just reached draws an indicator a visitor sees, once it has come to rest: the band
+ * around its edge and its own box, focused, then blurred (the caret hidden) twice, then focused again so Tab goes on from
+ * it. It counts when the change goes around the element, on at least three sides (a ring, not a menu opening below it),
+ * or shows inside the element's own box (an icon or a word changing colour), and only when the blurred shots hold still
+ * (no video or GIF in them). The element is then marked, so the verdict is its own.
  */
 async function drawRing(page: Page) {
+  // Tab coming round to an element again (a short page, a cycle): its ring was looked for the first time
+  const again = await page.evaluate(() => {
+    let el = document.activeElement
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+    if (!el) return true
+    const looked = (window.__stdLooked ??= [])
+    if (looked.includes(el)) return true
+    looked.push(el)
+    el.setAttribute('data-std-target', [el.getAttribute('data-std-target'), 'looked'].filter(Boolean).join(' '))
+    return false
+  })
+  if (again) return
+  await settle(page)
   const box = await page.evaluate(focusedBox)
   if (!box) return
   const band = bandOf(box)
   if (band.length < 2) return
-  const shoot = () => Promise.all(band.map(clip => page.screenshot({ clip, animations: 'disabled', caret: 'hide' })))
+  // and the element's own box: an icon or a word inside it that changes colour shows focus on it too
+  const inside = insideOf(box)
+  const shoot = () => Promise.all([...band, inside].map(clip => page.screenshot({ clip, animations: 'disabled', caret: 'hide' })))
   const focused = await shoot()
   await page.evaluate(() => {
-    const held = document.activeElement
+    // the element focus is on, inside a web component's shadow root too: the engine records that one, not its host
+    let held = document.activeElement
+    while (held?.shadowRoot?.activeElement) held = held.shadowRoot.activeElement
     window.__stdHeld = held ?? undefined
     held?.blur?.()
   })
   const blurred = await shoot()
-  await page.waitForTimeout(STILL_MS)
-  const again = await shoot()
-  const still = blurred.every((shot, i) => shot.equals(again[i] as Buffer))
-  const changed = blurred.filter((shot, i) => !shot.equals(focused[i] as Buffer)).length
-  const ring = still && changed >= Math.min(SIDES, band.length)
+  const changed = blurred.filter((shot, i) => !shot.equals(focused[i] as Buffer))
+  const sides = changed.filter(shot => shot !== blurred[band.length]).length
+  let ring = sides >= Math.min(SIDES, band.length) || changed.includes(blurred[band.length] as Buffer)
+  if (ring) {
+    await page.waitForTimeout(STILL_MS)
+    const later = await shoot()
+    ring = blurred.every((shot, i) => shot.equals(later[i] as Buffer))
+  }
   await page.evaluate(mark => {
     const held = window.__stdHeld
     if (mark && held) held.setAttribute('data-std-target', [held.getAttribute('data-std-target'), 'ring'].filter(Boolean).join(' '))
@@ -236,11 +308,14 @@ async function drawRing(page: Page) {
   }, ring)
 }
 
-export async function probe(page: Page): Promise<Probe> {
+/** Looks at as many Tab stops as the engine records, so every stop it judges has had its ring looked for. */
+export async function probe(page: Page, _visit: Visit, { item }: Context): Promise<Probe> {
+  const looks = item.check.kind === 'browser' ? item.check.keyboard?.tabs : undefined
+  if (!looks) throw new Error(`${item.key} records no Tab stops (check.keyboard.tabs)`)
   const dismissed = await closeBanner(page)
   const marked = await page.evaluate(markTargets, TARGETS)
   await page.evaluate(fromTheTop)
-  for (let i = 0; i < LOOKS; i++) {
+  for (let i = 0; i < looks; i++) {
     await page.keyboard.press('Tab')
     await page.evaluate(look, false)
     await drawRing(page)
@@ -248,7 +323,39 @@ export async function probe(page: Page): Promise<Probe> {
   await page.evaluate(() => document.activeElement?.blur?.())
   const invisible = await page.evaluate(look, true)
   await page.evaluate(() => document.getElementById('__std-look')?.remove())
+  await backToTheTop(page)
   return { ...dismissed, ...marked, invisible }
+}
+
+/** How long the controls Tab must reach have to hold still at the top before the engine's own Tab run starts. */
+const REST_MS = 300
+/** How long, at most, to wait for them. */
+const BACK_MS = 2000
+
+/** In the page: where the controls Tab must reach are. */
+function placeOfTargets() {
+  return [...document.querySelectorAll('[data-std-target]')]
+    .map(el => {
+      const box = el.getBoundingClientRect()
+      return `${box.left},${box.top},${box.width},${box.height}`
+    })
+    .join('|')
+}
+
+/**
+ * Leaves the page as the probe found it, at the top with its header as it shows there: the probe's Tabs scrolled to the
+ * bottom, where a header may fold its utility links away (`display: none`) until a scroll handler brings them back.
+ */
+async function backToTheTop(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0))
+  let place = await page.evaluate(placeOfTargets)
+  let still = 0
+  for (let waited = 0; waited < BACK_MS && still < REST_MS; waited += SETTLE_STEP_MS) {
+    await page.waitForTimeout(SETTLE_STEP_MS)
+    const now = await page.evaluate(placeOfTargets)
+    still = now === place ? still + SETTLE_STEP_MS : 0
+    place = now
+  }
 }
 
 const name = (stop: Focus) => `"${stop.text || stop.href || stop.tag}" (${stop.tag})`
@@ -299,9 +406,12 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
         .join(', ')}${missed.length > SHOWN ? ` and ${missed.length - SHOWN} more` : ''}`,
     )
   }
-  const unseen = [...new Map(on.filter(stop => !stop.frame && (!stop.shown || stop.changes === false) && !ringed(stop)).map(stop => [stop.key, stop])).values()]
+  // no focus seen in its styles, and no ring in its pixels: unseen, if the probe looked at it; else not judged
+  const blank = [...new Map(on.filter(stop => !stop.frame && (!stop.shown || stop.changes === false) && !ringed(stop)).map(stop => [stop.key, stop])).values()]
+  const unseen = blank.filter(looked)
+  const unjudged = blank.filter(stop => !looked(stop))
   if (unseen.length) {
-    const why = (stop: Focus) => (stop.shown ? '' : ', off screen')
+    const why = (stop: Focus) => (stop.shown ? '' : ', hidden or off screen')
     failures.push(
       `no visible focus on ${unseen
         .slice(0, SHOWN)
@@ -319,6 +429,11 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
 
   const first = dismissed ? ` after closing the cookie banner ("${dismissed}")` : ''
   if (failures.length) return { state: 'fail', evidence: `${failures.join('; ')}${first}` }
+  if (unjudged.length)
+    return {
+      state: 'error',
+      evidence: `${unjudged.length} Tab stops (${unjudged.slice(0, SHOWN).map(name).join(', ')}) showed no focus in their styles, and were put in by the page after the check looked at their pixels (a block rendered again), so their focus couldn't be judged${first}`,
+    }
   const distinct = new Set(on.map(stop => stop.key)).size
   const beyond = untried ? ` (${untried} more lie beyond ${stops.length} Tab presses, not tried)` : ''
   return {
