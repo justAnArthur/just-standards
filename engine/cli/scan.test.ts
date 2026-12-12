@@ -1,7 +1,8 @@
 // `standards scan <url> --json` outputs the frozen v1 scan result contract the website is designed from
 // (apps/site/sample-result.md): the sample is the golden for its structure, keys and types, and the rules it states.
 import { afterAll, expect, test } from 'bun:test'
-import { join } from 'node:path'
+import { homedir, tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
 import { Basis } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
@@ -81,6 +82,9 @@ test('standards scan --json has the sample result’s structure and keeps its ru
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   expect(stderr).toBe('')
   expect(code).toBe(0)
+  // shown in public: no path of the machine that ran it, in a fix prompt or anywhere
+  for (const local of [resolve(import.meta.dir, '../..'), homedir(), tmpdir()]) expect(stdout).not.toContain(local)
+  expect(stdout).not.toMatch(/(^|[\s`"'(])\/(Users|home|private|var|tmp|root|opt|srv|mnt)\//)
   const lines = stdout.trim().split('\n')
   expect(lines).toHaveLength(1)
   const result = JSON.parse(lines[0]!) as ScanReport

@@ -176,7 +176,8 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
   const business: Business = { id: 'scan', name: new URL(summary.url).hostname, assets: [asset], packs: [...packs.keys()], waivers: [] }
   const ws = { dir: BUNDLED_PACKS, businesses: [business], workers: [], packs, aliases: new Map(), packAliases: new Map() }
   const results = Object.fromEntries(summary.results.map(result => [`site:${result.item}`, result]))
-  const prompt = (key: string) => fixPrompt(ws, business, 'site', [key], `standards/site-${key.split('/')[1]}`, { results })
+  // packs named where anyone can read them, never by this machine's folders: the result is shown in public
+  const prompt = (key: string) => fixPrompt(ws, business, 'site', [key], `standards/site-${key.split('/')[1]}`, { results, packFiles: 'portable' })
 
   const findings: Finding[] = []
   const not_applicable: ScanReport['not_applicable'] = []
