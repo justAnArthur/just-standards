@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test'
+import { createServer } from 'node:net'
 import type { Context } from 'just-standards/sdk'
 import cors, { corsProblem, PROBE_ORIGIN } from './check.ts'
 
@@ -50,4 +51,22 @@ test("a bot filter's 403 on the home page that echoes the origin is an error, no
   const outcome = await cors({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}/` } } as Context)
   expect(outcome.state).toBe('error')
   expect(outcome.evidence).toEndWith("answered 403 to the checker, so its real headers couldn't be read")
+})
+
+test('a probe that gets no answer is listed as not read, so the pass says what was judged', async () => {
+  // the home page answers; every other path drops the connection
+  const site = createServer(socket =>
+    socket.once('data', request => {
+      if (request.toString().startsWith('GET / ')) socket.end('HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok')
+      else socket.destroy()
+    }),
+  )
+  await new Promise<void>(done => site.listen(0, done))
+  try {
+    const outcome = await cors({ asset: { id: 'site', kind: 'website', url: `http://localhost:${(site.address() as { port: number }).port}/` } } as Context)
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toMatch(/^no credentialed access for a foreign Origin \(\/ 200; not read: \/api\/ unanswered, \/standards-cors-\w+ unanswered\)$/)
+  } finally {
+    site.close()
+  }
 })

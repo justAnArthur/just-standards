@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
+import { notServed } from '../../reach.ts'
 
 const MAX_HOPS = 10
 const REDIRECT = new Set([301, 302, 303, 307, 308])
@@ -13,8 +14,9 @@ export type Walk =
   | { end: 'loop'; hops: string[] }
 
 /**
- * Follows `url`'s HTTP redirects one hop at a time until one reaches `https:`. An http:// address that doesn't answer
- * at all (no listener on port 80) serves nothing over http, which is as safe as a redirect.
+ * Follows `url`'s HTTP redirects one hop at a time until one reaches `https:`. An http:// address that provably serves
+ * nothing (its host refuses the connection or has no address) is as safe as a redirect; any other failure, a timeout or
+ * the checker's own network, throws: it says nothing about the site.
  */
 export async function walk(url: string): Promise<Walk> {
   const hops = [url]
@@ -24,7 +26,8 @@ export async function walk(url: string): Promise<Walk> {
     try {
       response = await get(at, { redirect: 'manual' })
     } catch (error) {
-      if (hop === 0) return { end: 'not-served', reason: (error as Error).message }
+      const reason = hop === 0 ? await notServed(at, error) : undefined
+      if (reason) return { end: 'not-served', reason }
       throw error
     }
     await response.body?.cancel()
@@ -67,12 +70,12 @@ export default async function httpsRedirect({ asset }: Context, httpPort?: numbe
     try {
       result = await walk(address)
     } catch (error) {
-      return { state: 'error', evidence: `${address} stopped answering mid-redirect (${(error as Error).message})` }
+      return { state: 'error', evidence: `${address} couldn't be read (${(error as Error).message}), so whether it redirects is unknown` }
     }
     if (result.end === 'challenged') return { state: 'error', evidence: result.reason }
     if (result.end === 'not-served') {
-      // the twin often has no DNS record at all; the asset's own host not answering on 80 is also fine
-      met.push(`${address} is not served`)
+      // the twin often has no DNS record at all; the asset's own host refusing port 80 is also fine
+      met.push(`${address} is not served (${result.reason})`)
       continue
     }
     if (result.end === 'loop') problems.push(`${address} redirects ${MAX_HOPS} times without reaching https:// (${result.hops.slice(0, 3).join(' → ')}…)`)

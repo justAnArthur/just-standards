@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
 import { records, txt } from '../../dns.ts'
+import { notServed } from '../../reach.ts'
 
 /** RFC 8461 §3.2: max_age is at most 31557600 seconds (about a year). */
 export const MAX_AGE = 31_557_600
@@ -71,7 +72,18 @@ export default async function mtaSts({ asset }: Context, urlOf = policyUrl): Pro
   try {
     response = await get(url, { redirect: 'manual' })
   } catch (error) {
-    return { state: 'fail', evidence: `${url} can't be fetched over HTTPS with a trusted certificate (${(error as Error).message}), so senders find no policy` }
+    const message = (error as Error).message
+    // the policy host's own faults: a certificate senders won't trust, no listener, no address; anything else may be the checker's
+    if (/CERT|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/.test((error as { code?: string }).code ?? ''))
+      return { state: 'fail', evidence: `${url} has no certificate senders trust (${message}), so they find no policy` }
+    let gone: string | undefined
+    try {
+      gone = await notServed(url, error)
+    } catch (lookup) {
+      return { state: 'error', evidence: `${url} couldn't be fetched (${message}) and DNS couldn't say why (${(lookup as Error).message})` }
+    }
+    if (gone) return { state: 'fail', evidence: `${url} is not served (${gone}), so senders find no policy` }
+    return { state: 'error', evidence: `${url} couldn't be fetched (${message}), so whether ${domain} publishes a policy is unknown` }
   }
   const text = await response.text()
   if (response.status !== 200)

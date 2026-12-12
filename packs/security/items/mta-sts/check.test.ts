@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { createServer } from 'node:net'
 import type { Context } from 'just-standards/sdk'
 import mtaSts, { matches, parsePolicy } from './check.ts'
 
@@ -94,4 +95,28 @@ test('a redirect, an HTML page or a missing file fails', async () => {
   expect((await run('moved.test')).evidence).toBe(`${url('moved')} answered 301 (senders follow no redirect)`)
   expect((await run('html.test')).evidence).toContain('not text/plain')
   expect((await run('gone.test')).evidence).toBe(`${url('gone')} answered 404`)
+})
+
+const runAt = (policy: string) => mtaSts({ asset: { id: 'site', kind: 'website', url: 'https://www.acme.test/' } } as Context, () => policy)
+
+test('a policy host that refuses connections fails: senders find no policy', async () => {
+  const stopped = Bun.serve({ port: 0, fetch: () => new Response('x') })
+  const port = stopped.port
+  stopped.stop(true)
+  expect(await runAt(`http://localhost:${port}/.well-known/mta-sts.txt`)).toEqual({
+    state: 'fail',
+    evidence: `http://localhost:${port}/.well-known/mta-sts.txt is not served (localhost:${port} refuses connections), so senders find no policy`,
+  })
+})
+
+test("junk: the checker's own network failing on the policy (a reset, a timeout) is an error, not a fail", async () => {
+  const reset = createServer(socket => socket.destroy())
+  await new Promise<void>(done => reset.listen(0, done))
+  try {
+    const outcome = await runAt(`http://localhost:${(reset.address() as { port: number }).port}/.well-known/mta-sts.txt`)
+    expect(outcome.state).toBe('error')
+    expect(outcome.evidence).toContain('so whether acme.test publishes a policy is unknown')
+  } finally {
+    reset.close()
+  }
 })
