@@ -290,6 +290,16 @@ export const assetStandard = pgTable(
 )
 
 /**
+ * An item's move out of a pack that still exists (its old `pack/item` key), once applied to stored adoption at deploy
+ * (catalog/rename.ts): who had the item then follows the pack it moved to. Applied once; after that the owners'
+ * switches win.
+ */
+export const appliedMove = pgTable('applied_move', {
+  item: text('item').primaryKey(),
+  createdAt: created(),
+})
+
+/**
  * An account's pack source: a git repo of packs, pinned to a commit. Its packs and items were read from that commit's
  * `pack.yml` and `item.yml` files as data; its check code only ever runs in a sandbox.
  */

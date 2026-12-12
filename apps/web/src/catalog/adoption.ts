@@ -63,6 +63,15 @@ export function standardsOf(asset: AdoptingAsset, catalog: LoadedPack[], default
     })
 }
 
+/** The packs a business follows: its account's, with the ones it switched on added and the ones it switched off taken out. */
+export function businessPacks(accountPacks: string[], switches: { pack: string; on: boolean }[]): string[] {
+  const packs = new Set(accountPacks)
+  for (const { pack, on } of switches)
+    if (on) packs.add(pack)
+    else packs.delete(pack)
+  return [...packs].sort()
+}
+
 /** What the engine gets: the business's packs (every one some asset follows) and a waiver per item an asset has off. */
 export function engineAdoption(assets: AdoptingAsset[], catalog: LoadedPack[], defaults: string[], overrides: Override[]) {
   const states = assets.map(asset => ({ asset, packs: standardsOf(asset, catalog, defaults, overrides) }))
