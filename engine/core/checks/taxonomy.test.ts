@@ -56,8 +56,8 @@ test('old keys: a gone pack is still adopted through its moved items, waivers, r
   expect(cellsOf(ws.businesses[0]!, ws).map(cell => cell.item.key)).toEqual(['seo/robots', 'seo/titles', 'i18n/hreflang'])
   expect(ws.packs.get('seo')!.entries.find(entry => entry.id === 'titles')!.requires).toEqual(['seo/robots'])
   const status = Object.fromEntries((await statusOf(ws, ws.businesses[0]!)).map(cell => [cell.item, cell.state]))
-  // a pass saved under the old key reads as a pass of something else until checked again
-  expect(status).toEqual({ 'seo/robots': 'waived', 'seo/titles': 'unchecked', 'i18n/hreflang': 'pass-older' })
+  // a pass saved under the old key at the same check version is a pass of the item (O3), and implies what it implies
+  expect(status).toEqual({ 'seo/robots': 'waived', 'seo/titles': 'na', 'i18n/hreflang': 'pass' })
   expect(adoptionWarnings(ws)).toEqual(['acme adopts packs whose items moved: adopt i18n; drop web (old keys keep working meanwhile)'])
 })
 

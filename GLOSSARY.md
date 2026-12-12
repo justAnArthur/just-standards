@@ -57,7 +57,7 @@ A key an **Item** had before it moved or merged, by which saved results, **Waive
 _Avoid_: redirect, legacy id
 
 **Check**:
-How an **Item** is measured on an **Asset**, ending in pass, fail, error or not applicable, with evidence.
+How an **Item** is measured on an **Asset**, ending in pass (met), fail (not met), manual (a person must look), error or not applicable, with evidence.
 _Avoid_: test, audit, probe
 
 **Recipe**:

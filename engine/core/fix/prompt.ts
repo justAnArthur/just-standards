@@ -159,7 +159,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
   ].join('\n\n')
 }
 
-const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', na: '∅' }
+const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', manual: '?', na: '∅' }
 const CATEGORY_ORDER = Category.options
 const SEVERITY_ORDER = Severity.options
 

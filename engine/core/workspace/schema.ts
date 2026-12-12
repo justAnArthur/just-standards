@@ -659,8 +659,18 @@ export const Worker = z.object({
 })
 export type Worker = z.infer<typeof Worker>
 
-/** `na`: the item doesn't apply to this asset (a single-language site and hreflang), which is not a pass. */
-export type State = 'pass' | 'fail' | 'error' | 'na'
+/**
+ * `na`: the item doesn't apply to this asset (a single-language site and hreflang), which is not a pass. `manual`:
+ * automation can't decide, and the evidence says what a person must look at; it counts in neither X nor Y and never
+ * blocks the items that require it (packs/README.md).
+ */
+export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
+
+/**
+ * Why a result is what it is, where its state alone doesn't say: `budget`, an `error` because the daily AI budget is
+ * spent ("AI checks paused today"); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.
+ */
+export type Reason = 'budget' | 'jurisdiction'
 
 /** One thing a check counted against the asset: a file, and the rule or measure it broke there. */
 export interface Finding {
@@ -677,6 +687,8 @@ export interface Outcome {
   findings?: Finding[]
   /** What the model calls behind it cost (USD), as Claude Code reported it: an AI check's spend. */
   cost_usd?: number
+  /** Why, where the state alone doesn't say (see Reason). */
+  reason?: Reason
 }
 
 export interface Result extends Outcome {
