@@ -4819,14 +4819,14 @@
  },
  {
   "id": "lawful-de",
-  "version": 1,
+  "version": 2,
   "title": "German law for sites run from Germany",
   "description": "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu.",
   "kind": "outcome",
   "items": [
    {
     "id": "impressum",
-    "version": 1,
+    "version": 2,
     "title": "Every page reaches an imprint that names the operator, its address, e-mail, representative and register",
     "label": "Impressum",
     "why": "the Digitale-Dienste-Gesetz (§ 5) asks every commercial site run from Germany for an imprint that is easy to find and always reachable, with the operator's name and address, for a company its legal form, representative and register entry, and an e-mail address; a missing or incomplete Impressum is a fine and one of the most common cease-and-desist letters (Abmahnung) in Germany",
@@ -4838,7 +4838,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -4982,6 +4982,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": "severity",
+    "notes": "impressum v2 (severity): should, not must. A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites; impressum has 7 confirmed met and no confirmed not-met site yet. Back to must when it has the labels."
+   },
+   {
     "version": 1,
     "date": "2026-12-12",
     "change": "added",
@@ -4993,14 +4999,14 @@
  },
  {
   "id": "lawful-eu",
-  "version": 1,
+  "version": 2,
   "title": "EU law for sites that deal with consumers",
   "description": "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs.",
   "kind": "outcome",
   "items": [
    {
     "id": "cookie-consent",
-    "version": 2,
+    "version": 3,
     "title": "Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner",
     "label": "cookie consent",
     "why": "the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide \"reject\" behind a settings screen",
@@ -5012,7 +5018,7 @@
     "tags": [
      "privacy"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5063,7 +5069,7 @@
     "manual": [
      "reject is as easy to see and use as accept: the same size, weight and colour contrast, not a faint link",
      "the banner names the purposes and who receives the data before the choice, and no category is ticked in advance in its settings",
-     "Google's cookieless pings (gcs=G100) and other requests that read the device before a choice: the check lets them through, while the EDPB's Guidelines 2/2023 count them under Art. 5(3)",
+     "requests that read the device before a choice without a known tracker's endpoint or file name (fingerprinting, a tracker unknown to the check)",
      "cookies set by the site's own server for analytics, which the check reads only when they carry a known tracker's name"
     ],
     "requires": [],
@@ -5210,7 +5216,7 @@
    },
    {
     "id": "company",
-    "version": 4,
+    "version": 5,
     "title": "The site says which company runs it",
     "label": "company identity",
     "why": "the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with",
@@ -5222,7 +5228,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "pages",
     "implies": [],
@@ -5250,7 +5256,7 @@
     "cost": "model",
     "interval": "monthly",
     "manual": [
-     "a sole trader or freelancer in no trade register: the check asks for a company name with its legal form or a register ID, which such a trader may not have",
+     "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check",
      "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
     ],
     "requires": [],
@@ -5278,7 +5284,7 @@
    },
    {
     "id": "privacy",
-    "version": 4,
+    "version": 5,
     "title": "Every page links a privacy policy in its language that names the controller, the purposes and the rights",
     "label": "privacy policy",
     "why": "GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on",
@@ -5290,7 +5296,7 @@
     "tags": [
      "privacy"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -5367,7 +5373,7 @@
    },
    {
     "id": "terms",
-    "version": 5,
+    "version": 6,
     "title": "A site that sells links its terms from the home page, and they cover the price, cancellation and complaints",
     "label": "terms",
     "why": "a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; EU consumer law asks a trader to give the price, withdrawal and complaints information before a distance contract, and terms bind only when they were available to store",
@@ -5379,7 +5385,7 @@
     "tags": [
      "legal"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -5444,7 +5450,7 @@
    },
    {
     "id": "withdrawal-function",
-    "version": 1,
+    "version": 2,
     "title": "A site that sells shows a \"withdraw from contract here\" function",
     "label": "withdrawal button",
     "why": "since 19 June 2026 the Consumer Rights Directive (Art. 11a, added by Directive 2023/2673) asks every trader that makes distance contracts through a web site to offer a withdrawal function labelled \"withdraw from contract here\" (in Germany \"Vertrag widerrufen\", in Slovakia \"odstúpiť od zmluvy tu\"), prominently displayed and available throughout the withdrawal period, so that withdrawing is as easy online as ordering",
@@ -5511,7 +5517,7 @@
    },
    {
     "id": "accessibility-statement",
-    "version": 4,
+    "version": 5,
     "title": "A site that sells links an accessibility statement that names the standard it meets",
     "label": "a11y statement",
     "why": "since 28 June 2025 the European Accessibility Act (Art. 13 and Annex V, transposed as Slovakia's 351/2022 and Germany's BFSG) asks an e-commerce service to publish how it meets the accessibility requirements; visitors and market-surveillance authorities look for it in the footer",
@@ -5591,6 +5597,16 @@
   "area": "lawful",
   "verified": false,
   "changelog": [
+   {
+    "version": 2,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "tightened",
+     "loosened"
+    ],
+    "notes": "The Lawful review's decisions (standards-review/lawful.md §3, §4, §7). Severity: cookie-consent v3, privacy v5, terms v6 and company v5 are should, not must: a must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites, and none has them yet (cookie-consent 2 confirmed met and 3 not met; privacy and terms no confirmed not-met site; company never labelled). Back to must when it has the labels. cookie-consent v3 (tightened): a tracker served from the site's own host is known by its own file and cookie names (Exactag's exactag.js and exactag_* cookies through a first-party subdomain, as on manufactum.de, now fail); and Consent Mode's cookieless ping (gcs=G100) sent before any choice counts as tracking, as the EDPB's Guidelines 2/2023 read Art. 5(3) of the ePrivacy Directive. company v5 (loosened): an operator the page labels as such ('Prevádzkovateľ: Ján Novák', 'Inhaber: …') with an address and an e-mail address but no legal form and no register ID is couldn't check, not fail: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered, and the check can't tell an unregistered trader from a company that hides its entry; with no operator named it still fails. terms v6, withdrawal-function v2 and accessibility-statement v5 (loosened and tightened): a price-list word (Preise, pricing, cenník) is a sign of selling only as a link's whole text or a path's segment, since 'Preise' is also prizes ('Preise & Auszeichnungen' made alnatura.de, which sells nothing online, a shop); and 'Prices' joins the price-list words, so a link of that text alone is a sign of selling too."
+   },
    {
     "version": 1,
     "date": "2026-12-12",
