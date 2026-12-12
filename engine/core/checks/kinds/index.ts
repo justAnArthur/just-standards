@@ -10,6 +10,7 @@ import { github } from './github.ts'
 import { http } from './http.ts'
 import { repo } from './repo.ts'
 import { script } from './script.ts'
+import { AiBudgetSpent } from '../budget.ts'
 
 export type { Context } from '../context.ts'
 
@@ -28,6 +29,8 @@ export async function runCheck(ctx: Context): Promise<Outcome> {
     if (check.kind === 'browser') return await browserCheck(check, ctx)
     return await ai(check, ctx)
   } catch (error) {
+    // the daily AI budget is spent: only the AI-judged items pause, and say why
+    if (error instanceof AiBudgetSpent) return { state: 'error', reason: 'budget', evidence: error.message }
     return { state: 'error', evidence: (error as Error).message }
   }
 }
@@ -36,3 +39,5 @@ export { ai, cleanEnv, readable } from './ai.ts'
 export { closeBrowser } from './browser.ts'
 export { remoteFile, remoteFiles } from './github.ts'
 export { http } from './http.ts'
+export { lookup } from './dns.ts'
+export type { DnsType } from './dns.ts'

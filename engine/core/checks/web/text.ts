@@ -85,6 +85,35 @@ export async function jsonLdNodes(html: string) {
   return { nodes, invalid, blocks: blocks.length }
 }
 
+/**
+ * The page's own JSON-LD nodes: each block's top-level nodes, the members of their `@graph`, and their `mainEntity`
+ * (what a page is about), never a node nested as another's property (an author inside an Article, an Organization's
+ * address). Untyped nodes are kept: a caller filters by type. Blocks that don't parse declare nothing.
+ */
+export async function ownJsonLdNodes(html: string): Promise<JsonLdNode[]> {
+  const nodes: JsonLdNode[] = []
+  const add = (value: unknown) => {
+    for (const node of Array.isArray(value) ? value : [value]) {
+      if (!node || typeof node !== 'object') continue
+      const record = node as JsonLdNode
+      nodes.push(record)
+      if (record['@graph']) add(record['@graph'])
+      if (record.mainEntity) add(record.mainEntity)
+    }
+  }
+  for (const block of await select(html, 'script[type="application/ld+json" i]')) {
+    try {
+      add(JSON.parse(block.text))
+    } catch {
+      // a block that doesn't parse declares nothing
+    }
+  }
+  return nodes
+}
+
+/** Whether `jsonLdNodes` found this node nested as another node's property (an address, an author), not the page's own. */
+export const isNested = (node: JsonLdNode) => NESTED in node
+
 /** Nodes of one of `types`, by their short name (`Organization`, not `https://schema.org/Organization`). */
 export const nodesOfType = (nodes: JsonLdNode[], types: string[]) =>
   nodes.filter(node => typesOf(node).some(type => types.includes(type.replace(/^.*[/#]/, ''))))

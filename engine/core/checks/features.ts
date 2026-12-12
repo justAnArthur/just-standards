@@ -1,8 +1,8 @@
 // What a site has that makes an item apply (`applies_when.feature`), read from its home page once per process. Without
 // the feature a cell is not applicable (`na`): visible in the grid, never a pass.
-import type { Asset, Feature, LoadedItem, Outcome } from '../workspace/index.ts'
+import { type Asset, type Feature, Jurisdiction, type LoadedItem, type Outcome } from '../workspace/index.ts'
 import { get } from './expect.ts'
-import { jsonLdNodes, localesOf, select, trackerOf } from './web/index.ts'
+import { jsonLdNodes, localesOf, select, trackerOf, visibleText } from './web/index.ts'
 
 export interface FeatureFound {
   present: boolean
@@ -149,4 +149,299 @@ export async function notApplicable(item: Pick<LoadedItem, 'applies_when'>, asse
   const found = await featureOf(feature, asset)
   if (!found || found.present) return undefined
   return { state: 'na', evidence: `not ${feature}: ${found.evidence}` }
+}
+
+// --- jurisdiction ----------------------------------------------------------------------------------------------------
+//
+// Where a site's business is, detected only (R3), from signals on its home page: the ccTLD, the page's language, the
+// currency of its prices and the address its structured data gives (the imprint). EU-wide items apply on any site
+// (R12: unsure means EU-wide only); national items aren't switched on yet, and show what was detected instead of a
+// plain `na`. When they are, a national item uses the language, the currency and the ccTLD, plus the imprint only if it
+// isn't the item's own subject (O7).
+
+/** The EU's member states, by their jurisdiction code. */
+export const EU_MEMBERS = new Set<Jurisdiction>([
+  'at',
+  'be',
+  'bg',
+  'cy',
+  'cz',
+  'de',
+  'dk',
+  'ee',
+  'es',
+  'fi',
+  'fr',
+  'gr',
+  'hr',
+  'hu',
+  'ie',
+  'it',
+  'lt',
+  'lu',
+  'lv',
+  'mt',
+  'nl',
+  'pl',
+  'pt',
+  'ro',
+  'se',
+  'si',
+  'sk',
+])
+
+const COUNTRIES = new Set<string>(Jurisdiction.options)
+
+/** A ccTLD's country: the ones that differ from their code, else the code itself when it is a known jurisdiction. */
+const TLD_COUNTRY: Record<string, Jurisdiction> = { uk: 'gb', gr: 'gr', el: 'gr' }
+
+/** Languages spoken as a national language in one jurisdiction only; the others (en, de, fr, es, pt, nl, it, sv, el) say nothing about the country. */
+const LANGUAGE_COUNTRY: Record<string, Jurisdiction> = {
+  sk: 'sk',
+  cs: 'cz',
+  pl: 'pl',
+  hu: 'hu',
+  ro: 'ro',
+  bg: 'bg',
+  hr: 'hr',
+  sl: 'si',
+  et: 'ee',
+  lv: 'lv',
+  lt: 'lt',
+  fi: 'fi',
+  da: 'dk',
+  mt: 'mt',
+  ga: 'ie',
+  is: 'is',
+  nb: 'no',
+  nn: 'no',
+  no: 'no',
+}
+
+/** Currencies of one jurisdiction; EUR stands for the euro area, inside the EU. */
+const CURRENCY_COUNTRY: Record<string, Jurisdiction> = {
+  CZK: 'cz',
+  PLN: 'pl',
+  HUF: 'hu',
+  RON: 'ro',
+  BGN: 'bg',
+  SEK: 'se',
+  DKK: 'dk',
+  CHF: 'ch',
+  GBP: 'gb',
+  USD: 'us',
+  NOK: 'no',
+  ISK: 'is',
+}
+
+/** Country names an address may give instead of a code, in English and the country's own language. */
+const COUNTRY_NAMES: Record<string, Jurisdiction> = {
+  slovakia: 'sk',
+  slovensko: 'sk',
+  'slovak republic': 'sk',
+  'slovenská republika': 'sk',
+  czechia: 'cz',
+  'czech republic': 'cz',
+  česko: 'cz',
+  'česká republika': 'cz',
+  germany: 'de',
+  deutschland: 'de',
+  austria: 'at',
+  österreich: 'at',
+  poland: 'pl',
+  polska: 'pl',
+  hungary: 'hu',
+  magyarország: 'hu',
+  france: 'fr',
+  italy: 'it',
+  italia: 'it',
+  spain: 'es',
+  españa: 'es',
+  netherlands: 'nl',
+  nederland: 'nl',
+  belgium: 'be',
+  ireland: 'ie',
+  switzerland: 'ch',
+  schweiz: 'ch',
+  'united kingdom': 'gb',
+  uk: 'gb',
+  'united states': 'us',
+  usa: 'us',
+}
+
+export interface JurisdictionSignal {
+  signal: 'tld' | 'language' | 'currency' | 'address'
+  /** what was seen: `.sk`, `sk-SK`, `EUR`, `Slovakia` */
+  value: string
+  /** the country it points to; none for the EU as a whole (`.eu`, EUR) */
+  country?: Jurisdiction
+  /** whether it points into the EU */
+  eu: boolean
+}
+
+export interface JurisdictionFound {
+  /** `yes` when a signal points into the EU, `no` when signals point only outside it, `unclear` with none */
+  eu: 'yes' | 'no' | 'unclear'
+  /**
+   * Whether the site is in the EU beyond doubt: an imprint address in the EU, or signals of two kinds (domain,
+   * language, currency) pointing into it; and nothing pointing outside. One euro sign alone is a weak signal.
+   */
+  confident: boolean
+  /**
+   * The country, on a confident detection only (R12): the ccTLD agreeing with the language or the currency, without the
+   * imprint (O7: usable by every national item).
+   */
+  country?: Jurisdiction
+  /** The country the imprint's address gives, for national items that aren't about the imprint. */
+  imprint?: Jurisdiction
+  signals: JurisdictionSignal[]
+  /** What was read, whether or not it points anywhere: the host and the page's declared language. */
+  seen: { host: string; language?: string }
+  /** In words, for a result: "in the EU (sk): .sk domain, language sk, prices in EUR". */
+  evidence: string
+}
+
+const signalOf = (
+  signal: JurisdictionSignal['signal'],
+  value: string,
+  country?: Jurisdiction,
+  eu = !!country && EU_MEMBERS.has(country),
+): JurisdictionSignal => ({
+  signal,
+  value,
+  ...(country ? { country } : {}),
+  eu,
+})
+
+function tldSignal(host: string): JurisdictionSignal | undefined {
+  const tld = host.split('.').pop()?.toLowerCase() ?? ''
+  if (tld === 'eu') return signalOf('tld', '.eu', undefined, true)
+  const country = TLD_COUNTRY[tld] ?? (COUNTRIES.has(tld) && tld !== 'eu' ? (tld as Jurisdiction) : undefined)
+  return country ? signalOf('tld', `.${tld}`, country) : undefined
+}
+
+function languageSignal(tag: string | undefined): JurisdictionSignal | undefined {
+  if (!tag) return undefined
+  const [language = '', region = ''] = tag.toLowerCase().replace('_', '-').split('-')
+  // a region in the tag names the country (de-AT); a language alone does only when one country speaks it
+  const country = COUNTRIES.has(region) && region !== 'eu' ? (region as Jurisdiction) : LANGUAGE_COUNTRY[language]
+  return country ? signalOf('language', tag, country) : undefined
+}
+
+function currencySignal(code: string): JurisdictionSignal | undefined {
+  const upper = code.toUpperCase()
+  if (upper === 'EUR') return signalOf('currency', 'EUR', undefined, true)
+  const country = CURRENCY_COUNTRY[upper]
+  return country ? signalOf('currency', upper, country) : undefined
+}
+
+function addressCountry(value: unknown): Jurisdiction | undefined {
+  const text = typeof value === 'string' ? value : typeof value === 'object' && value ? String((value as { name?: unknown }).name ?? '') : ''
+  const plain = text.trim().toLowerCase()
+  if (plain === 'gb' || plain === 'uk') return 'gb'
+  if (plain.length === 2 && COUNTRIES.has(plain)) return plain as Jurisdiction
+  return COUNTRY_NAMES[plain]
+}
+
+/** Every value of `key` anywhere in `node`, nested objects and arrays included. */
+function valuesOf(node: unknown, key: string, found: unknown[] = []): unknown[] {
+  if (Array.isArray(node)) for (const entry of node) valuesOf(entry, key, found)
+  else if (node && typeof node === 'object') {
+    for (const [name, value] of Object.entries(node)) {
+      if (name === key) found.push(value)
+      valuesOf(value, key, found)
+    }
+  }
+  return found
+}
+
+const NAMED = { tld: 'domain', language: 'language', currency: 'prices in', address: 'address in' } as const
+const said = (signal: JurisdictionSignal) => (signal.signal === 'tld' ? `${signal.value} domain` : `${NAMED[signal.signal]} ${signal.value}`)
+
+/** The jurisdiction a home page's signals point to (see JurisdictionFound). */
+export async function detectJurisdiction(url: string, html: string): Promise<JurisdictionFound> {
+  const signals: JurisdictionSignal[] = []
+  const add = (signal: JurisdictionSignal | undefined) =>
+    signal && !signals.some(s => s.signal === signal.signal && s.value === signal.value) && signals.push(signal)
+
+  const host = new URL(url).hostname
+  add(tldSignal(host))
+  const [root] = await select(html, 'html[lang]')
+  const language = root?.attrs.lang?.trim() || undefined
+  add(languageSignal(language))
+  const [locale] = await select(html, 'meta[property="og:locale" i]')
+  add(languageSignal(locale?.attrs.content?.trim()))
+
+  const { nodes } = await jsonLdNodes(html)
+  for (const code of [...valuesOf(nodes, 'priceCurrency'), ...valuesOf(nodes, 'currenciesAccepted')])
+    if (typeof code === 'string') add(currencySignal(code.trim()))
+  for (const meta of await select(html, 'meta[property="product:price:currency" i], meta[property="og:price:currency" i]'))
+    add(currencySignal(meta.attrs.content?.trim() ?? ''))
+  // in the text: the euro sign, or an ISO code next to a number ("12,90 EUR", "CZK 300")
+  const text = await visibleText(html)
+  if (/€/.test(text)) add(currencySignal('EUR'))
+  for (const [, before, after] of text.matchAll(
+    /\d[\d.,\s]*\s?(EUR|CZK|PLN|HUF|RON|BGN|SEK|DKK|CHF|GBP|USD)\b|\b(EUR|CZK|PLN|HUF|RON|BGN|SEK|DKK|CHF|GBP|USD)\s?\d/g,
+  ))
+    add(currencySignal((before ?? after)!))
+
+  const imprints = [
+    ...new Set(
+      valuesOf(nodes, 'addressCountry')
+        .map(addressCountry)
+        .filter((country): country is Jurisdiction => !!country),
+    ),
+  ]
+  for (const country of imprints) add(signalOf('address', country, country))
+
+  const eu = signals.some(signal => signal.eu) ? 'yes' : signals.length ? 'no' : 'unclear'
+  const inside = new Set(signals.filter(signal => signal.eu).map(signal => signal.signal))
+  const confident = eu === 'yes' && !signals.some(signal => !signal.eu) && (inside.has('address') || inside.size >= 2)
+  // one address country is the imprint's; several (a chain's branches) name none
+  // confident (R12): the national ccTLD with a language or currency of the same country, never the imprint (O7)
+  const tld = signals.find(signal => signal.signal === 'tld' && signal.country)
+  const agrees = tld && signals.some(signal => (signal.signal === 'language' || signal.signal === 'currency') && signal.country === tld.country)
+  const country = agrees ? tld.country : undefined
+  const imprint = imprints.length === 1 ? imprints[0] : undefined
+  const where = eu === 'yes' ? 'in the EU' : eu === 'no' ? 'outside the EU' : 'jurisdiction unclear'
+  const named = country ?? imprint
+  const evidence = signals.length
+    ? `${where}${named ? ` (${named})` : ''}: ${signals.map(said).join(', ')}`
+    : `${where}: no domain, language, currency or address on the home page points to a country`
+  return {
+    eu,
+    confident,
+    ...(country ? { country } : {}),
+    ...(imprint ? { imprint } : {}),
+    signals,
+    seen: { host, ...(language ? { language } : {}) },
+    evidence,
+  }
+}
+
+/** The jurisdiction the asset's home page points to; undefined when the page can't be read. */
+export async function jurisdictionOf(asset: Asset): Promise<JurisdictionFound | undefined> {
+  if (!asset.url) return undefined
+  const home = await homeOf(asset.url)
+  return home && detectJurisdiction(home.url, home.html)
+}
+
+/**
+ * On the anonymous scan, the `na` outcome for a national item (its jurisdictions don't include `eu`): national items
+ * aren't switched on there yet, so it says what was detected, or that the jurisdiction is unclear (O7), with the reason
+ * `jurisdiction`. A business that adopts a national item has it checked: this isn't applied to its runs.
+ */
+export async function nationalNotApplicable(item: Pick<LoadedItem, 'jurisdictions'>, asset: Asset): Promise<Outcome | undefined> {
+  const jurisdictions = item.jurisdictions
+  if (!jurisdictions || jurisdictions.includes('eu')) return undefined
+  const found = await jurisdictionOf(asset)
+  const detected = found ? found.evidence : "jurisdiction unclear: the home page couldn't be read"
+  const unclear = !found || !found.country
+  return {
+    state: 'na',
+    reason: 'jurisdiction',
+    evidence: unclear
+      ? `not checked: jurisdiction unclear for ${jurisdictions.join(', ')} law (${detected})`
+      : `not checked: ${jurisdictions.join(', ')} items aren't switched on yet (${detected})`,
+  }
 }

@@ -1,9 +1,10 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
-import { notApplicable } from './features.ts'
+import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
+import type { AiSettings } from './context.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -20,6 +21,7 @@ export type CellState =
   | 'pass-older'
   | 'fail'
   | 'error'
+  | 'manual'
   | 'na'
   | 'stale'
   | 'unchecked'
@@ -40,6 +42,8 @@ export interface CellStatus {
   blocked_by?: string[]
   /** The passing item that makes this one not applicable. */
   implied_by?: string
+  /** Required items a person must still review (`manual`): they don't block it, and it rests on that review. */
+  rests_on_manual?: string[]
 }
 
 const cellKey = (asset: string, item: string) => `${asset}:${item}`
@@ -144,12 +148,23 @@ async function writeResults(ws: Workspace, business: string, results: Record<str
   await Bun.write(resultsFile(ws, business), `${JSON.stringify(results, null, 2)}\n`)
 }
 
-export async function checkCell(business: Business, cell: Cell, wsDir?: string): Promise<Result> {
+/** How a cell is checked on the anonymous scan: the AI judge's model and budget; national items not switched on yet. */
+export interface Anonymous {
+  ai: AiSettings
+}
+
+/** Checks one cell; `anonymous` when it is the anonymous scan's. */
+export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous): Promise<Result> {
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
-  const checked = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir }))
+  const checked =
+    (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
+    (await notApplicable(cell.item, cell.asset)) ??
+    (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) }))
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence } = await ratchet(cell.item, cell.asset, checked)
+  // a Lawful result says what the jurisdiction was detected from
+  const jurisdiction = cell.item.jurisdictions ? (await jurisdictionOf(cell.asset))?.evidence : undefined
   return {
     business: business.id,
     asset: cell.asset.id,
@@ -160,6 +175,8 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string):
     checked_at: new Date().toISOString(),
     ms: Math.round(performance.now() - started),
     ...(checked.cost_usd ? { cost_usd: checked.cost_usd } : {}),
+    ...(checked.reason ? { reason: checked.reason } : {}),
+    ...(jurisdiction ? { jurisdiction } : {}),
   }
 }
 
@@ -182,9 +199,52 @@ function stateOf(item: LoadedItem, result: Result | undefined): CellState {
   if (!result) return 'unchecked'
   const age = (Date.now() - Date.parse(result.checked_at)) / 86_400_000
   if (age > STALE_DAYS) return 'stale'
-  // a pass of an older version, or saved under the item's old key before it moved, is a pass of something else
-  if (result.state === 'pass' && (result.item_version < item.version || result.item !== item.key)) return 'pass-older'
+  // a pass of an older version is a pass of something else; one saved under the item's old key at the same version
+  // (it moved, or its wording changed: an editorial change) is a pass of this item (O3)
+  if (result.state === 'pass' && (result.item_version < item.version || (result.item !== item.key && result.item_version !== item.version))) return 'pass-older'
   return result.state
+}
+
+/** How a cell's state counts in "X of Y met" (R11): met (X and Y), not met (Y only), or in neither. */
+export type Count = 'met' | 'not-met' | 'neither'
+
+/**
+ * Met: a pass, and a pass whose change no reviewer accepted (`pass-unreviewed`). Not met: a fail, with or without a
+ * fix run's overlay (`rejected`, `proposal`). Neither: what wasn't measured or doesn't apply (`error`, `na`, `waived`),
+ * what a person must review (`manual`), and what isn't checked against the item as it is now (`pass-older`, `stale`,
+ * `unchecked`), until it is checked again.
+ */
+export function countOf(state: CellState): Count {
+  if (state === 'pass' || state === 'pass-unreviewed') return 'met'
+  if (state === 'fail' || state === 'rejected' || state === 'proposal') return 'not-met'
+  return 'neither'
+}
+
+export interface Tally {
+  /** X: met */
+  met: number
+  /** Y: met or not met */
+  of: number
+  /** needs a manual review */
+  manual: number
+  /** couldn't measure */
+  error: number
+  /** not checked against the item as it is now: pass-older, stale, unchecked */
+  unchecked: number
+}
+
+/** "X of Y met" for a set of cells, with what counts in neither said apart. */
+export function tally(states: CellState[]): Tally {
+  const counts: Tally = { met: 0, of: 0, manual: 0, error: 0, unchecked: 0 }
+  for (const state of states) {
+    const count = countOf(state)
+    if (count === 'met') counts.met++
+    if (count !== 'neither') counts.of++
+    if (state === 'manual') counts.manual++
+    if (state === 'error') counts.error++
+    if (state === 'pass-older' || state === 'stale' || state === 'unchecked') counts.unchecked++
+  }
+  return counts
 }
 
 /** A cell's saved result: under its key now, else the newest under one of its old keys (a result saved before it moved). */
@@ -197,21 +257,32 @@ export function resultOf(results: Record<string, Result>, asset: string, item: P
 
 const sameRepo = (a: Asset, b: Asset) => !!a.repo && !!b.repo && a.repo.toLowerCase() === b.repo.toLowerCase()
 
+/** The cells of a required item `key` that count for `cell`: on its asset, or on one sharing its repo. */
+const requiredCells = (all: Cell[], cell: Cell, key: string) =>
+  all.filter(other => other.item.key === key && (other.asset.id === cell.asset.id || sameRepo(other.asset, cell.asset)))
+
 /**
  * The items `cell` requires that don't pass yet: each is looked for on the cell's asset and on assets sharing its repo
- * (a website needs the brand assets of its repo). A required item the business doesn't adopt blocks nothing.
+ * (a website needs the brand assets of its repo). A required item the business doesn't adopt blocks nothing, nor one
+ * that doesn't apply (`na`) or that a person must review (`manual`, O13: `rests_on_manual` says so).
  */
 export function blockersOf(business: Business, ws: Workspace, cell: Cell, results: Record<string, Result>) {
   if (cell.item.requires.length === 0) return []
   const all = cellsOf(business, ws)
   return cell.item.requires.filter(key => {
-    const related = all.filter(other => other.item.key === key && (other.asset.id === cell.asset.id || sameRepo(other.asset, cell.asset)))
-    // a required item that doesn't apply (na) blocks nothing
+    const related = requiredCells(all, cell, key)
     return (
       related.length > 0 &&
-      !related.some(other => ['pass', 'na'].includes(resultOf(results, other.asset.id, other.item)?.state ?? '') || waiverOf(business, other))
+      !related.some(other => ['pass', 'na', 'manual'].includes(resultOf(results, other.asset.id, other.item)?.state ?? '') || waiverOf(business, other))
     )
   })
+}
+
+/** The items `cell` requires whose result is `manual`: they don't block it, and it rests on a person's review of them. */
+export function manualRequiresOf(business: Business, ws: Workspace, cell: Cell, results: Record<string, Result>) {
+  if (cell.item.requires.length === 0) return []
+  const all = cellsOf(business, ws)
+  return cell.item.requires.filter(key => requiredCells(all, cell, key).some(other => resultOf(results, other.asset.id, other.item)?.state === 'manual'))
 }
 
 export async function statusOf(ws: Workspace, business: Business): Promise<CellStatus[]> {
@@ -232,6 +303,7 @@ export async function statusOf(ws: Workspace, business: Business): Promise<CellS
     if (by) return { ...base, state: 'na', implied_by: by }
     const state = stateOf(cell.item, result)
     const blocked = state === 'pass' ? [] : blockersOf(business, ws, cell, results)
-    return blocked.length ? { ...base, state, blocked_by: blocked } : { ...base, state }
+    const manual = manualRequiresOf(business, ws, cell, results)
+    return { ...base, state, ...(blocked.length ? { blocked_by: blocked } : {}), ...(manual.length ? { rests_on_manual: manual } : {}) }
   })
 }

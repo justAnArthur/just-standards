@@ -1,3 +1,4 @@
+export { assertPublic, forgetLookups, guarding, guardProxy, isPrivateAddress, PrivateAddressError, publicAddress, REFUSED_HEADER } from './guard.ts'
 export { canLaunch, closeBrowser, visit } from './browser.ts'
 export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './consent.ts'
@@ -21,7 +22,7 @@ export {
 export { BROWSER_UA, CRAWLER_UA, sameForUa, Unverifiable } from './cloaking.ts'
 export { ffprobe, imageSize, KIND_OF, mp4Info, sniff, videoInfo } from './media.ts'
 export type { ImageSize, Sniffed, VideoInfo } from './media.ts'
-export { jsonLdNodes, NESTED, nodesOfType, normalize, propertyText, shownOn, visibleText } from './text.ts'
+export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, propertyText, shownOn, visibleText } from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
 export { decode, select, streamed } from './html.ts'

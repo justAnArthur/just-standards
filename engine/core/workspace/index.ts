@@ -47,6 +47,7 @@ export type {
   Result,
   RunRecord,
   State,
+  Reason,
   ValueAssertion,
   Worker,
 } from './schema.ts'

@@ -98,7 +98,7 @@ function where(findings: Finding[], { file, rule }: { file: string; rule: string
 
 /** The outcome of a ratchet item, held to the repo's baseline; any other item's outcome as it is. */
 export async function ratchet(item: LoadedItem, asset: Asset, outcome: Outcome): Promise<Outcome> {
-  if (!item.ratchet || outcome.state === 'error' || outcome.state === 'na') return outcome
+  if (!item.ratchet || outcome.state === 'error' || outcome.state === 'na' || outcome.state === 'manual') return outcome
   // a fail that names nothing can't be compared: it stays a fail
   if (outcome.state === 'fail' && !outcome.findings?.length) return outcome
   if (!asset.path) return { state: 'error', evidence: `${item.key} is a ratchet: it needs the asset's local checkout (path)` }

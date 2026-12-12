@@ -285,7 +285,7 @@ describe('ai check against a page that talks to the judge', () => {
   const ctx = (): Context => ({
     business: { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as unknown as Context['business'],
     asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` },
-    item: { title: 'The first screen says what it is', why: 'visitors decide fast' } as LoadedItem,
+    item: { key: 'content/hero', title: 'The first screen says what it is', why: 'visitors decide fast', cost: 'model' } as LoadedItem,
   })
   const judge = (verdict: object) => writeFileSync(join(dir, 'output.json'), JSON.stringify({ is_error: false, result: '', structured_output: verdict }))
 
@@ -380,6 +380,15 @@ describe('ai check against a page that talks to the judge', () => {
     const nothing: Context = { ...ctx(), asset: { id: 'site', kind: 'website' } }
     expect((await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, nothing)).state).toBe('error')
     expect(await Bun.file(join(dir, 'prompt.txt')).exists()).toBe(false)
+  })
+
+  test('a judge given its material in the prompt (no pages) on a site reaches the judge', async () => {
+    await rm(join(dir, 'prompt.txt'), { force: true })
+    judge({ state: 'pass', evidence: 'The operator block names Acme s.r.o., IČO 12345678.', quote: '' })
+    const facts = 'Operator block found on /: "Acme s.r.o., Hlavná 1, 811 01 Bratislava, IČO 12345678".'
+    const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `Judge the operator block.\n\n${facts}`, pages: [] }, ctx())
+    expect(outcome.state).toBe('pass')
+    expect(await Bun.file(join(dir, 'prompt.txt')).text()).toContain('IČO 12345678')
   })
 
   test('a judge that couldn\'t open its inputs answers "couldn\'t check", an error, never a fail', async () => {
