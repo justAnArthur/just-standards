@@ -1,11 +1,12 @@
 id: email-auth
-version: 3
+version: 4
 title: A strict SPF and an enforcing DMARC on the domain
 label: SPF + DMARC
 why: >-
   booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject
-  bulk mail without them. An SPF of ?all or +all, one over 10 DNS lookups, or a DMARC that applies to part of the mail
-  or reports to nobody protects nothing
+  bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none,
+  or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same:
+  the missing reports are named under "to improve"
 applies_to: [website, webapp]
 group: email
 tags: [security]
@@ -25,6 +26,10 @@ basis:
     - title: "RFC 7489: Domain-based Message Authentication, Reporting, and Conformance (DMARC)"
       url: "https://www.rfc-editor.org/rfc/rfc7489.html"
       type: spec
+    - title: "Google Workspace Admin Help: Email sender guidelines"
+      url: "https://support.google.com/a/answer/81126"
+      type: official-docs
+      section: Requirements for sending more than 5,000 messages per day
     - title: "Yahoo Sender Hub: Sender best practices (requirements for bulk senders)"
       url: "https://senders.yahooinc.com/best-practices/"
       type: official-docs

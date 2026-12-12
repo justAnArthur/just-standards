@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: `/.well-known/security.txt` answers 200 as `text/plain`, with every `Contact:` a `mailto:` address or an `https:` URL someone reads, an `Expires:` date ahead but less than a year away, and a `Canonical:` that is the file's own URL (RFC 9116).
+The check passes on the PR's preview: `/.well-known/security.txt` answers 200 as `text/plain`, with every `Contact:` a `mailto:` address, a `tel:` number or an `https:` URL someone reads, an `Expires:` date ahead but less than a year away, and, when it has a `Canonical:` (recommended, optional), the file's own URL among them (RFC 9116).
 
 ## Make what is missing
 - Write the file:
@@ -27,7 +27,7 @@ Never: the site's own e-mail is a valid contact.
 ## Forbidden shortcuts
 - `Expires` years ahead (2099), or a static date nobody renews.
 - A contact that is no address (`Contact: x`, a bare e-mail without `mailto:`, an `http:` URL).
-- A `Canonical` copied from another site, or missing.
+- A `Canonical` copied from another site.
 - Serving the site's HTML 404 page or a soft 200 there.
 
 ## Don't

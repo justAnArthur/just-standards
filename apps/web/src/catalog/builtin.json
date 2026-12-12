@@ -7915,7 +7915,7 @@
  },
  {
   "id": "security",
-  "version": 8,
+  "version": 9,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -7988,7 +7988,7 @@
    },
    {
     "id": "security-txt",
-    "version": 2,
+    "version": 3,
     "title": "security.txt with a working contact, a near expiry and its own canonical",
     "label": "security.txt",
     "why": "someone who finds a vulnerability knows where to report it (RFC 9116); an expired file tells them nobody reads it, one that expires in 2099 or names a contact that is no address was written once and forgotten, and one whose Canonical names another site was copied",
@@ -8046,10 +8046,10 @@
    },
    {
     "id": "email-auth",
-    "version": 3,
+    "version": 4,
     "title": "A strict SPF and an enforcing DMARC on the domain",
     "label": "SPF + DMARC",
-    "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, one over 10 DNS lookups, or a DMARC that applies to part of the mail or reports to nobody protects nothing",
+    "why": "booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none, or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same: the missing reports are named under \"to improve\"",
     "applies_to": [
      "website",
      "webapp"
@@ -8078,6 +8078,12 @@
        "title": "RFC 7489: Domain-based Message Authentication, Reporting, and Conformance (DMARC)",
        "url": "https://www.rfc-editor.org/rfc/rfc7489.html",
        "type": "spec"
+      },
+      {
+       "title": "Google Workspace Admin Help: Email sender guidelines",
+       "url": "https://support.google.com/a/answer/81126",
+       "type": "official-docs",
+       "section": "Requirements for sending more than 5,000 messages per day"
       },
       {
        "title": "Yahoo Sender Hub: Sender best practices (requirements for bulk senders)",
@@ -8112,6 +8118,10 @@
       "url": "https://www.rfc-editor.org/rfc/rfc7489.html"
      },
      {
+      "title": "Google Workspace Admin Help: Email sender guidelines",
+      "url": "https://support.google.com/a/answer/81126"
+     },
+     {
       "title": "Yahoo Sender Hub: Sender best practices (requirements for bulk senders)",
       "url": "https://senders.yahooinc.com/best-practices/"
      }
@@ -8119,6 +8129,73 @@
     "pack": "security",
     "key": "security/email-auth",
     "since": 3
+   },
+   {
+    "id": "mta-sts",
+    "version": 1,
+    "title": "Mail to the domain must arrive over TLS (MTA-STS in enforce mode)",
+    "label": "MTA-STS",
+    "why": "SMTP between mail servers falls back to plain text whenever TLS fails, and an attacker on the path can make it fail (strip STARTTLS) to read or redirect the domain's incoming mail: booking requests, invoices, password resets. An MTA-STS policy in enforce mode tells senders (Gmail, Outlook, Yahoo) to deliver only over TLS to the MX hosts it names. Testing mode protects nothing yet, and a policy that misses one of the MX hosts bounces its mail. A domain that receives no mail (no MX) is n/a; TLS reporting (TLS-RPT) is named under \"to improve\"",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "email",
+    "tags": [
+     "security"
+    ],
+    "severity": "nice",
+    "strength": "substance",
+    "scope": "dns",
+    "implies": [],
+    "layer": "infra",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 8461: SMTP MTA Strict Transport Security (MTA-STS)",
+       "url": "https://www.rfc-editor.org/rfc/rfc8461.html",
+       "type": "spec",
+       "section": "3.1–3.3, 4.1, 5"
+      },
+      {
+       "title": "RFC 8460: SMTP TLS Reporting",
+       "url": "https://www.rfc-editor.org/rfc/rfc8460.html",
+       "type": "spec",
+       "section": "3"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "RFC 8461: SMTP MTA Strict Transport Security (MTA-STS)",
+      "url": "https://www.rfc-editor.org/rfc/rfc8461.html"
+     },
+     {
+      "title": "RFC 8460: SMTP TLS Reporting",
+      "url": "https://www.rfc-editor.org/rfc/rfc8460.html"
+     }
+    ],
+    "pack": "security",
+    "key": "security/mta-sts",
+    "since": 9
    },
    {
     "id": "exposed-files",
@@ -8254,7 +8331,7 @@
    },
    {
     "id": "csp",
-    "version": 4,
+    "version": 5,
     "title": "A Content-Security-Policy that holds scripts",
     "label": "CSP",
     "why": "a CSP on every page that allows only the site's own or nonce-marked scripts, and no plugins or injected <base>, turns an injected script (from a CMS field, a compromised tag, a third party) into a blocked request instead of a stolen session or a skimmed card",
@@ -8328,18 +8405,17 @@
    },
    {
     "id": "headers",
-    "version": 3,
-    "title": "Security headers on every response",
+    "version": 4,
+    "title": "HSTS, nosniff and frame protection on every response",
     "label": "security headers",
-    "why": "HSTS keeps visitors on HTTPS, nosniff stops browsers guessing content types, frame protection stops clickjacking, a referrer policy keeps booking IDs and search parameters away from third parties, a permissions policy stops an embedded or injected third party asking for the camera, microphone or location in the site's name, and no version banner tells a scanner which known vulnerabilities to try. One headers() block sets them for every response, inner pages and error pages included; scanners and buyers check all of them.",
+    "why": "HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions, version banners) are security/hardening-headers.",
     "applies_to": [
      "website",
      "webapp"
     ],
     "group": "headers",
     "tags": [
-     "security",
-     "privacy"
+     "security"
     ],
     "severity": "must",
     "strength": "format",
@@ -8348,10 +8424,7 @@
     "layer": "site",
     "aliases": [
      "website/security-headers",
-     "security/frame-protection",
-     "security/referrer-policy",
-     "security/permissions-policy",
-     "security/server-leak"
+     "security/frame-protection"
     ],
     "basis": {
      "kind": "source",
@@ -8386,6 +8459,92 @@
        "url": "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html",
        "type": "official-docs"
       },
+      {
+       "title": "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)",
+       "url": "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js",
+       "type": "official-docs",
+       "section": "hsts-*, x-content-type-options-*, x-frame-options-*"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "MDN: Strict-Transport-Security",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
+     },
+     {
+      "title": "MDN: X-Content-Type-Options",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options"
+     },
+     {
+      "title": "OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts"
+     },
+     {
+      "title": "MDN: Content-Security-Policy frame-ancestors",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors"
+     },
+     {
+      "title": "MDN: X-Frame-Options",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options"
+     },
+     {
+      "title": "OWASP Clickjacking Defense Cheat Sheet",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html"
+     },
+     {
+      "title": "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)",
+      "url": "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js"
+     }
+    ],
+    "pack": "security",
+    "key": "security/headers",
+    "since": 3
+   },
+   {
+    "id": "hardening-headers",
+    "version": 1,
+    "title": "Responses keep paths, device features and software versions to themselves",
+    "label": "hardening headers",
+    "why": "a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "headers",
+    "tags": [
+     "security",
+     "privacy"
+    ],
+    "severity": "should",
+    "strength": "format",
+    "scope": "crawl",
+    "implies": [],
+    "layer": "site",
+    "aliases": [
+     "security/referrer-policy",
+     "security/permissions-policy",
+     "security/server-leak"
+    ],
+    "basis": {
+     "kind": "source",
+     "sources": [
       {
        "title": "MDN: Referrer-Policy",
        "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy",
@@ -8436,30 +8595,6 @@
     "fix": "auto",
     "sources": [
      {
-      "title": "MDN: Strict-Transport-Security",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"
-     },
-     {
-      "title": "MDN: X-Content-Type-Options",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options"
-     },
-     {
-      "title": "OWASP HTTP Headers Cheat Sheet: Strict-Transport-Security",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#strict-transport-security-hsts"
-     },
-     {
-      "title": "MDN: Content-Security-Policy frame-ancestors",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors"
-     },
-     {
-      "title": "MDN: X-Frame-Options",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Frame-Options"
-     },
-     {
-      "title": "OWASP Clickjacking Defense Cheat Sheet",
-      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html"
-     },
-     {
       "title": "MDN: Referrer-Policy",
       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy"
      },
@@ -8485,12 +8620,87 @@
      }
     ],
     "pack": "security",
-    "key": "security/headers",
-    "since": 3
+    "key": "security/hardening-headers",
+    "since": 9
+   },
+   {
+    "id": "cors",
+    "version": 1,
+    "title": "No foreign site may read signed-in responses (CORS)",
+    "label": "CORS",
+    "why": "a server that echoes whatever Origin asks into Access-Control-Allow-Origin and allows credentials lets any website a visitor opens read that visitor's signed-in pages and API answers with their cookies: account data, bookings, tokens. It usually comes from a CORS middleware set to \"reflect the origin\" for convenience. Asked from a foreign origin on the home page, /api/ and a not-found path; a public Access-Control-Allow-Origin: * sends no cookies and is met",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "headers",
+    "tags": [
+     "security"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "site",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "OWASP HTTP Headers Cheat Sheet: Access-Control-Allow-Origin",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#access-control-allow-origin",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN: Access-Control-Allow-Credentials",
+       "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials",
+       "type": "official-docs"
+      },
+      {
+       "title": "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)",
+       "url": "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js",
+       "type": "official-docs",
+       "section": "cross-origin-resource-sharing-implemented-with-universal-access (-50)"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": true,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "OWASP HTTP Headers Cheat Sheet: Access-Control-Allow-Origin",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#access-control-allow-origin"
+     },
+     {
+      "title": "MDN: Access-Control-Allow-Credentials",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials"
+     },
+     {
+      "title": "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)",
+      "url": "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js"
+     }
+    ],
+    "pack": "security",
+    "key": "security/cors",
+    "since": 9
    },
    {
     "id": "tls",
-    "version": 3,
+    "version": 4,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -8554,11 +8764,242 @@
     "pack": "security",
     "key": "security/tls",
     "since": 3
+   },
+   {
+    "id": "https-redirect",
+    "version": 1,
+    "title": "http:// sends visitors to https://",
+    "label": "HTTPS redirect",
+    "why": "someone who types the domain, or follows an old http:// link, starts on http://; a site that answers there with a page (or a meta refresh or script that only later moves to https) serves that first visit in the clear, where a network in between can read and change it. A redirect status to https://, on the asset's host and on its www or bare twin, closes that, and lets HSTS take over from the second visit. A host that doesn't listen on http at all is met too",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "transport",
+    "tags": [
+     "security"
+    ],
+    "severity": "must",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "infra",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 6797: HTTP Strict Transport Security (HSTS), 7.2 HTTP Request Type",
+       "url": "https://www.rfc-editor.org/rfc/rfc6797.html#section-7.2",
+       "type": "spec",
+       "section": "7.2"
+      },
+      {
+       "title": "OWASP Transport Layer Security Cheat Sheet: Use TLS for all pages",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-tls-for-all-pages",
+       "type": "official-docs",
+       "section": "Use TLS For All Pages"
+      },
+      {
+       "title": "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)",
+       "url": "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js",
+       "type": "official-docs",
+       "section": "redirection-*"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "daily",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "RFC 6797: HTTP Strict Transport Security (HSTS), 7.2 HTTP Request Type",
+      "url": "https://www.rfc-editor.org/rfc/rfc6797.html#section-7.2"
+     },
+     {
+      "title": "OWASP Transport Layer Security Cheat Sheet: Use TLS for all pages",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-tls-for-all-pages"
+     },
+     {
+      "title": "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)",
+      "url": "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js"
+     }
+    ],
+    "pack": "security",
+    "key": "security/https-redirect",
+    "since": 9
+   },
+   {
+    "id": "legacy-tls",
+    "version": 1,
+    "title": "TLS 1.0 and 1.1 are switched off",
+    "label": "old TLS off",
+    "why": "TLS 1.0 and 1.1 lack the modern ciphers and carry known weaknesses (BEAST, SHA-1 handshakes); RFC 8996 deprecated them in 2021 and says servers must not negotiate them, and SSL Labs caps a server that still accepts them at B. Current browsers no longer offer them, so switching them off costs no visitor and leaves nothing for a downgrade to reach. security/tls judges what a modern browser negotiates; this item asks what an old client still gets",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "transport",
+    "tags": [
+     "security"
+    ],
+    "severity": "should",
+    "strength": "substance",
+    "scope": "home",
+    "implies": [],
+    "layer": "infra",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 8996: Deprecating TLS 1.0 and TLS 1.1",
+       "url": "https://www.rfc-editor.org/rfc/rfc8996.html",
+       "type": "spec",
+       "section": "5"
+      },
+      {
+       "title": "OWASP Transport Layer Security Cheat Sheet: Only support strong protocols",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#only-support-strong-protocols",
+       "type": "official-docs",
+       "section": "Only Support Strong Protocols"
+      },
+      {
+       "title": "SSL Labs: SSL Server Rating Guide",
+       "url": "https://github.com/ssllabs/research/wiki/SSL-Server-Rating-Guide",
+       "type": "official-docs",
+       "section": "Changes, 2009q: TLS 1.0 or 1.1 caps the grade at B"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "RFC 8996: Deprecating TLS 1.0 and TLS 1.1",
+      "url": "https://www.rfc-editor.org/rfc/rfc8996.html"
+     },
+     {
+      "title": "OWASP Transport Layer Security Cheat Sheet: Only support strong protocols",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#only-support-strong-protocols"
+     },
+     {
+      "title": "SSL Labs: SSL Server Rating Guide",
+      "url": "https://github.com/ssllabs/research/wiki/SSL-Server-Rating-Guide"
+     }
+    ],
+    "pack": "security",
+    "key": "security/legacy-tls",
+    "since": 9
+   },
+   {
+    "id": "caa",
+    "version": 1,
+    "title": "CAA records name the CAs that may issue the site's certificates",
+    "label": "CAA",
+    "why": "without CAA any of the hundred-odd public CAs may issue a certificate for the domain, so a CA tricked by a hijacked DNS answer or a mistaken validation hands someone else a trusted certificate for the site. A CAA record naming the CA the site really uses (Let's Encrypt, Google Trust Services, the CDN's) makes every other compliant CA refuse. An iodef alone restricts nothing, and an issue \";\" alone stops the site's own renewals",
+    "applies_to": [
+     "website",
+     "webapp"
+    ],
+    "group": "transport",
+    "tags": [
+     "security"
+    ],
+    "severity": "nice",
+    "strength": "format",
+    "scope": "dns",
+    "implies": [],
+    "layer": "infra",
+    "aliases": [],
+    "basis": {
+     "kind": "source",
+     "sources": [
+      {
+       "title": "RFC 8659: DNS Certification Authority Authorization (CAA) Resource Record",
+       "url": "https://www.rfc-editor.org/rfc/rfc8659.html",
+       "type": "spec",
+       "section": "3, 4.2–4.4"
+      },
+      {
+       "title": "OWASP Transport Layer Security Cheat Sheet: Use CAA records to restrict which CAs can issue certificates",
+       "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-caa-records-to-restrict-which-cas-can-issue-certificates",
+       "type": "official-docs"
+      }
+     ]
+    },
+    "runs_on": "anonymous",
+    "cost": "free",
+    "interval": "weekly",
+    "requires": [],
+    "intrusive": false,
+    "ratchet": false,
+    "preview": false,
+    "history": false,
+    "tools": [],
+    "owner_role": "engineering",
+    "check": {
+     "kind": "script",
+     "file": "check.ts"
+    },
+    "category": "security",
+    "fix": "auto",
+    "sources": [
+     {
+      "title": "RFC 8659: DNS Certification Authority Authorization (CAA) Resource Record",
+      "url": "https://www.rfc-editor.org/rfc/rfc8659.html"
+     },
+     {
+      "title": "OWASP Transport Layer Security Cheat Sheet: Use CAA records to restrict which CAs can issue certificates",
+      "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-caa-records-to-restrict-which-cas-can-issue-certificates"
+     }
+    ],
+    "pack": "security",
+    "key": "security/caa",
+    "since": 9
    }
   ],
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": [
+     "added",
+     "loosened",
+     "fixed-false-positive",
+     "editorial"
+    ],
+    "notes": "The Safe review (standards-review/safe.md). Added: https-redirect (must: http:// answers with a redirect to https://, on the host and its www or bare twin), legacy-tls (should: TLS 1.0 and 1.1 refused, RFC 8996), cors (should: no foreign origin echoed with credentials), hardening-headers (should), caa (nice: CAA names the issuing CAs) and mta-sts (nice: an enforce policy covering every MX, n/a without MX). Loosened: headers v4 keeps HSTS, nosniff and frame protection as the must; the referrer policy, the permissions policy and version banners move to hardening-headers (should), with the old keys security/referrer-policy, security/permissions-policy and security/server-leak as its aliases; a page without any Referrer-Policy is met there (browsers default to strict-origin-when-cross-origin), and origin or origin-when-cross-origin is named for what it sends. email-auth v4: a DMARC without rua is met (the missing reports are under \"to improve\"), and a resolver failure is an error, not \"no SPF record\". Fixed false positive: security-txt v3 accepts a tel: Contact and a file without Canonical (both allowed by RFC 9116); headers v4, csp v5 and tls v4 no longer judge a sampled page that redirects to another host (lidl.de's /mla/ ends on accounts.lidl.com, whose HSTS was blamed on lidl.de). Editorial: the Observatory's scoring source and Google's sender guidelines cited; tls says \"incomplete chain\" when the server's chain doesn't reach a root."
+   },
    {
     "version": 8,
     "date": "2026-12-12",

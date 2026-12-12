@@ -1,0 +1,34 @@
+id: cors
+version: 1
+title: No foreign site may read signed-in responses (CORS)
+label: CORS
+why: >-
+  a server that echoes whatever Origin asks into Access-Control-Allow-Origin and allows credentials lets any website a
+  visitor opens read that visitor's signed-in pages and API answers with their cookies: account data, bookings, tokens.
+  It usually comes from a CORS middleware set to "reflect the origin" for convenience. Asked from a foreign origin on
+  the home page, /api/ and a not-found path; a public Access-Control-Allow-Origin: * sends no cookies and is met
+applies_to: [website, webapp]
+group: headers
+tags: [security]
+severity: should
+strength: substance
+scope: home
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "OWASP HTTP Headers Cheat Sheet: Access-Control-Allow-Origin"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html#access-control-allow-origin"
+      type: official-docs
+    - title: "MDN: Access-Control-Allow-Credentials"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Access-Control-Allow-Credentials"
+      type: official-docs
+    - title: "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)"
+      url: "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js"
+      type: official-docs
+      section: cross-origin-resource-sharing-implemented-with-universal-access (-50)
+runs_on: anonymous
+cost: free
+interval: daily
+check:
+  kind: script
