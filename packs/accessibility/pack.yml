@@ -1,9 +1,10 @@
 id: accessibility
-version: 5
+version: 6
 strict: true
 title: Accessibility
 description: 'What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor''s setting, and an accessibility statement.'
 kind: outcome
+area: usable
 items:
   # page
   - axe
@@ -15,6 +16,10 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 6
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is usable; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 5
     date: 2026-12-10
     notes: "html-lang v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."

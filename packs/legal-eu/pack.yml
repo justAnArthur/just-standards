@@ -1,9 +1,10 @@
 id: legal-eu
-version: 7
+version: 8
 strict: true
 title: EU consumer law
 description: "What a site selling to consumers in the EU (and, by our own rule, the Faroe Islands) must say and do by law: who runs it, its terms, privacy, accessibility statement and disputes, and consent before tracking."
 kind: outcome
+area: lawful
 items:
   # consent
   - { id: consent-mode, since: 2 }
@@ -16,6 +17,10 @@ items:
   - privacy
   - terms
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is lawful; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); every item names its jurisdictions, and consent-mode cites ePrivacy Article 5(3), the law its why rests on."
   - version: 7
     date: 2026-12-10
     notes: "company v3, accessibility-statement v3, privacy v3, terms v4 (fix): a streamed page is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied; a legal page whose text streams in is no longer taken for a soft 404. adr v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."

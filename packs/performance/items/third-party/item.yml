@@ -13,11 +13,18 @@ strength: substance
 scope: crawl
 layer: site
 owner_role: engineering
-sources:
-  - title: 'Chrome for Developers (Lighthouse): Eliminate render-blocking resources'
-    url: 'https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources'
-  - title: 'web.dev: Loading third-party JavaScript'
-    url: 'https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript'
+basis:
+  kind: source
+  sources:
+    - title: "Chrome for Developers (Lighthouse): Eliminate render-blocking resources"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources"
+      type: official-docs
+    - title: "web.dev: Loading third-party JavaScript"
+      url: "https://web.dev/articles/optimizing-content-efficiency-loading-third-party-javascript"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: browser
   pages: [/]

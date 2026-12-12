@@ -12,10 +12,17 @@ strength: substance
 scope: crawl
 layer: cms-content
 owner_role: content
-sources:
-  - title: 'Google Search Central: Managing multi-regional and multilingual sites'
-    url: 'https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites'
-  - title: 'W3C Internationalization: Declaring language in HTML'
-    url: 'https://www.w3.org/International/questions/qa-html-language-declarations'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Managing multi-regional and multilingual sites"
+      url: "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites"
+      type: official-docs
+    - title: "W3C Internationalization: Declaring language in HTML"
+      url: "https://www.w3.org/International/questions/qa-html-language-declarations"
+      type: spec
+runs_on: anonymous
+cost: model
+interval: weekly
 check:
   kind: script

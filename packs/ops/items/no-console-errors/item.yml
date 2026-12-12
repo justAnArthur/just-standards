@@ -13,9 +13,15 @@ scope: crawl
 layer: site
 aliases: [performance/no-console-errors]
 owner_role: engineering
-sources:
-  - title: 'Chrome for Developers (Lighthouse): Browser errors were logged to the console'
-    url: 'https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console'
+basis:
+  kind: source
+  sources:
+    - title: "Chrome for Developers (Lighthouse): Browser errors were logged to the console"
+      url: "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: browser
   pages: [/]

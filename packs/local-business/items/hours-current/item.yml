@@ -12,10 +12,17 @@ strength: substance
 scope: crawl
 layer: cms-content
 owner_role: content
-sources:
-  - title: 'Google Search Central: Local business structured data, opening hours'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/local-business'
-  - title: 'schema.org: specialOpeningHoursSpecification'
-    url: 'https://schema.org/specialOpeningHoursSpecification'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Local business structured data, opening hours"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/local-business"
+      type: official-docs
+    - title: "schema.org: specialOpeningHoursSpecification"
+      url: "https://schema.org/specialOpeningHoursSpecification"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

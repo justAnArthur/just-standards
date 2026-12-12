@@ -6,6 +6,27 @@
       "payload/redirects"
     ]
   },
+  "https://nextjs.org/docs/app/api-reference/functions/cacheLife": {
+    "sha256": "bf27abaa8bacde7923562f451031f6b80d256ef6ee83eece682ed44faab40ede",
+    "checked_at": "2026-12-12T16:11:11.248Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/functions/cacheTag": {
+    "sha256": "c712bd59bb74825784afe1e5304d68d5912a8ee6293b10fc5bac269d1104ca4d",
+    "checked_at": "2026-12-12T16:11:11.162Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/functions/revalidateTag": {
+    "sha256": "198917a5689d44e3bfd2dced1a4b962f8cd738db95526a0e977a99e871f578a9",
+    "checked_at": "2026-12-12T16:11:10.331Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
   "https://payloadcms.com/docs/database/migrations": {
     "sha256": "142ef7394a19ae003a50abbf496df4a81fdb50d033fc270fee55ce25f2723b22",
     "checked_at": "2026-12-06T22:26:07.494Z",
@@ -18,6 +39,20 @@
     "checked_at": "2026-12-06T22:26:07.568Z",
     "items": [
       "payload/migrations"
+    ]
+  },
+  "https://payloadcms.com/docs/fields/blocks#block-configs": {
+    "sha256": "408e0b768cb680d2c923846a1e7c8d7be03068c77197428dff94c09f538d8b43",
+    "checked_at": "2026-12-12T16:11:10.161Z",
+    "items": [
+      "payload/block-images"
+    ]
+  },
+  "https://payloadcms.com/docs/hooks/collections": {
+    "sha256": "2b51417bb4504330f3130d27bea1f49f838add3a829271aab96368d8088b5f3e",
+    "checked_at": "2026-12-12T16:11:11.552Z",
+    "items": [
+      "payload/cache-on-publish"
     ]
   },
   "https://payloadcms.com/docs/live-preview/overview": {

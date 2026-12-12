@@ -14,10 +14,18 @@ scope: repo
 fix: propose
 owner_role: engineering
 tools: [npx]
-sources:
-  - title: "mattpocock/skills: improve-codebase-architecture"
-    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
-  - title: "mattpocock/skills: codebase-design (module, interface, depth, seam)"
-    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
+basis:
+  kind: source
+  sources:
+    - title: "mattpocock/skills: improve-codebase-architecture"
+      url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md"
+      type: official-docs
+    - title: "mattpocock/skills: codebase-design (module, interface, depth, seam)"
+      url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: script

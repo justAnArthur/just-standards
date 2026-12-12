@@ -19,10 +19,18 @@ fix: auto
 layer: site
 aliases: [repo/agents-md]
 owner_role: engineering
-sources:
-  - title: 'AGENTS.md: the open format for guiding coding agents'
-    url: 'https://agents.md/'
-  - title: 'Claude Code docs: Manage Claude''s memory (CLAUDE.md, imports)'
-    url: 'https://code.claude.com/docs/en/memory'
+basis:
+  kind: source
+  sources:
+    - title: "AGENTS.md: the open format for guiding coding agents"
+      url: "https://agents.md/"
+      type: spec
+    - title: "Claude Code docs: Manage Claude's memory (CLAUDE.md, imports)"
+      url: "https://code.claude.com/docs/en/memory"
+      type: official-docs
+runs_on: source
+cost: free
+level: app
+interval: weekly
 check:
   kind: script

@@ -12,8 +12,15 @@ severity: must
 strength: substance
 scope: repo
 owner_role: engineering
-sources:
-  - title: 'GitHub Docs: About READMEs'
-    url: 'https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes'
+basis:
+  kind: source
+  sources:
+    - title: "GitHub Docs: About READMEs"
+      url: "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes"
+      type: official-docs
+runs_on: source
+cost: free
+level: app
+interval: weekly
 check:
   kind: script

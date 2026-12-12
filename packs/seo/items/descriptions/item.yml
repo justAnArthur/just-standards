@@ -10,9 +10,15 @@ severity: should
 strength: format
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Control your snippets in search results, meta descriptions'
-    url: 'https://developers.google.com/search/docs/appearance/snippet#meta-descriptions'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Control your snippets in search results, meta descriptions"
+      url: "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: crawl
   expect:

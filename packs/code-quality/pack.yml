@@ -1,8 +1,9 @@
 id: code-quality
-version: 7
+version: 8
 title: Code quality
 description: 'How a repo''s code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and without known vulnerabilities, no secrets in files or history, little duplication, shared code in shared packages, and agent docs whose commands exist.'
 kind: implementation
+area: built-well
 strict: true
 items:
   # build
@@ -23,6 +24,10 @@ items:
   - { id: duplication, since: 2 }
   - { id: shared-code, since: 2 }
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); applies_when.dependency became stacks."
   - version: 7
     date: 2026-12-10
     notes: "agents-md v4 (fix): pnpm's -w (the workspace root) takes no value, so `pnpm -w www:dev` runs www:dev; an app in a monorepo resolves commands against the root package.json too."

@@ -18,9 +18,19 @@ layer: person
 aliases: [scanners/secrets-history]
 tools: [gitleaks]
 history: true
-sources:
-  - { title: Gitleaks, url: "https://github.com/gitleaks/gitleaks" }
-  - { title: "GitHub: removing sensitive data from a repository", url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository" }
+basis:
+  kind: source
+  sources:
+    - title: "Gitleaks"
+      url: "https://github.com/gitleaks/gitleaks"
+      type: official-docs
+    - title: "GitHub: removing sensitive data from a repository"
+      url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

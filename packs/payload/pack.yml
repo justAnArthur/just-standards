@@ -1,8 +1,9 @@
 id: payload
-version: 8
+version: 9
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
+area: built-well
 strict: true
 items:
   # cms
@@ -13,6 +14,10 @@ items:
   - block-images
   - cache-on-publish
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is built-well; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); applies_when.dependency became stacks."
   - version: 8
     date: 2026-12-10
     notes: "cache-on-publish v2 (fix): follows helper chains that clear tags: a rest parameter a for-of loop passes to revalidateTag, spread on to another helper (bustTags(...tags) → revalidateTags(...tags)), with the tags their callers pass (callers that declare or import the helper, by its name or default export and through barrels that re-export it, and call it by name from a Payload hook entry: directly, through a const or a list a hook entry names, through functions set as hooks, or pushed or assigned onto hooks.<slot> by a plugin as an element or argument; a member use credits only that key's value), constants from other files included; a 'use cache' read that calls a function whose body calls the helpers createCacheHelpers returns (tagDoc), in its file or imported from it, is tagged per document, cleared by the toolkit's revalidate plugin; a short cacheLife in a function whose cache tags are all cleared passes and is named in the evidence, for what no save signals. SDK: functionSpan follows a curried arrow whose inner arrow is async or generic."

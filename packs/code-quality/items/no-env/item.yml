@@ -13,13 +13,22 @@ fix: auto
 layer: site
 aliases: [repo/no-env]
 owner_role: engineering
-sources:
-  - title: 'GitHub Docs: Removing sensitive data from a repository'
-    url: 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository'
-  - title: 'OWASP Secrets Management Cheat Sheet'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html'
-  - title: 'The Twelve-Factor App: III. Config'
-    url: 'https://12factor.net/config'
+basis:
+  kind: source
+  sources:
+    - title: "GitHub Docs: Removing sensitive data from a repository"
+      url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"
+      type: official-docs
+    - title: "OWASP Secrets Management Cheat Sheet"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+      type: official-docs
+    - title: "The Twelve-Factor App: III. Config"
+      url: "https://12factor.net/config"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: repo
   expect:

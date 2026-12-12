@@ -14,8 +14,14 @@ layer: person
 aliases: [website/domain-expiry]
 preview: false
 owner_role: engineering
-sources:
-  - title: 'ICANN: Expired Registration Recovery Policy'
-    url: 'https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en'
+basis:
+  kind: source
+  sources:
+    - title: "ICANN: Expired Registration Recovery Policy"
+      url: "https://www.icann.org/en/contracted-parties/consensus-policies/expired-registration-recovery-policy/expired-registration-recovery-policy-28-02-2013-en"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

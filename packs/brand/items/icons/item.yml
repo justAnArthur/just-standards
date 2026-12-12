@@ -11,11 +11,18 @@ strength: substance
 scope: home
 aliases: [website/icons]
 owner_role: engineering
-sources:
-  - title: 'Google Search Central: Define a favicon to show in search results'
-    url: 'https://developers.google.com/search/docs/appearance/favicon-in-search'
-  - title: 'Apple Safari Web Content Guide: Configuring web applications (apple-touch-icon)'
-    url: 'https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Define a favicon to show in search results"
+      url: "https://developers.google.com/search/docs/appearance/favicon-in-search"
+      type: official-docs
+    - title: "Apple Safari Web Content Guide: Configuring web applications (apple-touch-icon)"
+      url: "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: http
   requests:

@@ -13,10 +13,17 @@ strength: substance
 scope: repo
 fix: propose
 layer: site
-sources:
-  - title: Payload docs, Blocks field (imageURL, imageAltText)
-    url: https://payloadcms.com/docs/fields/blocks#block-configs
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Payload docs, Blocks field (imageURL, imageAltText)"
+      url: "https://payloadcms.com/docs/fields/blocks#block-configs"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

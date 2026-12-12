@@ -14,10 +14,18 @@ scope: repo
 fix: propose
 owner_role: engineering
 tools: [npx]
-sources:
-  - title: "mattpocock/skills: domain-modeling, GLOSSARY.md format"
-    url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
-  - title: "Martin Fowler: Ubiquitous Language"
-    url: "https://martinfowler.com/bliki/UbiquitousLanguage.html"
+basis:
+  kind: source
+  sources:
+    - title: "mattpocock/skills: domain-modeling, GLOSSARY.md format"
+      url: "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md"
+      type: official-docs
+    - title: "Martin Fowler: Ubiquitous Language"
+      url: "https://martinfowler.com/bliki/UbiquitousLanguage.html"
+      type: official-docs
+runs_on: source
+cost: free
+level: app
+interval: weekly
 check:
   kind: script

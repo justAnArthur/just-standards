@@ -12,11 +12,18 @@ scope: crawl
 fix: propose
 aliases: [website/og-image, sharing/og-image-size]
 owner_role: seo
-sources:
-  - title: 'The Open Graph protocol: basic metadata (og:image)'
-    url: 'https://ogp.me/#metadata'
-  - title: 'The Open Graph protocol: structured properties (og:image:width, og:image:height)'
-    url: 'https://ogp.me/#structured'
+basis:
+  kind: source
+  sources:
+    - title: "The Open Graph protocol: basic metadata (og:image)"
+      url: "https://ogp.me/#metadata"
+      type: spec
+    - title: "The Open Graph protocol: structured properties (og:image:width, og:image:height)"
+      url: "https://ogp.me/#structured"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   # every crawled page: an absolute og:image (and twitter:image when set), each image fetched once and read by its bytes:
   # PNG, JPEG, WebP or GIF, 1200×630 or larger at that shape (±5%), up to 5 MB, a PNG not of one colour (others at least 5 KB);

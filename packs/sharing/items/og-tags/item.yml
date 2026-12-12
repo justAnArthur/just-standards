@@ -11,10 +11,17 @@ strength: substance
 scope: crawl
 aliases: [sharing/og-complete, sharing/twitter-card]
 owner_role: seo
-sources:
-  - title: 'The Open Graph protocol: basic and optional metadata'
-    url: 'https://ogp.me/#metadata'
-  - title: 'X Developer Platform: Summary card with large image'
-    url: 'https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image'
+basis:
+  kind: source
+  sources:
+    - title: "The Open Graph protocol: basic and optional metadata"
+      url: "https://ogp.me/#metadata"
+      type: spec
+    - title: "X Developer Platform: Summary card with large image"
+      url: "https://developer.x.com/en/docs/x-for-websites/cards/overview/summary-card-with-large-image"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

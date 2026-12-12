@@ -11,13 +11,21 @@ strength: substance
 scope: sitemap
 aliases: [website/robots-sitemap]
 owner_role: seo
-sources:
-  - title: 'RFC 9309: Robots Exclusion Protocol'
-    url: 'https://www.rfc-editor.org/rfc/rfc9309.html'
-  - title: 'Google Crawling Infrastructure: How Google interprets the robots.txt specification'
-    url: 'https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec'
-  - title: 'sitemaps.org: Specifying the sitemap location in your robots.txt file'
-    url: 'https://www.sitemaps.org/protocol.html#submit_robots'
+basis:
+  kind: source
+  sources:
+    - title: "RFC 9309: Robots Exclusion Protocol"
+      url: "https://www.rfc-editor.org/rfc/rfc9309.html"
+      type: spec
+    - title: "Google Crawling Infrastructure: How Google interprets the robots.txt specification"
+      url: "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec"
+      type: official-docs
+    - title: "sitemaps.org: Specifying the sitemap location in your robots.txt file"
+      url: "https://www.sitemaps.org/protocol.html#submit_robots"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for *, Googlebot and Bingbot;
   # each Sitemap: line fetched and a real urlset or index

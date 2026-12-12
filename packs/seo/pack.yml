@@ -1,8 +1,9 @@
 id: seo
-version: 6
+version: 7
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
+area: found
 strict: true
 items:
   # crawl
@@ -21,6 +22,10 @@ items:
   - { id: organization, since: 2 }
   - { id: faq, since: 3 }
 changelog:
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 6
     date: 2026-12-10
     notes: "one-h1 v4, faq v3, organization v4 (fix): a line break inside an element reads as a space (an h1 \"Európa<br>vlastným\" is two words, as on screen), and a closed accordion panel marked hidden=\"until-found\" is page text; plain hidden stays unseen."

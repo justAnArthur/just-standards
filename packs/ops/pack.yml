@@ -1,9 +1,10 @@
 id: ops
-version: 3
+version: 4
 strict: true
 title: Operations
 description: 'What keeps a site running and measured: the domain renewed in time, analytics that collect after consent, and pages that load without errors.'
 kind: outcome
+area: trustworthy
 items:
   # domain
   - domain-expiry
@@ -12,6 +13,10 @@ items:
   # runtime
   - no-console-errors
 changelog:
+  - version: 4
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 3
     date: 2026-12-08
     notes: "domain-expiry: a registry that publishes no expiry date (EURid for .eu: no RDAP, and its WHOIS lists the domain without one) makes the item not applicable, naming the registrar to keep auto-renewal on with, instead of an error; WHOIS falls back to the TLD's known server (whois.eu) when IANA's doesn't answer."

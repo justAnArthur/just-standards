@@ -1,8 +1,9 @@
 id: ai-visibility
-version: 7
+version: 8
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
+area: found
 strict: true
 items:
   # access
@@ -12,6 +13,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 7
     date: 2026-12-10
     notes: "answers v4 (fix): an FAQ answer in a closed accordion panel marked hidden=\"until-found\" is on the page; one in a plain hidden panel is not."

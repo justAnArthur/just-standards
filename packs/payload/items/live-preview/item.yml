@@ -10,10 +10,17 @@ tags: [content]
 severity: should
 strength: format
 scope: repo
-sources:
-  - title: Payload docs, Live Preview
-    url: https://payloadcms.com/docs/live-preview/overview
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Payload docs, Live Preview"
+      url: "https://payloadcms.com/docs/live-preview/overview"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

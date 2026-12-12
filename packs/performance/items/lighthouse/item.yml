@@ -12,11 +12,18 @@ scope: home
 layer: site
 preview: false
 owner_role: engineering
-sources:
-  - title: 'Chrome for Developers: Lighthouse performance scoring'
-    url: 'https://developer.chrome.com/docs/lighthouse/performance/performance-scoring'
-  - title: 'PageSpeed Insights: About PageSpeed Insights'
-    url: 'https://developers.google.com/speed/docs/insights/v5/about'
+basis:
+  kind: source
+  sources:
+    - title: "Chrome for Developers: Lighthouse performance scoring"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/performance-scoring"
+      type: official-docs
+    - title: "PageSpeed Insights: About PageSpeed Insights"
+      url: "https://developers.google.com/speed/docs/insights/v5/about"
+      type: official-docs
+runs_on: site
+cost: free
+interval: weekly
 check:
   kind: psi
   strategy: mobile

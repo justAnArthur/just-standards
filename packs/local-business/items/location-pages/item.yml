@@ -12,8 +12,14 @@ strength: substance
 scope: crawl
 layer: site
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Local business (LocalBusiness) structured data'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/local-business'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Local business (LocalBusiness) structured data"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/local-business"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

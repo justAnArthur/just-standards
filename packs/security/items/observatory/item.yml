@@ -16,10 +16,21 @@ scope: home
 aliases: [scanners/observatory]
 # Observatory scans the public host, with its CDN's headers: a preview can't stand in for it.
 preview: false
-sources:
-  - { title: MDN HTTP Observatory, url: "https://developer.mozilla.org/en-US/observatory" }
-  - { title: "HTTP Observatory API v2 (README)", url: "https://github.com/mdn/mdn-http-observatory" }
-  - { title: Observatory tests and scoring, url: "https://developer.mozilla.org/en-US/observatory/docs/tests_and_scoring" }
+basis:
+  kind: source
+  sources:
+    - title: "MDN HTTP Observatory"
+      url: "https://developer.mozilla.org/en-US/observatory"
+      type: official-docs
+    - title: "HTTP Observatory API v2 (README)"
+      url: "https://github.com/mdn/mdn-http-observatory"
+      type: official-docs
+    - title: "Observatory tests and scoring"
+      url: "https://developer.mozilla.org/en-US/observatory/docs/tests_and_scoring"
+      type: official-docs
+runs_on: site
+cost: free
+interval: weekly
 owner_role: engineering
 check:
   kind: script

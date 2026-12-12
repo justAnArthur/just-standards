@@ -1,8 +1,9 @@
 id: security
-version: 7
+version: 8
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
+area: safe
 strict: true
 items:
   # cookies
@@ -21,6 +22,10 @@ items:
   # transport
   - { id: tls, since: 3 }
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is safe; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 7
     date: 2026-12-10
     notes: "cookie-flags v3: page content is read as visitors see it, with React's inline swaps of finished Suspense boundaries applied."

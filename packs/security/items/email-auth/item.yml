@@ -16,12 +16,20 @@ layer: infra
 aliases: [eu-consumer/email-auth]
 preview: false
 owner_role: engineering
-sources:
-  - title: 'RFC 7208: Sender Policy Framework (SPF)'
-    url: 'https://www.rfc-editor.org/rfc/rfc7208.html'
-  - title: 'RFC 7489: Domain-based Message Authentication, Reporting, and Conformance (DMARC)'
-    url: 'https://www.rfc-editor.org/rfc/rfc7489.html'
-  - title: 'Yahoo Sender Hub: Sender best practices (requirements for bulk senders)'
-    url: 'https://senders.yahooinc.com/best-practices/'
+basis:
+  kind: source
+  sources:
+    - title: "RFC 7208: Sender Policy Framework (SPF)"
+      url: "https://www.rfc-editor.org/rfc/rfc7208.html"
+      type: spec
+    - title: "RFC 7489: Domain-based Message Authentication, Reporting, and Conformance (DMARC)"
+      url: "https://www.rfc-editor.org/rfc/rfc7489.html"
+      type: spec
+    - title: "Yahoo Sender Hub: Sender best practices (requirements for bulk senders)"
+      url: "https://senders.yahooinc.com/best-practices/"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: daily
 check:
   kind: script

@@ -12,8 +12,14 @@ scope: home
 layer: infra
 preview: false
 owner_role: engineering
-sources:
-  - title: 'web.dev: Time to First Byte (TTFB)'
-    url: 'https://web.dev/articles/ttfb'
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Time to First Byte (TTFB)"
+      url: "https://web.dev/articles/ttfb"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

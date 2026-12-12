@@ -18,10 +18,22 @@ strength: substance
 scope: repo
 fix: auto
 layer: site
-sources:
-  - { title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html" }
-  - { title: "GitHub Docs: Supported secret scanning patterns", url: "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns" }
-  - { title: Gitleaks (rules and gitleaks:allow), url: "https://github.com/gitleaks/gitleaks" }
+basis:
+  kind: source
+  sources:
+    - title: "OWASP Secrets Management Cheat Sheet"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+      type: official-docs
+    - title: "GitHub Docs: Supported secret scanning patterns"
+      url: "https://docs.github.com/en/code-security/secret-scanning/introduction/supported-secret-scanning-patterns"
+      type: official-docs
+    - title: "Gitleaks (rules and gitleaks:allow)"
+      url: "https://github.com/gitleaks/gitleaks"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

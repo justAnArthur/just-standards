@@ -13,8 +13,14 @@ scope: crawl
 layer: site
 aliases: [seo/hreflang]
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Tell Google about localized versions of your page'
-    url: 'https://developers.google.com/search/docs/specialty/international/localized-versions'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Tell Google about localized versions of your page"
+      url: "https://developers.google.com/search/docs/specialty/international/localized-versions"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

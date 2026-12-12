@@ -12,11 +12,18 @@ scope: crawl
 layer: site
 aliases: [website/viewport]
 owner_role: engineering
-sources:
-  - title: 'MDN: meta name="viewport"'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport'
-  - title: 'W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text'
-    url: 'https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html'
+basis:
+  kind: source
+  sources:
+    - title: "MDN: meta name=\"viewport\""
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport"
+      type: official-docs
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 # the crawl sample: every page, not only the home page's layout
 check:
   kind: crawl

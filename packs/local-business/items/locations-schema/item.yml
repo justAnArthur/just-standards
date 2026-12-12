@@ -12,12 +12,20 @@ strength: substance
 scope: crawl
 layer: cms-content
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Local business structured data, required and recommended properties'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions'
-  - title: 'schema.org: AutoRental'
-    url: 'https://schema.org/AutoRental'
-  - title: 'schema.org: LocalBusiness'
-    url: 'https://schema.org/LocalBusiness'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Local business structured data, required and recommended properties"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions"
+      type: official-docs
+    - title: "schema.org: AutoRental"
+      url: "https://schema.org/AutoRental"
+      type: spec
+    - title: "schema.org: LocalBusiness"
+      url: "https://schema.org/LocalBusiness"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

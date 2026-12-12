@@ -11,8 +11,14 @@ severity: nice
 strength: substance
 scope: crawl
 owner_role: web
-sources:
-  - title: 'Google Maps Platform: Get started with Maps URLs'
-    url: 'https://developers.google.com/maps/documentation/urls/get-started'
+basis:
+  kind: source
+  sources:
+    - title: "Google Maps Platform: Get started with Maps URLs"
+      url: "https://developers.google.com/maps/documentation/urls/get-started"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

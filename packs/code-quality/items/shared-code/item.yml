@@ -17,9 +17,19 @@ strength: substance
 scope: repo
 fix: propose
 layer: site
-sources:
-  - { title: "npm docs: workspaces", url: "https://docs.npmjs.com/cli/v11/using-npm/workspaces" }
-  - { title: "Turborepo: structuring a repository (internal packages)", url: "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository" }
+basis:
+  kind: source
+  sources:
+    - title: "npm docs: workspaces"
+      url: "https://docs.npmjs.com/cli/v11/using-npm/workspaces"
+      type: official-docs
+    - title: "Turborepo: structuring a repository (internal packages)"
+      url: "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script
