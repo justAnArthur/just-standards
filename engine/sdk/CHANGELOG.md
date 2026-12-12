@@ -4,6 +4,14 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **New helpers** (additive; every existing export is unchanged):
+  - `lookup(name, type)` and the type `DnsType` from `just-standards/sdk`: DNS records over DNS-over-HTTPS. A resolver
+    that can't answer (SERVFAIL, REFUSED) throws instead of returning no records; the `dns` check kind reports it as
+    `error`, not as a missing record.
+  - `ownJsonLdNodes(html)`, `isNested(node)` and `NESTED` from `just-standards/sdk/text`: the page's own JSON-LD
+    nodes (top level, `@graph`, `mainEntity`), and how to tell a node `jsonLdNodes` found nested.
+  - `fakeJudge(...answers)` from `just-standards/sdk/testing/judge`: a stand-in for the AI judge in tests.
+  - `site(...).ctx(path, item)` takes the item's fields a check reads, such as `{ cost: 'model' }`.
 - **`manual`, a fifth result state.** A check may return `{ state: 'manual', evidence }` when automation can't decide;
   the evidence says what a person must look at. It counts in neither X nor Y, never blocks the items that `requires` it,
   and a fix run doesn't send its worker back for it. Code that switches over `Outcome['state']` exhaustively needs a
