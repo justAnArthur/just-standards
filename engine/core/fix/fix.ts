@@ -241,7 +241,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   record.setup = await installDeps(worktree, { scripts: true, signal: options.signal })
   if (options.signal?.aborted) return finish('stopped', `stopped by ${String(options.signal.reason ?? 'abort')}`)
   await writeRecord(ws, record)
-  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup: record.setup, tools: needed, mode })
+  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup: record.setup, tools: needed, mode, packFiles: 'local' })
   // The repo's package manager, so the worker can run its scripts, and the programs the items need.
   const tools = [...(managerOf(worktree)?.tools ?? []), ...needed.map(tool => `Bash(${tool} *)`)]
 
