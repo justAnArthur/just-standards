@@ -158,7 +158,8 @@ async function crawlFresh(base: string, count: number) {
   // A page that redirects to one already in the sample is the same page: it is left out.
   const add = (fetched: Page[]) => {
     const kept = fetched.filter(page => {
-      if (page.final === page.url) return true
+      // a page that ended where it was asked for (on a preview, the alias's spelling of the same URL) was counted when asked
+      if (page.final === page.url || keyOf(page.final) === keyOf(page.url)) return true
       const key = keyOf(page.final)
       if (seen.has(key)) return false
       seen.add(key)
