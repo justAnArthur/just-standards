@@ -97,7 +97,7 @@ export async function rangeOf(app: NextApp, co: Checkout) {
   return (name && name !== 'default' ? workspace?.catalogs?.[name] : workspace?.catalog)?.next
 }
 
-/** The `next` version the app runs: the installed one in a local checkout, else the lowest its range allows. Undefined for `latest` and the like. */
+/** The `next` version the app runs: the installed one in a local checkout, else the lowest its range allows, a prerelease tag kept. Undefined for `latest` and the like. */
 export async function versionOf(app: NextApp, co: Checkout) {
   if (co.local) {
     const installed = Bun.file(join(co.where, app.root, 'node_modules/next/package.json'))
@@ -106,11 +106,12 @@ export async function versionOf(app: NextApp, co: Checkout) {
       if (version) return version
     }
   }
-  const found = (await rangeOf(app, co))?.match(/\d+(\.\d+){0,2}/)?.[0]
+  const found = (await rangeOf(app, co))?.match(/(\d+(?:\.\d+){0,2})(-[0-9A-Za-z.-]+)?/)
   if (!found) return undefined
-  const parts = found.split('.')
+  const parts = (found[1] as string).split('.')
   while (parts.length < 3) parts.push('0')
-  return parts.join('.')
+  // a prerelease range keeps its tag: 15.0.0-canary.53 comes before 15.0.0, never is it
+  return parts.join('.') + (parts.length === 3 && found[1]!.split('.').length === 3 ? (found[2] ?? '') : '')
 }
 
 /** Whether `version` is `min` or later; an unknown version counts as the latest. */
