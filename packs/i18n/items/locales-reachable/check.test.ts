@@ -49,3 +49,30 @@ test('junk: the Slovak home served again under lang="en" fails', async () => {
 test('a single-language site is not applicable', async () => {
   expect(await localesReachable(one.ctx())).toEqual({ state: 'na', evidence: 'one language (sk, from <html lang>)' })
 })
+
+test("a language's home that redirects to another of the site's homes is reported: a redirect by the visitor's country", async () => {
+  const alt = (origin: string) => `<link rel="alternate" hreflang="sk" href="${origin}/sk"><link rel="alternate" hreflang="en" href="${origin}/">`
+  const geo = site({
+    // the checker's location gets the Slovak home at /, as a site redirecting by country sends it
+    '/': () => new Response(null, { status: 302, headers: { location: '/sk' } }),
+    '/sk': origin => `<!doctype html><html lang="sk"><head>${alt(origin)}</head><body><a href="/" hreflang="en">English</a>${slovak}</body></html>`,
+  })
+  const outcome = await localesReachable(geo.ctx('/sk'))
+  geo.server.stop(true)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('to improve: en (')
+  expect(outcome.evidence).toContain("redirects to sk's home from the checker's location")
+})
+
+test('a home in a language the detector has no words for (Romanian) is not read as another', async () => {
+  const romanian =
+    '<h1>Închirieri auto</h1><p>Suntem o firmă de închirieri auto în București și la aeroport. Oferim mașini pentru familii și firme, pe care le puteți ridica dimineața. Prețurile sunt fără taxe ascunse și oferim reduceri pentru închirieri mai lungi.</p>'
+  const alt = (origin: string) => `<link rel="alternate" hreflang="sk" href="${origin}/"><link rel="alternate" hreflang="ro" href="${origin}/ro">`
+  const two = site({
+    '/': origin => `<!doctype html><html lang="sk"><head>${alt(origin)}</head><body>${slovak}</body></html>`,
+    '/ro': origin => `<!doctype html><html lang="ro"><head>${alt(origin)}</head><body>${romanian}</body></html>`,
+  })
+  const outcome = await localesReachable(two.ctx())
+  two.server.stop(true)
+  expect(outcome.state).toBe('pass')
+})

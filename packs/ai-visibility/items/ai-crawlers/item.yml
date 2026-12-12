@@ -1,8 +1,8 @@
 id: ai-crawlers
-version: 2
-title: AI crawlers are let in
+version: 3
+title: AI search crawlers and assistants are let in
 label: AI crawlers
-why: ChatGPT, Claude, Perplexity and Gemini only cite and recommend sites their crawlers can read; a robots.txt rule or a CDN's "block AI bots" switch takes the site out of their answers
+why: ChatGPT, Claude and Perplexity only cite and recommend sites their search crawlers can index and their assistants can fetch when a person asks; a robots.txt rule takes the site out of their answers, and so does a CDN's "block AI bots" switch, which the checker can't tell from a firewall refusing an impersonator (it doesn't come from the crawlers' addresses), so a refusal to some crawlers is reported and to all of them is an error. Training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) are the owner's choice and are reported, never required
 applies_to: [website]
 group: access
 tags: [ai, seo]
@@ -22,6 +22,13 @@ basis:
       type: official-docs
     - title: "Perplexity: Perplexity crawlers (PerplexityBot, Perplexity-User)"
       url: "https://docs.perplexity.ai/docs/resources/perplexity-crawlers"
+      type: official-docs
+    - title: "Google Crawling Infrastructure: Google's common crawlers (Google-Extended has no effect on Google Search)"
+      url: "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers"
+      type: official-docs
+      section: Google-Extended
+    - title: "Apple: About Applebot (Applebot-Extended)"
+      url: "https://support.apple.com/en-us/119829"
       type: official-docs
 runs_on: anonymous
 cost: free

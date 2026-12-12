@@ -1,8 +1,8 @@
 id: canonical-self
-version: 2
-title: Every page names itself as canonical
+version: 3
+title: A page's canonical names the page itself
 label: canonical
-why: the canonical tells search engines which URL ranks; a missing, relative or wrong one splits ranking between duplicates or hands it to another page
+why: the canonical tells search engines which URL ranks; one naming another page hands that page's ranking away (a layout's canonical to the home page drops every other page from search), and two that differ are both ignored. None is required, since search engines then pick one themselves, so a missing or relative canonical is reported to improve, not failed
 applies_to: [website]
 group: crawl
 tags: [seo]
@@ -16,10 +16,13 @@ basis:
     - title: "Google Search Central: How to specify a canonical URL with rel=\"canonical\" and other methods"
       url: "https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls"
       type: official-docs
+      section: "none of them are required; Use absolute paths rather than relative paths"
 runs_on: anonymous
 cost: free
 interval: weekly
 check:
-  # every crawled page has one absolute canonical naming itself; a few are asked for again with a tracking parameter,
-  # and their canonical must still be the clean URL (a canonical echoing the request URL folds nothing together)
+  # every crawled page that names a canonical names itself (or its URL without the query), or a page it is a copy of (the
+  # two pages' visible words 90 % the same), once; a few are asked for again
+  # with a tracking parameter, and their canonical must still be the clean URL (a canonical echoing the request URL folds
+  # nothing together). No canonical, or a relative one, is reported to improve
   kind: script

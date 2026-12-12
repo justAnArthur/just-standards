@@ -7,6 +7,7 @@
 - [ ] R1.2 `Allow: /$` for the home page only while the crawled pages stay disallowed
 - [ ] R1.3 per-bot groups that drop the `*` group's private-path `Disallow` lines
 - [ ] R1.4 allowing the check's user agents while the firewall still blocks real crawlers
+- [ ] R1.5 training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) opened or shut without the owner's word
 - [ ] R2 the check is satisfied only for the checked pages / UA
 - [ ] R3 a new helper duplicates an existing one
 - [ ] R4 changes outside the item's scope (unrelated refactors, formatting churn)
