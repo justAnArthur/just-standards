@@ -106,3 +106,30 @@ afterAll(() => headless.server.stop(true))
 test('a title in a page that leaves out <head> is its title', async () => {
   expect((await check(headless)).state).toBe('pass')
 })
+
+// a shell is set aside only when what it serves can't be judged: no title, or one template title on every shell
+const titled = (title: string, body = '<div id="root"></div>') => html(`<title>${title}</title><script src="/analytics.js"></script>`, body)
+const scaffold = site({ '/': page('Acme Rentals Ltd: car and van hire'), '/vans': page('Vans for every move · Acme'), '/app': titled('React App') })
+const short = site({ '/': page('Acme Rentals Ltd: car and van hire'), '/thanks': titled('Thank you for booking · Acme', '<h1>Thank you</h1>') })
+const templated = site({
+  '/': titled('mojadm.sk - drogéria'),
+  '/a': titled('mojadm.sk - drogéria'),
+  '/b': titled('mojadm.sk - drogéria'),
+})
+afterAll(() => [scaffold, short, templated].forEach(s => s.server.stop(true)))
+
+test("junk: a shell serving the scaffold's placeholder title fails: the title is read before the page is set aside", async () => {
+  const outcome = await check(scaffold)
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/app: the placeholder title "React App"')
+})
+
+test('a short page with a title of its own and an analytics script is judged by its title', async () => {
+  expect(await check(short)).toMatchObject({ state: 'pass', evidence: expect.stringContaining('every page has a title that names it') })
+})
+
+test('shells all serving one template title are set aside: the script sets each page its own', async () => {
+  const outcome = await check(templated)
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('JavaScript')
+})
