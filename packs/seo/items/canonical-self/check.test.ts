@@ -30,7 +30,13 @@ const weaker = site(
   },
   ['/', '/relative', '/none', '/shirt', '/shirt?colour=red', '/stores/79347'],
 )
-afterAll(() => [good, echoing, wrong, weaker].forEach(s => s.server.stop(true)))
+// a thin thank-you page whose few words (the layout's) all sit on the long home page it names as canonical
+const layout = '<nav>Acme Fleet Prices Contact</nav><footer>Acme rentals Bratislava airport</footer>'
+const thin = site({
+  '/': o => html(canonical(`${o}/`), `${layout}<h1>Acme</h1><p>Car and van hire in Bratislava, at the airport and in the city, by the day or the week, with insurance included.</p>`),
+  '/thanks': o => html(canonical(`${o}/`), `${layout}<h1>Thanks</h1>`),
+})
+afterAll(() => [good, echoing, wrong, weaker, thin].forEach(s => s.server.stop(true)))
 
 test('one absolute canonical naming the clean URL passes', async () => {
   expect(await canonicalSelf(good.ctx())).toEqual({
@@ -59,4 +65,11 @@ test('no canonical, a relative one, or a variant naming its clean URL is no find
   expect(outcome.evidence).toContain('to improve: a relative canonical on /relative')
   expect(outcome.evidence).not.toContain('/shirt')
   expect(outcome.evidence).toContain('a copy naming its original on /stores/79347')
+})
+
+test('junk: a thin page naming the home page as canonical is another page, though its layout words are all there', async () => {
+  const outcome = await canonicalSelf(thin.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/thanks: the canonical is')
+  expect(outcome.evidence).toContain('another page than this one')
 })

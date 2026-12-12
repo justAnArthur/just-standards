@@ -216,5 +216,6 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
   const also = notes.length ? `; to improve: ${some(byPage(notes), 4)}` : ''
   if (problems.length > 0) return { state: 'fail', evidence: `${some(byPage(problems), 8)} (${sample})${also}` }
   const codes = [...new Set([...linked.values()].flat().map(a => a.code))].join(', ')
-  return { state: 'pass', evidence: `${codes}: valid, reciprocal, every alternate answers 200 (${sample})${also}` }
+  const redirects = notes.some(note => / redirects \(\d+\)/.test(note))
+  return { state: 'pass', evidence: `${codes}: valid, reciprocal, ${redirects ? 'the alternates answer 200 or redirect' : 'every alternate answers 200'} (${sample})${also}` }
 }

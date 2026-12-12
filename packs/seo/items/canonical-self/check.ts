@@ -58,7 +58,8 @@ async function sameAs(page: Page, href: string) {
     const [mine, theirs] = [wordsOf(await visibleText(page.html)), wordsOf(await visibleText(await response.text()))]
     let shared = 0
     for (const word of mine) if (theirs.has(word)) shared++
-    return shared / Math.max(1, Math.min(mine.size, theirs.size)) >= SAME_PAGE
+    // of this page's own words: a thin page (a thank-you, a contact form) whose few words are the layout's isn't a copy
+    return shared / Math.max(1, mine.size) >= SAME_PAGE
   } catch {
     return undefined
   }

@@ -6,8 +6,18 @@ import { htmlPages, isHome, pool, some } from 'just-standards/sdk/seo'
 const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
 /** Pages asked for again as Googlebot: a staging noindex served to crawlers alone shows there. */
 const AS_GOOGLEBOT = 5
-/** Every robots directive holds (`none` is noindex plus nofollow): an "index" tag beside a "noindex" one doesn't win. */
-const NOINDEX = /\bnoindex\b|\bnone\b/i
+/** The robots directives Google names that take a value (`max-image-preview: none`): a prefix that isn't one is a bot. */
+const VALUED = new Set(['max-snippet', 'max-image-preview', 'max-video-preview', 'unavailable_after'])
+/**
+ * Whether robots directives say noindex. Every directive holds (`none` is noindex plus nofollow): an "index" tag beside a
+ * "noindex" one doesn't win. A directive is a whole comma-separated item, maybe after a bot's name (`googlebot: noindex`):
+ * the `none` in `max-image-preview: none` is the value of a directive Google names, not a bot.
+ */
+const saysNoindex = (directives: string) =>
+  directives.split(',').some(item => {
+    const [, prefix, directive] = /^(?:([\w-]+)\s*:\s*)?(\S+)$/.exec(item.trim()) ?? []
+    return /^(noindex|none)$/i.test(directive ?? '') && !VALUED.has(prefix?.toLowerCase() ?? '')
+  })
 
 /** The noindex directives a page gives search crawlers: robots and googlebot meta tags, and the X-Robots-Tag header. */
 async function noindexOf(html: string, headers: Headers) {
@@ -15,12 +25,12 @@ async function noindexOf(html: string, headers: Headers) {
   for (const name of ['robots', 'googlebot']) {
     for (const tag of await select(html, `meta[name="${name}" i]`)) {
       const content = tag.attrs.content ?? ''
-      if (NOINDEX.test(content)) found.push(`<meta name="${name}" content="${content}">`)
+      if (saysNoindex(content)) found.push(`<meta name="${name}" content="${content}">`)
     }
   }
   const header = headers.get('x-robots-tag')
   // a header may name a bot (`googlebot: noindex`): any directive it gives counts, as for the bot it names
-  if (header && NOINDEX.test(header)) found.push(`X-Robots-Tag: ${header}`)
+  if (header && saysNoindex(header)) found.push(`X-Robots-Tag: ${header}`)
   return found
 }
 

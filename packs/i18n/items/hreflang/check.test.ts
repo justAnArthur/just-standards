@@ -112,3 +112,15 @@ test('reads Link headers and sitemap entries', () => {
   const map = sitemapAlternates('<urlset><url><loc>https://a.sk/</loc><xhtml:link rel="alternate" hreflang="en" href="https://a.sk/en" /></url></urlset>')
   expect(map.get('https://a.sk/')).toEqual([{ code: 'en', href: 'https://a.sk/en', written: 'https://a.sk/en', via: 'sitemap' }])
 })
+
+test("an alternate that redirects isn't claimed to answer 200", async () => {
+  const geo = site({
+    '/': o => html(alt('en', `${o}/`) + alt('sk', `${o}/sk`) + alt('x-default', `${o}/`)),
+    '/sk': () => new Response(null, { status: 302, headers: { location: '/' } }),
+  })
+  const outcome = await hreflang(geo.ctx())
+  geo.server.stop(true)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).not.toContain('every alternate answers 200')
+  expect(outcome.evidence).toContain('hreflang sk → /sk redirects (302)')
+})
