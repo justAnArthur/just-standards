@@ -10,6 +10,7 @@ severity: should
 strength: substance
 scope: crawl
 aliases: [website/sitemap-health, seo/url-hygiene]
+merged: [website/sitemap-health, seo/url-hygiene]
 owner_role: seo
 basis:
   kind: source

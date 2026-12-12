@@ -10,6 +10,7 @@ severity: should
 strength: substance
 scope: home
 aliases: [website/manifest, brand/theme-color, website/theme-color]
+merged: [website/manifest, brand/theme-color, website/theme-color]
 owner_role: engineering
 basis:
   kind: source

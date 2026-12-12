@@ -2504,7 +2504,7 @@
  },
  {
   "id": "brand",
-  "version": 4,
+  "version": 5,
   "title": "Brand",
   "description": "How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.",
   "kind": "outcome",
@@ -2627,7 +2627,11 @@
      "brand/theme-color",
      "website/theme-color"
     ],
-    "merged": [],
+    "merged": [
+     "website/manifest",
+     "brand/theme-color",
+     "website/theme-color"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -2696,6 +2700,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 5,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "manifest marks the items merged into it (website/manifest, brand/theme-color, website/theme-color) as merged, so a waiver or pass saved under one of them no longer waives or passes manifest. Nothing measured changed."
+   },
+   {
     "version": 4,
     "date": "2026-12-12",
     "change": [
@@ -2726,7 +2736,7 @@
  },
  {
   "id": "code-quality",
-  "version": 10,
+  "version": 11,
   "title": "Code quality",
   "description": "How a repo's code is kept healthy, checked in the repo: its linter and tsc run directly and pass with real rules, no `any` or empty catch, dependencies current and locked, little duplication, shared code in shared packages, and agent docs whose commands exist.",
   "kind": "implementation",
@@ -2754,7 +2764,10 @@
      "scanners/lint-clean",
      "nextjs/lint"
     ],
-    "merged": [],
+    "merged": [
+     "scanners/lint-clean",
+     "nextjs/lint"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -3427,6 +3440,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "lint marks the items merged into it (scanners/lint-clean, nextjs/lint) as merged, so a waiver or pass saved under either no longer waives or passes lint. Nothing measured changed."
+   },
+   {
     "version": 10,
     "date": "2026-12-12",
     "change": "moved",
@@ -3491,7 +3510,7 @@
  },
  {
   "id": "content",
-  "version": 11,
+  "version": 12,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -3518,7 +3537,10 @@
      "website/not-found",
      "nextjs/error-pages"
     ],
-    "merged": [],
+    "merged": [
+     "website/not-found",
+     "nextjs/error-pages"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -4332,6 +4354,12 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "not-found marks the items merged into it (website/not-found, nextjs/error-pages) as merged, so a waiver or pass saved under either no longer waives or passes not-found. Nothing measured changed."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
@@ -8994,7 +9022,7 @@
  },
  {
   "id": "security",
-  "version": 10,
+  "version": 11,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -9572,7 +9600,10 @@
      "website/security-headers",
      "security/frame-protection"
     ],
-    "merged": [],
+    "merged": [
+     "website/security-headers",
+     "security/frame-protection"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -9689,7 +9720,11 @@
      "security/permissions-policy",
      "security/server-leak"
     ],
-    "merged": [],
+    "merged": [
+     "security/referrer-policy",
+     "security/permissions-policy",
+     "security/server-leak"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -10142,6 +10177,12 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 11,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "headers and hardening-headers mark the items merged into them as merged (headers: website/security-headers, security/frame-protection; hardening-headers: security/referrer-policy, security/permissions-policy, security/server-leak), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under referrer-policy, permissions-policy or server-leak (all v1, like hardening-headers) no longer counts as hardening-headers' pass: it checked one rule of three, so hardening-headers is checked again."
+   },
    {
     "version": 10,
     "date": "2026-12-12",
@@ -10674,7 +10715,7 @@
  },
  {
   "id": "seo",
-  "version": 8,
+  "version": 9,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
@@ -11110,7 +11151,10 @@
      "website/sitemap-health",
      "seo/url-hygiene"
     ],
-    "merged": [],
+    "merged": [
+     "website/sitemap-health",
+     "seo/url-hygiene"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -11883,6 +11927,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 9,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "sitemap marks the items merged into it (website/sitemap-health, seo/url-hygiene) as merged, so a waiver or pass saved under either no longer waives or passes sitemap. Nothing measured changed."
+   },
+   {
     "version": 8,
     "date": "2026-12-12",
     "change": [
@@ -11935,7 +11985,7 @@
  },
  {
   "id": "sharing",
-  "version": 6,
+  "version": 7,
   "title": "Sharing",
   "description": "What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.",
   "kind": "outcome",
@@ -12036,7 +12086,9 @@
     "aliases": [
      "sharing/og-image-size"
     ],
-    "merged": [],
+    "merged": [
+     "sharing/og-image-size"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -12108,7 +12160,10 @@
      "sharing/og-complete",
      "sharing/twitter-card"
     ],
-    "merged": [],
+    "merged": [
+     "sharing/og-complete",
+     "sharing/twitter-card"
+    ],
     "basis": {
      "kind": "source",
      "sources": [
@@ -12159,6 +12214,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 7,
+    "date": "2026-12-12",
+    "change": "editorial",
+    "notes": "og-tags and og-image-shape mark the items merged into them as merged (og-tags: sharing/og-complete, sharing/twitter-card; og-image-shape: sharing/og-image-size, which checked the size alone and not a card per kind of page), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under og-image-size (v1, like og-image-shape) no longer counts as og-image-shape's pass: it checked the size only, not a card per kind of page, so og-image-shape is checked again."
+   },
    {
     "version": 6,
     "date": "2026-12-12",
