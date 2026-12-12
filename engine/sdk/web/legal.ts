@@ -1,7 +1,7 @@
-// What the legal-eu items share: reading a linked legal page as text, the operator's name, and the shape of company and
-// VAT numbers.
-import { get, streamed } from 'just-standards/sdk'
-import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from 'just-standards/sdk/text'
+// What checks of a site's legal pages share, whichever jurisdiction's pack they are in: reading a linked legal page as
+// text, the operator's name, and the shape of company and VAT numbers.
+import { get, streamed } from '../../core/checks/index.ts'
+import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from './text.ts'
 
 /** A legal page, read: its visible text and language, or why it isn't a page that could hold a legal text. */
 export type LegalPage = { url: string; final: string; html: string; text: string; words: number; lang?: string } | { url: string; problem: string }
