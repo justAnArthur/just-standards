@@ -1,0 +1,107 @@
+{
+  "https://about.validator.nu/": {
+    "sha256": "f36a788d27f6cb3247b30acdc7a4ae44fb53ad24a8fe5d111037c9f413f178c1",
+    "checked_at": "2026-11-21T12:16:46.913Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset": {
+    "sha256": "0ce2abeba53ee5ab0a07b5e00f480fcd751fe64a5af9c63668b4d2d59c770dbf",
+    "checked_at": "2026-12-06T22:26:09.620Z",
+    "items": [
+      "content/charset"
+    ]
+  },
+  "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-06T22:26:08.500Z",
+    "items": [
+      "content/not-found"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/local-business": {
+    "sha256": "fec42fda6c769f9b1a55e251607d2812bae13fbf205c23382f30fdbe0b17bc46",
+    "checked_at": "2026-12-06T22:26:09.137Z",
+    "items": [
+      "content/facts"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
+    "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
+    "checked_at": "2026-12-06T22:26:09.584Z",
+    "items": [
+      "content/facts"
+    ]
+  },
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217": {
+    "sha256": "597fe634e523931a886c3b71e49c82125867efb6f6a7f08d0bea8185a81d5b5f",
+    "checked_at": "2026-11-21T12:08:15.536Z",
+    "items": [
+      "content/contact-reachable"
+    ]
+  },
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6": {
+    "sha256": "ec10f2f226d33ed13f280d583a3457cfe54541557aeee608237b6f0e3166ba38",
+    "checked_at": "2026-11-21T12:08:15.071Z",
+    "items": [
+      "content/promo-freshness"
+    ]
+  },
+  "https://github.com/validator/validator/wiki/Output-%C2%BB-JSON": {
+    "sha256": "f833d85a79a286c9355ba7df8527e653249031bf98d43c55a6be7e930c72ed53",
+    "checked_at": "2026-12-06T22:26:10.762Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://github.com/validator/validator/wiki/Service-%C2%BB-Input-%C2%BB-POST-body": {
+    "sha256": "4d413aeecde9d0e52ef891a4ef0c18e27891511772066116dea5b7f366ccb5ff",
+    "checked_at": "2026-12-06T22:26:10.237Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://html.spec.whatwg.org/multipage/semantics.html#charset": {
+    "sha256": "7f203b0a68a3400a73dc66ca07400f9747928a232e001d3ed29ddf8a9150bd2a",
+    "checked_at": "2026-12-06T22:26:09.584Z",
+    "items": [
+      "content/charset"
+    ]
+  },
+  "https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4": {
+    "sha256": "fd750f90d83b9f3c74db0c86aa7956a5278c8e0f7c05f2923bc67bd6f4f449b3",
+    "checked_at": "2026-11-21T12:08:15.596Z",
+    "items": [
+      "content/contact-reachable"
+    ]
+  },
+  "https://static.slov-lex.sk/static/SK/ZZ/2024/108/20260927.html#paragraf-10": {
+    "sha256": "c6e31304e50cd8e8e8c3ded95e74a10eaf34cac8c8e5aad5af644dbebdc9fbef",
+    "checked_at": "2026-11-21T12:08:15.286Z",
+    "items": [
+      "content/promo-freshness"
+    ]
+  },
+  "https://validator.github.io/validator/": {
+    "sha256": "a0bee80310a5cbfacf44d60b2e1f1e43426b2202406bb9353d4e26e3a3922153",
+    "checked_at": "2026-11-21T12:16:46.038Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc3966.html": {
+    "sha256": "5f582459ff84f52fa9e91feb9759fde9dd3e0304e1114251312e2905f35891fb",
+    "checked_at": "2026-11-21T12:08:15.781Z",
+    "items": [
+      "content/contact-reachable"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9110.html#status.404": {
+    "sha256": "a154d47bd964c40995d96629b8bf50059f9fe459e139723a244b09d6e69da4fb",
+    "checked_at": "2026-11-21T12:16:39.729Z",
+    "items": [
+      "content/not-found"
+    ]
+  }
+}

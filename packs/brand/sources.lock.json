@@ -1,0 +1,44 @@
+{
+  "https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html": {
+    "sha256": "98b0c7ce29dfb3ed6acc7f8b3f26789ea1a8c7cd66bf11c19ebc38f25d988bfa",
+    "checked_at": "2026-11-21T12:08:06.907Z",
+    "items": [
+      "brand/icons"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/theme-color": {
+    "sha256": "5c35ed7ea340e66598aa0e43f2a1ca5393bdae3495f38b92302f434acd864fa8",
+    "checked_at": "2026-12-06T22:26:06.068Z",
+    "items": [
+      "brand/manifest"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest": {
+    "sha256": "178b4364a043b4018f1b4077c9fd83df91a702e8dd3d0e425b6fb2813c2cbac0",
+    "checked_at": "2026-12-06T22:26:05.664Z",
+    "items": [
+      "brand/manifest"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/favicon-in-search": {
+    "sha256": "fd19f2037f7e8712bf222b82d8c517d803a8d64a71977b368908c7afb588a07d",
+    "checked_at": "2026-12-06T22:26:05.372Z",
+    "items": [
+      "brand/icons"
+    ]
+  },
+  "https://html.spec.whatwg.org/multipage/semantics.html#meta-theme-color": {
+    "sha256": "7f203b0a68a3400a73dc66ca07400f9747928a232e001d3ed29ddf8a9150bd2a",
+    "checked_at": "2026-12-06T22:26:06.874Z",
+    "items": [
+      "brand/manifest"
+    ]
+  },
+  "https://web.dev/articles/add-manifest": {
+    "sha256": "e5df5311dd51aa8ac5d595a2a1f9710b6d320ade638cd57a43930123816af619",
+    "checked_at": "2026-11-21T12:08:13.725Z",
+    "items": [
+      "brand/manifest"
+    ]
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "https://github.com/mattpocock/skills/blob/main/skills/engineering/codebase-design/SKILL.md": {
+    "sha256": "2ec7b0d98427a8d9c89519e083f5107ae9859b4bb28761e30f4f3553a2fdcee4",
+    "checked_at": "2026-12-06T22:26:20.464Z",
+    "items": [
+      "architecture/module-layout",
+      "architecture/module-seams"
+    ]
+  },
+  "https://github.com/mattpocock/skills/blob/main/skills/engineering/domain-modeling/GLOSSARY-FORMAT.md": {
+    "sha256": "49400fb0a48c5f42881c6fa14344ede00b530058b20bddcda64803185f7638a0",
+    "checked_at": "2026-12-06T22:26:19.309Z",
+    "items": [
+      "architecture/domain-glossary"
+    ]
+  },
+  "https://github.com/mattpocock/skills/blob/main/skills/engineering/improve-codebase-architecture/SKILL.md": {
+    "sha256": "922479a82bde87c81b71550d04f097a5c629b1080300ceba133b7528d446c4c3",
+    "checked_at": "2026-12-06T22:26:20.086Z",
+    "items": [
+      "architecture/module-layout",
+      "architecture/module-seams"
+    ]
+  },
+  "https://martinfowler.com/bliki/UbiquitousLanguage.html": {
+    "sha256": "3fa89bcc23ccfb00b4aeeeff437b7e47338b2194f5b4993f616918c5ea75af76",
+    "checked_at": "2026-12-06T22:26:19.704Z",
+    "items": [
+      "architecture/domain-glossary"
+    ]
+  }
+}

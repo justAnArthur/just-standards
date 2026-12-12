@@ -1,0 +1,45 @@
+{
+  "https://developers.google.com/maps/documentation/urls/get-started": {
+    "sha256": "0107153d40aae7203002d1644fc75413382a0d3690856df64e0f171c3a1a4fc6",
+    "checked_at": "2026-12-06T22:26:21.436Z",
+    "items": [
+      "local-business/map-link"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/local-business": {
+    "sha256": "fec42fda6c769f9b1a55e251607d2812bae13fbf205c23382f30fdbe0b17bc46",
+    "checked_at": "2026-12-06T22:26:09.137Z",
+    "items": [
+      "local-business/hours-current",
+      "local-business/location-pages"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/local-business#structured-data-type-definitions": {
+    "sha256": "fec42fda6c769f9b1a55e251607d2812bae13fbf205c23382f30fdbe0b17bc46",
+    "checked_at": "2026-12-06T22:26:20.679Z",
+    "items": [
+      "local-business/locations-schema"
+    ]
+  },
+  "https://schema.org/AutoRental": {
+    "sha256": "8890ed01511918a4638c12979806cf51522e0302f2d27e314223d8da9a5c7cf8",
+    "checked_at": "2026-11-21T12:16:44.551Z",
+    "items": [
+      "local-business/locations-schema"
+    ]
+  },
+  "https://schema.org/LocalBusiness": {
+    "sha256": "2fd66c9d73d1ae04588bb55b9a44d6138fe1575abab6f192d542acbb67febf35",
+    "checked_at": "2026-11-21T12:16:44.734Z",
+    "items": [
+      "local-business/locations-schema"
+    ]
+  },
+  "https://schema.org/specialOpeningHoursSpecification": {
+    "sha256": "296d90d152a612aeb73fcc0871d3b78f9ce6547a597b30c17432298073a63d99",
+    "checked_at": "2026-11-21T12:08:17.786Z",
+    "items": [
+      "local-business/hours-current"
+    ]
+  }
+}

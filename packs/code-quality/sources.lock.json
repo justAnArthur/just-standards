@@ -1,0 +1,122 @@
+{
+  "https://12factor.net/config": {
+    "sha256": "ac56f9c96914746f12884175d30cccda6f6c65378f40226dcb880bbaaacdfe1a",
+    "checked_at": "2026-11-21T12:08:16.141Z",
+    "items": [
+      "code-quality/no-env"
+    ]
+  },
+  "https://agents.md/": {
+    "sha256": "ed487907a4ecbbd6b2e32082cb7c53bc06a87b0a28285001594d807370485bde",
+    "checked_at": "2026-12-06T22:26:32.453Z",
+    "items": [
+      "code-quality/agents-md"
+    ]
+  },
+  "https://biomejs.dev/reference/cli/#biome-check": {
+    "sha256": "ad703064e2d4eb2bdfac7713221e72baab6a52e1784a1cc3028acedb60239908",
+    "checked_at": "2026-12-06T22:26:30.316Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html": {
+    "sha256": "0592d76f38963bf4b2dceef112c9848dbd2ad407e67424c5976cad176667fb2b",
+    "checked_at": "2026-12-06T22:26:33.075Z",
+    "items": [
+      "code-quality/no-env"
+    ]
+  },
+  "https://code.claude.com/docs/en/memory": {
+    "sha256": "b6d102daff0339dbe5a3abe248e24fe1d1635198b406196c1dd15cbae6c1280d",
+    "checked_at": "2026-12-06T22:26:32.577Z",
+    "items": [
+      "code-quality/agents-md"
+    ]
+  },
+  "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository": {
+    "sha256": "f0843e8fe6354b60d9d063277f9e0dc289d7c53950f1b616af9bf8e885150bb1",
+    "checked_at": "2026-12-06T22:26:33.012Z",
+    "items": [
+      "code-quality/no-env",
+      "code-quality/secrets-history"
+    ]
+  },
+  "https://docs.github.com/en/get-started/git-basics/ignoring-files": {
+    "sha256": "35b22a8f0edf5595cae71bc6dc5dc08ca781afb92f7c3f6c438af1c97657f915",
+    "checked_at": "2026-12-06T22:26:32.896Z",
+    "items": [
+      "code-quality/gitignore"
+    ]
+  },
+  "https://docs.npmjs.com/cli/v11/using-npm/scripts": {
+    "sha256": "e09f0b56a55b5b5b7bab6c53ea91ffadaa7326f7a2ed534d139903a834eb305f",
+    "checked_at": "2026-11-21T12:16:48.470Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://eslint.org/docs/latest/use/command-line-interface": {
+    "sha256": "1fbc7961da55b75d883dfb23fee8876702d1a3e5beb17b26b74cb925aae65145",
+    "checked_at": "2026-12-06T22:26:29.910Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://git-scm.com/docs/gitignore": {
+    "sha256": "ee96188becd8f75bd958a93ea13f0cac54a3b1ff543cc3727155046b8472f568",
+    "checked_at": "2026-11-21T12:08:37.529Z",
+    "items": [
+      "code-quality/gitignore"
+    ]
+  },
+  "https://github.com/gitleaks/gitleaks": {
+    "sha256": "27c5be18dc62c3839d63ba754281e6fd0afb94529e1bc3c927e05953f7c24fa5",
+    "checked_at": "2026-12-06T22:26:33.715Z",
+    "items": [
+      "code-quality/secrets-history"
+    ]
+  },
+  "https://google.github.io/osv.dev/get-v1-vulns/": {
+    "sha256": "f5c1d82aed18b3e5e823c6ec2fc92166753e0039acfc4fc86a1a6bc4b289143f",
+    "checked_at": "2026-11-21T12:16:47.263Z",
+    "items": [
+      "code-quality/vulns"
+    ]
+  },
+  "https://google.github.io/osv.dev/post-v1-querybatch/": {
+    "sha256": "ba7de7eb905afde918ab15d84146f091f2b127584e5eb2e2d0ebaafe2d204169",
+    "checked_at": "2026-11-21T12:16:47.113Z",
+    "items": [
+      "code-quality/vulns"
+    ]
+  },
+  "https://ossf.github.io/osv-schema/": {
+    "sha256": "7c6ed435ffdd9d71228e83cd91405b22ed041a78c735ab3ff28529a0c6881a99",
+    "checked_at": "2026-12-06T22:26:31.358Z",
+    "items": [
+      "code-quality/vulns"
+    ]
+  },
+  "https://www.first.org/cvss/v3-1/specification-document": {
+    "sha256": "70c23409ca88c11127842deb223cb8dba5c546b924905465d27a690c1b8ff46b",
+    "checked_at": "2026-12-06T22:26:32.180Z",
+    "items": [
+      "code-quality/vulns"
+    ]
+  },
+  "https://www.typescriptlang.org/docs/handbook/compiler-options.html": {
+    "sha256": "acf5ce0053df8f967a2c7ec0d843a1d14a099cc026700993701eebbaac2c6f16",
+    "checked_at": "2026-12-06T22:26:30.551Z",
+    "items": [
+      "code-quality/typecheck"
+    ]
+  },
+  "https://www.typescriptlang.org/tsconfig/": {
+    "sha256": "eb288fed644777183a3d89c8ce603fb3a337e6174790d47c4e92a49b7982904f",
+    "checked_at": "2026-11-21T12:16:49.237Z",
+    "items": [
+      "code-quality/typecheck"
+    ]
+  }
+}

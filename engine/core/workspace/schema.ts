@@ -331,9 +331,132 @@ export const ItemKey = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'a pack/item
 export const PackKind = z.enum(['outcome', 'vertical', 'implementation'])
 export type PackKind = z.infer<typeof PackKind>
 
+/**
+ * What a pack answers, one of eight, in this order everywhere (the report, the overview, the gate). Every item takes its
+ * pack's area (packs/README.md).
+ */
+export const Area = z.enum(['lawful', 'found', 'fast', 'safe', 'usable', 'trustworthy', 'converts', 'built-well'])
+export type Area = z.infer<typeof Area>
+
+/**
+ * Where a law applies: `eu` covers every member state; the others are ISO 3166 codes in lower case, with a subdivision
+ * where a state's own law differs (`us-ca`). An item with none applies everywhere.
+ */
+export const Jurisdiction = z.enum([
+  'eu',
+  'at',
+  'be',
+  'bg',
+  'cy',
+  'cz',
+  'de',
+  'dk',
+  'ee',
+  'es',
+  'fi',
+  'fr',
+  'gr',
+  'hr',
+  'hu',
+  'ie',
+  'it',
+  'lt',
+  'lu',
+  'lv',
+  'mt',
+  'nl',
+  'pl',
+  'pt',
+  'ro',
+  'se',
+  'si',
+  'sk',
+  'is',
+  'li',
+  'no',
+  'ch',
+  'gb',
+  'us',
+  'us-ca',
+])
+export type Jurisdiction = z.infer<typeof Jurisdiction>
+
+/**
+ * A framework or tool an item is about, by its npm package name, read from the dependencies of the asset's checkout
+ * (never guessed from a live URL). `version` is a semver range (`>=15`).
+ */
+export const StackName = z.enum(['next', 'payload', 'astro', 'typescript'])
+export type StackName = z.infer<typeof StackName>
+const Stack = z
+  .union([StackName, z.object({ name: StackName, version: z.string().optional() }).strict()])
+  .transform(stack => (typeof stack === 'string' ? { name: stack } : stack))
+export type Stack = z.output<typeof Stack>
+
+/**
+ * Why we may say it: who says so. `law` is a statute or regulation; `regulator` a body that enforces one (the EDPB, a
+ * data protection authority); `spec` a standard (W3C, WHATWG, an RFC, schema.org); `official-docs` the docs of the
+ * vendor or project the item is about.
+ */
+export const SourceType = z.enum(['law', 'regulator', 'spec', 'official-docs'])
+export type SourceType = z.infer<typeof SourceType>
+
+const Link = z.object({ title: z.string(), url: z.url() }).strict()
+
+/**
+ * Why an item is in the standard, one of two kinds: `source`, the cited authorities it follows, or `practice`, a craft
+ * rule we hold without one, with the reason in a sentence. A practice shows as "best practice" wherever results are
+ * shown (packs/README.md).
+ */
+export const Basis = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('source'),
+      sources: z.array(Link.extend({ type: SourceType, /** the article, section or heading followed */ section: z.string().optional() }).strict()).min(1),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('practice'),
+      why: z.string().min(1),
+      /** craft sources that describe the practice, without authority */
+      references: z.array(Link).optional(),
+    })
+    .strict(),
+])
+export type Basis = z.infer<typeof Basis>
+
+/**
+ * Where an item can run: `anonymous` on a scan of any URL; `site` only on a saved site (a quota, a rate limit, or probes
+ * the owner must allow); `source` only with the site's repo.
+ */
+export const RunsOn = z.enum(['anonymous', 'site', 'source'])
+export type RunsOn = z.infer<typeof RunsOn>
+
+/** `model`: its check asks a model (the AI judge), so it runs within the AI budget. */
+export const Cost = z.enum(['free', 'model'])
+export type Cost = z.infer<typeof Cost>
+
+/** For items that read the repo: `repo` runs once per repo, `app` on each site's app folder. */
+export const Level = z.enum(['repo', 'app'])
+export type Level = z.infer<typeof Level>
+
+/** How long a result stays fresh by default: the watch re-checks it after this, the owner may override it per site. */
+export const Interval = z.enum(['daily', 'weekly', 'monthly'])
+export type Interval = z.infer<typeof Interval>
+
+/**
+ * What a pack version changed, per entry (one kind or several): `editorial` changes no check (wording, basis sources, a
+ * move to another pack) and bumps no item version; every other kind changes what some check measures.
+ */
+export const Change = z.enum(['added', 'tightened', 'loosened', 'fixed-false-positive', 'severity', 'moved', 'editorial', 'removed'])
+export type Change = z.infer<typeof Change>
+
 const AppliesWhen = z
   .object({
-    /** Only for assets whose code uses this dependency, in this version range (`>=15`): read from the asset's local checkout. */
+    /**
+     * Older: only for assets whose code uses this dependency, in this version range (`>=15`), read from the asset's local
+     * checkout. `stacks` replaces it.
+     */
     dependency: z.string().optional(),
     version: z.string().optional(),
     /** Only for sites that have this: without it the cell is not applicable (`na`), never a pass. */
@@ -367,8 +490,20 @@ const ItemFields = z.object({
   layer: Layer.default('site'),
   /** Keys this item had before it moved or merged (`website/og-image`): saved results, waivers, labels and `requires` still find it. */
   aliases: z.array(z.lazy(() => ItemKey)).default([]),
-  /** Where the standard comes from: the official docs, spec or checklist it follows. Shown to workers and in specs, and watched by `standards sources`. */
-  sources: z.array(z.object({ title: z.string(), url: z.url() })).default([]),
+  /** Why we may say it: its sources or a practice (see Basis). Shown to workers and in specs; its URLs are watched by `standards sources`. */
+  basis: Basis.optional(),
+  /** Older: the sources it follows, before `basis`. Read as they are; `standards validate` asks for a basis instead. */
+  sources: z.array(z.object({ title: z.string(), url: z.url() })).optional(),
+  /** Where the law it follows applies; every Lawful item names them. */
+  jurisdictions: z.array(Jurisdiction).min(1).optional(),
+  /** Only for assets whose checkout uses one of these (by dependency, in its version range); none: every stack. */
+  stacks: z.array(Stack).min(1).optional(),
+  runs_on: RunsOn.optional(),
+  cost: Cost.optional(),
+  level: Level.optional(),
+  interval: Interval.optional(),
+  /** What automation never covers here, for a person to look at even when the check is met ("the alt text says what the image shows"). */
+  manual: z.array(z.string().min(1)).min(1).optional(),
   applies_when: AppliesWhen.optional(),
   /** Items that must pass first, on this asset or one sharing its repo: a fix starts from what they provide (brand assets, a design system). */
   requires: z.array(ItemKey).default([]),
@@ -398,9 +533,12 @@ export const Item = ItemFields.transform((item, ctx) => {
   // a ratchet compares what the check counted; only a script check counts, so only its fail can be held to a baseline
   if (item.ratchet && item.check.kind !== 'script')
     ctx.addIssue({ code: 'custom', path: ['ratchet'], message: 'a ratchet item needs a script check that returns its findings' })
+  if (item.basis && item.sources) ctx.addIssue({ code: 'custom', path: ['sources'], message: 'give one basis: sources moved into basis.sources' })
   const category = item.category ?? (tags[0] as Tag)
   const fix = item.fix ?? (tags.some(tag => PROPOSE_TAGS.has(tag)) ? 'propose' : 'auto')
-  return { ...item, tags, category, fix }
+  // `sources` stays what workers, specs and apps read: the cited authorities, never a practice's references.
+  const sources = item.basis ? (item.basis.kind === 'source' ? item.basis.sources.map(({ title, url }) => ({ title, url })) : []) : (item.sources ?? [])
+  return { ...item, tags, category, fix, sources }
 })
 export type Item = z.output<typeof Item>
 
@@ -412,7 +550,21 @@ export const Pack = z.object({
   kind: PackKind.optional(),
   /** in order; `since` is the pack version that added the item */
   items: z.array(z.union([z.string(), z.object({ id: z.string(), since: z.number().int().positive() })])),
-  changelog: z.array(z.object({ version: z.number(), date: z.string(), notes: z.string() })).default([]),
+  /** What makes the pack's items count, and where they rank (packs/README.md); `standards validate` asks for it. */
+  area: Area.optional(),
+  /** Part of the standard, released as just-standards vN: only this repo's packs may say so, and they are strict. */
+  verified: z.boolean().default(false),
+  changelog: z
+    .array(
+      z.object({
+        version: z.number(),
+        date: z.string(),
+        /** what kind of change it is; entries from TYPED_CHANGES_SINCE on need one */
+        change: z.union([Change, z.array(Change).min(1)]).optional(),
+        notes: z.string(),
+      }),
+    )
+    .default([]),
   /**
    * Held to the strict rules (`standards validate`): every item has a junk-fixture test, a check as wide as its claim,
    * and a recipe that names the owning layer and the forbidden shortcuts. Without it they are warnings.

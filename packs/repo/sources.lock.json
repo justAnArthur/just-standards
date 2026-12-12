@@ -1,0 +1,30 @@
+{
+  "https://12factor.net/config": {
+    "sha256": "ac56f9c96914746f12884175d30cccda6f6c65378f40226dcb880bbaaacdfe1a",
+    "checked_at": "2026-11-21T12:08:16.141Z",
+    "items": [
+      "repo/env-example"
+    ]
+  },
+  "https://choosealicense.com/": {
+    "sha256": "9d7bf18c4a65804db8411b87f1aa5c1ad1e7695ca68153d3763770e29fec9190",
+    "checked_at": "2026-11-21T12:08:37.492Z",
+    "items": [
+      "repo/license"
+    ]
+  },
+  "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes": {
+    "sha256": "bdcc91b77f415cc58b5b32010d2ad2ae8f414b9920cec2ec9cea9e42069a86fd",
+    "checked_at": "2026-11-21T12:08:37.360Z",
+    "items": [
+      "repo/readme"
+    ]
+  },
+  "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository": {
+    "sha256": "9d0a16e9461608c17a6fdb9de54abd4a83cabcd9e0ec0fa252c14504c9291469",
+    "checked_at": "2026-11-21T12:08:37.397Z",
+    "items": [
+      "repo/license"
+    ]
+  }
+}

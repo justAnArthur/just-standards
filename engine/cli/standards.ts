@@ -47,7 +47,7 @@ import {
   syncRuns,
   transcriptOf,
 } from '../core/fix/index.ts'
-import { adoptionWarnings, checkSources, importProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
+import { adoptionWarnings, checkSources, importProblems, modelProblems, recipeProblems, strictProblems, taxonomyProblems } from '../core/catalog/index.ts'
 import { lines, RunError } from '../core/shell/index.ts'
 import { env } from '../core/env/index.ts'
 
@@ -60,8 +60,10 @@ const USAGE = `standards <command> [options]
   status [business…]                 the saved state of every cell
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
-  sources                            read every source the items cite and compare with packs/sources.lock.json
-        --update                     write the new hashes to the lock
+  sources                            read every source the items cite and compare with their pack's sources.lock.json
+        --add                        write the sources not in the lock yet (changed ones stay as locked)
+        --update                     write every new hash, accepting changed sources (after re-reading them)
+        --pack <id>…                 only these packs (--pack again for several)
   spec <business> <asset>            every standard the asset adopted, by category, with its recipe: a definition of done (Markdown)
         --severity must,should  --category seo,sharing
   fix <business> <asset> <item…>     a worker fixes the items in a new worktree and opens a PR; NDJSON
@@ -73,8 +75,8 @@ const USAGE = `standards <command> [options]
   pr view <run>                      the run's pull request: state, checks, files, body
   pr merge <run>                     merge it, then sync the run
         --method merge|squash|rebase (default merge)
-  validate                           load the workspace and every pack, and hold strict packs to the strict rules
-        --warnings                   list the strict-rule findings of packs that aren't strict yet
+  validate                           load the workspace and every pack, hold every pack to the model and strict packs to the strict rules
+        --warnings                   list the findings that are warnings: strict rules of packs not strict yet, fixtures of packs not verified
   packs                              every loaded pack: id, version, items, and where it came from
   packs sync                         clone or update the git pack sources listed in the workspace's packs.yml
   workspace                          the whole model as one JSON object: businesses, packs and their items, workers
@@ -112,6 +114,8 @@ const { values: flags, positionals } = parseArgs({
     severity: { type: 'string' },
     category: { type: 'string' },
     update: { type: 'boolean' },
+    add: { type: 'boolean' },
+    pack: { type: 'string', multiple: true },
     warnings: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
@@ -295,6 +299,10 @@ async function main() {
     // A pass means a real solution only if junk fails: strict packs must hold to these, the rest are warned (packs/README.md).
     const findings = await strictProblems(ws)
     const taxonomy = taxonomyProblems(ws)
+    // The model every pack follows: an area, a basis, where and how often an item runs (packs/README.md, "The model").
+    const modelled = await modelProblems(ws)
+    const model = modelled.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
+    const modelWarned = modelled.filter(finding => !finding.strict)
     for (const warning of [...adoptionWarnings(ws), ...(ws.shadowed ?? [])]) console.error(`warning: ${warning}`)
     const strict = findings.filter(finding => finding.strict).map(finding => `${finding.item}: ${finding.problem}`)
     const warned = findings.filter(finding => !finding.strict)
@@ -304,7 +312,14 @@ async function main() {
       console.error(`warning: ${warned.length} strict-rule findings on ${items} items of packs not yet strict (standards validate --warnings lists them)`)
       if (flags.warnings) console.error(warned.map(finding => `  ${finding.item}: ${finding.problem}`).join('\n'))
     }
-    if (recipes.length + imports.length + strict.length + taxonomy.length === 0) return console.log(`${counts}: valid`)
+    if (modelWarned.length) {
+      const items = new Set(modelWarned.map(finding => finding.item)).size
+      console.error(
+        `warning: ${modelWarned.length} model findings on ${items} items: fixtures of packs not verified yet, older fields (standards validate --warnings lists them)`,
+      )
+      if (flags.warnings) console.error(modelWarned.map(finding => `  ${finding.item}: ${finding.problem}`).join('\n'))
+    }
+    if (recipes.length + imports.length + strict.length + taxonomy.length + model.length === 0) return console.log(`${counts}: valid`)
     console.error(
       [
         counts,
@@ -312,6 +327,7 @@ async function main() {
         ...report('imports reach outside their pack', imports),
         ...report('items break the strict rules of their pack', strict),
         ...report('items contradict their own declaration or requires', taxonomy),
+        ...report('packs and items break the model (packs/README.md)', model),
       ].join('\n'),
     )
     process.exit(1)
@@ -325,13 +341,13 @@ async function main() {
     return console.log(await fixPrompt(ws, business!, assetId, items, branch))
   }
   if (command === 'sources') {
-    const changes = await checkSources(ws, { update: flags.update })
+    const changes = await checkSources(ws, { update: flags.update, add: flags.add, packs: flags.pack })
     for (const change of changes) {
       if (json) line(change)
       else if (change.state !== 'same') console.log(`${change.state.padEnd(8)} ${change.url}  (${change.items.join(', ')})`)
     }
-    if (!json)
-      console.log(`${changes.length} sources, ${changes.filter(c => c.state !== 'same').length} new, changed or gone${flags.update ? '; lock updated' : ''}`)
+    const wrote = flags.update ? '; locks updated' : flags.add ? '; new sources added to the locks' : ''
+    if (!json) console.log(`${changes.length} sources, ${changes.filter(c => c.state !== 'same').length} new, changed or gone${wrote}`)
     return
   }
   if (command === 'spec') {

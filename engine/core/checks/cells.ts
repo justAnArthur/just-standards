@@ -106,14 +106,20 @@ export function selectCells(business: Business, ws: Workspace, { items = [], ass
   return cells
 }
 
-/** An item with `applies_when` applies only where the asset's checkout has that dependency in that range. */
+/**
+ * An item with `stacks` applies only where the asset's checkout has one of them as a dependency, in its range; the older
+ * `applies_when.dependency` the same way.
+ */
 function usesDependency(item: LoadedItem, asset: Asset) {
   const when = item.applies_when
-  if (!when?.dependency) return true
+  const stacks = item.stacks ?? (when?.dependency ? [{ name: when.dependency, version: when.version }] : [])
+  if (stacks.length === 0) return true
   if (!asset.path) return false
-  const version = dependencyVersion(expandHome(asset.path), when.dependency)
-  if (!version) return false
-  return !when.version || Bun.semver.satisfies(version, when.version)
+  const dir = expandHome(asset.path)
+  return stacks.some(stack => {
+    const version = dependencyVersion(dir, stack.name)
+    return !!version && (!stack.version || Bun.semver.satisfies(version, stack.version))
+  })
 }
 
 export function waiverOf(business: Business, cell: Cell) {
