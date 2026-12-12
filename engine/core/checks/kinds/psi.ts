@@ -83,26 +83,43 @@ export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<O
 
   const failures: string[] = []
   const notes: string[] = []
+  /** Why the field assessment can't be made: PSI's own rule, never a pass and never a fail. */
+  let unassessed: string | undefined
   if (check.field) {
-    // The page's own field data, else its origin's; a site with too little Chrome traffic has neither, and the lab run stands in.
+    // The page's own field data, else its origin's (PSI, "Real-user experience data"). A page and origin outside the
+    // Chrome UX Report have none: CrUX takes only publicly discoverable, sufficiently popular pages (CrUX methodology,
+    // "Eligibility"), so having none says nothing about speed, and a lab run measures something else. Without LCP or
+    // CLS "the page or origin-level aggregation cannot be assessed"; without INP, LCP and CLS decide (PSI, "Core Web
+    // Vitals").
     const experience = answer.loadingExperience?.metrics ? answer.loadingExperience : answer.originLoadingExperience
     const metrics = experience?.metrics
     const audits = answer.lighthouseResult?.audits ?? {}
-    const source = metrics ? (experience === answer.loadingExperience ? 'field' : 'field, origin') : 'lab: no field data'
-    const lcp = metrics ? metrics.LARGEST_CONTENTFUL_PAINT_MS?.percentile : audits['largest-contentful-paint']?.numericValue
-    const inp = metrics ? metrics.INTERACTION_TO_NEXT_PAINT?.percentile : undefined
-    const rawCls = metrics ? metrics.CUMULATIVE_LAYOUT_SHIFT_SCORE?.percentile : audits['cumulative-layout-shift']?.numericValue
-    const cls = rawCls === undefined ? undefined : metrics ? rawCls / 100 : rawCls
-    const measure = (name: string, value: number | undefined, limit: number | undefined, show: (v: number) => string) => {
-      if (limit === undefined || value === undefined) return
-      const line = `${name} ${show(value)}`
-      if (value > limit) failures.push(`${line}, over ${show(limit)}`)
-      else notes.push(line)
+    const lcp = metrics?.LARGEST_CONTENTFUL_PAINT_MS?.percentile
+    const inp = metrics?.INTERACTION_TO_NEXT_PAINT?.percentile
+    const rawCls = metrics?.CUMULATIVE_LAYOUT_SHIFT_SCORE?.percentile
+    const cls = rawCls === undefined ? undefined : rawCls / 100
+    if (!metrics || lcp === undefined || cls === undefined) {
+      const labLcp = audits['largest-contentful-paint']?.numericValue
+      const labCls = audits['cumulative-layout-shift']?.numericValue
+      const lab = [labLcp === undefined ? '' : `LCP ${ms(labLcp)}`, labCls === undefined ? '' : `CLS ${labCls.toFixed(2)}`].filter(Boolean).join(', ')
+      unassessed = !metrics
+        ? 'no Chrome UX Report field data for the page or its origin (CrUX takes only publicly discoverable, sufficiently popular pages), so Core Web Vitals cannot be assessed from real visits'
+        : `the field data has no ${lcp === undefined ? 'LCP' : 'CLS'}, so Core Web Vitals cannot be assessed`
+      if (lab) unassessed += `; for reference, the lab run (not a field measure): ${lab}`
+    } else {
+      const source = experience === answer.loadingExperience ? 'field' : 'field, origin'
+      const measure = (name: string, value: number | undefined, limit: number | undefined, show: (v: number) => string) => {
+        if (limit === undefined || value === undefined) return
+        const line = `${name} ${show(value)}`
+        if (value > limit) failures.push(`${line}, over ${show(limit)}`)
+        else notes.push(line)
+      }
+      measure('LCP', lcp, check.field.lcp_ms, ms)
+      measure('INP', inp, check.field.inp_ms, ms)
+      measure('CLS', cls, check.field.cls, value => value.toFixed(2))
+      if (inp === undefined && check.field.inp_ms !== undefined) notes.push('no INP in the field data: LCP and CLS decide')
+      notes.push(`(${source}, ${check.strategy})`)
     }
-    measure('LCP', lcp, check.field.lcp_ms, ms)
-    measure('INP', inp, check.field.inp_ms, ms)
-    measure('CLS', cls, check.field.cls, value => value.toFixed(2))
-    notes.push(`(${source}, ${check.strategy})`)
   }
   if (check.lab?.performance !== undefined) {
     const score = answer.lighthouseResult?.categories?.performance?.score
@@ -110,6 +127,7 @@ export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<O
     else if (score < check.lab.performance) failures.push(`Lighthouse performance ${Math.round(score * 100)}, under ${Math.round(check.lab.performance * 100)}`)
     else notes.push(`Lighthouse performance ${Math.round(score * 100)}`)
   }
-  if (failures.length > 0) return { state: 'fail', evidence: `${page}: ${[...failures, ...notes].join('; ')}` }
+  if (failures.length > 0) return { state: 'fail', evidence: `${page}: ${[...failures, ...notes, ...(unassessed ? [unassessed] : [])].join('; ')}` }
+  if (unassessed) return { state: 'manual', evidence: `${page}: ${[unassessed, ...notes].join('; ')}` }
   return { state: 'pass', evidence: `${page}: ${notes.join('; ')}` }
 }
