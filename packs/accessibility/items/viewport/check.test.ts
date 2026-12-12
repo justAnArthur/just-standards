@@ -1,10 +1,8 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { type Check, type LoadedItem, runCheck } from 'just-standards/sdk'
 import { html, site } from 'just-standards/sdk/testing/web'
 import { manualOf } from '../../manual.ts'
+import viewport from './check.ts'
 
-// The item is a `crawl` check: its regexes, run through the engine over every page of the fixture site.
-const { check } = Bun.YAML.parse(await Bun.file(`${import.meta.dir}/item.yml`).text()) as { check: Extract<Check, { kind: 'crawl' }> }
 const meta = (content: string) => html(`<meta name="viewport" content="${content}">`)
 const pages: Record<string, string> = {
   ok: 'width=device-width, initial-scale=1',
@@ -20,9 +18,16 @@ const servers = Object.fromEntries(Object.entries(pages).map(([name, content]) =
 const innerOnly = site({ '/': meta(pages.ok as string), '/booking': meta(pages.noScale as string) })
 // two tags: a clean one doesn't hide a bad one
 const doubled = site({ '/': html(`<meta name="viewport" content="${pages.ok}"><meta name="viewport" content="${pages.capped}">`) })
-afterAll(() => [...Object.values(servers), innerOnly, doubled].forEach(s => s.server.stop(true)))
-const outcome = (server: ReturnType<typeof site>) => runCheck({ ...server.ctx(), item: { check } as LoadedItem })
-const state = async (name: string) => (await outcome(servers[name] as ReturnType<typeof site>)).state
+// dynamic serving: a desktop browser (and the crawl) gets HTML without the tag, a phone gets it
+const phoneOnly = (_origin: string, request: Request) =>
+  /Mobile/.test(request.headers.get('user-agent') ?? '') ? meta(pages.ok as string) : html('<title>Desktop</title>')
+const dynamic = site({ '/': phoneOnly, '/fleet': phoneOnly })
+// a sitemap entry that no longer exists is a broken link, not a page that fails to fit the phone
+const stale = site({ '/': meta(pages.ok as string), '/old': () => new Response('gone', { status: 404 }) })
+// a firewall that turns the checker away: nothing was read
+const refused = site({ '/': () => new Response('denied', { status: 403 }) })
+afterAll(() => [...Object.values(servers), innerOnly, doubled, dynamic, stale, refused].forEach(s => s.server.stop(true)))
+const state = async (name: string) => (await viewport((servers[name] as ReturnType<typeof site>).ctx())).state
 
 test('device width, zoom allowed', async () => {
   expect(await state('ok')).toBe('pass')
@@ -38,11 +43,23 @@ test('junk: width=device-width beside a bogus initial-scale=0.1 fails', async ()
 })
 
 test('junk: a right viewport on the home page alone fails on the inner page', async () => {
-  expect(await outcome(innerOnly)).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/booking') })
+  expect(await viewport(innerOnly.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/booking') })
 })
 
 test('junk: a second, clean viewport tag does not hide one that turns zoom off', async () => {
-  expect((await outcome(doubled)).state).toBe('fail')
+  expect((await viewport(doubled.ctx())).state).toBe('fail')
+})
+
+test('a site that serves phones their own HTML is read as a phone gets it', async () => {
+  expect(await viewport(dynamic.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('read as a phone') })
+})
+
+test('a sitemap page answering 404 is not read, and does not fail the item', async () => {
+  expect(await viewport(stale.ctx())).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 pages read as a phone') })
+})
+
+test('a firewall turning the checker away is an error, never a pass or a fail', async () => {
+  expect((await viewport(refused.ctx())).state).toBe('error')
 })
 
 describe('manual', () => {
