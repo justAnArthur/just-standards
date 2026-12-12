@@ -1,9 +1,37 @@
 {
+  "https://developer.chrome.com/docs/lighthouse/seo/link-text": {
+    "sha256": "6cfdac36ba22972ff89d0a9fbcaa5dd280e1233afe19bdf8a94f65a1f0474205",
+    "checked_at": "2026-12-12T17:05:59.710Z",
+    "items": [
+      "seo/link-text"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/seo/structured-data": {
+    "sha256": "481f9cd626af4d4c3c8a4ea8bc360db4332daafce54d028391de7ee73641875f",
+    "checked_at": "2026-12-12T17:06:07.253Z",
+    "items": [
+      "seo/structured-data"
+    ]
+  },
   "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec": {
     "sha256": "e7d0b9a25e446e6be56123241f65a70ce65e229e3ecc3cf4fa8144974957162e",
     "checked_at": "2026-12-06T22:26:43.897Z",
     "items": [
       "seo/robots"
+    ]
+  },
+  "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-12T17:17:42.721Z",
+    "items": [
+      "seo/internal-links"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/ai-features": {
+    "sha256": "3234ffc3f5c1655ce5f37789a7db6330318fd04447621be4dac2583586759678",
+    "checked_at": "2026-12-12T17:20:18.344Z",
+    "items": [
+      "seo/snippets"
     ]
   },
   "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions": {
@@ -41,6 +69,13 @@
       "seo/organization"
     ]
   },
+  "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
+    "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
+    "checked_at": "2026-12-12T17:06:06.815Z",
+    "items": [
+      "seo/structured-data"
+    ]
+  },
   "https://developers.google.com/search/docs/appearance/title-link": {
     "sha256": "a792617118767c5cab3103580787195f7875ce5adeafc85a96c9de1fefd8d475",
     "checked_at": "2026-12-06T22:26:46.157Z",
@@ -76,19 +111,29 @@
     "sha256": "db11f5bfda541dc5f517fa333c7c1db8ac19f9842132bce451f7bc0147a1ddb0",
     "checked_at": "2026-12-06T22:26:42.972Z",
     "items": [
-      "seo/internal-links"
+      "seo/crawlable-links",
+      "seo/internal-links",
+      "seo/link-text"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag": {
     "sha256": "7c08d7ce2e0f46c7ddaf47464b08869a9004cca31c637653df3d229b690fc62e",
     "checked_at": "2026-12-06T22:26:41.918Z",
     "items": [
-      "seo/indexable"
+      "seo/indexable",
+      "seo/snippets"
     ]
   },
   "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap": {
     "sha256": "81ccafd8d3444680c5046df4e534daccaf526b1ace73068b35882a98dad3e15f",
     "checked_at": "2026-12-06T22:26:45.009Z",
+    "items": [
+      "seo/sitemap"
+    ]
+  },
+  "https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview": {
+    "sha256": "bdcf2bf0bf6db191795af3b9ed4a422238aa71287411d8438388428f5b642604",
+    "checked_at": "2026-12-12T17:05:57.432Z",
     "items": [
       "seo/sitemap"
     ]
@@ -149,11 +194,25 @@
       "seo/robots"
     ]
   },
+  "https://www.w3.org/TR/json-ld11/": {
+    "sha256": "3ac9cba90475fc401bc2e3b03599f11efe91bd9f39362c03dcfb9c9243ef85bc",
+    "checked_at": "2026-12-12T17:06:06.094Z",
+    "items": [
+      "seo/structured-data"
+    ]
+  },
   "https://www.w3.org/WAI/tutorials/page-structure/headings/": {
     "sha256": "f9a3130cd69b0b4e30c7f8cf6fc8a44aee3007aacfe35683b55b4b32013f91d2",
     "checked_at": "2026-11-21T12:08:32.715Z",
     "items": [
       "seo/one-h1"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html": {
+    "sha256": "3e1e1e8ac9cc0ed3b560604cffc25bbc6a4a24b289dc70f0018fb4f08927af0d",
+    "checked_at": "2026-12-12T17:17:48.899Z",
+    "items": [
+      "seo/titles"
     ]
   }
 }

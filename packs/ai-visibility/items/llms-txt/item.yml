@@ -1,5 +1,5 @@
 id: llms-txt
-version: 2
+version: 3
 title: llms.txt
 label: llms.txt
 why: AI tools and agents get a short, curated map of the site instead of crawling it blind
@@ -17,6 +17,7 @@ basis:
     - title: "llms.txt: a proposal to standardise on using an /llms.txt file"
       url: "https://llmstxt.org/"
       type: spec
+      section: "Format (v2.1: the H1, the Base URL line, file lists of links); Proposal (a file small enough to fit in context)"
 runs_on: anonymous
 cost: free
 interval: monthly

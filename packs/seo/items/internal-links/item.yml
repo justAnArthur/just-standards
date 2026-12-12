@@ -1,8 +1,8 @@
 id: internal-links
-version: 3
+version: 4
 title: Internal links lead somewhere
 label: internal links
-why: a link to a 404 or through a chain of redirects is a dead end for visitors and wastes the crawl budget that should reach real pages
+why: a link to a 404 or a 5xx, or one that redirects past the 10 hops Google's crawlers follow, is a dead end for visitors and crawlers alike; a chain of redirects that ends on a page is slower and wastes crawl budget, so it is reported to improve
 applies_to: [website]
 group: crawl
 tags: [seo]
@@ -16,6 +16,10 @@ basis:
     - title: "Google Search Central: Link best practices for Google"
       url: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
       type: official-docs
+    - title: "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (10 redirect hops)"
+      url: "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
+      type: official-docs
+      section: 3xx (redirection)
     - title: "Google Search Central: Redirects and Google Search"
       url: "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
       type: official-docs

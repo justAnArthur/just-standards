@@ -18,7 +18,15 @@
     "sha256": "0c5617576bf0d1cfc36ba6dc1b4480ccc8cb284886b4c4b53d9a074924a79025",
     "checked_at": "2026-11-21T12:16:25.018Z",
     "items": [
-      "sharing/og-image"
+      "sharing/og-image-shape"
+    ]
+  },
+  "https://www.linkedin.com/help/linkedin/answer/a521928": {
+    "sha256": "e7b74e7dc2dd2d18df7598e226b24527dec5c5d8fae6ce6de15354fcc086f08d",
+    "checked_at": "2026-12-12T17:06:13.718Z",
+    "items": [
+      "sharing/og-image",
+      "sharing/og-image-shape"
     ]
   }
 }

@@ -1,0 +1,34 @@
+id: markdown
+version: 1
+title: Pages have a Markdown version agents can read
+label: markdown
+why: an agent reading a page spends its context on navigation, scripts and layout before the content; a Markdown version of the same page (asked for with Accept text/markdown, linked as rel="alternate", or at the page's URL with .md) gives it the content alone. One that is HTML, a stub, or served without Vary Accept (so a cache hands it to browsers) is worse than none
+applies_to: [website]
+group: access
+tags: [ai]
+severity: nice
+strength: substance
+scope: pages
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "llms.txt: Markdown versions of pages (page.md) and the rel=\"alternate\" type=\"text/markdown\" link"
+      url: "https://llmstxt.org/"
+      type: spec
+      section: Proposal
+    - title: "RFC 9110: HTTP Semantics, content negotiation and Vary"
+      url: "https://www.rfc-editor.org/rfc/rfc9110.html"
+      type: spec
+      section: "12.5.1 Accept; 12.5.5 Vary"
+    - title: "RFC 7763: The text/markdown Media Type"
+      url: "https://www.rfc-editor.org/rfc/rfc7763.html"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  # the home page and the first crawled pages: a Markdown version by Accept: text/markdown (with Vary: Accept), a
+  # rel="alternate" type="text/markdown" link (tag or Link header), or <url>.md; it is not HTML, and most of its words are
+  # on the page while it carries a fair share of the page's. The home page must have one
+  kind: script

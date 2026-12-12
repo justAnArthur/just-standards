@@ -1,5 +1,5 @@
 id: i18n
-version: 7
+version: 8
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
@@ -13,6 +13,11 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 8
+    date: 2026-12-12
+    change: [fixed-false-positive, tightened]
+    notes: "The Found review (standards-review/found.md), measured on 22 real sites. hreflang v4 (fixed-false-positive): alternates in a Link header or the sitemap count, as Google reads the three ways alike; an x-default naming the page counts as the page listing itself; a missing x-default (which Google recommends), an alternate whose <html lang> says another language (which Google doesn't read) and an alternate that redirects from the checker's location (a redirect by country) are reported, not failed; (tightened) an alternate URL that isn't fully qualified fails, as Google asks. locales-reachable v5 (fixed-false-positive): a language's home redirecting to another of the site's homes is reported (a redirect by the visitor's country), and a home is read for its language only when the detector knows that language's words (a Romanian home no longer reads as Portuguese). copy-language v5 (fixed-false-positive): the same, for the pages it reads before the AI; and met and n/a fixtures."
+
   - version: 7
     date: 2026-12-12
     change: editorial

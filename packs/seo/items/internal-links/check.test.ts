@@ -18,7 +18,10 @@ const ok = site(
 )
 const broken = site(
   {
-    '/': html('', links('/a', '/missing', '/chain', '/loop', '/error')),
+    '/': html('', links('/a', '/missing', '/chain', '/loop', '/error', '/account', '/jobs')),
+    '/account': () => new Response('sign in first', { status: 401 }),
+    // an old path redirecting to a job board, which redirects again on its own host
+    '/jobs': redirect('https://jobs.example.test/acme'),
     '/a': html('', links('/')),
     '/chain': redirect('/chain-2'),
     '/chain-2': redirect('/a'),
@@ -36,17 +39,22 @@ afterAll(() => {
 })
 
 test('same-host links that answer, through at most one redirect, pass', async () => {
-  expect(await internalLinks(ok.ctx())).toEqual({ state: 'pass', evidence: 'no 4xx/5xx, no redirect chains (4 of 4 internal links on 3 pages checked)' })
+  expect(await internalLinks(ok.ctx())).toEqual({
+    state: 'pass',
+    evidence: 'no link answers 4xx or 5xx or redirects past 10 hops (4 of 4 internal links on 3 pages checked)',
+  })
 })
 
-test('names 404s, 500s, redirect chains and loops, with the page that links them', async () => {
+test('names 404s, 500s and loops, with the page that links them; reports chains and gated pages', async () => {
   const outcome = await internalLinks(broken.ctx())
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('/missing → 404 (on /)')
   expect(outcome.evidence).toContain('/error → 500 (on /)')
-  expect(outcome.evidence).toContain('/chain → /chain-2 → /a: 2 redirects (on /)')
-  expect(outcome.evidence).toContain('/loop redirects in a loop (on /)')
-  expect(outcome.evidence).toContain('(6 of 6 internal links on 2 pages checked)')
+  expect(outcome.evidence).toContain('/loop redirects 10 times or in a loop (on /)')
+  expect(outcome.evidence).toContain('(8 of 8 internal links on 2 pages checked)')
+  expect(outcome.evidence).toContain('to improve: 1 links through a chain of redirects: /chain → /chain-2 → /a (on /)')
+  expect(outcome.evidence).toContain('1 answered 401 to the checker (a login or a firewall), not judged: /account')
+  expect(outcome.evidence).not.toContain('/jobs')
 })
 
 test('junk: a catch-all route answering 200 for every path fails', async () => {

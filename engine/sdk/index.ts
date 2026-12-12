@@ -8,6 +8,8 @@ export { run } from '../core/shell/index.ts'
 export { http } from '../core/checks/index.ts'
 export { lookup } from '../core/checks/index.ts'
 export type { DnsType } from '../core/checks/index.ts'
+/** Whether a URL is a deploy preview, whose own noindex (set by the host) says nothing about production. */
+export { isPreview } from '../core/checks/index.ts'
 export { resolve } from '../core/checks/index.ts'
 export { runCheck } from '../core/checks/index.ts'
 export { clickConsent, consentButtons, dismissConsent } from '../core/checks/index.ts'
