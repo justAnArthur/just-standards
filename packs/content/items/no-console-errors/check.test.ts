@@ -3,7 +3,7 @@ import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
 
 setDefaultTimeout(90_000)
-const available = await browserAvailable('ops/no-console-errors')
+const available = await browserAvailable('content/no-console-errors')
 
 const quiet = html('<main><h1>Fine</h1></main>')
 // an error that only happens once the visitor scrolls the section into view
@@ -27,25 +27,25 @@ afterAll(async () => {
 
 describe.skipIf(!available)('no-console-errors', () => {
   test('junk: a quiet home page does not hide the errors of a template behind it', async () => {
-    const outcome = await checkItem('ops/no-console-errors', junk.url('/'))
+    const outcome = await checkItem('content/no-console-errors', junk.url('/'))
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toContain('/booking: 2 console errors')
     expect(outcome.evidence).toContain('/missing.png')
     expect(outcome.evidence).toContain('Uncaught ReferenceError')
   })
   test('junk: an error that only fires once the page is scrolled fails', async () => {
-    expect(await checkItem('ops/no-console-errors', scrolled.url('/'))).toMatchObject({
+    expect(await checkItem('content/no-console-errors', scrolled.url('/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('gallery'),
     })
   })
   test('an unhandled promise rejection fails', async () => {
-    expect(await checkItem('ops/no-console-errors', rejected.url('/'))).toMatchObject({
+    expect(await checkItem('content/no-console-errors', rejected.url('/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('booking API down'),
     })
   })
   test('quiet pages pass', async () => {
-    expect(await checkItem('ops/no-console-errors', good.url('/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('no console errors') })
+    expect(await checkItem('content/no-console-errors', good.url('/'))).toMatchObject({ state: 'pass', evidence: expect.stringContaining('no console errors') })
   })
 })

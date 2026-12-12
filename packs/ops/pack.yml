@@ -8,8 +8,6 @@ area: trustworthy
 items:
   # measurement
   - analytics
-  # runtime
-  - no-console-errors
 changelog:
   - version: 5
     date: 2026-12-12
