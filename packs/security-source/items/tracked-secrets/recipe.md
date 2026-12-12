@@ -5,7 +5,7 @@ The check passes on the PR's branch: no tracked file holds a credential (a provi
 The evidence names each finding as `rule in file:line`, never the value. For each:
 1. **Look at it locally without copying it anywhere.** A value in an example file is usually the real one pasted by mistake.
 2. **Move it out:** the code reads `process.env.NAME` (through the repo's env schema if it has one); the example file keeps the name with an empty value or a placeholder (`NAME=` or `NAME=<from the provider dashboard>`); the real value goes to the hosting's environment settings.
-3. **A tracked env file a program loads** (`.env`, `.env.local`, `apps/web/.env.production`; `env-file-secret` in the evidence): untrack it with `git rm --cached <path>`, add `.env*` with `!.env.example` to `.gitignore`, and list the names (no values) in `.env.example`.
+3. **A tracked env file a program loads** (`.env`, `.env.local`, `apps/web/.env.production`; `tracked-env-file` in the evidence, whatever it holds): untrack it with `git rm --cached <path>`, add `.env*` with `!.env.example` to `.gitignore`, and list the names (no values) in `.env.example`.
 4. **A false positive** (a public test key, a hash, a fixture): mark the line with `gitleaks:allow` and a comment saying why.
 5. **Say in the PR body** which secrets were committed and must be rotated, and that they stay in git history.
 
