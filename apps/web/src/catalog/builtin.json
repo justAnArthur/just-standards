@@ -7605,14 +7605,14 @@
  },
  {
   "id": "performance",
-  "version": 9,
+  "version": 10,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page's weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.",
   "kind": "outcome",
   "items": [
    {
     "id": "modern-images",
-    "version": 3,
+    "version": 4,
     "title": "Content images are AVIF or WebP, and not oversized",
     "label": "modern images",
     "why": "images are most of a page's bytes; AVIF and WebP are a third to half the size of JPEG and PNG, and an image delivered at twice the size it is shown costs four times the pixels",
@@ -7866,7 +7866,7 @@
    },
    {
     "id": "static-cache",
-    "version": 3,
+    "version": 4,
     "title": "Hashed assets cached for a year, others revalidated, text compressed",
     "label": "static cache",
     "why": "a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML, scripts and stylesheets compressed",
@@ -8113,7 +8113,7 @@
    },
    {
     "id": "cwv",
-    "version": 2,
+    "version": 3,
     "title": "Core Web Vitals pass on mobile",
     "label": "Web Vitals",
     "why": "Google ranks by them, and a slow, jumpy or laggy page loses visitors (and bookings) before it loads; field data is what real Chrome users got, the page's own or else its origin's",
@@ -8125,7 +8125,7 @@
     "tags": [
      "performance"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "external",
     "scope": "home",
     "implies": [],
@@ -8278,7 +8278,7 @@
    },
    {
     "id": "lcp-image",
-    "version": 1,
+    "version": 2,
     "title": "The main image is in the HTML and not lazy-loaded",
     "label": "LCP image",
     "why": "the largest image on a phone's first screen is the Largest Contentful Paint for most pages; when a script or a stylesheet has to run before the browser finds it, or it is lazy-loaded, it starts late and the page feels slow however fast the server is",
@@ -8365,9 +8365,9 @@
    {
     "id": "page-weight",
     "version": 3,
-    "title": "The home page loads under 1,600 KB, scripts under 400 KB, scrolled to the end",
+    "title": "The home page loads under 1,600 KB, scripts under our 400 KB budget, scrolled to the end",
     "label": "page weight",
-    "why": "every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that grew with each release is slow long before anyone notices",
+    "why": "every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that grew with each release is slow long before anyone notices. The 1,600 KB is Lighthouse's target; the 400 KB of script is our own budget, as no source states one for JavaScript alone (web.dev's 170 KB is all critical-path resources, a starting point)",
     "applies_to": [
      "website",
      "webapp"
@@ -8396,7 +8396,7 @@
        "title": "web.dev: Performance budgets 101",
        "url": "https://web.dev/articles/performance-budgets-101",
        "type": "official-docs",
-       "section": "Examples of budgets (170 KB of JavaScript on mobile; our 400 KB is looser)"
+       "section": "Establish a baseline (170 KB of critical-path resources, a starting point; no JavaScript budget, so 400 KB is ours)"
       }
      ]
     },
@@ -8516,6 +8516,17 @@
   "area": "fast",
   "verified": false,
   "changelog": [
+   {
+    "version": 10,
+    "date": "2026-12-12",
+    "change": [
+     "severity",
+     "fixed-false-positive",
+     "tightened",
+     "editorial"
+    ],
+    "notes": "The owner's decisions on the Fast review (standards-review/fast.md, sections 4 and 6). Severity: cwv v3 must → should, back to must when it has the labels (5 met and 5 not met, confirmed, no false positive); none was measured, as no field data was read. Fixed false positives: cwv v3 no longer judges the lab run against the field thresholds when CrUX has no data for the page or origin; that, or field data without LCP or CLS, is manual (PSI: cannot be assessed), and without INP LCP and CLS decide; lcp-image v2 parses srcset as the HTML standard does, so candidates with no space after the comma count (www.sme.sk); modern-images v4 judges the format by the browser's own response, and the checker's fetch only when it got the same variant (Cloudinary's f_auto sent the checker JPEG and the browser JPEG XL on www.dm.de), and says oversizing in CSS and device pixels. Tightened: static-cache v4 reads every unhashed script and stylesheet, not the first four (allbirds.com's no-store /checkouts/internal/preloads.js was missed), and says when the hashed assets are a sample. Editorial: page-weight names its 400 KB script budget as ours; third-party says a site's own CDN on another domain counts (Lighthouse, by domain); image-dimensions says small icons count (web.dev names no floor)."
+   },
    {
     "version": 9,
     "date": "2026-12-12",

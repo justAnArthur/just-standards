@@ -69,3 +69,12 @@ test('an unquoted src counts as named, as the preload scanner reads it', () => {
   expect(named.has('https://a.test/hero.jpg')).toBe(true)
   expect(named.has('https://a.test/small.jpg')).toBe(true)
 })
+
+test('a srcset with no space after its commas names every candidate (www.sme.sk, 2026-12-12)', () => {
+  const named = namedIn(
+    '<link rel="preload" as="image" imagesrcset="https://i.test/w150/a.jpg 150w,https://i.test/w660/a.jpg 660w"><img srcset="https://i.test/w300/b.jpg 300w,https://i.test/w660/b.jpg 660w">',
+    'https://a.test/',
+  )
+  expect(named.has('https://i.test/w660/a.jpg')).toBe(true)
+  expect(named.has('https://i.test/w660/b.jpg')).toBe(true)
+})
