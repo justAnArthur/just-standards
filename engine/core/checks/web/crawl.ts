@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { get, local, sameUrl } from '../expect.ts'
 import { select, streamed } from './html.ts'
 
@@ -237,13 +238,35 @@ export function robotsOf(base: string) {
  * link that the site keeps out of search (noindex, a canonical elsewhere): a login or a filtered list isn't a page of
  * the site's content, and pages that redirect to another host. The home page and the sitemap's pages on the site count.
  */
+/** While a check runs: the crawled pages its sample left out for landing on another host, by path. */
+const leftOut = new AsyncLocalStorage<Map<string, string>>()
+
+/**
+ * Runs a check, then says in its evidence which crawled pages its sample left out for redirecting to another host: a
+ * page dropped without a word would read as one the check judged.
+ */
+export async function noteLeftOut<T extends { evidence: string }>(run: () => Promise<T>): Promise<T> {
+  const left = new Map<string, string>()
+  const outcome = await leftOut.run(left, run)
+  if (!left.size) return outcome
+  const which = [...left]
+    .slice(0, 3)
+    .map(([path, host]) => `${path} → ${host}`)
+    .join(', ')
+  const count = left.size === 1 ? '1 crawled page left out: it redirects' : `${left.size} crawled pages left out: they redirect`
+  return { ...outcome, evidence: `${outcome.evidence}; ${count} to another host (${which}${left.size > 3 ? ', …' : ''})` }
+}
+
 export async function sampled(pages: Page[]) {
   const kept: Page[] = []
   const site = pages[0] && hostOf(local(pages[0].final))
   for (const page of pages) {
     if (!page.html || page.status === 0 || page.status >= 400) continue
     // a link that lands on another host (an identity provider's sign-in page) has left the site
-    if (page !== pages[0] && hostOf(local(page.final)) !== site) continue
+    if (page !== pages[0] && hostOf(local(page.final)) !== site) {
+      leftOut.getStore()?.set(pathOf(page.url), new URL(page.final).hostname)
+      continue
+    }
     if (page.via === 'link' && (await outOfIndex(page))) continue
     kept.push(page)
   }
