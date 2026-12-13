@@ -670,6 +670,14 @@ export const anonymousScan = pgTable(
     result: jsonb('result').$type<Record<string, unknown>>(),
     /** Why it failed, in a sentence: never the engine's raw output. */
     error: text('error'),
+    /**
+     * How it ended, set with `finished_at`: `done`; `failed` (the engine ended without a result, `exit_code` says how);
+     * `invalid` (its result broke the contract); `timed_out` (its step's time ran out); `stopped` (its step threw); `lost`
+     * (its workflow never started, or is gone). Unset on scans finished before outcomes were kept.
+     */
+    outcome: text('outcome', { enum: ['done', 'failed', 'invalid', 'timed_out', 'stopped', 'lost'] }),
+    /** The engine's exit code, when it exited. */
+    exitCode: integer('exit_code'),
     /** The AI budget day (UTC) this scan reserved from, what it reserved and spent, in millionths of a USD. */
     aiDay: text('ai_day').notNull(),
     aiReserved: bigint('ai_reserved', { mode: 'number' }).default(0).notNull(),
@@ -704,6 +712,34 @@ export const scanAiDay = pgTable('scan_ai_day', {
   day: text('day').primaryKey(),
   spent: bigint('spent', { mode: 'number' }).default(0).notNull(),
   reserved: bigint('reserved', { mode: 'number' }).default(0).notNull(),
+  /** The day's budget was logged as near (80% used) and as reached (less than a scan's share left): once each a day. */
+  warnedNear: boolean('warned_near').default(false).notNull(),
+  warnedReached: boolean('warned_reached').default(false).notNull(),
+})
+
+/**
+ * The anonymous scans of one day (UTC, by when they were asked for), as the daily cleanup counts them from
+ * `anonymous_scan` before it deletes rows past their 30 days: how many ended each way, and how long they ran (from
+ * the claim to the end, in ms). Counts only, nothing about a scan or who asked: kept for good, a row a day.
+ */
+export const scanDay = pgTable('scan_day', {
+  day: text('day').primaryKey(),
+  done: integer('done').default(0).notNull(),
+  failed: integer('failed').default(0).notNull(),
+  invalid: integer('invalid').default(0).notNull(),
+  timedOut: integer('timed_out').default(0).notNull(),
+  stopped: integer('stopped').default(0).notNull(),
+  lost: integer('lost').default(0).notNull(),
+  /** Finished scans without an outcome (ended before outcomes were kept): the row is partial while this isn't 0. */
+  unrecorded: integer('unrecorded').default(0).notNull(),
+  /**
+   * Run time of the scans that started and whose end was seen (not `lost`: their end is when the loss was noticed):
+   * median, 95th percentile and longest, in ms; null when there are none.
+   */
+  p50Ms: integer('p50_ms'),
+  p95Ms: integer('p95_ms'),
+  maxMs: integer('max_ms'),
+  updatedAt: timestamp('updated_at').notNull(),
 })
 
 /**

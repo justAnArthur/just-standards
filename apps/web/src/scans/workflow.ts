@@ -19,7 +19,10 @@ export async function scanWorkflow(scanId: string, kind: 'sandbox' | 'fake') {
   }
 }
 
-/** How long the scan may run: until just before this Function's deadline (on Vercel without one, what a 300 s Function has left). */
+/**
+ * How long the scan may run: until just before this Function's deadline (on Vercel without one, what a 300 s Function
+ * has left). This is the limit a scan meets on Hobby: past it the scan is stopped and ends `timed_out` (README.md, Time).
+ */
 const budget = () => stepBudgetMs(getDeadline() ?? (env().VERCEL_ENV ? new Date(Date.now() + 4 * 60_000) : undefined))
 
 async function scanStep(scanId: string, kind: 'sandbox' | 'fake') {
@@ -34,7 +37,7 @@ scanStep.maxRetries = 0
 async function endScan(scanId: string, why: string) {
   'use step'
   console.error(`anonymous scan ${scanId.slice(0, 12)} stopped: ${why.slice(0, 200)}`)
-  await failScan(await db(), scanId, 'the scan stopped before it finished')
+  await failScan(await db(), scanId, 'the scan stopped before it finished', 'stopped')
 }
 
 async function settleStep(scanId: string) {

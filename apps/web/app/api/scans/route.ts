@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     } catch (error) {
       // a scan whose workflow never started is failed, and its AI reservation given back
       console.error(`anonymous scan ${scan.id.slice(0, 12)}: its workflow did not start: ${error instanceof Error ? error.message.slice(0, 200) : 'unknown'}`)
-      await failScan(database, scan.id, "the scan couldn't start")
+      await failScan(database, scan.id, "the scan couldn't start", 'lost')
       await settleAi(database, scan.id)
       throw new ScanRefused(503, "scans can't start right now: try again in a few minutes")
     }

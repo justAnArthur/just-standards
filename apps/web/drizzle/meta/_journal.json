@@ -162,6 +162,13 @@
       "when": 1797129240328,
       "tag": "0022_waitlist",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797150801702,
+      "tag": "0023_scan_outcomes",
+      "breakpoints": true
     }
   ]
 }
