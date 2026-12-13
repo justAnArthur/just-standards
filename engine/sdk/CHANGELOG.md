@@ -22,6 +22,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
     many only `b` does, by their common words the other doesn't share, every occurrence counted: the same evidence for
     both. It weighs how much of a page each language writes, where `detectLanguage` tells which reads clearest. Throws
     on a language the detector doesn't know. `detectLanguage` is unchanged.
+  - `pngPixels(bytes)` and the type `Pixels` from `just-standards/sdk/image`: the RGBA pixels of an 8-bit RGB or RGBA
+    PNG without interlace, as Chromium's screenshots are; throws on any other PNG.
   - `lookup(name, type)` and the type `DnsType` from `just-standards/sdk`: DNS records over DNS-over-HTTPS. A resolver
     that can't answer (SERVFAIL, REFUSED) throws instead of returning no records; the `dns` check kind reports it as
     `error`, not as a missing record.
