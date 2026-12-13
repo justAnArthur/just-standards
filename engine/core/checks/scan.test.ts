@@ -163,7 +163,10 @@ describe('scan', () => {
 
   test('an item whose law binds only operators established in the EU is left out on the scan of a site outside it, checked where unsure', async () => {
     // served as a .co.uk host: a country's domain outside the EU is what puts a site outside it
-    const fixture = site({ '/': '<!doctype html><html lang="en-GB"><body><h1>Car hire in Leeds</h1><p>From £40 a day.</p></body></html>' })
+    const fixture = site({
+      '/': '<!doctype html><html lang="en-GB"><body><h1>Car hire in Leeds</h1><p>From £40 a day.</p><a href="/imprint">Imprint</a></body></html>',
+      '/imprint': `<!doctype html><html lang="en-GB"><body><p>${'Leeds Car Hire Ltd runs this site and answers for what it says. '.repeat(4)}1 Park Row, Leeds LS1 5HD, United Kingdom</p></body></html>`,
+    })
     const abroad = { url: 'https://cars.example.co.uk/' }
     const unalias = alias(abroad.url, fixture.url)
     try {
