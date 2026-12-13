@@ -176,6 +176,35 @@ const site = serve({
     `<style>body{margin:0}h1{margin:16px}.wide{display:block;padding:12px;outline:none}.wide:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}</style>
      <h1>Notice</h1><header><nav><a class="wide" href="/offer">See this week's offer</a></nav></header><main><p>Cars</p></main>`,
   ),
+  // yellow on white: far apart in colour, near in lightness, nearly invisible; the link's own outline and a wrapper's ring
+  '/yellow/': html(
+    `<style>a{outline:none}.own:focus-visible{outline:3px solid #ffff00;outline-offset:2px}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #ffeb3b}</style>
+     <header><nav><a class="own" href="/fleet">Fleet</a> <span class="ring"><span><a href="/places">Places</a></span></span></nav></header><main><h1>Cars</h1></main>`,
+  ),
+  // nhs.uk's search button: pale blue turning yellow (near in lightness), with dark text and a dark bar under it
+  '/nhs/': html(
+    `<style>a:focus-visible{outline:3px solid #fff}header{background:#005eb8;padding:16px}button{border:0;background:#edf4fa;color:#005eb8;padding:8px 12px;font:16px sans-serif;outline:none}button:focus-visible{background:#ffeb3b;color:#212b32;box-shadow:0 4px 0 0 #212b32}</style>
+     <header><nav><a href="/fleet" style="color:#fff">Fleet</a></nav><form><button>Search</button></form></header><main><h1>Health</h1></main>`,
+  ),
+  // a translucent black outline: over white it paints a light grey, not black
+  '/translucent/': html(
+    `<style>a{outline:none}a:focus-visible{outline:2px solid rgba(0,0,0,.15);outline-offset:2px}</style><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Cars</h1></main>`,
+  ),
+  // a dark blue outline over a dark blue background image: the colours alone say white is behind it, the pixels say not
+  '/image/': html(
+    `<style>header{background-image:linear-gradient(#073590,#073590);padding:16px}a{color:#fff;outline:none}a:focus-visible{outline:2px solid #0a3a9a;outline-offset:2px}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Cars</h1></main>`,
+  ),
+  // a round button that shows no ring, only a badge at its corner and a tooltip below it: stray marks, not a ring
+  '/badge/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}.round{position:relative;width:40px;height:40px;border:0;border-radius:50%;background:#ddd;outline:none}.round:focus-visible::after{content:'';position:absolute;top:-6px;right:-14px;width:12px;height:14px;border-radius:6px;background:#c00}.round:focus-visible::before{content:'Cart';position:absolute;top:46px;left:-20px;width:80px;background:#222;color:#fff;font:12px sans-serif}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Shop</h1><button class="round" aria-label="Cart"></button></main>`,
+  ),
+  // a round button whose ring a round wrapper draws: no straight run at all, a ring all the same
+  '/round/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}.ring{display:inline-block;padding:3px;border-radius:50%}.ring:focus-within{box-shadow:0 0 0 2px #1a5fb4}.round{width:40px;height:40px;border:0;border-radius:50%;background:#ddd;outline:none}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Shop</h1><span class="ring"><button class="round" aria-label="Cart"></button></span></main>`,
+  ),
   // more stops than the first half of the Tab budget, every one ringed by its wrapper
   '/many/': ringed('p{margin:4px}', 60),
   // a consent message in a frame that holds focus: nothing past it is ever reached
@@ -265,6 +294,36 @@ describe.skipIf(!available)('keyboard', () => {
   })
   test("a page-wide link's outline, cut off at the viewport's left and right edges, shows on the two sides left", async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/wide/'))).toMatchObject({ state: 'pass' })
+  })
+  test("junk: a yellow ring on white, the control's own or a wrapper's, is no visible focus", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/yellow/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringMatching(/no visible focus on "Fleet" \(a\), "Places" \(a\)/),
+    })
+  })
+  test("nhs.uk's search button, pale blue turning yellow with dark text and a dark bar, shows focus", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/nhs/'))).toMatchObject({ state: 'pass' })
+  })
+  test('junk: a translucent black outline is the light grey it paints, not black', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/translucent/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+    })
+  })
+  test('over a background image the styles are not trusted: the pixels show the dark outline on dark blue', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/image/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+    })
+  })
+  test('junk: a badge at the corner and a tooltip below a round button are no ring', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/badge/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Cart" (button)'),
+    })
+  })
+  test('a ring around a round button, which has no straight run, shows focus', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/round/'))).toMatchObject({ state: 'pass' })
   })
   test('every stop the engine records has its ring looked for, not only the first 40', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/many/'))).state).toBe('pass')
