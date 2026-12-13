@@ -104,6 +104,9 @@ test('a page whose declared language narrowly wins the detector is still weighed
 })
 
 describe('manual', () => {
+  test('a met result says a close neighbour of the declared language is left to a person', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('Czech declared sk')]))
+  })
   test('a met result still lists what a person checks: carry their own lang', async () => {
     expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('carry their own lang')]))
   })
