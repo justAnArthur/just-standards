@@ -1,6 +1,7 @@
 import { db } from '../../../../src/db/index.ts'
 import { scanOf } from '../../../../src/scans/index.ts'
-import { json, notFound, tokenOf } from '../http.ts'
+import { json } from '../../http.ts'
+import { notFound, tokenOf } from '../http.ts'
 
 export const dynamic = 'force-dynamic'
 

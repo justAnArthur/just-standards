@@ -3,7 +3,7 @@ import { db } from '../../../src/db/index.ts'
 import { env } from '../../../src/env/index.ts'
 import { executorKind } from '../../../src/execution/index.ts'
 import { failScan, ScanRefused, scanWorkflow, settleAi, startScan } from '../../../src/scans/index.ts'
-import { cappedJson, json, refused } from './http.ts'
+import { cappedJson, json, refused } from '../http.ts'
 
 export const dynamic = 'force-dynamic'
 

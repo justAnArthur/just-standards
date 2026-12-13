@@ -123,6 +123,13 @@ export const Env = z.object({
   SCAN_AI_DAILY_USD: z.coerce.number().nonnegative().optional(),
   SCAN_AI_PER_SCAN_USD: z.coerce.number().positive().default(0.1),
 
+  /**
+   * The waitlist (src/waitlist): sign-ups one client may send per window, and the window in minutes. A client is
+   * counted as for scans, by an HMAC of its address under SCAN_LIMIT_SECRET; without it every sign-up is refused.
+   */
+  WAITLIST_PER_CLIENT: z.coerce.number().int().positive().default(5),
+  WAITLIST_CLIENT_WINDOW_MIN: z.coerce.number().int().positive().default(60),
+
   /** Turns on the test-only sign-in (Playwright). Ignored in production. */
   TEST_SIGN_IN_SECRET: secret.optional(),
 })

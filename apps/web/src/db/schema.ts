@@ -691,7 +691,7 @@ export const anonymousScan = pgTable(
 export const scanLimit = pgTable(
   'scan_limit',
   {
-    kind: text('kind', { enum: ['ip', 'host', 'all'] }).notNull(),
+    kind: text('kind', { enum: ['ip', 'host', 'all', 'waitlist'] }).notNull(),
     key: text('key').notNull(),
     windowStart: timestamp('window_start').notNull(),
     count: integer('count').notNull(),
@@ -704,4 +704,27 @@ export const scanAiDay = pgTable('scan_ai_day', {
   day: text('day').primaryKey(),
   spent: bigint('spent', { mode: 'number' }).default(0).notNull(),
   reserved: bigint('reserved', { mode: 'number' }).default(0).notNull(),
+})
+
+/**
+ * One address on the waitlist for the paid watch (src/waitlist). One row per email, written once: signing up again
+ * changes nothing stored. No email is sent from here.
+ */
+export const waitlistEntry = pgTable('waitlist_entry', {
+  id: bigserial('id', { mode: 'number' }).primaryKey(),
+  /** Lower-cased. */
+  email: text('email').notNull().unique(),
+  /** The website it is about, http(s), when given. */
+  url: text('url'),
+  /** Whose site it is, when answered. */
+  site: text('site', { enum: ['mine', 'client', 'prospect', 'built-by-someone-else'] }),
+  /** A founding spot reserved (no payment is taken). */
+  founding: boolean('founding').default(false).notNull(),
+  /** The version of the consent wording shown next to the button when it was sent (CONSENT_VERSION). */
+  consentVersion: text('consent_version').notNull(),
+  /** When consent was last given with that wording. */
+  consentedAt: timestamp('consented_at').notNull(),
+  /** An HMAC of the client's address under SCAN_LIMIT_SECRET, as the limits count it; never the address. */
+  client: text('client').notNull(),
+  createdAt: created(),
 })

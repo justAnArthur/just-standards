@@ -1,0 +1,60 @@
+/* ---------- section pattern: eyebrow, two-line title, one panel ---------- */
+.section { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 140px 24px 0; }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--panel); font-size: 13px; color: var(--ink-2); }
+.eyebrow i { width: 6px; height: 6px; background: var(--ink); }
+.eyebrow-dark { background: var(--dark-chip); color: var(--dark-2); }
+.eyebrow-dark i { background: var(--accent); }
+.section-title { margin: 18px 0 0; font: 400 clamp(38px, 4.6vw, 64px)/1.02 var(--serif); letter-spacing: -0.02em; text-align: center; }
+.section-lede { max-width: 520px; margin: 18px 0 0; text-align: center; color: var(--ink-2); }
+.panel { background: var(--panel); border-radius: var(--radius); }
+.panel-wide { width: min(var(--wide), 100%); margin-top: 48px; padding: 8px; }
+.after-panel { max-width: 680px; margin: 22px 0 0; text-align: center; font-size: 14px; }
+
+/* reveal on scroll (only when scripts run and motion is welcome) */
+.js [data-reveal] > * { transition: opacity 0.7s var(--ease-out), transform 0.7s var(--ease-out); }
+.js [data-reveal]:not(.in) > * { opacity: 0; transform: translateY(18px); }
+.js [data-reveal] > :nth-child(2) { transition-delay: 0.06s; }
+.js [data-reveal] > :nth-child(3) { transition-delay: 0.12s; }
+.js [data-reveal] > :nth-child(n + 4) { transition-delay: 0.18s; }
+
+/* ---------- how it works ---------- */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: min(var(--wide), 100%); margin: 48px 0 0; padding: 0; list-style: none; }
+.step { padding: 8px 8px 28px; }
+.step h3 { margin: 0 20px; font: 400 30px/1.1 var(--serif); }
+.step p:not(.step-n) { margin: 10px 20px 0; font-size: 15px; color: var(--ink-2); }
+.step-n { margin: 22px 20px 6px; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.step-art { height: 220px; border-radius: 18px; background: var(--card); display: grid; place-content: center; gap: 14px; padding: 24px; overflow: hidden; }
+.art-scan { justify-items: center; }
+.url-pill { padding: 8px 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; color: var(--ink-2); }
+.fill { display: grid; grid-template-columns: repeat(10, 14px); gap: 3px; }
+.fill .sq { width: 14px; height: 14px; }
+.js .in .fill .sq { animation: pop 0.4s var(--ease-out) both; animation-delay: calc(0.4s + var(--i) * 0.035s); }
+@keyframes pop { from { transform: scale(0); } }
+.art-evidence { align-content: center; justify-content: stretch; gap: 8px; }
+.mini-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-3); }
+.mini-meta .sq { width: 8px; height: 8px; }
+.mini-title { font: 400 21px/1.15 var(--serif); }
+.mini-quote { position: relative; padding: 6px 10px 6px 22px; background: var(--tint); font-size: 12px; color: var(--ink-2); }
+.mini-quote::before { content: ''; position: absolute; left: 10px; top: 11px; width: 5px; height: 5px; background: var(--ink); }
+.mini-src { font-size: 11px; color: var(--ink-3); }
+.art-fix { justify-items: center; }
+.fixrow { display: flex; gap: 4px; }
+.sq-fix { width: 18px; height: 18px; background: var(--not-met); }
+.js .in .sq-fix { animation: fixed 0.5s var(--ease-out) both; animation-delay: calc(0.6s + var(--i) * 0.12s); }
+@keyframes fixed { 0% { background: var(--not-met); } 45% { transform: scale(0.35); background: var(--not-met); } 55% { transform: scale(0.35); background: var(--ink); } 100% { background: var(--ink); } }
+.js .sq-fix { background: var(--not-met); }
+.js .in .sq-fix { background: var(--ink); }
+.prompt { font: 500 12px/1 ui-monospace, 'SF Mono', Menlo, monospace; padding: 8px 12px; border-radius: 8px; background: var(--ink); color: var(--on-ink); }
+
+/* ---------- last call and footer ---------- */
+.last { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding: 180px 24px 140px; text-align: center; }
+.last-title { font-size: clamp(56px, 9vw, 140px); }
+
+@media (max-width: 960px) {
+  .steps { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 720px) {
+  .section { padding-top: 100px; }
+  .last { padding: 120px 16px 100px; }
+}

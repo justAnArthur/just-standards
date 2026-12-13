@@ -100,16 +100,16 @@ export function hostKey(url: string): string {
 }
 
 /** The fixed window of `minutes` that `now` falls in; a day's starts at UTC midnight. */
-const windowOf = (now: Date, minutes: number) => {
+export const windowOf = (now: Date, minutes: number) => {
   const ms = minutes * 60_000
   const start = Math.floor(now.getTime() / ms) * ms
   return { start: new Date(start), secondsLeft: Math.ceil((start + ms - now.getTime()) / 1000) }
 }
 
-type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
-/** Takes one scan from a limit's window, or none when it is used up: one statement, so instances can't both take the last. */
-async function take(tx: Tx, kind: 'ip' | 'host' | 'all', key: string, windowStart: Date, limit: number): Promise<boolean> {
+/** Takes one from a limit's window (a scan's, or a waitlist sign-up's), or none when it is used up: one statement, so instances can't both take the last. */
+export async function take(tx: Tx, kind: (typeof schema.scanLimit.$inferInsert)['kind'], key: string, windowStart: Date, limit: number): Promise<boolean> {
   const { scanLimit } = schema
   const taken = await tx
     .insert(scanLimit)
