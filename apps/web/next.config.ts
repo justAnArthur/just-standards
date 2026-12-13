@@ -4,6 +4,8 @@ import { withWorkflow } from 'workflow/next'
 const config: NextConfig = {
   // PGlite (local development and tests) loads its own WebAssembly; don't bundle it.
   serverExternalPackages: ['@electric-sql/pglite'],
+  // The engine ships TypeScript (`just-standards`, its CLI, workspace, guard and env entries): Next compiles it.
+  transpilePackages: ['just-standards'],
   // no `x-powered-by: Next.js`: the software isn't the visitor's business
   poweredByHeader: false,
   // On every response: HTTPS only from the first visit on (two years; includeSubDomains and preload are the domain

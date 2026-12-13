@@ -1,7 +1,7 @@
 // An executor that makes results up, the same ones every time: for end-to-end tests and local development. It never
 // runs check code.
 import { createHash } from 'node:crypto'
-import sample from '../../../site/sample-result.json' with { type: 'json' }
+import sample from 'just-standards/contract/sample-result.json' with { type: 'json' }
 import { builtinPacks } from '../catalog/index.ts'
 import type { CheckRequest, Executor, ScanRequest } from './executor.ts'
 
@@ -51,7 +51,7 @@ export class FakeExecutor implements Executor {
   }
 
   /**
-   * A scan made up from the frozen sample result (apps/site/sample-result.json), the same every time: its findings as
+   * A scan made up from the frozen sample result (just-standards/contract/sample-result.json), the same every time: its findings as
    * the engine's results, one line each, then the sample itself for this URL and moment.
    */
   async scan(request: ScanRequest, onLine: (line: string) => Promise<void> | void, signal?: AbortSignal) {

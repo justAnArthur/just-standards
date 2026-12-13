@@ -1,5 +1,5 @@
 // `standards scan <url> --json` outputs the frozen v1 scan result contract the website is designed from
-// (apps/site/sample-result.md): the sample is the golden for its structure, keys and types, and the rules it states.
+// (engine/contract/sample-result.md): the sample is the golden for its structure, keys and types, and the rules it states.
 import { afterAll, expect, test } from 'bun:test'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -8,7 +8,7 @@ import { Basis } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
-const SAMPLE = join(import.meta.dir, '../../apps/site/sample-result.json')
+const SAMPLE = join(import.meta.dir, '../contract/sample-result.json')
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 

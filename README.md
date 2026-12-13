@@ -13,6 +13,7 @@ engine/core/checks/    running checks: context, expectations, cells and status; 
 engine/core/catalog/   validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/fix/       fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/     running programs
+engine/contract/       the frozen v1 scan result: sample-result.json and its rules
 engine/sdk/            the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
 apps/web/              the web app: Next.js on Vercel, Better Auth through a GitHub App, Drizzle on Neon Postgres
 packs/README.md        how to write a pack or a pack source, and the SDK
@@ -48,6 +49,8 @@ The CLI is on npm as [`just-standards`](https://www.npmjs.com/package/just-stand
 bun add -g just-standards     # then: standards <command>
 bunx just-standards --help    # or without installing (bunx runs its `standards` bin)
 ```
+
+A host that runs the engine (a web app, a runner) can also import `just-standards/workspace` (the model's schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
 
 From a checkout of this repo, the commands below run it from source:
 

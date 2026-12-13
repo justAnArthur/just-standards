@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { generateWithRecipes } from '../src/catalog/index.ts'
 
-const root = join(import.meta.dir, '..', '..', '..')
-const { packs: catalog, recipes, aliases } = await generateWithRecipes(root, await mkdtemp(join(tmpdir(), 'standards-catalog-')))
+const { packs: catalog, recipes, aliases } = await generateWithRecipes(await mkdtemp(join(tmpdir(), 'standards-catalog-')))
 await Bun.write(join(import.meta.dir, '..', 'src', 'catalog', 'builtin.json'), `${JSON.stringify(catalog, null, 1)}\n`)
 await Bun.write(join(import.meta.dir, '..', 'src', 'catalog', 'recipes.json'), `${JSON.stringify(recipes, null, 1)}\n`)
 await Bun.write(join(import.meta.dir, '..', 'src', 'catalog', 'aliases.json'), `${JSON.stringify(aliases, null, 1)}\n`)

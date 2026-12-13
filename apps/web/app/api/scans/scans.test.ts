@@ -2,7 +2,7 @@
 // v1 contract, privately, by its link's token alone, sent in a header so it is in no request path or log.
 import { afterAll, expect, test } from 'bun:test'
 import { eq } from 'drizzle-orm'
-import sample from '../../../../site/sample-result.json' with { type: 'json' }
+import sample from 'just-standards/contract/sample-result.json' with { type: 'json' }
 
 process.env.DATABASE_URL = 'pglite://memory'
 const { withEnv } = await import('../../../src/env/index.ts')

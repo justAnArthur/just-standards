@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { CheckRequest } from './executor.ts'
-import { secretVar } from '../../../../engine/core/env/index.ts'
+import { secretVar } from 'just-standards/env'
 import {
   CHECK_BYPASS_SECRET,
   CHECK_BYPASS_VAR,
@@ -29,7 +29,7 @@ import {
   workspaceFiles,
 } from './sandbox.ts'
 
-const STANDARDS = join(import.meta.dir, '../../../../engine/cli/standards.ts')
+const STANDARDS = Bun.resolveSync('just-standards/cli', import.meta.dir)
 
 const request = (patch: Partial<CheckRequest> = {}): CheckRequest => ({
   runId: 'run-1',
