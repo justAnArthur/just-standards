@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 import { notServed } from '../../reach.ts'
 
 const MAX_HOPS = 10
@@ -34,7 +34,8 @@ export async function walk(url: string): Promise<Walk> {
       throw error
     }
     await response.body?.cancel()
-    const blocked = challenged(response)
+    // a refusal of the checker (401, 403, 429, a challenge) says nothing about whether http:// redirects
+    const blocked = refusal(response)
     if (blocked) return { end: 'challenged', reason: `${at}: ${blocked}` }
     const location = response.headers.get('location')
     if (!REDIRECT.has(response.status) || !location) return { end: 'http', hops, status: response.status }

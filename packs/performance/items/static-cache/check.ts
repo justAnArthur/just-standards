@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 
 const YEAR_S = 31_536_000
 const DAY_S = 86_400
@@ -98,7 +98,7 @@ async function readAsset(url: string, judge: (headers: Headers) => string | unde
   } catch (error) {
     return { problem: `${path} did not respond (${(error as Error).message})` }
   }
-  const turnedAway = challenged(response)
+  const turnedAway = refusal(response)
   if (turnedAway || !response.ok || !TEXT.test(path)) await response.body?.cancel()
   if (turnedAway) return { challenge: `${path}: ${turnedAway}` }
   if (!response.ok) return { problem: `${path} answered ${response.status}` }
@@ -120,7 +120,7 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
     return { state: 'error', evidence: `${asset.url} did not respond: ${(error as Error).message}` }
   }
   const html = await page.text()
-  const turnedAway = challenged(page)
+  const turnedAway = refusal(page)
   if (turnedAway) return { state: 'error', evidence: `${page.url}: ${turnedAway}` }
   if (!page.ok) return { state: 'fail', evidence: `${page.url} answered ${page.status}` }
 
