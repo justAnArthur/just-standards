@@ -66,7 +66,14 @@ describe('detectJurisdiction', () => {
     ['"Allemagne" in French', 'https://brand.ch/', page('fr', '75001 Paris, Allemagne'), false],
     ['"Holland"', 'https://brand.uk/', page('en', 'Brand Holland BV, Amsterdam'), false],
     ['a Swiss postcode and town said to be in Switzerland', 'https://brand.ch/', page('de', 'Brand AG, 8001 Zürich, Schweiz'), true],
-    ['a year is no postcode', 'https://www.gov.uk/', page('en', 'Budget 2026 Elections'), true],
+    // a year before a capitalised word reads as a postcode and town: it only keeps the item applying
+    ['a year before a capitalised word', 'https://www.gov.uk/', page('en', 'Budget 2026 Elections'), false],
+    ['a Polish postcode', 'https://brand.co.uk/', page('en', 'Brand sp. z o.o., ul. Prosta 1, 00-950 Warszawa'), false],
+    ['a Portuguese postcode', 'https://brand.co.uk/', page('en', 'Brand Lda, Rua Augusta 1, 1000-001 Lisboa'), false],
+    ['a Belgian postcode in the years', 'https://brand.co.uk/', page('en', 'Brand NV, Meir 1, 2000 Antwerpen'), false],
+    ['a Dutch postcode', 'https://brand.co.uk/', page('en', 'Brand BV, Grote Markt 1, 2011 RD Haarlem'), false],
+    ['a German address before a UK one, across a bar', 'https://brand.co.uk/', page('en', 'Brand GmbH, 10115 Berlin | Brand Ltd, London, UK'), false],
+    ['a German address before a UK company', 'https://brand.co.uk/', page('en', 'Brand GmbH, 10115 Berlin, Brand Ltd London UK'), false],
     ['one weak signal: en-US alone', 'https://example.com/', page('en-US'), false],
     ['a generic ccTLD (.io) says nothing', 'https://plausible.io/', page('en'), false],
     ['nor does .im, sold as "instant messaging" (toss.im is Korean)', 'https://toss.im/', page('ko'), false],
@@ -143,7 +150,15 @@ describe('an item whose law binds only operators established in the EU', () => {
     return { url: `https://${host}/`, stop: () => (unalias(), fixture.server.stop(true)) }
   }
   const legal = (text: string) => page('en-GB', `<p>${'A legal notice of this site, kept up to date for its visitors. '.repeat(4)}${text}</p>`)
-  const uk = served('shop.example.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a> £10'), '/legal': legal('Example Ltd, 1 High St, London') })
+  // positive evidence: the imprint places the operator in the United Kingdom
+  const uk = served('shop.example.co.uk', {
+    '/': page('en-GB', '<a href="/legal">Legal</a> £10'),
+    '/legal': legal('Example Ltd, 70 Whitehall, London SW1A 2AS, United Kingdom'),
+  })
+  // no positive evidence: an app shell, no legal link at all, an address that can't be placed
+  const spa = served('app.example7.co.uk', { '/': page('en-GB', '<div id="root"></div>') })
+  const unlinked = served('shop.example8.co.uk', { '/': page('en-GB', '<h1>Shop</h1><p>Prices in £, delivered across the country.</p>') })
+  const unplaced = served('shop.example9.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a>'), '/legal': legal('Example Ltd, High Street') })
   const irish = served('shop.example2.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a> £10'), '/legal': legal('Example Ltd, registered in Ireland') })
   const us = served('shop.example.com', { '/': page('en-US', 'Price 10 USD') })
   const inside = served('shop.example.sk', { '/': page('sk', 'Cena 12,90 €') })
@@ -160,10 +175,10 @@ describe('an item whose law binds only operators established in the EU', () => {
       'en-GB',
       '<a href="/about">About us</a><a href="/contact">Contact</a><a href="/company">About the company</a><a href="/team">About our team</a><a href="/impressum">Impressum</a>',
     ),
-    '/about': legal(`${filler} London`),
-    '/contact': legal(`${filler} London`),
-    '/company': legal(`${filler} London`),
-    '/team': legal(`${filler} London`),
+    '/about': legal(`${filler} Brand Ltd, 1 High St, London EC1A 1BB, United Kingdom`),
+    '/contact': legal(`${filler} Brand Ltd, 1 High St, London EC1A 1BB, United Kingdom`),
+    '/company': legal(`${filler} Brand Ltd, 1 High St, London EC1A 1BB, United Kingdom`),
+    '/team': legal(`${filler} Brand Ltd, 1 High St, London EC1A 1BB, United Kingdom`),
     '/impressum': legal(`${filler} Brand GmbH, Musterstr. 1, 10115 Berlin`),
   })
   // www. and the apex are one site
@@ -172,7 +187,7 @@ describe('an item whose law binds only operators established in the EU', () => {
   // a group's imprint on another host
   const group = served('brand-group.de', { '/impressum': legal(`${filler} Brand Group GmbH, Musterstr. 1, 10115 Berlin`) })
   const brand = served('brand.ch', { '/': page('de', '<a href="https://brand-group.de/impressum">Impressum</a>') })
-  afterAll(() => [uk, irish, us, inside, refused, empty, header, apex, www, group, brand].forEach(fixture => fixture.stop()))
+  afterAll(() => [uk, spa, unlinked, unplaced, irish, us, inside, refused, empty, header, apex, www, group, brand].forEach(fixture => fixture.stop()))
   const assetOf = (fixture: { url: string }) => ({ id: 'site', kind: 'website', url: fixture.url }) as Asset
   const company = { jurisdictions: ['eu' as const], jurisdiction_by: 'establishment' as const }
 
@@ -181,8 +196,13 @@ describe('an item whose law binds only operators established in the EU', () => {
       state: 'na',
       reason: 'jurisdiction',
       evidence:
-        'not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (outside the EU (gb): .uk domain, language en-GB)',
+        'not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (outside the EU (gb): .uk domain, language en-GB; /legal gives "70 Whitehall, London SW1A 2AS, United Kingdom")',
     })
+  })
+
+  test('applies without positive evidence: an app shell, no legal page linked, or an address that names no country', async () => {
+    for (const fixture of [spa, unlinked, unplaced])
+      expect([fixture.url, await establishmentNotApplicable(company, assetOf(fixture))]).toEqual([fixture.url, undefined])
   })
 
   test("applies when a legal page can't be read or shows nothing, ranks the imprint first, and follows it across www. and to a group's host", async () => {
