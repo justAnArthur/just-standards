@@ -1,5 +1,5 @@
 id: https-redirect
-version: 2
+version: 3
 title: http:// sends visitors to https://
 label: HTTPS redirect
 why: >-
