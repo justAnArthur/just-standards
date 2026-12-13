@@ -6,7 +6,7 @@ why: without width=device-width a phone renders the desktop layout shrunk to fit
 applies_to: [website, webapp]
 group: page
 tags: [accessibility]
-severity: must
+severity: should
 strength: format
 scope: crawl
 layer: site

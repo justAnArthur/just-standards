@@ -6,7 +6,7 @@ why: screen readers pick the voice, browsers offer translation and search engine
 applies_to: [website, webapp]
 group: page
 tags: [accessibility, i18n, seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: site

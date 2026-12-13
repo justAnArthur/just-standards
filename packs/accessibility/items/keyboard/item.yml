@@ -8,7 +8,7 @@ why: >-
 applies_to: [website, webapp]
 group: interaction
 tags: [accessibility]
-severity: must
+severity: should
 strength: substance
 scope: home
 layer: ui

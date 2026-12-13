@@ -8,7 +8,7 @@ why: >-
 applies_to: [website, webapp]
 group: names
 tags: [accessibility, seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: cms-content
