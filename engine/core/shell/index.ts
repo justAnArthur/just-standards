@@ -19,10 +19,8 @@ export const ghBin = () => env().STANDARDS_GH_BIN
 export async function* lines(stream: ReadableStream<Uint8Array>) {
   const decoder = new TextDecoder()
   let buffer = ''
-  // read(), not `for await`: a consumer type-checking with the DOM lib (the web app) has no async iterator on ReadableStream.
-  const reader = stream.getReader()
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    buffer += decoder.decode(chunk.value, { stream: true })
+  for await (const chunk of stream) {
+    buffer += decoder.decode(chunk, { stream: true })
     const parts = buffer.split('\n')
     buffer = parts.pop()!
     yield* parts
