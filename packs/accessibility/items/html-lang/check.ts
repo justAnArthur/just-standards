@@ -6,6 +6,7 @@ import { visibleText } from 'just-standards/sdk/text'
 
 const names = new Intl.DisplayNames(['en'], { type: 'language' })
 const named = (code: string) => `${names.of(code) ?? code} (${code})`
+const weigh = (words: Record<string, number>, theirs: string, ours: string) => ({ theirs: words[theirs] ?? 0, ours: words[ours] ?? 0 })
 /**
  * Another language must write this many times the declared language's words to call the tag wrong. Between once and
  * this, it may be the one the page uses most, or not: the check can't tell, and says so (error), never passes.
@@ -47,15 +48,20 @@ export default async function htmlLang(ctx: Context): Promise<Outcome> {
     if (!DETECTABLE.includes(own)) continue
     const text = await visibleText(page.html)
     // the language that reads clearest, by any margin: a near tie with the declared one is weighed below, not passed
-    const found = detectLanguage(text, DETECTABLE, 1)
-    if (!found) continue
+    // enough common words to tell any language at all
+    if (!detectLanguage(text, DETECTABLE, 1)) continue
     compared++
-    if (compatibleLanguages(found.language, own)) continue
-    const words = languageWords(text, found.language, own)
-    const [theirs, ours] = [words[found.language] ?? 0, words[own] ?? 0]
-    if (theirs <= ours) continue
-    if (theirs >= CLEAR_MARGIN * ours) problems.push(`${path}: lang="${lang}", but the copy reads as ${named(found.language)}`)
-    else unsettled.push(`${path}: lang="${lang}", and ${named(found.language)} writes about as much of the copy (${theirs} of its common words to ${ours})`)
+    // the declared language weighed against each other one, whichever reads clearest: the detector counts a word at
+    // most a few times, so a declared language that wins it narrowly may still write far less of the page
+    const [other] = DETECTABLE.filter(language => !compatibleLanguages(language, own))
+      .map(language => ({ language, ...weigh(languageWords(text, language, own), language, own) }))
+      .sort((a, b) => b.theirs - a.theirs)
+    if (!other || other.theirs <= other.ours) continue
+    if (other.theirs >= CLEAR_MARGIN * other.ours) problems.push(`${path}: lang="${lang}", but the copy reads as ${named(other.language)}`)
+    else
+      unsettled.push(
+        `${path}: lang="${lang}", and ${named(other.language)} writes about as much of the copy (${other.theirs} of its common words to ${other.ours})`,
+      )
   }
 
   const sample = `${pages.length} pages, ${compared} with enough text to tell the language`
