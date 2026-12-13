@@ -283,7 +283,7 @@ assets:
     check_bypass: acme-bypass        # a secret's name, not its value
 ```
 
-The value comes from `STANDARDS_SECRET_<NAME>` in the environment of `standards check` (`STANDARDS_SECRET_ACME_BYPASS` here), else from the workspace's git-ignored `secrets.yml` (`acme-bypass: <value>`). In the web app, an owner sets it under the business's **Settings → Assets**, on each website; it is kept encrypted, never shown again, and handed only to the engine process that checks that website alone, in a sandbox where no repo is cloned or installed.
+The value comes from `STANDARDS_SECRET_<NAME>` in the environment of `standards check` (`STANDARDS_SECRET_ACME_BYPASS` here), else from the workspace's git-ignored `secrets.yml` (`acme-bypass: <value>`). In the hosted app, an owner sets it under the business's **Settings → Assets**, on each website; it is kept encrypted, never shown again, and handed only to the engine process that checks that website alone, in a sandbox where no repo is cloned or installed.
 
 It goes only to its own asset's origin (with and without `www.`), and to that site's preview when a fix is checked, through `get` and the browser's page loads, never to another host: not another checked site, PageSpeed, W3C Nu, npm, GitHub or a third party the page loads. A redirect to another origin goes out without it, and so do the browser's subresources (scripts, images), whose redirects it can't see before they are followed. The engine keeps it from every program it starts: a checked repo's tools get `toolEnv` (no tokens at all), git and gh `hostEnv` (no secret, no registry or API key), and the AI judge only its sign-in.
 

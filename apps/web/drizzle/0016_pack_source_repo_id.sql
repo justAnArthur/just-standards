@@ -1,1 +1,0 @@
-ALTER TABLE "pack_source" ADD COLUMN "repo_id" bigint;
