@@ -16,6 +16,17 @@ export const builtinPacks = (): LoadedPack[] => packs
 /** A built-in item's recipe (`recipe.md`), Markdown: how to make it pass. */
 export const builtinRecipe = (key: string): string | undefined => (recipes as Record<string, string>)[key]
 
+/**
+ * The area and severity of every built-in item a free anonymous scan runs (`runs_on: anonymous`), by `pack/item`: the
+ * scan page places each result as it lands, before the full report exists.
+ */
+export const anonymousItems = (): Record<string, { area: string; severity: string }> =>
+  Object.fromEntries(
+    (builtin as unknown as { area: string; items: { key: string; runs_on: string; severity: string }[] }[]).flatMap(pack =>
+      pack.items.filter(item => item.runs_on === 'anonymous').map(item => [item.key, { area: pack.area, severity: item.severity }]),
+    ),
+  )
+
 /** The packs a new business adopts: every built-in one. */
 export const defaultPacks = (): string[] => packs.map(pack => pack.id)
 
