@@ -1,5 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { refusal } from 'just-standards/sdk/firewall'
 
 /** Permanent redirects: 308 is what Vercel and Next send, and a crawler reads it like a 301. */
 const PERMANENT = [301, 308]
@@ -102,6 +103,8 @@ export async function judgeHosts(start: string, aliases: string[]): Promise<Outc
     return { state: 'error', evidence: `${start} did not answer (${(error as Error).message})` }
   }
   await landed.body?.cancel()
+  const refused = refusal(landed)
+  if (refused) return { state: 'error', evidence: `${start}: ${refused}` }
   if (landed.status !== 200) return { state: 'fail', evidence: `${start} answered ${landed.status}, so no host serves the site` }
   const canonical = new URL(landed.url || start)
 

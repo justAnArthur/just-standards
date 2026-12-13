@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 11
+version: 12
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -14,6 +14,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 12
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: server-rendered v7."
   - version: 11
     date: 2026-12-12
     change: tightened

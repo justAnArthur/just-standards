@@ -1,5 +1,5 @@
 import { type Context, type Outcome, timed } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 
 const LIMIT_MS = 800
 const RUNS = 3
@@ -37,7 +37,7 @@ async function firstByte(url: string): Promise<Sample> {
   const { response, ms } = await timed(url)
   await response.body?.cancel()
   const { cache, shown } = cacheOf(response.headers)
-  const challenge = challenged(response)
+  const challenge = refusal(response)
   return { ms, status: response.status, url: response.url || url, ...(cache ? { cache } : {}), ...(challenge ? { challenge } : {}), headers: shown }
 }
 

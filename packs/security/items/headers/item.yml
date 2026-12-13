@@ -1,5 +1,5 @@
 id: headers
-version: 6
+version: 7
 title: HSTS, nosniff and frame protection on every response
 label: security headers
 why: >-

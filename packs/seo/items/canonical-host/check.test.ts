@@ -98,3 +98,12 @@ describe('canonical-host', () => {
     expect(outcome.state).toBe('error')
   })
 })
+
+test("a home page that refuses the checker is couldn't measure, not a site no host serves", async () => {
+  const walled = Bun.serve({ port: 0, fetch: () => new Response('Access denied', { status: 403 }) })
+  try {
+    expect(await judgeHosts(`http://localhost:${walled.port}/`, [])).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403') })
+  } finally {
+    walled.stop(true)
+  }
+})
