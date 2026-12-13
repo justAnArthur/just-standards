@@ -1,5 +1,5 @@
 id: lawful-de
-version: 3
+version: 4
 strict: true
 title: German law for sites run from Germany
 description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu."
@@ -11,6 +11,10 @@ items:
   # policies
   - { id: dispute-resolution, since: 1 }
 changelog:
+  - version: 4
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "dispute-resolution v2: the imprint it reads is the page a link names as an imprint or legal notice ('Impressum', 'Imprint', 'Legal notice', or a path of its own such as /impressum), before an about page, and an about page only by a link's whole text or its last path segment: it read the first link whose text or path held 'impressum' or 'about' anywhere, such as an author's page under /impressum/autor-… on spiegel.de, or an article that says 'about'. Found in the real scans of 2026-12-13 (lawful-eu/company read the same page)."
   - version: 3
     date: 2026-12-12
     change: tightened

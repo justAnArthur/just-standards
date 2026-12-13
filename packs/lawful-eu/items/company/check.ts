@@ -1,7 +1,7 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
-import { companyIds, emailsOf, legalNameBefore, legalNames, rendersInBrowser, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
+import { companyIds, emailsOf, legalNameBefore, legalNames, publicBody, rendersInBrowser, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
@@ -84,10 +84,12 @@ export async function factsOf(site: string, pages: { url: string; html: string }
     jsonLd: [],
     pages: [],
   }
+  // the site's own name as its host spells it (bergfex for bergfex.at), for a name written in lower case: "bergfex GmbH"
+  const brands = [...new Set(pages.flatMap(({ url }) => new URL(url).hostname.split('.').slice(0, -1)))].filter(label => label !== 'www')
   for (const { url, html } of pages) {
     const text = await visibleText(separated(html))
     const before = JSON.stringify(facts)
-    facts.names.push(...legalNames(text))
+    facts.names.push(...legalNames(text, brands))
     const ids = companyIds(text)
     facts.ids.push(...ids.map(id => `${id.label} ${id.number}`))
     for (const id of ids) {
@@ -128,7 +130,7 @@ export async function factsOf(site: string, pages: { url: string; html: string }
 
 /** What the facts can't be, checked without a model: missing, or IDs and VAT numbers that are not in their format. */
 const NO_NAME = 'no company name with its legal form (s.r.o., a.s., GmbH, Ltd…)'
-const NO_ID = 'no company ID (IČO, the register number)'
+const NO_ID = 'no register number (IČO, HRB, KRS, company number…)'
 
 export function factGaps(facts: Facts) {
   const gaps: string[] = []
@@ -158,6 +160,14 @@ export default async function companyIdentity(ctx: Context): Promise<Outcome> {
   if (!urls) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
   const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
   const home = pages[0]?.html ?? ''
+  // Art. 5 binds providers of information society services, services normally provided for remuneration (Art. 2(a),
+  // Directive (EU) 2015/1535 Art. 1(1)(b)), an economic activity (recital 18): a public authority's own site isn't one
+  const authority = await publicBody(pages[0]?.url ?? ctx.asset.url, home)
+  if (authority)
+    return {
+      state: 'na',
+      evidence: `not applicable: a public body's site (${authority}); Directive 2000/31/EC Art. 5 binds providers of information society services, services normally provided for remuneration as an economic activity (Art. 2(a), recital 18)`,
+    }
   if (await rendersInBrowser(home))
     return {
       state: 'error',
