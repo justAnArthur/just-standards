@@ -19,7 +19,7 @@ for (const viewport of VIEWPORTS)
     await page.setViewportSize(viewport)
 
     // 1. Sign in: the journey ahead, muted.
-    await page.goto('/')
+    await page.goto('/sign-in')
     await expect(page.locator('[aria-current=step]')).toContainText('Sign in with GitHub')
     await expectAccessible(page)
     await shoot(page, '1-sign-in')

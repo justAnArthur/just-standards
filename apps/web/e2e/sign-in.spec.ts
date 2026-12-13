@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('signs in and the dashboard greets the GitHub login', async ({ page, baseURL }, info) => {
-  await page.goto('/')
+  await page.goto('/sign-in')
   await expect(page.getByRole('button', { name: 'Sign in with GitHub' })).toBeVisible()
 
   const response = await page.request.post('/api/auth/test/sign-in', {
@@ -10,7 +10,7 @@ test('signs in and the dashboard greets the GitHub login', async ({ page, baseUR
   })
   expect(response.status()).toBe(200)
 
-  await page.goto('/')
+  await page.goto('/sign-in')
   await expect(page).toHaveURL(/\/dashboard$/)
   await expect(page.getByRole('heading', { name: 'Hi @octocat' })).toBeVisible()
 
