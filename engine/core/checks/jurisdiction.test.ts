@@ -58,6 +58,15 @@ describe('detectJurisdiction', () => {
     ['a Slovak postcode on a .uk', 'https://brand.uk/', page('en', 'Mlynské Nivy 16, 821 09 Bratislava'), false],
     ['Northern Ireland is the UK', 'https://www.gov.uk/', page('en', 'Services in England, Wales and Northern Ireland'), true],
     ['.md is sold as a generic domain', 'https://notes.md/', page('en'), false],
+    // EU addresses as their own countries write them
+    ['a German street address on a .ch', 'https://brand.ch/', page('de', 'Musterstr. 1, 10115 Berlin'), false],
+    ['a Viennese postcode on a .ch', 'https://brand.ch/', page('de', 'Brand GmbH, 1010 Wien'), false],
+    ['an Eircode on a .co.uk', 'https://brand.co.uk/', page('en', 'Brand Ltd, Dublin 2, D02 X285'), false],
+    ['"Irland" in German', 'https://brand.ch/', page('de', '80331 München, Irland'), false],
+    ['"Allemagne" in French', 'https://brand.ch/', page('fr', '75001 Paris, Allemagne'), false],
+    ['"Holland"', 'https://brand.uk/', page('en', 'Brand Holland BV, Amsterdam'), false],
+    ['a Swiss postcode and town said to be in Switzerland', 'https://brand.ch/', page('de', 'Brand AG, 8001 Zürich, Schweiz'), true],
+    ['a year is no postcode', 'https://www.gov.uk/', page('en', 'Budget 2026 Elections'), true],
     ['one weak signal: en-US alone', 'https://example.com/', page('en-US'), false],
     ['a generic ccTLD (.io) says nothing', 'https://plausible.io/', page('en'), false],
     ['nor does .im, sold as "instant messaging" (toss.im is Korean)', 'https://toss.im/', page('ko'), false],
@@ -133,12 +142,37 @@ describe('an item whose law binds only operators established in the EU', () => {
     const unalias = alias(`https://${host}/`, fixture.url)
     return { url: `https://${host}/`, stop: () => (unalias(), fixture.server.stop(true)) }
   }
-  const legal = (text: string) => page('en-GB', `<p>${text}</p>`)
+  const legal = (text: string) => page('en-GB', `<p>${'A legal notice of this site, kept up to date for its visitors. '.repeat(4)}${text}</p>`)
   const uk = served('shop.example.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a> £10'), '/legal': legal('Example Ltd, 1 High St, London') })
   const irish = served('shop.example2.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a> £10'), '/legal': legal('Example Ltd, registered in Ireland') })
   const us = served('shop.example.com', { '/': page('en-US', 'Price 10 USD') })
   const inside = served('shop.example.sk', { '/': page('sk', 'Cena 12,90 €') })
-  afterAll(() => [uk, irish, us, inside].forEach(fixture => fixture.stop()))
+  const filler = 'A page of text long enough to read, about the shop and the people who run it, written for its customers. '.repeat(3)
+  // fail closed: a legal page that refuses the checker, or shows nothing, might name an EU country
+  const refused = served('shop.example3.co.uk', {
+    '/': page('en-GB', '<a href="/legal">Legal notice</a>'),
+    '/legal': () => new Response('no', { status: 403 }),
+  })
+  const empty = served('shop.example4.co.uk', { '/': page('en-GB', '<a href="/legal">Legal notice</a>'), '/legal': page('en', '<div id="app"></div>') })
+  // header links before the imprint: the imprint is read first
+  const header = served('shop.example5.co.uk', {
+    '/': page(
+      'en-GB',
+      '<a href="/about">About us</a><a href="/contact">Contact</a><a href="/company">About the company</a><a href="/team">About our team</a><a href="/impressum">Impressum</a>',
+    ),
+    '/about': legal(`${filler} London`),
+    '/contact': legal(`${filler} London`),
+    '/company': legal(`${filler} London`),
+    '/team': legal(`${filler} London`),
+    '/impressum': legal(`${filler} Brand GmbH, Musterstr. 1, 10115 Berlin`),
+  })
+  // www. and the apex are one site
+  const apex = served('example6.co.uk', { '/legal': legal(`${filler} Example Ltd, registered in Ireland`) })
+  const www = served('www.example6.co.uk', { '/': page('en-GB', '<a href="https://example6.co.uk/legal">Legal</a>') })
+  // a group's imprint on another host
+  const group = served('brand-group.de', { '/impressum': legal(`${filler} Brand Group GmbH, Musterstr. 1, 10115 Berlin`) })
+  const brand = served('brand.ch', { '/': page('de', '<a href="https://brand-group.de/impressum">Impressum</a>') })
+  afterAll(() => [uk, irish, us, inside, refused, empty, header, apex, www, group, brand].forEach(fixture => fixture.stop()))
   const assetOf = (fixture: { url: string }) => ({ id: 'site', kind: 'website', url: fixture.url }) as Asset
   const company = { jurisdictions: ['eu' as const], jurisdiction_by: 'establishment' as const }
 
@@ -149,6 +183,11 @@ describe('an item whose law binds only operators established in the EU', () => {
       evidence:
         'not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (outside the EU (gb): .uk domain, language en-GB)',
     })
+  })
+
+  test("applies when a legal page can't be read or shows nothing, ranks the imprint first, and follows it across www. and to a group's host", async () => {
+    for (const fixture of [refused, empty, header, www, brand])
+      expect([fixture.url, await establishmentNotApplicable(company, assetOf(fixture))]).toEqual([fixture.url, undefined])
   })
 
   test('applies when its legal page names an EU country, where unsure (R12), in the EU, and when it binds by audience', async () => {

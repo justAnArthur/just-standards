@@ -2,7 +2,7 @@
 // the feature a cell is not applicable (`na`): visible in the grid, never a pass.
 import { type Asset, type Feature, Jurisdiction, type LoadedItem, type Outcome } from '../workspace/index.ts'
 import { get } from './expect.ts'
-import { jsonLdNodes, localesOf, select, trackerOf, visibleText } from './web/index.ts'
+import { bareHost, jsonLdNodes, localesOf, rankedLegalLinks, select, trackerOf, visibleText } from './web/index.ts'
 
 export interface FeatureFound {
   present: boolean
@@ -315,6 +315,52 @@ const COUNTRY_NAMES: Record<string, Jurisdiction> = {
   iceland: 'is',
   ísland: 'is',
   liechtenstein: 'li',
+  // as German and French write them
+  irland: 'ie',
+  irlande: 'ie',
+  allemagne: 'de',
+  autriche: 'at',
+  espagne: 'es',
+  spanien: 'es',
+  italie: 'it',
+  italien: 'it',
+  'pays-bas': 'nl',
+  niederlande: 'nl',
+  holland: 'nl',
+  pologne: 'pl',
+  polen: 'pl',
+  suède: 'se',
+  schweden: 'se',
+  dänemark: 'dk',
+  finlande: 'fi',
+  finnland: 'fi',
+  grèce: 'gr',
+  griechenland: 'gr',
+  tchéquie: 'cz',
+  tschechien: 'cz',
+  slovaquie: 'sk',
+  slowakei: 'sk',
+  hongrie: 'hu',
+  ungarn: 'hu',
+  roumanie: 'ro',
+  rumänien: 'ro',
+  bulgarie: 'bg',
+  bulgarien: 'bg',
+  croatie: 'hr',
+  kroatien: 'hr',
+  slovénie: 'si',
+  slowenien: 'si',
+  estonie: 'ee',
+  estland: 'ee',
+  lettonie: 'lv',
+  lettland: 'lv',
+  lituanie: 'lt',
+  litauen: 'lt',
+  chypre: 'cy',
+  zypern: 'cy',
+  norvège: 'no',
+  norwegen: 'no',
+  islande: 'is',
   switzerland: 'ch',
   schweiz: 'ch',
   'united kingdom': 'gb',
@@ -337,10 +383,25 @@ const EEA_NAME = new RegExp(
  */
 const EU_POSTCODE =
   /(?<![\p{L}\d-])(?:(?:D|A|B|L|F|I|E|P|M|H|S|NL|SK|CZ|PL|DK|FI|FIN|EE|LV|LT|SI|SLO|HR|RO|BG|GR|CY|IRL)-\d{3,5}(?:\s\d{2})?|\d{3}\s\d{2}\s+\p{Lu}\p{Ll}+)/u
+/** An Irish address: its Eircode (`D02 X285`) or a Dublin postal district (`Dublin 2`). */
+const IRISH = /(?<![\p{L}\d])(?:[AC-FHKNPRTV-Y]\d{2}|D6W)\s?[AC-FHKNPRTV-Y\d]{4}(?![\p{L}\d])|\bDublin \d{1,2}\b/u
+/**
+ * A postcode of four or five digits before a town, as most of Europe writes it (`10115 Berlin`, `1010 Wien`, `75001
+ * Paris`): never a year (`2026 Elections`) nor a house number before a street (`1600 Amphitheatre Parkway`).
+ */
+const POSTCODE_TOWN =
+  /(?<![\p{L}\d.,/-])(?!(?:19|20)\d\d(?!\d))\d{4,5}\s+\p{Lu}[\p{L}-]+(?![\p{L}-])(?!\s+(?:Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Way|Parkway|Place|Court|Highway)(?![\p{L}]))/gu
+/** Countries outside the EU and the EEA an address may end in: a postcode and a town there say nothing about the EU. */
+const NOT_EEA =
+  /^[^\n]{0,60}?(?<![\p{L}])(?:Switzerland|Schweiz|Suisse|Svizzera|United Kingdom|UK|England|Scotland|Wales|United States|USA|Canada|Australia|New Zealand|Japan|Brazil|Brasil|Mexico|México|India|Singapore|South Africa|Israel|Turkey|Türkiye|Ukraine|Serbia|Srbija|Bosnia|Albania|Montenegro|North Macedonia|Moldova|Georgia|Armenia|Russia|China|Korea|Argentina|Chile|Colombia|Peru|Nigeria|Kenya|Ghana|Rwanda|Egypt|Morocco|Tunisia|United Arab Emirates|Saudi Arabia|Qatar|Philippines|Indonesia|Malaysia|Thailand|Vietnam|Pakistan|Bangladesh)(?![\p{L}])/u
 
-/** What in a page's text says its operator may be in the EU or the EEA: a country's name or an EU postcode. */
+/**
+ * What in a page's text says its operator may be in the EU or the EEA: a country's name, an EU postcode or Irish
+ * address, or a postcode before a town that the address doesn't place outside them ("8001 Zürich, Schweiz" does).
+ */
 export function eeaMention(text: string) {
-  return text.match(EEA_NAME)?.[0] ?? text.match(EU_POSTCODE)?.[0]
+  const town = [...text.matchAll(POSTCODE_TOWN)].find(match => !NOT_EEA.test(text.slice((match.index ?? 0) + match[0].length)))
+  return text.match(EEA_NAME)?.[0] ?? text.match(EU_POSTCODE)?.[0] ?? text.match(IRISH)?.[0] ?? town?.[0]
 }
 
 export interface JurisdictionSignal {
@@ -519,34 +580,38 @@ export async function jurisdictionOf(asset: Asset): Promise<JurisdictionFound | 
   return home && detectJurisdiction(home.url, home.html)
 }
 
-/** Links to the pages that say who runs a site: an imprint, a legal notice, the contact or about page. */
-const LEGAL_LINK = /impressum|imprint|legal|mentions|aviso|kontakt|contact|about|o-nas|o nás|company/i
+/** How many of the pages that say who runs a site are read: the best-ranked ones, an imprint first. */
 const LEGAL_PAGES = 3
+/** Under this much visible text a page says nothing: an app shell, a bot challenge, an error. */
+const LEGAL_TEXT = 200
 
-/** The EU or EEA country name or postcode that the home page's imprint, legal, contact or about pages (on its own host) write. */
-async function legalPagesMention(asset: Asset) {
+/**
+ * Why the home page's imprint, legal, about or contact pages leave doubt that the site is outside the EU and the EEA:
+ * the EU or EEA country name or postcode one writes, or a page that couldn't be read (fail closed: it might). The
+ * imprint may be on another host (a group's imprint); the others only on the site's own, `www.` or not.
+ */
+async function legalPagesDoubt(asset: Asset) {
   const home = asset.url ? await homeOf(asset.url) : undefined
-  if (!home) return undefined
-  const host = new URL(home.url).hostname
-  const urls = new Set<string>()
-  for (const anchor of await select(home.html, 'a[href]')) {
-    if (urls.size >= LEGAL_PAGES) break
+  if (!home) return "the home page couldn't be read"
+  const links = (await select(home.html, 'a[href]')).flatMap(anchor => {
     try {
       const url = new URL(anchor.attrs.href ?? '', home.url)
       url.hash = ''
-      if (url.hostname === host && url.href !== home.url && (LEGAL_LINK.test(anchor.text) || LEGAL_LINK.test(url.pathname))) urls.add(url.href)
+      return /^https?:$/.test(url.protocol) && url.href !== home.url ? [{ href: url.href, text: anchor.text.toLowerCase() }] : []
     } catch {
-      // not a URL
+      return []
     }
-  }
-  for (const url of urls) {
+  })
+  for (const url of rankedLegalLinks(links, bareHost(home.url)).slice(0, LEGAL_PAGES)) {
     const response = await get(url).catch(() => undefined)
     if (!response?.ok) {
       await response?.body?.cancel()
-      continue
+      return `${url} couldn't be read`
     }
-    const mention = eeaMention(await visibleText(await response.text()))
-    if (mention) return mention
+    const text = await visibleText(await response.text())
+    if (text.length < LEGAL_TEXT) return `${url} shows no text`
+    const mention = eeaMention(text)
+    if (mention) return `${url} writes "${mention}"`
   }
 }
 
@@ -558,7 +623,7 @@ async function legalPagesMention(asset: Asset) {
 export async function establishmentNotApplicable(item: Pick<LoadedItem, 'jurisdictions' | 'jurisdiction_by'>, asset: Asset): Promise<Outcome | undefined> {
   if (item.jurisdiction_by !== 'establishment' || !item.jurisdictions?.includes('eu')) return undefined
   const found = await jurisdictionOf(asset)
-  if (!found?.outside || (await legalPagesMention(asset))) return undefined
+  if (!found?.outside || (await legalPagesDoubt(asset))) return undefined
   return {
     state: 'na',
     reason: 'jurisdiction',

@@ -67,6 +67,8 @@ export {
   trackingCookie,
 } from './web/index.ts'
 export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
+export { bareHost, legalLinkRank, rankedLegalLinks } from './web/index.ts'
+export type { LegalLink } from './web/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
