@@ -8,7 +8,7 @@ why: >-
 applies_to: [website, webapp]
 group: forms
 tags: [accessibility, conversion]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: ui
@@ -46,6 +46,9 @@ manual:
   - required fields are marked in text, not by colour or an asterisk alone
   - status messages ("Added to basket", "3 results") are announced (WCAG 4.1.3)
   - forms behind a click (a booking step, a login) that the check doesn't open
+  - 'a booking, a payment or an account change can be checked and corrected, or undone, before it is final (WCAG 3.3.4)'
+  - 'a later step doesn''t ask again for what the visitor already entered, or offers it to pick (WCAG 3.3.7)'
+  - 'a control that does the same on every page is labelled the same way (WCAG 3.2.4)'
 check:
   kind: browser
   pages: [/]

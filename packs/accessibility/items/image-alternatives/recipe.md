@@ -7,6 +7,7 @@ The check passes on the PR's preview: axe-core finds no serious or critical viol
 - `<svg role="img">`: a `<title>` as its first child, or `aria-label`.
 - `<input type="image">` and `<area>`: `alt` saying what the button or region does.
 - Then let `accessibility/alt-text` judge what the alt text says.
+- A failure inside the cookie banner counts: the banner is part of the page while it shows (WCAG conformance requirement 2, full pages), and the check reads the page with it open. Fix it in the consent tool's own settings or template (its colours, its button and link labels), not around it.
 
 ## Stacks
 - **Next.js:** `next/image` requires `alt`; pass the CMS field through rather than an empty string.
@@ -20,11 +21,13 @@ An image's meaning can only come from someone who knows the business (a chart's 
 - **cms-content:** alt text stored with each image.
 - **ui:** the image and icon components, which pass alt through and mark icons decorative.
 - **toolkit (payload-www):** the shared media field.
+- **consent:** the consent tool's settings and template, for a failure inside the cookie banner.
 
 ## Forbidden shortcuts
 - `alt=""`, `role="presentation"` or `aria-hidden` on content images to silence axe.
 - The file name, "image" or the same alt on every image.
 - Removing images from the checked pages.
+- Hiding the cookie banner from the checker, or closing it by script for the checker only.
 
 ## Don't
 - Don't mark a linked image or an image button decorative: it then has no name.
