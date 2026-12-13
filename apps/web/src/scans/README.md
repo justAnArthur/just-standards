@@ -64,7 +64,12 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
   (`engine/core/guard`). The engine applies it again in the sandbox to every request, redirect hop and browser request, and the sandbox's
   network policy denies those ranges too. Production refuses every scan while the guard is switched off (`STANDARDS_PRIVATE_HOSTS=*`).
 - **Limits**, stored in the database (`scan_limit`), so they hold across instances. A scan takes one from each in one transaction, or none:
-  - per target host, whoever asks: `SCAN_PER_HOST` (1) per `SCAN_HOST_WINDOW_MIN` (15) minutes; `www.example.com` and `example.com` are one;
+  - per target, whoever asks: `SCAN_PER_HOST` (1) per `SCAN_HOST_WINDOW_MIN` (15) minutes. A target is the registrable domain by
+    the public suffix list (`tldts`, its private part included): `shop.example.co.uk` and `blog.example.co.uk` are one target,
+    `alice.github.io` and `bob.github.io` two; an IP literal is its own;
+  - per server, whoever asks: `SCAN_PER_ADDRESS` (10) in the same window, counted by the address the target resolves to (an IPv6
+    one by its /64), so aliases and IP literals of one server share it. It is higher than the per-target limit because a CDN
+    serves many sites from one address;
   - per client: `SCAN_PER_CLIENT` (5) per `SCAN_CLIENT_WINDOW_MIN` (60) minutes, counted by an HMAC of the address under
     `SCAN_LIMIT_SECRET`, never the address; an IPv6 client by its /64. The address comes only from a trusted source: on Vercel
     `x-real-ip`, which Vercel sets; self-hosted, the header `SCAN_CLIENT_IP_HEADER` names, set by your proxy. Production with neither refuses;
