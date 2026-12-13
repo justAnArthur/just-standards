@@ -437,7 +437,7 @@
    },
    {
     "id": "image-alternatives",
-    "version": 2,
+    "version": 3,
     "title": "Every image says what it is, or is marked decorative",
     "label": "image names",
     "why": "on every page, an image, SVG or image button with no text alternative is announced as a file name or skipped, so a blind visitor misses what it shows or can't press it (WCAG 1.1.1); `alt-text` then judges what the alt text says",
@@ -642,7 +642,7 @@
    },
    {
     "id": "form-labels",
-    "version": 2,
+    "version": 3,
     "title": "Every form field has a label",
     "label": "form labels",
     "why": "on every page, a search box, booking field or select without a label is read out as \"edit text\" or \"combo box\": a blind visitor can't tell the pick-up date from the return date, and voice-control users can't name the field (WCAG 4.1.2, 1.3.1, 3.3.2)",
@@ -875,7 +875,7 @@
    },
    {
     "id": "markup",
-    "version": 2,
+    "version": 3,
     "title": "The markup says what each part is",
     "label": "markup",
     "why": "on every page, invalid ARIA, lists and tables that aren't built as lists and tables, a label given twice or a language change marked with a made-up code make a screen reader announce the wrong role, skip content or read it in the wrong voice (WCAG 1.3.1, 4.1.2, 3.1.2, 1.4.12)",
@@ -1189,7 +1189,7 @@
    },
    {
     "id": "html-lang",
-    "version": 6,
+    "version": 7,
     "title": "Every page declares the language it is written in",
     "label": "lang",
     "why": "screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice",
@@ -1283,7 +1283,7 @@
    },
    {
     "id": "viewport",
-    "version": 5,
+    "version": 6,
     "title": "The page fits the phone and can be zoomed",
     "label": "viewport",
     "why": "without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page",
@@ -1805,7 +1805,7 @@
      "fixed-false-positive",
      "editorial"
     ],
-    "notes": "Severity: image-alternatives, form-labels, keyboard, viewport and html-lang are should in v1, back to must when each has the labels: a must needs zero false 'not met' on at least 5 confirmed met and 5 confirmed not-met sites, and an independent check of the labels confirmed no met site for image-alternatives and form-labels, 2 not-met sites for viewport, 1 for html-lang, and found false 'not met' in keyboard v3. contrast (19 met, 11 not met) and control-names (8 met, 8 not met) reach it, and the check agrees with every one of them, so they stay must. Fixed false positives: keyboard v4 looks for focus once the element is at rest (a page that scrolls smoothly, a carousel a script slides), on every stop the engine records, inside a web component's shadow root, and inside the control's own box (an icon that changes colour); it leaves the page at the top as it found it, so a header that folds its links away while scrolled shows them again before the engine's Tab run; it doesn't count as header controls a shortcut link parked beside the page or the other options of a roving-tabindex group; a stop the page rendered again after the check looked at it is error, not 'no visible focus' (orange.sk, telekom.sk, alza.sk, ikea.com, deque.com, ryanair.com, martinus.sk, lidl.sk). html-lang v6 fails a page only when another language writes most of it, menus and listings counted (WCAG 3.1.1: the language used most); an English passage on a Slovak page is 3.1.2, a person's (europcar.sk). markup v2 no longer runs label-content-name-mismatch: it fails names that hold the visible words in order with a separator between them, which the ACT rule for WCAG 2.5.3 it implements (2ee8b8) passes (bbc.co.uk); 2.5.3 is on markup's manual list. Editorial: a failure inside the cookie banner counts (WCAG conformance requirement 2, full pages), said in the recipes of contrast, control-names, image-alternatives and form-labels, and keyboard lists the banner's own focus as manual; form-labels lists WCAG 3.2.4, 3.3.4 and 3.3.7 as manual."
+    "notes": "Severity: image-alternatives v3, form-labels v3, keyboard v4, viewport v6 and html-lang v7 are should in v1, back to must when each has the labels: a must needs zero false 'not met' on at least 5 confirmed met and 5 confirmed not-met sites, and an independent check of the labels confirmed no met site for image-alternatives and form-labels, 2 not-met sites for viewport, 1 for html-lang, and found false 'not met' in keyboard v3. contrast (19 met, 11 not met) and control-names (8 met, 8 not met) reach it, and the check agrees with every one of them, so they stay must. Fixed false positives: keyboard v4 counts a pixel change as focus only at 3:1 contrast between the focused and blurred states, along a 1 px line as long as the element's side or across the control (WCAG 2.4.13's floor; 2.4.7 sets none), looks for a ring up to 24 px out (a ring a field's box draws around its input, ryanair.com's), stops looking after 45 s so the visit finishes, and gives error for stops it couldn't judge (still moving, never held still, or past the time); it looks for focus once the element is at rest (a page that scrolls smoothly, a carousel a script slides), on every stop the engine records, inside a web component's shadow root, and inside the control's own box (an icon that changes colour); it leaves the page at the top as it found it, so a header that folds its links away while scrolled shows them again before the engine's Tab run; it doesn't count as header controls a shortcut link parked beside the page or the other options of a roving-tabindex group; a stop the page rendered again after the check looked at it is error, not 'no visible focus' (orange.sk, telekom.sk, alza.sk, ikea.com, deque.com, ryanair.com, martinus.sk, lidl.sk). html-lang v7 judges the language a page uses most (WCAG 3.1.1), counting each language's own common words alike: it passes when the declared language writes at least as many, fails when another writes twice as many, and in between is an error, never a pass (europcar.sk, which v5 failed, is now such an error); a short passage in another language is 3.1.2, a person's. markup v3 no longer runs label-content-name-mismatch: it fails names that hold the visible words in order with a separator between them, which the ACT rule for WCAG 2.5.3 it implements (2ee8b8) passes (bbc.co.uk); 2.5.3 is on markup's manual list. Editorial: a failure inside the cookie banner counts (WCAG conformance requirement 2, full pages), said in the recipes of contrast, control-names, image-alternatives and form-labels, and keyboard lists the banner's own focus as manual; form-labels lists WCAG 3.2.4, 3.3.4 and 3.3.7 as manual."
    },
    {
     "version": 8,
