@@ -6,7 +6,10 @@ import { visibleText } from 'just-standards/sdk/text'
 
 const names = new Intl.DisplayNames(['en'], { type: 'language' })
 const named = (code: string) => `${names.of(code) ?? code} (${code})`
-/** The copy's language must count this many times the declared language's common words to call the tag wrong. */
+/**
+ * Another language must write this many times the declared language's words to call the tag wrong. Between once and
+ * this, it may be the one the page uses most, or not: the check can't tell, and says so (error), never passes.
+ */
 const CLEAR_MARGIN = 2
 
 /**
@@ -15,15 +18,17 @@ const CLEAR_MARGIN = 2
  * where the detector knows the declared language, and never between close languages it can't tell apart on a short page
  * (Norwegian and Danish, Czech and Slovak).
  *
- * WCAG 3.1.1 asks for the page's default language, the one it uses most. A passage in another language (an English SEO
- * block under a Slovak page) is 3.1.2, Language of Parts, which a person checks: the page fails only when the other
- * language also writes most of its words, by a clear margin, menus and listings counted, not only its prose.
+ * WCAG 3.1.1 asks for the page's default language, "the language which is used most". The words each language writes
+ * are counted alike, by its common words the other lacks: the page passes when the declared language writes at least as
+ * many as the other, fails when the other writes CLEAR_MARGIN times as many, and in between is an error: it can't
+ * tell which the page uses most. A short passage in another language is 3.1.2, Language of Parts, a person's.
  */
 export default async function htmlLang(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
 
   const problems: string[] = []
+  const unsettled: string[] = []
   const declared = new Map<string, number>()
   let compared = 0
   for (const page of pages) {
@@ -41,20 +46,22 @@ export default async function htmlLang(ctx: Context): Promise<Outcome> {
     declared.set(own, (declared.get(own) ?? 0) + 1)
     if (!DETECTABLE.includes(own)) continue
     const text = await visibleText(page.html)
-    const found = detectLanguage(text)
+    // the language that reads clearest, by any margin: a near tie with the declared one is weighed below, not passed
+    const found = detectLanguage(text, DETECTABLE, 1)
     if (!found) continue
     compared++
     if (compatibleLanguages(found.language, own)) continue
-    // against the declared language alone, by a clear margin
-    if (detectLanguage(text, [found.language, own], CLEAR_MARGIN)?.language !== found.language) continue
-    // and it writes most of the page, not only a passage of prose
     const words = languageWords(text, found.language, own)
-    if ((words[found.language] ?? 0) < CLEAR_MARGIN * (words[own] ?? 0)) continue
-    problems.push(`${path}: lang="${lang}", but the copy reads as ${named(found.language)}`)
+    const [theirs, ours] = [words[found.language] ?? 0, words[own] ?? 0]
+    if (theirs <= ours) continue
+    if (theirs >= CLEAR_MARGIN * ours) problems.push(`${path}: lang="${lang}", but the copy reads as ${named(found.language)}`)
+    else unsettled.push(`${path}: lang="${lang}", and ${named(found.language)} writes about as much of the copy (${theirs} of its common words to ${ours})`)
   }
 
   const sample = `${pages.length} pages, ${compared} with enough text to tell the language`
-  if (problems.length) return { state: 'fail', evidence: `${some(problems, 6)} (${sample})` }
+  const open = unsettled.length ? `; can't tell which language the page uses most on ${some(unsettled, 3)}` : ''
+  if (problems.length) return { state: 'fail', evidence: `${some(problems, 6)}${open} (${sample})` }
+  if (unsettled.length) return { state: 'error', evidence: `can't tell which language the page uses most on ${some(unsettled, 6)} (${sample})` }
   const langs = [...declared].map(([code, count]) => `${code} ×${count}`).join(', ')
   return { state: 'pass', evidence: `every page declares its language, and the copy is in it: ${langs} (${sample})` }
 }
