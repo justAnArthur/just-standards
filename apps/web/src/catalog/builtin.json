@@ -10154,7 +10154,7 @@
    },
    {
     "id": "https-redirect",
-    "version": 2,
+    "version": 3,
     "title": "http:// sends visitors to https://",
     "label": "HTTPS redirect",
     "why": "someone who types the domain, or follows an old http:// link, starts on http://; a site that answers there with a page (or a meta refresh or script that only later moves to https) serves that first visit in the clear, where a network in between can read and change it. A redirect status to https://, on the asset's host and on its www or bare twin, closes that, and lets HSTS take over from the second visit. A host that doesn't listen on http at all is met too",
@@ -10383,7 +10383,7 @@
     "version": 15,
     "date": "2026-12-13",
     "change": "fixed-false-positive",
-    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a home page answering a plain 401 or 403 had the refusal's headers judged (redcross.org: no HSTS or nosniff on every response); it is now an error, and a sampled page or the not-found probe that refuses leaves the sample; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: csp v7, hardening-headers v4, headers v7, security-txt v4, tls v7."
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a home page answering a plain 401 or 403 had the refusal's headers judged (redcross.org: no HSTS or nosniff on every response); it is now an error, and a sampled page or the not-found probe that refuses leaves the sample; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. https-redirect: an http:// address answering a plain 401 or 403 was a page served over http (zalando.de); it is now an error. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: csp v7, https-redirect v3, hardening-headers v4, headers v7, security-txt v4, tls v7."
    },
    {
     "version": 14,
