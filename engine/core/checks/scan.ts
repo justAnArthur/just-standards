@@ -5,7 +5,8 @@ import { type Asset, BUNDLED_PACKS, type Business, type LoadedItem, type LoadedP
 import { type AiBudget, budgetFromEnv } from './budget.ts'
 import { type CellState, checkCell, type Tally, tally } from './cells.ts'
 import { jurisdictionOf, type JurisdictionFound } from './features.ts'
-import { assertPublic, hostOf } from './web/index.ts'
+import { scannable } from '../guard/index.ts'
+import { hostOf } from './web/index.ts'
 
 /** The model AI-judged items run on in an anonymous scan (R6). */
 export const SCAN_MODEL = 'claude-haiku-5-5'
@@ -55,19 +56,6 @@ export interface ScanSummary {
   paused: string[]
   jurisdiction?: JurisdictionFound
   results: Result[]
-}
-
-/** Throws when `url` can't be scanned: not an absolute http(s) URL, or a private address (the guard, R7). */
-export async function scannable(url: string) {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    throw new Error(`${url} is not a URL: give one like https://example.com`)
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`${url} can't be checked: only http and https URLs are`)
-  await assertPublic(parsed.href)
-  return parsed.href
 }
 
 /** Scans `url` with every anonymous item: results handed to `onResult` as they land, the summary at the end. */

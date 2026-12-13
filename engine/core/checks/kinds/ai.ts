@@ -523,12 +523,26 @@ function unreadable({ asset }: Context, asked: number, pages: number) {
 
 /**
  * Asks the AI judge. It refuses an item that doesn't declare `cost: model` (AiNotDeclared), and on an anonymous scan
- * (`ctx.ai`) checks the daily AI budget first (AiBudgetSpent) and runs on the scan's model (O9); `runCheck` turns either
+ * (`ctx.ai`) holds its share of the AI budget first (AiBudgetSpent when none is left) and runs on the scan's model (O9); `runCheck` turns either
  * into an `error`, a spent budget with the reason `budget`.
  */
 export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
-  await ctx.ai?.budget.check()
+  // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
+  const hold = await ctx.ai?.budget.reserve()
+  // a judge that threw may have answered and been paid for, at up to its share: charged that, never nothing
+  let cost = hold?.usd ?? 0
+  try {
+    const outcome = await judge(check, ctx, hold?.usd)
+    cost = outcome.cost_usd ?? 0
+    return outcome
+  } finally {
+    await hold?.settle(cost)
+  }
+}
+
+/** The judge's call; `maxUsd`, the call's share of the budget, is the most the judge may spend (--max-budget-usd). */
+async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Outcome> {
   const { url } = ctx.asset
   const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
   const pages: { url: string; fields: Fields }[] = []
@@ -543,7 +557,18 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
   const claude = env().STANDARDS_CLAUDE_BIN
-  const args = [claude, '-p', '--model', ctx.ai?.model ?? check.model, '--output-format', 'json', '--json-schema', SCHEMA]
+  const args = [
+    claude,
+    '-p',
+    '--model',
+    ctx.ai?.model ?? check.model,
+    '--output-format',
+    'json',
+    '--json-schema',
+    SCHEMA,
+    // rounded down to whole millionths: never above the hold
+    ...(maxUsd === undefined ? [] : ['--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6)]),
+  ]
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
     // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
@@ -564,7 +589,6 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict; total_cost_usd?: number }
   // paid for whatever the verdict: a judge that gave none still cost its turns
   const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
-  if (cost.cost_usd) await ctx.ai?.budget.spend(cost.cost_usd)
   if (output.is_error || !output.structured_output) return { state: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
   const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
   const outcome = verdictOf(

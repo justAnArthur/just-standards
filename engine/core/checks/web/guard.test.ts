@@ -5,7 +5,7 @@ import { setEnv } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { loopback } from '../../../sdk/testing/loopback.ts'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
-import { forgetLookups, guardProxy, isPrivateAddress, publicAddress, REFUSED_HEADER } from './guard.ts'
+import { forgetLookups, guardProxy, isPrivateAddress, publicAddress, REFUSED_HEADER } from '../../guard/index.ts'
 
 describe('isPrivateAddress', () => {
   test.each([
