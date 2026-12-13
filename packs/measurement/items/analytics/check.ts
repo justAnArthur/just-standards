@@ -1,5 +1,8 @@
 import type { Page } from 'playwright-core'
 import { clickConsent, consentButtons, type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import type { DomDocument } from 'just-standards/sdk/dom'
+
+declare const document: DomDocument
 
 /** After accepting, tags that wait for consent fire: Consent Mode updates, a tag manager's triggers, a deferred loader. */
 const AFTER_ACCEPT_MS = 3000
@@ -78,14 +81,15 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
  * reports `navigator.webdriver`, as the checker's does. With one loaded and no pageview seen, the check can't tell a
  * working setup from a broken one: couldn't measure, never pass or fail.
  */
-export const SILENT_FOR_BOTS: { name: string; loader(hit: Hit): boolean }[] = [
-  // /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, @vercel/analytics 2's /<16-hex>/script.js,
-  // or Vercel's own script hosts
+export const SILENT_FOR_BOTS: { name: string; loader(hit: Hit, tagged: string[]): boolean }[] = [
+  // /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, Vercel's own script hosts, or @vercel/analytics
+  // 2's hashed /<16 hex>/script.js (16 hex as observed, not specified) when its tag names the SDK: Speed Insights loads
+  // from the same kind of path
   {
     name: 'Vercel Analytics',
-    loader: ({ host, path }) =>
+    loader: ({ host, path }, tagged) =>
       /\/insights\/script(\.debug)?\.js$/.test(path) ||
-      /^\/[0-9a-f]{16}\/script\.js$/.test(path) ||
+      (/^\/[0-9a-f]{16}\/script\.js$/.test(path) && tagged.includes(path)) ||
       ((on(host, 'vercel-scripts.com') || on(host, 'vercel-insights.com')) && /\/script(\.debug)?\.js$/.test(path)),
   },
 ]
@@ -115,21 +119,35 @@ const PLACEHOLDER_ID = /\b(G-X{4,}|GTM-X{4,}|UA-0+-\d|G-0{6,}|G-TEST\w*|G-1234\w
 interface Probe {
   /** the consent banner's accept button, clicked */
   accepted?: string
+  /** the paths of the scripts tagged as @vercel/analytics (`data-sdkn`), which tell its hashed loader from Speed Insights' */
+  vercel?: string[]
 }
+
+/** The paths of the page's scripts that @vercel/analytics tagged with its SDK's name. */
+const vercelScripts = async (page: Page) =>
+  (await page.evaluate(() => [...document.querySelectorAll('script[data-sdkn^="@vercel/analytics"]')].map(script => script.getAttribute('src') ?? ''))).flatMap(
+    src => {
+      try {
+        return [new URL(src, page.url()).pathname]
+      } catch {
+        return []
+      }
+    },
+  )
 
 /** Accepts the cookie banner, if there is one, as a visitor who agrees would; the hits that follow are recorded too. */
 export async function probe(page: Page): Promise<Probe> {
   const accept = (await consentButtons(page)).find(button => button.kind === 'accept')
-  if (!accept || !(await clickConsent(page, accept))) return {}
+  if (!accept || !(await clickConsent(page, accept))) return { vercel: await vercelScripts(page) }
   await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {})
   await page.waitForTimeout(AFTER_ACCEPT_MS)
-  return { accepted: accept.text }
+  return { accepted: accept.text, vercel: await vercelScripts(page) }
 }
 
 /** The home page sends a pageview to an analytics tool, at once or after the visitor accepts cookies, under a real ID. */
 export default async function analytics([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   if (!visit) return { state: 'error', evidence: 'no page was visited' }
-  const { accepted } = (visit.probe ?? {}) as Probe
+  const { accepted, vercel = [] } = (visit.probe ?? {}) as Probe
   const hits = visit.requests.flatMap(request => {
     const hit = hitOf(request.url, request.body)
     const tool = hit && PAGEVIEWS.find(candidate => candidate.pageview(hit))
@@ -140,7 +158,11 @@ export default async function analytics([visit]: Visit[], _ctx: Context): Promis
     const silent = visit.requests.flatMap(request => {
       const loaded = hitOf(request.url)
       const tool =
-        loaded && request.status >= 200 && request.status < 300 && SCRIPT.test(request.mime) && SILENT_FOR_BOTS.find(candidate => candidate.loader(loaded))
+        loaded &&
+        request.status >= 200 &&
+        request.status < 300 &&
+        SCRIPT.test(request.mime) &&
+        SILENT_FOR_BOTS.find(candidate => candidate.loader(loaded, vercel))
       return tool ? [tool.name] : []
     })[0]
     if (silent)

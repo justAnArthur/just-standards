@@ -36,7 +36,10 @@ const site = serve({
   '/_vercel/insights/script.js': () =>
     new Response('if (!navigator.webdriver) fetch("/_vercel/insights/view", { method: "POST" })', { headers: { 'content-type': 'text/javascript' } }),
   // @vercel/analytics 2 loads from a hashed path on the site's own host
-  '/hashed/': html("<main><h1>Hi</h1></main><script defer src='/aa72891a6d43593b/script.js'></script>"),
+  '/hashed/': html("<main><h1>Hi</h1></main><script defer src='/aa72891a6d43593b/script.js' data-sdkn='@vercel/analytics/next'></script>"),
+  // Speed Insights alone loads from the same kind of hashed path, tagged with its own SDK: no analytics
+  '/speed/': html("<main><h1>Hi</h1></main><script defer src='/1baaa6ca22643d18/script.js' data-sdkn='@vercel/speed-insights/next'></script>"),
+  '/1baaa6ca22643d18/script.js': () => new Response('void 0', { headers: { 'content-type': 'application/javascript' } }),
   '/aa72891a6d43593b/script.js': () =>
     new Response('if (!navigator.webdriver) fetch("/aa72891a6d43593b/view", { method: "POST" })', { headers: { 'content-type': 'application/javascript' } }),
   // the same loader on a project with Web Analytics off, behind a catch-all page: 200 text/html, no script
@@ -71,6 +74,12 @@ describe.skipIf(!available)('analytics', () => {
     expect(await checkItem('measurement/analytics', site.url('/hashed/'))).toMatchObject({
       state: 'error',
       evidence: expect.stringContaining('loads Vercel Analytics'),
+    })
+  })
+  test('junk: Speed Insights alone, at a hashed path like analytics, is no analytics: not met', async () => {
+    expect(await checkItem('measurement/analytics', site.url('/speed/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('/speed/ sent no analytics pageview'),
     })
   })
   test('junk: the loader answered by a catch-all HTML page (Web Analytics off) sends nothing: not met', async () => {
