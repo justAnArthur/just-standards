@@ -75,7 +75,8 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
     name resolves to: many sites share one (a CDN's anycast address), and one busy site would block them all;
   - per client: `SCAN_PER_CLIENT` (5) per `SCAN_CLIENT_WINDOW_MIN` (60) minutes, counted by an HMAC of the address under
     `SCAN_LIMIT_SECRET`, never the address; an IPv6 client by its /64. The address comes only from a trusted source: on Vercel
-    `x-real-ip`, which Vercel sets; self-hosted, the header `SCAN_CLIENT_IP_HEADER` names, set by your proxy. Production with neither refuses;
+    `x-real-ip`, which Vercel sets; self-hosted, the header `SCAN_CLIENT_IP_HEADER` names, set by your proxy (never `x-forwarded-for` or `forwarded`, which a client can
+    prepend to). It must hold exactly one address. Production with neither refuses;
   - in all: `SCAN_DAILY_CAP` (500) a day (UTC).
 
   Windows are fixed (they start on the hour, the quarter hour, at UTC midnight), not sliding.

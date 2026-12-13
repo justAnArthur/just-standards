@@ -49,11 +49,10 @@ const TOKEN = /^[A-Za-z0-9_-]{32}$/
  */
 export function clientKey(headers: Headers, e: Env): string | undefined {
   const header = e.VERCEL_ENV ? 'x-real-ip' : e.SCAN_CLIENT_IP_HEADER
-  const address = header
-    ? headers.get(header)?.trim()
-    : isProduction(e)
-      ? undefined
-      : headers.get('x-real-ip')?.trim() || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+  // a trusted header carries exactly one address, or the request isn't counted (and so refused)
+  const trusted = header ? headers.get(header)?.trim() : undefined
+  const local = () => [headers.get('x-real-ip'), headers.get('x-forwarded-for')?.split(',')[0]].map(value => value?.trim()).find(value => value && isIP(value)) ?? 'local'
+  const address = header ? (trusted && isIP(trusted) ? trusted : undefined) : isProduction(e) ? undefined : local()
   if (!address || !e.SCAN_LIMIT_SECRET) return undefined
   return createHmac('sha256', e.SCAN_LIMIT_SECRET).update(clientOf(address)).digest('base64url')
 }

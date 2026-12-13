@@ -103,6 +103,7 @@ export const Env = z.object({
   SCAN_CLIENT_IP_HEADER: z
     .string()
     .regex(/^[a-z0-9-]+$/i, 'a header name, such as x-real-ip')
+    .refine(name => !/^(x-forwarded-for|forwarded)$/i.test(name), 'a header only your proxy sets: a client can prepend its own values to x-forwarded-for and forwarded')
     .optional(),
   /** Scans one client may start per window, and the window in minutes. */
   SCAN_PER_CLIENT: z.coerce.number().int().positive().default(5),

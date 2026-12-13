@@ -182,6 +182,13 @@ describe('the limits', () => {
     )
   })
 
+  test('the trusted header must carry one address, and x-forwarded-for (which a client can prepend to) is never trusted', async () => {
+    const proxied = scanEnvOf({ NODE_ENV: 'production', SCAN_CLIENT_IP_HEADER: 'x-client-ip' })
+    for (const value of ['not-an-ip', '203.0.113.1, 10.0.0.1', '', 'local'])
+      expect((await refusal(startScan(db, { url: site(0), headers: new Headers({ 'x-client-ip': value }) }, proxied, T0))).status).toBe(503)
+    for (const name of ['x-forwarded-for', 'X-Forwarded-For', 'forwarded']) expect(() => scanEnvOf({ SCAN_CLIENT_IP_HEADER: name })).toThrow()
+  })
+
   test("a preview sharing production's database starts no scan", async () => {
     expect((await refusal(startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf({ VERCEL_ENV: 'preview' }), T0))).status).toBe(503)
   })
