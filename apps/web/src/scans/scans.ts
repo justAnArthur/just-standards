@@ -2,6 +2,7 @@
 // engine's scan in a Workflow; its result is read by its link alone, and deleted after 30 days. Every guard fails
 // closed: a URL the private-address guard refuses, a limit reached, or a database that can't be read refuses the scan.
 import { createHash, createHmac, randomBytes } from 'node:crypto'
+import { isIP } from 'node:net'
 import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { guarding, PrivateAddressError, scannable } from '../../../../engine/core/guard/index.ts'
 import { type Db, schema } from '../db/index.ts'
@@ -47,7 +48,25 @@ export function clientKey(headers: Headers, e: Env): string | undefined {
   const real = headers.get('x-real-ip')?.trim()
   const address = e.VERCEL_ENV || isProduction(e) ? real : real || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
   if (!address || !e.SCAN_LIMIT_SECRET) return undefined
-  return createHmac('sha256', e.SCAN_LIMIT_SECRET).update(address).digest('base64url')
+  return createHmac('sha256', e.SCAN_LIMIT_SECRET).update(clientOf(address)).digest('base64url')
+}
+
+/**
+ * The part of an address that names one client: an IPv4 address whole; an IPv6 one by its /64, the network one
+ * subscriber gets and can rotate addresses within; an IPv4-mapped IPv6 address as its IPv4 address.
+ */
+export function clientOf(address: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address)
+  if (mapped) return mapped[1]!
+  if (isIP(address) !== 6) return address
+  const [head = '', tail = ''] = address.toLowerCase().split('::')
+  const left = head ? head.split(':') : []
+  const right = address.includes('::') && tail ? tail.split(':') : []
+  const groups = address.includes('::') ? [...left, ...Array<string>(8 - left.length - right.length).fill('0'), ...right] : left
+  return `${groups
+    .slice(0, 4)
+    .map(group => group.replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`
 }
 
 /** The host the per-host limit counts: `www.example.com` and `example.com` are one site. */

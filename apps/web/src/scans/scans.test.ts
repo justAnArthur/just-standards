@@ -6,7 +6,7 @@ import sample from '../../../site/sample-result.json' with { type: 'json' }
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { env, withEnv } from '../env/index.ts'
 import { type Executor, FakeExecutor, type ScanRequest, scanEnv } from '../execution/index.ts'
-import { expireScans, idOf, recordLine, runScan, ScanRefused, ScanResult, scanOf, settleAi, startScan } from './index.ts'
+import { clientKey, expireScans, idOf, recordLine, runScan, ScanRefused, ScanResult, scanOf, settleAi, startScan } from './index.ts'
 
 const SECRET = 'a-test-secret-that-is-long-enough-1234'
 const T0 = new Date('2026-12-14T10:00:00.000Z')
@@ -100,6 +100,16 @@ describe('the limits', () => {
     await startScan(db, { url: site(0), headers: from('203.0.113.77') }, scanEnvOf(), T0)
     const keys = (await db.select().from(schema.scanLimit)).map(row => row.key)
     expect(keys.join(' ')).not.toContain('203.0.113.77')
+  })
+
+  test('an IPv6 client is counted by its /64, which it can rotate within; an IPv4-mapped address as the IPv4 one', () => {
+    const e = scanEnvOf()
+    const key = (ip: string) => clientKey(from(ip), e)
+    expect(key('2001:db8:1:2::1')).toBe(key('2001:db8:1:2:ffff:abcd:0:9')!)
+    expect(key('2001:0db8:0001:0002:0000:0000:0000:0001')).toBe(key('2001:db8:1:2::1')!)
+    expect(key('2001:db8:1:3::1')).not.toBe(key('2001:db8:1:2::1')!)
+    expect(key('::ffff:203.0.113.1')).toBe(key('203.0.113.1')!)
+    expect(key('203.0.113.1')).not.toBe(key('203.0.113.2')!)
   })
 
   test('per host: one scan of a site in its window, whoever asks, www. or not', async () => {
