@@ -36,6 +36,20 @@ test('a private, loopback or metadata URL is refused with 400, and nothing is st
   expect(await database.select().from(schema.anonymousScan)).toEqual([])
 })
 
+test('a body over 8 KB is refused while it is read, even sent in chunks without a content-length', async () => {
+  const chunk = new TextEncoder().encode(`{"url":"https://93.184.215.14/","pad":"${'x'.repeat(4096)}`)
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (let i = 0; i < 5; i++) controller.enqueue(chunk)
+      controller.enqueue(new TextEncoder().encode('"}'))
+      controller.close()
+    },
+  })
+  const request = new Request('https://app.test/api/scans', { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.7' }, body, duplex: 'half' } as RequestInit)
+  expect(request.headers.get('content-length')).toBeNull()
+  expect((await POST(request)).status).toBe(413)
+})
+
 test('no URL is a 400', async () => {
   expect((await POST(post({}))).status).toBe(400)
 })

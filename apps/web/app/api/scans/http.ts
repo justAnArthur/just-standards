@@ -14,3 +14,30 @@ export const refused = (error: ScanRefused) =>
   )
 
 export const notFound = () => json({ error: 'no scan at this link: it may have expired (results are kept 30 days)' }, 404)
+
+/**
+ * A JSON body read up to `max` bytes: undefined when it is larger, however it is sent (a chunked body has no
+ * content-length to trust), and `{}` when it isn't JSON.
+ */
+export async function cappedJson(request: Request, max: number): Promise<Record<string, unknown> | undefined> {
+  if (Number(request.headers.get('content-length') ?? 0) > max) return undefined
+  const chunks: Uint8Array[] = []
+  let size = 0
+  if (request.body) {
+    const reader = request.body.getReader()
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      size += read.value.byteLength
+      if (size > max) {
+        await reader.cancel()
+        return undefined
+      }
+      chunks.push(read.value)
+    }
+  }
+  try {
+    const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
