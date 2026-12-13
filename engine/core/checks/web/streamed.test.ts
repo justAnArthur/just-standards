@@ -90,3 +90,16 @@ test('a closed panel with hidden="until-found" is page text; plain hidden is not
   expect(text).toContain('Answer one')
   expect(text).not.toContain('Answer two')
 })
+
+test('block elements end a word: text either side of a block, on its start or end tag, reads as two words', async () => {
+  const { visibleText } = await import('./text.ts')
+  // the Guardian's byline is followed by its dateline in a <details>; a figure's caption ends where the next paragraph starts
+  expect(await visibleText('<address><a rel="author">Matt Fidler</a></address><details><summary>Thu 10 Dec</summary></details>')).toBe('Matt Fidler Thu 10 Dec')
+  expect(await visibleText('<figure><img alt=""><figcaption>Photograph: AP</figcaption></figure>Jim Powell')).toBe('Photograph: AP Jim Powell')
+  expect(await visibleText('<p>One</p>two<ul><li>three</li></ul>four<b>five</b>')).toBe('One two three fourfive')
+})
+
+test('text after a hidden block still reads once the block closes', async () => {
+  const { visibleText } = await import('./text.ts')
+  expect(await visibleText('<div aria-hidden="true"><p>icon</p></div><p>Jim Powell</p><section hidden>x</section>after')).toBe('Jim Powell after')
+})

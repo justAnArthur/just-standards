@@ -1,5 +1,5 @@
 id: tracked-secrets
-version: 4
+version: 5
 title: No secret in any tracked file
 label: tracked secrets
 why: >-
@@ -16,7 +16,7 @@ why: >-
 applies_to: [repo]
 group: secrets
 tags: [security]
-severity: must
+severity: should
 strength: substance
 scope: repo
 fix: auto

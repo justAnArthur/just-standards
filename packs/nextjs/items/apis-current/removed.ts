@@ -1,12 +1,13 @@
 import { atLeast, type Checkout, codeLines, configFiles, type NextApp, scriptsOf, source } from 'just-standards/sdk/next'
+import { DYNAMIC_IO_REMOVED, IN_16_BETA } from './arrived.ts'
 import { takes } from './bindings.ts'
 
 /** Where a rule looks: the Next config, any source file, files under app/, or package.json scripts. */
 type Where = 'config' | 'source' | 'app' | 'scripts'
 
 interface Rule {
-  /** the Next version that removed it */
-  since: string
+  /** the Next version that removed it, or the first prerelease of each channel without it (arrived.ts) */
+  since: string | string[]
   where: Where
   pattern: RegExp
   what: string
@@ -18,22 +19,22 @@ interface Rule {
 export const RULES: Rule[] = [
   { since: '15.0.0', where: 'source', pattern: /from\s+['"]@next\/font\b/, what: '@next/font is removed: import from next/font' },
   { since: '15.0.0', where: 'app', pattern: /^\s*export\s+const\s+runtime\s*=\s*['"]experimental-edge['"]/, what: "runtime 'experimental-edge' is an error" },
-  { since: '16.0.0', where: 'scripts', pattern: /\bnext\s+lint\b/, what: '`next lint` is removed' },
-  { since: '16.0.0', where: 'config', pattern: /(^|[{,\s])['"]?eslint['"]?\s*:/, what: 'the eslint option is removed' },
-  { since: '16.0.0', where: 'config', pattern: /\b(serverRuntimeConfig|publicRuntimeConfig)\b/, what: 'runtime config is removed' },
-  { since: '16.0.0', where: 'source', pattern: /from\s+['"]next\/config['"]/, what: 'next/config (getConfig) is removed' },
-  { since: '16.0.0', where: 'config', pattern: /(^|[{,\s])['"]?amp['"]?\s*:/, what: 'AMP is removed' },
-  { since: '16.0.0', where: 'source', pattern: /from\s+['"]next\/amp['"]|export\s+const\s+config\s*=\s*\{[^}]*\bamp\s*:/, what: 'AMP is removed' },
+  { since: IN_16_BETA, where: 'scripts', pattern: /\bnext\s+lint\b/, what: '`next lint` is removed' },
+  { since: IN_16_BETA, where: 'config', pattern: /(^|[{,\s])['"]?eslint['"]?\s*:/, what: 'the eslint option is removed' },
+  { since: IN_16_BETA, where: 'config', pattern: /\b(serverRuntimeConfig|publicRuntimeConfig)\b/, what: 'runtime config is removed' },
+  { since: IN_16_BETA, where: 'source', pattern: /from\s+['"]next\/config['"]/, what: 'next/config (getConfig) is removed' },
+  { since: IN_16_BETA, where: 'config', pattern: /(^|[{,\s])['"]?amp['"]?\s*:/, what: 'AMP is removed' },
+  { since: IN_16_BETA, where: 'source', pattern: /from\s+['"]next\/amp['"]|export\s+const\s+config\s*=\s*\{[^}]*\bamp\s*:/, what: 'AMP is removed' },
   {
-    since: '16.0.0',
+    since: DYNAMIC_IO_REMOVED,
     where: 'config',
     pattern: /(^|[{,\s])['"]?(ppr|dynamicIO|useCache)['"]?\s*:/,
     what: 'experimental ppr, dynamicIO and useCache are removed (cacheComponents replaces them)',
   },
   { since: '16.0.0', where: 'app', pattern: /^\s*export\s+const\s+experimental_ppr\b/, what: 'experimental_ppr is removed' },
-  { since: '16.0.0', where: 'source', pattern: /\bunstable_rootParams\b/, what: 'unstable_rootParams is removed (next/root-params)' },
+  { since: IN_16_BETA, where: 'source', pattern: /\bunstable_rootParams\b/, what: 'unstable_rootParams is removed (next/root-params)' },
   {
-    since: '16.0.0',
+    since: IN_16_BETA,
     where: 'config',
     pattern: /(^|[{,\s])['"]?(appIsrStatus|buildActivity|buildActivityPosition)['"]?\s*:/,
     what: 'these devIndicators options are removed',
@@ -41,9 +42,9 @@ export const RULES: Rule[] = [
   { since: '16.3.0', where: 'config', pattern: /(^|[{,\s])['"]?viewTransition['"]?\s*:/, what: 'experimental.viewTransition is removed' },
   { since: '16.4.0', where: 'config', pattern: /(^|[{,\s])['"]?appNewScrollHandler['"]?\s*:/, what: 'experimental.appNewScrollHandler is removed' },
   {
-    since: '16.0.0',
+    since: IN_16_BETA,
     where: 'source',
-    pattern: /\brevalidateTag\(\s*[^,()]*\)/,
+    pattern: /\brevalidateTag\s*\(\s*(?:[^,()]|\([^()]*\))+\)/,
     imports: 'revalidateTag',
     what: 'revalidateTag needs a cacheLife profile as its second argument',
   },

@@ -1,6 +1,8 @@
 // What counts as tracking before consent: requests to known trackers' endpoints, and the cookies they set.
 // Loading a tag manager (gtm.js, gtag/js) is not tracking by itself: it is how Consent Mode waits for a choice. Its
 // collect endpoints are.
+// A tracker served from the site's own host (a first-party CNAME such as ext.shop.de) is known by its own file and
+// endpoint names and its cookies' names, on any host: the host alone would take it for the site's own code.
 
 /** A tracker by the host (and path) of its requests. */
 export const TRACKERS: { name: string; match: RegExp }[] = [
@@ -24,16 +26,19 @@ export const TRACKERS: { name: string; match: RegExp }[] = [
   { name: 'Criteo', match: /^https?:\/\/([\w-]+\.)*criteo\.(com|net)\// },
   { name: 'Taboola', match: /^https?:\/\/([\w-]+\.)*taboola\.com\// },
   { name: 'Outbrain', match: /^https?:\/\/([\w-]+\.)*outbrain\.com\// },
+  { name: 'Exactag', match: /^https?:\/\/(([\w-]+\.)*exactag\.com\/|[^/?#]+\/([^?#]*\/)?exactag(\.min)?\.js(?![\w.]))/ },
 ]
 
 /**
  * The tracker a request goes to, or undefined. A Google Analytics hit that says Consent Mode has both storages denied
- * (`gcs=G100`) is a cookieless ping Consent Mode sends by design, not a tracker firing.
+ * (`gcs=G100`) is still one: it sends what it reads from the device (its address, browser, the page) before consent,
+ * which the EDPB's Guidelines 2/2023 put in Art. 5(3) of the ePrivacy Directive whatever it stores. It is named as
+ * Consent Mode's cookieless ping, so the evidence says which it was.
  */
 export function trackerOf(url: string) {
   const found = TRACKERS.find(tracker => tracker.match.test(url))
   if (!found) return undefined
-  if (/[?&]gcs=G100\b/.test(url)) return undefined
+  if (/[?&]gcs=G100\b/.test(url)) return `${found.name} (cookieless ping, gcs=G100)`
   return found.name
 }
 
@@ -53,6 +58,7 @@ const TRACKER_COOKIES: { name: string; match: RegExp }[] = [
   { name: 'Segment', match: /^ajs_\w+$/ },
   { name: 'Mixpanel', match: /^mp_\w+_mixpanel$/ },
   { name: 'Heap', match: /^_hp2_\w+$/ },
+  { name: 'Exactag', match: /^exactag_\w+$/ },
 ]
 
 /** Why a cookie set before any choice is non-essential: a tracker's name, or a third party's domain. Undefined for the site's own. */

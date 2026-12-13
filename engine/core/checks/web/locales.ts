@@ -24,11 +24,47 @@ export const primary = (code: string | undefined) => code?.trim().split(/[-_]/)[
 
 const englishNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' })
 
-/** A language code Intl knows, with an optional script and region: `sk`, `en-GB`, `fo`; not `xx`, `it-sluzby` or `blog`. */
+/**
+ * The ISO 639-2 bibliographic codes that differ from the terminology ones (`ger` for `de`): never language subtags, the
+ * IANA registry having only the terminology and ISO 639-3 codes.
+ */
+const BIBLIOGRAPHIC = new Set([
+  'alb',
+  'arm',
+  'baq',
+  'bur',
+  'chi',
+  'cze',
+  'dut',
+  'fre',
+  'geo',
+  'ger',
+  'gre',
+  'ice',
+  'mac',
+  'mao',
+  'may',
+  'per',
+  'rum',
+  'slo',
+  'tib',
+  'wel',
+])
+
+/**
+ * A language code Intl knows, with an optional script and region: `sk`, `en-GB`, `fo`, `ach`, `cmn-Hans`; not `xx`,
+ * `it-sluzby` or `blog`. A three-letter code that spells a language having a two-letter one isn't a language subtag
+ * (RFC 5646 §2.2.1): `mac` and `ger` are ISO 639-2 bibliographic codes, `ara` and `eng` the ones Intl canonicalizes to
+ * `ar` and `en`, so a product page `/mac/` is no Macedonian home. An individual language of a macrolanguage (`cmn`,
+ * `swh`, `zsm`) is a registry subtag of its own.
+ */
 export function isLanguage(code: string) {
   if (!/^[a-z]{2,3}([-_][a-z]{4})?([-_]([a-z]{2}|\d{3}))?$/i.test(code)) return false
+  const language = primary(code)
+  if (BIBLIOGRAPHIC.has(language)) return false
   try {
-    return englishNames.of(primary(code)) !== undefined
+    if (language.length === 3 && primary(Intl.getCanonicalLocales(language)[0]) !== language) return false
+    return englishNames.of(language) !== undefined
   } catch {
     return false
   }

@@ -1,12 +1,12 @@
 id: privacy
-version: 4
+version: 6
 title: Every page links a privacy policy in its language that names the controller, the purposes and the rights
 label: privacy policy
 why: GDPR (Art. 12-13) asks for the processing information to be easy to reach; visitors and regulators look for it in the footer of whatever page they are on
 applies_to: [website, webapp]
 group: policies
 tags: [privacy]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: cms-content

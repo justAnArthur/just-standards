@@ -80,7 +80,18 @@ export function banners(headers: Headers, html: string) {
   return leaks
 }
 
+/**
+ * What's wrong with an HSTS that leaves the subdomains out, or undefined. No HSTS at all is security/headers' finding.
+ * includeSubDomains is OPTIONAL (RFC 6797 §6.1.2), but without it a subdomain reached over http can set cookies for
+ * the whole domain (§14.4), so OWASP's HSTS cheat sheet recommends it.
+ */
+export function subdomainsProblem(value: string | null) {
+  if (!value || /(?:^|;)\s*includesubdomains\s*(;|$)/i.test(value)) return undefined
+  return 'Strict-Transport-Security without includeSubDomains, so a subdomain can be reached over http and set cookies for the domain'
+}
+
 const RULES: Rule[] = [
+  { name: 'HSTS subdomains', problem: ({ headers }) => subdomainsProblem(headers.get('strict-transport-security')) },
   { name: 'referrer', pages: true, problem: ({ headers, html }) => referrerProblem(headers, html) },
   { name: 'permissions', pages: true, problem: ({ headers }) => permissionsProblem(headers) },
   {
@@ -93,7 +104,8 @@ const RULES: Rule[] = [
 ]
 
 /**
- * Every page of the crawl sample, and a not-found path, keeps to itself what it needn't hand out: a referrer policy
+ * Every response of the crawl sample, and a not-found path, has an HSTS that covers the subdomains (when it has one),
+ * and keeps to itself what it needn't hand out: a referrer policy
  * that keeps paths and queries in-house, a permissions policy that restricts camera, microphone and geolocation, and no
  * software version in a header or a generator meta (on every response).
  */
@@ -104,6 +116,6 @@ export default async function hardeningHeaders(ctx: Context): Promise<Outcome> {
   if (failures.length > 0) return { state: 'fail', evidence: `${failures.join('; ')} [${counted(responses)}]` }
   return {
     state: 'pass',
-    evidence: `no referrer policy that sends paths away, camera/microphone/geolocation restricted, no version banner on ${counted(responses)}`,
+    evidence: `HSTS with includeSubDomains where set, no referrer policy that sends paths away, camera/microphone/geolocation restricted, no version banner on ${counted(responses)}`,
   }
 }

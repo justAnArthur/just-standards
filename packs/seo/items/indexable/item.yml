@@ -1,12 +1,12 @@
 id: indexable
-version: 3
+version: 4
 title: Pages in the sitemap can be indexed
 label: indexable
 why: a stray noindex (often left from staging) silently drops pages from search while the sitemap still asks for them
 applies_to: [website]
 group: crawl
 tags: [seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 owner_role: seo

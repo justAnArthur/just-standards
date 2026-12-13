@@ -11,6 +11,12 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   item's, even at the same version: the cell is checked, and `standards validate` names each such waiver as dropped. A
   merged key that isn't among the item's aliases fails loading. `standards workspace --json` lists them as `merged`,
   and the web app drops their waivers and switches-off when it renames stored keys.
+- **`imagesOf` reads a `srcset` as the HTML standard does** (behaviour change): its first URL is no longer cut at the
+  first comma, so a Cloudinary URL (`/upload/w_100,h_100/a.jpg 1x, …`) stays whole and `src` is that URL, not
+  `/upload/w_100`. The packs that use it (`accessibility/alt-text`, `content/broken-images`, `sharing`) pass unchanged.
+- **`srcsetUrls(srcset)`** from `just-standards/sdk/site` (additive): every URL a `srcset` names, by the standard's
+  "parse a srcset attribute": candidates with no space after the comma, commas inside a URL kept, descriptors skipped
+  (the first `)` ends a parenthesis).
 - **New helpers** (additive; every existing export is unchanged):
   - `languageWords(text, a, b)` from `just-standards/sdk/language`: how many words of a text only `a` explains and how
     many only `b` does (its common words, or a letter its alphabet has and the other's lacks, Slovak `č`, `ž`). It weighs
