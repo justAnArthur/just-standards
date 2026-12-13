@@ -120,13 +120,13 @@ describe('scan', () => {
     ).toEqual([0.003])
   })
 
-  test('the judge is held to the call\'s share of the budget: --max-budget-usd', async () => {
+  test("the judge is held to the call's share of the budget: --max-budget-usd", async () => {
     await scan(url, { packs, budget: runBudget({ usd: 0.05, callUsd: 0.02 }) })
     const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
     expect(args[args.indexOf('--max-budget-usd') + 1]).toBe('0.02')
   })
 
-  test('a judge whose answer can\'t be read is still charged: its whole share, not nothing', async () => {
+  test("a judge whose answer can't be read is still charged: its whole share, not nothing", async () => {
     const restoreJudge = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'claude-garbled') })
     try {
       const ledger = join(dir, 'garbled')
