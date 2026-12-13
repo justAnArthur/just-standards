@@ -4,6 +4,28 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **`publicBody(url, html)`** from `just-standards/sdk/legal` (additive): whether a site is a public body's, and what
+  says so: a host in a listed government zone (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`, `gob.mx`, `go.jp`, `admin.ch`,
+  `bund.de`, `europa.eu`, `.gov`, `.mil`), or its JSON-LD naming as who runs it only `GovernmentOrganization`s (the WebSite's or
+  WebPage's publisher or copyright holder, else the organizations at the top level of its blocks; never what a page is
+  `about`); undefined otherwise, and when they disagree.
+- **`legalNames(text, brands?)`** (additive argument): a name in lower case before its legal form (`bergfex GmbH`)
+  counts from the first of its words that is one of `brands` on (a generic host label such as `shop` or `app` is none);
+  without them the result is unchanged. `Société anonyme`, `Société
+  par actions simplifiée`, `Sociedad Anónima` and `Sociedad Limitada` are legal forms (behaviour change).
+- **`companyIds` reads more register labels** (behaviour change): `Company ID`, `Company code`, `Company registration
+  ID` and `code`, `Registered (company) number`, `Registry code`, `Registrikood`, `Business ID`, `Įmonės kodas` and
+  `Firmenbuchnummer` (as `Firmenbuch`), as a sentence starts them, in Title Case or in capitals (never `Order ID No.`);
+  an Austrian `FN` with its check letter (`293157p`), `RCS de Paris sous le n° …`, and a Czech IČO grouped `031 27 371`.
+  No label's number counts after "order", "booking" or "your", or before "of your order". `lawful-eu/company` and
+  `lawful-eu/privacy` read them.
+- **`legalPages` picks the imprint by what names it** (the ranking is the engine's `rankedLegalLinks`; a link that
+  says only "Legal", or a path `/legal`, names an imprint) (behaviour change): a link whose text names an imprint or legal
+  notice (`Impressum`, `Legal notice`, `Mentions légales`, `Aviso legal`…), else one whose path ends in such a segment
+  (`/imprint`, `/impressum.html`), else an about page by the link's whole text (`About us »`) or its last path segment
+  (`/about-us`, `/o-nas.html`). It took
+  the first link whose text or path held `about` or `impressum` anywhere: an article, `/impressum/autor-1`. `IMPRINT`
+  is unchanged. `lawful-eu/company` and `lawful-de/dispute-resolution` read the imprint.
 - **A refusal of the checker is couldn't measure, never not met** (behaviour change). `refused(status, headers?)` and
   `refusal(response)` from `just-standards/sdk/firewall` (additive): whether the host refused the checker (a 401, 403 or
   429, or an error a firewall marks as a challenge), and why, for the evidence. `challenged` is unchanged: it still

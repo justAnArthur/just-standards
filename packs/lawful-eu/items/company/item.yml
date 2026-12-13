@@ -1,6 +1,6 @@
 id: company
-version: 5
-title: The site says which company runs it
+version: 6
+title: The site names its operator, with an address, an e-mail address and a register number
 label: company identity
 why: the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with
 applies_to: [website, webapp]
@@ -23,6 +23,7 @@ jurisdictions: [eu]
 manual:
   - "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check"
   - "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"
+  - "a public body on an ordinary domain whose JSON-LD doesn't say so: its site isn't an information society service (Art. 2(a), recital 18), yet the check holds it to Art. 5; and a GovernmentOrganization in a site's JSON-LD is self-declared: a person may confirm it is a public body"
 runs_on: anonymous
 cost: model
 interval: monthly

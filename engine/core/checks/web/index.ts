@@ -27,6 +27,7 @@ export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, 
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
 export { decode, select, streamed } from './html.ts'
+export { legalLinks as rankedLegalLinks } from './imprint.ts'
 export type { Element } from './html.ts'
 export { siteOf, trackingCookie } from './trackers.ts'
 export type {
