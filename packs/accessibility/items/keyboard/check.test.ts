@@ -147,7 +147,7 @@ const site = serve({
   ),
   // a booking field: the input sits inside a padded box, and the box draws the ring 16 px out from the input
   '/field/': html(
-    `<style>a:focus-visible{outline:3px solid #1a5fb4}body{background:#073590}.field{display:inline-block;padding:16px 18px;background:#fff;border:2px solid #fff;border-radius:4px}.field:focus-within{border-color:#073590;box-shadow:0 0 0 2px #fff}.field input{border:0;outline:none;font:16px sans-serif}</style>
+    `<style>a:focus-visible{outline:3px solid #fff}body{background:#073590}.field{display:inline-block;padding:16px 18px;background:#fff;border:2px solid #fff;border-radius:4px}.field:focus-within{border-color:#073590;box-shadow:0 0 0 2px #fff}.field input{border:0;outline:none;font:16px sans-serif}</style>
      <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><form><label class="field">From <span><input name="from" value="Bratislava"></span></label></form></main>`,
   ),
   // a custom radio: a transparent input over its circle, its label laid out by its children (no box of its own), the pill
@@ -160,6 +160,21 @@ const site = serve({
   '/thin/': html(
     `<style>a{outline:none}.ring{display:inline-block}.ring:focus-within{outline:1px solid #1a5fb4;outline-offset:3px}</style>
      <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>Cars</h1></main>`,
+  ),
+  // the link's own outline, a shade off the white page: the styles change, nobody sees it
+  '/faint-own/': html(
+    `<style>a{outline:none}a:focus-visible{outline:2px solid #f2f2f2;outline-offset:2px}</style><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Cars</h1></main>`,
+  ),
+  // a pill button inside a pill wrapper whose 1 px ring follows the rounded ends: only the straight run of the top and
+  // bottom is a line as long as a side
+  '/rounded/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}.ring{display:inline-block;padding:3px;border-radius:999px}.ring:focus-within{box-shadow:0 0 0 1px #1a5fb4}.pill{width:200px;height:40px;border:0;border-radius:999px;background:#eee;outline:none;font:16px sans-serif}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><form><span class="ring"><button class="pill">Search</button></span></form></main>`,
+  ),
+  // a link as wide as the page: its outline outside the box falls off the left and right edges of the viewport
+  '/wide/': html(
+    `<style>body{margin:0}h1{margin:16px}.wide{display:block;padding:12px;outline:none}.wide:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}</style>
+     <h1>Notice</h1><header><nav><a class="wide" href="/offer">See this week's offer</a></nav></header><main><p>Cars</p></main>`,
   ),
   // more stops than the first half of the Tab budget, every one ringed by its wrapper
   '/many/': ringed('p{margin:4px}', 60),
@@ -218,7 +233,7 @@ describe.skipIf(!available)('keyboard', () => {
       evidence: expect.stringContaining('never reach "Sign in" (a)'),
     })
   })
-  test('junk: a ring a shade off the background, under 3:1, is no visible focus', async () => {
+  test('junk: a ring a shade off the background is no visible focus', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/faint/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
@@ -227,7 +242,7 @@ describe.skipIf(!available)('keyboard', () => {
   test('stops that never hold still, more than the time to look at them, are an error, and the visit still finishes', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/ticker/'))).toMatchObject({
       state: 'error',
-      evidence: expect.stringContaining("their pixels couldn't be judged"),
+      evidence: expect.stringContaining("couldn't be judged by their pixels"),
     })
   }, 150_000)
   test('a ring the field around an input draws, beyond the input itself, is visible focus', async () => {
@@ -238,6 +253,18 @@ describe.skipIf(!available)('keyboard', () => {
   })
   test('a 1 px ring drawn close around the control is visible focus: a line as long as its side', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/thin/'))).toMatchObject({ state: 'pass' })
+  })
+  test("junk: the control's own outline a shade off the page is no visible focus, as a wrapper's is", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/faint-own/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+    })
+  })
+  test('a 1 px ring around a pill shows on the straight run of its sides, its rounded ends left out', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/rounded/'))).toMatchObject({ state: 'pass' })
+  })
+  test("a page-wide link's outline, cut off at the viewport's left and right edges, shows on the two sides left", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/wide/'))).toMatchObject({ state: 'pass' })
   })
   test('every stop the engine records has its ring looked for, not only the first 40', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/many/'))).state).toBe('pass')
