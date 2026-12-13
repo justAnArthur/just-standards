@@ -6,7 +6,7 @@ import { prepareSource, readSources } from './pack-sources.ts'
 import { Business, Item, Pack, Worker } from './schema.ts'
 
 /** The packs this repo ships: generic standards any site or repo should meet. Other packs come from pack sources. */
-export const BUNDLED_PACKS = join(import.meta.dir, '../../../packs')
+export const BUNDLED_PACKS = join(import.meta.dirname, '../../../packs')
 
 export interface LoadedItem extends Item {
   pack: string

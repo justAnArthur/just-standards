@@ -49,7 +49,7 @@ interface Result {
 const KILL_AFTER_MS = 5000
 const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g
 
-const CLI = join(import.meta.dir, '../../cli/standards.ts')
+const CLI = join(import.meta.dirname, '../../cli/standards.ts')
 /** What every run needs besides the worker's own rules: its tools, and reading its PR's checks and their logs. */
 const RUN_TOOLS = [toolName('finish'), toolName('context'), toolName('propose'), 'Bash(gh pr checks *)', 'Bash(gh run view *)']
 /** Refused in a proposal run: it changes nothing, commits nothing and opens no PR. */

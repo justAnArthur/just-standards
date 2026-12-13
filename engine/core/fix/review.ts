@@ -17,7 +17,7 @@ const LOCKFILES = ['bun.lock', 'bun.lockb', 'package-lock.json', 'pnpm-lock.yaml
 /** A diff longer than this is cut: a reviewer can't judge a diff it can't read, and the cut says so. */
 const MAX_DIFF = 150_000
 
-const CLI = join(import.meta.dir, '../../cli/standards.ts')
+const CLI = join(import.meta.dirname, '../../cli/standards.ts')
 
 /** The rubric a reviewer applies when an item has no `verify.md`: the shape every one has (docs/rework, part 2.3). */
 const DEFAULT_RUBRIC = `## Accept only if
