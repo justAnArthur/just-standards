@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 3
+version: 4
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 4
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: consent-withdrawal v2, cookie-consent v4."
   - version: 3
     date: 2026-12-12
     change: tightened

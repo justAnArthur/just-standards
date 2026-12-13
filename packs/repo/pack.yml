@@ -1,5 +1,5 @@
 id: repo
-version: 12
+version: 13
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
@@ -16,6 +16,10 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 13
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a followed URL answering 401, 403 or 429 counted as a broken link; it is now an error. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: homepage v4."
   - version: 12
     date: 2026-12-12
     change: [tightened, severity]

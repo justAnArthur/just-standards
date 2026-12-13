@@ -1,5 +1,5 @@
 id: web-fonts
-version: 1
+version: 2
 title: Web fonts show text while they load, and are WOFF2
 label: web fonts
 why: >-

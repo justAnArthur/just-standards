@@ -40,6 +40,7 @@ const server = Bun.serve({
     if (pathname === '/checkouts/internal/preloads.js') return new Response('x', { headers: { 'cache-control': 'no-store' } })
     if (pathname === '/app.js' || pathname === '/style.css') return new Response('x')
     if (pathname === '/assets/index-BkXaQzfq.js') return new Response('x', { headers: { 'cache-control': 'public, max-age=3600' } })
+    if (pathname === '/refused') return new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } })
     if (pathname === '/challenged')
       return new Response('<html><title>Security Verification</title></html>', {
         status: 403,
@@ -123,4 +124,8 @@ test('the evidence says when the hashed assets read are a sample', async () => {
     state: 'pass',
     evidence: expect.stringContaining('2 sampled of the 5 hashed assets immutable or cached a year; the 2 scripts and stylesheets read compressed'),
   })
+})
+
+test("a plain refusal (403 without a challenge header) is couldn't measure too", async () => {
+  expect(await check(contextOf({ url: url('/refused') }))).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403') })
 })
