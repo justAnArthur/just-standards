@@ -11,6 +11,7 @@ import { scan, SCAN_MODEL, scanItems } from './scan.ts'
 import { checkCell } from './cells.ts'
 import { PrivateAddressError } from './web/index.ts'
 import { site } from '../../sdk/testing/web.ts'
+import { alias } from './expect.ts'
 
 const SDK = join(import.meta.dir, '../../sdk/index.ts')
 const JUDGE = `import { ai, type Context } from '${SDK}'\nexport default (ctx: Context) => ai({ kind: 'ai', model: 'haiku', prompt: 'Judge the heading.', pages: ['/'] }, ctx)\n`
@@ -161,7 +162,10 @@ describe('scan', () => {
   })
 
   test('an item whose law binds only operators established in the EU is left out on the scan of a site outside it, checked where unsure', async () => {
-    const abroad = site({ '/': '<!doctype html><html lang="en-US"><body><h1>Car hire in Boston</h1><p>From 40 USD a day.</p></body></html>' })
+    // served as a .co.uk host: a country's domain outside the EU is what puts a site outside it
+    const fixture = site({ '/': '<!doctype html><html lang="en-GB"><body><h1>Car hire in Leeds</h1><p>From £40 a day.</p></body></html>' })
+    const abroad = { url: 'https://cars.example.co.uk/' }
+    const unalias = alias(abroad.url, fixture.url)
     try {
       // the national item's check, with the EU's jurisdiction bound by establishment
       const national = scanItems(packs).find(entry => entry.key === 'scanned/national')!
@@ -178,7 +182,8 @@ describe('scan', () => {
       const asset = { id: 'site', kind: 'website' as const, url: abroad.url }
       expect((await checkCell({ id: 'acme', name: 'Acme', assets: [asset], packs: ['scanned'], waivers: [] }, { asset, item })).state).toBe('pass')
     } finally {
-      abroad.server.stop(true)
+      unalias()
+      fixture.server.stop(true)
     }
   })
 
