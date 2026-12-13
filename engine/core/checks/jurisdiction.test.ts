@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { detectJurisdiction, nationalNotApplicable, notApplicable } from './features.ts'
+import { detectJurisdiction, establishmentNotApplicable, nationalNotApplicable, notApplicable } from './features.ts'
 import { site } from '../../sdk/testing/web.ts'
 import type { Asset } from '../workspace/index.ts'
 
@@ -42,6 +42,33 @@ describe('detectJurisdiction', () => {
     ['nothing at all', 'https://example.com/', page('en'), false],
   ])('confidence: %s', async (_, url, html, confident) => {
     expect((await detectJurisdiction(url, html)).confident).toBe(confident)
+  })
+
+  test.each([
+    // as the real scans of 2026-12-13 saw them
+    ['a UK government domain', 'https://www.gov.uk/', page('en'), true],
+    ['a Swiss domain in German', 'https://www.admin.ch/de', page('de'), true],
+    ["another country's domain no item names", 'https://www.digital.go.jp/', page('ja'), true],
+    ['two kinds of signal outside, no domain', 'https://example.com/', page('en-US', '10 USD'), true],
+    ['one weak signal: en-US alone', 'https://example.com/', page('en-US'), false],
+    ['a generic ccTLD (.io) says nothing', 'https://plausible.io/', page('en'), false],
+    ['nothing at all (canva.com)', 'https://www.canva.com/', page('en'), false],
+    ['an EEA state is inside the single market', 'https://example.no/', page('nb', '100 NOK'), false],
+    ['an EU signal rules it out', 'https://example.co.uk/', page('en-GB', '12 €'), false],
+    ['an EU imprint rules it out', 'https://example.ch/', page('de', '', ld({ '@type': 'Organization', address: { addressCountry: 'AT' } })), false],
+    [
+      'the imprint never counts towards it (O7)',
+      'https://example.com/',
+      page('en-US', '', ld({ '@type': 'Organization', address: { addressCountry: 'US' } })),
+      false,
+    ],
+  ])('outside the EU and the EEA beyond doubt: %s', async (_, url, html, outside) => {
+    expect((await detectJurisdiction(url, html)).outside).toBe(outside)
+  })
+
+  test("another country's domain is a signal outside the EU, named in the evidence", async () => {
+    const found = await detectJurisdiction('https://www.digital.go.jp/', page('ja'))
+    expect([found.eu, found.country, found.evidence]).toEqual(['no', undefined, 'outside the EU: .jp domain'])
   })
 
   test('says what it was detected from', async () => {
@@ -87,5 +114,32 @@ describe('which items apply', () => {
     expect(outcome?.reason).toBe('jurisdiction')
     // localhost has no ccTLD: the language alone isn't a confident detection
     expect(outcome?.evidence).toBe('not checked: jurisdiction unclear for sk law (in the EU: language sk, prices in EUR)')
+  })
+})
+
+describe('an item whose law binds only operators established in the EU', () => {
+  // localhost has no domain to go by: the language and the currency are two kinds of signal
+  const outside = site({ '/': page('en-US', 'Price 10 USD') })
+  const unclear = site({ '/': page('en', 'Hello') })
+  const inside = site({ '/': page('sk', 'Cena 12,90 €') })
+  afterAll(() => [outside, unclear, inside].forEach(fixture => fixture.server.stop(true)))
+  const assetOf = (fixture: ReturnType<typeof site>) => ({ id: 'site', kind: 'website', url: fixture.url }) as Asset
+  const company = { jurisdictions: ['eu' as const], jurisdiction_by: 'establishment' as const }
+
+  test('is not applicable on the scan of a site outside the EU and the EEA beyond doubt, and says why', async () => {
+    const outcome = await establishmentNotApplicable(company, assetOf(outside))
+    expect(outcome).toEqual({
+      state: 'na',
+      reason: 'jurisdiction',
+      evidence:
+        'not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (outside the EU: language en-US, prices in USD)',
+    })
+  })
+
+  test('applies where unsure (R12) or in the EU, and an item that binds by audience applies everywhere', async () => {
+    expect(await establishmentNotApplicable(company, assetOf(unclear))).toBeUndefined()
+    expect(await establishmentNotApplicable(company, assetOf(inside))).toBeUndefined()
+    expect(await establishmentNotApplicable({ jurisdictions: ['eu'] }, assetOf(outside))).toBeUndefined()
+    expect(await establishmentNotApplicable({ jurisdictions: ['eu'], jurisdiction_by: 'audience' }, assetOf(outside))).toBeUndefined()
   })
 })

@@ -91,6 +91,6 @@ export type {
 } from './web/index.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
 export type { Alternate, Locale, Site } from './web/index.ts'
-export { detectJurisdiction, EU_MEMBERS, featureOf, jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
+export { detectJurisdiction, establishmentNotApplicable, EU_MEMBERS, featureOf, jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 export type { JurisdictionFound, JurisdictionSignal } from './features.ts'
 export { BASELINE, BaselineError, countFindings, ratchet, readBaseline, writeBaseline } from './baseline.ts'

@@ -524,6 +524,13 @@ const ItemFields = z.object({
   sources: z.array(z.object({ title: z.string(), url: z.url() })).optional(),
   /** Where the law it follows applies; every Lawful item names them. */
   jurisdictions: z.array(Jurisdiction).min(1).optional(),
+  /**
+   * What brings a site under that law: `audience`, the people it serves (the GDPR's Art. 3(2), consumer law), the default;
+   * `establishment`, only where its operator is established (the e-Commerce Directive's Art. 5 binds providers
+   * established in a member state, its Art. 3). The anonymous scan leaves an `establishment` item out on a site that is
+   * outside its jurisdictions beyond doubt.
+   */
+  jurisdiction_by: z.enum(['audience', 'establishment']).optional(),
   /** Only for assets whose checkout uses one of these (by dependency, in its version range); none: every stack. */
   stacks: z.array(Stack).min(1).optional(),
   runs_on: RunsOn.optional(),

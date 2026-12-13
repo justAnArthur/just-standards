@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { runCheck } from './kinds/index.ts'
-import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
+import { establishmentNotApplicable, jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
 import type { AiSettings } from './context.ts'
@@ -158,7 +158,7 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string, 
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
   const checked =
-    (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
+    (anonymous ? ((await nationalNotApplicable(cell.item, cell.asset)) ?? (await establishmentNotApplicable(cell.item, cell.asset))) : undefined) ??
     (await notApplicable(cell.item, cell.asset)) ??
     (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) }))
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
