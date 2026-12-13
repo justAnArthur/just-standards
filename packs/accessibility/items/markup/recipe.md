@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: axe-core finds none of the item's rules violated (ARIA attributes, roles and their required parents and children, lists, definition lists, data tables, duplicate ARIA ids, unique frame titles, one label per field, label in name, valid `lang` on parts, overridable inline spacing) on the home page and four pages spread across the sitemap.
+The check passes on the PR's preview: axe-core finds none of the item's rules violated (ARIA attributes, roles and their required parents and children, lists, definition lists, data tables, duplicate ARIA ids, unique frame titles, one label per field, valid `lang` on parts, overridable inline spacing) on the home page and four pages spread across the sitemap.
 
 ## Make what is missing
 Reproduce with axe in the browser console; the evidence names each rule and how many nodes fail.
@@ -7,7 +7,6 @@ Reproduce with axe in the browser console; the evidence names each rule and how 
 - **list, listitem, definition-list, dlitem:** a `<ul>`/`<ol>` holds only `<li>` (and `script`/`template`); a `<dl>` only `<dt>`/`<dd>` groups.
 - **td-headers-attr, th-has-data-cells:** layout tables become CSS grid; data tables keep `<th>` for real headers.
 - **duplicate-id-aria:** ids referenced by `aria-labelledby`/`aria-describedby` are unique: `useId()` in components rendered more than once.
-- **label-content-name-mismatch:** an `aria-label` contains the visible text ("Book now" visible → "Book now, Škoda Octavia").
 - **valid-lang:** `lang` on a passage is a real tag (`de`, not `german`).
 - **avoid-inline-spacing:** no `!important` on inline `letter-spacing`, `word-spacing` or `line-height`.
 

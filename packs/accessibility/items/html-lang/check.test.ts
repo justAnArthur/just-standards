@@ -67,7 +67,46 @@ test("a Slovak menu's `a`, `o`, `na` don't read as Portuguese; a Portuguese page
   expect(outcome.evidence).toContain('/pt: lang="sk", but the copy reads as Portuguese (pt)')
 })
 
+// europcar.sk's fleet page: Slovak menus, headings and listings under a long English SEO passage
+const seo = `<p>${'Hire a car or a van from any one of our rental locations. With over 60 years of experience in the industry, you can be sure that whether you are looking for a family car, a sedan or a prestige car for your business or leisure trips, we have the vehicle to meet your needs, and you can book it online now. '}</p>`
+const listing = `<h1>Vozový park</h1>${Array.from({ length: 8 }, (_, i) => `<p>Škoda Octavia ${i} · Nižšia stredná trieda · Manuálna prevodovka · Klimatizácia · Objednať teraz</p>`).join('')}`
+// a short English sentence on a Slovak page: Language of Parts (3.1.2), not the page's language
+const aside = `${slovak}<p lang="en">We also speak English: call us and we will help you with your booking.</p>`
+const passages = site({
+  '/fleetguide': html('', `${menu}${listing}${seo}`, 'sk'),
+  '/o-nas': html('', aside, 'sk'),
+})
+const chrome = site({ '/en': html('', `${menu}${english}${english}`, 'sk') })
+afterAll(() => [passages, chrome].forEach(s => s.server.stop(true)))
+
+test("a Slovak page under an English passage of about its own length is an error: the check can't tell which it uses most", async () => {
+  const outcome = await htmlLang(passages.ctx())
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain("can't tell which language the page uses most on /fleetguide")
+  expect(outcome.evidence).not.toContain('/o-nas')
+})
+
+test("junk: an English page in Slovak chrome (a menu full of č and ž) still fails: letters don't count, only common words", async () => {
+  expect(await htmlLang(chrome.ctx())).toMatchObject({
+    state: 'fail',
+    evidence: expect.stringContaining('/en: lang="sk", but the copy reads as English (en)'),
+  })
+})
+
+// two Slovak sentences, then English prose that repeats its words: the detector, which counts a word at most 3 times,
+// still picks Slovak, but English writes about three times as many of the page's common words
+const mostlyEnglish = `${slovak}<p>${'The car and the van and the bus. '.repeat(12)}</p>`
+const narrow = site({ '/': html('', mostlyEnglish, 'sk') })
+afterAll(() => narrow.server.stop(true))
+
+test('a page whose declared language narrowly wins the detector is still weighed: English writing over twice as much fails', async () => {
+  expect(await htmlLang(narrow.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/: lang="sk", but the copy reads as English (en)') })
+})
+
 describe('manual', () => {
+  test('a met result says a close neighbour of the declared language is left to a person', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('Czech declared sk')]))
+  })
   test('a met result still lists what a person checks: carry their own lang', async () => {
     expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('carry their own lang')]))
   })

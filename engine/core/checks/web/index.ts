@@ -21,8 +21,8 @@ export {
   spread,
 } from './crawl.ts'
 export { BROWSER_UA, CRAWLER_UA, sameForUa, Unverifiable } from './cloaking.ts'
-export { ffprobe, imageSize, KIND_OF, mp4Info, sniff, videoInfo } from './media.ts'
-export type { ImageSize, Sniffed, VideoInfo } from './media.ts'
+export { ffprobe, imageSize, KIND_OF, mp4Info, pngPixels, sniff, videoInfo } from './media.ts'
+export type { ImageSize, Pixels, Sniffed, VideoInfo } from './media.ts'
 export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, propertyText, shownOn, visibleText } from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'

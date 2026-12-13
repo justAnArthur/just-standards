@@ -1,5 +1,5 @@
 id: keyboard
-version: 4
+version: 5
 title: The keyboard reaches the navigation and forms, with visible focus
 label: keyboard
 why: >-
@@ -8,7 +8,7 @@ why: >-
 applies_to: [website, webapp]
 group: interaction
 tags: [accessibility]
-severity: must
+severity: should
 strength: substance
 scope: home
 layer: ui
@@ -33,6 +33,11 @@ basis:
       url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
       type: spec
       section: "9.2.1.1, 9.2.1.2, 9.2.4.7"
+  practice:
+    why: "WCAG 2.4.7 asks for a visible focus indicator and sets no measure, so how large a change counts is ours. A thin ring or line counts when its lightness (CIE L*) moves by 15 or more, along three sides or across the control; a fill over most of the control, or a bar along one side with a fill inside, counts when its colour (CIEDE2000) moves by 10 or more, as a whole-control fill shows by its colour (GOV.UK's grey button turning yellow, a lightness change of about 10); a change an eye can tell that reaches neither floor goes to a person (manual), never pass or fail; only no noticeable change fails. Lightness is what luminance contrast measures, at a lower bar than 2.4.13's 3:1 (AAA), which fails focus styles anyone sees (nhs.uk's pale blue button turning yellow with a dark bar: 1.1:1, yet its bar and text move 23.5). The bar stops what nearly nobody sees: a yellow ring on white (#ffff00, 2.9; #ffeb3b, 7.9) and a ring a shade off the page (#f2f2f2, 4.5)."
+    references:
+      - title: "W3C: Understanding WCAG 2.2 SC 2.4.13 Focus Appearance"
+        url: "https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html"
 runs_on: anonymous
 cost: free
 interval: weekly
@@ -41,6 +46,7 @@ manual:
   - 'focus isn''t hidden behind a sticky header or a banner (WCAG 2.4.11)'
   - 'menus, dialogs and date pickers work with the keyboard: Escape closes, arrows move, focus returns'
   - 'controls beyond the header and the first two screens'' forms, and pages other than the home page'
+  - 'the cookie banner''s own Tab order and visible focus: the check closes it first so that Tab reaches the page, yet it is part of the page while it shows (WCAG conformance requirement 2)'
 check:
   kind: browser
   pages: [/]

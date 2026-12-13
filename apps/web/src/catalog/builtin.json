@@ -1,7 +1,7 @@
 [
  {
   "id": "accessibility",
-  "version": 9,
+  "version": 10,
   "title": "Accessibility",
   "description": "Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core's rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).",
   "kind": "outcome",
@@ -437,7 +437,7 @@
    },
    {
     "id": "image-alternatives",
-    "version": 3,
+    "version": 4,
     "title": "Every image says what it is, or is marked decorative",
     "label": "image names",
     "why": "on every page, an image, SVG or image button with no text alternative is announced as a file name or skipped, so a blind visitor misses what it shows or can't press it (WCAG 1.1.1); `alt-text` then judges what the alt text says",
@@ -450,7 +450,7 @@
      "accessibility",
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -642,7 +642,7 @@
    },
    {
     "id": "form-labels",
-    "version": 3,
+    "version": 4,
     "title": "Every form field has a label",
     "label": "form labels",
     "why": "on every page, a search box, booking field or select without a label is read out as \"edit text\" or \"combo box\": a blind visitor can't tell the pick-up date from the return date, and voice-control users can't name the field (WCAG 4.1.2, 1.3.1, 3.3.2)",
@@ -655,7 +655,7 @@
      "accessibility",
      "conversion"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -705,7 +705,10 @@
      "errors are named in text next to the field and suggest a fix (WCAG 3.3.1, 3.3.3), which needs a form sent",
      "required fields are marked in text, not by colour or an asterisk alone",
      "status messages (\"Added to basket\", \"3 results\") are announced (WCAG 4.1.3)",
-     "forms behind a click (a booking step, a login) that the check doesn't open"
+     "forms behind a click (a booking step, a login) that the check doesn't open",
+     "a booking, a payment or an account change can be checked and corrected, or undone, before it is final (WCAG 3.3.4)",
+     "a later step doesn't ask again for what the visitor already entered, or offers it to pick (WCAG 3.3.7)",
+     "a control that does the same on every page is labelled the same way (WCAG 3.2.4)"
     ],
     "requires": [],
     "intrusive": false,
@@ -872,7 +875,7 @@
    },
    {
     "id": "markup",
-    "version": 3,
+    "version": 4,
     "title": "The markup says what each part is",
     "label": "markup",
     "why": "on every page, invalid ARIA, lists and tables that aren't built as lists and tables, a label given twice or a language change marked with a made-up code make a screen reader announce the wrong role, skip content or read it in the wrong voice (WCAG 1.3.1, 4.1.2, 3.1.2, 1.4.12)",
@@ -940,7 +943,7 @@
        "title": "axe-core: rule descriptions and their WCAG success criteria",
        "url": "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md",
        "type": "official-docs",
-       "section": "aria-*, duplicate-id-aria, list, listitem, definition-list, dlitem, td-headers-attr, th-has-data-cells, frame-title-unique, form-field-multiple-labels, label-content-name-mismatch, valid-lang, avoid-inline-spacing"
+       "section": "aria-*, duplicate-id-aria, list, listitem, definition-list, dlitem, td-headers-attr, th-has-data-cells, frame-title-unique, form-field-multiple-labels, valid-lang, avoid-inline-spacing"
       }
      ]
     },
@@ -951,7 +954,8 @@
      "headings and landmarks follow the page's visual structure and describe their section (WCAG 1.3.1, 2.4.6)",
      "the reading order matches the visual order (WCAG 1.3.2)",
      "custom widgets (tabs, accordions, menus, carousels) behave as their ARIA role promises, not only carry the attributes",
-     "text keeps working with larger line, letter and word spacing set by the visitor's own style sheet (WCAG 1.4.12)"
+     "text keeps working with larger line, letter and word spacing set by the visitor's own style sheet (WCAG 1.4.12)",
+     "each control's name holds the words of its visible label, in order (WCAG 2.5.3): axe's label-content-name-mismatch fails names that only add a separator between them, which the ACT rule it implements passes, so a person checks it"
     ],
     "requires": [],
     "intrusive": false,
@@ -1002,7 +1006,6 @@
          "duplicate-id-aria",
          "form-field-multiple-labels",
          "frame-title-unique",
-         "label-content-name-mismatch",
          "list",
          "listitem",
          "td-headers-attr",
@@ -1186,7 +1189,7 @@
    },
    {
     "id": "html-lang",
-    "version": 6,
+    "version": 7,
     "title": "Every page declares the language it is written in",
     "label": "lang",
     "why": "screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice",
@@ -1200,7 +1203,7 @@
      "i18n",
      "seo"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "crawl",
     "implies": [],
@@ -1241,7 +1244,8 @@
     "interval": "weekly",
     "manual": [
      "passages in another language carry their own lang (WCAG 3.1.2)",
-     "pages with too little text, or in a language the detector doesn't know, where only the tag's form is checked"
+     "pages with too little text, or in a language the detector doesn't know, where only the tag's form is checked",
+     "a page in a close neighbour of its declared language (Czech declared sk, Danish declared nb): the check never tells them apart"
     ],
     "requires": [],
     "intrusive": false,
@@ -1280,7 +1284,7 @@
    },
    {
     "id": "viewport",
-    "version": 5,
+    "version": 6,
     "title": "The page fits the phone and can be zoomed",
     "label": "viewport",
     "why": "without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page",
@@ -1292,7 +1296,7 @@
     "tags": [
      "accessibility"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "format",
     "scope": "crawl",
     "implies": [],
@@ -1362,7 +1366,7 @@
    },
    {
     "id": "keyboard",
-    "version": 4,
+    "version": 5,
     "title": "The keyboard reaches the navigation and forms, with visible focus",
     "label": "keyboard",
     "why": "many disabled visitors (and power users) never touch a mouse; when Tab skips the menu or the booking form, or focus is invisible, they cannot book at all (WCAG 2.1.1, 2.1.2, 2.4.7)",
@@ -1374,7 +1378,7 @@
     "tags": [
      "accessibility"
     ],
-    "severity": "must",
+    "severity": "should",
     "strength": "substance",
     "scope": "home",
     "implies": [],
@@ -1410,7 +1414,16 @@
        "type": "spec",
        "section": "9.2.1.1, 9.2.1.2, 9.2.4.7"
       }
-     ]
+     ],
+     "practice": {
+      "why": "WCAG 2.4.7 asks for a visible focus indicator and sets no measure, so how large a change counts is ours. A thin ring or line counts when its lightness (CIE L*) moves by 15 or more, along three sides or across the control; a fill over most of the control, or a bar along one side with a fill inside, counts when its colour (CIEDE2000) moves by 10 or more, as a whole-control fill shows by its colour (GOV.UK's grey button turning yellow, a lightness change of about 10); a change an eye can tell that reaches neither floor goes to a person (manual), never pass or fail; only no noticeable change fails. Lightness is what luminance contrast measures, at a lower bar than 2.4.13's 3:1 (AAA), which fails focus styles anyone sees (nhs.uk's pale blue button turning yellow with a dark bar: 1.1:1, yet its bar and text move 23.5). The bar stops what nearly nobody sees: a yellow ring on white (#ffff00, 2.9; #ffeb3b, 7.9) and a ring a shade off the page (#f2f2f2, 4.5).",
+      "references": [
+       {
+        "title": "W3C: Understanding WCAG 2.2 SC 2.4.13 Focus Appearance",
+        "url": "https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html"
+       }
+      ]
+     }
     },
     "runs_on": "anonymous",
     "cost": "free",
@@ -1419,7 +1432,8 @@
      "the focus order follows the meaning of the page (WCAG 2.4.3)",
      "focus isn't hidden behind a sticky header or a banner (WCAG 2.4.11)",
      "menus, dialogs and date pickers work with the keyboard: Escape closes, arrows move, focus returns",
-     "controls beyond the header and the first two screens' forms, and pages other than the home page"
+     "controls beyond the header and the first two screens' forms, and pages other than the home page",
+     "the cookie banner's own Tab order and visible focus: the check closes it first so that Tab reaches the page, yet it is part of the page while it shows (WCAG conformance requirement 2)"
     ],
     "requires": [],
     "intrusive": false,
@@ -1794,10 +1808,20 @@
   "verified": false,
   "changelog": [
    {
-    "version": 9,
+    "version": 10,
     "date": "2026-12-13",
     "change": "fixed-false-positive",
-    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: contrast v3, control-names v3, focusable-content v3, form-labels v3, image-alternatives v3, input-purpose v3, keyboard v4, markup v3, media v3, reduced-motion v3, reflow v4, skip-link v4, target-size v3."
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: contrast v3, control-names v3, focusable-content v3, form-labels v4, image-alternatives v4, input-purpose v3, keyboard v5, markup v4, media v3, reduced-motion v3, reflow v4, skip-link v4, target-size v3."
+   },
+   {
+    "version": 9,
+    "date": "2026-12-13",
+    "change": [
+     "severity",
+     "fixed-false-positive",
+     "editorial"
+    ],
+    "notes": "Severity: image-alternatives v3, form-labels v3, keyboard v4, viewport v6 and html-lang v7 are should in v1, back to must when each has the labels: a must needs zero false 'not met' on at least 5 confirmed met and 5 confirmed not-met sites, and an independent check of the labels confirmed no met site for image-alternatives and form-labels, 2 not-met sites for viewport, 1 for html-lang, and found false 'not met' in keyboard v3. contrast (19 met, 11 not met) and control-names (8 met, 8 not met) reach it, and the check agrees with every one of them, so they stay must. Fixed false positives: keyboard v4 counts a thin ring or line as focus when a colour's lightness moves by 15 or more, and a fill over most of the control (or a bar along one side with a fill inside) when its colour moves by CIEDE2000 10 or more (GOV.UK's grey button turning yellow); a change an eye can tell that reaches neither gives manual, with its numbers, never pass or fail, and only no noticeable change fails (CIE L*; WCAG 2.4.7 sets no measure, so the floor is a practice in the item's basis: 2.4.13's 3:1 failed nhs.uk's yellow focus, a colour distance passed a yellow ring on white), the same for pixels and styles, colours composited over what is behind them and styles not trusted over a background image; a ring needs 3 sides of a band up to 24 px out, or as many as the viewport leaves room for (at least 2), each changed along as many columns or rows as the straight, visible run of the element's side (at least half of it and 4 px, so a badge is no ring), or a line across the control inside it; a style counts on the element, its parent or first child while it is in view; it stops looking after 45 s so the visit finishes, and gives error for stops it couldn't judge (still moving, never held still, or past the time); it looks for focus once the element is at rest (a page that scrolls smoothly, a carousel a script slides), on every stop the engine records, inside a web component's shadow root, and inside the control's own box (an icon that changes colour); it leaves the page at the top as it found it, so a header that folds its links away while scrolled shows them again before the engine's Tab run; it doesn't count as header controls a shortcut link parked beside the page or the other options of a roving-tabindex group; a stop the page rendered again after the check looked at it is error, not 'no visible focus' (orange.sk, telekom.sk, alza.sk, ikea.com, deque.com, ryanair.com, martinus.sk, lidl.sk). html-lang v7 judges the language a page uses most (WCAG 3.1.1) (a page in a close neighbour of its declared language, Czech declared sk, is listed as manual: the check never tells them apart), weighing the declared language against every other the detector knows (bar its close neighbours), whichever reads clearest, and counting each language's own common words alike: it passes when the declared language writes at least as many, fails when another writes twice as many, and in between is an error, never a pass (europcar.sk, which v5 failed, is now such an error); a short passage in another language is 3.1.2, a person's. markup v3 no longer runs label-content-name-mismatch: it fails names that hold the visible words in order with a separator between them, which the ACT rule for WCAG 2.5.3 it implements (2ee8b8) passes (bbc.co.uk); 2.5.3 is on markup's manual list. Editorial: a failure inside the cookie banner counts (WCAG conformance requirement 2, full pages), said in the recipes of contrast, control-names, image-alternatives and form-labels, and keyboard lists the banner's own focus as manual; form-labels lists WCAG 3.2.4, 3.3.4 and 3.3.7 as manual."
    },
    {
     "version": 8,

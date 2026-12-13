@@ -82,6 +82,21 @@ export function detectLanguage(text: string, among: string[] = DETECTABLE, margi
   return { language: best.language, hits: best.hits, ...(next ? { runnerUp: next } : {}) }
 }
 
+/**
+ * How many words of `text` only `a` explains and how many only `b` does: occurrences of a language's common words the
+ * other language doesn't share, every occurrence counted. The same kind of evidence for both, so neither leans ahead (a
+ * letter only one alphabet has would count for Slovak and never for English). It weighs how much of a page each
+ * language writes; `detectLanguage` tells which language reads clearest. Both must be languages the detector knows
+ * (`DETECTABLE`).
+ */
+export function languageWords(text: string, a: string, b: string): Record<string, number> {
+  for (const language of [a, b]) if (!STOPWORDS[language]) throw new Error(`languageWords: ${language} is not a language the detector knows`)
+  const common = (language: string) => new Set([...(STOPWORDS[language] ?? []), ...(SHARED[language] ?? [])])
+  const [ofA, ofB] = [common(a), common(b)]
+  const words = text.toLowerCase().match(/\p{L}+/gu) ?? []
+  return { [a]: words.filter(word => ofA.has(word) && !ofB.has(word)).length, [b]: words.filter(word => ofB.has(word) && !ofA.has(word)).length }
+}
+
 /** Languages close enough that a short text of one reads as another: Norwegian, Danish and Swedish; Czech and Slovak. */
 const CLOSE = [
   ['nb', 'nn', 'no', 'da', 'sv'],
