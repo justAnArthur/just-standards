@@ -87,6 +87,33 @@ describe('crawl', () => {
   })
 })
 
+describe('a page that leaves the site', () => {
+  // the sitemap lists /account, which redirects to the sign-in page of another host: not the site's page
+  const signIn = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => new Response('<html><body>Sign in</body></html>', { headers: { 'content-type': 'text/html' } }),
+  })
+  const shop = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { origin, pathname } = new URL(request.url)
+      if (pathname === '/robots.txt') return new Response(`Sitemap: ${origin}/sitemap.xml`)
+      if (pathname === '/sitemap.xml')
+        return new Response(`<urlset>${['/', '/a', '/account'].map(p => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`)
+      if (pathname === '/account') return Response.redirect(`http://127.0.0.1:${signIn.port}/login`, 302)
+      return new Response(page(`Page ${pathname}`), { headers: { 'content-type': 'text/html' } })
+    },
+  })
+  afterAll(() => [signIn, shop].forEach(s => s.stop(true)))
+
+  test('is left out of the sample, and the evidence says how many and why', async () => {
+    const outcome = await run({ kind: 'crawl', pages: 5, expect: [{ select: 'title' }] }, asset({ url: `http://localhost:${shop.port}` }))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('1 crawled page left out: it redirects to another host (/account → 127.0.0.1)')
+  })
+})
+
 describe('dns', () => {
   test('one record of a name that holds is enough; TXT parts are joined', async () => {
     const outcome = await run(

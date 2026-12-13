@@ -1,5 +1,5 @@
 id: descriptions
-version: 2
+version: 3
 title: Every page has its own description
 label: descriptions
 why: search engines show the description under the title when it fits the query; a missing or shared one gets replaced by a random snippet
@@ -31,5 +31,5 @@ check:
       unique: true
       not_matches: 'lorem ipsum|dolor sit amet'
       differs_from:
-        - { select: head > title }
+        - { select: 'head > title, html > title' }
         - { select: 'meta[property="og:site_name"]', attr: content }
