@@ -63,7 +63,13 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
     name: 'Pirsch',
     pageview: ({ host, path, sent }) => /\/(hit|p\/pv|api\/v1\/hit)$/.test(path) && (on(host, 'pirsch.io') || /identification_code|[?&]code=/.test(sent)),
   },
-  { name: 'Vercel Analytics', pageview: ({ path }) => /\/insights\/view$/.test(path) },
+  // /_vercel/insights/view or a basePath's /<prefix>/insights/view; @vercel/analytics 2 posts to /<16-hex>/view, its body
+  // the page (`o`) and the script's version (`sv`)
+  {
+    name: 'Vercel Analytics',
+    pageview: ({ path, sent }) =>
+      /\/insights\/view$/.test(path) || (/^\/[0-9a-f]{16}\/view$/.test(path) && /"o"\s*:\s*"https?:/.test(sent) && /"sv"\s*:/.test(sent)),
+  },
   { name: 'Cloudflare Web Analytics', pageview: ({ path }) => /\/cdn-cgi\/rum$/.test(path) },
 ]
 
@@ -73,11 +79,13 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
  * working setup from a broken one: couldn't measure, never pass or fail.
  */
 export const SILENT_FOR_BOTS: { name: string; loader(hit: Hit): boolean }[] = [
-  // /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, or Vercel's own script hosts
+  // /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, @vercel/analytics 2's /<16-hex>/script.js,
+  // or Vercel's own script hosts
   {
     name: 'Vercel Analytics',
     loader: ({ host, path }) =>
       /\/insights\/script(\.debug)?\.js$/.test(path) ||
+      /^\/[0-9a-f]{16}\/script\.js$/.test(path) ||
       ((on(host, 'vercel-scripts.com') || on(host, 'vercel-insights.com')) && /\/script(\.debug)?\.js$/.test(path)),
   },
 ]
