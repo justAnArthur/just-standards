@@ -1,5 +1,5 @@
 id: link-text
-version: 1
+version: 2
 title: Internal links say where they lead
 label: link text
 why: search engines and AI agents read a link's text as what the page behind it is about; "read more", "click here" or a link with nothing to read tells them nothing, and leaves the target page without a description of it from the site itself

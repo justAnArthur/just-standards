@@ -1,5 +1,5 @@
 id: sharing
-version: 7
+version: 9
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
@@ -12,6 +12,14 @@ items:
   # tags
   - og-tags
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (og-image, og-image-shape, og-tags) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 8
+    date: 2026-12-12
+    change: [severity, tightened]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: og-tags v5 (6 met, 1 not met). og-image stays must: 6 confirmed met and 9 not met, no false positive. og-image v5 (tightened): a picture that answered 401 or 403 to the checker is left to a person (manual: a platform's share preview), never a pass; the evidence says which pictures were read."
   - version: 7
     date: 2026-12-12
     change: editorial

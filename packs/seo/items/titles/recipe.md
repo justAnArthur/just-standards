@@ -2,6 +2,8 @@
 The check passes on the PR's preview, and every crawled page has its own `<title>` in `<head>`: what the page is first, then the brand (`Škoda Octavia Combi rental · Avis`), never the site name alone on an inner page, a placeholder, or one template title on most pages.
 Google sets no length limit and cuts the title link to fit the device: titles out of 10–70 characters, and a title two pages share, are reported under "to improve". Keep to 10–70 so the subject and the brand survive the cut.
 
+A page served as a shell that JavaScript draws, its title too, is left to a person (`manual`): Google renders JavaScript and reads a title a script sets, but the check reads the HTML as served. Serving the title in the HTML settles it for every reader, Google's renderer, AI crawlers and link previews alike.
+
 ## Make what is missing
 - **Static pages** (contact, about, fleet): write the title from the page's own `h1` and first paragraph.
 - **Collections** (cars, branches, posts): one template per collection from the document's own fields (`<model> rental`, `<branch city> branch`, the post's headline), plus the brand suffix. A CMS SEO title, when set, wins over the template.

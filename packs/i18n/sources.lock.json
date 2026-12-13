@@ -15,8 +15,8 @@
     ]
   },
   "https://developers.google.com/search/docs/specialty/international/managing-multi-regional-sites": {
-    "sha256": "8b28e199f3efe09b987041cc0c78b3769f34d4fdb90bc1fb6117a1902adf87de",
-    "checked_at": "2026-12-06T22:26:39.829Z",
+    "sha256": "d4eca9bbef2992428be0cd9a7a61e319f1853875ddef59ecaba7075048749571",
+    "checked_at": "2026-12-12T22:09:58.678Z",
     "items": [
       "i18n/copy-language",
       "i18n/switcher"

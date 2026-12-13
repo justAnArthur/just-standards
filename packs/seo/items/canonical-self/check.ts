@@ -1,5 +1,5 @@
-import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
-import { htmlPages, pool, some } from 'just-standards/sdk/seo'
+import { type Context, crawl, get, hostOf, local, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { htmlPages, PAGES, pool, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
 
 /** Pages fetched again with a tracking parameter, to see whether the canonical drops it or echoes the request. */
@@ -86,11 +86,30 @@ async function echoes(page: Page) {
 }
 
 /**
+ * The crawled pages to judge: the pages held to page standards, and the pages found by a link that those leave out for
+ * naming another page as canonical, the very pages this item is about. A page asking for noindex stays out: its canonical
+ * folds nothing into the index.
+ */
+async function canonicalPages(ctx: Context): Promise<Page[] | Outcome> {
+  const kept = await htmlPages(ctx)
+  if (!Array.isArray(kept)) return kept
+  const all = await crawl(ctx.asset.url as string, PAGES)
+  const left: Page[] = []
+  for (const page of all) {
+    // a link that lands on another host (an SSO login) leaves the site; on a preview, production's URLs are the preview's
+    if (kept.includes(page) || !page.html || page.status !== 200 || hostOf(local(page.final)) !== hostOf(local(ctx.asset.url as string))) continue
+    const robots = (await select(page.html, 'meta[name="robots" i]')).map(tag => tag.attrs.content ?? '').join(',')
+    if (!/noindex|(^|,)\s*none\s*(,|$)/i.test(`${robots},${page.headers.get('x-robots-tag') ?? ''}`)) left.push(page)
+  }
+  return [...kept, ...left]
+}
+
+/**
  * Every crawled page that names a canonical names itself (or its URL without the query), once, and a page asked for with a
  * tracking parameter still names the clean URL. A page without a canonical is noted, not failed.
  */
 export default async function canonicalSelf(ctx: Context): Promise<Outcome> {
-  const pages = await htmlPages(ctx)
+  const pages = await canonicalPages(ctx)
   if (!Array.isArray(pages)) return pages
   const problems: string[] = []
   const notes = new Map<string, string[]>()

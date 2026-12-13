@@ -53,9 +53,10 @@ test('noindex in any case, and x-robots-tag none, fail', async () => {
   expect(outcome.evidence).toContain('/header: X-Robots-Tag: none')
 })
 
-test('a noindex page reached by links alone is no page to judge, and a refusal to Googlebot tells nothing', async () => {
+test('a noindex page reached by links alone is no page to judge, and a refusal to Googlebot leaves it to a person', async () => {
   const outcome = await check(purposeful)
-  expect(outcome.state).toBe('pass')
+  expect(outcome.state).toBe('manual')
+  expect(outcome.evidence).toContain('URL Inspection')
   expect(outcome.evidence).toContain('2 of 2 pages are the home page or in the sitemap')
   expect(outcome.evidence).toContain("1 refused to the checker's address (not judged)")
 })

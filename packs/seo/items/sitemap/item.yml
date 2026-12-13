@@ -1,5 +1,5 @@
 id: sitemap
-version: 3
+version: 4
 title: The sitemap lists every page, once, live and spelled one way
 label: sitemap
 why: a sitemap is how search engines find pages its links don't reach soon; one full of redirects, 404s or staging hosts wastes crawl budget, one that leaves pages out finds them late, and one that spells a page several ways splits its ranking. A small site that links every page may do without one, so this is a should

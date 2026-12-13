@@ -119,6 +119,18 @@ async function linkProblem(url: string, home: string, missing: string | undefine
 }
 
 /**
+ * The llms.txt files that may cover `asset`, most specific first: the spec puts one at the root or at any subpath, each
+ * covering the URLs under its path, and has an agent use the most specific one.
+ */
+export function llmsCandidates(asset: string) {
+  const url = new URL(asset)
+  const parts = url.pathname.split('/').filter(Boolean)
+  // a path ending in a file name (no trailing slash) lives in its folder
+  if (!url.pathname.endsWith('/')) parts.pop()
+  return parts.map((_, i) => new URL(`/${parts.slice(0, parts.length - i).join('/')}/llms.txt`, url).href).concat(new URL('/llms.txt', url).href)
+}
+
+/**
  * /llms.txt is a real map of the site: a text file (not a page the router serves for any path) under 100,000 characters,
  * whose `# H1` names the site, whose links (relative ones resolved against its `Base URL:` line, else its own URL) point at
  * the site's own pages that answer 200 with a page of their own (not the home page, not a soft 404), and which links at
@@ -129,16 +141,26 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
   if (!(page instanceof Response)) return page
   const home = page.url || (ctx.asset.url as string)
   const homeHtml = await page.text()
-  const url = resolve('/llms.txt', ctx.asset.url as string)
+  let url = ''
   let text: string
   try {
-    const response = await get(url)
-    const blocked = challenged(response)
-    if (blocked) return { state: 'error', evidence: blocked }
-    if (response.status !== 200) {
-      await response.body?.cancel()
-      return { state: 'fail', evidence: `${url} answered ${response.status}` }
+    // the most specific file that covers the asset: under its own path first, then each parent's, up to the root
+    const candidates = llmsCandidates(ctx.asset.url as string)
+    let response: Response | undefined
+    const missing: string[] = []
+    for (const candidate of candidates) {
+      const answer = await get(candidate)
+      const blocked = challenged(answer)
+      if (blocked) return { state: 'error', evidence: blocked }
+      if (answer.status === 200) {
+        url = candidate
+        response = answer
+        break
+      }
+      await answer.body?.cancel()
+      missing.push(`${candidate} answered ${answer.status}`)
     }
+    if (!response) return { state: 'fail', evidence: missing.join('; ') }
     const bytes = new Uint8Array(await response.arrayBuffer())
     const format = sniff(bytes)
     if (format !== 'text') return { state: 'fail', evidence: `${url} is ${format === 'empty' ? 'empty' : `${format}`}, not a Markdown text file` }

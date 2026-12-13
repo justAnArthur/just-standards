@@ -1,5 +1,5 @@
 id: snippets
-version: 1
+version: 2
 title: Search engines may show and quote the pages' text
 label: snippets
 why: nosnippet (or max-snippet:0) in a robots tag or header, or data-nosnippet around the main content, leaves the page without a text snippet in search and, as Google says, keeps its text out of AI Overviews and AI Mode; it is often left from a template or an SEO plugin's setting rather than chosen

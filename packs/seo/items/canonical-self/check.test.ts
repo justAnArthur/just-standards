@@ -40,7 +40,15 @@ const thin = site({
     ),
   '/thanks': o => html(canonical(`${o}/`), `${layout}<h1>Thanks</h1>`),
 })
-afterAll(() => [good, echoing, wrong, weaker, thin].forEach(s => s.server.stop(true)))
+// a post found by a link alone, whose canonical names a URL that answers 404 (a slug typed wrong)
+const typo = site(
+  {
+    '/': o => html(canonical(`${o}/`), '<a href="/simple-architectures/">Simple architectures</a>'),
+    '/simple-architectures/': o => html(canonical(`${o}/simple-architecture`), '<h1>Simple architectures</h1>'),
+  },
+  ['/'],
+)
+afterAll(() => [good, echoing, wrong, weaker, thin, typo].forEach(s => s.server.stop(true)))
 
 test('one absolute canonical naming the clean URL passes', async () => {
   expect(await canonicalSelf(good.ctx())).toEqual({
@@ -76,4 +84,11 @@ test('junk: a thin page naming the home page as canonical is another page, thoug
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('/thanks: the canonical is')
   expect(outcome.evidence).toContain('another page than this one')
+})
+
+test('junk: a page found by a link whose canonical names a URL answering 404 fails, though the crawl keeps canonicalised pages out', async () => {
+  const outcome = await canonicalSelf(typo.ctx())
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('/simple-architectures/: the canonical is')
+  expect(outcome.evidence).toContain("which doesn't answer 200 with a page")
 })

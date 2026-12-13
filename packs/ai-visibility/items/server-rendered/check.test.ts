@@ -140,8 +140,16 @@ const withDrawn = serve({
   '/blog': page('Blog', 'blog'),
   '/tracking': tracking.replace('</body>', `${drawn}</body>`),
 })
+// more short pages than one visit renders: those left over can't be told from a shell
+const manyShort = serve({
+  '/': html(
+    '<title>Acme</title>',
+    `<main><h1>Acme</h1><p>${words(150, 'home')}</p></main>${['a', 'b', 'c', 'd', 'e', 'f'].map(p => `<a href="/track-${p}">${p}</a>`).join('')}`,
+  ),
+  ...Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map(p => [`/track-${p}`, tracking])),
+})
 afterAll(async () => {
-  for (const s of [junk, hydrated, repeated, good, withShort, withDrawn]) s.stop()
+  for (const s of [junk, hydrated, repeated, good, withShort, withDrawn, manyShort]) s.stop()
   await closeBrowser()
 })
 
@@ -152,6 +160,12 @@ describe.skipIf(!available)('server-rendered', () => {
 
   test('a short page whose whole text is in the HTML (a tracking form) passes: a browser shows no more', async () => {
     expect(await checkItem('ai-visibility/server-rendered', withShort.url('/'))).toMatchObject({ state: 'pass' })
+  })
+
+  test("short pages a visit had no time to render are left to a person: the HTML as served can't tell them from a shell", async () => {
+    const outcome = await checkItem('ai-visibility/server-rendered', manyShort.url('/'))
+    expect(outcome.state).toBe('manual')
+    expect(outcome.evidence).toContain('not rendered in the time a visit has, short as served: /track-')
   })
 
   test('junk: a short page whose copy a script draws after hydration still fails', async () => {
