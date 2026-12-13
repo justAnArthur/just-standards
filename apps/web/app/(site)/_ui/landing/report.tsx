@@ -1,14 +1,15 @@
-// 2. The leaderboard: per kind of site, the three real scans that met the largest share of what was measured.
+// 2. The leaderboard: per kind of site, the three real scans that met the largest share of what was measured. No
+// organisation is named (owner's decision pending): a row is its country, by code and name.
 import { type SiteData, scanDate } from '../../_data/index.ts'
 
-const initials = (name: string) =>
-  name
-    .replace(/^The /, '')
-    .split(/[ &]+/)
-    .filter(word => /^[A-Za-z0-9À-ž]/.test(word))
-    .slice(0, 2)
-    .map(word => word[0]!.toUpperCase())
-    .join('')
+const ONE: Record<string, string> = {
+  studio: 'A studio',
+  shop: 'An online shop',
+  product: 'A product company',
+  public: 'A public body',
+  ngo: 'A non-profit',
+  media: 'A publisher',
+}
 
 export function Report({ data }: { data: SiteData }) {
   const date = scanDate(data)
@@ -43,20 +44,20 @@ export function Report({ data }: { data: SiteData }) {
                     const pct = row.of ? Math.round((100 * row.met) / row.of) : 0
                     const verdict = row.must ? `${row.must} must-have${row.must > 1 ? 's' : ''} not met` : 'no must-have missed'
                     return (
-                      <li className="lb-row" key={row.host}>
+                      <li className="lb-row" key={`${row.cc}-${i}`}>
                         <span className="lb-rank" aria-hidden="true">
                           {i + 1}
                         </span>
                         <span className="lb-logo" aria-hidden="true">
-                          {initials(row.name)}
+                          {row.cc}
                         </span>
-                        <span className="lb-name">{row.name}</span>
+                        <span className="lb-name">{row.country}</span>
                         {row.must > 0 && <i className="sq sq-not_met lb-flag" aria-hidden="true" />}
                         <span className="lb-pct" aria-hidden="true">
                           {pct}%
                         </span>
                         <span className="sr-only">
-                          Rank {i + 1}, {row.name}, {pct}% of the measured checks met, {verdict}
+                          Rank {i + 1}, {ONE[board.kind]} in {row.country}, {pct}% of the measured checks met, {verdict}
                         </span>
                       </li>
                     )
@@ -67,7 +68,8 @@ export function Report({ data }: { data: SiteData }) {
           </ul>
           <p className="lb-note">
             <i className="sq sq-not_met" aria-hidden="true" />
-            Has must-haves not met. {data.scanned} sites scanned on {date}; a share counts met of the checks that could be measured.
+            Has must-haves not met. {data.scanned} sites scanned on {date}, shown by kind and country only; a share counts met of the checks that could be
+            measured.
           </p>
         </div>
       </div>

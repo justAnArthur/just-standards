@@ -13,7 +13,6 @@
 .tip-globe { width: 240px; padding: 8px; max-width: none; }
 .tip-globe .st { color: var(--ink-3); }
 .tip-globe .nm { display: block; padding: 0 4px; font-weight: 500; }
-.tip-globe .dom { display: block; padding: 0 4px; font-size: 12px; color: var(--ink-3); }
 .tip-globe .pct, .tip-globe .st { padding: 0 4px; }
 .tip-globe .pct { display: block; margin-top: 6px; }
 .globe-key { display: flex; gap: 22px; margin: 22px 0 0; font-size: 13px; color: var(--dark-2); }

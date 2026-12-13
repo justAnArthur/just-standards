@@ -1,8 +1,7 @@
 // The globe, on the page's dark band: land drawn as squares, and one square per scanned website, placed in the country
 // its organisation is seated in. Drag (or arrow keys) to turn it; hover a site's square to read its result. It rises
 // and settles as it scrolls in, and turns slowly on its own unless the visitor prefers reduced motion.
-import land from '../_data/globe-land.json' with { type: 'json' }
-import scans from '../_data/scans.json' with { type: 'json' }
+import { globeLand, siteData, siteLabel } from '../_data/index.ts'
 import { tokens } from './theme.ts'
 
 let SITE = ''
@@ -31,6 +30,7 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
   readColors()
   tip.setAttribute('aria-hidden', 'true')
 
+  const land = globeLand()
   const light = window.matchMedia('(max-width: 720px)').matches
   // a phone draws every other land cell; every site is always drawn
   const cells: [number, number][] = []
@@ -38,7 +38,7 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
     if (light && (i / 2) % 2 === 1) continue
     cells.push([land.land[i]! * RAD, land.land[i + 1]! * RAD])
   }
-  const sites = scans.globe
+  const sites = siteData().globe
   const cellRad = land.step * RAD * (light ? 2 : 1)
 
   let W = 0
@@ -215,7 +215,7 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
     draw()
   })
 
-  // ---- the tooltip: the site's name, address, country and result, as the scan read it
+  // ---- the tooltip: what kind of site, where, and its result as the scan read it (no organisation is named)
   function showTip(i: number) {
     const site = sites[i]
     const p = projected.find(q => q.i === i)
@@ -228,10 +228,13 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
     }
     const must = site.must === 0 ? 'no must-have missed' : `${site.must} must-have${site.must > 1 ? 's' : ''} not met`
     tip.replaceChildren(
-      el('b', 'nm', site.name),
-      el('span', 'dom', site.host),
+      el(
+        'b',
+        'nm',
+        siteLabel(site).replace(/^./, c => c.toUpperCase()),
+      ),
       el('span', 'pct', `${site.met} of ${site.of} met`),
-      el('span', 'st', `${site.country} · ${must}`),
+      el('span', 'st', must),
     )
     // below the square, or above it when there is no room; always inside the canvas area
     tip.style.left = `${Math.max(0, Math.min(W - tip.offsetWidth, p.x - tip.offsetWidth / 2))}px`

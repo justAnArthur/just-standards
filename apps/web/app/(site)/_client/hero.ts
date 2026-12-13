@@ -1,10 +1,10 @@
 // The hero: a field of check squares that builds in on load (the intro), keeps re-checking and drifting while you read
 // (idle), and on scroll collapses into one square that becomes a glyph in the next headline (the transition). Each
 // square is one real finding from the scans in scans.json: its check, its state and the site it was read on.
-// scans.json is checked against its schema when it is written (scripts/site-data.ts) and when the page renders
-import scans from '../_data/scans.json' with { type: 'json' }
+// The data comes through _data/index.ts, checked against its schema here too; a site is named only by kind and country.
+import { siteData, siteLabel } from '../_data/index.ts'
 
-const { cloud } = scans
+const { cloud } = siteData()
 
 type State = 'met' | 'not_met' | 'manual' | 'couldnt_measure'
 const STATES: State[] = ['met', 'not_met', 'manual', 'couldnt_measure']
@@ -401,11 +401,12 @@ export function startHero({ reduced }: { reduced: boolean }) {
     const finding = findings[s.finding]!
     const item = cloud.items[finding.item]
     if (!item) return hideTip()
+    const site = cloud.sites[finding.site]
     const title = document.createElement('b')
     title.textContent = item.title
     const st = document.createElement('span')
     st.className = 'st'
-    st.textContent = `${AREA_WORDS[item.area] ?? item.area} · ${SEVERITY_WORDS[item.severity] ?? item.severity} · ${STATE_WORDS[finding.state]} · ${cloud.sites[finding.site] ?? ''}`
+    st.textContent = `${AREA_WORDS[item.area] ?? item.area} · ${SEVERITY_WORDS[item.severity] ?? item.severity} · ${STATE_WORDS[finding.state]} · ${site ? siteLabel(site) : ''}`
     tip.replaceChildren(title, st)
     tip.style.left = `${Math.min(W - 316, Math.max(16, s.x + s.size / 2 - 150))}px`
     tip.style.top = s.y > H / 2 ? `${s.y - 10 - 60}px` : `${s.y + s.size + 10}px`
