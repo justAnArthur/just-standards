@@ -4,6 +4,26 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **`publicBody(url, html)`** from `just-standards/sdk/legal` (additive): whether a site is a public body's, and what
+  says so: a government domain (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`, `gob.mx`, `go.jp`, `admin.ch`, `bund.de`,
+  `europa.eu`, `.gov`, `.mil`), or the page's own JSON-LD declaring a `GovernmentOrganization` (never one nested as a
+  partner or funder); undefined otherwise.
+- **`legalNames(text, brands?)`** (additive argument): a name in lower case before its legal form (`bergfex GmbH`)
+  counts when one of its words is one of `brands`; without them the result is unchanged. `Société anonyme`, `Société
+  par actions simplifiée`, `Sociedad Anónima` and `Sociedad Limitada` are legal forms (behaviour change).
+- **`companyIds` reads more register labels** (behaviour change): `Company ID`, `Company code`, `Registration ID` and
+  `code`, `Registered (company) number`, `Registry code`, `Registrikood`, `Business ID`, `ID No`, `Įmonės kodas`,
+  `Firmenbuchnummer` (as `Firmenbuch`) and an Austrian `FN` with its check letter (`293157p`), `RCS de Paris sous le n°
+  …`, and a Czech IČO grouped `031 27 371`. `lawful-eu/company` and `lawful-eu/privacy` read them.
+- **`legalPages` picks the imprint by what names it** (behaviour change): a link whose text names an imprint or legal
+  notice (`Impressum`, `Legal notice`, `Mentions légales`, `Aviso legal`…), else one whose path ends in such a segment
+  (`/imprint`), else an about page by the link's whole text (`About us`) or its last path segment (`/about-us`). It took
+  the first link whose text or path held `about` or `impressum` anywhere: an article, `/impressum/autor-1`. `IMPRINT`
+  is unchanged. `lawful-eu/company` and `lawful-de/dispute-resolution` read the imprint.
+- **`jurisdiction_by` in item.yml** (`audience` | `establishment`): see packs/README.md, "Jurisdictions". The detected
+  jurisdiction's signals now include another country's domain (`.jp`, `.br`) as outside the EU, never a ccTLD sold as a
+  generic one (`.io`, `.co`, `.ai`, `.me`, `.tv`…).
+
 - **A refusal of the checker is couldn't measure, never not met** (behaviour change). `refused(status, headers?)` and
   `refusal(response)` from `just-standards/sdk/firewall` (additive): whether the host refused the checker (a 401, 403 or
   429, or an error a firewall marks as a challenge), and why, for the evidence. `challenged` is unchanged: it still

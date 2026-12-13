@@ -1,5 +1,18 @@
 import { expect, test } from 'bun:test'
-import { cfDecode, emailsOf, legalNames, names, readLanguage, rendersInBrowser, validCvr, validIco, validVat, vatCandidate } from './legal.ts'
+import {
+  cfDecode,
+  companyIds,
+  emailsOf,
+  legalNames,
+  names,
+  publicBody,
+  readLanguage,
+  rendersInBrowser,
+  validCvr,
+  validIco,
+  validVat,
+  vatCandidate,
+} from './legal.ts'
 
 test('IČO, CVR and VAT numbers by their format and check digits', () => {
   expect(['31322832', '35 763 469', '00151742'].map(validIco)).toEqual([true, true, true])
@@ -46,4 +59,49 @@ test('readLanguage trusts <html lang> unless the page is plainly in the language
   ).toBe('en')
   expect(await rendersInBrowser('<html><body><div id="root"></div><script src="/app.js"></script></body></html>')).toBe(true)
   expect(await rendersInBrowser('<html><body><a href="/impressum">Impressum</a></body></html>')).toBe(false)
+})
+
+// as the real sites of the 2026-12-13 scans write them (sygic.com, manufaktura.cz, plausible.io, bergfex.at, lemonde.fr)
+test('register numbers under the labels real imprints use, and a Czech IČO grouped 3-2-3', () => {
+  const ids = (text: string) => companyIds(text).map(id => `${id.label} ${id.number}`)
+  expect(ids('Registered in the Commercial Register of the City Court Bratislava III Company ID: 35 892 030 VAT ID: SK2021849005')).toEqual([
+    'Company ID 35 892 030',
+  ])
+  expect(ids('MANUFAKTURA s.r.o., Melantrichova 970/17 IČO: 031 27 371 DIČ: CZ03127371')).toEqual(['IČO 031 27 371'])
+  expect(ids('Plausible Insights OÜ Registration number: 14709274 VAT number: EE102324299')).toEqual(['Registration number 14709274'])
+  expect(ids('Registry code 14532901. Business ID 1234567-8. ID No. 12345678. Registered number 01234567.')).toEqual([
+    'Registry code 14532901',
+    'Business ID 1234567-8',
+    'ID No 12345678',
+    'Registered number 01234567',
+  ])
+  expect(ids('UID-Nummer: ATU63421700 Firmenbuchnummer: 293157p Firmenbuchgericht: Graz; FN 293157 p')).toEqual(['Firmenbuch 293157p', 'FN 293157 p'])
+  expect(ids('Immatriculée au RCS de Paris sous le n ° 433 891 850 Dont le siège')).toEqual(['RCS 433 891 850'])
+  // unchanged: an IČO in threes, and one glued to the next label
+  expect(ids('IČO: 31 322 832, IČO 52910822DIČ')).toEqual(['IČO 31 322 832', 'IČO 52910822'])
+})
+
+test("a name in lower case counts before its legal form only when it is the site's own, and French and Spanish forms are spelled out", () => {
+  expect(legalNames('Impressum bergfex GmbH Neupauerweg 30a', ['bergfex'])).toEqual(['bergfex GmbH'])
+  expect(legalNames('teenage engineering AB, Stockholm', ['teenage'])).toEqual(['teenage engineering AB'])
+  // junk: prose before a form, and the brand's name in lower case without being told it is the brand
+  expect(legalNames('Verträge mit der GmbH', ['bergfex'])).toEqual([])
+  expect(legalNames('Impressum bergfex GmbH')).toEqual([])
+  expect(legalNames('Editeur SOCIÉTE ÉDITRICE DU MONDE Société anonyme à directoire')).toEqual(['Editeur SOCIÉTE ÉDITRICE DU MONDE Société anonyme'])
+  expect(legalNames('Corporación RTVE, Sociedad Anónima')).toEqual(['Corporación RTVE Sociedad Anónima'])
+})
+
+test("publicBody tells a government domain or the page's own GovernmentOrganization JSON-LD, never one it only names", async () => {
+  const page = (ld = '') => `<html><head>${ld}</head><body>Hello</body></html>`
+  const ld = (data: object) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`
+  for (const url of ['https://www.gov.uk/', 'https://www.vlada.gov.sk/', 'https://www.oesterreich.gv.at/', 'https://www.admin.ch/de', 'https://www.usa.gov/'])
+    expect([url, await publicBody(url, page())]).toEqual([url, expect.stringContaining('is a government domain')])
+  expect(await publicBody('https://www.rijksoverheid.nl/', page(ld({ '@type': 'GovernmentOrganization', name: 'Rijksoverheid' })))).toBe(
+    'its JSON-LD declares a GovernmentOrganization (Rijksoverheid)',
+  )
+  // junk: a company's domain that merely contains "gov", a company whose JSON-LD names a ministry it worked for
+  expect(await publicBody('https://govtech-solutions.sk/', page())).toBeUndefined()
+  expect(await publicBody('https://admin.sk/', page())).toBeUndefined()
+  const partner = ld({ '@type': 'Organization', name: 'Acme s.r.o.', funder: { '@type': 'GovernmentOrganization', name: 'Ministry' } })
+  expect(await publicBody('https://acme.sk/', page(partner))).toBeUndefined()
 })
