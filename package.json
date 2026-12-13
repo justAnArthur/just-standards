@@ -44,8 +44,8 @@
     "test": "bun test ./engine ./packs",
     "standards": "bun engine/cli/standards.ts",
     "lint": "eslint .",
-    "format": "bun fmt 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}' 'apps/runner/src/**/*.ts'",
-    "format:check": "bun fmt --check 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/web/{app,src,e2e,scripts}/**/*.{ts,tsx}' 'apps/runner/src/**/*.ts'"
+    "format": "bun fmt 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/runner/src/**/*.ts'",
+    "format:check": "bun fmt --check 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/runner/src/**/*.ts'"
   },
   "dependencies": {
     "@justanarthur/kit-claude-code": "0.2.0-canary.0",
@@ -62,6 +62,10 @@
   },
   "exports": {
     "./cli": "./engine/cli/standards.ts",
+    "./contract/*": "./engine/contract/*",
+    "./env": "./engine/core/env/index.ts",
+    "./guard": "./engine/core/guard/index.ts",
+    "./schema": "./engine/core/workspace/schema.ts",
     "./sdk": "./engine/sdk/index.ts",
     "./sdk/checkout": "./engine/sdk/code/checkout.ts",
     "./sdk/exec": "./engine/sdk/code/exec.ts",

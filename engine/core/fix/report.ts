@@ -1,4 +1,4 @@
-// The scan result as the website reads it: the frozen v1 contract (apps/site/sample-result.md). The engine's states
+// The scan result as the website reads it: the frozen v1 contract (engine/contract/sample-result.md). The engine's states
 // stay pass, fail, manual, error and na (R15); this maps them to the words a report shows, and gives every finding
 // not met the fix prompt `standards prompt` would.
 import { BUNDLED_PACKS, type Area, type Basis, type Business, type LoadedItem, type LoadedPack, type Result, type Severity } from '../workspace/index.ts'
