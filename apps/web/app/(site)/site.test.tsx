@@ -1,12 +1,12 @@
-// What the public pages may say: no competitor named until the owner verifies the claims, no scanned organisation
-// named until the owner decides, and a not-found page that leads home.
+// What the public pages may say: no competitor named until the owner verifies the claims, no figure about fewer than
+// K_MIN scanned sites (so no site can be picked out), and a not-found page that leads home.
 import { expect, test } from 'bun:test'
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { buildSiteData } from '../../scripts/site-data.ts'
-import { SiteData, siteData } from './_data/index.ts'
+import { K_MIN, SiteData, siteData } from './_data/index.ts'
 import NotFound from './not-found.tsx'
 import Checker from './page.tsx'
 
@@ -23,35 +23,59 @@ test('the checker never says compliant, certified or guaranteed', () => {
   expect(renderToStaticMarkup(<Checker />)).not.toMatch(/\b(compliant|certified|guaranteed)\b/i)
 })
 
-test('scans.json, as committed, holds no organisation: its schema has no place for a name, URL or host', () => {
+test('scans.json, as committed, has no per-site row and every figure rests on at least K_MIN sites', () => {
   const data = siteData()
-  const withName = { ...data, globe: data.globe.map(site => ({ ...site, name: 'Example Ltd', host: 'example.com' })) }
-  expect(SiteData.safeParse(withName).success).toBe(false)
-  const rowWithName = { ...data, boards: data.boards.map(board => ({ ...board, rows: board.rows.map(row => ({ ...row, name: 'Example Ltd' })) })) }
-  expect(SiteData.safeParse(rowWithName).success).toBe(false)
+  expect(data.globe.every(dot => dot.sites >= K_MIN)).toBe(true)
+  expect(data.kinds.every(kind => kind.sites >= K_MIN)).toBe(true)
+  // the strict schema has no place for a site: a name or host on any entry is refused
+  expect(SiteData.safeParse({ ...data, globe: data.globe.map(dot => ({ ...dot, name: 'Example Ltd', host: 'example.com' })) }).success).toBe(false)
+  expect(SiteData.safeParse({ ...data, sites: [{ kind: 'public', country: 'Switzerland' }] }).success).toBe(false)
 })
 
-test('site-data writes sites by kind and country only: names, URLs and hosts never reach the output', () => {
+test('a group of fewer than K_MIN sites fails the parse, wherever it is', () => {
+  const data = siteData()
+  const small = K_MIN - 1
+  expect(K_MIN).toBe(3)
+  const cases = [
+    { ...data, scanned: small },
+    { ...data, globe: [{ label: 'Switzerland', region: false, lat: 46.8, lon: 8.2, sites: small, median: 0.5, withMust: 1 }] },
+    { ...data, kinds: [{ kind: 'public', title: 'Public bodies', sites: small, median: 0.5, withMust: 1 }] },
+    { ...data, areas: { lawful: [{ item: 'lawful-eu/company', title: 'x', severity: 'must', met: 1, measured: small }] } },
+    { ...data, cloud: { items: [{ title: 'x', area: 'safe', severity: 'must', met: 1, not_met: 1, manual: 0, couldnt_measure: 0 }], squares: [0, 0] } },
+  ]
+  for (const bad of cases) expect(SiteData.safeParse(bad).success).toBe(false)
+})
+
+/** A folder of real-scan-shaped results: three Swiss public bodies, one Slovak public body, one Austrian shop. */
+function fixture() {
   const dir = join(mkdtempSync(join(tmpdir(), 'site-data-')), '2026-12-13')
   mkdirSync(join(dir, 'results'), { recursive: true })
-  writeFileSync(
-    join(dir, 'sites.yml'),
-    [
-      'sites:',
-      '  - { url: "https://www.secret-org.example/", name: "Secret Org Ltd", country: CH, country_name: Switzerland, kind: public }',
-      '  - { url: "https://failed.example/", name: "Failed Co", country: SK, country_name: Slovakia, kind: shop }',
-    ].join('\n'),
-  )
+  const site = (host: string, name: string, cc: string, country: string, kind: string) =>
+    `  - { url: "https://www.${host}/", name: "${name}", country: ${cc}, country_name: ${country}, continent: Europe, kind: ${kind} }`
+  const sites: [string, string, string, string, string][] = [
+    ['bern-office.example', 'Bern Office', 'CH', 'Switzerland', 'public'],
+    ['zurich-office.example', 'Zurich Office', 'CH', 'Switzerland', 'public'],
+    ['geneva-office.example', 'Geneva Office', 'CH', 'Switzerland', 'public'],
+    ['lonely-ministry.example', 'Lonely Ministry', 'SK', 'Slovakia', 'public'],
+    ['only-shop.example', 'Only Shop GmbH', 'AT', 'Austria', 'shop'],
+  ]
+  writeFileSync(join(dir, 'sites.yml'), ['sites:', ...sites.map(s => site(...s))].join('\n'))
   const sample = readFileSync(join(import.meta.dir, '../../../site/sample-result.json'), 'utf8')
-  writeFileSync(join(dir, 'results', 'secret-org.example.json'), sample.replaceAll('justanarthur.github.io', 'secret-org.example'))
-  writeFileSync(join(dir, 'results', 'failed.example.error.json'), '{}')
-  const data = buildSiteData(dir)
+  for (const [host] of sites) writeFileSync(join(dir, 'results', `${host}.json`), sample.replaceAll('justanarthur.github.io', host))
+  return dir
+}
+
+test('site-data writes only groups of at least K_MIN: smaller ones are merged into their continent or left out', () => {
+  const data = buildSiteData(fixture())
   const text = JSON.stringify(data)
-  expect(text).not.toMatch(/Secret Org|secret-org|Failed Co|failed\.example/)
-  expect(data).toMatchObject({ scanned: 1, failed: 1, pending: 0 })
-  expect(data.globe[0]).toMatchObject({ kind: 'public', country: 'Switzerland', cc: 'CH' })
-  expect(data.boards.find(board => board.kind === 'public')!.rows[0]).toMatchObject({ country: 'Switzerland', cc: 'CH' })
-  expect(data.cloud.sites).toEqual([{ kind: 'public', country: 'Switzerland' }])
+  expect(text).not.toMatch(/Office|Ministry|Only Shop|\.example/)
+  expect(data.scanned).toBe(5)
+  // Switzerland has three: its own square; Slovakia and Austria have one each, two together: under K_MIN, left out
+  expect(data.globe).toEqual([{ label: 'Switzerland', region: false, lat: 46.8, lon: 8.2, sites: 3, median: 0.49, withMust: 3 }])
+  // four public bodies are a kind; the one shop is not shown
+  expect(data.kinds).toEqual([{ kind: 'public', title: 'Public bodies', sites: 4, median: 0.49, withMust: 4 }])
+  expect(data.cloud.squares.length % 2).toBe(0)
+  expect(data.cloud.items.every(item => item.met + item.not_met + item.manual + item.couldnt_measure >= K_MIN)).toBe(true)
 })
 
 test('the not-found page leads home and to a scan, and links no legal page', () => {

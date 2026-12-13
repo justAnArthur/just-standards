@@ -5,13 +5,14 @@
 // --partial allows sites still pending (while a scan runs) and counts only what has landed. Nothing is made up: a site
 // that failed or is pending is left out, and the counts say how many were scanned.
 //
-// No organisation is named: until the owner decides otherwise, a scanned site is shown only by its kind and country.
-// Names, URLs and hosts are read to match results to sites and never written, so they never reach a page or a bundle.
+// No site can be picked out: the output has no per-site row. Every figure is an aggregate over at least K_MIN scanned
+// sites (a kind, a country, or a continent for the countries with fewer), and a smaller group is merged into a wider
+// one or left out. Names, URLs and hosts are read to match results to sites and never written.
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
-import { Kind, KIND_TITLE, type SiteData, SiteData as SiteDataSchema } from '../app/(site)/_data/index.ts'
+import { K_MIN, Kind, KIND_TITLE, type SiteData, SiteData as SiteDataSchema } from '../app/(site)/_data/index.ts'
 import { ScanResult } from '../src/scans/index.ts'
 
 const Site = z.object({
@@ -19,8 +20,19 @@ const Site = z.object({
   name: z.string(),
   country: z.string().length(2),
   country_name: z.string(),
+  continent: z.enum(['Africa', 'Asia', 'Europe', 'North America', 'Oceania', 'South America']),
   kind: Kind,
 })
+
+/** Where a continent's dot goes: the countries of it with too few sites to be shown alone are shown there, together. */
+const CONTINENT_CENTRE: Record<z.infer<typeof Site>['continent'], [number, number]> = {
+  Africa: [2, 20],
+  Asia: [34, 100],
+  Europe: [58, 22],
+  'North America': [45, -100],
+  Oceania: [-25, 140],
+  'South America': [-15, -60],
+}
 
 /**
  * Where a country's square goes on the globe: its approximate geographic centre (latitude, longitude). A site is
@@ -78,9 +90,8 @@ const CENTRE: Record<string, [number, number]> = {
 }
 
 const AREAS = ['lawful', 'found', 'fast', 'safe', 'usable', 'trustworthy'] as const
-const STATES = ['met', 'not_met', 'manual', 'couldnt_measure'] as const
 const SEVERITY_RANK = { must: 0, should: 1, nice: 2 } as const
-/** The hero's squares: more than the widest screen's field holds. */
+/** The hero's squares: more than the widest screen's field holds. States: 0 met, 1 not met, 2 manual, 3 couldn't measure. */
 const CLOUD_MAX = 1600
 
 /** The site data of a folder of real scans; throws when a listed site has no record (unless partial). */
@@ -105,56 +116,59 @@ export function buildSiteData(dir: string, { partial = false } = {}): SiteData {
   for (const { site } of scanned) if (!CENTRE[site.country]) throw new Error(`${site.country}: no centre for this country in CENTRE`)
 
   const mustNotMet = (result: ScanResult) => result.findings.filter(f => f.severity === 'must' && f.state === 'not_met').length
-  // a stable order that the output doesn't reveal (the name is only a tie-break, never written)
-  const order = <T extends { site: z.infer<typeof Site> }>(a: T, b: T) =>
-    a.site.country.localeCompare(b.site.country) || a.site.kind.localeCompare(b.site.kind) || a.site.name.localeCompare(b.site.name)
-  // what a page may say about a site: its kind and the country it is seated in
-  const org = (site: z.infer<typeof Site>) => ({ kind: site.kind, country: site.country_name, cc: site.country })
-
-  // the globe: one square per scanned site, in its country; sites of one country sit on a small spiral round its centre
-  const perCountry = new Map<string, number>()
-  const globe = [...scanned].sort(order).map(({ site, result }) => {
-    const k = perCountry.get(site.country) ?? 0
-    perCountry.set(site.country, k + 1)
-    const [lat, lon] = CENTRE[site.country]!
-    const angle = k * 2.4
-    const radius = k ? 1.2 + 0.5 * Math.sqrt(k) : 0
-    return {
-      ...org(site),
-      lat: Math.round((lat + radius * Math.sin(angle)) * 100) / 100,
-      lon: Math.round((lon + (radius * Math.cos(angle)) / Math.max(0.3, Math.cos((lat * Math.PI) / 180))) * 100) / 100,
-      met: result.summary.met,
-      of: result.summary.of,
-      must: mustNotMet(result),
-    }
+  const shareOf = (result: ScanResult) => (result.summary.of ? result.summary.met / result.summary.of : 0)
+  const median = (values: number[]) => {
+    const sorted = [...values].sort((x, y) => x - y)
+    const mid = sorted.length >> 1
+    return Math.round((sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2) * 100) / 100
+  }
+  // what a group of sites may show: how many, the median share met, how many miss a must-have
+  const figures = (group: typeof scanned) => ({
+    sites: group.length,
+    median: median(group.map(s => shareOf(s.result))),
+    withMust: group.filter(s => mustNotMet(s.result) > 0).length,
   })
+  const groupBy = <K extends string>(list: typeof scanned, key: (s: (typeof scanned)[number]) => K) => {
+    const groups = new Map<K, typeof scanned>()
+    for (const s of list) groups.set(key(s), [...(groups.get(key(s)) ?? []), s])
+    return [...groups].sort(([a], [b]) => a.localeCompare(b))
+  }
 
-  // the leaderboard: per kind of site, the three that meet the largest share of what was measured
-  const share = (result: ScanResult) => (result.summary.of ? result.summary.met / result.summary.of : 0)
-  const boards = Kind.options.map(kind => {
-    const ofKind = scanned.filter(s => s.site.kind === kind)
-    const top = [...ofKind].sort((a, b) => share(b.result) - share(a.result) || mustNotMet(a.result) - mustNotMet(b.result) || order(a, b)).slice(0, 3)
-    return {
-      kind,
-      title: KIND_TITLE[kind],
-      scanned: ofKind.length,
-      rows: top.map(({ site, result }) => ({
-        country: site.country_name,
-        cc: site.country,
-        met: result.summary.met,
-        of: result.summary.of,
-        must: mustNotMet(result),
-      })),
-    }
+  // the globe: a dot per country with at least K_MIN sites; the other sites together per continent, when that makes
+  // K_MIN; a continent's remainder still under K_MIN is left out (counted only in `scanned`)
+  const byCountry = groupBy(scanned, s => s.site.country)
+  const countries = byCountry.filter(([, group]) => group.length >= K_MIN)
+  const rest = byCountry.filter(([, group]) => group.length < K_MIN).flatMap(([, group]) => group)
+  const regions = groupBy(rest, s => s.site.continent).filter(([, group]) => group.length >= K_MIN)
+  const globe = [
+    ...countries.map(([cc, group]) => {
+      const [lat, lon] = CENTRE[cc]!
+      return { label: group[0]!.site.country_name, region: false, lat, lon, ...figures(group) }
+    }),
+    ...regions.map(([continent, group]) => {
+      const [lat, lon] = CONTINENT_CENTRE[continent]
+      return { label: `Elsewhere in ${continent}`, region: true, lat, lon, ...figures(group) }
+    }),
+  ]
+
+  // per kind of site with at least K_MIN scanned: its figures
+  const kinds = Kind.options.flatMap(kind => {
+    const group = scanned.filter(s => s.site.kind === kind)
+    return group.length >= K_MIN ? [{ kind, title: KIND_TITLE[kind], ...figures(group) }] : []
   })
 
   // the items every finding names: title, area and severity, as the results give them
-  const items = new Map<string, { title: string; area: string; severity: 'must' | 'should' | 'nice'; met: number; notMet: number }>()
+  const items = new Map<
+    string,
+    { title: string; area: string; severity: 'must' | 'should' | 'nice'; met: number; notMet: number; manual: number; cant: number }
+  >()
   for (const { result } of scanned)
     for (const f of result.findings) {
-      const item = items.get(f.item) ?? { title: f.title, area: f.area, severity: f.severity, met: 0, notMet: 0 }
+      const item = items.get(f.item) ?? { title: f.title, area: f.area, severity: f.severity, met: 0, notMet: 0, manual: 0, cant: 0 }
       if (f.state === 'met') item.met++
       if (f.state === 'not_met') item.notMet++
+      if (f.state === 'manual') item.manual++
+      if (f.state === 'couldnt_measure') item.cant++
       items.set(f.item, item)
     }
 
@@ -163,24 +177,35 @@ export function buildSiteData(dir: string, { partial = false } = {}): SiteData {
     AREAS.map(area => [
       area,
       [...items]
-        .filter(([, item]) => item.area === area && item.met + item.notMet > 0)
+        .filter(([, item]) => item.area === area && item.met + item.notMet >= K_MIN)
         .sort(([ka, a], [kb, b]) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || b.met + b.notMet - (a.met + a.notMet) || ka.localeCompare(kb))
         .slice(0, 4)
         .map(([item, { title, severity, met, notMet }]) => ({ item, title, severity, met, measured: met + notMet })),
     ]),
   )
 
-  // the hero's squares: findings of the scanned sites in the six areas, as [item, state, site] indexes, interleaved site
-  // by site so neighbouring squares come from different sites; the first CLOUD_MAX
-  const cloudItems = [...items].filter(([, item]) => (AREAS as readonly string[]).includes(item.area))
-  const itemIndex = new Map(cloudItems.map(([key], i) => [key, i]))
-  const ordered = [...scanned].sort(order)
-  const queues = ordered.map(({ result }) => result.findings.filter(f => itemIndex.has(f.item)))
+  // the hero's squares: each check's findings across the scanned sites, by state, as [check, state] pairs, the checks
+  // taking turns so neighbouring squares are different checks; no square carries its site. The first CLOUD_MAX.
+  const tally = (item: { met: number; notMet: number; manual: number; cant: number }) => item.met + item.notMet + item.manual + item.cant
+  const cloudItems = [...items].filter(([, item]) => (AREAS as readonly string[]).includes(item.area) && tally(item) >= K_MIN)
+  const queues = cloudItems.map(([, item]) => [
+    ...Array<number>(item.notMet).fill(1),
+    ...Array<number>(item.met).fill(0),
+    ...Array<number>(item.manual).fill(2),
+    ...Array<number>(item.cant).fill(3),
+  ])
+  // states interleaved within a check, so a check's squares aren't all one colour in a row
+  const spread = queues.map(queue =>
+    queue
+      .map((state, i) => ({ state, at: (i * 0.618034) % 1 }))
+      .sort((x, y) => x.at - y.at)
+      .map(x => x.state),
+  )
   const cloud: number[] = []
-  for (let round = 0; cloud.length < CLOUD_MAX * 3 && queues.some(queue => round < queue.length); round++)
-    queues.forEach((queue, site) => {
-      const f = queue[round]
-      if (f && cloud.length < CLOUD_MAX * 3) cloud.push(itemIndex.get(f.item)!, STATES.indexOf(f.state), site)
+  for (let round = 0; cloud.length < CLOUD_MAX * 2 && spread.some(queue => round < queue.length); round++)
+    spread.forEach((queue, item) => {
+      const state = queue[round]
+      if (state !== undefined && cloud.length < CLOUD_MAX * 2) cloud.push(item, state)
     })
 
   return SiteDataSchema.parse({
@@ -192,11 +217,18 @@ export function buildSiteData(dir: string, { partial = false } = {}): SiteData {
     pending,
     countries: new Set(scanned.map(s => s.site.country)).size,
     globe,
-    boards,
+    kinds,
     areas,
     cloud: {
-      items: cloudItems.map(([, { title, area, severity }]) => ({ title, area, severity })),
-      sites: ordered.map(({ site }) => ({ kind: site.kind, country: site.country_name })),
+      items: cloudItems.map(([, item]) => ({
+        title: item.title,
+        area: item.area,
+        severity: item.severity,
+        met: item.met,
+        not_met: item.notMet,
+        manual: item.manual,
+        couldnt_measure: item.cant,
+      })),
       squares: cloud,
     },
   })

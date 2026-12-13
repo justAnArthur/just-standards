@@ -16,22 +16,16 @@ export const KIND_TITLE: Record<Kind, string> = {
   ngo: 'Non-profits',
   media: 'Publishers',
 }
-const KIND_ONE: Record<Kind, string> = {
-  studio: 'a studio',
-  shop: 'an online shop',
-  product: 'a product company',
-  public: 'a public body',
-  ngo: 'a non-profit',
-  media: 'a publisher',
-}
-/** How a page names a scanned site: by its kind and country, never the organisation ("a public body, Switzerland"). */
-export const siteLabel = (site: { kind: Kind; country: string }) => `${KIND_ONE[site.kind]}, ${site.country}`
-
 /**
- * A scanned site as the pages may show it: its kind, its country's name and code. No name, URL or host: until the owner
- * decides otherwise, no scanned organisation is named on a public page.
+ * The fewest scanned sites any figure on a public page may rest on (k-anonymity). The public data has no per-site row:
+ * every figure is an aggregate over a group of at least K_MIN sites, and a smaller group is merged into a wider one
+ * (a country into its continent) or left out, never shown alone. The schema refuses a group under K_MIN.
  */
-const Org = { kind: Kind, country: z.string(), cc: z.string().length(2) }
+export const K_MIN = 3
+/** A count of scanned sites a figure rests on: at least K_MIN. */
+const group = z.number().int().min(K_MIN, `a figure must rest on at least ${K_MIN} scanned sites`)
+/** A share between 0 and 1, rounded to two places. */
+const share = z.number().min(0).max(1)
 
 export const SiteData = z.strictObject({
   /** The day the sites were scanned, yyyy-mm-dd. */
@@ -40,28 +34,40 @@ export const SiteData = z.strictObject({
   standard: z.string(),
   /** Sites listed for the scan, scanned (a result), failed (timed out or errored), still pending. */
   listed: count,
-  scanned: count,
+  scanned: group,
   failed: count,
   pending: count,
   /** Countries the scanned sites' organisations are seated in. */
   countries: count,
-  /** One square per scanned site, in its country. */
-  globe: z.array(z.strictObject({ ...Org, lat: z.number(), lon: z.number(), met: count, of: count, must: count })),
-  /** Per kind of site, the three that meet the largest share of what was measured. */
-  boards: z.array(
+  /**
+   * The globe's dots: a country with at least K_MIN scanned sites, or, for the rest, their continent ("region"), each
+   * with how many sites it holds, the median share of measured checks they met, and how many miss a must-have.
+   */
+  globe: z.array(
     z.strictObject({
-      kind: Kind,
-      title: z.string(),
-      scanned: count,
-      rows: z.array(z.strictObject({ country: z.string(), cc: z.string().length(2), met: count, of: count, must: count })),
+      label: z.string(),
+      region: z.boolean(),
+      lat: z.number(),
+      lon: z.number(),
+      sites: group,
+      median: share,
+      withMust: count,
     }),
   ),
-  /** Per area, four items with on how many scanned sites each was met, of those it was measured on. */
-  areas: z.record(z.string(), z.array(z.strictObject({ item: z.string(), title: z.string(), severity: Severity, met: count, measured: count }))),
-  /** The hero's squares: each a real finding, as flat [item, state, site] index triples. */
+  /** Per kind of site with at least K_MIN scanned: how many, the median share of measured checks met, how many miss a must-have. */
+  kinds: z.array(z.strictObject({ kind: Kind, title: z.string(), sites: group, median: share, withMust: count })),
+  /** Per area, four items: on how many of the sites they were measured on they were met (at least K_MIN measured). */
+  areas: z.record(z.string(), z.array(z.strictObject({ item: z.string(), title: z.string(), severity: Severity, met: count, measured: group }))),
+  /**
+   * The hero's squares: each check's findings across the scanned sites, counted by state (at least K_MIN findings per
+   * check), and the squares as flat [check, state] pairs. No square says which site it came from.
+   */
   cloud: z.strictObject({
-    items: z.array(z.strictObject({ title: z.string(), area: z.string(), severity: Severity })),
-    sites: z.array(z.strictObject({ kind: Kind, country: z.string() })),
+    items: z.array(
+      z
+        .strictObject({ title: z.string(), area: z.string(), severity: Severity, met: count, not_met: count, manual: count, couldnt_measure: count })
+        .refine(item => item.met + item.not_met + item.manual + item.couldnt_measure >= K_MIN, `a check's squares must rest on at least ${K_MIN} sites`),
+    ),
     squares: z.array(count),
   }),
 })

@@ -1,14 +1,14 @@
 // The globe, on the page's dark band: land drawn as squares, and one square per scanned website, placed in the country
 // its organisation is seated in. Drag (or arrow keys) to turn it; hover a site's square to read its result. It rises
 // and settles as it scrolls in, and turns slowly on its own unless the visitor prefers reduced motion.
-import { globeLand, siteData, siteLabel } from '../_data/index.ts'
+import { globeLand, siteData } from '../_data/index.ts'
 import { tokens } from './theme.ts'
 
 let SITE = ''
 let ACCENT = ''
 let LAND = ''
 let SPHERE = ''
-let EDGE = '' // SITE: a site with no must-have missed, light on the dark band
+let EDGE = '' // SITE: a group where most sites miss no must-have, light on the dark band
 const readColors = () => {
   const t = tokens('on-dark', 'not-met', 'globe-land', 'globe-sphere', 'globe-edge')
   SITE = t['on-dark']
@@ -108,11 +108,12 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
     sites.forEach((site, i) => {
       const p = project(site.lat * RAD, site.lon * RAD)
       if (p.z <= 0.05) return
-      const s = ss * (0.45 + 0.55 * p.z)
+      // a dot grows with the number of sites it holds
+      const s = ss * Math.min(2, Math.sqrt(site.sites / 3)) * (0.45 + 0.55 * p.z)
       const x = cx + p.x * R
       const y = cy - p.y * R
       projected.push({ i, x, y, s })
-      ctx!.fillStyle = site.must > 0 ? ACCENT : SITE
+      ctx!.fillStyle = site.withMust * 2 > site.sites ? ACCENT : SITE
       ctx!.fillRect(x - s / 2, y - s / 2, s, s)
       if (i === hovered) {
         ctx!.strokeStyle = SITE
@@ -215,7 +216,7 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
     draw()
   })
 
-  // ---- the tooltip: what kind of site, where, and its result as the scan read it (no organisation is named)
+  // ---- the tooltip: the country or region, how many sites it holds and their figures (never one site's)
   function showTip(i: number) {
     const site = sites[i]
     const p = projected.find(q => q.i === i)
@@ -226,15 +227,10 @@ export function startGlobe({ reduced }: { reduced: boolean }) {
       n.textContent = text
       return n
     }
-    const must = site.must === 0 ? 'no must-have missed' : `${site.must} must-have${site.must > 1 ? 's' : ''} not met`
     tip.replaceChildren(
-      el(
-        'b',
-        'nm',
-        siteLabel(site).replace(/^./, c => c.toUpperCase()),
-      ),
-      el('span', 'pct', `${site.met} of ${site.of} met`),
-      el('span', 'st', must),
+      el('b', 'nm', `${site.label}: ${site.sites} sites`),
+      el('span', 'pct', `median ${Math.round(site.median * 100)}% of checks met`),
+      el('span', 'st', `${site.withMust} of ${site.sites} miss a must-have`),
     )
     // below the square, or above it when there is no room; always inside the canvas area
     tip.style.left = `${Math.max(0, Math.min(W - tip.offsetWidth, p.x - tip.offsetWidth / 2))}px`

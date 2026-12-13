@@ -1,6 +1,6 @@
-// 5. The globe, on the dark band: one square per scanned site, placed in the country its organisation is seated in.
-// globe.ts draws it once the section comes near.
-import { type SiteData, scanDate } from '../../_data/index.ts'
+// 5. The globe, on the dark band: a square per country with at least K_MIN scanned sites, and one per continent for the
+// rest; never a single site. globe.ts draws it once the section comes near.
+import { K_MIN, type SiteData, scanDate } from '../../_data/index.ts'
 import { PixelEdge } from './squares.tsx'
 
 export function Globe({ data }: { data: SiteData }) {
@@ -14,7 +14,7 @@ export function Globe({ data }: { data: SiteData }) {
           Real scans
         </span>
         <h2 id="globe-title" className="section-title">
-          Every square is a site
+          Every square is a place
           <br />
           we scanned.
         </h2>
@@ -24,23 +24,23 @@ export function Globe({ data }: { data: SiteData }) {
             data-globe
             tabIndex={0}
             role="img"
-            aria-label={`Globe of the ${data.scanned} websites we scanned on ${date}, each placed in the country its organisation is seated in. Drag it or use the arrow keys to turn it.`}
+            aria-label={`Globe of the ${data.scanned} websites we scanned on ${date}, as squares by country, or by continent where a country has fewer than ${K_MIN}. Drag it or use the arrow keys to turn it.`}
           />
           <div className="tip tip-globe" data-globe-tip />
         </div>
         <p className="globe-key">
           <span className="key">
             <i className="sq sq-light" />
-            no must-have missed
+            most miss no must-have
           </span>
           <span className="key">
             <i className="sq sq-not_met" />
-            must-haves not met
+            most miss a must-have
           </span>
         </p>
         <p className="globe-note">
-          {data.scanned} organisations&apos; home pages in {data.countries} countries, scanned on {date}, each placed in the country it is seated in. Drag to
-          turn the globe, hover a square for its result.
+          {data.scanned} organisations&apos; home pages in {data.countries} countries, scanned on {date}. A square is a country with at least {K_MIN} of them,
+          or a continent&apos;s others together; no site is shown alone. Drag to turn the globe, hover a square for its figures.
         </p>
       </div>
       <PixelEdge seed={53} />

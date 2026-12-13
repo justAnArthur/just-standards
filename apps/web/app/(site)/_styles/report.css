@@ -12,6 +12,10 @@
 .lb-logo { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font: 600 12px/1 var(--sans); letter-spacing: 0.02em; color: var(--ink-2); }
 .lb-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-flag { width: 8px; height: 8px; }
+.lb-row :is(dt, dd) { margin: 0; }
+/* a figure keeps its size; a long label wraps instead (kind cells: label, then the figure) */
+.lb-row dt.lb-name { white-space: normal; }
+.lb-row dd.lb-pct { flex: none; }
 .lb-pct { padding: 4px 10px; border-radius: 999px; background: var(--panel); font-size: 13px; font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .lb-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px 20px; font-size: 13px; color: var(--ink-3); text-align: center; }
 .lb-note .sq { width: 8px; height: 8px; }

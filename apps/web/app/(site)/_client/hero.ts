@@ -1,8 +1,8 @@
 // The hero: a field of check squares that builds in on load (the intro), keeps re-checking and drifting while you read
 // (idle), and on scroll collapses into one square that becomes a glyph in the next headline (the transition). Each
-// square is one real finding from the scans in scans.json: its check, its state and the site it was read on.
-// The data comes through _data/index.ts, checked against its schema here too; a site is named only by kind and country.
-import { siteData, siteLabel } from '../_data/index.ts'
+// square is one real finding of one of the scanned sites in scans.json: its check and its state.
+// The data comes through _data/index.ts, checked against its schema here too; a square never says which site it is from.
+import { siteData } from '../_data/index.ts'
 
 const { cloud } = siteData()
 
@@ -46,11 +46,10 @@ const noise = (x: number, y: number) => {
   return lerp(lerp(hash(xi, yi), hash(xi + 1, yi), u), lerp(hash(xi, yi + 1), hash(xi + 1, yi + 1), u), v)
 }
 
-/** One real finding: its check (index into cloud.items), its state and its site (index into cloud.sites). */
+/** One real finding of one of the scanned sites: its check (index into cloud.items) and its state; never which site. */
 interface Finding {
   item: number
   state: State
-  site: number
 }
 interface Square {
   x: number
@@ -69,8 +68,7 @@ export function startHero({ reduced }: { reduced: boolean }) {
   if (!hero || 'started' in hero.dataset) return
   hero.dataset.started = ''
   const findings: Finding[] = []
-  for (let k = 0; k + 2 < cloud.squares.length; k += 3)
-    findings.push({ item: cloud.squares[k]!, state: STATES[cloud.squares[k + 1]!]!, site: cloud.squares[k + 2]! })
+  for (let k = 0; k + 1 < cloud.squares.length; k += 2) findings.push({ item: cloud.squares[k]!, state: STATES[cloud.squares[k + 1]!]! })
   if (!findings.length) return
 
   readColors()
@@ -401,12 +399,13 @@ export function startHero({ reduced }: { reduced: boolean }) {
     const finding = findings[s.finding]!
     const item = cloud.items[finding.item]
     if (!item) return hideTip()
-    const site = cloud.sites[finding.site]
     const title = document.createElement('b')
     title.textContent = item.title
     const st = document.createElement('span')
     st.className = 'st'
-    st.textContent = `${AREA_WORDS[item.area] ?? item.area} · ${SEVERITY_WORDS[item.severity] ?? item.severity} · ${STATE_WORDS[finding.state]} · ${site ? siteLabel(site) : ''}`
+    // the check's figures across the scanned sites, never one site's
+    const measured = item.met + item.not_met + item.manual + item.couldnt_measure
+    st.textContent = `${AREA_WORDS[item.area] ?? item.area} · ${SEVERITY_WORDS[item.severity] ?? item.severity} · ${STATE_WORDS[finding.state]} here; met on ${item.met} of ${measured} sites`
     tip.replaceChildren(title, st)
     tip.style.left = `${Math.min(W - 316, Math.max(16, s.x + s.size / 2 - 150))}px`
     tip.style.top = s.y > H / 2 ? `${s.y - 10 - 60}px` : `${s.y + s.size + 10}px`
