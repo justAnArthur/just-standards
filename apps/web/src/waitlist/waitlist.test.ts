@@ -34,13 +34,16 @@ describe('a sign-up', () => {
     expect(row!.client).not.toContain('203.0.113.9')
   })
 
-  test('signing up again updates the answers and keeps when the email was first added', async () => {
-    await joinWaitlist(db, signUp(), from('203.0.113.9'), envOf(), T0)
+  test('signing up again with the same email changes nothing stored, and is answered the same', async () => {
+    await joinWaitlist(db, signUp({ site: 'client' }), from('203.0.113.9'), envOf(), T0)
+    const first = await rows()
     const later = new Date(T0.getTime() + 60_000)
-    await joinWaitlist(db, signUp({ email: 'ann@studio.example', site: 'mine', founding: '1' }), from('203.0.113.9'), envOf(), later)
-    const all = await rows()
-    expect(all).toHaveLength(1)
-    expect(all[0]).toMatchObject({ site: 'mine', founding: true, createdAt: T0, consentedAt: later })
+    // resolves like the first sign-up: nothing says the address was on the list already
+    expect(
+      await joinWaitlist(db, signUp({ email: 'ann@studio.example', site: 'mine', founding: '1', url: 'other.example' }), from('198.51.100.7'), envOf(), later),
+    ).toBeUndefined()
+    expect(await rows()).toEqual(first)
+    expect(first[0]).toMatchObject({ site: 'client', founding: false, url: null, createdAt: T0, consentedAt: T0 })
   })
 
   test.each([
@@ -67,6 +70,13 @@ describe('the guards', () => {
     expect(refused.retryAfter).toBe(3600)
     await joinWaitlist(db, signUp({ email: 'a3@b.cd' }), from('198.51.100.1'), e, T0)
     expect(await rows()).toHaveLength(3)
+  })
+
+  test('an invalid post counts against the limit too: the limit is taken before the body is read', async () => {
+    const e = envOf({ WAITLIST_PER_CLIENT: '2' })
+    for (const _ of [1, 2]) expect((await refusal(joinWaitlist(db, signUp({ email: 'nope' }), from('203.0.113.9'), e, T0))).status).toBe(400)
+    expect((await refusal(joinWaitlist(db, signUp(), from('203.0.113.9'), e, T0))).status).toBe(429)
+    expect(await rows()).toEqual([])
   })
 
   test('without SCAN_LIMIT_SECRET, on a preview sharing production’s database or with no trusted address, nothing is stored', async () => {

@@ -707,8 +707,8 @@ export const scanAiDay = pgTable('scan_ai_day', {
 })
 
 /**
- * One address on the waitlist for the paid watch (src/waitlist). One row per email: signing up again updates the
- * answers and keeps when it was first given. No email is sent from here.
+ * One address on the waitlist for the paid watch (src/waitlist). One row per email, written once: signing up again
+ * changes nothing stored. No email is sent from here.
  */
 export const waitlistEntry = pgTable('waitlist_entry', {
   id: bigserial('id', { mode: 'number' }).primaryKey(),
