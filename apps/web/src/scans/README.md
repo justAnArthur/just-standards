@@ -9,6 +9,10 @@ frozen v1 contract (`apps/site/sample-result.json`, rules in `apps/site/sample-r
 All responses are JSON with `Cache-Control: no-store`, `X-Robots-Tag: noindex, nofollow` and `Referrer-Policy: no-referrer`. Every
 error is `{ "error": "<a sentence the page can show>" }`, plus `limit` on a 429.
 
+**The link's token never goes in a path or a query**, which request logs keep beyond the 30 days. The result page keeps it in its URL's
+fragment (`/scan#<id>`: a browser never sends the fragment to a server, nor in a `Referer`), reads it from `location.hash`, and sends it
+to the API as `Authorization: Bearer <id>`.
+
 ### `POST /api/scans`: start a scan
 
 ```json
@@ -19,13 +23,13 @@ A URL without a scheme (`example.com`) is taken as `https://`.
 
 | Status | Body | When |
 | --- | --- | --- |
-| 202 | `{ "id", "state": "queued", "status": "/api/scans/<id>", "result": "/api/scans/<id>/result" }` | Started. `id` is the link's secret: put it in the result page's URL (`/scan/<id>`, say) and nowhere else. |
+| 202 | `{ "id", "state": "queued", "status": "/api/scans/status", "result": "/api/scans/result" }` | Started. `id` is the link's token: put it in the result page's URL fragment (`/scan#<id>`) and nowhere else. |
 | 400 | `{ "error" }` | No URL, not http(s), a user name or password in it, a host that doesn't resolve, or a private, loopback, link-local (cloud metadata), CGNAT or reserved address. |
-| 413 | `{ "error" }` | A body over 8 KB. |
+| 413 | `{ "error" }` | A body over 8 KB, however it is sent (it is read up to 8 KB). |
 | 429 | `{ "error", "limit": "host" \| "client" \| "daily" }`, `Retry-After: <seconds>` | A limit is reached (below). |
 | 503 | `{ "error" }` | Scans can't start: the database (limits, AI budget) can't be read or written, the workflow didn't start, or the deployment isn't set up for scans. |
 
-### `GET /api/scans/<id>`: where it is
+### `GET /api/scans/status` with `Authorization: Bearer <id>`: where it is
 
 Poll it every 2 seconds or so until `state` is `done` or `failed`.
 
@@ -41,15 +45,16 @@ Poll it every 2 seconds or so until `state` is `done` or `failed`.
 ```
 
 `landed` grows as results come in, in the order they land (fastest checks first). Its `state` is the contract's word (`met`, `not_met`,
-`manual`, `couldnt_measure`), or `na` for an item that doesn't apply. 404 for a link that is unknown, malformed or past its 30 days.
+`manual`, `couldnt_measure`), or `na` for an item that doesn't apply. 404 without a token, or for one that is unknown, malformed or past its
+30 days.
 
-### `GET /api/scans/<id>/result`: the result
+### `GET /api/scans/result` with `Authorization: Bearer <id>`: the result
 
 | Status | Body |
 | --- | --- |
 | 200 | Exactly the v1 result contract: the keys, their order and types of `sample-result.json`. |
 | 202 | `{ "state": "queued" \| "running" }`, `Retry-After: 2` |
-| 404 | `{ "error" }`: unknown, malformed or expired. |
+| 404 | `{ "error" }`: no token, or one unknown, malformed or expired. |
 | 422 | `{ "state": "failed", "error" }` |
 
 A result carries no `fix_prompt` for met findings, may have `manual` and `couldnt_measure` findings (the sample has none), and AI-judged
@@ -95,6 +100,12 @@ have refuses the result) and the AI spend. Not who asked. The row's id is the SH
 workflow is gone (20 minutes without finishing) and settles their AI reservation, and deletes limit windows over two days old and AI budget
 days over 30. A link past its 30 days opens nothing even before the cleanup runs.
 
+**What the logs keep**, outside the 30 days: Vercel's request logs (method, path, status, client address), which carry no token and no
+scanned URL, since the token is in a header and the URL in the POST body. Our own lines name a scan by the first 12 characters of its id
+(a hash of the token, which opens nothing) with the engine's exit code or why its workflow stopped (cut at 200 characters), or say that
+the database refused, by its error code. Never the engine's output (it quotes the scanned site: its URL, its text, names on it), a
+database error's values, or the client's address.
+
 ## Running it locally
 
 `CHECK_EXECUTOR=fake` makes the scan up from the frozen sample, so the pages can be built without a sandbox. Set `SCAN_LIMIT_SECRET` in
@@ -102,4 +113,8 @@ days over 30. A link past its 30 days opens nothing even before the cleanup runs
 
 ```bash
 curl -s localhost:3000/api/scans -H 'content-type: application/json' -d '{"url":"https://example.com"}'
+```
+
+```bash
+curl -s localhost:3000/api/scans/status -H "authorization: Bearer <id>"
 ```

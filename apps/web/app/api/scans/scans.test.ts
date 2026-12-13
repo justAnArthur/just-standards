@@ -1,5 +1,5 @@
 // The scan endpoints over HTTP: a private URL refused with 400 before anything starts; a result served as exactly the
-// v1 contract, privately, by its link alone.
+// v1 contract, privately, by its link's token alone, sent in a header so it is in no request path or log.
 import { afterAll, expect, test } from 'bun:test'
 import sample from '../../../../site/sample-result.json' with { type: 'json' }
 
@@ -13,8 +13,8 @@ const { env } = await import('../../../src/env/index.ts')
 const { FakeExecutor } = await import('../../../src/execution/index.ts')
 const { runScan, startScan } = await import('../../../src/scans/index.ts')
 const { POST } = await import('./route.ts')
-const { GET: status } = await import('./[id]/route.ts')
-const { GET: result } = await import('./[id]/result/route.ts')
+const { GET: status } = await import('./status/route.ts')
+const { GET: result } = await import('./result/route.ts')
 
 const post = (body: unknown) =>
   new Request('https://app.test/api/scans', {
@@ -22,8 +22,8 @@ const post = (body: unknown) =>
     headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.5' },
     body: JSON.stringify(body),
   })
-const get = (path: string) => new Request(`https://app.test${path}`)
-const params = (id: string) => ({ params: Promise.resolve({ id }) })
+/** A request for a scan's `path` with its link's token, as the result page sends it: in a header, never the path. */
+const get = (path: string, token?: string) => new Request(`https://app.test${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} })
 
 test('a private, loopback or metadata URL is refused with 400, and nothing is started or counted', async () => {
   for (const url of ['http://169.254.169.254/latest/meta-data/', 'http://127.0.0.1:8080/', 'http://localhost/', 'http://10.1.2.3/']) {
@@ -58,16 +58,16 @@ test('a done scan: its status, then exactly the v1 contract, never cached; anoth
   const database = await db()
   const { token, id } = await startScan(database, { url: 'https://93.184.215.14/', headers: new Headers({ 'x-real-ip': '203.0.113.6' }) }, env())
 
-  const pending = await result(get(`/api/scans/${token}/result`), params(token))
+  const pending = await result(get('/api/scans/result', token))
   expect(pending.status).toBe(202)
   expect(await pending.json()).toEqual({ state: 'queued' })
 
   await runScan(database, id, new FakeExecutor(0))
-  const running = await status(get(`/api/scans/${token}`), params(token))
+  const running = await status(get('/api/scans/status', token))
   expect(running.status).toBe(200)
   expect(await running.json()).toMatchObject({ state: 'done', url: 'https://93.184.215.14/' })
 
-  const done = await result(get(`/api/scans/${token}/result`), params(token))
+  const done = await result(get('/api/scans/result', token))
   expect(done.status).toBe(200)
   expect(done.headers.get('cache-control')).toBe('no-store')
   expect(done.headers.get('x-robots-tag')).toContain('noindex')
@@ -77,8 +77,11 @@ test('a done scan: its status, then exactly the v1 contract, never cached; anoth
   expect(text).toBe(JSON.stringify({ ...sample, url: body.url, checked_at: body.checked_at, standard: body.standard }))
   expect(body.url).toBe('https://93.184.215.14/')
 
+  // without a token, or with it anywhere but the header, nothing
+  expect((await result(get('/api/scans/result'))).status).toBe(404)
+  expect((await result(get(`/api/scans/result?id=${token}`))).status).toBe(404)
   for (const other of ['B'.repeat(32), id, 'nope']) {
-    expect((await result(get(`/api/scans/${other}/result`), params(other))).status).toBe(404)
-    expect((await status(get(`/api/scans/${other}`), params(other))).status).toBe(404)
+    expect((await result(get('/api/scans/result', other))).status).toBe(404)
+    expect((await status(get('/api/scans/status', other))).status).toBe(404)
   }
 })

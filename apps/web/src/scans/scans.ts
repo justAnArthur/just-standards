@@ -228,8 +228,9 @@ export async function startScan(
     })
   } catch (error) {
     if (error instanceof ScanRefused) throw error
-    // The limits and the budget hold only while they can be read and written: without them, no scan.
-    console.error('anonymous scan refused: the limits or the AI budget could not be read or written', error)
+    // The limits and the budget hold only while they can be read and written: without them, no scan. Logged by its
+    // code alone: a database error can quote the values it was given, the URL among them.
+    console.error(`anonymous scan refused: the limits or the AI budget could not be read or written (${(error as { code?: string }).code ?? (error as Error).name})`)
     throw new ScanRefused(503, "scans can't start right now: try again in a few minutes")
   }
   return { token, id }
@@ -355,9 +356,8 @@ export async function runScan(db: Db, id: string, executor: Executor, signal?: A
     signal,
   )
   if (result) return finishScan(db, id, { result })
-  console.error(
-    `anonymous scan ${id.slice(0, 12)} failed (exit ${outcome.exitCode})${invalid ? `: the result broke the contract: ${invalid}` : ''}\n${outcome.stderr}`,
-  )
+  // the engine's own output stays out of the logs: it quotes the site (its URL, page text, names on it)
+  console.error(`anonymous scan ${id.slice(0, 12)} failed (exit ${outcome.exitCode})${invalid ? `: the result broke the contract: ${invalid}` : ''}`)
   await finishScan(db, id, { error: invalid ? "the scan's result couldn't be read" : "the scan couldn't finish" })
 }
 

@@ -319,6 +319,30 @@ describe('a scan’s life', () => {
     expect(row!.result).toBeNull()
   })
 
+  test('what the logs get of a failed scan: its exit code, never the engine\'s output (page text, the URL) or a database error\'s values', async () => {
+    const logged: string[] = []
+    const original = console.error
+    console.error = (...args: unknown[]) => void logged.push(args.map(arg => (arg instanceof Error ? `${arg.message} ${JSON.stringify(arg)}` : String(arg))).join(' '))
+    try {
+      const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
+      const leaking: Executor = {
+        run: new FakeExecutor(0).run,
+        scan: async () => ({ exitCode: 1, stderr: `fetching ${site(0)}: Jane Doe, jane@example.com, Hauptstraße 1` }),
+      }
+      await runScan(db, id, leaking)
+      await db.execute(sql`drop table anonymous_scan`)
+      await refusal(startScan(db, { url: site(1), headers: from('203.0.113.1') }, scanEnvOf(), T0))
+    } finally {
+      console.error = original
+    }
+    expect(logged.length).toBeGreaterThan(0)
+    for (const line of logged) {
+      expect(line).not.toContain('jane@example.com')
+      expect(line).not.toContain(PUBLIC[0]!)
+      expect(line).not.toContain(PUBLIC[1]!)
+    }
+  })
+
   test('a contract line is checked strictly; an unknown line is ignored', async () => {
     expect(await recordLine(db, 'x', JSON.stringify(sample))).toEqual({ result: ScanResult.parse(sample) })
     expect(await recordLine(db, 'x', JSON.stringify({ ...sample, extra: 1 }))).toHaveProperty('invalid')

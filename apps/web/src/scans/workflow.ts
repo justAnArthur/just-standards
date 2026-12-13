@@ -33,7 +33,7 @@ scanStep.maxRetries = 0
 
 async function endScan(scanId: string, why: string) {
   'use step'
-  console.error(`anonymous scan ${scanId.slice(0, 12)} stopped: ${why}`)
+  console.error(`anonymous scan ${scanId.slice(0, 12)} stopped: ${why.slice(0, 200)}`)
   await failScan(await db(), scanId, 'the scan stopped before it finished')
 }
 

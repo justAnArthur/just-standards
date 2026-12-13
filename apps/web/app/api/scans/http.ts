@@ -13,6 +13,12 @@ export const refused = (error: ScanRefused) =>
     error.retryAfter ? { 'retry-after': String(error.retryAfter) } : {},
   )
 
+/**
+ * A scan link's token, from `Authorization: Bearer <token>`: never from the path or the query, which request logs
+ * keep beyond the 30 days.
+ */
+export const tokenOf = (request: Request) => /^Bearer ([A-Za-z0-9_-]+)$/.exec(request.headers.get('authorization') ?? '')?.[1]
+
 export const notFound = () => json({ error: 'no scan at this link: it may have expired (results are kept 30 days)' }, 404)
 
 /**
