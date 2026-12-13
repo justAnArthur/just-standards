@@ -4,7 +4,9 @@
 
 Standards, written as packs. Each standard in a pack is a check that measures it and a recipe that fixes it. A business adopts packs. Every asset it owns (a website, a web app, a repo) is checked against them, and a failing cell goes to Claude Code, which comes back with a pull request.
 
-**Status:** the CLI and its packs work; a failing cell goes to a Claude Code fix run that ends in a pull request. The web app in `apps/web` (sign in with GitHub, pick repos and standards, watch the grid) is being built in phases and replaces the desktop app.
+**Status:** the CLI and its packs work; a failing cell goes to a Claude Code fix run that ends in a pull request.
+
+**Hosted:** [just-standards](https://just-standards.vercel.app) runs this engine for you: a free scan of any URL, the grid of every asset against its packs, a scheduled watch and fixes as pull requests. The hosted app is not in this repo; it uses the published `just-standards` package like any other host. Everything you run yourself (the CLI, the packs, the SDK, local fix runs, [`just-standards-runner`](apps/runner)) is here, MIT.
 
 ```text
 engine/cli/            the `standards` CLI
@@ -13,8 +15,9 @@ engine/core/checks/    running checks: context, expectations, cells and status; 
 engine/core/catalog/   validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/fix/       fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/     running programs
+engine/contract/       the frozen v1 scan result: sample-result.json and its rules
 engine/sdk/            the API packs import (`just-standards/sdk`, `just-standards/sdk/<lib>`, `just-standards/sdk/testing/<fixture>`)
-apps/web/              the web app: Next.js on Vercel, Better Auth through a GitHub App, Drizzle on Neon Postgres
+apps/runner/           just-standards-runner: connects your machine to the hosted app and runs its fixes and check runs with your Claude Code
 packs/README.md        how to write a pack or a pack source, and the SDK
 packs/RECIPE.md        the recipe template every item follows
 packs/<pack>/notes.md  what fix runs learned about the code a pack applies to, added to fix prompts
@@ -48,6 +51,8 @@ The CLI is on npm as [`just-standards`](https://www.npmjs.com/package/just-stand
 bun add -g just-standards     # then: standards <command>
 bunx just-standards --help    # or without installing (bunx runs its `standards` bin)
 ```
+
+A host that runs the engine (a web app, a runner) can also import `just-standards/schema` (the model's zod schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…, without the loader), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
 
 From a checkout of this repo, the commands below run it from source:
 

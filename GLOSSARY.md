@@ -9,7 +9,7 @@ One project whose **Assets** (usually a repo and its websites, or a website alon
 _Avoid_: client, org, company
 
 **Account**:
-Ours, not GitHub's: who signs up and pays, owning its **Sites**, the **Packs** and **Pack sources** they follow, and its members. A GitHub installation is connected to an account later, for its repos; it never is the account. (The web app still keys accounts by the GitHub account or org until the data model moves.)
+Ours, not GitHub's: who signs up and pays, owning its **Sites**, the **Packs** and **Pack sources** they follow, and its members. A GitHub installation is connected to an account later, for its repos; it never is the account. (The hosted app still keys accounts by the GitHub account or org until the data model moves.)
 _Avoid_: GitHub account (for ours), business (for the org), tenant, workspace
 
 **Asset**:
