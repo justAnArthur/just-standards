@@ -90,6 +90,20 @@ export const COMPLAINTS = /reklamačn\S* (poriad|podmien)|reklamační řád|com
 export const CONTACT = /kontakt|contact|samband|kapcsolat|contatt|contacto/
 export const IMPRINT = /impressum|imprint|legal notice|o nás|o nas|o-nas|about|o spoločnosti|o firme|um okkum|prevádzkovateľ|company info/
 
+/**
+ * A page that states who runs the site, by a link's text: an imprint or legal notice, in the languages the checks read.
+ * `legalPages` prefers it to an about page.
+ */
+const IMPRINT_TEXT =
+  /impressum|imprint|anbieterkennzeichnung|legal notice|legal info(?:rmation)?|site notice|company (?:info(?:rmation)?|details)|mentions légales|aviso legal|note legali|colofon|prevádzkovateľ|údaje o (?:spoločnosti|firme|společnosti)|um okkum/
+/** The same by a link's path: a segment of its own (`/impressum`, `/legal-notice`), not a word inside one (`/impressum/autor-1`). */
+const IMPRINT_PATH = /\/(?:impressum|imprint|legal-notice|site-notice|mentions-legales|aviso-legal|note-legali|colofon)\/?$/
+/** An about page, by a link's whole text ("About us", "O nás"), never "more about our process". */
+const ABOUT_TEXT =
+  /^(?:about(?: us| [\p{L}\d.-]+)?|o nás|o nas|o spoločnosti|o společnosti|o firme|über uns|qui sommes-nous|à propos|chi siamo|sobre nosotros|over ons|om oss)$/u
+/** The same by a link's path: its last segment (`/about`, `/about-us/`, `/o-nas`), never an article that says "about". */
+const ABOUT_PATH = /\/(?:about(?:-us)?|o-nas|o-spolocnosti|o-spolecnosti|o-firme|ueber-uns|uber-uns|a-propos|chi-siamo|over-ons|om-oss)\/?$/
+
 /** The patterns that hold for a page in `lang`: its own and the universal ones, or every language when it is unknown. */
 export function wordsFor(words: Words, lang: string | undefined) {
   const own = lang && words[lang]
@@ -193,10 +207,28 @@ export async function legalPages(url: string): Promise<LegalPages | undefined> {
   return {
     home: home.final,
     contact: pick(links, [CONTACT], host),
-    imprint: pick(links, [IMPRINT], host),
+    imprint: imprintOf(links, host),
     terms: pick(links, general, host),
     complaints: pick(links, [COMPLAINTS], host),
     links,
+  }
+}
+
+/**
+ * The page that states who runs the site: a link named as an imprint or legal notice by its text, else by its path,
+ * else an about page by its whole text or its last path segment; the first in document order, on the site itself.
+ */
+function imprintOf(links: Link[], host: string) {
+  const own = links.filter(link => sameSite(link.href, host))
+  const tests: ((link: Link) => boolean)[] = [
+    link => IMPRINT_TEXT.test(link.text),
+    link => IMPRINT_PATH.test(pathOf(link.href)),
+    link => ABOUT_TEXT.test(link.text.trim()),
+    link => ABOUT_PATH.test(pathOf(link.href)),
+  ]
+  for (const test of tests) {
+    const found = own.find(test)
+    if (found) return found.href
   }
 }
 

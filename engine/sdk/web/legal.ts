@@ -1,6 +1,6 @@
 // What checks of a site's legal pages share, whichever jurisdiction's pack they are in: reading a linked legal page as
 // text, the operator's name, and the shape of company and VAT numbers.
-import { get, streamed } from '../../core/checks/index.ts'
+import { get, ownJsonLdNodes, streamed } from '../../core/checks/index.ts'
 import { compatibleLanguages, detectLanguage } from '../language.ts'
 import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from './text.ts'
 
@@ -90,9 +90,9 @@ export function matchIn(lexicon: Lexicon, lang: string | undefined, text: string
 /** Whether a lexicon has words for `lang`: a language it can't read leaves its topics unjudged; an unknown one reads every language. */
 export const reads = (lexicon: Lexicon, lang: string | undefined) => !lang || lang in lexicon
 
-/** Legal forms that end a company's name: s.r.o., a.s., GmbH, Ltd, ApS, AB, Oy, d.o.o., S.L., B.V., Sp/f… */
+/** Legal forms that end a company's name: s.r.o., a.s., GmbH, Ltd, ApS, AB, Oy, d.o.o., S.L., B.V., Sp/f, Société anonyme… */
 const FORM =
-  /(?:spol\.\s?s\s?r\.\s?o\.|s\.\s?r\.\s?o\.|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s\.|GmbH(?:\s?&\s?Co\.\s?KG)?|\bAG\b|\bUG\b|\bKG\b|\bOHG\b|\be\.\s?K\.|\bLtd\b\.?|\bLimited\b|\bLLC\b|\bLLP\b|\bPLC\b|\bplc\b|\bInc\b\.?|\bApS\b|\bA\/S\b|\bI\/S\b|\bP\/F\b|\bSp\/f\b|\bSp\.\s?f\.|\bAB\b|\bASA?\b|\bOyj?\b|\bOÜ(?!\p{L})|\bSIA\b|\bUAB\b|\bd\.\s?o\.\s?o\.|\bd\.\s?d\.|\bSE\b|\bS\.\s?A\.(?:\s?S\.)?|\bSAS\b|\bSARL\b|\bS\.\s?L\.(?:\s?U\.)?|\bS\.\s?p\.\s?A\.|\bSpA\b|\bS\.r\.l\.|\bSrl\b|\bSRL\b|\bLda\b\.?|\bB\.\s?V\.|\bBV\b|\bN\.\s?V\.|\bNV\b|sp\.\s?z\s?o\.\s?o\.|\bKft\.|\bZrt\.|\bNyrt\.|\bBt\.)/u
+  /(?:spol\.\s?s\s?r\.\s?o\.|s\.\s?r\.\s?o\.|a\.\s?s\.|k\.\s?s\.|v\.\s?o\.\s?s\.|GmbH(?:\s?&\s?Co\.\s?KG)?|\bAG\b|\bUG\b|\bKG\b|\bOHG\b|\be\.\s?K\.|\bLtd\b\.?|\bLimited\b|\bLLC\b|\bLLP\b|\bPLC\b|\bplc\b|\bInc\b\.?|\bApS\b|\bA\/S\b|\bI\/S\b|\bP\/F\b|\bSp\/f\b|\bSp\.\s?f\.|\bAB\b|\bASA?\b|\bOyj?\b|\bOÜ(?!\p{L})|\bSIA\b|\bUAB\b|\bd\.\s?o\.\s?o\.|\bd\.\s?d\.|\bSE\b|\bS\.\s?A\.(?:\s?S\.)?|\bSAS\b|\bSARL\b|\bS\.\s?L\.(?:\s?U\.)?|\bS\.\s?p\.\s?A\.|\bSpA\b|\bS\.r\.l\.|\bSrl\b|\bSRL\b|\bLda\b\.?|\bB\.\s?V\.|\bBV\b|\bN\.\s?V\.|\bNV\b|sp\.\s?z\s?o\.\s?o\.|\bKft\.|\bZrt\.|\bNyrt\.|\bBt\.|Société (?:anonyme|par actions simplifiée)|Sociedad (?:Anónima|Limitada))/u
 /**
  * Up to five capitalised words before a legal form, an optional comma between: "AVIS Budget Slovakia, s.r.o.". A dot
  * only inside a word ("Org.nr"), so a name doesn't run back over the end of a sentence.
@@ -103,9 +103,19 @@ const NAMED = new RegExp(`((?:${WORD}\\s+){0,4}${WORD}),?\\s+(${FORM.source})`, 
 const CREDIT =
   /(?:(?:web(?:site)?|site|design(?:ed)?|made|created|developed|powered|built|reali[sz]ed|hosted)\s+by|vytvoril[ao]?|vytvořil[ao]?|realizáci[ae]|realizace|tvorba(?:\s+(?:webu?|stránky|stránok))?|web\s?design|webdizajn|dizajn|design|erstellt\s+von|umsetzung|programovanie)\s*[:–-]?\s*$/iu
 
-/** Company names with their legal form, as written in `text`, leaving out a web agency that a credit names. */
-export function legalNames(text: string) {
-  const found = [...text.matchAll(NAMED)].filter(match => !CREDIT.test(text.slice(Math.max(0, (match.index ?? 0) - 40), match.index)))
+/** A name of up to three words written in lower case before a legal form ("bergfex GmbH", "teenage engineering AB"). */
+const LOWER_NAMED = new RegExp(`(?<![\\p{L}\\d])((?:[\\p{Ll}\\d][\\p{L}\\d&'’-]*\\s+){0,2}[\\p{Ll}\\d][\\p{L}\\d&'’-]*),?\\s+(${FORM.source})`, 'gu')
+
+/**
+ * Company names with their legal form, as written in `text`, leaving out a web agency that a credit names. A name in
+ * lower case counts only when it holds one of `brands` (the site's own, as its host spells it: `bergfex` for
+ * bergfex.at): lower-case words before a form are otherwise prose ("contracts with the GmbH").
+ */
+export function legalNames(text: string, brands: string[] = []) {
+  const credited = (match: RegExpMatchArray) => CREDIT.test(text.slice(Math.max(0, (match.index ?? 0) - 40), match.index))
+  const own = new Set(brands.map(brand => brand.toLowerCase()).filter(brand => brand.length >= 3))
+  const lower = own.size ? [...text.matchAll(LOWER_NAMED)].filter(match => (match[1] ?? '').split(/\s+/).some(word => own.has(word.toLowerCase()))) : []
+  const found = [...text.matchAll(NAMED), ...lower].filter(match => !credited(match))
   return [...new Set(found.map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim()))]
 }
 
@@ -203,15 +213,17 @@ const VAT: Record<string, RegExp> = {
 
 /**
  * A company register ID after its label, `IČO 31 322 832`, `HRB 12345`, `CVR-nr. 10150817`, `KvK 12345678`,
- * `RCS Paris B 123 456 789`, `Org.nr 556123-4567`: the label (without "nr", "number"), then the number. A label translated
+ * `RCS Paris B 123 456 789`, `RCS de Paris sous le n° 433 891 850`, `Org.nr 556123-4567`, `Company ID: 35 892 030`, `IČO: 031 27 371`, `FN 293157p`: the label (without "nr", "number"), then the number. A label translated
  * with the original in brackets, `Company ID (IČO) 52910822`, `Firmennummer (IČO) 52910822`, is read by the original.
  */
 const ID = new RegExp(
   [
-    String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|V-tal|Y-tunnus|Reg\.?\s?no|`,
-    String.raw`Company (?:registration )?(?:number|no)|Registration (?:number|no)|Cégjegyzékszám)`,
-    String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB])?`,
-    String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12})(?!\d)`,
+    String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|Firmenbuch|V-tal|Y-tunnus|Reg\.?\s?no|`,
+    String.raw`Company (?:registration )?(?:number|no|ID|code)|Registration (?:number|no|ID|code)|Registered (?:company )?(?:number|no)|`,
+    String.raw`Registry code|Registrikood|Business ID|ID No|Įmonės kodas|Cégjegyzékszám)`,
+    String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB]|\s+de\s+\p{Lu}[\p{L}-]+\s+sous le n\s?°))?`,
+    // grouped in threes (31 322 832) or as Czech IČOs are (031 27 371); an Austrian FN ends in its check letter (293157p)
+    String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{3}\s\d{2}\s\d{3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12}(?:(?<=(?:FN|Firmenbuch)\S*\s*[:.]?\s*\d+)\s?[a-z]\b)?)(?!\d)`,
   ].join(''),
   'giu',
 )
@@ -277,4 +289,23 @@ export function emailsOf(text: string, html: string) {
     ...(text.match(OBFUSCATED) ?? []),
     ...[...html.matchAll(CF_EMAIL)].flatMap(match => cfDecode(match[1] ?? match[2] ?? '') ?? []),
   ]
+}
+
+/**
+ * Hosts only a state's own bodies get: a country's government domain (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`, `gob.mx`,
+ * `govt.nz`, `go.jp`), the Swiss federal administration's `admin.ch`, the German federation's `bund.de`, the EU's
+ * `europa.eu`, and the US government's `.gov` and `.mil`.
+ */
+const GOVERNMENT_HOST = /(?:^|\.)(?:(?:gov|gob|gouv|govt)\.[a-z]{2}|gv\.at|admin\.ch|bund\.de|europa\.eu|go\.(?:jp|kr|id|th|ke|tz|ug)|gc\.ca|gov|mil)$/
+
+/**
+ * Whether the site is a public body's, and what says so: a government domain, or the page's own JSON-LD declaring a
+ * `GovernmentOrganization` (never one it only names, as a partner or a funder). Undefined when nothing does: a public
+ * body on an ordinary domain without that JSON-LD isn't told from a company.
+ */
+export async function publicBody(url: string, html: string) {
+  const host = new URL(url).hostname.toLowerCase()
+  if (GOVERNMENT_HOST.test(host)) return `${host.replace(/^www\./, '')} is a government domain`
+  const own = nodesOfType(await ownJsonLdNodes(html), ['GovernmentOrganization'])[0]
+  if (own) return `its JSON-LD declares a GovernmentOrganization${propertyText(own.name) ? ` (${propertyText(own.name)})` : ''}`
 }
