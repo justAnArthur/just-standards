@@ -21,9 +21,13 @@ test('the two read against each other: Slovak beats Portuguese on Slovak text, a
   expect(detectLanguage(shortPortuguese, ['pt', 'sk'])?.language).toBe('pt')
 })
 
-test("languageWords counts a language's own words, its letters included: a Slovak menu is Slovak, English prose English", () => {
-  expect(languageWords('Vozový park Klimatizácia Objednať teraz Nižšia trieda', 'sk', 'en')).toEqual({ sk: 4, en: 0 })
+test("languageWords counts each language's own common words, the same evidence for both", () => {
+  expect(languageWords('Vozový park a nákladné autá na deň', 'sk', 'en')).toEqual({ sk: 2, en: 0 })
   expect(languageWords('We offer cars for families and for companies', 'sk', 'en')).toEqual({ sk: 0, en: 4 })
+})
+
+test("languageWords doesn't count a word for its letters: English has none of its own to weigh against them", () => {
+  expect(languageWords('Klimatizácia Objednať Prevodovka', 'sk', 'en')).toEqual({ sk: 0, en: 0 })
 })
 
 test('languageWords knows every language the detector does, and refuses one it does not', () => {

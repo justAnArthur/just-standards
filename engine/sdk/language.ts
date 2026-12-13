@@ -83,45 +83,18 @@ export function detectLanguage(text: string, among: string[] = DETECTABLE, margi
 }
 
 /**
- * The letters beyond a–z each language writes with. A word with a letter one language has and another lacks (Slovak `č`,
- * `ž`, `ô`) is that language's, whatever its frequency: menus, headings and product names are seldom common words.
- */
-const LETTERS: Record<string, string> = {
-  en: '',
-  sk: 'áäčďéíĺľňóôŕšťúýž',
-  cs: 'áčďéěíňóřšťúůýž',
-  de: 'äöüß',
-  fr: 'àâæçéèêëîïôœùûüÿ',
-  es: 'áéíñóúü',
-  it: 'àèéìíîòóù',
-  pl: 'ąćęłńóśźż',
-  hu: 'áéíóöőúüű',
-  nl: 'éëï',
-  pt: 'áâãàçéêíóôõú',
-  da: 'æøå',
-  sv: 'åäö',
-  fo: 'áðíóúýæø',
-  is: 'áðéíóúýþæö',
-  fi: 'äöå',
-}
-
-/**
- * How many words of `text` only `a` explains and how many only `b` does: one of its common words the other doesn't
- * share, or a letter its alphabet has and the other's lacks. Unlike `detectLanguage`, which tells prose by its common
- * words, this weighs how much of a page each language writes, menus and listings included: what the page mostly uses.
- * Both must be languages the detector knows (`DETECTABLE`).
+ * How many words of `text` only `a` explains and how many only `b` does: occurrences of a language's common words the
+ * other language doesn't share, every occurrence counted. The same kind of evidence for both, so neither leans ahead (a
+ * letter only one alphabet has would count for Slovak and never for English). It weighs how much of a page each
+ * language writes; `detectLanguage` tells which language reads clearest. Both must be languages the detector knows
+ * (`DETECTABLE`).
  */
 export function languageWords(text: string, a: string, b: string): Record<string, number> {
   for (const language of [a, b]) if (!STOPWORDS[language]) throw new Error(`languageWords: ${language} is not a language the detector knows`)
   const common = (language: string) => new Set([...(STOPWORDS[language] ?? []), ...(SHARED[language] ?? [])])
-  const own = (x: string, y: string) => {
-    const [mine, theirs] = [common(x), common(y)]
-    const letters = [...(LETTERS[x] ?? '')].filter(letter => !(LETTERS[y] ?? '').includes(letter))
-    return (word: string) => (mine.has(word) && !theirs.has(word)) || letters.some(letter => word.includes(letter))
-  }
+  const [ofA, ofB] = [common(a), common(b)]
   const words = text.toLowerCase().match(/\p{L}+/gu) ?? []
-  const [ofA, ofB] = [own(a, b), own(b, a)]
-  return { [a]: words.filter(ofA).length, [b]: words.filter(ofB).length }
+  return { [a]: words.filter(word => ofA.has(word) && !ofB.has(word)).length, [b]: words.filter(word => ofB.has(word) && !ofA.has(word)).length }
 }
 
 /** Languages close enough that a short text of one reads as another: Norwegian, Danish and Swedish; Czech and Slovak. */
