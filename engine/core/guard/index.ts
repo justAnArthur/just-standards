@@ -3,10 +3,11 @@
 // private, loopback, link-local (169.254/16, the metadata address), CGNAT (100.64/10), unspecified, multicast or
 // reserved, IPv6 included. `get` checks each redirect hop; Chromium sends every request, redirect hops and subresources
 // included, through a local proxy that connects only to the address it checked, so a name that resolves to a public
-// address first and a private one next (DNS rebinding) can't slip past.
+// address first and a private one next (DNS rebinding) can't slip past. A module of its own, read by the checks and by
+// the web app, which refuses a scan of such a URL before it starts one (`scannable`).
 import { lookup } from 'node:dns/promises'
 import { type AddressInfo, connect, createServer, isIP, type Server, type Socket } from 'node:net'
-import { env } from '../../env/index.ts'
+import { env } from '../env/index.ts'
 
 /** A request the guard refused: its host is, or resolves to, an address the checks must not reach. */
 export class PrivateAddressError extends Error {
@@ -162,6 +163,19 @@ export async function publicAddress(url: string): Promise<string> {
 export async function assertPublic(url: string) {
   if (!guarding() || url.startsWith('data:')) return
   await publicAddress(url)
+}
+
+/** Throws when `url` can't be scanned: not an absolute http(s) URL, or a private address (the guard, R7). */
+export async function scannable(url: string) {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error(`${url} is not a URL: give one like https://example.com`)
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`${url} can't be checked: only http and https URLs are`)
+  await assertPublic(parsed.href)
+  return parsed.href
 }
 
 // --- the proxy every guarded browser request goes through ----------------------------------------------------------

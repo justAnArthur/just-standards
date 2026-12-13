@@ -12,20 +12,67 @@ export class AiBudgetSpent extends Error {}
 export class AiNotDeclared extends Error {}
 
 export interface AiBudget {
-  /** Throws AiBudgetSpent when no more may be spent today. */
+  /**
+   * Holds a call's share before it starts: the smaller of the per-call estimate and what is left. Throws
+   * AiBudgetSpent when nothing is left, counting what calls in flight hold, so calls at once can't all start while
+   * nothing is spent yet.
+   */
+  reserve(): Promise<AiHold>
+  /** Throws AiBudgetSpent when no more may be spent. */
   check(): Promise<void>
   /** Records what a call cost. */
   spend(usd: number): Promise<void>
+}
+
+/** A call's share of the budget, held while it runs. */
+export interface AiHold {
+  /** What the call holds, USD: the most it may spend (the judge's --max-budget-usd). */
+  usd: number
+  /** Records what the call cost (0 when it never reached the judge) and gives the hold back. */
+  settle(usd: number): Promise<void>
+}
+
+/** What a call holds when no estimate is given: about what one Haiku judge call costs; what it really cost is settled after. */
+const CALL_USD = 0.02
+
+/**
+ * A budget's reservations, one at a time in this process: what is left is read and held in one step, so two calls
+ * can't both take the last of it. `spent` reads what was spent; `refused` says why nothing is left.
+ */
+function holding(usd: number, callUsd: number, spent: () => Promise<number>, record: (usd: number) => Promise<void>, refused: (sum: number) => string) {
+  let held = 0
+  let queue: Promise<unknown> = Promise.resolve()
+  const reserve = () => {
+    const next = queue.then(async (): Promise<AiHold> => {
+      const sum = (await spent()) + held
+      if (sum >= usd) throw new AiBudgetSpent(refused(sum))
+      const share = Math.min(callUsd, usd - sum)
+      held += share
+      let settled = false
+      return {
+        usd: share,
+        async settle(cost) {
+          if (settled) return
+          settled = true
+          await record(cost)
+          held -= share
+        },
+      }
+    })
+    queue = next.catch(() => undefined)
+    return next
+  }
+  return { reserve, held: () => held }
 }
 
 const day = () => new Date().toISOString().slice(0, 10)
 
 /**
  * A budget of `usd` a day (UTC), its spend appended to `<ledger>/<date>.jsonl`, one line a call: several scans at once,
- * in one process or several, add to the same day. A call is let through while the day's spend is under the budget,
- * so the calls running when it is reached may go over it by their own cost.
+ * in one process or several, add to the same day. A call holds its share (`callUsd`) while it runs, within this
+ * process; one alone is let through while the day's spend is under the budget, as before.
  */
-export function dailyBudget({ usd, ledger }: { usd: number; ledger: string }): AiBudget {
+export function dailyBudget({ usd, ledger, callUsd = CALL_USD }: { usd: number; ledger: string; callUsd?: number }): AiBudget {
   const file = () => join(ledger, `${day()}.jsonl`)
   const spent = async () => {
     const ledgerFile = Bun.file(file())
@@ -35,35 +82,59 @@ export function dailyBudget({ usd, ledger }: { usd: number; ledger: string }): A
       .filter(Boolean)
       .reduce((sum, line) => sum + ((JSON.parse(line) as { usd: number }).usd || 0), 0)
   }
+  const spend = async (cost: number) => {
+    if (!(cost > 0)) return
+    await mkdir(ledger, { recursive: true })
+    await appendFile(file(), `${JSON.stringify({ usd: cost, at: new Date().toISOString() })}\n`)
+  }
+  const refused = (sum: number) => `AI checks paused today: the daily AI budget of $${usd.toFixed(2)} is spent ($${sum.toFixed(4)})`
+  const holds = holding(usd, callUsd, spent, spend, refused)
   return {
+    reserve: holds.reserve,
     async check() {
-      const sum = await spent()
-      if (sum >= usd) throw new AiBudgetSpent(`AI checks paused today: the daily AI budget of $${usd.toFixed(2)} is spent ($${sum.toFixed(4)})`)
+      const sum = (await spent()) + holds.held()
+      if (sum >= usd) throw new AiBudgetSpent(refused(sum))
     },
-    async spend(cost) {
-      if (!(cost > 0)) return
-      await mkdir(ledger, { recursive: true })
-      await appendFile(file(), `${JSON.stringify({ usd: cost, at: new Date().toISOString() })}\n`)
+    spend,
+  }
+}
+
+/**
+ * A budget of `usd` for this run alone, with no day and no file: a web scan's share of the day's budget, which the web
+ * app reserved and settles from what the run's results say they cost.
+ */
+export function runBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: number }): AiBudget {
+  let total = 0
+  const spend = async (cost: number) => {
+    if (cost > 0) total += cost
+  }
+  const refused = () => `AI checks paused: this scan's AI budget ($${usd.toFixed(2)}) is spent`
+  const holds = holding(usd, callUsd, async () => total, spend, refused)
+  return {
+    reserve: holds.reserve,
+    async check() {
+      if (total + holds.held() >= usd) throw new AiBudgetSpent(refused())
     },
+    spend,
   }
 }
 
 /** A budget that lets nothing through, saying why: AI-judged items then pause, and the rest runs. */
 export function noBudget(why: string): AiBudget {
-  return {
-    async check() {
-      throw new AiBudgetSpent(`AI checks paused: ${why}`)
-    },
-    async spend() {},
+  const refuse = async (): Promise<never> => {
+    throw new AiBudgetSpent(`AI checks paused: ${why}`)
   }
+  return { reserve: refuse, check: refuse, async spend() {} }
 }
 
 /**
- * The daily AI budget the environment sets: STANDARDS_AI_DAILY_USD a day, spent from STANDARDS_AI_LEDGER. Without both,
- * none: AI-judged items pause rather than spend without a limit.
+ * The AI budget the environment sets: STANDARDS_AI_RUN_USD for this run alone (a web scan's share), else
+ * STANDARDS_AI_DAILY_USD a day, spent from STANDARDS_AI_LEDGER. Without either, none: AI-judged items pause rather
+ * than spend without a limit. STANDARDS_AI_CALL_USD is what each call holds while it runs.
  */
 export function budgetFromEnv(): AiBudget {
-  const { STANDARDS_AI_DAILY_USD: usd, STANDARDS_AI_LEDGER: ledger } = env()
+  const { STANDARDS_AI_RUN_USD: run, STANDARDS_AI_DAILY_USD: usd, STANDARDS_AI_LEDGER: ledger, STANDARDS_AI_CALL_USD: callUsd } = env()
+  if (run !== undefined) return runBudget({ usd: run, callUsd })
   if (usd === undefined || !ledger) return noBudget('no daily AI budget is set (STANDARDS_AI_DAILY_USD and STANDARDS_AI_LEDGER)')
-  return dailyBudget({ usd, ledger })
+  return dailyBudget({ usd, ledger, callUsd })
 }

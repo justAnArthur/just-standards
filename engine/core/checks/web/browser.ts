@@ -7,7 +7,7 @@ import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
 import { CHECK_HEADER, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
-import { assertPublic, guarding, guardProxy } from './guard.ts'
+import { assertPublic, guarding, guardProxy } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 

@@ -148,6 +148,13 @@
       "when": 1797109962471,
       "tag": "0020_applied_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797119004930,
+      "tag": "0021_anonymous_scans",
+      "breakpoints": true
     }
   ]
 }
