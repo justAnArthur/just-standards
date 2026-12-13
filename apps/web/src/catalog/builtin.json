@@ -1,14 +1,14 @@
 [
  {
   "id": "accessibility",
-  "version": 8,
+  "version": 9,
   "title": "Accessibility",
   "description": "Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core's rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).",
   "kind": "outcome",
   "items": [
    {
     "id": "contrast",
-    "version": 2,
+    "version": 3,
     "title": "Text stands out from its background",
     "label": "contrast",
     "why": "on every page, text lighter than 4.5:1 against its background (3:1 when large), and links told apart from the text around them only by colour, can't be read or found by visitors with low vision or colour blindness, nor by anyone on a phone in sunlight (WCAG 1.4.3, 1.4.1)",
@@ -133,7 +133,7 @@
    },
    {
     "id": "target-size",
-    "version": 2,
+    "version": 3,
     "title": "Buttons and links are big enough to tap",
     "label": "target size",
     "why": "on every page, icons and links smaller than 24 by 24 CSS pixels and packed against each other make visitors with tremors, big fingers or a bumpy tram ride hit the wrong one (WCAG 2.5.8, new in WCAG 2.2)",
@@ -226,7 +226,7 @@
    },
    {
     "id": "reflow",
-    "version": 3,
+    "version": 4,
     "title": "The page fits a narrow screen without scrolling sideways",
     "label": "reflow",
     "why": "on every page, content that makes the page scroll sideways at 320 CSS pixels wide (a phone, or a desktop zoomed to 400 %) makes visitors with low vision read every line by scrolling back and forth (WCAG 1.4.10)",
@@ -308,7 +308,7 @@
    },
    {
     "id": "control-names",
-    "version": 2,
+    "version": 3,
     "title": "Every button, link and frame has a name",
     "label": "control names",
     "why": "on every page, a screen reader announces an icon button, a logo link or an embedded frame without a name as just \"button\", \"link\" or \"frame\": the visitor can't tell the menu from the basket or the booking widget from an ad (WCAG 4.1.2, 2.4.4)",
@@ -437,7 +437,7 @@
    },
    {
     "id": "image-alternatives",
-    "version": 2,
+    "version": 3,
     "title": "Every image says what it is, or is marked decorative",
     "label": "image names",
     "why": "on every page, an image, SVG or image button with no text alternative is announced as a file name or skipped, so a blind visitor misses what it shows or can't press it (WCAG 1.1.1); `alt-text` then judges what the alt text says",
@@ -642,7 +642,7 @@
    },
    {
     "id": "form-labels",
-    "version": 2,
+    "version": 3,
     "title": "Every form field has a label",
     "label": "form labels",
     "why": "on every page, a search box, booking field or select without a label is read out as \"edit text\" or \"combo box\": a blind visitor can't tell the pick-up date from the return date, and voice-control users can't name the field (WCAG 4.1.2, 1.3.1, 3.3.2)",
@@ -768,7 +768,7 @@
    },
    {
     "id": "input-purpose",
-    "version": 2,
+    "version": 3,
     "title": "Personal-data fields name their purpose with a valid autocomplete",
     "label": "autocomplete",
     "why": "a name, e-mail, phone or address field with a valid autocomplete token is one the browser can fill and assistive tools can mark with a familiar icon; an invalid token (a made-up value to stop autofill) takes both away from visitors with motor or memory impairments (WCAG 1.3.5)",
@@ -872,7 +872,7 @@
    },
    {
     "id": "markup",
-    "version": 2,
+    "version": 3,
     "title": "The markup says what each part is",
     "label": "markup",
     "why": "on every page, invalid ARIA, lists and tables that aren't built as lists and tables, a label given twice or a language change marked with a made-up code make a screen reader announce the wrong role, skip content or read it in the wrong voice (WCAG 1.3.1, 4.1.2, 3.1.2, 1.4.12)",
@@ -1055,7 +1055,7 @@
    },
    {
     "id": "media",
-    "version": 2,
+    "version": 3,
     "title": "Nothing plays, blinks or reloads on its own",
     "label": "media",
     "why": "on every page, audio that starts by itself drowns a screen reader, blinking or scrolling text can't be read, and a page that reloads or redirects on a timer takes the page away mid-read (WCAG 1.4.2, 2.2.2, 2.2.1)",
@@ -1362,7 +1362,7 @@
    },
    {
     "id": "keyboard",
-    "version": 3,
+    "version": 4,
     "title": "The keyboard reaches the navigation and forms, with visible focus",
     "label": "keyboard",
     "why": "many disabled visitors (and power users) never touch a mouse; when Tab skips the menu or the booking form, or focus is invisible, they cannot book at all (WCAG 2.1.1, 2.1.2, 2.4.7)",
@@ -1469,7 +1469,7 @@
    },
    {
     "id": "focusable-content",
-    "version": 2,
+    "version": 3,
     "title": "The keyboard can reach scrolling regions and frames, and skip the header",
     "label": "focusable",
     "why": "on every page, a scrolling box nothing in it can focus, a frame whose content is out of the Tab order, a focusable element hidden from screen readers, or a page with no heading, landmark or skip link to jump past the header leaves keyboard and screen-reader visitors unable to reach or understand content (WCAG 2.1.1, 4.1.2, 2.4.1)",
@@ -1599,7 +1599,7 @@
    },
    {
     "id": "reduced-motion",
-    "version": 2,
+    "version": 3,
     "title": "Nothing moves on load for a visitor who asked for reduced motion",
     "label": "reduced motion",
     "why": "visitors with vestibular disorders set \"reduce motion\" because sliding carousels, parallax and looping animations make them dizzy or sick; a site that ignores the setting is unusable for them (WCAG 2.3.3, 2.2.2)",
@@ -1698,7 +1698,7 @@
    },
    {
     "id": "skip-link",
-    "version": 3,
+    "version": 4,
     "title": "The first Tab offers a skip link to the content",
     "label": "skip link",
     "why": "without one, a keyboard or screen-reader visitor tabs through the whole header and menu on every page before reaching the content (WCAG 2.4.1)",
@@ -1794,6 +1794,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 9,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: contrast v3, control-names v3, focusable-content v3, form-labels v3, image-alternatives v3, input-purpose v3, keyboard v4, markup v3, media v3, reduced-motion v3, reflow v4, skip-link v4, target-size v3."
+   },
+   {
     "version": 8,
     "date": "2026-12-12",
     "change": "tightened",
@@ -1853,7 +1859,7 @@
  },
  {
   "id": "ai-visibility",
-  "version": 11,
+  "version": 12,
   "title": "AI visibility",
   "description": "What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.",
   "kind": "outcome",
@@ -2089,7 +2095,7 @@
    },
    {
     "id": "server-rendered",
-    "version": 6,
+    "version": 7,
     "title": "The content is in the HTML as served",
     "label": "server-rendered",
     "why": "most AI crawlers run no JavaScript; a page that arrives as an empty app shell is blank to them, and slow to index for search engines",
@@ -2231,6 +2237,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: server-rendered v7."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
@@ -3522,7 +3534,7 @@
  },
  {
   "id": "content",
-  "version": 14,
+  "version": 15,
   "title": "Content",
   "description": "What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).",
   "kind": "outcome",
@@ -4292,7 +4304,7 @@
    },
    {
     "id": "no-console-errors",
-    "version": 3,
+    "version": 4,
     "title": "No JavaScript errors on the home page and four others, scrolled to the end",
     "label": "console errors",
     "why": "an uncaught exception or a failed resource is a feature that broke silently, such as a form that doesn't send, a gallery that doesn't open, a tag that doesn't fire",
@@ -4366,6 +4378,12 @@
   "area": "trustworthy",
   "verified": false,
   "changelog": [
+   {
+    "version": 15,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: no-console-errors v4."
+   },
    {
     "version": 14,
     "date": "2026-12-12",
@@ -5048,14 +5066,14 @@
  },
  {
   "id": "lawful-eu",
-  "version": 3,
+  "version": 4,
   "title": "EU law for sites that deal with consumers",
   "description": "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs.",
   "kind": "outcome",
   "items": [
    {
     "id": "cookie-consent",
-    "version": 3,
+    "version": 4,
     "title": "Nothing tracks before consent, rejecting is one click, and a site that tracks has a banner",
     "label": "cookie consent",
     "why": "the ePrivacy Directive and GDPR allow non-essential cookies and trackers only after a free, informed choice; regulators (and the EDPB's cookie-banner taskforce) fine sites that track on load or hide \"reject\" behind a settings screen",
@@ -5173,7 +5191,7 @@
    },
    {
     "id": "consent-withdrawal",
-    "version": 1,
+    "version": 2,
     "title": "After a cookie choice, a way to change or withdraw it stays on the page",
     "label": "withdraw consent",
     "why": "GDPR Art. 7(3) makes withdrawing consent as easy as giving it, and the EDPB and the CNIL read that for cookies as a control that stays reachable after the choice (a footer link or a floating button), not a banner that is gone for good once accepted",
@@ -5647,6 +5665,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 4,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: consent-withdrawal v2, cookie-consent v4."
+   },
+   {
     "version": 3,
     "date": "2026-12-12",
     "change": "tightened",
@@ -6115,14 +6139,14 @@
  },
  {
   "id": "measurement",
-  "version": 1,
+  "version": 2,
   "title": "Measurement",
   "description": "Whether the owner can see what visitors do on the site: an analytics tool that sends a pageview, after consent where it needs one, and Google tags that start with Consent Mode v2 denied, so Google Ads keeps the EEA conversions it measures. One fix site, the site's tag setup. Checked in a real browser on the home page.",
   "kind": "outcome",
   "items": [
    {
     "id": "analytics",
-    "version": 3,
+    "version": 4,
     "title": "The home page sends an analytics pageview, after consent where it needs one",
     "label": "analytics",
     "why": "without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild, or a loader that never sends a hit, goes unnoticed for months",
@@ -6189,7 +6213,7 @@
    },
    {
     "id": "consent-mode",
-    "version": 2,
+    "version": 3,
     "title": "Google tags start with Consent Mode v2 denied",
     "label": "consent mode",
     "why": "without Consent Mode v2 defaults of \"denied\" before any choice, Google tags store and send identifiers before consent, and since March 2024 Google Ads stops using conversions and audiences from the EEA that carry no consent signals",
@@ -6290,6 +6314,12 @@
   "area": "converts",
   "verified": false,
   "changelog": [
+   {
+    "version": 2,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: analytics v4, consent-mode v3."
+   },
    {
     "version": 1,
     "date": "2026-12-12",
@@ -7688,14 +7718,14 @@
  },
  {
   "id": "performance",
-  "version": 11,
+  "version": 12,
   "title": "Performance",
   "description": "How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page's weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.",
   "kind": "outcome",
   "items": [
    {
     "id": "modern-images",
-    "version": 5,
+    "version": 6,
     "title": "Content images are AVIF or WebP, and not oversized",
     "label": "modern images",
     "why": "images are most of a page's bytes; AVIF and WebP are a third to half the size of JPEG and PNG, and an image delivered at twice the size it is shown costs four times the pixels",
@@ -7788,7 +7818,7 @@
    },
    {
     "id": "image-dimensions",
-    "version": 2,
+    "version": 3,
     "title": "Every image reserves its space before it loads",
     "label": "image sizes",
     "why": "an image without a width and height takes no room until it arrives, then pushes the text a visitor is reading down the page: the commonest cause of layout shift (CLS), one of the three Core Web Vitals",
@@ -7864,7 +7894,7 @@
    },
    {
     "id": "web-fonts",
-    "version": 1,
+    "version": 2,
     "title": "Web fonts show text while they load, and are WOFF2",
     "label": "web fonts",
     "why": "a font without font-display hides the text for up to three seconds on a slow phone connection, and a TTF or WOFF file is a third larger than the same font as WOFF2",
@@ -7949,7 +7979,7 @@
    },
    {
     "id": "static-cache",
-    "version": 4,
+    "version": 5,
     "title": "Hashed assets cached for a year, others revalidated, text compressed",
     "label": "static cache",
     "why": "a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML, scripts and stylesheets compressed",
@@ -8055,7 +8085,7 @@
    },
    {
     "id": "third-party",
-    "version": 3,
+    "version": 4,
     "title": "No third-party script or stylesheet blocks the first render",
     "label": "3rd-party blocking",
     "why": "a render-blocking file from another host holds the whole page blank until that host answers; when it is slow or down, so is the site",
@@ -8361,7 +8391,7 @@
    },
    {
     "id": "lcp-image",
-    "version": 2,
+    "version": 3,
     "title": "The main image is in the HTML and not lazy-loaded",
     "label": "LCP image",
     "why": "the largest image on a phone's first screen is the Largest Contentful Paint for most pages; when a script or a stylesheet has to run before the browser finds it, or it is lazy-loaded, it starts late and the page feels slow however fast the server is",
@@ -8447,7 +8477,7 @@
    },
    {
     "id": "page-weight",
-    "version": 3,
+    "version": 4,
     "title": "The home page loads under 1,600 KB, scripts under our 400 KB budget, scrolled to the end",
     "label": "page weight",
     "why": "every megabyte is seconds on a phone on mobile data, and JavaScript costs twice: to download and to run; a page that grew with each release is slow long before anyone notices. The 1,600 KB is Lighthouse's target; the 400 KB of script is our own budget, as no source states one for JavaScript alone (web.dev's 170 KB is all critical-path resources, a starting point)",
@@ -8530,7 +8560,7 @@
    },
    {
     "id": "ttfb",
-    "version": 5,
+    "version": 6,
     "title": "Home page answers within 800 ms, cold, cached and uncached",
     "label": "TTFB",
     "why": "nothing renders before the first byte; a cold start, a slow server or an uncached page delays every other metric",
@@ -8599,6 +8629,12 @@
   "area": "fast",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: image-dimensions v3, lcp-image v3, modern-images v6, page-weight v4, static-cache v5, third-party v4, ttfb v6, web-fonts v2."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
@@ -8675,7 +8711,7 @@
  },
  {
   "id": "repo",
-  "version": 12,
+  "version": 13,
   "title": "Repo",
   "description": "What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.",
   "kind": "implementation",
@@ -8872,7 +8908,7 @@
    },
    {
     "id": "homepage",
-    "version": 3,
+    "version": 4,
     "title": "Homepage that answers",
     "label": "homepage",
     "why": "the homepage link is the way from the repo to the live thing; a dead one costs trust. A private repo has no outside visitors, so it is held to this only once it is public",
@@ -9055,6 +9091,12 @@
   "verified": false,
   "changelog": [
    {
+    "version": 13,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a followed URL answering 401, 403 or 429 counted as a broken link; it is now an error. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: homepage v4."
+   },
+   {
     "version": 12,
     "date": "2026-12-12",
     "change": [
@@ -9131,7 +9173,7 @@
  },
  {
   "id": "security",
-  "version": 14,
+  "version": 15,
   "title": "Security",
   "description": "What a public site's responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser's protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel's, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.",
   "kind": "outcome",
@@ -9205,7 +9247,7 @@
    },
    {
     "id": "security-txt",
-    "version": 3,
+    "version": 4,
     "title": "security.txt with a working contact, a near expiry and its own canonical",
     "label": "security.txt",
     "why": "someone who finds a vulnerability knows where to report it (RFC 9116); an expired file tells them nobody reads it, one that expires in 2099 or names a contact that is no address was written once and forgotten, and one whose Canonical names another site was copied",
@@ -9613,7 +9655,7 @@
    },
    {
     "id": "csp",
-    "version": 6,
+    "version": 7,
     "title": "A Content-Security-Policy that holds scripts",
     "label": "CSP",
     "why": "a CSP on every page that allows only the site's own or nonce-marked scripts, and no plugins or injected <base>, turns an injected script (from a CMS field, a compromised tag, a third party) into a blocked request instead of a stolen session or a skimmed card",
@@ -9688,7 +9730,7 @@
    },
    {
     "id": "headers",
-    "version": 6,
+    "version": 7,
     "title": "HSTS, nosniff and frame protection on every response",
     "label": "security headers",
     "why": "HSTS keeps visitors on HTTPS, so a hijacked network can't serve them a fake http:// copy; nosniff stops browsers running an upload or a JSON answer as a script; frame protection stops another site framing a page to trick clicks (clickjacking). One headers() block sets them for every response, inner pages and error pages included. Each one's absence is an exposure the Observatory penalises 5 to 20 points; the hardening headers (referrer, permissions, version banners) are security/hardening-headers.",
@@ -9815,7 +9857,7 @@
    },
    {
     "id": "hardening-headers",
-    "version": 3,
+    "version": 4,
     "title": "HSTS covers the subdomains, and responses keep paths, device features and software versions to themselves",
     "label": "hardening headers",
     "why": "an HSTS without includeSubDomains lets a subdomain reached over http set cookies for the whole domain (RFC 6797 §14.4); a referrer policy of unsafe-url hands booking IDs and search terms in the URL to every third party the page links to or loads; a permissions policy that turns off the camera, microphone and location stops an injected or third-party script asking for them in the site's name; and a version banner (X-Powered-By, nginx/1.18.0, a generator meta with a version) tells a scanner which known vulnerabilities to try. Read from every page of the crawl sample and a not-found path, from the same headers() block as security/headers. No referrer policy at all is met: browsers then use strict-origin-when-cross-origin",
@@ -10020,7 +10062,7 @@
    },
    {
     "id": "tls",
-    "version": 6,
+    "version": 7,
     "title": "A valid certificate and no mixed content",
     "label": "TLS",
     "why": "an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure",
@@ -10313,6 +10355,12 @@
   "area": "safe",
   "verified": false,
   "changelog": [
+   {
+    "version": 15,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a home page answering a plain 401 or 403 had the refusal's headers judged (redcross.org: no HSTS or nosniff on every response); it is now an error, and a sampled page or the not-found probe that refuses leaves the sample; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: csp v7, hardening-headers v4, headers v7, security-txt v4, tls v7."
+   },
    {
     "version": 14,
     "date": "2026-12-12",
@@ -10886,14 +10934,14 @@
  },
  {
   "id": "seo",
-  "version": 11,
+  "version": 12,
   "title": "SEO",
   "description": "What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).",
   "kind": "outcome",
   "items": [
    {
     "id": "canonical-host",
-    "version": 3,
+    "version": 4,
     "title": "One canonical host, the others redirect to it",
     "label": "canonical host",
     "why": "a site that answers on both www and the bare domain, or on http://, splits its ranking and its share counts between copies until search engines pick one, and a host that doesn't answer loses everyone who types it. Search engines pick a canonical themselves when a site gives none, so this is a should; a temporary redirect or a chain that still lands on the site is reported to improve",
@@ -11458,7 +11506,7 @@
    },
    {
     "id": "descriptions",
-    "version": 3,
+    "version": 4,
     "title": "Every page has its own description",
     "label": "descriptions",
     "why": "search engines show the description under the title when it fits the query; a missing or shared one gets replaced by a random snippet",
@@ -11602,7 +11650,7 @@
    },
    {
     "id": "one-h1",
-    "version": 5,
+    "version": 6,
     "title": "One h1 per page",
     "label": "one h1",
     "why": "the h1 is what search engines, screen readers and AI summaries take as the page's subject; none or several blur it",
@@ -11808,7 +11856,7 @@
    },
    {
     "id": "organization",
-    "version": 4,
+    "version": 5,
     "title": "Who runs the site, in JSON-LD the page agrees with",
     "label": "organization",
     "why": "search engines and AI answers read who is behind the site and what it offers from schema.org data",
@@ -11927,7 +11975,7 @@
    },
    {
     "id": "faq",
-    "version": 4,
+    "version": 5,
     "title": "FAQ markup says what the page says",
     "label": "faq schema",
     "why": "FAQPage markup states the page's questions and answers as the site's own words for any reader of structured data; Google's structured data guidelines forbid marking up what readers of the page can't see, and markup whose answers aren't on the page tells machines something the page doesn't. Google no longer shows FAQ rich results (since May 2026), so this is about the markup being true, not a search feature",
@@ -12098,6 +12146,12 @@
   "area": "found",
   "verified": false,
   "changelog": [
+   {
+    "version": 12,
+    "date": "2026-12-13",
+    "change": "fixed-false-positive",
+    "notes": "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a crawled page answering 401, 403 or 429 was a failure; a refused home page is now an error, a refused sampled page leaves the sample and is named; a page answering 401, 403 or 429 had the refusal's headers and body judged; it is now an error, unless the item asks for that very status; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: canonical-host v4, descriptions v4, faq v5, one-h1 v6, organization v5."
+   },
    {
     "version": 11,
     "date": "2026-12-12",
