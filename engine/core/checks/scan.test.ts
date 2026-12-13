@@ -54,6 +54,10 @@ beforeAll(async () => {
   })
   await Bun.write(fake, `#!/bin/sh\ncat > /dev/null\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '${output}'\n`)
   await chmod(fake, 0o755)
+  // a judge whose answer can't be read, after it was paid for
+  const garbled = join(dir, 'claude-garbled')
+  await Bun.write(garbled, '#!/bin/sh\ncat > /dev/null\necho "not json"\n')
+  await chmod(garbled, 0o755)
   packs = await loadPacks([join(dir, 'packs')])
 })
 
@@ -120,6 +124,20 @@ describe('scan', () => {
     await scan(url, { packs, budget: runBudget({ usd: 0.05, callUsd: 0.02 }) })
     const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
     expect(args[args.indexOf('--max-budget-usd') + 1]).toBe('0.02')
+  })
+
+  test('a judge whose answer can\'t be read is still charged: its whole share, not nothing', async () => {
+    const restoreJudge = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'claude-garbled') })
+    try {
+      const ledger = join(dir, 'garbled')
+      const summary = await scan(url, { packs, budget: dailyBudget({ usd: 1, ledger, callUsd: 0.02 }) })
+      expect(byItem(summary.results)['scanned/judged']!.state).toBe('error')
+      const day = new Date().toISOString().slice(0, 10)
+      const lines = (await Bun.file(join(ledger, `${day}.jsonl`)).text()).trim().split('\n')
+      expect(lines.map(line => JSON.parse(line).usd)).toEqual([0.02])
+    } finally {
+      restoreJudge()
+    }
   })
 
   test('X of Y: met of met-or-not-met; manual, errors and the manual lists said apart', async () => {
