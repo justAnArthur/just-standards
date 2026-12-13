@@ -52,7 +52,7 @@ bun add -g just-standards     # then: standards <command>
 bunx just-standards --help    # or without installing (bunx runs its `standards` bin)
 ```
 
-A host that runs the engine (a web app, a runner) can also import `just-standards/workspace` (the model's schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
+A host that runs the engine (a web app, a runner) can also import `just-standards/schema` (the model's zod schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…, without the loader), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
 
 From a checkout of this repo, the commands below run it from source:
 
