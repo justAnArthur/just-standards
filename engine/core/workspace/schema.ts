@@ -426,6 +426,15 @@ export const Basis = z.discriminatedUnion('kind', [
     .object({
       kind: z.literal('source'),
       sources: z.array(Link.extend({ type: SourceType, /** the article, section or heading followed */ section: z.string().optional() }).strict()).min(1),
+      /**
+       * A part of the check its sources don't set (a measure, a threshold), held as practice: why, in a sentence, and the
+       * craft sources that describe it. The item rests on its sources; this part is recorded with it, its why checked by
+       * `standards validate` and its references watched by `standards sources`. Nothing shows it to a visitor yet.
+       */
+      practice: z
+        .object({ why: z.string().min(1), references: z.array(Link).optional() })
+        .strict()
+        .optional(),
     })
     .strict(),
   z

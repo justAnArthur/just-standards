@@ -116,6 +116,13 @@
       "accessibility/contrast"
     ]
   },
+  "https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html": {
+    "sha256": "2b3c67e878898cf099ed3fed1fb16e73670f85fbccc4b57a11b76703d79a7f25",
+    "checked_at": "2026-12-13T04:09:36.697Z",
+    "items": [
+      "accessibility/keyboard"
+    ]
+  },
   "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html": {
     "sha256": "9b6726db9779e86e000c0e62808ac3b592825b7cb6897b264de0524bdae725a1",
     "checked_at": "2026-12-06T22:26:51.452Z",

@@ -10,8 +10,12 @@ const ELSEWHERE: Record<string, string> = {
   'meta-viewport': 'accessibility/viewport',
   'document-title': 'seo/titles',
 }
-/** Rules that can't fail: axe only ever leaves them for a person to review. Their criterion is in an item's manual list. */
-const REVIEW_ONLY = new Set(['video-caption', 'audio-caption'])
+/**
+ * Rules left to a person, their criterion in an item's manual list: those axe can't fail (it only ever leaves them for
+ * review), and label-content-name-mismatch, which fails names the ACT rule it implements (2ee8b8) passes: a name that
+ * holds the visible words in order with a separator between them ("Audio: Global News Podcast - Are…", bbc.co.uk).
+ */
+const REVIEW_ONLY = new Set(['video-caption', 'audio-caption', 'label-content-name-mismatch'])
 
 const pack = Bun.YAML.parse(await Bun.file(`${import.meta.dir}/pack.yml`).text()) as { items: (string | { id: string })[] }
 const owners = new Map<string, string[]>()

@@ -7,6 +7,7 @@ Reproduce with axe in the browser console (`axe.run({ runOnly: ['button-name', '
 - Links whose only content is an image take their name from the image's alt.
 - `<iframe>` gets a `title` saying what is in it ("Map of the Bratislava office", "Booking calendar").
 - `<details>` gets a `<summary>` with text; a custom switch or combobox a label.
+- A failure inside the cookie banner counts: the banner is part of the page while it shows (WCAG conformance requirement 2, full pages), and the check reads the page with it open. Fix it in the consent tool's own settings or template (its colours, its button and link labels), not around it.
 
 ## Stacks
 - **Next.js:** shared components (`Button`, `IconButton`, `Link`) take a required `label` prop when they have no text, so the type system stops the next unnamed one.
@@ -20,12 +21,14 @@ The unnamed control is inside a third party's iframe (a booking engine, a chat):
 - **ui:** the shared button, link and icon components.
 - **site:** page markup and the layout's header and footer.
 - **cms-content:** labels stored in the CMS.
+- **consent:** the consent tool's settings and template, for a failure inside the cookie banner.
 - Don't touch a third party's embed beyond its iframe `title`.
 
 ## Forbidden shortcuts
 - An `aria-label` of junk ("button", "link", "icon") or the same label on every icon.
 - `aria-hidden="true"` or `role="presentation"` on a control to take it out of axe's sight.
 - Removing the control from the checked pages.
+- Hiding the cookie banner from the checker, or closing it by script for the checker only.
 
 ## Don't
 - Don't add `title` attributes as the only name of a control; don't hard-code one locale's text into a multilingual site.
