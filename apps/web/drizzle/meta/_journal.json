@@ -155,6 +155,13 @@
       "when": 1797119004930,
       "tag": "0021_anonymous_scans",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797129240328,
+      "tag": "0022_waitlist",
+      "breakpoints": true
     }
   ]
 }

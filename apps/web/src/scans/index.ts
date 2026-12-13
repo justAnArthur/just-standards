@@ -20,5 +20,8 @@ export {
   type StartedScan,
   startScan,
   stopStale,
+  take as takeLimit,
+  type Tx,
+  windowOf,
 } from './scans.ts'
 export { scanWorkflow } from './workflow.ts'
