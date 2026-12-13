@@ -30,5 +30,5 @@ The body is JSON (the page's script) or a form (`application/x-www-form-urlencod
 Each fails closed, like the scan's: without `SCAN_LIMIT_SECRET`, on a preview that shares production's database (no
 `PREVIEW_DB_BRANCHED=1`), for a request that doesn't say who asks (`x-real-ip` on Vercel, `SCAN_CLIENT_IP_HEADER`
 self-hosted) or when the database can't be written, nothing is stored. A client may post `WAITLIST_PER_CLIENT` (5)
-times per `WAITLIST_CLIENT_WINDOW_MIN` (60) minutes, counted in `scan_limit` under the kind `waitlist`. The limit is
-taken before the body is read, so a refused post counts too.
+times per `WAITLIST_CLIENT_WINDOW_MIN` (60) minutes, counted in `scan_limit` under the kind `waitlist`. The route
+takes one from the limit before it reads the body, so every post counts: oversized (413) and invalid (400) ones too.

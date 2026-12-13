@@ -70,23 +70,23 @@ export function parseSignUp(body: unknown): SignUp {
   throw new WaitlistRefused(400, issue.message, field)
 }
 
+/** A database that can't be read or written: logged by its code alone (its error can quote the email), refused with 503. */
+function unreachable(error: unknown): WaitlistRefused {
+  console.error(`waitlist sign-up refused: the database could not be written (${(error as { code?: string }).code ?? (error as Error).name})`)
+  return new WaitlistRefused(503, "the waitlist can't be reached right now: nothing was saved, try again in a few minutes")
+}
+
 /**
- * Stores a sign-up from the client whose request carried `headers`. The per-client limit is taken first, before the
- * body is read, so a refused (invalid) post counts against it too. One row per email, written once: a second sign-up
- * with the same email changes nothing stored (not the answers, not the consent record), and is answered exactly like
- * the first, so the page says nothing about whether an address was already on the list.
+ * Lets the client whose request carried `headers` post once more, or refuses: the deployment's guards (fail closed),
+ * then one from its per-client limit. Taken before the body is read, so every post counts against the limit: invalid,
+ * oversized and accepted alike. Returns the client's key (an HMAC of its address) for the row.
  */
-export async function joinWaitlist(db: Db, body: unknown, headers: Headers, e: Env, now = new Date()): Promise<void> {
+export async function admitSignUp(db: Db, headers: Headers, e: Env, now = new Date()): Promise<string> {
   if (!e.SCAN_LIMIT_SECRET) throw new WaitlistRefused(503, 'the waitlist is not set up on this deployment (SCAN_LIMIT_SECRET)')
   if (!mayMigrate(e)) throw new WaitlistRefused(503, "this preview shares production's database: join the waitlist on the production site")
   const client = clientKey(headers, e)
   if (!client) throw new WaitlistRefused(503, "this request doesn't say who is asking (x-real-ip), so no limit can count it")
   const window = windowOf(now, e.WAITLIST_CLIENT_WINDOW_MIN)
-  const unreachable = (error: unknown) => {
-    // logged by its code alone: a database error can quote the values it was given, the email among them
-    console.error(`waitlist sign-up refused: the database could not be written (${(error as { code?: string }).code ?? (error as Error).name})`)
-    return new WaitlistRefused(503, "the waitlist can't be reached right now: nothing was saved, try again in a few minutes")
-  }
   let allowed: boolean
   try {
     allowed = await db.transaction(tx => takeLimit(tx, 'waitlist', client, window.start, e.WAITLIST_PER_CLIENT))
@@ -94,6 +94,15 @@ export async function joinWaitlist(db: Db, body: unknown, headers: Headers, e: E
     throw unreachable(error)
   }
   if (!allowed) throw new WaitlistRefused(429, 'too many sign-ups from your network in a short while: try again later', undefined, 'client', window.secondsLeft)
+  return client
+}
+
+/**
+ * Stores an admitted client's sign-up. One row per email, written once: a second sign-up with the same email changes
+ * nothing stored (not the answers, not the consent record), and is answered exactly like the first, so the page says
+ * nothing about whether an address was already on the list.
+ */
+export async function storeSignUp(db: Db, body: unknown, client: string, now = new Date()): Promise<void> {
   const signUp = parseSignUp(body)
   try {
     await db
@@ -112,4 +121,9 @@ export async function joinWaitlist(db: Db, body: unknown, headers: Headers, e: E
   } catch (error) {
     throw unreachable(error)
   }
+}
+
+/** A sign-up whose body is already read: admitted (guards and the limit first), then stored. */
+export async function joinWaitlist(db: Db, body: unknown, headers: Headers, e: Env, now = new Date()): Promise<void> {
+  await storeSignUp(db, body, await admitSignUp(db, headers, e, now), now)
 }

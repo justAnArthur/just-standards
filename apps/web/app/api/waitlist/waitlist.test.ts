@@ -54,6 +54,16 @@ test('the per-client limit is a 429 with Retry-After and its limit', async () =>
 
 test('a body over 8 KB is a 413, and a redirect for a form', async () => {
   const big = 'x'.repeat(9000)
-  expect((await POST(asJson({ email: 'd@b.cd', pad: big }))).status).toBe(413)
-  expect((await POST(asForm({ email: 'd@b.cd', pad: big }))).headers.get('location')).toBe('https://app.test/waitlist?error=too-large')
+  expect((await POST(asJson({ email: 'd@b.cd', pad: big }, '192.0.2.60'))).status).toBe(413)
+  expect((await POST(asForm({ email: 'd@b.cd', pad: big }, '192.0.2.60'))).headers.get('location')).toBe('https://app.test/waitlist?error=too-large')
+})
+
+test('every post counts against the limit before its body is read: oversized and invalid ones too', async () => {
+  const big = 'x'.repeat(9000)
+  expect((await POST(asJson({ email: 'e@b.cd', pad: big }, '192.0.2.70'))).status).toBe(413)
+  expect((await POST(asJson({ email: 'nope', consent_version: CONSENT_VERSION }, '192.0.2.70'))).status).toBe(400)
+  expect((await POST(asJson({ email: 'e@b.cd', pad: big }, '192.0.2.70'))).status).toBe(413)
+  // the limit (3) is used up by the refused posts: a valid one is refused too, and nothing was stored
+  expect((await POST(asJson({ email: 'e@b.cd', consent_version: CONSENT_VERSION }, '192.0.2.70'))).status).toBe(429)
+  expect((await (await db()).select().from(schema.waitlistEntry)).some(row => row.email === 'e@b.cd')).toBe(false)
 })
