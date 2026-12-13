@@ -1,4 +1,5 @@
 // What a file really is, read from its bytes rather than its Content-Type: images, videos, PDFs, pages.
+import { inflateSync } from 'node:zlib'
 import { toolEnv } from '../../env/index.ts'
 
 export type Sniffed = 'png' | 'jpeg' | 'gif' | 'webp' | 'avif' | 'ico' | 'svg' | 'mp4' | 'webm' | 'pdf' | 'html' | 'json' | 'text' | 'empty' | 'unknown'
@@ -91,6 +92,69 @@ function webpSize(bytes: Uint8Array, view: DataView) {
     const u24 = (at: number) => byte(at) | (byte(at + 1) << 8) | (byte(at + 2) << 16)
     return { width: 1 + u24(24), height: 1 + u24(27) }
   }
+}
+
+/** A decoded image: its size and its pixels, four bytes each (red, green, blue, alpha), row by row. */
+export interface Pixels {
+  width: number
+  height: number
+  rgba: Uint8Array
+}
+
+/**
+ * The pixels of a PNG of 8 bits per channel, RGB or RGBA, not interlaced: what Chromium's screenshots are. Throws on any
+ * other PNG, never guesses.
+ */
+export function pngPixels(bytes: Uint8Array): Pixels {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  if (!(bytes[0] === 0x89 && ascii(bytes, 1, 3) === 'PNG')) throw new Error('pngPixels: not a PNG')
+  const width = view.getUint32(16)
+  const height = view.getUint32(20)
+  const [depth, colour, , , interlace] = [bytes[24], bytes[25], bytes[26], bytes[27], bytes[28]]
+  if (depth !== 8 || (colour !== 2 && colour !== 6) || interlace !== 0)
+    throw new Error(`pngPixels: only 8-bit RGB or RGBA without interlace (bit depth ${depth}, colour type ${colour}, interlace ${interlace})`)
+  const channels = colour === 6 ? 4 : 3
+  const data: Uint8Array[] = []
+  for (let at = 8; at + 8 <= bytes.length;) {
+    const length = view.getUint32(at)
+    const type = ascii(bytes, at + 4, 4)
+    if (type === 'IDAT') data.push(bytes.subarray(at + 8, at + 8 + length))
+    if (type === 'IEND') break
+    at += 12 + length
+  }
+  const raw = inflateSync(Buffer.concat(data))
+  const stride = width * channels
+  if (raw.length < height * (stride + 1)) throw new Error('pngPixels: truncated image data')
+  const rows = new Uint8Array(height * stride)
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)]
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1))
+    for (let x = 0; x < stride; x++) {
+      const left = x >= channels ? (rows[y * stride + x - channels] as number) : 0
+      const up = y > 0 ? (rows[(y - 1) * stride + x] as number) : 0
+      const corner = y > 0 && x >= channels ? (rows[(y - 1) * stride + x - channels] as number) : 0
+      const value = line[x] as number
+      let predicted = 0
+      if (filter === 1) predicted = left
+      else if (filter === 2) predicted = up
+      else if (filter === 3) predicted = (left + up) >> 1
+      else if (filter === 4) {
+        const p = left + up - corner
+        const [pa, pb, pc] = [Math.abs(p - left), Math.abs(p - up), Math.abs(p - corner)]
+        predicted = pa <= pb && pa <= pc ? left : pb <= pc ? up : corner
+      } else if (filter !== 0) throw new Error(`pngPixels: unknown filter ${filter}`)
+      rows[y * stride + x] = (value + predicted) & 0xff
+    }
+  }
+  if (channels === 4) return { width, height, rgba: rows }
+  const rgba = new Uint8Array(width * height * 4)
+  for (let i = 0, j = 0; i < rows.length; i += 3, j += 4) {
+    rgba[j] = rows[i] as number
+    rgba[j + 1] = rows[i + 1] as number
+    rgba[j + 2] = rows[i + 2] as number
+    rgba[j + 3] = 255
+  }
+  return { width, height, rgba }
 }
 
 /** An image's format and pixel size, read from its header bytes; undefined for any other format or a truncated header. */

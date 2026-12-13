@@ -117,3 +117,17 @@ test('stacks keep an item to the checkouts that use the framework, in its range'
   expect(cells.map(cell => cell.asset.id)).toEqual(['new'])
   await rm(join(dir, 'businesses'), { recursive: true })
 })
+
+test("a source basis carries the part of the check its sources don't set as a practice, its references watched", async () => {
+  const { citedBy } = await import('./sources.ts')
+  const withPractice = Bun.YAML.parse(
+    item(
+      'floor',
+      `${source(DOCS, 'spec')}  practice:\n    why: The spec sets no measure, so the floor is ours, from these cases.\n    references: [{ title: R, url: "https://example.org/floor" }]\n`,
+    ),
+  )
+  const parsed = Item.parse(withPractice)
+  expect(parsed.basis).toMatchObject({ kind: 'source', practice: { why: expect.stringContaining('the floor is ours') } })
+  expect(citedBy(parsed).map(link => link.url)).toEqual([DOCS, 'https://example.org/floor'])
+  expect(Item.safeParse(Bun.YAML.parse(item('loose', `${source(DOCS, 'spec')}  practice: { why: x, extra: y }\n`))).success).toBe(false)
+})

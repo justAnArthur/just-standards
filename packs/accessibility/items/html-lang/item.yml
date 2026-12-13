@@ -1,12 +1,12 @@
 id: html-lang
-version: 6
+version: 7
 title: Every page declares the language it is written in
 label: lang
 why: screen readers pick the voice, browsers offer translation and search engines and AI tools match the audience from <html lang>; a lang that names another language than the copy reads every page with the wrong voice
 applies_to: [website, webapp]
 group: page
 tags: [accessibility, i18n, seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: site
@@ -35,6 +35,7 @@ interval: weekly
 manual:
   - 'passages in another language carry their own lang (WCAG 3.1.2)'
   - 'pages with too little text, or in a language the detector doesn''t know, where only the tag''s form is checked'
+  - 'a page in a close neighbour of its declared language (Czech declared sk, Danish declared nb): the check never tells them apart'
 # the crawl sample: each page's lang is a language Intl knows, and its visible copy reads as that language (common words counted)
 check:
   kind: script

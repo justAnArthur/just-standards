@@ -42,10 +42,13 @@ async function textOf(html: string) {
 
 const sha256 = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')
 
-/** Every URL an item's basis cites: its sources, or a practice's references (watched too: a changed page may change the practice). */
+/**
+ * Every URL an item's basis cites: its sources and their practice's references, or a practice's references (watched too:
+ * a changed page may change the practice).
+ */
 export function citedBy(item: Pick<LoadedItem, 'basis' | 'sources'>) {
   if (!item.basis) return item.sources
-  return item.basis.kind === 'source' ? item.basis.sources : (item.basis.references ?? [])
+  return item.basis.kind === 'source' ? [...item.basis.sources, ...(item.basis.practice?.references ?? [])] : (item.basis.references ?? [])
 }
 
 /** Every source a pack's items cite, with the items citing it. */
