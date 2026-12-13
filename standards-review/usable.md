@@ -289,7 +289,7 @@ The bar: zero false "not met" on at least 5 confirmed met and 5 confirmed not-me
 | `control-names` | 8 | 8 (+ sportisimo.sk, the verifier's reading) | none | **reached** | must |
 | `image-alternatives` | 0 (30 met proposals, not confirmed) | 4 (+ nay.sk, sme.sk) | none | not reached: no confirmed met | should |
 | `form-labels` | 0 (37 met proposals, not confirmed) | 3 (+ autobazar.eu) | none | not reached: no confirmed met, 4 not met | should |
-| `keyboard` (v4) | 10 | 5 | none. After both reviews' fixes, 8 of the 10 confirmed met pass and 2 are `error` (ikea.com, pravda.sk: stops the page rendered again or the probe had no time left to look at; alza.sk, read as met by the verifier, too); all 5 not met fail; each visit 33–58 s. v3 had false "not met" on alza.sk and ryanair.com | not reached: v4 needs re-verifying, and 4 sites the verifier read as met still fail on stops it didn't sample (below) | should |
+| `keyboard` (v4) | 10 | 5 | After three reviews' fixes (lightness floor, decision 8): 8 of the 10 confirmed met pass. gov.uk fails on its 3 feedback buttons, whose focus is a yellow fill over a pale panel (ΔL\* about 10) and a bottom bar 2 px thicker: under the floor, and beyond the 14 stops the verifier sampled. **Needs a person.** ikea.com is `error` (stops it couldn't judge). All 5 not met fail. Each visit 33–58 s | not reached | should |
 | `viewport` (v6) | 5 | 2 | none (nehnutelnosti.sk: below) | not reached: 2 not met | should |
 | `html-lang` (v7) | 1 (europcar.sk, for 3.1.1) | 1 (cas.sk) | none: v5 failed europcar.sk; v7 gives it `error` (can't tell), not a pass | not reached | should |
 
@@ -379,7 +379,9 @@ and pelikan.sk too.
 | europcar.sk | not met | needs a person (the "Auto" tab) | not met: two selects |
 | sme.sk | not met | needs a person (only in the Funding Choices dialog) | not met: the search input and the menu toggle |
 | kaufland.sk | not met ("never reach") | needs a person | not met: a promo popup opened during the run and held Tab between its link and its close button |
-| gov.uk, deque.com, dm.sk, ikea.com/sk, nhs.uk, webaim.org, posta.sk, pravda.sk, bazos.sk | met | confirmed met | met, each (deque.com and ikea.com failed in a v4 draft: fixed, below) |
+| deque.com, dm.sk, nhs.uk, webaim.org, posta.sk, pravda.sk, bazos.sk | met | confirmed met | met, each |
+| gov.uk | met | confirmed met (14 of 14 sampled stops) | not met on its 3 feedback buttons ("Yes this page is useful"…), stops the verifier didn't sample: a yellow fill over a pale panel (ΔL\* about 10) and a bottom bar 2 px thicker, under the lightness floor (decision 8). **Needs a person**: whether that focus is visible enough is the floor's call |
+| ikea.com/sk | met | confirmed met | **error**: 17 stops the probe couldn't judge (rendered again, or past its time) |
 | ryanair.com | met | confirmed met | **met**: v3 failed its market switcher, whose chevron turns yellow on focus, a change inside the control |
 | design-system.service.gov.uk, a11yproject.com, profesia.sk | met | needs a person (probably met) | met |
 | bbc.co.uk, aktuality.sk, nehnutelnosti.sk | met | needs a person (focus stayed in a consent frame) | not re-run |
@@ -408,7 +410,7 @@ and pelikan.sk too.
   for each); lidl.sk ("…" and WCAG 2.4.4); zara.com; and the 9 unnamed met labels.
 - **image-alternatives:** 4ka.sk, aktuality.sk, pravda.sk, ryanair.com, zara.com, and the 30 met proposals.
 - **form-labels:** zara.com and the 37 met proposals.
-- **keyboard:** lidl.sk; heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
+- **keyboard:** gov.uk (its feedback buttons under the lightness floor); lidl.sk; heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
   different stops: screenshots of the stops the check names show no focus. Also europcar.sk, sme.sk, kaufland.sk,
   design-system.service.gov.uk, a11yproject.com, profesia.sk, bbc.co.uk, aktuality.sk, nehnutelnosti.sk and
   w3.org/WAI. And a re-verification of v4 on every keyboard label.
@@ -464,8 +466,8 @@ What the runs showed about the engine:
   failing nodes (selector, HTML, ratio) with the verdict lets a verifier check a label against what the check saw.
   This belongs with the recorded corpus (row 9).
 - **E14. The style comparison counts any change as focus.** `describeFocus` reports `changes: true` for any style that
-  differs, a background a shade off included. The keyboard probe now judges styles and pixels by one floor, a colour
-  difference of ΔE 15 (decision 8), and no longer relies on the engine's flag. The engine's snapshot should apply the
+  differs, a background a shade off included. The keyboard probe now judges styles and pixels by one floor, a lightness
+  change of 15 (CIE L*, decision 8), and no longer relies on the engine's flag. The engine's snapshot should apply the
   same floor, so other items reading `changes` get it too.
 - **E4. Focus not obscured (WCAG 2.4.11).** `Focus` records `shown` (a box in the viewport) but not whether another
   element covers it. Add `obscured: boolean`, from `elementFromPoint` at the box's corners and centre being neither the
@@ -546,26 +548,42 @@ couldn't measure.
    seed it with the confirmed labels in section 3 only, one entry per site, item and page. The labels a person still
    has to settle wait for that person. The 46 sites are a starting list, not labels.
 
-8. **What counts as a visible change of focus (after two reviews, 2026-12-13).** WCAG 2.4.7 asks for a visible
-   focus indicator and sets no measure, so at first one changed pixel counted.
-   - The first floor was 2.4.13's (AAA): 3:1 luminance contrast between the focused and unfocused states. Applied to
-     every stop, it failed confirmed-met sites whose focus anyone sees. nhs.uk's pale blue search button turns yellow
-     with a dark bar: 1.1:1 and 2.2:1. GOV.UK's yellow focus is 1.1:1 against white. Luminance contrast doesn't
-     measure hue, so it can't be the test of "visible".
-   - The floor is now a colour difference, CIE76 ΔE of at least 15, about six times what an eye can just tell apart.
-     It is the same for pixels and for styles. A ring a shade off a white page (#f2f2f2, ΔE 4.5) fails, whether the
-     control's own outline (`junk` test) or a wrapper's; the NHS and GOV.UK yellows are ΔE 85 to 89.
-   - A pixel counts when its colour moves that far. A ring needs, on 3 sides of a band reaching 24 px out from the
-     element, a 1 CSS px line of such pixels as long as the straight, visible run of the element's side. A pill's
-     rounded ends and anything off screen are left out. A side whose outside the viewport cuts off isn't required
-     (a page-wide link), but at least 2 sides must change. A change inside the control needs a line across its
-     shorter side. A transparent control (a custom radio) is looked at on its label or wrapper.
-   - Styles: a focused colour counts when it differs that much from its unfocused value: an outline or shadow from
-     what is behind it; a border, background or text colour from its own unfocused value; an added underline in a
-     colour that far from the background. It is checked on the element, its parent and its first child, and only
-     while the element is in view. A style change below the floor, or on an element off screen, shows nothing.
-   - A stop that neither pixels nor styles show is "no visible focus" if the probe looked at it, and `error` if not.
-     The engine's own style comparison (E14) is no longer relied on.
+8. **What counts as a visible change of focus (after three reviews, 2026-12-13).** WCAG 2.4.7 asks for a visible
+   focus indicator and sets no measure. So the measure is practice, and the keyboard item's basis now says so: a
+   `practice` beside its WCAG sources, with this reasoning (a new, additive schema field, `basis.practice`).
+   - **3:1 luminance (2.4.13, AAA) was too strict.** Applied to every stop, it failed confirmed-met nhs.uk, whose pale
+     blue search button turns yellow with a dark bar (1.1:1), and GOV.UK's yellow focus (1.1:1 on white).
+   - **CIE76 ΔE 15 was too loose.** It overweights saturated light colours: a `#ffff00` ring on white is ΔE 97 at
+     1.07:1, and `#ffeb3b` is ΔE 82; both passed yet are nearly invisible.
+   - **The floor is CIE lightness, L\*, moving by 15 or more.** Lightness is what luminance contrast measures, held at a
+     lower bar for 2.4.7. The values, from the evidence:
+
+     | Change | ΔL\* | Result |
+     |---|---|---|
+     | `#ffff00` ring on white | 2.9 | fails |
+     | `#f2f2f2` ring on white | 4.5 | fails |
+     | `#ffeb3b` ring on white | 7.9 | fails |
+     | a translucent black outline, `rgba(0,0,0,.15)` over white | 12.3 | fails |
+     | ryanair.com's white chevron turning yellow (colour read from a screenshot) | about 18 | passes |
+     | nhs.uk's dark bar on its blue header, and its button text | 23.5 | passes |
+     | a `#1a5fb4` ring on white | 59.3 | passes |
+     | GOV.UK's black bar on white | 96.7 | passes |
+
+     A blue ring on red (lidl.sk's tiles, ΔL\* 0.6) fails.
+   - **The same floor for pixels and styles.** A pixel counts when its lightness moves that far. A style counts when a
+     colour it draws does, and only while the element is in view. That means an outline or shadow against what is
+     behind it; a border, background or text colour against its unfocused value; an added underline against the
+     background. It is checked on the element, its parent and its first child.
+   - **What colours are measured against.** Colours are composited over what is behind them, so a translucent colour
+     counts as the shade it paints. Over a background image anywhere behind the element, the styles aren't trusted
+     and only the pixels decide.
+   - **A ring.** On 3 sides of a band reaching 24 px out from the element (fewer where the viewport cuts a side off
+     outside, never under 2), the change must run along the side. It must span as many columns (top and bottom) or
+     rows (left and right) as the side's straight, visible run, at least half the side and never under 4 px. A round
+     control has no straight run but still needs half its side. A badge at a corner or a tooltip below is no ring.
+   - **Inside the control,** a change counts when it covers as many pixels as a line across the shorter side.
+   - **The verdict.** A stop that neither pixels nor styles show is "no visible focus" if the probe looked at its
+     pixels, and `error` if it didn't.
 
 9. **The probe's time (after review).** The visit is cut off at 90 s. The probe looks for rings for at most 45 s,
    waiting up to 1 s per stop for it to come to rest. A stop it couldn't judge is `error`, never a pass or a fail.
