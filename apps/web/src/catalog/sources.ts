@@ -4,7 +4,7 @@
 import type { LoadedItem } from '@justanarthur/modo-ui-standards'
 import { parse } from 'yaml'
 import type { z } from 'zod'
-import { Item, Pack } from 'just-standards/workspace'
+import { Item, Pack } from 'just-standards/schema'
 import type { GithubApi } from '../github/index.ts'
 import type { CliPack } from '../grid/index.ts'
 

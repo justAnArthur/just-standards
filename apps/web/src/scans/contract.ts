@@ -1,7 +1,7 @@
 // The scan result contract, v1 (just-standards/contract/sample-result.md): what `standards scan --json` prints, checked before it is
 // kept or served. Strict: a key the contract doesn't have is refused, never kept, so nothing beyond it is stored.
 import { z } from 'zod'
-import { Area, Basis, Severity } from 'just-standards/workspace'
+import { Area, Basis, Severity } from 'just-standards/schema'
 
 const count = z.number().int().nonnegative()
 const counts = { met: count, of: count, must_not_met: count, manual: count, couldnt_measure: count }
