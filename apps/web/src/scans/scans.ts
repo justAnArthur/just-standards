@@ -204,7 +204,12 @@ export async function startScan(
         )
       // the server behind it too: many names (aliases, IP literals) for one server share its limit
       if (!(await take(tx, 'address', clientOf(address), hostWindow.start, e.SCAN_PER_ADDRESS)))
-        throw new ScanRefused(429, `the server behind ${host} was scanned several times a moment ago: scan it again in ${minutes(hostWindow.secondsLeft)}`, 'host', hostWindow.secondsLeft)
+        throw new ScanRefused(
+          429,
+          `the server behind ${host} was scanned several times a moment ago: scan it again in ${minutes(hostWindow.secondsLeft)}`,
+          'host',
+          hostWindow.secondsLeft,
+        )
       if (!(await take(tx, 'ip', client, clientWindow.start, e.SCAN_PER_CLIENT)))
         throw new ScanRefused(
           429,
@@ -230,7 +235,9 @@ export async function startScan(
     if (error instanceof ScanRefused) throw error
     // The limits and the budget hold only while they can be read and written: without them, no scan. Logged by its
     // code alone: a database error can quote the values it was given, the URL among them.
-    console.error(`anonymous scan refused: the limits or the AI budget could not be read or written (${(error as { code?: string }).code ?? (error as Error).name})`)
+    console.error(
+      `anonymous scan refused: the limits or the AI budget could not be read or written (${(error as { code?: string }).code ?? (error as Error).name})`,
+    )
     throw new ScanRefused(503, "scans can't start right now: try again in a few minutes")
   }
   return { token, id }

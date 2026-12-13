@@ -45,7 +45,12 @@ test('a body over 8 KB is refused while it is read, even sent in chunks without 
       controller.close()
     },
   })
-  const request = new Request('https://app.test/api/scans', { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.7' }, body, duplex: 'half' } as RequestInit)
+  const request = new Request('https://app.test/api/scans', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.7' },
+    body,
+    duplex: 'half',
+  } as RequestInit)
   expect(request.headers.get('content-length')).toBeNull()
   expect((await POST(request)).status).toBe(413)
 })

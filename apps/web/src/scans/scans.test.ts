@@ -181,7 +181,9 @@ describe('the limits', () => {
     const proxied = scanEnvOf({ NODE_ENV: 'production', SCAN_CLIENT_IP_HEADER: 'x-client-ip' })
     expect((await refusal(startScan(db, { url: site(0), headers: from('203.0.113.1') }, proxied, T0))).status).toBe(503)
     await startScan(db, { url: site(0), headers: new Headers({ 'x-client-ip': '203.0.113.1', 'x-real-ip': '198.51.100.1' }) }, proxied, T0)
-    expect(clientKey(new Headers({ 'x-client-ip': '203.0.113.1', 'x-real-ip': '198.51.100.1' }), proxied)).toBe(clientKey(new Headers({ 'x-client-ip': '203.0.113.1' }), proxied)!)
+    expect(clientKey(new Headers({ 'x-client-ip': '203.0.113.1', 'x-real-ip': '198.51.100.1' }), proxied)).toBe(
+      clientKey(new Headers({ 'x-client-ip': '203.0.113.1' }), proxied)!,
+    )
   })
 
   test("a preview sharing production's database starts no scan", async () => {
@@ -319,10 +321,11 @@ describe('a scan’s life', () => {
     expect(row!.result).toBeNull()
   })
 
-  test('what the logs get of a failed scan: its exit code, never the engine\'s output (page text, the URL) or a database error\'s values', async () => {
+  test("what the logs get of a failed scan: its exit code, never the engine's output (page text, the URL) or a database error's values", async () => {
     const logged: string[] = []
     const original = console.error
-    console.error = (...args: unknown[]) => void logged.push(args.map(arg => (arg instanceof Error ? `${arg.message} ${JSON.stringify(arg)}` : String(arg))).join(' '))
+    console.error = (...args: unknown[]) =>
+      void logged.push(args.map(arg => (arg instanceof Error ? `${arg.message} ${JSON.stringify(arg)}` : String(arg))).join(' '))
     try {
       const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
       const leaking: Executor = {

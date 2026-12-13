@@ -175,7 +175,7 @@ describe('dailyBudget', () => {
     await expect(dailyBudget({ usd: 0, ledger: join(dir, 'zero') }).check()).rejects.toBeInstanceOf(AiBudgetSpent)
   })
 
-  test('calls at once hold what is in flight: they can\'t all start while nothing is spent yet', async () => {
+  test("calls at once hold what is in flight: they can't all start while nothing is spent yet", async () => {
     const budget = dailyBudget({ usd: 0.05, ledger: join(dir, 'parallel'), callUsd: 0.02 })
     const holds = await Promise.allSettled(Array.from({ length: 6 }, () => budget.reserve()))
     expect(holds.filter(hold => hold.status === 'fulfilled')).toHaveLength(3)
