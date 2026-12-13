@@ -204,7 +204,7 @@ export async function legalPages(url: string): Promise<LegalPages | undefined> {
  * The page that states who runs the site, on the site itself: a link named as an imprint or legal notice by its text,
  * else by its path, else an about page by its whole text or its last path segment; the first in document order.
  */
-const imprintOf = (links: Link[], host: string) => rankedLegalLinks(links, host, { otherHosts: false, upTo: 3 })[0]
+const imprintOf = (links: Link[], host: string) => rankedLegalLinks(links, host)[0]
 
 /** The distinct pages of `found` among `keys`, home first, keeping only those that answer 200. */
 export function answering(found: LegalPages, keys: (keyof Omit<LegalPages, 'links' | 'home'>)[]) {

@@ -11,7 +11,6 @@ import { scan, SCAN_MODEL, scanItems } from './scan.ts'
 import { checkCell } from './cells.ts'
 import { PrivateAddressError } from './web/index.ts'
 import { site } from '../../sdk/testing/web.ts'
-import { alias } from './expect.ts'
 
 const SDK = join(import.meta.dir, '../../sdk/index.ts')
 const JUDGE = `import { ai, type Context } from '${SDK}'\nexport default (ctx: Context) => ai({ kind: 'ai', model: 'haiku', prompt: 'Judge the heading.', pages: ['/'] }, ctx)\n`
@@ -159,35 +158,6 @@ describe('scan', () => {
     const asset = { id: 'site', kind: 'website' as const, url }
     const adopted = await checkCell({ id: 'acme', name: 'Acme', assets: [asset], packs: ['scanned'], waivers: [] }, { asset, item })
     expect(adopted.state).toBe('pass')
-  })
-
-  test('an item whose law binds only operators established in the EU is left out on the scan of a site outside it, checked where unsure', async () => {
-    // served as a .co.uk host: a country's domain outside the EU is what puts a site outside it
-    const fixture = site({
-      '/': '<!doctype html><html lang="en-GB"><body><h1>Car hire in Leeds</h1><p>From £40 a day.</p><a href="/imprint">Imprint</a></body></html>',
-      '/imprint': `<!doctype html><html lang="en-GB"><body><p>${'Leeds Car Hire Ltd runs this site and answers for what it says. '.repeat(4)}1 Park Row, Leeds LS1 5HD, United Kingdom</p></body></html>`,
-    })
-    const abroad = { url: 'https://cars.example.co.uk/' }
-    const unalias = alias(abroad.url, fixture.url)
-    try {
-      // the national item's check, with the EU's jurisdiction bound by establishment
-      const national = scanItems(packs).find(entry => entry.key === 'scanned/national')!
-      const item = { ...national, key: 'scanned/established', jurisdictions: ['eu' as const], jurisdiction_by: 'establishment' as const }
-      const scanOf = async (target: string) => {
-        const asset = { id: 'site', kind: 'website' as const, url: target }
-        const business = { id: 'scan', name: 'scan', assets: [asset], packs: ['scanned'], waivers: [] }
-        return checkCell(business, { asset, item }, undefined, { ai: { model: SCAN_MODEL, budget: noBudget('none') } })
-      }
-      expect(await scanOf(abroad.url)).toMatchObject({ state: 'na', reason: 'jurisdiction' })
-      // the test site says nothing about its country: unsure, EU-wide items apply (R12)
-      expect((await scanOf(url)).state).toBe('pass')
-      // a business that adopts it has it checked wherever it is
-      const asset = { id: 'site', kind: 'website' as const, url: abroad.url }
-      expect((await checkCell({ id: 'acme', name: 'Acme', assets: [asset], packs: ['scanned'], waivers: [] }, { asset, item })).state).toBe('pass')
-    } finally {
-      unalias()
-      fixture.server.stop(true)
-    }
   })
 
   test('without a budget set, AI-judged items pause rather than spend', async () => {

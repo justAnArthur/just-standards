@@ -2,7 +2,7 @@
 // the feature a cell is not applicable (`na`): visible in the grid, never a pass.
 import { type Asset, type Feature, Jurisdiction, type LoadedItem, type Outcome } from '../workspace/index.ts'
 import { get } from './expect.ts'
-import { bareHost, jsonLdNodes, localesOf, rankedLegalLinks, select, trackerOf, visibleText } from './web/index.ts'
+import { jsonLdNodes, localesOf, select, trackerOf, visibleText } from './web/index.ts'
 
 export interface FeatureFound {
   present: boolean
@@ -195,20 +195,6 @@ const COUNTRIES = new Set<string>(Jurisdiction.options)
 /** A ccTLD's country: the ones that differ from their code, else the code itself when it is a known jurisdiction. */
 const TLD_COUNTRY: Record<string, Jurisdiction> = { uk: 'gb', gr: 'gr', el: 'gr' }
 
-/** The states outside the EU where EU single-market law applies too, through the EEA Agreement (the e-Commerce Directive, the GDPR). */
-const EEA_ONLY = new Set<string>(['is', 'li', 'no'])
-
-/**
- * Two-letter domains that say nothing about a country: ccTLDs sold to anyone and used as generic ones (`.io`, `.co`,
- * `.ai`, `.me`, `.tv`…), and those of territories inside the EU that are not a member state's own code (Åland, the
- * French outermost regions).
- */
-const NOT_A_COUNTRY = new Set([
-  ...['ac', 'ag', 'ai', 'am', 'as', 'bz', 'cc', 'cd', 'co', 'cx', 'dj', 'fm', 'gg', 'gl', 'gs', 'im', 'io', 'la', 'ly', 'me', 'ms', 'mu', 'nu'],
-  ...['sc', 'sh', 'so', 'st', 'tk', 'to', 'tv', 'vc', 'vg', 'ws', 'md', 'cv', 'pw', 'gd', 'ml', 'ga', 'cf', 'gq'],
-  ...['ax', 'gf', 'gp', 'mf', 'mq', 're', 'yt'],
-])
-
 /** Languages spoken as a national language in one jurisdiction only; the others (en, de, fr, es, pt, nl, it, sv, el) say nothing about the country. */
 const LANGUAGE_COUNTRY: Record<string, Jurisdiction> = {
   sk: 'sk',
@@ -274,164 +260,13 @@ const COUNTRY_NAMES: Record<string, Jurisdiction> = {
   netherlands: 'nl',
   nederland: 'nl',
   belgium: 'be',
-  belgië: 'be',
-  belgique: 'be',
-  belgien: 'be',
   ireland: 'ie',
-  éire: 'ie',
-  frankreich: 'fr',
-  estonia: 'ee',
-  eesti: 'ee',
-  latvia: 'lv',
-  latvija: 'lv',
-  lithuania: 'lt',
-  lietuva: 'lt',
-  finland: 'fi',
-  suomi: 'fi',
-  sweden: 'se',
-  sverige: 'se',
-  denmark: 'dk',
-  danmark: 'dk',
-  portugal: 'pt',
-  greece: 'gr',
-  hellas: 'gr',
-  ελλάδα: 'gr',
-  croatia: 'hr',
-  hrvatska: 'hr',
-  slovenia: 'si',
-  slovenija: 'si',
-  romania: 'ro',
-  românia: 'ro',
-  bulgaria: 'bg',
-  българия: 'bg',
-  luxembourg: 'lu',
-  lëtzebuerg: 'lu',
-  luxemburg: 'lu',
-  malta: 'mt',
-  cyprus: 'cy',
-  κύπρος: 'cy',
-  norway: 'no',
-  norge: 'no',
-  iceland: 'is',
-  ísland: 'is',
-  liechtenstein: 'li',
-  // as German and French write them
-  irland: 'ie',
-  irlande: 'ie',
-  allemagne: 'de',
-  autriche: 'at',
-  espagne: 'es',
-  spanien: 'es',
-  italie: 'it',
-  italien: 'it',
-  'pays-bas': 'nl',
-  niederlande: 'nl',
-  holland: 'nl',
-  pologne: 'pl',
-  polen: 'pl',
-  suède: 'se',
-  schweden: 'se',
-  dänemark: 'dk',
-  finlande: 'fi',
-  finnland: 'fi',
-  grèce: 'gr',
-  griechenland: 'gr',
-  tchéquie: 'cz',
-  tschechien: 'cz',
-  slovaquie: 'sk',
-  slowakei: 'sk',
-  hongrie: 'hu',
-  ungarn: 'hu',
-  roumanie: 'ro',
-  rumänien: 'ro',
-  bulgarie: 'bg',
-  bulgarien: 'bg',
-  croatie: 'hr',
-  kroatien: 'hr',
-  slovénie: 'si',
-  slowenien: 'si',
-  estonie: 'ee',
-  estland: 'ee',
-  lettonie: 'lv',
-  lettland: 'lv',
-  lituanie: 'lt',
-  litauen: 'lt',
-  chypre: 'cy',
-  zypern: 'cy',
-  norvège: 'no',
-  norwegen: 'no',
-  islande: 'is',
   switzerland: 'ch',
   schweiz: 'ch',
   'united kingdom': 'gb',
   uk: 'gb',
   'united states': 'us',
   usa: 'us',
-}
-
-/** The EU's and the EEA's countries by name, in English and their own languages ("Northern Ireland" is the UK's). */
-const EEA_NAME = new RegExp(
-  `(?<![\\p{L}])(?<!Northern )(?:${Object.entries(COUNTRY_NAMES)
-    .filter(([name, code]) => name.length > 3 && (EU_MEMBERS.has(code) || EEA_ONLY.has(code)))
-    .map(([name]) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-    .join('|')})(?![\\p{L}])`,
-  'iu',
-)
-/**
- * A postcode as only EU addresses write it: with its country's prefix (`D-80331`, `A-1010`, `SK-811 01`), or before a
- * town as Slovakia, Czechia, Sweden and Greece (`811 01 Bratislava`), Poland (`00-950 Warszawa`), Portugal (`1000-001
- * Lisboa`) and the Netherlands (`2011 RD Haarlem`) write theirs.
- */
-const EU_POSTCODE =
-  /(?<![\p{L}\d-])(?:(?:D|A|B|L|F|I|E|P|M|H|S|NL|SK|CZ|PL|DK|FI|FIN|EE|LV|LT|SI|SLO|HR|RO|BG|GR|CY|IRL)-\d{3,5}(?:\s\d{2})?|\d{3}\s\d{2}\s+\p{Lu}\p{Ll}+|\d{2}-\d{3}\s+\p{Lu}\p{Ll}+|\d{4}-\d{3}\s+\p{Lu}\p{Ll}+|\d{4}\s?[A-Z]{2}\s+\p{Lu}\p{Ll}+)/u
-/** An Irish address: its Eircode (`D02 X285`) or a Dublin postal district (`Dublin 2`). */
-const IRISH = /(?<![\p{L}\d])(?:[AC-FHKNPRTV-Y]\d{2}|D6W)\s?[AC-FHKNPRTV-Y\d]{4}(?![\p{L}\d])|\bDublin \d{1,2}\b/u
-/**
- * A postcode of four or five digits before a town, as most of Europe writes it (`10115 Berlin`, `1010 Wien`, `2000
- * Antwerpen`): never a house number before a street (`1600 Amphitheatre Parkway`). A year before a capitalised word
- * (`2026 Elections`) reads as one too: it only keeps an item applying.
- */
-const POSTCODE_TOWN =
-  /(?<![\p{L}\d.,/-])\d{4,5}\s+\p{Lu}[\p{L}-]+(?![\p{L}-])(?!\s+(?:Street|St\.?|Avenue|Ave\.?|Road|Rd\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Way|Parkway|Place|Court|Highway)(?![\p{L}]))/gu
-/** Countries outside the EU and the EEA, as an address names them. */
-const NON_EEA_COUNTRY = String.raw`(?<![\p{L}])(?:Switzerland|Schweiz|Suisse|Svizzera|United Kingdom|UK|England|Scotland|Wales|United States|USA|Canada|Australia|New Zealand|Japan|Brazil|Brasil|Mexico|México|India|Singapore|South Africa|Israel|Turkey|Türkiye|Ukraine|Serbia|Srbija|Bosnia|Albania|Montenegro|North Macedonia|Moldova|Georgia|Armenia|Russia|China|Korea|Argentina|Chile|Colombia|Peru|Nigeria|Kenya|Ghana|Rwanda|Egypt|Morocco|Tunisia|United Arab Emirates|Saudi Arabia|Qatar|Philippines|Indonesia|Malaysia|Thailand|Vietnam|Pakistan|Bangladesh)(?![\p{L}])`
-/** A non-EU country ending the address a postcode and town start: within its line, before a separator or another company. */
-const NOT_EEA = new RegExp(String.raw`^[^\n|·]{0,60}?` + NON_EEA_COUNTRY, 'u')
-/** Where the next company's address may begin: its legal form. */
-const NEXT_COMPANY = /(?<![\p{L}])(?:Ltd|Limited|LLC|Inc|GmbH|AG|SA|S\.A\.|BV|B\.V\.|s\.r\.o\.|a\.s\.|AB|Oy|SAS|SRL|S\.r\.l\.|plc|PLC)(?![\p{L}])/u
-/** The text after a postcode and town, up to where another company's address may begin. */
-const addressAfter = (text: string) => {
-  const next = text.slice(1).search(NEXT_COMPANY)
-  return next === -1 ? text : text.slice(0, next + 1)
-}
-
-/**
- * What in a page's text says its operator may be in the EU or the EEA: a country's name, an EU postcode or Irish
- * address, or a postcode before a town that the address doesn't place outside them ("8001 Zürich, Schweiz" does).
- */
-export function eeaMention(text: string) {
-  const town = [...text.matchAll(POSTCODE_TOWN)].find(match => !NOT_EEA.test(addressAfter(text.slice((match.index ?? 0) + match[0].length))))
-  return text.match(EEA_NAME)?.[0] ?? text.match(EU_POSTCODE)?.[0] ?? text.match(IRISH)?.[0] ?? town?.[0]
-}
-
-/** Postcodes only one country outside the EU writes, by its domain's country: `SW1A 2AA`, `100-0013`, `CA 94103`. */
-const OWN_POSTCODE: Record<string, RegExp> = {
-  gb: /(?<![\p{L}\d])[A-Z]{1,2}\d[A-Z\d]?\s\d[A-Z]{2}(?![\p{L}\d])/u,
-  jp: /〒\s?\d{3}-\d{4}|(?<![\d-])\d{3}-\d{4}(?![\d-])/u,
-  us: /(?<![\p{L}])[A-Z]{2}\s\d{5}(?:-\d{4})?(?!\d)/u,
-  ca: /(?<![\p{L}\d])[A-Z]\d[A-Z]\s?\d[A-Z]\d(?![\p{L}\d])/u,
-  br: /(?<![\d-])\d{5}-\d{3}(?![\d-])/u,
-  au: /(?<![\p{L}])(?:NSW|VIC|QLD|SA|WA|TAS|NT|ACT)\s\d{4}(?!\d)/u,
-}
-/** An address that names a country outside the EU and the EEA: a number (a street's, a postcode) and then the country. */
-const NON_EEA_ADDRESS = new RegExp(String.raw`\d[^\n|·]{0,80}?` + NON_EEA_COUNTRY, 'u')
-
-/**
- * Where a page places its operator outside the EU and the EEA: an address naming a country there ("10 Downing Street,
- * London SW1A 2AA, United Kingdom"), or a postcode only the domain's own country writes (`SW1A 2AA` on a .uk).
- */
-export function placesOutside(text: string, domainCountry?: string) {
-  return text.match(NON_EEA_ADDRESS)?.[0] ?? (domainCountry ? text.match(OWN_POSTCODE[domainCountry] ?? /(?!)/)?.[0] : undefined)
 }
 
 export interface JurisdictionSignal {
@@ -459,18 +294,6 @@ export interface JurisdictionFound {
   country?: Jurisdiction
   /** The country the imprint's address gives, for national items that aren't about the imprint. */
   imprint?: Jurisdiction
-  /**
-   * Whether the site is outside the EU and the EEA beyond doubt, for items whose law binds only operators established
-   * there: a country's domain outside them points there, no signal points into them, and the page names no EU or EEA
-   * country and writes no EU postcode (an operator "Registered in Ireland" on a .co.uk). The language and the currency
-   * never count towards it: `en-US` is a CMS's default, and prices in USD describe the audience, as a site served to a
-   * checker in the US may show. The imprint never counts towards it either (O7), though an EU address rules it out.
-   * `detectJurisdiction` reads the home page only, so there it is a candidate; `jurisdictionOf` keeps it only when the
-   * site's imprint, legal, about or contact pages place the operator outside the EU (positive evidence), and says which.
-   */
-  outside: boolean
-  /** The EU or EEA country name or postcode the page writes, which keeps it from being `outside`. */
-  mentions?: string
   signals: JurisdictionSignal[]
   /** What was read, whether or not it points anywhere: the host and the page's declared language. */
   seen: { host: string; language?: string }
@@ -494,9 +317,7 @@ function tldSignal(host: string): JurisdictionSignal | undefined {
   const tld = host.split('.').pop()?.toLowerCase() ?? ''
   if (tld === 'eu') return signalOf('tld', '.eu', undefined, true)
   const country = TLD_COUNTRY[tld] ?? (COUNTRIES.has(tld) && tld !== 'eu' ? (tld as Jurisdiction) : undefined)
-  if (country) return signalOf('tld', `.${tld}`, country)
-  // another country's domain (.jp, .br, .nz): outside the EU, though no item names its law
-  return /^[a-z]{2}$/.test(tld) && !NOT_A_COUNTRY.has(tld) ? signalOf('tld', `.${tld}`, undefined, false) : undefined
+  return country ? signalOf('tld', `.${tld}`, country) : undefined
 }
 
 function languageSignal(tag: string | undefined): JurisdictionSignal | undefined {
@@ -576,11 +397,6 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
   const eu = signals.some(signal => signal.eu) ? 'yes' : signals.length ? 'no' : 'unclear'
   const inside = new Set(signals.filter(signal => signal.eu).map(signal => signal.signal))
   const confident = eu === 'yes' && !signals.some(signal => !signal.eu) && (inside.has('address') || inside.size >= 2)
-  const mentions = eeaMention(text)
-  const outside =
-    !signals.some(signal => signal.eu || (signal.country && EEA_ONLY.has(signal.country))) &&
-    signals.some(signal => signal.signal === 'tld' && !signal.eu) &&
-    !mentions
   // one address country is the imprint's; several (a chain's branches) name none
   // confident (R12): the national ccTLD with a language or currency of the same country, never the imprint (O7)
   const tld = signals.find(signal => signal.signal === 'tld' && signal.country)
@@ -597,95 +413,17 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
     confident,
     ...(country ? { country } : {}),
     ...(imprint ? { imprint } : {}),
-    outside,
-    ...(mentions ? { mentions } : {}),
     signals,
     seen: { host, ...(language ? { language } : {}) },
     evidence,
   }
 }
 
-/** How many of the pages that say who runs a site are read: the best-ranked ones, an imprint first. */
-const LEGAL_PAGES = 3
-/** Under this much visible text a page says nothing: an app shell, a bot challenge, an error. */
-const LEGAL_TEXT = 200
-
-/**
- * Whether the home page's imprint, legal, about or contact pages confirm that a site whose domain is outside the EU is
- * run from outside it: positive evidence, never the absence of EU signs. One of them must be read (the imprint may be
- * on another host, a group's; the others only on the site's own, `www.` or not) and place its operator outside the EU
- * and the EEA (`placesOutside`), and none may name an EU or EEA country or address. No such page linked, one that can't
- * be read or shows no text, or an address that can't be placed: not confirmed, and the item applies (fail closed).
- */
-async function confirmOutside(home: Home, domainCountry: string | undefined): Promise<{ placed: string } | { doubt: string }> {
-  const links = (await select(home.html, 'a[href]')).flatMap(anchor => {
-    try {
-      const url = new URL(anchor.attrs.href ?? '', home.url)
-      url.hash = ''
-      return /^https?:$/.test(url.protocol) && url.href !== home.url ? [{ href: url.href, text: anchor.text.toLowerCase() }] : []
-    } catch {
-      return []
-    }
-  })
-  const candidates = rankedLegalLinks(links, bareHost(home.url)).slice(0, LEGAL_PAGES)
-  if (!candidates.length) return { doubt: 'the home page links no imprint, legal, about or contact page' }
-  let placed: string | undefined
-  for (const url of candidates) {
-    const response = await get(url).catch(() => undefined)
-    if (!response?.ok) {
-      await response?.body?.cancel()
-      return { doubt: `${url} couldn't be read` }
-    }
-    const text = await visibleText(await response.text())
-    if (text.length < LEGAL_TEXT) return { doubt: `${url} shows no text` }
-    const mention = eeaMention(text)
-    if (mention) return { doubt: `${url} writes "${mention}"` }
-    const where = placesOutside(text, domainCountry)
-    if (where && !placed) placed = `${new URL(url).pathname} gives "${where.replace(/\s+/g, ' ').trim()}"`
-  }
-  return placed ? { placed } : { doubt: 'no imprint, legal, about or contact page places the operator outside the EU' }
-}
-
-const confirmations = new Map<string, Promise<{ placed: string } | { doubt: string }>>()
-
-/**
- * The jurisdiction the asset's home page points to; undefined when the page can't be read. Its `outside` is confirmed
- * from the site's imprint, legal, about or contact pages (`confirmOutside`): the home page alone never puts a site
- * outside the EU.
- */
+/** The jurisdiction the asset's home page points to; undefined when the page can't be read. */
 export async function jurisdictionOf(asset: Asset): Promise<JurisdictionFound | undefined> {
   if (!asset.url) return undefined
   const home = await homeOf(asset.url)
-  if (!home) return undefined
-  const found = await detectJurisdiction(home.url, home.html)
-  if (!found.outside) return found
-  const tld = found.signals.find(signal => signal.signal === 'tld')
-  const domainCountry = tld?.country ?? tld?.value.slice(1)
-  let confirmation = confirmations.get(home.url)
-  if (!confirmation) {
-    confirmation = confirmOutside(home, domainCountry)
-    confirmations.set(home.url, confirmation)
-  }
-  const result = await confirmation
-  return 'placed' in result
-    ? { ...found, evidence: `${found.evidence}; ${result.placed}` }
-    : { ...found, outside: false, evidence: `${found.evidence}; not confirmed outside: ${result.doubt}` }
-}
-
-/**
- * On the anonymous scan, the `na` outcome for an EU item whose law binds only operators established in the EU or the
- * EEA (`jurisdiction_by: establishment`, as the e-Commerce Directive's Art. 5 through its Art. 3), on a site outside
- * them beyond doubt. Unsure, it applies (R12). A business that adopts the item has it checked.
- */
-export async function establishmentNotApplicable(item: Pick<LoadedItem, 'jurisdictions' | 'jurisdiction_by'>, asset: Asset): Promise<Outcome | undefined> {
-  if (item.jurisdiction_by !== 'establishment' || !item.jurisdictions?.includes('eu')) return undefined
-  const found = await jurisdictionOf(asset)
-  if (!found?.outside) return undefined
-  return {
-    state: 'na',
-    reason: 'jurisdiction',
-    evidence: `not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (${found.evidence})`,
-  }
+  return home && detectJurisdiction(home.url, home.html)
 }
 
 /**

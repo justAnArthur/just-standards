@@ -91,8 +91,6 @@ function domainReading(found: JurisdictionFound) {
   const tld = found.signals.find(signal => signal.signal === 'tld')
   if (tld?.value === '.eu') return 'an EU domain (.eu)'
   if (tld?.country) return `a ${countryName(tld.country)} domain (${tld.value})${tld.eu ? ', inside the EU' : ', outside the EU'}`
-  // another country's domain, whose law no item names (.jp, .br)
-  if (tld && !tld.eu) return `a ${countryName(tld.value.slice(1))} domain (${tld.value}), outside the EU`
   return `a generic domain (.${host.split('.').pop()}), says nothing about the country`
 }
 
@@ -147,9 +145,7 @@ function jurisdictionOf(found: JurisdictionFound | undefined): ScanReport['juris
     detected_from,
     note: confident
       ? `in the EU${found!.country ? ` (${countryName(found!.country)})` : ''}: EU-wide checks applied; national checks are not switched on`
-      : found?.outside
-        ? 'outside the EU: EU-wide checks applied, except those that bind only operators established in the EU; national checks are not switched on'
-        : 'jurisdiction unclear: only EU-wide checks applied; national checks are not switched on',
+      : 'jurisdiction unclear: only EU-wide checks applied; national checks are not switched on',
   }
 }
 
