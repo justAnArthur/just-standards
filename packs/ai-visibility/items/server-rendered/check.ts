@@ -229,12 +229,13 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages)` }
   // what crawlers get, asked for with their user agents from the checker's address: a firewall may refuse an impersonator,
   // and a page may vary by request, so a difference is reported, not failed (ai-crawlers and seo/indexable judge access)
-  const note = [
-    unrendered.length && `${unrendered.length} short pages not rendered in the time a visit has, not judged (${some(unrendered, 3, ', ')})`,
-    await crawlersNote(home.final),
-  ]
-    .filter(Boolean)
-    .join('; ')
+  const note = [await crawlersNote(home.final)].filter(Boolean).join('; ')
+  // a short page the visit had no time to render may be a shell: a person opens it
+  if (unrendered.length)
+    return {
+      state: 'manual',
+      evidence: `every page read has its own content in the HTML as served (${pages.length} pages, ${visits.length} in a browser); not rendered in the time a visit has, short as served: ${some(unrendered, 3, ', ')}: open them in a browser to see whether JavaScript draws them${note ? `; to improve: ${note}` : ''}`,
+    }
   return {
     state: 'pass',
     evidence: `every page's HTML as served has its own content, and a browser shows what the HTML already says (${pages.length} pages, ${visits.length} in a browser)${note ? `; to improve: ${note}` : ''}`,

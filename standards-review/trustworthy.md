@@ -135,38 +135,62 @@ After the moves `ops` is empty and is removed with a `removed` changelog entry.
 
 ## 5. Precision
 
-The bar for a must: zero false positives on at least 5 met and 5 not-met labels. Labels below are facts read from the
-site's own answers (status codes, `Content-Type`, `<meta charset>` bytes), checked with curl beside the item's run on
-2026-12-12; none needs a judgment. A person still confirms each (O1).
+The bar for a must: zero false positives (the item fails a site that meets it) on at least 5 confirmed met and 5
+confirmed not-met labels. A must that doesn't reach it ships as should in v1, with a `severity` changelog entry, back to
+must when it has the labels. Every label below was re-checked live by an independent verifier on 2026-12-12 (curl with a
+browser and a plain user agent, unknown paths at 1 to 4 segments; headless Chromium for avis.sk's 404, the Guardian's
+galleries and dennikn.sk's minúta posts). Its verdict is the label; none is upgraded to reach a count. "The item says" is
+the item as changed in section 9, run on the same day.
 
-| Item (must) | Met labels (the item said) | Not-met labels (the item said) | False positives | Bar |
+### `content/not-found` v5 (must)
+
+| Site | Proposed | Verifier | The item says | |
 |---|---|---|---|---|
-| `content/not-found` v4 | bbc.co.uk, apple.com, avis.sk, europcar.sk, dennikn.sk, figma.com, ikea.com, stripe.com, sme.sk, alza.sk, theguardian.com: unknown URLs answer 404 (11 met, 11 met) | dm.de, linear.app (200 for unknown URLs), 163.com (redirect to the home page, 200), qq.com (redirect to a news page, 200), notion.so (redirect into the app, 200): 5 not met, 5 not met. rakuten.co.jp: a browser gets 200 with a broken Akamai error body (a soft 404), the checker's user agent gets 404: **met** (a false negative, below) | 0 | **reached** (11 met, 5 not met) |
-| `content/charset` v3 | bbc.co.uk, apple.com, avis.sk, europcar.sk, dennikn.sk, heise.de, stripe.com: UTF-8 declared and sent (7 met, 7 met) | idnes.cz, lidovky.cz (windows-1250), lib.ru (koi8-r), abehiroshi.la.coocan.jp, itmedia.co.jp, 2chan.net (Shift_JIS): 6 not met, 6 not met | 0 | **reached** (7 met, 6 not met) |
-| `content/promo-freshness` v4 | none labelled | none found: 50 SK, CZ and DE shops' home pages (alza, nay, datart, notino, dr-max, martinus, ikea, hornbach, obi, decathlon, dm, tesco, kaufland, lidl, otto, mediamarkt, thomann…) showed no past-year day-of-year campaign on 2026-12-12; the judge's verdicts need a person to label | — | **not reached** (open question 2) |
+| bbc.co.uk, apple.com, europcar.sk, dennikn.sk, figma.com, ikea.com, stripe.com, theguardian.com | met | confirmed met | pass | 8 met |
+| avis.sk | met | **disagrees: not met** (exactly 3 segments answer 200) | fail: `/__standards/404-check/<id>` answered 200 (v4 passed it: a false negative, fixed in v5) | not met |
+| sme.sk, alza.sk | met | needs a person (a Cloudflare challenge on every URL, home included) | error (the firewall answered) | not counted |
+| dm.de, linear.app, 163.com, qq.com, notion.so | not met | confirmed not met | fail | 5 not met |
+| rakuten.co.jp | met (flagged) | **not met** (a browser gets a 200 soft 404; the checker gets 404) | pass | a false negative, kept and recorded |
 
-Earlier must labels that changed with this review: example.com's 404 (a correct 404 with no link home) failed `not-found` v3;
-it meets v4 and fails the new should `not-found-page`, as its source says.
+Confirmed: 8 met, 6 not met (5 + avis.sk). False positives: 0. **Bar reached: stays must.** False negatives: rakuten.co.jp
+(below).
 
-**False negatives found:** rakuten.co.jp answers the checker's user agent (`just-standards/0.1 (+…)`) differently from a
-browser. A site that varies by user agent can hide a soft 404 from the check. Engine need 7 (section 7).
+### `content/charset` v3 (must)
 
-**The new shoulds, on real sites (sanity, not the must bar):**
-
-| Item | Site | Said | Label |
+| Site | Proposed | Verifier | The item says |
 |---|---|---|---|
-| `content/not-found-page` | bbc.co.uk, apple.com | met | met (a page that says so, a link home) |
-| | example.com | not met (no link at all) | not met |
-| | avis.sk | not met: the 404's body is empty as served | needs a person: a browser may render the page with JavaScript; the evidence says so |
-| | dm.de | na: unknown URLs answer 200 | right: the status is `not-found`'s |
-| `content/bylines` | zive.cz | met (9 articles) | met |
-| | heise.de | not met: 3 of 5 "Bestenlisten" pages declare Article with no author | not met as served (product lists marked up as articles) |
-| | theguardian.com | not met: a photo gallery names photographers only in its markup | needs a person: credits may be shown per photo |
-| | dennikn.sk | not met: "minúta" posts name the author only in JSON-LD and ad targeting as served | needs a person: the live feed may render the author with JavaScript |
-| | avis.sk | not met: 13 company news posts (BlogPosting) with no author | needs a person: whether a byline "might be expected" on a rental company's news (Google's words); proposal: accept the publishing Organization as the author when it's named on the page |
+| bbc.co.uk, apple.com, avis.sk, europcar.sk, dennikn.sk, heise.de, stripe.com | met | confirmed met | pass |
+| idnes.cz, lidovky.cz (windows-1250), lib.ru (koi8-r), abehiroshi.la.coocan.jp, itmedia.co.jp, 2chan.net (Shift_JIS) | not met | confirmed not met | fail |
 
-`bylines` stays a should for these reasons; the served-HTML reading is the same as every content item's (`manual:` says
-what a person checks).
+Confirmed: 7 met, 6 not met. False positives: 0. **Bar reached: stays must.**
+
+### `content/promo-freshness` (was a must)
+
+No labels: 50 SK, CZ and DE shops' home pages showed no past-year day-of-year campaign on 2026-12-12, and the judge's
+verdicts need a person to label. 0 confirmed met, 0 confirmed not met. **Bar not reached: should in v1** (v5, `severity`,
+"back to must when it has the labels"). January, after the Christmas campaigns end, is when stale ones are easy to find.
+
+No other item in `content` or `brand` is a must.
+
+### The shoulds, on real sites (no bar; the labels for when one is proposed as a must)
+
+| Item | Site | Verifier | The item says now |
+|---|---|---|---|
+| `not-found-page` v2 | bbc.co.uk, apple.com | confirmed met | pass |
+| | example.com | confirmed not met | fail |
+| | avis.sk | needs a person, narrowed: empty body as served, rendered "404 Stránka neexistuje … Späť na úvodnú stránku" with two home links | error: drawn by JavaScript, can't be read as served (decision 3) |
+| | dm.de | confirmed na | na |
+| | dennikn.sk, europcar.sk (not labelled) | — | pass (v1 failed them: section 9, the words outside links) |
+| | figma.com (not labelled) | — | error: drawn by JavaScript |
+| `bylines` v2 | zive.cz | confirmed met (4 NewsArticles) | pass on 2 current articles; a third (premium, `Marek Lutonský` only in its scripts as served) fails: needs a person |
+| | heise.de | confirmed not met | fail (Bestenlisten info pages: no author, or Daniel Schraeder only in JSON-LD) |
+| | theguardian.com | **disagrees: met** (the galleries show the author) | pass for galleries with a named author (Jim Powell, Matt Fidler); v1 failed them: a false positive, fixed (section 9). Galleries whose JSON-LD says "Guardian staff reporter" and whose byline credits a photographer ("Photographs by Fabrice Coffrini/AFP") fail: needs a person |
+| | dennikn.sk | confirmed not met (minúta posts 5908078, 5908075) | fail |
+| | avis.sk | needs a person (agree) | fail: company news with no author |
+
+**Known false negative:** rakuten.co.jp answers the checker's user agent (`just-standards/0.1`) 404 and a browser a 200 soft
+404 with a 51-byte Akamai body. The item can't measure what a browser gets without asking as one, and asking every site as a
+browser is a choice for every http check, so it belongs in `get` (engine need 7). Until then it is recorded here; the check reports what the site answered the checker.
 
 ## 6. Proposals (missing checks, in the order I'd add them)
 
@@ -174,24 +198,69 @@ what a person checks).
 - **T3 `content/about`** (should): the site links an About page (or section) with real text that says who runs it (SQRG 2.5.2, NN/g homepage guideline 3). Overlaps Lawful's imprint in the EU; wanted for sites outside it.
 - **T4 `content/outbound-links`** (should): links to other sites answer (NN/g: broken links degrade credibility). Internal links are Found's; outbound ones are nobody's yet. Needs politeness to third parties (HEAD, one per host).
 - **T5 `content/spelling`** (nice, `cost: model`): spelling and grammar in the page's language (helpful content). Precision risk: brand names, dialects; manual review of every finding first.
-- **T6 `brand/icons` tightened**: the favicon is square and at least 8×8 decoded, not blocked by robots.txt (Google's favicon page); and `/apple-touch-icon.png` at the root counts when no link names one (Apple). Needs `icons` as a script (it's declarative today).
+- **T6 `brand/icons` tightened**: the favicon is square and at least 8×8 decoded, not blocked by robots.txt (Google's favicon page). (The root touch icon half is done: section 9.)
 - **For Safe:** injected spam (hidden links to pharma or casino sites, the Japanese keyword hack), SQRG 4.6.2 and Google's hacked-content policy.
 
 ## 7. Engine and SDK needs (out of scope here; written for the engine session)
 
-1. **A stand-in judge in the SDK** (`just-standards/sdk/testing/judge`, `fakeJudge`): `content` is the fourth pack to copy `judge.ts` (after `ai-visibility`, `local-business`, `i18n`). Same as Found's ask 2.
+1. **Done (#72):** a stand-in judge in the SDK (`just-standards/sdk/testing/judge`, `fakeJudge`): `content` is the fourth pack to copy `judge.ts` (after `ai-visibility`, `local-business`, `i18n`). Same as Found's ask 2.
 2. **`validate`'s AI scan misses `askAbout`**: `content/facts` declared `cost: free` while asking the judge through it (fixed here). Same as Found's ask 1.
 3. **A `manual:` list is read as a `manual` result path** (`model.ts` `fixtureProblems`): `not-found-page`, `bylines`, `promo-freshness` warn "fixtures missing: its manual paths" though their scripts never return `manual`. Same as Lawful's E3.
-4. **The page's own JSON-LD nodes in the SDK**: `jsonLdNodes` flattens every nested node and marks them with a `NESTED` symbol the SDK doesn't export, so a check can't tell a page's Article from a listed post. `bylines` parses the blocks itself (`ownNodes`); an SDK `ownNodes` or an exported `isNested` would serve `seo/structured-data` too.
+4. **Done (#72):** the page's own JSON-LD nodes in the SDK: `jsonLdNodes` flattens every nested node and marks them with a `NESTED` symbol the SDK doesn't export, so a check can't tell a page's Article from a listed post. `bylines` parses the blocks itself (`ownNodes`); an SDK `ownNodes` or an exported `isNested` would serve `seo/structured-data` too.
 5. **`content/html-valid` on the anonymous scan** posts six pages per scan to the public W3C Nu service (`STANDARDS_NU_URL`, one page a second). At 500 scans a day that is 3,000 posts a day to a free public service: the scan box needs a local `vnu` (`STANDARDS_VNU_JAR`), or the item should be `runs_on: site` until it has one.
 6. **Browser checks and a firewall's 403** (Lawful's E9) hold for `ops/analytics` and `ops/no-console-errors` too: a challenged visit must be `error`.
 7. **The checker's user agent:** sites can answer `just-standards/0.1 (+…)` differently from a browser (rakuten.co.jp: 404 to the checker, a 200 soft 404 to a browser). For `content/not-found`, asking the unknown URLs with a browser user agent too, and reporting the browser's answer, would close the false negative; it's a choice for every http check, so it belongs in `get`.
 
-## 8. Open questions for the owner
+## 8. Decisions (2026-12-12)
 
-1. **`broken-images` and `no-placeholder` as must?** Both now cite a source (B1). They stay should until each has 5 met and 5 not-met real labels: broken images and template leftovers are rare on live sites, and the precision run found none to label (section 5). Promote after labelling?
-2. **`promo-freshness` stays must** on its law source, but it has no not-met label yet: 50 SK, CZ and DE shops showed no past-year day-of-year campaign on 2026-12-12 (`promo-scan.txt`), and its other path is a model's judgment, which a person must label. Keep it must and label in January (after the Christmas campaigns end, stale ones are easy to find), or make it should until then? My recommendation: should until labelled, because a must the free scan shows on a model's word is the riskiest finding in the area.
-3. **`contact-reachable` and `analytics` became should.** Both lost a must they had: agree?
-4. **`brand/icons` and the root touch icon:** Safari finds `/apple-touch-icon.png` without a link, so a site relying on that fails a should today. Fix by T6 (a script), or drop the touch icon from `icons`?
-5. **Changed sources:** `standards sources` reads as `changed` the HTML Standard's charset and theme-color sections, MDN's meta charset and theme-color pages, and the three Nu validator pages. A person re-reads them and runs `standards sources --update --pack content --pack brand`. The UCPD on EUR-Lex can't be read (202 challenge, Lawful's E5).
-6. **SQRG as `official-docs`:** the rater guidelines are Google's published guidance for its raters, not a ranking spec. I typed them `official-docs` (Google's own docs on what Search calls trustworthy). Agree, or a separate type?
+The owner's rule: take the answer the cited source supports; where it is silent, the one that never passes what the check
+couldn't measure.
+
+1. **`broken-images` and `no-placeholder` stay should.** Both cite a source now (HTML Standard 4.8.3, Google's helpful
+   content questions), which would support a must, but neither has a confirmed label: broken images and template leftovers
+   are rare on live sites and the precision run found none. By the bar (section 5) they ship as should, back to must with 5
+   confirmed met and 5 confirmed not-met labels and no false positive.
+2. **`promo-freshness` ships as should** (v5, `severity`). Its basis (UCPD Art. 6, SQRG 9.4) supports a must, but it has
+   no confirmed label of either kind, and its other path is a model's judgment. Back to must when it has the labels.
+3. **avis.sk's 404 page: what a visitor sees, and the check reports error when it can't read that.** The item's source is
+   NN/g (heuristic 9, error-message guidelines): it is about what a user sees and can do. A visitor to avis.sk sees "404
+   Stránka neexistuje" and two links home, so by the source the page meets the item, and failing it was a false
+   positive. The check reads the page as served, without a browser, so it can't confirm what JavaScript draws either:
+   an empty body with scripts is now `error` ("can't be read without a browser"), never pass and never fail
+   (`not-found-page` v2). The recipe no longer forbids a JavaScript-drawn page as a shortcut; it asks for a server-rendered
+   one because only that can be checked.
+4. **`contact-reachable` and `analytics` stay should.** Their sources (SQRG 2.5.3, RFC 3966; the GA and consent-mode
+   docs) describe good practice and how to verify a tag, not a duty; the duty (an e-mail address) is
+   `lawful-eu/company`'s. `analytics` is in `measurement` now (#80).
+5. **`brand/icons` counts the root touch icon** (v3, `fixed-false-positive`). Apple's Safari guide, the item's own source,
+   read live: "If no icons are specified using a link element, the website root directory is searched for icons with the
+   apple-touch-icon... prefix." So a 180×180 `/apple-touch-icon.png` with no link meets it. The item became a script
+   (an http check can't say "this link, or else this file"); favicons and the touch icon are still judged by their bytes,
+   and a firewall's challenge is an error. On real sites: avis.sk and stripe.com pass; bbc.co.uk (a 57×57 root icon),
+   github.com (120×120), apple.com (152×152, and no `<link rel="icon">`) and example.com fail.
+6. **Changed sources: not accepted.** `standards sources --update` accepts every changed source of a pack at once, and
+   accepting one nobody re-read would pass what wasn't checked. Re-read on 2026-12-12: the HTML Standard's charset section
+   ("The Encoding standard requires use of the UTF-8 character encoding") and MDN's meta charset ("its value must be an
+   ASCII case-insensitive match for the string \"utf-8\"") still say what `content/charset` rests on. Still to re-read by a
+   person: the HTML Standard's and MDN's theme-color, MDN's manifest page (`brand/manifest`), and the three Nu validator
+   pages (`content/html-valid`); then `standards sources --update --pack content --pack brand`. The UCPD on EUR-Lex reads
+   as `same` now.
+7. **The rater guidelines stay `official-docs`.** The schema's types are `law`, `regulator`, `spec` and `official-docs`,
+   "the docs of the vendor or project the item is about"; the guidelines are Google's own published document on what its
+   Search treats as trustworthy, the closest of the four. They are cited beside Google Search Central pages, never alone
+   for a must.
+
+## 9. Changes after the decisions
+
+| Item | Change | Kind | Test (fails before, passes after) |
+|---|---|---|---|
+| `content/not-found` v5 | unknown URLs at every depth from 1 to 4 segments (`/x`, `/a/x`, `/a/b/x`, `/a/b/c/x`), not only 1 and 4: a catch-all route at one depth answers 200 where the depths around it answer 404 (avis.sk at 3) | tightened | `fails a soft 404 at one depth only` |
+| `content/not-found-page` v2 | a body empty as served and drawn by scripts is `error` (decision 3); the words a page says are counted outside its links, not as all words minus every link's words (dennikn.sk links each article twice, by its photo's alt text and its title, and failed with 381 words of text) | fixed-false-positive | `a 404 drawn only by JavaScript…`, `reads the words outside the links…` |
+| `content/bylines` v2 | an article's `<address>` is a byline (HTML Standard 4.3.10: the contact information for its article's author); a byline in markup counts however far from the headline. The Guardian's galleries failed because the engine's visible text glued "Matt Fidler" to the `<details>` dateline after it ("Matt FidlerThu"), not because of the 60-word window; fixed in `visibleText` (below) | fixed-false-positive | `a byline in the article's markup passes however far from the headline` |
+| engine `visibleText` | every block element (HTML's flow content that isn't phrasing: `details`, `summary`, `figure`, `figcaption`, `main`, `aside`, lists, tables…) separates words at its start and its end tag; it listed 20 elements and only their start tags. Its end-tag handler goes through `unseenDepth`'s `onEnd`, since an element keeps only its last end-tag handler | fixed (`fix(engine)`) | `streamed.test.ts`: `block elements end a word`, `text after a hidden block still reads` |
+| `content/promo-freshness` v5 | must → should (decision 2) | severity | — |
+| `brand/icons` v3 | the root touch icon counts (decision 5); a script | fixed-false-positive | `without a link, a touch icon at the root… passes` |
+
+Pack versions: `content` 10 → 11, `brand` 4 → 5, each with a typed changelog entry. The engine change is the only one
+outside the packs: it is in its own commit, so it can be reviewed, or moved to the engine's branch, on its own. Engine
+and pack tests: before 1364 pass, after 1371 pass (0 fail, 1 skip both times).

@@ -1,12 +1,12 @@
 id: robots
-version: 5
+version: 6
 title: robots.txt lets search crawlers in
 label: robots + sitemap
 why: a site-wide Disallow, or a robots.txt that answers 5xx (which crawlers read as disallow all), hides the site from search, and a page the sitemap lists that robots.txt disallows can never be indexed. Naming the sitemap helps crawlers find every page and is reported when missing or broken
 applies_to: [website]
 group: crawl
 tags: [seo]
-severity: must
+severity: should
 strength: substance
 scope: sitemap
 aliases: [website/robots-sitemap]

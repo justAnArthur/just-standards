@@ -48,6 +48,13 @@
       "security/headers"
     ]
   },
+  "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html#problems": {
+    "sha256": "76853c91cb894fb17f2612a85b5428e2593a1c681027bb3da91091de9dd880e7",
+    "checked_at": "2026-12-12T21:34:43.228Z",
+    "items": [
+      "security/hardening-headers"
+    ]
+  },
   "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies": {
     "sha256": "85bd8c2f7464031701f2cd4de0f8662e7e2345f70879d93cb993f05c2ba417b2",
     "checked_at": "2026-12-06T22:26:01.624Z",
@@ -237,6 +244,20 @@
     "checked_at": "2026-12-12T17:36:08.566Z",
     "items": [
       "security/https-redirect"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc6797#section-14.4": {
+    "sha256": "e76ffeb289ac38c9caa27ddd9ebc06451885d316bc356a9b075f221edf6524e6",
+    "checked_at": "2026-12-12T21:34:43.188Z",
+    "items": [
+      "security/hardening-headers"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc6797#section-6.1": {
+    "sha256": "e76ffeb289ac38c9caa27ddd9ebc06451885d316bc356a9b075f221edf6524e6",
+    "checked_at": "2026-12-12T21:34:42.687Z",
+    "items": [
+      "security/headers"
     ]
   },
   "https://www.rfc-editor.org/rfc/rfc7208.html": {

@@ -89,3 +89,11 @@ describe('manual', () => {
     expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('carry their own lang')]))
   })
 })
+
+// Mandarin by its registry subtag: an individual language of the zh macrolanguage, a language tag of its own
+const mandarin = site({ '/': html('', '<h1>欢迎</h1>', 'cmn-Hans'), '/sw': html('', '<h1>Karibu</h1>', 'swh') })
+afterAll(() => mandarin.server.stop(true))
+
+test('lang="cmn-Hans" and lang="swh" are language tags: registry subtags of macrolanguages', async () => {
+  expect(await htmlLang(mandarin.ctx())).toMatchObject({ state: 'pass' })
+})

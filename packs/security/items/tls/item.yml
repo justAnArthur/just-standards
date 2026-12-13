@@ -1,12 +1,12 @@
 id: tls
-version: 4
+version: 6
 title: A valid certificate and no mixed content
 label: TLS
 why: an expired certificate takes the whole site down behind a browser warning, and http:// scripts, styles, images or form targets on an HTTPS page (the home page or any template the crawl sample reaches) are blocked or flagged as insecure
 applies_to: [website, webapp]
 group: transport
 tags: [security]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: infra

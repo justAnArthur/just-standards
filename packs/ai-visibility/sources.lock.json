@@ -28,8 +28,8 @@
     ]
   },
   "https://developers.openai.com/api/docs/bots": {
-    "sha256": "707443205a048cc39ce007e398d1c436f6616b755e6da17e608b387a02625e16",
-    "checked_at": "2026-12-06T22:25:57.872Z",
+    "sha256": "e61186c1eb40d5c09591ae9f9e42a1cada06c5b4fb6deeac10aac482cbcf4652",
+    "checked_at": "2026-12-12T22:09:51.786Z",
     "items": [
       "ai-visibility/ai-crawlers"
     ]

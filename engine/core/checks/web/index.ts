@@ -10,6 +10,7 @@ export {
   outOfIndex,
   pathOf,
   resolve,
+  noteLeftOut,
   robotsOf,
   sampled,
   sitemapOf,

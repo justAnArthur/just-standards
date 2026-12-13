@@ -1,5 +1,5 @@
 id: structured-data
-version: 1
+version: 2
 title: JSON-LD parses and names schema.org types
 label: structured data
 why: search engines and AI answers read who a business is, its places, prices and FAQs from JSON-LD; a block that isn't valid JSON is dropped whole, and a node with no schema.org context or type says nothing they can read, so every rich result and fact it was meant to carry is lost

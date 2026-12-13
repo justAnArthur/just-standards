@@ -67,3 +67,15 @@ test('rules follow the installed major: 15 keeps what 16 removed', async () => {
   expect(fifteen.evidence).toContain('@next/font is removed')
   expect(fifteen.evidence).not.toContain('eslint')
 })
+
+test('junk: a 16.0.0 prerelease already had the 16 removals (review of PR 87): next lint and next/config fail on beta.0 and its canaries', async () => {
+  const files = { 'package.json': '', 'lib/config.ts': "import getConfig from 'next/config'\n" }
+  for (const next of ['16.0.0-beta.0', '16.0.0-canary.12']) {
+    const dir = await gitRepo({ ...files, 'package.json': JSON.stringify({ dependencies: { next }, scripts: { lint: 'next lint' } }) })
+    dirs.push(dir)
+    const outcome = await check(contextOf({ path: dir }))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('script "lint" (removed: `next lint` is removed)')
+    expect(outcome.evidence).toContain('lib/config.ts:1 (removed: next/config')
+  }
+})

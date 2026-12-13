@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core'
 import { type Context, decode, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { srcsetUrls } from 'just-standards/sdk/site'
 import type { DomFetch, DomLcpEntry, DomLocation, PerformanceObserverConstructor } from 'just-standards/sdk/dom'
 
 declare const PerformanceObserver: PerformanceObserverConstructor<DomLcpEntry>, location: DomLocation, fetch: DomFetch
@@ -54,11 +55,7 @@ export function namedIn(html: string, base: string) {
   const urls = new Set<string>()
   for (const [, attr, double, single, bare] of html.matchAll(/\s(src|srcset|href|imagesrcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) {
     const value = double ?? single ?? bare ?? ''
-    const candidates = /srcset$/i.test(attr as string)
-      ? decode(value)
-          .split(/,\s+/)
-          .map(part => part.trim().split(/\s+/)[0] ?? '')
-      : [decode(value)]
+    const candidates = /srcset$/i.test(attr as string) ? srcsetUrls(decode(value)) : [decode(value)]
     for (const candidate of candidates) {
       try {
         urls.add(new URL(candidate, base).href)
