@@ -28,11 +28,21 @@ const shopPath = (path: string) =>
 /** An amount with its currency, either side: 29 €, €29, 1 290 Kč, 9,90 EUR, 4990 Ft, 99 zł, 199 kr, £5. */
 const PRICE =
   /(?:[€£$]|(?<!\p{L})(?:eur|czk|huf|pln|dkk|sek|nok|chf|ron|gbp))\s?\d|\d(?:[\d\s.,]*\d)?\s?(?:[€£$]|(?:eur|kč|czk|ft|huf|zł|pln|kr|dkk|sek|nok|chf|lei|ron|gbp)(?!\p{L}))/iu
+/**
+ * A scale after an amount whose currency comes first: "€480 miljoen", "€2,5 mld.", "€10 Mio.", "$300k", "£40m",
+ * "€2.5bn". An amount in thousands or millions is a figure about money (a budget, a fund, a fine in the news), not a
+ * price a consumer pays. The words are whole (never "billiger", "biljett", "tissue"); a bare k, m or bn counts only
+ * written onto the digits, since "3 € k objednávke" is a preposition and "€12 m²" a price per square metre.
+ */
+const SCALE_WORD =
+  /(?:thousands?|tausend|tisíc|tis\.|tys\.|ezer|millions?|millionen|miljoen(?:en)?|milion(?:y|ów|ů|u|ov)?|milión(?:y|ov)?|millió|millón|millones|milioni|milhões|mil\.|mio\.?|mln\.?|billions?|miljard(?:en)?|milliard(?:s|e|en)?|miliard(?:y|a|ów|ů|ov)?|milliárd|miliardi|mld\.?|mrd\.?|trillions?)/
+const SCALE = new RegExp(`^[\\d\\s.,]*\\s${SCALE_WORD.source}(?!\\p{L})|^[\\d.,]*(?:k|m|bn|mn)(?![\\p{L}\\d²³])`, 'iu')
 const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
 
 /**
  * Whether the home page sells, and how it shows: Product/Offer JSON-LD, a link to a cart, checkout, booking or price
- * list, or a price. Undefined when it shows none: the site then makes no distance contracts the checks can see.
+ * list, or a price (not an amount in thousands or millions). Undefined when it shows none: the site then makes no distance
+ * contracts the checks can see.
  */
 export async function salesSign(html: string, links: Link[]) {
   const { nodes } = await jsonLdNodes(html)
@@ -40,6 +50,9 @@ export async function salesSign(html: string, links: Link[]) {
   const label = (text: string) => text.length <= MAX_LABEL && (SHOP.test(text) || PRICE_LIST_LABEL.test(text.trim()))
   const shop = links.find(link => label(link.text.toLowerCase()) || shopPath(pathOf(link.href)))
   if (shop) return `a link to "${shop.text || pathOf(shop.href)}"`
-  const price = (await visibleText(html)).match(PRICE)?.[0]
+  const text = await visibleText(html)
+  // only a currency written first can have a scale after the amount: "29 € k objednávke" is a price
+  const figure = (found: RegExpExecArray) => /^\D/.test(found[0]) && SCALE.test(text.slice(found.index + found[0].length))
+  const price = [...text.matchAll(new RegExp(PRICE, `g${PRICE.flags}`))].find(found => !figure(found))?.[0]
   if (price) return `the price "${price.trim()}"`
 }
