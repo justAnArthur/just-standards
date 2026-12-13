@@ -16,8 +16,8 @@ const CLEAR_MARGIN = 2
 /**
  * On every crawled page, `<html lang>` is a real language tag (`sk`, `en-GB`; not `xx`, `sk_SK` or blank), and the copy is
  * written in that language: a page whose text reads clearly as another language (by its common words) fails. Judged only
- * where the detector knows the declared language, and never between close languages it can't tell apart on a short page
- * (Norwegian and Danish, Czech and Slovak).
+ * where the detector knows the declared language, and never between close languages it can't tell apart, on any page
+ * (Norwegian and Danish, Czech and Slovak): a Czech page declared sk is never caught, and the item's manual list says so.
  *
  * WCAG 3.1.1 asks for the page's default language, "the language which is used most". The words each language writes
  * are counted alike, by its common words the other lacks: the page passes when the declared language writes at least as
