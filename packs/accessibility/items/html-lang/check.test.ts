@@ -93,6 +93,16 @@ test("junk: an English page in Slovak chrome (a menu full of č and ž) still fa
   })
 })
 
+// two Slovak sentences, then English prose that repeats its words: the detector, which counts a word at most 3 times,
+// still picks Slovak, but English writes about three times as many of the page's common words
+const mostlyEnglish = `${slovak}<p>${'The car and the van and the bus. '.repeat(12)}</p>`
+const narrow = site({ '/': html('', mostlyEnglish, 'sk') })
+afterAll(() => narrow.server.stop(true))
+
+test('a page whose declared language narrowly wins the detector is still weighed: English writing over twice as much fails', async () => {
+  expect(await htmlLang(narrow.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/: lang="sk", but the copy reads as English (en)') })
+})
+
 describe('manual', () => {
   test('a met result still lists what a person checks: carry their own lang', async () => {
     expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('carry their own lang')]))
