@@ -12,13 +12,19 @@ export type Role = 'search' | 'user' | 'training'
  * The AI crawlers, with the user agent each sends. Google-Extended and Applebot-Extended are robots.txt tokens only:
  * Google and Apple fetch as Googlebot and Applebot.
  */
-export const BOTS: { token: string; role: Role; ua?: string }[] = [
+export const BOTS: { token: string; role: Role; ua?: string; /** whether its vendor says it obeys robots.txt */ robots?: false }[] = [
   {
     token: 'OAI-SearchBot',
     role: 'search',
     ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot',
   },
-  { token: 'ChatGPT-User', role: 'user', ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot' },
+  // OpenAI: robots.txt rules may not apply to ChatGPT-User, and it isn't used to decide what appears in ChatGPT search
+  {
+    token: 'ChatGPT-User',
+    role: 'user',
+    robots: false,
+    ua: 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+  },
   {
     token: 'Claude-SearchBot',
     role: 'search',
@@ -155,12 +161,13 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   const wanted = pages.filter(page => page.via !== 'link' || page.listed !== false)
   const paths = [...new Set([path, ...wanted.map(page => new URL(page.final).pathname)])]
   const shutFor = (token: string) => paths.filter(each => !allowed(rulesFor(groups, token), each))
-  for (const bot of REQUIRED) {
+  for (const bot of REQUIRED.filter(bot => bot.robots !== false)) {
     const shut = shutFor(bot.token)
     if (shut.length)
       failures.push(`robots.txt disallows ${shut.slice(0, 3).join(', ')}${shut.length > 3 ? ` and ${shut.length - 3} more` : ''} for ${bot.token}`)
   }
   const training = BOTS.filter(bot => bot.role === 'training' && shutFor(bot.token).length).map(bot => bot.token)
+  const unbound = REQUIRED.filter(bot => bot.robots === false && shutFor(bot.token).length).map(bot => bot.token)
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
   // What each one gets, asked for with its user agent from the checker's address. A firewall that refuses or challenges
   // that is treating it as an impersonator (it doesn't come from the crawler's published addresses): the real crawler may
@@ -176,9 +183,14 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
     }
   const notes = [
     training.length && `it shuts out ${training.join(', ')}, which train models: the owner's choice, which leaves AI search alone`,
-    refused.length &&
-      `the site answers ${what} to ${refused.map(answer => answer.bot.token).join(', ')} from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)`,
+    unbound.length && `it shuts out ${unbound.join(', ')}, which OpenAI says robots.txt may not apply to and which doesn't decide what ChatGPT search shows`,
   ].filter(Boolean)
+  // what a person must look at: what the checker couldn't measure from its address
+  const unmeasured: string[] = []
+  if (refused.length)
+    unmeasured.push(
+      `the site answers ${what} to ${refused.map(answer => answer.bot.token).join(', ')} from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)`,
+    )
   if (!refused.length) {
     const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]
     for (const url of [...new Set(urls)]) {
@@ -187,7 +199,7 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
         difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url)
       } catch (error) {
         // a browser turned away leaves nothing to compare with: said, not judged
-        notes.push(`${(error as Error).message}, so what the crawlers get wasn't compared with it`)
+        unmeasured.push(`${(error as Error).message}, so what the crawlers get wasn't compared with what a browser gets`)
         break
       }
       // another page to the crawler's user agent than to a browser, the firewall letting both through: cloaking
@@ -195,8 +207,10 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
     }
   }
   const source = robots.status === 200 ? robots.robots : `no robots.txt (${robots.status})`
-  return {
-    state: 'pass',
-    evidence: `${source} allows ${REQUIRED.map(bot => bot.token).join(', ')} on ${paths.length} paths${notes.length ? `; to improve: ${notes.join('; ')}` : ''}`,
-  }
+  const allows = `${source} allows ${REQUIRED.filter(bot => !unbound.includes(bot.token))
+    .map(bot => bot.token)
+    .join(', ')} on ${paths.length} paths`
+  const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
+  if (unmeasured.length) return { state: 'manual', evidence: `${allows}; ${unmeasured.join('; ')}${also}` }
+  return { state: 'pass', evidence: `${allows}${also}` }
 }

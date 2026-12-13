@@ -116,3 +116,26 @@ test('junk: a file past 100,000 characters fails: agents cut it there', async ()
 test('junk: an HTML page at /llms.txt fails', async () => {
   expect(await llmsTxt(soft.ctx())).toMatchObject({ state: 'fail', evidence: expect.stringContaining('is html, not a Markdown text file') })
 })
+
+// docs under /docs/, and one llms.txt at the root that covers them: the spec has an agent use the most specific file
+const docsHome = html(
+  '<title>Acme Rental</title>',
+  '<header><nav><a href="/docs/fleet">Fleet</a><a href="/docs/prices">Prices</a><a href="/docs/contact">Contact</a></nav></header><h1>Docs</h1>',
+)
+const rootMap = (origin: string) =>
+  `# Acme Rental\n\n> Car rental docs.\n\n- [Fleet](${origin}/docs/fleet): the cars\n- [Prices](${origin}/docs/prices): the prices\n- [Contact](${origin}/docs/contact): the phones\n`
+const docs = site({
+  '/': home,
+  '/docs/': docsHome,
+  '/docs/fleet': html('', '<h1>Fleet</h1>'),
+  '/docs/prices': html('', '<h1>Prices</h1>'),
+  '/docs/contact': html('', '<h1>Contact</h1>'),
+  '/llms.txt': origin => new Response(rootMap(origin), { headers: { 'content-type': 'text/plain' } }),
+})
+afterAll(() => docs.server.stop(true))
+
+test("an asset under a path with no llms.txt of its own is covered by its parent's: the most specific file applies", async () => {
+  const outcome = await llmsTxt(docs.ctx('/docs/'))
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('/llms.txt')
+})
