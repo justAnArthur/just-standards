@@ -112,6 +112,9 @@ describe('the limits', () => {
     expect(key('2001:0db8:0001:0002:0000:0000:0000:0001')).toBe(key('2001:db8:1:2::1')!)
     expect(key('2001:db8:1:3::1')).not.toBe(key('2001:db8:1:2::1')!)
     expect(key('::ffff:203.0.113.1')).toBe(key('203.0.113.1')!)
+    // the mapped address in every form it is written: compressed, written out, in hex, in capitals
+    for (const mapped of ['0:0:0:0:0:ffff:203.0.113.1', '0000:0000:0000:0000:0000:FFFF:203.0.113.1', '::ffff:cb00:7101', '::FFFF:CB00:7101'])
+      expect(key(mapped)).toBe(key('203.0.113.1')!)
     expect(key('203.0.113.1')).not.toBe(key('203.0.113.2')!)
   })
 
