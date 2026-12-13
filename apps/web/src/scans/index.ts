@@ -19,5 +19,6 @@ export {
   settleAi,
   type StartedScan,
   startScan,
+  stopStale,
 } from './scans.ts'
 export { scanWorkflow } from './workflow.ts'

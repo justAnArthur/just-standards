@@ -193,6 +193,7 @@ export async function startScan(
   const clientWindow = windowOf(now, e.SCAN_CLIENT_WINDOW_MIN)
   const dayWindow = windowOf(now, 24 * 60)
   try {
+    await stopStale(db, now)
     await db.transaction(async tx => {
       if (!(await take(tx, 'host', host, hostWindow.start, e.SCAN_PER_HOST)))
         throw new ScanRefused(
@@ -364,8 +365,9 @@ export async function runScan(db: Db, id: string, executor: Executor, signal?: A
 export const failScan = (db: Db, id: string, why: string) => finishScan(db, id, { error: why })
 
 /**
- * Gives a finished scan's AI reservation back to its day and counts what it spent: once. A scan that didn't finish
- * may have spent more than it recorded, so it is charged at least its reservation.
+ * Gives a finished scan's AI reservation back to its day and counts what it spent: once. A scan that ran and didn't
+ * finish may have spent more than it recorded, so it is charged at least its reservation; one that never started, what
+ * it recorded (nothing).
  */
 export async function settleAi(db: Db, id: string): Promise<void> {
   const { anonymousScan, scanAiDay } = schema
@@ -376,7 +378,8 @@ export async function settleAi(db: Db, id: string): Promise<void> {
       .where(and(eq(anonymousScan.id, id), eq(anonymousScan.aiSettled, false), inArray(anonymousScan.state, ['done', 'failed'])))
       .for('update')
     if (!scan) return
-    const charged = scan.state === 'done' ? scan.aiSpent : Math.max(scan.aiSpent, scan.aiReserved)
+    // a scan whose engine never started spent nothing; one that ran and failed may have spent more than it recorded
+    const charged = scan.state === 'done' || !scan.startedAt ? scan.aiSpent : Math.max(scan.aiSpent, scan.aiReserved)
     if (scan.aiReserved || charged)
       await tx
         .update(scanAiDay)
@@ -387,11 +390,11 @@ export async function settleAi(db: Db, id: string): Promise<void> {
 }
 
 /**
- * The daily cleanup: scans past their 30 days are deleted, with their results; scans whose workflow is gone are failed
- * and their AI reservation settled; limit windows and budget days past use are deleted.
+ * Fails the scans whose workflow is gone (queued or running past SCAN_STALE_MS) and settles every finished scan's AI
+ * reservation not yet settled: run when a scan starts, so a lost scan's share comes back at once, and by the cleanup.
  */
-export async function expireScans(db: Db, now = new Date()) {
-  const { anonymousScan, scanLimit, scanAiDay } = schema
+export async function stopStale(db: Db, now = new Date()) {
+  const { anonymousScan } = schema
   const stale = await db
     .update(anonymousScan)
     .set({ state: 'failed', error: STOPPED, finishedAt: now })
@@ -410,9 +413,19 @@ export async function expireScans(db: Db, now = new Date()) {
     .from(anonymousScan)
     .where(and(eq(anonymousScan.aiSettled, false), inArray(anonymousScan.state, ['done', 'failed'])))
   for (const { id } of unsettled) await settleAi(db, id)
+  return { stopped: stale.length, settled: unsettled.length }
+}
+
+/**
+ * The daily cleanup: scans past their 30 days are deleted, with their results; scans whose workflow is gone are failed
+ * and their AI reservation settled; limit windows and budget days past use are deleted.
+ */
+export async function expireScans(db: Db, now = new Date()) {
+  const { anonymousScan, scanLimit, scanAiDay } = schema
+  const { stopped, settled } = await stopStale(db, now)
   const deleted = await db.delete(anonymousScan).where(lte(anonymousScan.expiresAt, now)).returning({ id: anonymousScan.id })
   await db.delete(scanLimit).where(lt(scanLimit.windowStart, new Date(now.getTime() - LIMIT_KEEP_MS)))
   const oldDay = new Date(now.getTime() - RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10)
   await db.delete(scanAiDay).where(lt(scanAiDay.day, oldDay))
-  return { deleted: deleted.length, stopped: stale.length, settled: unsettled.length }
+  return { deleted: deleted.length, stopped, settled }
 }

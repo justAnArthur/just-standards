@@ -1,7 +1,7 @@
 // The free anonymous scan's guards, each failing closed: the private-address guard, the per-client, per-host and daily
 // limits, the shared AI budget, a store that can't be read; the 30-day deletion; and the v1 contract it returns.
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import sample from '../../../site/sample-result.json' with { type: 'json' }
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { env, withEnv } from '../env/index.ts'
@@ -213,12 +213,12 @@ describe('the daily AI budget, shared through the database', () => {
   test('each scan reserves its share; once less than a share is left, the scan runs with AI paused', async () => {
     const e = scanEnvOf({ SCAN_AI_DAILY_USD: '0.25', SCAN_AI_PER_SCAN_USD: '0.1' })
     const { executor, requests } = recording()
-    for (const i of [0, 1, 2]) {
-      const { id } = await startScan(db, { url: site(i), headers: from(`203.0.113.${i}`) }, e, T0)
-      await runScan(db, id, executor)
-    }
-    expect(requests.map(request => request.aiUsd)).toEqual([0.1, 0.1, 0])
+    // three scans running at once
+    const ids: string[] = []
+    for (const i of [0, 1, 2]) ids.push((await startScan(db, { url: site(i), headers: from(`203.0.113.${i}`) }, e, T0)).id)
     expect(await aiDay()).toMatchObject({ day: '2026-12-14', reserved: 200_000, spent: 0 })
+    for (const id of ids) await runScan(db, id, executor)
+    expect(requests.map(request => request.aiUsd)).toEqual([0.1, 0.1, 0])
   })
 
   test('with no budget set, every scan runs with AI paused', async () => {
@@ -263,6 +263,19 @@ describe('the daily AI budget, shared through the database', () => {
     await runScan(db, id, executor)
     await settleAi(db, id)
     expect(await aiDay()).toMatchObject({ reserved: 0, spent: 100_000 })
+  })
+
+  test('a scan whose workflow never ran gives its share back when the next scan starts, not hours later', async () => {
+    const e = scanEnvOf({ SCAN_AI_DAILY_USD: '0.1', SCAN_AI_PER_SCAN_USD: '0.1' })
+    const { executor, requests } = recording()
+    // its workflow never starts: it stays queued with the whole day's budget reserved
+    const { id: lost } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, e, T0)
+    const later = new Date(T0.getTime() + 21 * MIN)
+    const { id } = await startScan(db, { url: site(1), headers: from('203.0.113.2') }, e, later)
+    await runScan(db, id, executor)
+    expect(requests.map(request => request.aiUsd)).toEqual([0.1])
+    const [row] = await db.select().from(schema.anonymousScan).where(eq(schema.anonymousScan.id, lost))
+    expect(row).toMatchObject({ state: 'failed', aiSettled: true, aiSpent: 0 })
   })
 
   test('a ledger that can’t be read refuses the scan, never runs it unlimited', async () => {

@@ -80,8 +80,9 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
   `SCAN_AI_PER_SCAN_USD` (0.10) of what is left when it starts, under a row lock, and the engine in the sandbox gets that as a budget
   for its run alone (`STANDARDS_AI_RUN_USD`, no date): each judge call holds its share (`STANDARDS_AI_CALL_USD`, 0.02) before it starts,
   so calls at once can't overshoot it. With less than a share left, or no budget set, the scan runs with its AI-judged items paused. When it ends,
-  what it spent (the results' `cost_usd`) is counted and the reservation given back; a scan that failed is charged at least its
-  reservation. A ledger that can't be read refuses the scan. The judge signs in with `ANTHROPIC_API_KEY` only, never a subscription token.
+  what it spent (the results' `cost_usd`) is counted and the reservation given back; a scan that ran and failed is charged at least
+  its reservation, one that never started nothing. Each new scan first fails the scans whose workflow is gone and settles them, so a lost
+  scan's share comes back then, not at the nightly cleanup. A ledger that can't be read refuses the scan. The judge signs in with `ANTHROPIC_API_KEY` only, never a subscription token.
 - **Deployments.** Without `SCAN_LIMIT_SECRET` every scan is refused. A preview that shares production's database
   (no `PREVIEW_DB_BRANCHED=1`) refuses every scan, so previews never write to production's data.
 
