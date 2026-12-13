@@ -74,7 +74,7 @@ const USAGE = `standards <command> [options]
         --item <pack/item>…          (default: every ratchet item the asset has)
   status [business…]                 the saved state of every cell
   scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
-                                     --json: the v1 result contract (apps/site/sample-result.md), --stream: results first
+                                     --json: the v1 result contract (engine/contract/sample-result.md), --stream: results first
                                      (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -452,7 +452,7 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
 
 /**
  * The anonymous scan of a URL. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
- * (apps/site/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
+ * (engine/contract/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
  * each result as it lands, then "X of Y met" and what needs a person.
  */
 async function scanUrl(url: string | undefined) {
