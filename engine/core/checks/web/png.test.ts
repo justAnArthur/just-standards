@@ -46,6 +46,18 @@ test('reads an RGB PNG, unfiltering each of the five filter types', () => {
     ])
 })
 
+test("Paeth picks the upper-left pixel when it's the closest guess", () => {
+  // row 0: (100, 100, 100) then (200, 200, 200); row 1 starts at (10, 10, 10). For row 1's second pixel the Paeth guess
+  // is left + up - upper-left = 110, nearest the upper-left 100: so 77 is written as 77 - 100 (233). Taking the left
+  // pixel would read 87, the one above 21.
+  const rows = [
+    [0, 100, 100, 100, 200, 200, 200],
+    [4, 166, 166, 166, 233, 233, 233], // the first pixel's guess is the one above: 10 is written as 10 - 100 (166)
+  ]
+  const { rgba } = pngPixels(png(2, 2, 2, rows))
+  expect([...rgba.subarray(8, 16)]).toEqual([10, 10, 10, 255, 77, 77, 77, 255])
+})
+
 test('reads an RGBA PNG with its alpha', () => {
   expect([...pngPixels(png(1, 1, 6, [[0, 10, 20, 30, 40]])).rgba]).toEqual([10, 20, 30, 40])
 })
