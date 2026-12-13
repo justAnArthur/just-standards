@@ -712,6 +712,9 @@ export const scanAiDay = pgTable('scan_ai_day', {
   day: text('day').primaryKey(),
   spent: bigint('spent', { mode: 'number' }).default(0).notNull(),
   reserved: bigint('reserved', { mode: 'number' }).default(0).notNull(),
+  /** The day's budget was logged as near (80% used) and as reached (less than a scan's share left): once each a day. */
+  warnedNear: boolean('warned_near').default(false).notNull(),
+  warnedReached: boolean('warned_reached').default(false).notNull(),
 })
 
 /**
@@ -727,7 +730,12 @@ export const scanDay = pgTable('scan_day', {
   timedOut: integer('timed_out').default(0).notNull(),
   stopped: integer('stopped').default(0).notNull(),
   lost: integer('lost').default(0).notNull(),
-  /** Run time of the scans that started: median, 95th percentile and longest, in ms; null when none started. */
+  /** Finished scans without an outcome (ended before outcomes were kept): the row is partial while this isn't 0. */
+  unrecorded: integer('unrecorded').default(0).notNull(),
+  /**
+   * Run time of the scans that started and whose end was seen (not `lost`: their end is when the loss was noticed):
+   * median, 95th percentile and longest, in ms; null when there are none.
+   */
   p50Ms: integer('p50_ms'),
   p95Ms: integer('p95_ms'),
   maxMs: integer('max_ms'),

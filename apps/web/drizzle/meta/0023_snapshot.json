@@ -1,5 +1,5 @@
 {
-  "id": "f4f36d2b-3620-40c0-b536-0d9602e313e2",
+  "id": "912816ed-c2cb-48b0-b0b8-1a38365f0e33",
   "prevId": "55cb1452-9686-4e3c-9c01-e13835a7ec2f",
   "version": "7",
   "dialect": "postgresql",
@@ -2720,6 +2720,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "warned_near": {
+          "name": "warned_near",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "warned_reached": {
+          "name": "warned_reached",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {},
@@ -2777,6 +2791,13 @@
         },
         "lost": {
           "name": "lost",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "unrecorded": {
+          "name": "unrecorded",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

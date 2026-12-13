@@ -7,7 +7,7 @@ import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from '
 import { getDomain } from 'tldts'
 import { guarding, PrivateAddressError, scannable } from '../../../../engine/core/guard/index.ts'
 import { type Db, schema } from '../db/index.ts'
-import { type Env, isProduction, mayMigrate } from '../env/index.ts'
+import { type Env, env, isProduction, mayMigrate } from '../env/index.ts'
 import type { Executor } from '../execution/index.ts'
 import { contractState, ScanResult } from './contract.ts'
 
@@ -15,9 +15,12 @@ import { contractState, ScanResult } from './contract.ts'
 export const RETENTION_DAYS = 30
 /** A scan still queued or running this long after it was asked for has stopped: its workflow is gone. */
 export const SCAN_STALE_MS = 20 * 60_000
-/** Limit windows are kept this long after they start, then deleted: none is longer than a day. */
-const LIMIT_KEEP_MS = 2 * 86_400_000
 const DAY_MS = 86_400_000
+/**
+ * How long limit windows are kept after they start, then deleted: the longest window configured (a day at least), and
+ * a day more. A window deleted before it ends would let its count start again from nothing.
+ */
+export const limitKeepMs = (e: Env) => Math.max(e.SCAN_CLIENT_WINDOW_MIN, e.SCAN_HOST_WINDOW_MIN, e.WAITLIST_CLIENT_WINDOW_MIN, 24 * 60) * 60_000 + DAY_MS
 /** Money is counted in millionths of a USD. */
 const MICRO = 1_000_000
 const MAX_URL = 2048
@@ -170,18 +173,22 @@ async function reserveAi(tx: Tx, day: string, e: Env, warnings: LimitWarning[]):
   const perScan = Math.round(e.SCAN_AI_PER_SCAN_USD * MICRO)
   const budget = Math.round(e.SCAN_AI_DAILY_USD * MICRO)
   const before = row.spent + row.reserved
-  if (budget - before < perScan) return 0
-  await tx
-    .update(scanAiDay)
-    .set({ reserved: sql`${scanAiDay.reserved} + ${perScan}` })
-    .where(eq(scanAiDay.day, day))
-  // crossed by this reservation: 80% of the day's budget, and the last whole share taken (the next scan pauses its AI)
-  const after = before + perScan
-  const of = e.SCAN_AI_DAILY_USD
-  const window = { limit: 'ai_budget', window_min: 24 * 60, window_start: `${day}T00:00:00.000Z`, used: after / MICRO, of } as const
-  if (before < budget * NEAR && after >= budget * NEAR) warnings.push({ ...window, level: 'near' })
-  if (budget - after < perScan) warnings.push({ ...window, level: 'reached' })
-  return perScan
+  const reserved = budget - before < perScan ? 0 : perScan
+  const after = before + reserved
+  // Near once 80% of the day's budget is used, reached once less than a share is left (the next scan pauses its AI):
+  // each logged once a day, marked on the day's row under its lock, since a settled scan gives its reservation back
+  // and the use falls and climbs again.
+  const near = !row.warnedNear && after >= budget * NEAR
+  const reached = !row.warnedReached && budget - after < perScan
+  if (reserved || near || reached)
+    await tx
+      .update(scanAiDay)
+      .set({ reserved: sql`${scanAiDay.reserved} + ${reserved}`, ...(near ? { warnedNear: true } : {}), ...(reached ? { warnedReached: true } : {}) })
+      .where(eq(scanAiDay.day, day))
+  const window = { limit: 'ai_budget', window_min: 24 * 60, window_start: `${day}T00:00:00.000Z`, used: after / MICRO, of: e.SCAN_AI_DAILY_USD } as const
+  if (near) warnings.push({ ...window, level: 'near' })
+  if (reached) warnings.push({ ...window, level: 'reached' })
+  return reserved
 }
 
 /** What a typed URL means: `example.com` is `https://example.com`. */
@@ -425,10 +432,11 @@ const FINISHED = {
 /**
  * The one line logged for each finished scan, to count how scans end and how long they run: the first 12 characters
  * of its id (a hash of its token, which opens nothing), its outcome, its run time in ms (from its claim; null when it
- * never started) and the engine's exit code. Never its URL, the engine's output or who asked.
+ * never started, or was lost: its end is only when the loss was noticed) and the engine's exit code. Never its URL,
+ * the engine's output or who asked.
  */
 function logFinished(scan: { id: string; outcome: ScanOutcome | null; exitCode: number | null; startedAt: Date | null; finishedAt: Date | null }) {
-  const ms = scan.startedAt && scan.finishedAt ? scan.finishedAt.getTime() - scan.startedAt.getTime() : null
+  const ms = scan.outcome !== 'lost' && scan.startedAt && scan.finishedAt ? scan.finishedAt.getTime() - scan.startedAt.getTime() : null
   console.info(JSON.stringify({ event: 'anonymous_scan.finished', scan: scan.id.slice(0, 12), outcome: scan.outcome, ms, exit: scan.exitCode }))
 }
 
@@ -552,19 +560,23 @@ const SUMMARY_DAYS = 28
 /** One day's scans as `scan_day` keeps them and the cleanup logs them. */
 export type ScanDay = Omit<typeof schema.scanDay.$inferSelect, 'updatedAt'>
 
+const sameDay = (a: ScanDay, b: ScanDay) => (Object.keys(a) as (keyof ScanDay)[]).every(key => a[key] === b[key])
+
 /**
  * Counts the finished scans of each of the last SUMMARY_DAYS whole days (UTC, by when they were asked for) into
- * `scan_day`: how many ended each way, and their run time's median, 95th percentile and longest. Counted again each
- * day, so a missed cleanup or a scan finished late is still counted; scans finished before outcomes were kept aren't.
- * Returns the days counted, oldest first.
+ * `scan_day`: how many ended each way, how many without an outcome (ended before outcomes were kept: the day is
+ * partial), and the run time's median, 95th percentile and longest, `lost` scans left out. Counted again each day, so
+ * a missed cleanup or a scan finished late is still counted; yesterday gets a row even without scans. Returns the days
+ * counted, oldest first, and those whose row was written for the first time or changed.
  */
-export async function summarizeScans(db: Db, now = new Date()): Promise<ScanDay[]> {
+export async function summarizeScans(db: Db, now = new Date()): Promise<{ days: ScanDay[]; changed: ScanDay[] }> {
   const { anonymousScan, scanDay } = schema
   const today = windowOf(now, 24 * 60).start
-  const ms = sql`extract(epoch from (${anonymousScan.finishedAt} - ${anonymousScan.startedAt})) * 1000`
+  const from = new Date(today.getTime() - SUMMARY_DAYS * DAY_MS)
+  const ms = sql`case when ${anonymousScan.outcome} <> 'lost' then extract(epoch from (${anonymousScan.finishedAt} - ${anonymousScan.startedAt})) * 1000 end`
   const of = (outcome: ScanOutcome) => sql<number>`(count(*) filter (where ${anonymousScan.outcome} = ${outcome}))::int`
   const day = sql<string>`to_char(${anonymousScan.createdAt}, 'YYYY-MM-DD')`
-  const days = await db
+  const counted = await db
     .select({
       day,
       done: of('done'),
@@ -573,55 +585,55 @@ export async function summarizeScans(db: Db, now = new Date()): Promise<ScanDay[
       timedOut: of('timed_out'),
       stopped: of('stopped'),
       lost: of('lost'),
+      unrecorded: sql<number>`(count(*) filter (where ${anonymousScan.outcome} is null))::int`,
       p50Ms: sql<number | null>`round(percentile_cont(0.5) within group (order by ${ms}))::int`,
       p95Ms: sql<number | null>`round(percentile_cont(0.95) within group (order by ${ms}))::int`,
       maxMs: sql<number | null>`round(max(${ms}))::int`,
     })
     .from(anonymousScan)
-    .where(
-      and(
-        isNotNull(anonymousScan.outcome),
-        gte(anonymousScan.createdAt, new Date(today.getTime() - SUMMARY_DAYS * DAY_MS)),
-        lt(anonymousScan.createdAt, today),
-      ),
-    )
+    .where(and(inArray(anonymousScan.state, ['done', 'failed']), gte(anonymousScan.createdAt, from), lt(anonymousScan.createdAt, today)))
     .groupBy(day)
     .orderBy(day)
-  for (const counted of days) {
-    const row = { ...counted, updatedAt: now }
-    await db.insert(scanDay).values(row).onConflictDoUpdate({ target: scanDay.day, set: row })
+  const yesterday = new Date(today.getTime() - DAY_MS).toISOString().slice(0, 10)
+  const none = { done: 0, failed: 0, invalid: 0, timedOut: 0, stopped: 0, lost: 0, unrecorded: 0, p50Ms: null, p95Ms: null, maxMs: null }
+  const days = counted.some(row => row.day === yesterday) ? counted : [...counted, { day: yesterday, ...none }]
+  const stored = new Map(
+    (
+      await db
+        .select()
+        .from(scanDay)
+        .where(gte(scanDay.day, from.toISOString().slice(0, 10)))
+    ).map(({ updatedAt: _, ...row }) => [row.day, row]),
+  )
+  const changed = days.filter(row => {
+    const before = stored.get(row.day)
+    return !before || !sameDay(before, row)
+  })
+  for (const row of changed) {
+    const written = { ...row, updatedAt: now }
+    await db.insert(scanDay).values(written).onConflictDoUpdate({ target: scanDay.day, set: written })
   }
-  return days
+  return { days, changed }
 }
 
 /**
  * The daily cleanup: scans whose workflow is gone are failed and their AI reservation settled; the last days' scans
- * are counted into `scan_day` and yesterday's logged, in one line; then scans past their 30 days are deleted, with
- * their results, and limit windows and budget days past use.
+ * are counted into `scan_day`, and yesterday's logged in one line when its row is new or changed (`scan_day` is what
+ * to count from; the line is a notice); then scans past their 30 days are deleted, with their results, and limit
+ * windows and budget days past use.
  */
-export async function expireScans(db: Db, now = new Date()) {
+export async function expireScans(db: Db, now = new Date(), e: Env = env()) {
   const { anonymousScan, scanLimit, scanAiDay } = schema
   const { stopped, settled } = await stopStale(db, now)
-  const days = await summarizeScans(db, now)
+  const { days, changed } = await summarizeScans(db, now)
   const yesterday = new Date(windowOf(now, 24 * 60).start.getTime() - DAY_MS).toISOString().slice(0, 10)
-  const counted = days.find(row => row.day === yesterday)
-  console.info(
-    JSON.stringify({
-      event: 'anonymous_scan.day',
-      day: yesterday,
-      done: counted?.done ?? 0,
-      failed: counted?.failed ?? 0,
-      invalid: counted?.invalid ?? 0,
-      timed_out: counted?.timedOut ?? 0,
-      stopped: counted?.stopped ?? 0,
-      lost: counted?.lost ?? 0,
-      p50_ms: counted?.p50Ms ?? null,
-      p95_ms: counted?.p95Ms ?? null,
-      max_ms: counted?.maxMs ?? null,
-    }),
-  )
+  const logged = changed.find(row => row.day === yesterday)
+  if (logged) {
+    const { timedOut, p50Ms, p95Ms, maxMs, ...counts } = logged
+    console.info(JSON.stringify({ event: 'anonymous_scan.day', ...counts, timed_out: timedOut, p50_ms: p50Ms, p95_ms: p95Ms, max_ms: maxMs }))
+  }
   const deleted = await db.delete(anonymousScan).where(lte(anonymousScan.expiresAt, now)).returning({ id: anonymousScan.id })
-  await db.delete(scanLimit).where(lt(scanLimit.windowStart, new Date(now.getTime() - LIMIT_KEEP_MS)))
+  await db.delete(scanLimit).where(lt(scanLimit.windowStart, new Date(now.getTime() - limitKeepMs(e))))
   const oldDay = new Date(now.getTime() - RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10)
   await db.delete(scanAiDay).where(lt(scanAiDay.day, oldDay))
   return { deleted: deleted.length, stopped, settled, summarized: days.length }

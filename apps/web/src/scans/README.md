@@ -88,7 +88,8 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
   `SCAN_AI_PER_SCAN_USD` (0.10) of what is left when it starts, under a row lock, and the engine in the sandbox gets that as a budget
   for its run alone (`STANDARDS_AI_RUN_USD`, no date): each judge call holds its share (`STANDARDS_AI_CALL_USD`, 0.02) before it starts,
   so calls at once can't overshoot it. With less than a share left, or no budget set, the scan runs with its AI-judged items paused.
-  The reservation that crosses 80% of the day's budget, and the one that takes its last whole share, each log a warning. When it ends,
+  The day's budget logs a warning once 80% of it is used, and once less than a share is left: each once a day, marked on
+  the day's row (`warned_near`, `warned_reached`) under its lock, since settled scans give shares back and it is crossed again. When it ends,
   what it spent (the results' `cost_usd`) is counted and the reservation given back; a scan that ran and failed is charged at least
   its reservation, one that never started nothing. Each new scan first fails the scans whose workflow is gone and settles them, so a lost
   scan's share comes back then, not at the nightly cleanup. A ledger that can't be read refuses the scan. The judge signs in with `ANTHROPIC_API_KEY` only, never a subscription token.
@@ -120,13 +121,17 @@ Each scan's row keeps when it was claimed (`started_at`), when it ended (`finish
 | `lost` | `failed` | Its workflow never started, or is gone (20 minutes without finishing). |
 
 Each ending logs one line: `{"event":"anonymous_scan.finished","scan":"<first 12 of its id>","outcome":"timed_out","ms":255000,"exit":143}`,
-`ms` from the claim to the end (null for a scan that never started).
+`ms` from the claim to the end; null for a scan that never started and for a `lost` one, whose end is only when the loss
+was noticed.
 
-The daily cleanup counts the scans of each of the last 28 whole UTC days (by when they were asked for, all still kept)
-into `scan_day`: how many ended each way, and the median, 95th percentile and longest run time. It counts them again
-each day, so a missed run or a late ending is still counted, and the rows stay after the scans are deleted: one a day,
-counts only. It logs yesterday's in one line, `{"event":"anonymous_scan.day","day":"2026-12-14","done":…,"timed_out":…,"p50_ms":…,"p95_ms":…,"max_ms":…}`.
-Scans that ended before outcomes were kept aren't counted.
+**`scan_day` is the source of truth for these numbers.** The daily cleanup counts the scans of each of the last 28
+whole UTC days (by when they were asked for, all still kept) into it: how many ended each way, and the median, 95th
+percentile and longest run time (`lost` scans left out). It counts them again each day, so a missed run or a late
+ending is still counted, and the rows stay after the scans are deleted: one a day, counts only, yesterday's even without
+scans. A day with scans that ended before outcomes were kept counts them in `unrecorded`: while that isn't 0 the row is
+partial. When yesterday's row is first written or its numbers change, the cleanup logs it in one line,
+`{"event":"anonymous_scan.day","day":"2026-12-14","done":…,"timed_out":…,"unrecorded":…,"p50_ms":…,"p95_ms":…,"max_ms":…}`:
+a notice, not a count to add up (a rerun logs nothing).
 
 ## What is kept
 
@@ -135,7 +140,7 @@ have refuses the result) and the AI spend. Not who asked. The row's id is the SH
 
 `GET /api/cron/scans` (Vercel Cron, daily, `Authorization: Bearer <CRON_SECRET>`) fails scans whose workflow is gone (20 minutes
 without finishing) and settles their AI reservation, counts the last days into `scan_day` (above), then deletes scans past their 30 days,
-limit windows over two days old and AI budget days over 30. `scan_day` is kept. A link past its 30 days opens nothing even before the cleanup runs.
+limit windows older than the longest configured window plus a day (so none is deleted before it ends) and AI budget days over 30. `scan_day` is kept. A link past its 30 days opens nothing even before the cleanup runs.
 
 **What the logs keep**, outside the 30 days: Vercel's request logs (method, path, status, client address), which carry no token and no
 scanned URL, since the token is in a header and the URL in the POST body. Our own lines name a scan by the first 12 characters of its id

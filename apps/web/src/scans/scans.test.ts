@@ -20,6 +20,7 @@ import {
   scanOf,
   settleAi,
   startScan,
+  windowOf,
 } from './index.ts'
 
 const SECRET = 'a-test-secret-that-is-long-enough-1234'
@@ -332,6 +333,30 @@ describe('the daily AI budget, shared through the database', () => {
     ])
   })
 
+  test('the AI budget warns once a day of each, though settled scans give their shares back and it is crossed again', async () => {
+    const e = scanEnvOf({ SCAN_AI_DAILY_USD: '0.5', SCAN_AI_PER_SCAN_USD: '0.1' })
+    let n = 0
+    /** Starts `count` scans, then runs and settles them: they spend nothing, so their shares come back. */
+    async function round(count: number) {
+      const ids: string[] = []
+      for (let i = 0; i < count; i++) ids.push((await startScan(db, { url: `https://site-${n}.test/`, headers: from(`203.0.113.${n++}`) }, e, T0, NAMES)).id)
+      for (const id of ids) {
+        await runScan(db, id, new FakeExecutor(0))
+        await settleAi(db, id)
+      }
+    }
+    const lines = await logsOf(async () => {
+      await round(4) // crosses 80%, then gives it all back
+      await round(5) // crosses 80% again and takes the last share
+      await round(6) // crosses both again
+    })
+    expect(await aiDay()).toMatchObject({ reserved: 0, spent: 0, warnedNear: true, warnedReached: true })
+    expect(events(lines, 'anonymous_scan.limit').map(line => [line.level, line.used])).toEqual([
+      ['near', 0.4],
+      ['reached', 0.5],
+    ])
+  })
+
   test('with no budget set, every scan runs with AI paused', async () => {
     const { executor, requests } = recording()
     const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
@@ -531,6 +556,14 @@ describe('how a scan ends, kept on its row and logged in one line', () => {
     expect(events(lines, 'anonymous_scan.finished')).toMatchObject([{ outcome: 'stopped' }])
   })
 
+  test('lost after it started: no run time either, since its end is only when the loss was noticed', async () => {
+    const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
+    await claimScan(db, id, new Date(T0.getTime() + MIN))
+    const lines = await logsOf(() => expireScans(db, new Date(T0.getTime() + 3 * 60 * MIN)))
+    expect(await rowOf(id)).toMatchObject({ state: 'failed', outcome: 'lost' })
+    expect(events(lines, 'anonymous_scan.finished')).toEqual([{ scan: id.slice(0, 12), outcome: 'lost', ms: null, exit: null }])
+  })
+
   test('lost: its workflow is gone; a scan that never started has no run time; a scan ends once', async () => {
     const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
     const lines = await logsOf(() => expireScans(db, new Date(T0.getTime() + 21 * MIN)))
@@ -561,18 +594,51 @@ describe('the days’ counts', () => {
     await scan(20, (id, at) => finishScan(db, id, { outcome: 'failed', error: 'x', exitCode: 1 }, at))
     // never started: lost by the cleanup, no run time
     await startScan(db, { url: 'https://site-lost.test/', headers: from('203.0.113.99') }, e, T0, NAMES)
+    // started, then lost: its end is when the cleanup noticed, hours later, so it is left out of the run times
+    const { id: lostRunning } = await startScan(db, { url: 'https://site-gone.test/', headers: from('203.0.113.97') }, e, T0, NAMES)
+    await claimScan(db, lostRunning, new Date(T0.getTime() + MIN))
     // today's scan isn't counted until its day is over
     const cron = new Date('2026-12-15T04:30:00.000Z')
     await startScan(db, { url: 'https://site-today.test/', headers: from('203.0.113.98') }, e, new Date('2026-12-15T01:00:00.000Z'), NAMES)
 
     const lines = await logsOf(() => expireScans(db, cron))
-    const day = { day: '2026-12-14', done: 2, failed: 1, invalid: 0, timed_out: 1, stopped: 0, lost: 1, p50_ms: 25_000, p95_ms: 221_250, max_ms: 255_000 }
+    const day = {
+      day: '2026-12-14',
+      done: 2,
+      failed: 1,
+      invalid: 0,
+      timed_out: 1,
+      stopped: 0,
+      lost: 2,
+      unrecorded: 0,
+      p50_ms: 25_000,
+      p95_ms: 221_250,
+      max_ms: 255_000,
+    }
     expect(events(lines, 'anonymous_scan.day')).toEqual([day])
-    const kept = { day: '2026-12-14', done: 2, failed: 1, invalid: 0, timedOut: 1, stopped: 0, lost: 1, p50Ms: 25_000, p95Ms: 221_250, maxMs: 255_000 }
+    const kept = {
+      day: '2026-12-14',
+      done: 2,
+      failed: 1,
+      invalid: 0,
+      timedOut: 1,
+      stopped: 0,
+      lost: 2,
+      unrecorded: 0,
+      p50Ms: 25_000,
+      p95Ms: 221_250,
+      maxMs: 255_000,
+    }
     expect(await db.select().from(schema.scanDay)).toMatchObject([kept])
 
+    // run again the same day: the numbers haven't changed, so nothing is written or logged
+    const updated = (await db.select().from(schema.scanDay))[0]!.updatedAt
+    const again = await logsOf(() => expireScans(db, new Date(cron.getTime() + 60 * MIN)))
+    expect(events(again, 'anonymous_scan.day')).toEqual([])
+    expect((await db.select().from(schema.scanDay))[0]!.updatedAt).toEqual(updated)
+
     // counted again the next day: the same numbers, and that day's scan (lost) counted too
-    const days = () => db.select().from(schema.scanDay).orderBy(schema.scanDay.day)
+    const days = async () => (await db.select().from(schema.scanDay).orderBy(schema.scanDay.day)).filter(row => row.day <= '2026-12-15')
     await expireScans(db, new Date(cron.getTime() + DAY))
     const both = [kept, { day: '2026-12-15', done: 0, lost: 1, p50Ms: null }]
     expect(await days()).toMatchObject(both)
@@ -582,12 +648,34 @@ describe('the days’ counts', () => {
     expect(await days()).toMatchObject(both)
   })
 
-  test('a day without scans logs zeros and stores nothing', async () => {
+  test('a day without scans is stored and logged as zeros, once', async () => {
     const lines = await logsOf(() => expireScans(db, T0))
-    expect(events(lines, 'anonymous_scan.day')).toEqual([
-      { day: '2026-12-13', done: 0, failed: 0, invalid: 0, timed_out: 0, stopped: 0, lost: 0, p50_ms: null, p95_ms: null, max_ms: null },
-    ])
-    expect(await db.select().from(schema.scanDay)).toEqual([])
+    const zeros = { done: 0, failed: 0, invalid: 0, stopped: 0, lost: 0, unrecorded: 0 }
+    expect(events(lines, 'anonymous_scan.day')).toEqual([{ day: '2026-12-13', ...zeros, timed_out: 0, p50_ms: null, p95_ms: null, max_ms: null }])
+    expect(await db.select().from(schema.scanDay)).toMatchObject([{ day: '2026-12-13', ...zeros, timedOut: 0, p50Ms: null }])
+    expect(events(await logsOf(() => expireScans(db, new Date(T0.getTime() + MIN))), 'anonymous_scan.day')).toEqual([])
+  })
+
+  test('a day with scans that ended before outcomes were kept says it is partial', async () => {
+    const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
+    await runScan(db, id, new FakeExecutor(0))
+    await startScan(db, { url: site(1), headers: from('203.0.113.2') }, scanEnvOf(), T0).then(({ id: other }) => runScan(db, other, new FakeExecutor(0)))
+    // as a scan finished before the migration: no outcome
+    await db.update(schema.anonymousScan).set({ outcome: null }).where(eq(schema.anonymousScan.id, id))
+    await expireScans(db, new Date(T0.getTime() + DAY))
+    expect(await db.select().from(schema.scanDay)).toMatchObject([{ day: '2026-12-14', done: 1, unrecorded: 1 }])
+  })
+})
+
+describe('limit windows', () => {
+  test('a window longer than two days is kept by the cleanup until it ends: its count still holds', async () => {
+    const e = scanEnvOf({ SCAN_PER_CLIENT: '1', SCAN_CLIENT_WINDOW_MIN: String(3 * 24 * 60) })
+    const { start } = windowOf(T0, 3 * 24 * 60)
+    const at = (ms: number) => new Date(start.getTime() + ms)
+    await startScan(db, { url: site(0), headers: from('203.0.113.1') }, e, at(60 * MIN))
+    const late = at(2.9 * DAY)
+    await expireScans(db, late, e)
+    expect(await refusal(startScan(db, { url: site(1), headers: from('203.0.113.1') }, e, late))).toMatchObject({ status: 429, limit: 'client' })
   })
 })
 
