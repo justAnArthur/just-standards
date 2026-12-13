@@ -165,3 +165,25 @@ test('a Slovak site that declares lang="en" is read in Slovak, the language its 
   expect(outcome.evidence).not.toContain('not in en')
   expect(outcome.evidence).toContain('"všeobecné obchodné podmienky" /vop')
 })
+
+// rijksoverheid.nl's home page, real scans of 2026-12-13: a news headline "€480 miljoen voor 55.000 nieuwe woningen" read as a price
+test('an amount in millions or thousands is a figure about money, not a price: a news site with budgets in it sells nothing', async () => {
+  const news = serve({
+    '/': home('nl', '<a href="/contact">Contact</a>', '<h3>€480 miljoen voor 55.000 nieuwe woningen</h3><p>Kabinet trekt €2,5 mld. uit; boete van €40m.</p>'),
+    '/en/': home('en', '<a href="/contact">Contact</a>', '<p>A £1.2bn fund and $300k in grants, and €10 Mio. for schools.</p>'),
+    '/shop/': home('nl', '<a href="/contact">Contact</a>', '<h3>€480 miljoen voor woningen</h3><p>Abonnement vanaf €9,99 per maand</p>'),
+  })
+  for (const path of ['/', '/en/'])
+    expect(await terms(news.ctx(path))).toEqual({ state: 'na', evidence: expect.stringContaining('the home page shows no sign of selling') })
+  // the words around a real price are not scales: a Slovak preposition, a price per square metre, "cheaper", a ticket, tissues
+  const shops = serve({
+    '/': home('sk', '<a href="/kontakt">Kontakt</a>', '<p>Doprava 3,90 € k objednávke</p>'),
+    '/m2/': home('sk', '<a href="/kontakt">Kontakt</a>', '<p>Dlažba €12 m² a podlaha €19 m2</p>'),
+    '/de/': home('de', '<a href="/kontakt">Kontakt</a>', '<p>Jetzt €5 billiger</p>'),
+    '/nl/': home('nl', '<a href="/contact">Contact</a>', '<p>€10 biljet voor het museum</p>'),
+    '/en/': home('en', '<a href="/contact">Contact</a>', '<p>€3 tissues and €4 tissue paper</p>'),
+  })
+  for (const path of ['/', '/m2/', '/de/', '/nl/', '/en/']) expect((await terms(shops.ctx(path))).evidence).toStartWith('the site sells (the price')
+  // a real price beside a figure still counts: the evidence quotes it from its currency to its first digit, as before
+  expect((await terms(news.ctx('/shop/'))).evidence).toStartWith('the site sells (the price "€9")')
+})

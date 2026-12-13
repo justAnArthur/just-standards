@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 5
+version: 6
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 6
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "From the real scans of 2026-12-13, where rijksoverheid.nl, the Dutch government's site, read as a shop: its home page's news headline '€480 miljoen voor 55.000 nieuwe woningen' was taken for a price. An amount with its currency first and a scale after it ('€480 miljoen', '£1.2bn', '$300k', '€10 Mio.', '€2,5 mld.', '€40m') is a figure about money, a budget, a fund or a fine, not a price a consumer pays, so it is no sign of selling; a price beside it still is. The scale is a whole word ('billiger', 'biljett', 'tissues' are not), and a bare k, m or bn counts only written onto the digits, so '3,90 € k objednávke' and '€12 m²' stay prices. Raised: terms v7, withdrawal-function v4, accessibility-statement v7, which ask only a site that sells."
   - version: 5
     date: 2026-12-13
     change: [fixed-false-positive, loosened, editorial]
