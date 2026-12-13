@@ -73,3 +73,15 @@ test('the statements of real imprints and terms: in the third person, and on "Sc
   ])
   expect(sentences.map(entry => entry.page)).toEqual(['/impressum', '/agb'])
 })
+
+// spiegel.de: an author's page under /impressum/ comes before the imprint itself (v2)
+test('reads the page a link names as the imprint, not the first page whose path holds "impressum"', async () => {
+  const footer = '<a href="/impressum/autor-1">Anna Muster</a> <a href="/impressum">Impressum</a> <a href="/agb">AGB</a>'
+  const fixture = serve({
+    '/': page('Nachrichten', footer),
+    '/impressum/autor-1': page('<h1>Anna Muster</h1><p>Redakteurin</p>', footer),
+    '/impressum': page(`${IMPRINT}<p>${STATEMENT}</p>`, footer),
+    '/agb': page('<h1>AGB</h1>', footer),
+  })
+  expect(await disputeResolution(fixture.ctx())).toEqual({ state: 'pass', evidence: expect.stringContaining(`/impressum: "${STATEMENT}"`) })
+})

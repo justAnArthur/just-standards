@@ -265,3 +265,19 @@ test("na: a public body's site, by its own GovernmentOrganization JSON-LD: Art. 
       "not applicable: a public body's site (its JSON-LD declares a GovernmentOrganization (Rijksoverheid)); Directive 2000/31/EC Art. 5 binds providers of information society services, services normally provided for remuneration as an economic activity (Art. 2(a), recital 18)",
   })
 })
+
+test.each([
+  ['/impressum.html', '<a href="/impressum.html">Rechtliches</a>'],
+  ['/imprint.php', '<a href="/imprint.php">Legal</a>'],
+  ['/en/legal-notice.html', '<a href="/en/legal-notice.html">Legal</a>'],
+  ['/o-nas.html', '<a href="/o-nas.html">Spoločnosť</a>'],
+  ['/en/about.html', '<a href="/en/about.html">Company</a>'],
+  ['/about/company', '<a href="/about/company">Who we are</a>'],
+  ['/who', '<a href="/who">About the company</a>'],
+  ['/who', '<a href="/who">Viac o nás</a>'],
+  ['/who', '<a href="/who">O nás a kontakt</a>'],
+  ['/who', '<a href="/who">About Us »</a>'],
+])('the imprint or about page is found at %s, by its path with an extension or by its link text', async (path, link) => {
+  const fixture = serve({ '/': page(link), [path]: page('') })
+  expect(await pagesFor(`${fixture.url}/`)).toEqual([`${fixture.url}/`, `${fixture.url}${path}`])
+})
