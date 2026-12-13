@@ -58,7 +58,14 @@ const RING = 'ring'
 const LOOKED = 'looked'
 const marksOf = (stop: Focus) => (stop.target ?? '').split(' ').filter(Boolean)
 const STYLED = 'styled'
-const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING && mark !== LOOKED && mark !== STYLED)
+const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING && mark !== LOOKED && mark !== STYLED && !mark.includes('='))
+/** A change an eye can tell but short of every floor: `short=<largest lightness change>/<largest colour difference>`. */
+const shortOf = (stop: Focus) =>
+  marksOf(stop)
+    .find(mark => mark.startsWith('short='))
+    ?.slice('short='.length)
+    .split('/')
+    .map(Number)
 /** Focus shows on the element: its pixels drew a ring, or, while it is in view, its styles changed a colour's lightness by VISIBLE_LIGHTNESS. */
 const ringed = (stop: Focus) => marksOf(stop).includes(RING) || (stop.shown && marksOf(stop).includes(STYLED))
 /** Whether the probe looked at this very element: one a script put in after it (a block rendered again) it never saw. */
@@ -290,7 +297,10 @@ function look(last: boolean) {
       .trim()
       .slice(0, 40)}" (${el.tagName.toLowerCase()})`
   const plain = [...new Set(window.__stdInvisible ?? [])].filter(el => !marks(el).includes('ring') && !marks(el).includes('styled'))
-  return { invisible: plain.filter(el => marks(el).includes('looked')).map(labelOf), unlooked: plain.filter(el => !marks(el).includes('looked')).map(labelOf) }
+  return {
+    invisible: plain.filter(el => marks(el).includes('looked') && !marks(el).some(mark => mark.startsWith('short='))).map(labelOf),
+    unlooked: plain.filter(el => !marks(el).includes('looked')).map(labelOf),
+  }
 }
 
 /** In the page: the box focus is drawn around, or null when none shows; a visually hidden input (a custom checkbox) is looked at on its label. */
@@ -330,30 +340,97 @@ type Clip = { x: number; y: number; width: number; height: number }
  */
 const VISIBLE_LIGHTNESS = 15
 
-/** CIE L* of an sRGB colour. */
-function lightness(red: number, green: number, blue: number) {
+/**
+ * The colour difference (CIEDE2000) a change over most of the control must reach: a whole-control fill shows focus by its
+ * colour, at a lightness close to the page's (GOV.UK's grey turning yellow, ΔL* about 10), as a thin ring can't.
+ */
+const FILL_DIFFERENCE = 10
+/** The share of the control's inside a fill must cover. */
+const FILL_SHARE = 0.5
+/** The smallest colour difference (CIEDE2000) an eye can tell, and the fewest pixels: below both, nothing changed. */
+const NOTICEABLE = 1
+const NOTICEABLE_PIXELS = 4
+
+type Lab = [number, number, number]
+
+/** CIE L*a*b* of an sRGB colour (D65). */
+function labOf(red: number, green: number, blue: number): Lab {
   const linear = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)
-  const y = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
-  return 116 * (y > 0.008856 ? Math.cbrt(y) : 7.787 * y + 16 / 116) - 16
+  const [r, g, b] = [linear(red), linear(green), linear(blue)]
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)
+  const [x, y, z] = [
+    f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047),
+    f(0.2126 * r + 0.7152 * g + 0.0722 * b),
+    f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883),
+  ]
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
 }
 
-/**
- * Where two screenshots of one clip differ by at least VISIBLE_LIGHTNESS: how many pixels, and how many of its columns and
- * rows hold one, so a line along a side is told from a blob (a badge) as wide as a few pixels.
- */
-function visiblyChanged(before: Buffer, after: Buffer) {
-  if (before.equals(after)) return { pixels: 0, columns: 0, rows: 0 }
+/** CIEDE2000, the colour difference as an eye judges it. */
+function difference([l1, a1, b1]: Lab, [l2, a2, b2]: Lab) {
+  const rad = Math.PI / 180
+  const c1 = Math.hypot(a1, b1)
+  const c2 = Math.hypot(a2, b2)
+  const cMean7 = ((c1 + c2) / 2) ** 7
+  const g = 0.5 * (1 - Math.sqrt(cMean7 / (cMean7 + 25 ** 7)))
+  const [ap1, ap2] = [a1 * (1 + g), a2 * (1 + g)]
+  const [cp1, cp2] = [Math.hypot(ap1, b1), Math.hypot(ap2, b2)]
+  const hue = (b: number, a: number) => (b === 0 && a === 0 ? 0 : (Math.atan2(b, a) / rad + 360) % 360)
+  const [hp1, hp2] = [hue(b1, ap1), hue(b2, ap2)]
+  const dL = l2 - l1
+  const dC = cp2 - cp1
+  let dh = cp1 * cp2 === 0 ? 0 : hp2 - hp1
+  if (dh > 180) dh -= 360
+  else if (dh < -180) dh += 360
+  const dH = 2 * Math.sqrt(cp1 * cp2) * Math.sin((dh / 2) * rad)
+  const lMean = (l1 + l2) / 2
+  const cMean = (cp1 + cp2) / 2
+  let hMean = hp1 + hp2
+  if (cp1 * cp2 !== 0) hMean = Math.abs(hp1 - hp2) > 180 ? (hp1 + hp2 + (hp1 + hp2 < 360 ? 360 : -360)) / 2 : (hp1 + hp2) / 2
+  const t =
+    1 - 0.17 * Math.cos((hMean - 30) * rad) + 0.24 * Math.cos(2 * hMean * rad) + 0.32 * Math.cos((3 * hMean + 6) * rad) - 0.2 * Math.cos((4 * hMean - 63) * rad)
+  const sl = 1 + (0.015 * (lMean - 50) ** 2) / Math.sqrt(20 + (lMean - 50) ** 2)
+  const sc = 1 + 0.045 * cMean
+  const sh = 1 + 0.015 * cMean * t
+  const rt = -2 * Math.sqrt(cMean ** 7 / (cMean ** 7 + 25 ** 7)) * Math.sin(60 * Math.exp(-(((hMean - 275) / 25) ** 2)) * rad)
+  return Math.sqrt((dL / sl) ** 2 + (dC / sc) ** 2 + (dH / sh) ** 2 + rt * (dC / sc) * (dH / sh))
+}
+
+/** How two screenshots of one clip differ, pixel by pixel. */
+interface Change {
+  /** pixels whose lightness moves by VISIBLE_LIGHTNESS, and the columns and rows they span (a line, not a blob) */
+  pixels: number
+  columns: number
+  rows: number
+  /** pixels whose colour moves by FILL_DIFFERENCE, out of all of the clip's */
+  filled: number
+  area: number
+  /** pixels that change noticeably at all, and the largest lightness and colour change seen */
+  noticed: number
+  lightness: number
+  colour: number
+}
+
+function visiblyChanged(before: Buffer, after: Buffer): Change {
   const [a, b] = [pngPixels(before), pngPixels(after)]
+  const change: Change = { pixels: 0, columns: 0, rows: 0, filled: 0, area: a.width * a.height, noticed: 0, lightness: 0, colour: 0 }
+  if (before.equals(after)) return change
   const [columns, rows] = [new Set<number>(), new Set<number>()]
-  let pixels = 0
   for (let i = 0; i < a.rgba.length; i += 4) {
     if (a.rgba[i] === b.rgba[i] && a.rgba[i + 1] === b.rgba[i + 1] && a.rgba[i + 2] === b.rgba[i + 2]) continue
-    if (Math.abs(lightness(a.rgba[i]!, a.rgba[i + 1]!, a.rgba[i + 2]!) - lightness(b.rgba[i]!, b.rgba[i + 1]!, b.rgba[i + 2]!)) < VISIBLE_LIGHTNESS) continue
-    pixels++
+    const [one, two] = [labOf(a.rgba[i]!, a.rgba[i + 1]!, a.rgba[i + 2]!), labOf(b.rgba[i]!, b.rgba[i + 1]!, b.rgba[i + 2]!)]
+    const light = Math.abs(one[0] - two[0])
+    const colour = difference(one, two)
+    change.lightness = Math.max(change.lightness, light)
+    change.colour = Math.max(change.colour, colour)
+    if (colour >= NOTICEABLE) change.noticed++
+    if (colour >= FILL_DIFFERENCE) change.filled++
+    if (light < VISIBLE_LIGHTNESS) continue
+    change.pixels++
     columns.add((i / 4) % a.width)
     rows.add(Math.floor(i / 4 / a.width))
   }
-  return { pixels, columns: columns.size, rows: rows.size }
+  return { ...change, columns: columns.size, rows: rows.size }
 }
 
 /** The box itself, inside the viewport. */
@@ -457,30 +534,41 @@ async function drawRing(page: Page) {
     held?.blur?.()
   })
   const blurred = await shoot()
-  // a side shows a ring when its change runs along it, over as many columns (top, bottom) or rows (left, right) as it
-  // needs; the inside, when as many pixels change as a line across its shorter side
-  const shown = clips.map((clip, i) => {
-    const changed = visiblyChanged(focused[i] as Buffer, blurred[i] as Buffer)
-    const side = band[i]
-    return side ? changed[side.along] >= side.need : changed.pixels >= Math.min(clip.width, clip.height)
-  })
-  const sides = shown.slice(0, band.length).filter(Boolean).length
+  const changes = clips.map((_, i) => visiblyChanged(focused[i] as Buffer, blurred[i] as Buffer))
+  const within = changes[band.length] as Change
+  const line = Math.min(inside.width, inside.height)
+  // a side shows a ring when its change runs along it, over as many columns (top, bottom) or rows (left, right) as it needs
+  const sides = band.filter((side, i) => (changes[i] as Change)[side.along] >= side.need).length
   // three sides, or as many as the viewport leaves room outside for, and never fewer than two
   const room = band.filter(side => !side.cut).length
-  const ring = sides >= Math.max(2, Math.min(SIDES, room)) || shown[band.length] === true
+  const ring =
+    sides >= Math.max(2, Math.min(SIDES, room)) ||
+    // inside the control: a line across its shorter side changes in lightness (an icon, a word)…
+    within.pixels >= line ||
+    // …or most of it changes colour (a whole-control fill: grey turning yellow)…
+    within.filled >= FILL_SHARE * within.area ||
+    // …or one side changes along its whole length (a bar) with a fill inside
+    (sides >= 1 && within.filled >= line)
+  // something an eye can tell changed, but short of every floor above: a person judges it
+  const short = !ring && changes.reduce((sum, change) => sum + change.noticed, 0) >= NOTICEABLE_PIXELS
   // a change seen only while the blurred shots hold still is focus; one that doesn't hold still can't be judged
-  const still = !ring || (await page.waitForTimeout(STILL_MS).then(shoot)).every((shot, i) => shot.equals(blurred[i] as Buffer))
+  const still = !(ring || short) || (await page.waitForTimeout(STILL_MS).then(shoot)).every((shot, i) => shot.equals(blurred[i] as Buffer))
   await page.evaluate(() => window.__stdHeld?.focus())
-  if (still) await markFocused(page, { ring })
+  if (!still) return
+  const most = (key: 'lightness' | 'colour') => Math.round(Math.max(...changes.map(change => change[key])))
+  await markFocused(page, { ring, short: short ? `short=${most('lightness')}/${most('colour')}` : undefined })
 }
 
 /** Marks the element focus is on as looked at, and as drawing a ring when it does: the verdict is that element's own. */
-async function markFocused(page: Page, { ring }: { ring: boolean }) {
-  await page.evaluate(ring => {
-    let el = document.activeElement
-    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
-    if (el) el.setAttribute('data-std-target', [el.getAttribute('data-std-target'), 'looked', ring ? 'ring' : ''].filter(Boolean).join(' '))
-  }, ring)
+async function markFocused(page: Page, { ring, short }: { ring: boolean; short?: string }) {
+  await page.evaluate(
+    ([ring, short]) => {
+      let el = document.activeElement
+      while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+      if (el) el.setAttribute('data-std-target', [el.getAttribute('data-std-target'), 'looked', ring ? 'ring' : '', short ?? ''].filter(Boolean).join(' '))
+    },
+    [ring, short] as const,
+  )
 }
 
 /** Looks at as many Tab stops as the engine records, so every stop it judges has had its ring looked for. */
@@ -586,7 +674,8 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
   // focus shows where the pixels or the styles change a colour's lightness by VISIBLE_LIGHTNESS (decision 8); a stop
   // neither shows is unseen if the probe looked at its pixels, and unjudged if it didn't
   const plain = [...new Map(on.filter(stop => !stop.frame && !ringed(stop)).map(stop => [stop.key, stop])).values()]
-  const unseen = plain.filter(looked)
+  const unseen = plain.filter(stop => looked(stop) && !shortOf(stop))
+  const borderline = plain.filter(stop => looked(stop) && shortOf(stop))
   const unjudged = plain.filter(stop => !looked(stop))
   if (unseen.length) {
     const why = (stop: Focus) => (stop.shown ? '' : ', hidden or off screen')
@@ -613,6 +702,16 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
       state: 'error',
       evidence: `${unsure.length} Tab stops (${unsure.slice(0, SHOWN).join(', ')}) couldn't be judged by their pixels: the page put them in after the check looked (a block rendered again), they never held still, or the check ran out of time to look${first}`,
     }
+  if (borderline.length) {
+    const what = (stop: Focus) => {
+      const [light = 0, colour = 0] = shortOf(stop) ?? []
+      return `${name(stop)} (largest lightness change ${light}, colour difference ${colour})`
+    }
+    return {
+      state: 'manual',
+      evidence: `the change focus makes on ${borderline.slice(0, SHOWN).map(what).join(', ')}${borderline.length > SHOWN ? ` and ${borderline.length - SHOWN} more` : ''} falls short of what counts as visible focus here (a ring or a line whose lightness moves by ${VISIBLE_LIGHTNESS}, or a fill over most of the control whose colour moves by ${FILL_DIFFERENCE}), so a person decides whether it shows${first}`,
+    }
+  }
   const distinct = new Set(on.map(stop => stop.key)).size
   const beyond = untried ? ` (${untried} more lie beyond ${stops.length} Tab presses, not tried)` : ''
   return {

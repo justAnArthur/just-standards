@@ -205,6 +205,19 @@ const site = serve({
     `<style>a:focus-visible{outline:3px solid #1a5fb4}.ring{display:inline-block;padding:3px;border-radius:50%}.ring:focus-within{box-shadow:0 0 0 2px #1a5fb4}.round{width:40px;height:40px;border:0;border-radius:50%;background:#ddd;outline:none}</style>
      <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Shop</h1><span class="ring"><button class="round" aria-label="Cart"></button></span></main>`,
   ),
+  // GOV.UK's feedback buttons: a grey-bordered button filling with yellow (near the panel in lightness) and its bottom bar
+  // thickening from 3 to 5 px
+  '/fill/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}main{background:#f4f8fb;padding:16px}button{border:1px solid #0b0c0c;background:transparent;color:#0b0c0c;padding:8px 12px;font:16px sans-serif;box-shadow:0 3px 0 #0b0c0c;outline:none}button:focus-visible{background:#fd0;box-shadow:0 5px 0 #0b0c0c}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Was this useful?</h1><button>Yes</button></main>`,
+  ),
+  // a red button turning blue at the same lightness: a whole-control fill no lightness floor sees
+  '/hue/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}button{border:0;background:#e0115f;color:#e0115f;padding:12px 24px;font:16px sans-serif;outline:none}button:focus-visible{background:#4f6cf5;color:#4f6cf5}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><button>Go</button></main>`,
+  ),
+  // nothing changes at all on focus
+  '/none/': html(`<style>a,button{outline:none}</style><header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Cars</h1></main>`),
   // more stops than the first half of the Tab budget, every one ringed by its wrapper
   '/many/': ringed('p{margin:4px}', 60),
   // a consent message in a frame that holds focus: nothing past it is ever reached
@@ -262,10 +275,10 @@ describe.skipIf(!available)('keyboard', () => {
       evidence: expect.stringContaining('never reach "Sign in" (a)'),
     })
   })
-  test('junk: a ring a shade off the background is no visible focus', async () => {
+  test('junk: a ring a shade off the background is never a pass: a person decides', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/faint/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
   test('stops that never hold still, more than the time to look at them, are an error, and the visit still finishes', async () => {
@@ -283,10 +296,10 @@ describe.skipIf(!available)('keyboard', () => {
   test('a 1 px ring drawn close around the control is visible focus: a line as long as its side', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/thin/'))).toMatchObject({ state: 'pass' })
   })
-  test("junk: the control's own outline a shade off the page is no visible focus, as a wrapper's is", async () => {
+  test("junk: the control's own outline a shade off the page is never a pass, as a wrapper's isn't", async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/faint-own/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
   test('a 1 px ring around a pill shows on the straight run of its sides, its rounded ends left out', async () => {
@@ -295,35 +308,47 @@ describe.skipIf(!available)('keyboard', () => {
   test("a page-wide link's outline, cut off at the viewport's left and right edges, shows on the two sides left", async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/wide/'))).toMatchObject({ state: 'pass' })
   })
-  test("junk: a yellow ring on white, the control's own or a wrapper's, is no visible focus", async () => {
+  test("junk: a yellow ring on white, the control's own or a wrapper's, is never a pass", async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/yellow/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringMatching(/no visible focus on "Fleet" \(a\), "Places" \(a\)/),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
   test("nhs.uk's search button, pale blue turning yellow with dark text and a dark bar, shows focus", async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/nhs/'))).toMatchObject({ state: 'pass' })
   })
-  test('junk: a translucent black outline is the light grey it paints, not black', async () => {
+  test('junk: a translucent black outline is the light grey it paints, never a pass', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/translucent/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
-  test('over a background image the styles are not trusted: the pixels show the dark outline on dark blue', async () => {
+  test('over a background image the styles are not trusted: the dark outline on dark blue is never a pass', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/image/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
-  test('junk: a badge at the corner and a tooltip below a round button are no ring', async () => {
+  test('junk: a badge at the corner and a tooltip below a round button are no ring: never a pass', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/badge/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('no visible focus on "Cart" (button)'),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
   test('a ring around a round button, which has no straight run, shows focus', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/round/'))).toMatchObject({ state: 'pass' })
+  })
+  test("GOV.UK's grey-to-yellow fill with a thicker bottom bar shows focus", async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/fill/'))).toMatchObject({ state: 'pass' })
+  })
+  test('a whole-control fill from red to blue at the same lightness shows focus', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/hue/'))).toMatchObject({ state: 'pass' })
+  })
+  test('junk: no change at all on focus fails', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/none/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+    })
   })
   test('every stop the engine records has its ring looked for, not only the first 40', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/many/'))).state).toBe('pass')
@@ -346,10 +371,10 @@ describe.skipIf(!available)('keyboard', () => {
       evidence: expect.stringContaining('no visible focus on "Read more" (a)'),
     })
   })
-  test('junk: a menu opening below a link is not a focus ring on it', async () => {
+  test('junk: a menu opening below a link is not a focus ring on it: never a pass', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/dropdown/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
+      state: 'manual',
+      evidence: expect.stringContaining('falls short of what counts as visible focus'),
     })
   })
   test('a frame that holds focus to the end is an error: nothing past it was checked', async () => {
