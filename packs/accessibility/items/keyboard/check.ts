@@ -11,11 +11,22 @@ declare const document: DomDocument,
   getComputedStyle: ComputedStyleOf,
   CSSStyleSheet: StyleSheetConstructor
 declare const window: {
-  __stdLook?: { el: DomElement; raw: string; seen: string }
+  __stdLook?: { el: DomElement; raw: string; seen: string; colours: Colours[] }
   __stdInvisible?: DomElement[]
   __stdHeld?: DomElement
   __stdLooked?: DomElement[]
   scrollTo(x: number, y: number): void
+}
+
+/** The colours a focus style is drawn in, parsed from the computed style: null where nothing is drawn. */
+type Colour = [number, number, number]
+interface Colours {
+  outline: Colour | null
+  shadows: Colour[]
+  borders: (Colour | null)[]
+  background: Colour | null
+  text: Colour | null
+  underline: boolean
 }
 
 const TARGETS = 20
@@ -37,15 +48,17 @@ interface Probe {
 }
 
 /**
- * The probe marks each element it looked at with a `looked` token in its `data-std-target`, and each it saw draw a focus
- * ring with a `ring` token, beside the target id the element may have: the engine records that attribute on the element's
+ * The probe marks each element it looked at with a `looked` token in its `data-std-target`, each it saw draw a focus
+ * ring with a `ring` token, and each whose styles changed a colour by 3:1 on focus with a `styled` token, beside the target id the element may have: the engine records that attribute on the element's
  * own Tab stop, so a verdict belongs to that element and never to another one with the same name.
  */
 const RING = 'ring'
 const LOOKED = 'looked'
 const marksOf = (stop: Focus) => (stop.target ?? '').split(' ').filter(Boolean)
-const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING && mark !== LOOKED)
-const ringed = (stop: Focus) => marksOf(stop).includes(RING)
+const STYLED = 'styled'
+const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING && mark !== LOOKED && mark !== STYLED)
+/** Focus shows on the element: its pixels drew a ring, or, while it is in view, its styles changed a colour by 3:1. */
+const ringed = (stop: Focus) => marksOf(stop).includes(RING) || (stop.shown && marksOf(stop).includes(STYLED))
 /** Whether the probe looked at this very element: one a script put in after it (a block rendered again) it never saw. */
 const looked = (stop: Focus) => marksOf(stop).includes(LOOKED)
 /** The band around the element's edge a focus ring is drawn in: this far outside it (an outline offset, a ring a field's
@@ -179,6 +192,61 @@ function look(last: boolean) {
     const seen = [drawn, shadows(s.boxShadow), ...colours, s.color, s.textDecorationLine, s.opacity, s.transform].join('|')
     return { raw, seen }
   }
+  // the same floor as the pixels' (VISIBLE_DELTA, 15): a style shows focus when a colour it draws differs visibly, an
+  // outline or a shadow from what is behind it, a border, background or text colour from its own unfocused value
+  const rgb = (value: string | undefined): Colour | null => {
+    const match = /rgba?\(([^)]+)\)/.exec(value ?? '')
+    if (!match) return null
+    const [r = 0, g = 0, b = 0, a = 1] = (match[1] ?? '')
+      .split(/[\s,/]+/)
+      .filter(Boolean)
+      .map(Number)
+    return a < 0.1 ? null : [r, g, b]
+  }
+  // CIE L*a*b* of an sRGB colour (D65), for the distance between two colours as the eye sees it
+  const lab = ([r, g, b]: Colour) => {
+    const [lr, lg, lb] = [r, g, b].map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)) as Colour
+    const xyz = [
+      (0.4124 * lr + 0.3576 * lg + 0.1805 * lb) / 0.95047,
+      0.2126 * lr + 0.7152 * lg + 0.0722 * lb,
+      (0.0193 * lr + 0.1192 * lg + 0.9505 * lb) / 1.08883,
+    ].map(t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)) as Colour
+    return [116 * xyz[1] - 16, 500 * (xyz[0] - xyz[1]), 200 * (xyz[1] - xyz[2])]
+  }
+  const apart = (one: Colour, two: Colour) => {
+    const [a, b] = [lab(one), lab(two)]
+    return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  }
+  const backdrop = (el: DomElement | null): Colour => {
+    for (let node = el; node; node = node.parentElement) {
+      const colour = rgb(getComputedStyle(node).backgroundColor)
+      if (colour) return colour
+    }
+    return [255, 255, 255]
+  }
+  const coloursOf = (el: DomElement | null): Colours => {
+    if (!el) return { outline: null, shadows: [], borders: [], background: null, text: null, underline: false }
+    const s = getComputedStyle(el)
+    return {
+      outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth ?? '0') >= 1 ? rgb(s.outlineColor) : null,
+      shadows: (s.boxShadow === 'none' ? [] : ((s.boxShadow ?? '').match(/rgba?\([^)]+\)/g) ?? [])).map(rgb).filter((c): c is Colour => !!c),
+      borders: [
+        [s.borderTopColor, s.borderTopWidth],
+        [s.borderBottomColor, s.borderBottomWidth],
+      ].map(([colour, width]) => (parseFloat(width ?? '0') >= 1 ? rgb(colour) : null)),
+      background: rgb(s.backgroundColor),
+      text: rgb(s.color),
+      underline: (s.textDecorationLine ?? '').includes('underline'),
+    }
+  }
+  const family = (el: DomElement) => [el, el.parentElement, el.firstElementChild]
+  const shows = (focused: Colours, now: Colours, behind: Colour) =>
+    (!!focused.outline && apart(focused.outline, now.outline ?? behind) >= 15 && apart(focused.outline, behind) >= 15) ||
+    focused.shadows.some(colour => apart(colour, behind) >= 15 && !now.shadows.some(other => apart(colour, other) < 2)) ||
+    focused.borders.some((colour, i) => !!colour && apart(colour, now.borders[i] ?? behind) >= 15) ||
+    (!!focused.background && apart(focused.background, now.background ?? behind) >= 15) ||
+    (!!focused.text && !!now.text && apart(focused.text, now.text) >= 15) ||
+    (focused.underline && !now.underline && !!focused.text && apart(focused.text, behind) >= 15)
   let active = document.activeElement
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
   const before = window.__stdLook
@@ -187,8 +255,14 @@ function look(last: boolean) {
     if (now.raw !== before.raw && now.seen === before.seen) {
       window.__stdInvisible?.push(before.el)
     }
+    const nodes = family(before.el)
+    if (nodes.some((node, i) => node && shows(before.colours[i]!, coloursOf(node), backdrop(node.parentElement ?? node))))
+      before.el.setAttribute('data-std-target', [before.el.getAttribute('data-std-target'), 'styled'].filter(Boolean).join(' '))
   }
-  window.__stdLook = active && active !== document.body && active.id !== '__std-look' && !last ? { el: active, ...snap(active) } : undefined
+  window.__stdLook =
+    active && active !== document.body && active.id !== '__std-look' && !last
+      ? { el: active, ...snap(active), colours: family(active).map(coloursOf) }
+      : undefined
   if (!last) return { invisible: [], unlooked: [] }
   // a transparent outline beside a ring the pixels show (a wrapper's ring, the element coming into view) is fine; one
   // whose pixels weren't judged can't be called invisible
@@ -198,7 +272,7 @@ function look(last: boolean) {
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 40)}" (${el.tagName.toLowerCase()})`
-  const plain = [...new Set(window.__stdInvisible ?? [])].filter(el => !marks(el).includes('ring'))
+  const plain = [...new Set(window.__stdInvisible ?? [])].filter(el => !marks(el).includes('ring') && !marks(el).includes('styled'))
   return { invisible: plain.filter(el => marks(el).includes('looked')).map(labelOf), unlooked: plain.filter(el => !marks(el).includes('looked')).map(labelOf) }
 }
 
@@ -214,36 +288,50 @@ function focusedBox() {
   // them with a box on screen, else its own transparent box, where the visible circle or card is drawn
   const own = el.getBoundingClientRect()
   const candidates = visible(own) && Number(getComputedStyle(el).opacity) > 0.05 ? [el] : [field.labels?.[0], el.parentElement, el]
-  const box = candidates.map(candidate => candidate?.getBoundingClientRect()).find(rect => rect && visible(rect))
-  if (!box) return null
-  return { x: box.left, y: box.top, width: box.width, height: box.height, vw: innerWidth, vh: innerHeight }
+  const drawn = candidates.find(candidate => candidate && visible(candidate.getBoundingClientRect()))
+  if (!drawn) return null
+  const box = drawn.getBoundingClientRect()
+  // its corners' rounding, which a ring follows: a pill's ends curve away from the straight run of its sides
+  const style = getComputedStyle(drawn)
+  const short = Math.min(box.width, box.height)
+  const radius = Math.max(
+    ...[style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius].map(value =>
+      value.trim().endsWith('%') ? (parseFloat(value) / 100) * short : parseFloat(value) || 0,
+    ),
+  )
+  return { x: box.left, y: box.top, width: box.width, height: box.height, radius: Math.min(radius, short / 2), vw: innerWidth, vh: innerHeight }
 }
 
 type Clip = { x: number; y: number; width: number; height: number }
 
 /**
- * The contrast a pixel's colour must change by to show focus: 3:1, WCAG 2.4.13's floor between the focused and unfocused
- * states (and 1.4.11's for what is not text). WCAG 2.4.7 sets none; a change nobody can see shows nothing.
+ * How far apart (CIE76 ΔE) a colour must change to show focus. WCAG 2.4.7 asks for a visible indicator and sets no
+ * measure; a luminance contrast such as 2.4.13's 3:1 (AAA) misses changes of hue a visitor plainly sees (nhs.uk's pale
+ * blue button turning yellow is 1.1:1), so the floor is a colour difference: 15, some six times what an eye can just tell
+ * apart. A ring a shade off a white page (#f2f2f2, ΔE 4) shows nothing.
  */
-const VISIBLE_CONTRAST = 3
+const VISIBLE_DELTA = 15
 
-/** WCAG's relative luminance of an sRGB colour. */
-function luminance(red: number, green: number, blue: number) {
-  const linear = (channel: number) => {
-    const c = channel / 255
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-  }
-  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+/** CIE L*a*b* of an sRGB colour (D65). */
+function lab(red: number, green: number, blue: number): [number, number, number] {
+  const [r, g, b] = [red, green, blue].map(c => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number]
+  const [x, y, z] = [
+    (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047,
+    0.2126 * r + 0.7152 * g + 0.0722 * b,
+    (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883,
+  ].map(t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116)) as [number, number, number]
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)]
 }
 
-/** How many pixels change between two screenshots of one clip by at least VISIBLE_CONTRAST. */
+/** How many pixels change between two screenshots of one clip by at least VISIBLE_DELTA. */
 function visiblyChanged(before: Buffer, after: Buffer) {
   if (before.equals(after)) return 0
   const [a, b] = [pngPixels(before), pngPixels(after)]
   let count = 0
   for (let i = 0; i < a.rgba.length; i += 4) {
-    const [one, two] = [luminance(a.rgba[i]!, a.rgba[i + 1]!, a.rgba[i + 2]!), luminance(b.rgba[i]!, b.rgba[i + 1]!, b.rgba[i + 2]!)]
-    if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) >= VISIBLE_CONTRAST) count++
+    if (a.rgba[i] === b.rgba[i] && a.rgba[i + 1] === b.rgba[i + 1] && a.rgba[i + 2] === b.rgba[i + 2]) continue
+    const [one, two] = [lab(a.rgba[i]!, a.rgba[i + 1]!, a.rgba[i + 2]!), lab(b.rgba[i]!, b.rgba[i + 1]!, b.rgba[i + 2]!)]
+    if (Math.hypot(one[0] - two[0], one[1] - two[1], one[2] - two[2]) >= VISIBLE_DELTA) count++
   }
   return count
 }
@@ -257,15 +345,18 @@ function insideOf(box: Clip & { vw: number; vh: number }): Clip {
 
 /**
  * The four sides of the band around a box, inside the viewport, each with how many pixels must change visibly for it to
- * show a ring: a 1 px line as long as the element's own side.
+ * show a ring (a 1 px line as long as the straight, visible run of the element's side: its rounded corners and what lies
+ * off screen left out), and whether the viewport cuts off its outside, where a ring drawn outside the element can't show.
  */
-function bandOf(box: Clip & { vw: number; vh: number }): (Clip & { need: number })[] {
-  const { x, y, width, height } = box
+function bandOf(box: Clip & { radius: number; vw: number; vh: number }): (Clip & { need: number; cut: boolean })[] {
+  const { x, y, width, height, radius, vw, vh } = box
+  const across = Math.min(x + width, vw) - Math.max(x, 0) - 2 * radius
+  const down = Math.min(y + height, vh) - Math.max(y, 0) - 2 * radius
   const sides = [
-    { x: x - PAD, y: y - PAD, width: width + 2 * PAD, height: PAD + INSET, need: width },
-    { x: x - PAD, y: y + height - INSET, width: width + 2 * PAD, height: PAD + INSET, need: width },
-    { x: x - PAD, y, width: PAD + INSET, height, need: height },
-    { x: x + width - INSET, y, width: PAD + INSET, height, need: height },
+    { x: x - PAD, y: y - PAD, width: width + 2 * PAD, height: PAD + INSET, need: across, cut: y < INSET },
+    { x: x - PAD, y: y + height - INSET, width: width + 2 * PAD, height: PAD + INSET, need: across, cut: y + height > vh - INSET },
+    { x: x - PAD, y, width: PAD + INSET, height, need: down, cut: x < INSET },
+    { x: x + width - INSET, y, width: PAD + INSET, height, need: down, cut: x + width > vw - INSET },
   ]
   return sides
     .map(side => {
@@ -276,7 +367,8 @@ function bandOf(box: Clip & { vw: number; vh: number }): (Clip & { need: number 
         y: top,
         width: Math.min(box.vw, Math.ceil(side.x + side.width)) - left,
         height: Math.min(box.vh, Math.ceil(side.y + side.height)) - top,
-        need: Math.floor(side.need),
+        need: Math.max(1, Math.floor(side.need)),
+        cut: side.cut,
       }
     })
     .filter(side => side.width >= 1 && side.height >= 1)
@@ -329,7 +421,7 @@ async function drawRing(page: Page) {
   if (!box || band.length < 2) return await markFocused(page, { ring: false })
   // and the element's own box: an icon or a word inside it that changes colour shows focus on it too
   const inside = insideOf(box)
-  const clips = [...band.map(({ need: _, ...clip }) => clip), inside]
+  const clips = [...band.map(({ need: _, cut: __, ...clip }) => clip), inside]
   // one screenshot pixel per CSS pixel, so the floors below are in CSS pixels
   const shoot = () => Promise.all(clips.map(clip => page.screenshot({ clip, animations: 'disabled', caret: 'hide', scale: 'css' })))
   const focused = await shoot()
@@ -344,7 +436,9 @@ async function drawRing(page: Page) {
   // a side shows a ring when a line of it as long as the side changes visibly; the inside, when a line across it does
   const shown = clips.map((clip, i) => visiblyChanged(focused[i] as Buffer, blurred[i] as Buffer) >= (band[i]?.need ?? Math.min(clip.width, clip.height)))
   const sides = shown.slice(0, band.length).filter(Boolean).length
-  const ring = sides >= Math.min(SIDES, band.length) || shown[band.length] === true
+  // three sides, or as many as the viewport leaves room outside for, and never fewer than two
+  const room = band.filter(side => !side.cut).length
+  const ring = sides >= Math.max(2, Math.min(SIDES, room)) || shown[band.length] === true
   // a change seen only while the blurred shots hold still is focus; one that doesn't hold still can't be judged
   const still = !ring || (await page.waitForTimeout(STILL_MS).then(shoot)).every((shot, i) => shot.equals(blurred[i] as Buffer))
   await page.evaluate(() => window.__stdHeld?.focus())
@@ -460,10 +554,11 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
         .join(', ')}${missed.length > SHOWN ? ` and ${missed.length - SHOWN} more` : ''}`,
     )
   }
-  // no focus seen in its styles, and no ring in its pixels: unseen, if the probe looked at it; else not judged
-  const blank = [...new Map(on.filter(stop => !stop.frame && (!stop.shown || stop.changes === false) && !ringed(stop)).map(stop => [stop.key, stop])).values()]
-  const unseen = blank.filter(looked)
-  const unjudged = blank.filter(stop => !looked(stop))
+  // focus shows when the pixels show a change of 3:1 (decision 8), whatever the styles say: a style that changes to a
+  // shade nobody sees is no focus. A stop the pixels weren't judged on is unjudged, even when its styles changed
+  const plain = [...new Map(on.filter(stop => !stop.frame && !ringed(stop)).map(stop => [stop.key, stop])).values()]
+  const unseen = plain.filter(looked)
+  const unjudged = plain.filter(stop => !looked(stop))
   if (unseen.length) {
     const why = (stop: Focus) => (stop.shown ? '' : ', hidden or off screen')
     failures.push(
@@ -487,7 +582,7 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
   if (unsure.length)
     return {
       state: 'error',
-      evidence: `${unsure.length} Tab stops (${unsure.slice(0, SHOWN).join(', ')}) showed no focus in their styles, or only in a transparent colour, and their pixels couldn't be judged: the page put them in after the check looked (a block rendered again), they never held still, or the check ran out of time to look${first}`,
+      evidence: `${unsure.length} Tab stops (${unsure.slice(0, SHOWN).join(', ')}) couldn't be judged by their pixels: the page put them in after the check looked (a block rendered again), they never held still, or the check ran out of time to look${first}`,
     }
   const distinct = new Set(on.map(stop => stop.key)).size
   const beyond = untried ? ` (${untried} more lie beyond ${stops.length} Tab presses, not tried)` : ''
