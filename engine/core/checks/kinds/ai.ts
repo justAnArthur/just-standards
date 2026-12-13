@@ -532,7 +532,7 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   const hold = await ctx.ai?.budget.reserve()
   let cost = 0
   try {
-    const outcome = await judge(check, ctx)
+    const outcome = await judge(check, ctx, hold?.usd)
     cost = outcome.cost_usd ?? 0
     return outcome
   } finally {
@@ -540,7 +540,8 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   }
 }
 
-async function judge(check: AiCheck, ctx: Context): Promise<Outcome> {
+/** The judge's call; `maxUsd`, the call's share of the budget, is the most the judge may spend (--max-budget-usd). */
+async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Outcome> {
   const { url } = ctx.asset
   const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
   const pages: { url: string; fields: Fields }[] = []
@@ -555,7 +556,18 @@ async function judge(check: AiCheck, ctx: Context): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
   const claude = env().STANDARDS_CLAUDE_BIN
-  const args = [claude, '-p', '--model', ctx.ai?.model ?? check.model, '--output-format', 'json', '--json-schema', SCHEMA]
+  const args = [
+    claude,
+    '-p',
+    '--model',
+    ctx.ai?.model ?? check.model,
+    '--output-format',
+    'json',
+    '--json-schema',
+    SCHEMA,
+    // rounded down to whole millionths: never above the hold
+    ...(maxUsd === undefined ? [] : ['--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6)]),
+  ]
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
     // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.

@@ -116,6 +116,12 @@ describe('scan', () => {
     ).toEqual([0.003])
   })
 
+  test('the judge is held to the call\'s share of the budget: --max-budget-usd', async () => {
+    await scan(url, { packs, budget: runBudget({ usd: 0.05, callUsd: 0.02 }) })
+    const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    expect(args[args.indexOf('--max-budget-usd') + 1]).toBe('0.02')
+  })
+
   test('X of Y: met of met-or-not-met; manual, errors and the manual lists said apart', async () => {
     const summary = await scan(url, { packs, budget: noBudget('none set for the test') })
     // fast met; reviewed manual; undeclared and judged couldn't measure

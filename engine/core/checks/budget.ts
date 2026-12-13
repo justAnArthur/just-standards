@@ -26,6 +26,8 @@ export interface AiBudget {
 
 /** A call's share of the budget, held while it runs. */
 export interface AiHold {
+  /** What the call holds, USD: the most it may spend (the judge's --max-budget-usd). */
+  usd: number
   /** Records what the call cost (0 when it never reached the judge) and gives the hold back. */
   settle(usd: number): Promise<void>
 }
@@ -48,6 +50,7 @@ function holding(usd: number, callUsd: number, spent: () => Promise<number>, rec
       held += share
       let settled = false
       return {
+        usd: share,
         async settle(cost) {
           if (settled) return
           settled = true
