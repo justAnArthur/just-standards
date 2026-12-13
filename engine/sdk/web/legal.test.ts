@@ -84,6 +84,14 @@ test('register numbers under the labels real imprints use, and a Czech IČO grou
     'company ID 35892030',
   ])
     expect([other, ids(other)]).toEqual([other, []])
+  // a label in capitals or Title Case is still a company's; a registration number of an order never is
+  expect(ids('COMPANY ID: 35892030. Company Registration ID 1234567. FIRMENBUCHNUMMER: 293157p')).toEqual([
+    'COMPANY ID 35892030',
+    'Company Registration ID 1234567',
+    'FIRMENBUCH 293157p',
+  ])
+  for (const order of ['Registration number: 12345678 of your order', 'Your registration number 12345678', 'IČO 31 322 832 of your order'])
+    expect([order, ids(order)]).toEqual([order, []])
   expect(ids('UID-Nummer: ATU63421700 Firmenbuchnummer: 293157p Firmenbuchgericht: Graz; FN 293157 p')).toEqual(['Firmenbuch 293157p', 'FN 293157 p'])
   expect(ids('Immatriculée au RCS de Paris sous le n ° 433 891 850 Dont le siège')).toEqual(['RCS 433 891 850'])
   // unchanged: an IČO in threes, and one glued to the next label
@@ -139,4 +147,18 @@ test("publicBody tells a government domain or the page's own GovernmentOrganizat
   )
   const partner = ld({ '@type': 'Organization', name: 'Acme s.r.o.', funder: { '@type': 'GovernmentOrganization', name: 'Ministry' } })
   expect(await publicBody('https://acme.sk/', page(partner))).toBeUndefined()
+  // junk: a page about a town, published by an agency: who runs it is the publisher, never what the page is about
+  const about = ld({
+    '@type': 'WebPage',
+    publisher: { '@type': 'Organization', name: 'Agency s.r.o.' },
+    about: { '@type': 'GovernmentOrganization', name: 'Mesto X' },
+    mainEntity: { '@type': 'GovernmentOrganization', name: 'Mesto X' },
+  })
+  expect(await publicBody('https://mesto-x-turizmus.sk/', page(about))).toBeUndefined()
+  // junk: two top-level blocks that disagree, a company and a ministry: undecided, so not a public body
+  const company = ld({ '@type': 'Organization', name: 'Acme s.r.o.' })
+  const ministry2 = ld({ '@type': 'GovernmentOrganization', name: 'Ministry of Economy' })
+  expect(await publicBody('https://acme.sk/', page(company + ministry2))).toBeUndefined()
+  // gov.lt is not a listed zone
+  expect(await publicBody('https://x.gov.lt/', page())).toBeUndefined()
 })

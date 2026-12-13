@@ -1,6 +1,6 @@
 // What the eu-consumer items share: a page's links, its language, the words legal pages go by in each language, and
 // a way to hand the right pages to an AI check.
-import { ai, type Context, get } from '../../core/checks/index.ts'
+import { ai, type Context, get, rankedLegalLinks } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 import { streamed } from '../../core/checks/web/index.ts'
 import { anchorsOf } from './site.ts'
@@ -89,34 +89,6 @@ export const COMPLAINTS = /reklamačn\S* (poriad|podmien)|reklamační řád|com
 
 export const CONTACT = /kontakt|contact|samband|kapcsolat|contatt|contacto/
 export const IMPRINT = /impressum|imprint|legal notice|o nás|o nas|o-nas|about|o spoločnosti|o firme|um okkum|prevádzkovateľ|company info/
-
-/**
- * A page that states who runs the site, by a link's text: an imprint or legal notice, in the languages the checks read.
- * `legalPages` prefers it to an about page.
- */
-const IMPRINT_TEXT =
-  /impressum|imprint|anbieterkennzeichnung|legal notice|legal info(?:rmation)?|site notice|company (?:info(?:rmation)?|details)|mentions légales|aviso legal|note legali|colofon|prevádzkovateľ|údaje o (?:spoločnosti|firme|společnosti)|um okkum/
-/**
- * The same by a link's path: a last segment of its own, with or without a file extension (`/impressum`,
- * `/en/legal-notice.html`, `/imprint.php`), not a word inside one (`/impressum/autor-1`).
- */
-const IMPRINT_PATH = /\/(?:impressum|imprint|legal-notice|site-notice|mentions-legales|aviso-legal|note-legali|colofon)(?:\.[a-z]{2,5})?\/?$/
-/** An about page, by a link's whole text ("About us", "O nás"), never "more about our process". */
-const ABOUT_TEXT =
-  /^(?:(?:viac|více|mehr|more) )?(?:about(?: us| the company| [\p{L}\d.-]+)?|o nás(?: a kontakt)?|o nas|o spoločnosti|o společnosti|o firme|über uns|qui sommes-nous|à propos|chi siamo|sobre nosotros|over ons|om oss)$/u
-/**
- * The same by a link's path: its last segment, with or without a file extension (`/about`, `/about-us/`, `/o-nas.html`,
- * `/about/company`), never an article that says "about".
- */
-const ABOUT_PATH =
-  /\/(?:about(?:-us)?|about\/(?:us|company)|o-nas|o-spolocnosti|o-spolecnosti|o-firme|ueber-uns|uber-uns|a-propos|chi-siamo|over-ons|om-oss)(?:\.[a-z]{2,5})?\/?$/
-
-/** A link's text without the arrows and punctuation around it: "About Us »" reads "about us". */
-const bare = (text: string) =>
-  text
-    .replace(/[^\p{L}\d\s.-]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
 
 /** The patterns that hold for a page in `lang`: its own and the universal ones, or every language when it is unknown. */
 export function wordsFor(words: Words, lang: string | undefined) {
@@ -229,22 +201,10 @@ export async function legalPages(url: string): Promise<LegalPages | undefined> {
 }
 
 /**
- * The page that states who runs the site: a link named as an imprint or legal notice by its text, else by its path,
- * else an about page by its whole text or its last path segment; the first in document order, on the site itself.
+ * The page that states who runs the site, on the site itself: a link named as an imprint or legal notice by its text,
+ * else by its path, else an about page by its whole text or its last path segment; the first in document order.
  */
-function imprintOf(links: Link[], host: string) {
-  const own = links.filter(link => sameSite(link.href, host))
-  const tests: ((link: Link) => boolean)[] = [
-    link => IMPRINT_TEXT.test(link.text),
-    link => IMPRINT_PATH.test(pathOf(link.href)),
-    link => ABOUT_TEXT.test(bare(link.text)),
-    link => ABOUT_PATH.test(pathOf(link.href)),
-  ]
-  for (const test of tests) {
-    const found = own.find(test)
-    if (found) return found.href
-  }
-}
+const imprintOf = (links: Link[], host: string) => rankedLegalLinks(links, host, { otherHosts: false, upTo: 3 })[0]
 
 /** The distinct pages of `found` among `keys`, home first, keeping only those that answer 200. */
 export function answering(found: LegalPages, keys: (keyof Omit<LegalPages, 'links' | 'home'>)[]) {

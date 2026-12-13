@@ -221,10 +221,14 @@ const VAT: Record<string, RegExp> = {
 
 /** After a label: "nr" or "number", a French RCS's court, then the number. */
 const ID_NUMBER = [
-  String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB]|\s+de\s+\p{Lu}[\p{L}-]+\s+sous le n\s?°))?`,
+  String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo|NR|NO|NUMMER|NUMBER)\b)?\.?(?:(?<=RCS)(?:(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB]|\s+de\s+\p{Lu}[\p{L}-]+\s+sous le n\s?°))?`,
   // grouped in threes (31 322 832) or as Czech IČOs are (031 27 371); an Austrian FN ends in its check letter (293157p)
-  String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{3}\s\d{2}\s\d{3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12}(?:(?<=(?:FN|Firmenbuch)\S*\s*[:.]?\s*\d+)\s?[a-z]\b)?)(?!\d)`,
+  String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{3}\s\d{2}\s\d{3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12}(?:(?<=(?:FN|Firmenbuch|FIRMENBUCH)\S*\s*[:.]?\s*\d+)\s?[a-z]\b)?)(?!\d)`,
+  // never an order's or a booking's: "Registration number: 12345678 of your order"
+  String.raw`(?![\d\s]*\s(?:of|for)\s+(?:your|the|this|an?)\s+(?:order|booking|reservation|ticket|purchase|event))`,
 ].join('')
+/** Words before a label that make its number an order's or a booking's: "your registration number", "Order ID". */
+const NOT_A_COMPANY = String.raw`(?<!(?:order|booking|reservation|ticket|customer|your)\s)`
 
 /**
  * A company register ID after its label, `IČO 31 322 832`, `HRB 12345`, `CVR-nr. 10150817`, `KvK 12345678`,
@@ -233,21 +237,24 @@ const ID_NUMBER = [
  * `Company ID (IČO) 52910822`, `Firmennummer (IČO) 52910822`, is read by the original.
  */
 const ID = new RegExp(
-  String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|V-tal|Y-tunnus|Reg\.?\s?no|` +
+  NOT_A_COMPANY +
+    String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|V-tal|Y-tunnus|Reg\.?\s?no|` +
     String.raw`Company (?:registration )?(?:number|no)|Registration (?:number|no)|Cégjegyzékszám)` +
     ID_NUMBER,
   'giu',
 )
 /**
  * Labels in English words that also name other numbers ("Order ID", "registration code" of an event), read only as a
- * company's or a register's and as written, capitalised: `Company ID: 35 892 030`, `Registry code 14532901`,
+ * company's or a register's, as a sentence starts them, in Title Case or in capitals: `Company ID: 35 892 030`, `Registry code 14532901`,
  * `Business ID 1234567-8`, `Registered number 01234567`, `Firmenbuchnummer: 293157p`, `Įmonės kodas 302299016`.
  */
-const COMPANY_ID = new RegExp(
-  String.raw`(?<![\p{L}])(Company (?:registration )?(?:ID|code)|Registered (?:company )?(?:number|no)|Registry code|Registrikood|Business ID|Įmonės kodas|Firmenbuch)` +
-    ID_NUMBER,
-  'gu',
-)
+const COMPANY_LABELS = [
+  ...['Company ID', 'Company code', 'Company registration ID', 'Company registration code', 'Registered number', 'Registered no'],
+  ...['Registered company number', 'Registered company no', 'Registry code', 'Registrikood', 'Business ID', 'Įmonės kodas', 'Firmenbuch'],
+]
+/** Each label as a sentence starts it, in Title Case and in capitals: never in lower-case prose. */
+const spellings = (label: string) => [label, label.replace(/(?<![\p{L}])\p{Ll}/gu, char => char.toUpperCase()), label.toUpperCase()]
+const COMPANY_ID = new RegExp(NOT_A_COMPANY + String.raw`(?<![\p{L}])(` + [...new Set(COMPANY_LABELS.flatMap(spellings))].join('|') + ')' + ID_NUMBER, 'gu')
 
 /** The company register IDs `text` gives, with their label (its base: `CVR` for "CVR-nr.") and where each is written. */
 export function companyIds(text: string) {
@@ -321,7 +328,7 @@ export function emailsOf(text: string, html: string) {
  * never a pattern: on a flat ccTLD anyone may register `gov.de` or `gob.cz`, or a subdomain `shop.govt.sk`.
  */
 const GOVERNMENT_ZONES = new Set([
-  ...['uk', 'pl', 'pt', 'it', 'gr', 'si', 'hr', 'lv', 'lt', 'ro', 'cy', 'mt', 'ie', 'sk', 'cz', 'br', 'za', 'sg', 'rw', 'in'].map(cc => `gov.${cc}`),
+  ...['uk', 'pl', 'pt', 'it', 'gr', 'si', 'hr', 'lv', 'ro', 'cy', 'mt', 'ie', 'sk', 'cz', 'br', 'za', 'sg', 'rw', 'in'].map(cc => `gov.${cc}`),
   ...['au', 'il', 'ng', 'gh', 'ph', 'my', 'pk', 'cn', 'hk', 'tw', 'co', 'tr', 'ua', 'kz', 'eg', 'sa', 'ae', 'bd', 'lk', 'np'].map(cc => `gov.${cc}`),
   ...['mx', 'pe', 'cl', 'ar', 'es', 'ec', 'bo', 'gt', 've', 'do', 'hn', 'sv', 'pa', 'ni'].map(cc => `gob.${cc}`),
   ...['fr', 'qc.ca', 'ci', 'sn', 'ht'].map(cc => `gouv.${cc}`),
@@ -331,8 +338,10 @@ const GOVERNMENT_ZONES = new Set([
 /** The US government's top-level domains. */
 const GOVERNMENT_TLD = /\.(?:gov|mil)$/
 
-/** Properties by which a page's WebSite or WebPage says whose it is. */
-const SUBJECT_OF = ['publisher', 'about', 'mainEntity', 'author', 'copyrightHolder']
+/** Properties by which a page's WebSite or WebPage says who runs it; `about` and `mainEntity` say what it is about. */
+const OPERATOR_OF = ['publisher', 'copyrightHolder']
+/** Types of a node that is an organization: who may run a site. */
+const ORGANIZATION = /Organization|Corporation|LocalBusiness|NGO|Store|Company/
 
 type JsonLd = Record<string, unknown>
 const typesOfNode = (node: JsonLd) =>
@@ -342,11 +351,11 @@ const typesOfNode = (node: JsonLd) =>
     .map(type => String(type).replace(/^.*[/#]/, ''))
 
 /**
- * The page's own subject in its JSON-LD: the nodes its WebSite or WebPage names as its publisher (or what it is about),
- * by `@id` or inline; without those, each block's own top-level node. A node only listed in a `@graph` (a funder, a
- * partner) or nested as another's property is not the page's subject.
+ * Who runs the page by its JSON-LD: the nodes its WebSite or WebPage names as publisher or copyright holder, by `@id`
+ * or inline; without those, the organizations at the top level of its blocks. A node only listed in a `@graph` (a
+ * funder, a partner), nested as another's property, or what the page is `about` is not who runs it.
  */
-async function subjectNodes(html: string) {
+async function operatorNodes(html: string) {
   const roots: JsonLd[] = []
   const graph: JsonLd[] = []
   for (const block of await select(html, 'script[type="application/ld+json" i]')) {
@@ -364,25 +373,27 @@ async function subjectNodes(html: string) {
   const byId = new Map(all.flatMap(node => (typeof node['@id'] === 'string' ? [[node['@id'], node] as const] : [])))
   const pages = all.filter(node => typesOfNode(node).some(type => type === 'WebSite' || type === 'WebPage'))
   const named = pages.flatMap(page =>
-    SUBJECT_OF.flatMap(key => [page[key]].flat()).flatMap(value => {
+    OPERATOR_OF.flatMap(key => [page[key]].flat()).flatMap(value => {
       if (!value || typeof value !== 'object') return []
       const node = value as JsonLd
       const target = typeof node['@id'] === 'string' ? byId.get(node['@id']) : undefined
       return [target ?? node]
     }),
   )
-  return named.length ? named : roots
+  return named.length ? named : roots.filter(node => typesOfNode(node).some(type => ORGANIZATION.test(type)))
 }
 
 /**
- * Whether the site is a public body's, and what says so: a host in a government zone, or the page's own subject in its
- * JSON-LD declaring itself a `GovernmentOrganization` (self-declared: the item's manual list says so). Undefined when
- * nothing does: a public body on an ordinary domain without that JSON-LD isn't told from a company.
+ * Whether the site is a public body's, and what says so: a host in a government zone, or its JSON-LD naming as who runs
+ * it only `GovernmentOrganization`s (self-declared: the item's manual list says so). Undefined when nothing does, or
+ * when the operators it names disagree (a company and a ministry): a public body on an ordinary domain without that
+ * JSON-LD isn't told from a company, and an undecided site is checked.
  */
 export async function publicBody(url: string, html: string) {
   const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
   const zone = [...GOVERNMENT_ZONES].find(zone => host === zone || host.endsWith(`.${zone}`))
   if (zone || GOVERNMENT_TLD.test(host)) return `${host} is a government domain`
-  const own = (await subjectNodes(html)).find(node => typesOfNode(node).includes('GovernmentOrganization'))
+  const operators = await operatorNodes(html)
+  const own = operators.every(node => typesOfNode(node).includes('GovernmentOrganization')) ? operators[0] : undefined
   if (own) return `its JSON-LD declares a GovernmentOrganization${propertyText(own.name) ? ` (${propertyText(own.name)})` : ''}`
 }
