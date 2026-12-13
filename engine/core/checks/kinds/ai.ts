@@ -530,7 +530,8 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
   // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
   const hold = await ctx.ai?.budget.reserve()
-  let cost = 0
+  // a judge that threw may have answered and been paid for, at up to its share: charged that, never nothing
+  let cost = hold?.usd ?? 0
   try {
     const outcome = await judge(check, ctx, hold?.usd)
     cost = outcome.cost_usd ?? 0
