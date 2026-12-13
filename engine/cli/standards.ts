@@ -75,7 +75,7 @@ const USAGE = `standards <command> [options]
   status [business…]                 the saved state of every cell
   scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
                                      --json: the v1 result contract (apps/site/sample-result.md), --stream: results first
-                                     (AI-judged items within STANDARDS_AI_DAILY_USD, spent from STANDARDS_AI_LEDGER)
+                                     (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
   sources                            read every source the items cite and compare with their pack's sources.lock.json

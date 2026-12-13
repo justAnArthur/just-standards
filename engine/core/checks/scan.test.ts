@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
 import { type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
-import { AiBudgetSpent, dailyBudget, noBudget } from './budget.ts'
+import { AiBudgetSpent, budgetFromEnv, dailyBudget, noBudget, runBudget } from './budget.ts'
 import { scan, SCAN_MODEL, scanItems } from './scan.ts'
 import { checkCell } from './cells.ts'
 import { PrivateAddressError } from './web/index.ts'
@@ -54,6 +54,10 @@ beforeAll(async () => {
   })
   await Bun.write(fake, `#!/bin/sh\ncat > /dev/null\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '${output}'\n`)
   await chmod(fake, 0o755)
+  // a judge whose answer can't be read, after it was paid for
+  const garbled = join(dir, 'claude-garbled')
+  await Bun.write(garbled, '#!/bin/sh\ncat > /dev/null\necho "not json"\n')
+  await chmod(garbled, 0o755)
   packs = await loadPacks([join(dir, 'packs')])
 })
 
@@ -116,6 +120,26 @@ describe('scan', () => {
     ).toEqual([0.003])
   })
 
+  test("the judge is held to the call's share of the budget: --max-budget-usd", async () => {
+    await scan(url, { packs, budget: runBudget({ usd: 0.05, callUsd: 0.02 }) })
+    const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    expect(args[args.indexOf('--max-budget-usd') + 1]).toBe('0.02')
+  })
+
+  test("a judge whose answer can't be read is still charged: its whole share, not nothing", async () => {
+    const restoreJudge = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'claude-garbled') })
+    try {
+      const ledger = join(dir, 'garbled')
+      const summary = await scan(url, { packs, budget: dailyBudget({ usd: 1, ledger, callUsd: 0.02 }) })
+      expect(byItem(summary.results)['scanned/judged']!.state).toBe('error')
+      const day = new Date().toISOString().slice(0, 10)
+      const lines = (await Bun.file(join(ledger, `${day}.jsonl`)).text()).trim().split('\n')
+      expect(lines.map(line => JSON.parse(line).usd)).toEqual([0.02])
+    } finally {
+      restoreJudge()
+    }
+  })
+
   test('X of Y: met of met-or-not-met; manual, errors and the manual lists said apart', async () => {
     const summary = await scan(url, { packs, budget: noBudget('none set for the test') })
     // fast met; reviewed manual; undeclared and judged couldn't measure
@@ -171,7 +195,45 @@ describe('dailyBudget', () => {
     await expect(budget.check()).rejects.toBeInstanceOf(AiBudgetSpent)
   })
 
+  test('a budget of 0 (a web scan that reserved nothing of the day) lets nothing through', async () => {
+    await expect(dailyBudget({ usd: 0, ledger: join(dir, 'zero') }).check()).rejects.toBeInstanceOf(AiBudgetSpent)
+  })
+
+  test("calls at once hold what is in flight: they can't all start while nothing is spent yet", async () => {
+    const budget = dailyBudget({ usd: 0.05, ledger: join(dir, 'parallel'), callUsd: 0.02 })
+    const holds = await Promise.allSettled(Array.from({ length: 6 }, () => budget.reserve()))
+    expect(holds.filter(hold => hold.status === 'fulfilled')).toHaveLength(3)
+    expect(holds.filter(hold => hold.status === 'rejected').every(hold => (hold as PromiseRejectedResult).reason instanceof AiBudgetSpent)).toBe(true)
+    // each settles at what it cost; the hold is given back
+    for (const hold of holds) if (hold.status === 'fulfilled') await hold.value.settle(0.004)
+    await budget.check()
+    const day = new Date().toISOString().slice(0, 10)
+    expect((await Bun.file(join(dir, 'parallel', `${day}.jsonl`)).text()).trim().split('\n')).toHaveLength(3)
+  })
+
   test('none set lets nothing through', async () => {
     await expect(noBudget('none').check()).rejects.toBeInstanceOf(AiBudgetSpent)
+  })
+})
+
+describe('runBudget', () => {
+  test('a budget for one run, with no day: calls at once hold their share, and it is spent once used', async () => {
+    const budget = runBudget({ usd: 0.05, callUsd: 0.02 })
+    const holds = await Promise.allSettled(Array.from({ length: 6 }, () => budget.reserve()))
+    expect(holds.filter(hold => hold.status === 'fulfilled')).toHaveLength(3)
+    for (const hold of holds) if (hold.status === 'fulfilled') await hold.value.settle(0.02)
+    await expect(budget.reserve()).rejects.toThrow("AI checks paused: this scan's AI budget ($0.05) is spent")
+  })
+
+  test('STANDARDS_AI_RUN_USD sets it, before the daily budget; 0 lets nothing through', async () => {
+    const restore = setEnv({ STANDARDS_AI_RUN_USD: '0.1', STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '' })
+    try {
+      const hold = await budgetFromEnv().reserve()
+      await hold.settle(0.01)
+      setEnv({ STANDARDS_AI_RUN_USD: '0' })
+      await expect(budgetFromEnv().reserve()).rejects.toBeInstanceOf(AiBudgetSpent)
+    } finally {
+      restore()
+    }
   })
 })
