@@ -339,9 +339,6 @@ export const npmLatestCommand = (plan: CheckoutPlan, token: string) => ({
   env: { NODE_AUTH_TOKEN: token },
 })
 
-/** Where a scan's engine records its AI spend inside the sandbox: empty in each fresh sandbox, so it spends its reservation only. */
-export const SCAN_AI_LEDGER = '/tmp/standards-ai-ledger'
-
 /** The engine's anonymous scan of a URL: each result on a line as it lands, then the v1 result contract. */
 export const scanCommand = (url: string) => [`${ENGINE_DIR}/engine/cli/standards.ts`, 'scan', url, '--json', '--stream']
 
@@ -354,8 +351,8 @@ export function scanEnv(request: ScanRequest, options: Pick<SandboxExecutorOptio
   const { chromium, claude = {}, psiKey } = options
   const env: Record<string, string> = {
     PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright',
-    STANDARDS_AI_DAILY_USD: String(request.aiUsd),
-    STANDARDS_AI_LEDGER: SCAN_AI_LEDGER,
+    // the scan's share of the day, for this run alone: no date, so midnight doesn't reset it
+    STANDARDS_AI_RUN_USD: String(request.aiUsd),
   }
   if (chromium) env.STANDARDS_CHROMIUM = chromium
   if (psiKey) env.PSI_KEY = psiKey

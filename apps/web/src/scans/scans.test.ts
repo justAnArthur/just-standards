@@ -230,16 +230,17 @@ describe('the daily AI budget, shared through the database', () => {
 
   test('a scan with nothing to spend gets a zero budget, so the engine pauses its AI-judged items, and the judge gets no key', () => {
     const zero = scanEnv({ runId: 'r', url: site(0), aiUsd: 0 }, { claude: { ANTHROPIC_API_KEY: 'sk-ant-test-0000000000' } })
-    expect(zero).toMatchObject({ STANDARDS_AI_DAILY_USD: '0' })
+    expect(zero).toMatchObject({ STANDARDS_AI_RUN_USD: '0' })
+    expect(zero.STANDARDS_AI_DAILY_USD).toBeUndefined()
     expect(zero.ANTHROPIC_API_KEY).toBeUndefined()
-    // with a budget of 0 the engine's dailyBudget lets no AI call through: its AI-judged items are `error` with the
-    // reason `budget` (engine/core/checks/scan.test.ts, dailyBudget), "couldn't measure" in the contract
+    // with a run budget of 0 the engine lets no AI call through: its AI-judged items are `error` with the reason
+    // `budget` (engine/core/checks/scan.test.ts, runBudget), "couldn't measure" in the contract
     // a subscription's token never goes to a hosted scan, only the API key, and only when it may spend
     const paid = scanEnv(
       { runId: 'r', url: site(0), aiUsd: 0.1 },
       { claude: { ANTHROPIC_API_KEY: 'sk-ant-test-0000000000', CLAUDE_CODE_OAUTH_TOKEN: 'oauth-0000000000' } },
     )
-    expect(paid).toMatchObject({ STANDARDS_AI_DAILY_USD: '0.1', ANTHROPIC_API_KEY: 'sk-ant-test-0000000000' })
+    expect(paid).toMatchObject({ STANDARDS_AI_RUN_USD: '0.1', ANTHROPIC_API_KEY: 'sk-ant-test-0000000000' })
     expect(paid.CLAUDE_CODE_OAUTH_TOKEN).toBeUndefined()
   })
 

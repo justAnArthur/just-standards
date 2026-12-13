@@ -77,8 +77,9 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
 
   Windows are fixed (they start on the hour, the quarter hour, at UTC midnight), not sliding.
 - **The AI budget.** `SCAN_AI_DAILY_USD` a day (UTC), shared through the database (`scan_ai_day`). Each scan reserves
-  `SCAN_AI_PER_SCAN_USD` (0.10) of what is left when it starts, under a row lock, and the engine in the sandbox spends at most that
-  (`STANDARDS_AI_DAILY_USD`). With less than a share left, or no budget set, the scan runs with its AI-judged items paused. When it ends,
+  `SCAN_AI_PER_SCAN_USD` (0.10) of what is left when it starts, under a row lock, and the engine in the sandbox gets that as a budget
+  for its run alone (`STANDARDS_AI_RUN_USD`, no date): each judge call holds its share (`STANDARDS_AI_CALL_USD`, 0.02) before it starts,
+  so calls at once can't overshoot it. With less than a share left, or no budget set, the scan runs with its AI-judged items paused. When it ends,
   what it spent (the results' `cost_usd`) is counted and the reservation given back; a scan that failed is charged at least its
   reservation. A ledger that can't be read refuses the scan. The judge signs in with `ANTHROPIC_API_KEY` only, never a subscription token.
 - **Deployments.** Without `SCAN_LIMIT_SECRET` every scan is refused. A preview that shares production's database

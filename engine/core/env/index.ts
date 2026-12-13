@@ -41,6 +41,13 @@ export const Env = z.object({
    */
   STANDARDS_AI_DAILY_USD: z.coerce.number().nonnegative().optional(),
   STANDARDS_AI_LEDGER: z.string().optional(),
+  /**
+   * A budget (USD) for this run alone, with no day: the share of the day's budget a web scan reserved for its engine.
+   * Set, it is used instead of the daily budget.
+   */
+  STANDARDS_AI_RUN_USD: z.coerce.number().nonnegative().optional(),
+  /** What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. */
+  STANDARDS_AI_CALL_USD: z.coerce.number().positive().default(0.02),
 
   /** Tuning. */
   STANDARDS_OBSERVATORY_GRADE: z.string().optional(),
