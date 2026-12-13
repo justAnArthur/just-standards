@@ -13,9 +13,6 @@ export interface Aliases {
 
 const sorted = <T>(record: Record<string, T>) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)))
 
-/** The CLI of the engine this app depends on (the `just-standards` package): its packs are the built-in ones. */
-const STANDARDS_CLI = Bun.resolveSync('just-standards/cli', import.meta.dir)
-
 /** The packs `standards workspace` prints for an empty workspace, without recipes, sorted by id. */
 export async function generate(emptyWorkspace: string): Promise<CliPack[]> {
   return (await generateWithRecipes(emptyWorkspace)).packs
@@ -23,7 +20,10 @@ export async function generate(emptyWorkspace: string): Promise<CliPack[]> {
 
 /** The packs without recipes, and the recipes apart by `pack/item`: the grid never carries them, the item pane reads them. */
 export async function generateWithRecipes(emptyWorkspace: string): Promise<{ packs: CliPack[]; recipes: Record<string, string>; aliases: Aliases }> {
-  const cli = Bun.spawn(['bun', STANDARDS_CLI, 'workspace', '--json'], {
+  // The CLI of the engine this app depends on (the `just-standards` package): its packs are the built-in ones. Resolved
+  // here, not at load: Next loads this module under Node, where there is no Bun.
+  const standards = Bun.resolveSync('just-standards/cli', import.meta.dir)
+  const cli = Bun.spawn(['bun', standards, 'workspace', '--json'], {
     env: { ...process.env, STANDARDS_WORKSPACE: emptyWorkspace },
     stdout: 'pipe',
     stderr: 'pipe',
