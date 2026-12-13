@@ -1,5 +1,5 @@
 id: seo
-version: 11
+version: 12
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -26,6 +26,10 @@ items:
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 12
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a crawled page answering 401, 403 or 429 was a failure; a refused home page is now an error, a refused sampled page leaves the sample and is named; a page answering 401, 403 or 429 had the refusal's headers and body judged; it is now an error, unless the item asks for that very status; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: canonical-host v4, descriptions v4, faq v5, one-h1 v6, organization v5."
   - version: 11
     date: 2026-12-12
     change: tightened

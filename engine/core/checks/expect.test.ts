@@ -251,10 +251,29 @@ describe('politeness to a checked site', () => {
     }
   })
 
-  test('turnedAway: a 429, or a 403 marked as a challenge', () => {
+  test('a plain 403 (a server denying /.env) is asked once, and leaves a later challenge to be asked again', async () => {
+    const restore = setEnv({ STANDARDS_SITE_GAP_MS: '0', STANDARDS_RETRY_MS: '20' })
+    checkedSite(`${home}/`)
+    try {
+      asked = 0
+      answers = [new Response('Forbidden', { status: 403 })]
+      const denied = await get(`${home}/flaky`)
+      expect([denied.status, asked, wasRetried(denied.headers)]).toEqual([403, 1, false])
+      asked = 0
+      answers = [challenge()]
+      const passed = await get(`${home}/flaky`)
+      expect([passed.status, asked]).toEqual([200, 2])
+    } finally {
+      restore()
+    }
+  })
+
+  test('turnedAway: a 429, or a 403 marked as a challenge; a plain 401 or 403 is final', () => {
     expect(turnedAway(new Response('', { status: 429 }))).toBe(true)
     expect(turnedAway(new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } }))).toBe(true)
     expect(turnedAway(new Response('', { status: 403 }))).toBe(false)
+    expect(turnedAway(new Response('', { status: 401 }))).toBe(false)
+    expect(turnedAway(new Response('', { status: 404 }))).toBe(false)
     expect(turnedAway(new Response('', { status: 200, headers: { 'x-vercel-mitigated': 'challenge' } }))).toBe(false)
   })
 })

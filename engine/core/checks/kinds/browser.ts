@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 import { type AxeViolation, hostOf, pathOf, resolve, sitemapOf, sitemapPages, spread, type Visit, type VisitOptions } from '../web/index.ts'
-import { local, sameUrl } from '../expect.ts'
+import { local, refused, sameUrl } from '../expect.ts'
 import type { AxeFilter, BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 
@@ -149,15 +149,21 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
     tabs: check.keyboard?.tabs,
     probe: probe && ((page: Page, v: Visit) => probe(page, v, ctx)),
   }
-  const visits = await Promise.all(urls.map(url => (options.probe ? fresh(url, options) : shared(url, options))))
+  const answered = await Promise.all(urls.map(url => (options.probe ? fresh(url, options) : shared(url, options))))
 
-  const challenged = visits.find(v => v.challenged)
+  const challenged = answered.find(v => v.challenged)
   if (challenged)
     return {
       state: 'error',
       evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
     }
-  const broken = visits.find(v => v.error || v.status === 0 || v.status === 429 || v.status >= 500)
+  // a page that refused the checker (401, 403, 429) wasn't read: the first page refusing is an error, another leaves the sample
+  const refusing = answered.filter(v => refused(v.status))
+  const first = answered[0]
+  if (first && refusing.includes(first))
+    return { state: 'error', evidence: `${pathOf(first.url)} answered ${first.status}: the host refused the checker, so the page wasn't read` }
+  const visits = answered.filter(v => !refusing.includes(v))
+  const broken = visits.find(v => v.error || v.status === 0 || v.status >= 500)
   if (broken)
     return {
       state: 'error',
@@ -168,7 +174,8 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
 
   const failures = check.expect.flatMap(expect => judge(expect, visits))
   const scripted = module.default ? await module.default(visits, ctx) : undefined
-  const checked = `(${visits.map(v => pathOf(v.final)).join(', ')}; ${check.viewport})`
+  const unread = refusing.length ? `; ${refusing.map(v => `${pathOf(v.url)} (${v.status})`).join(', ')} refused the checker, not read` : ''
+  const checked = `(${visits.map(v => pathOf(v.final)).join(', ')}; ${check.viewport}${unread})`
   if (scripted?.state === 'error') return scripted
   // the script found the site lacks what the item is about: not applicable, whatever the declarative expectations say
   if (scripted?.state === 'na' && failures.length === 0) return { state: 'na', evidence: `${scripted.evidence} ${checked}` }

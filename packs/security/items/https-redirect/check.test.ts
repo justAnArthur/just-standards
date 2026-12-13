@@ -138,3 +138,8 @@ test('a 302 to https:// meets the item, with a note asking for a permanent redir
     evidence: `http://localhost:${port}/ → https://localhost/. To improve: http://localhost:${port}/ answers 302, a temporary redirect: RFC 6797 §7.2 asks for a permanent one (301 or 308)`,
   })
 })
+
+test('a plain refusal (403 without a challenge header) is an error too, not a page served over http://', async () => {
+  const port = serve(() => new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } }))
+  expect(await run(port)).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403') })
+})

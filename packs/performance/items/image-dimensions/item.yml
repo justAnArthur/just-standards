@@ -1,5 +1,5 @@
 id: image-dimensions
-version: 2
+version: 3
 title: Every image reserves its space before it loads
 label: image sizes
 why: >-

@@ -1,5 +1,5 @@
 id: no-console-errors
-version: 3
+version: 4
 title: No JavaScript errors on the home page and four others, scrolled to the end
 label: console errors
 why: >-

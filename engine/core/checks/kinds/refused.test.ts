@@ -1,0 +1,119 @@
+import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { runCheck } from './index.ts'
+import { canLaunch, closeBrowser } from '../web/index.ts'
+import { setEnv } from '../../env/index.ts'
+import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
+
+// A page that refuses the checker (401, 403, 429, a firewall's challenge) was never read: it is couldn't measure
+// (`error`), never not met. Two sites: one refuses everything, the other only one page of its sample.
+setDefaultTimeout(60_000)
+const html = (body: string) =>
+  new Response(`<!doctype html><html lang="en"><head><title>Page</title></head><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } })
+
+const walled = Bun.serve({ port: 0, fetch: () => new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } }) })
+const partly = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { origin, pathname } = new URL(request.url)
+    if (pathname === '/robots.txt') return new Response(`Sitemap: ${origin}/sitemap.xml`)
+    if (pathname === '/sitemap.xml') return new Response(`<urlset>${['/', '/a', '/b'].map(p => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`)
+    if (pathname === '/b') return new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } })
+    if (pathname === '/c') return new Response('Unauthorized', { status: 401 })
+    if (pathname === '/gone') return new Response('gone', { status: 404 })
+    return html(`<h1>${pathname}</h1><a id="refusing" href="/b">b</a><a id="missing" href="/gone">gone</a>`)
+  },
+})
+afterAll(async () => {
+  walled.stop(true)
+  partly.stop(true)
+  await closeBrowser()
+})
+
+const asset = (server: { port?: number }): Asset => ({ id: 'site', kind: 'website', url: `http://localhost:${server.port}` })
+const business = { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as Business
+const run = (check: unknown, a: Asset) => runCheck({ business, asset: a, item: { check: Check.parse(check) } as LoadedItem })
+const quick = () => setEnv({ STANDARDS_RETRY_MS: '10', STANDARDS_SITE_GAP_MS: '0' })
+
+describe('http', () => {
+  test("a refused page is couldn't measure, not a missing header", async () => {
+    const restore = quick()
+    try {
+      const outcome = await run({ kind: 'http', requests: [{ path: '/', expect: [{ header: 'x-content-type-options', equals: 'nosniff' }] }] }, asset(walled))
+      expect(outcome.state).toBe('error')
+      expect(outcome.evidence).toContain('answered 403: the host refused the checker')
+    } finally {
+      restore()
+    }
+  })
+
+  test('an item that asks for that very status still gets it judged', async () => {
+    const outcome = await run({ kind: 'http', requests: [{ path: '/c', expect: [{ status: 401 }] }] }, asset(partly))
+    expect(outcome.state).toBe('pass')
+  })
+
+  test("a link that refuses the checker is couldn't measure; one that is missing is not met", async () => {
+    const restore = quick()
+    try {
+      const follow = (id: string) => ({ kind: 'http', requests: [{ path: '/', expect: [{ select: `a#${id}`, attr: 'href', follow: { status: 200 } }] }] })
+      const refused = await run(follow('refusing'), asset(partly))
+      expect(refused.state).toBe('error')
+      expect(refused.evidence).toContain('answered 403: the host refused the checker')
+      expect((await run(follow('missing'), asset(partly))).state).toBe('fail')
+    } finally {
+      restore()
+    }
+  })
+})
+
+describe('crawl', () => {
+  test("a refused home page is couldn't measure", async () => {
+    const restore = quick()
+    try {
+      const outcome = await run({ kind: 'crawl', pages: 3, expect: [{ select: 'h1' }] }, asset(walled))
+      expect(outcome.state).toBe('error')
+      expect(outcome.evidence).toContain('answered 403: the host refused the checker')
+    } finally {
+      restore()
+    }
+  })
+
+  test('a refused sampled page leaves the sample and is named, without failing the item', async () => {
+    const restore = quick()
+    try {
+      const outcome = await run({ kind: 'crawl', pages: 3, expect: [{ select: 'h1' }] }, asset(partly))
+      expect(outcome.state).toBe('pass')
+      expect(outcome.evidence).toContain('/b (403) refused the checker, not read')
+    } finally {
+      restore()
+    }
+  })
+})
+
+describe('browser', async () => {
+  const available = await canLaunch()
+  if (!available) console.warn('refused.test.ts: browser tests skipped, no Chromium could be launched')
+
+  test.skipIf(!available)("a refused page is couldn't measure, not an accessibility failure", async () => {
+    const restore = quick()
+    try {
+      const outcome = await run({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] }, asset(walled))
+      expect(outcome.state).toBe('error')
+      expect(outcome.evidence).toContain('/ answered 403: the host refused the checker')
+    } finally {
+      restore()
+    }
+  })
+
+  test.skipIf(!available)('a refused page of several leaves the sample and is named; a missing one still fails', async () => {
+    const restore = quick()
+    try {
+      const outcome = await run({ kind: 'browser', pages: ['/', '/b'], expect: [{ console: {} }] }, asset(partly))
+      expect(outcome.state).toBe('pass')
+      expect(outcome.evidence).toContain('/b (403) refused the checker, not read')
+      const missing = await run({ kind: 'browser', pages: ['/', '/gone'], expect: [{ console: {} }] }, asset(partly))
+      expect(missing.state).toBe('fail')
+    } finally {
+      restore()
+    }
+  })
+})

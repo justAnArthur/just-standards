@@ -1,4 +1,5 @@
 import { type Context, get, type Outcome, sameUrl } from 'just-standards/sdk'
+import { refusal } from 'just-standards/sdk/firewall'
 
 /** RFC 9116 §2.5.5: an Expires less than a year ahead, so a forgotten file goes stale instead of lying for decades. */
 const MAX_DAYS = 366
@@ -28,6 +29,8 @@ export default async function securityTxt({ asset }: Context, now = new Date()):
     return { state: 'error', evidence: `${url} did not respond (${(error as Error).message})` }
   }
   const text = await response.text()
+  const refused = refusal(response)
+  if (refused) return { state: 'error', evidence: `${url}: ${refused}` }
   if (response.status !== 200) return { state: 'fail', evidence: `${url} answered ${response.status}` }
   const type = response.headers.get('content-type') ?? ''
   // a soft 404: the site's HTML for an unknown path

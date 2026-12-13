@@ -1,6 +1,6 @@
 // What the security items share: the crawl sample's responses, and Content-Security-Policy read into directives.
 import { type Context, crawl, get, type Outcome, type Page, pathOf, resolve } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { challenged, refusal } from 'just-standards/sdk/firewall'
 
 /** The crawl the seo and content items read too, so the pages are fetched once. */
 export const PAGES = 20
@@ -37,10 +37,13 @@ export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = fal
   const blocked = pages.find(page => challenged(page))
   if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
   if (first.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${first.status}` }
+  const refusedHome = refusal(first)
+  if (refusedHome) return { state: 'error', evidence: `${pathOf(first.url)}: ${refusedHome}` }
   // A page that redirects to another host (a sign-in at accounts.<brand>.com, a partner) ends on that host's response:
   // its headers are that site's, not this one's.
   const own = ownHosts(asset.url)
-  const answered = pages.filter(page => page.status > 0 && own.has(new URL(page.final).hostname)).map(responseOf)
+  // a page that refused the checker holds the refusal's headers, not the site's: it leaves the sample
+  const answered = pages.filter(page => page.status > 0 && !refusal(page) && own.has(new URL(page.final).hostname)).map(responseOf)
   if (answered.length === 0)
     return { state: 'error', evidence: `every sampled page ends on another host (${new URL(first.final).hostname}): check that site instead` }
   if (notFound) {
@@ -49,7 +52,7 @@ export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = fal
       const response = await get(url)
       const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
       if (!html) await response.body?.cancel()
-      if (!challenged(response)) answered.push({ url, path: `${pathOf(url)} (not found)`, status: response.status, headers: response.headers, html })
+      if (!refusal(response)) answered.push({ url, path: `${pathOf(url)} (not found)`, status: response.status, headers: response.headers, html })
     } catch {
       // the pages are enough to judge; a not-found path that doesn't answer adds nothing
     }
@@ -66,8 +69,11 @@ export async function home({ asset }: Pick<Context, 'asset'>): Promise<Served | 
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
-  const blocked = challenged(response)
-  if (blocked) return { state: 'error', evidence: blocked }
+  const blocked = refusal(response)
+  if (blocked) {
+    await response.body?.cancel()
+    return { state: 'error', evidence: `${asset.url}: ${blocked}` }
+  }
   if (response.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${response.status}` }
   const url = response.url || asset.url
   return { url, path: pathOf(url), status: response.status, headers: response.headers, html: await response.text() }

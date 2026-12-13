@@ -1,5 +1,5 @@
 id: reduced-motion
-version: 2
+version: 3
 title: Nothing moves on load for a visitor who asked for reduced motion
 label: reduced motion
 why: >-

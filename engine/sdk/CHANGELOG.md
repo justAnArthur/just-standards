@@ -4,6 +4,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **A refusal of the checker is couldn't measure, never not met** (behaviour change). `refused(status, headers?)` and
+  `refusal(response)` from `just-standards/sdk/firewall` (additive): whether the host refused the checker (a 401, 403 or
+  429, or an error a firewall marks as a challenge), and why, for the evidence. `challenged` is unchanged: it still
+  names only a firewall's challenge or a 429. In the engine, the `browser`, `crawl` and `http` kinds and `follow` now
+  report a refused page as `error` (a refused page of a sample leaves it, named in the evidence) where a plain 403 was
+  `fail`; an `http` request whose item asks for that very status is still judged. Only a 429 or a challenge is asked once
+  more after a backoff (`turnedAway`, unchanged): a plain 401 or 403 is the host's final answer.
 - **`merged` in item.yml**, for an item that other items were merged into (not just moved): it lists those of its
   `aliases` that were other items (`merged: [code-quality/no-env, repo/no-env]` on `security-source/tracked-secrets`).
   They still resolve like any alias (results, `requires`, labels, `--item`, a pack that adopted them), but a waiver saved

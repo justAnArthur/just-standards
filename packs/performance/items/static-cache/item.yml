@@ -1,5 +1,5 @@
 id: static-cache
-version: 4
+version: 5
 title: Hashed assets cached for a year, others revalidated, text compressed
 label: static cache
 why: a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML, scripts and stylesheets compressed

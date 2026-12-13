@@ -1,5 +1,5 @@
 id: accessibility
-version: 9
+version: 10
 strict: true
 title: Accessibility
 description: 'Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core''s rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).'
@@ -30,6 +30,10 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 10
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: contrast v3, control-names v3, focusable-content v3, form-labels v4, image-alternatives v4, input-purpose v3, keyboard v5, markup v4, media v3, reduced-motion v3, reflow v4, skip-link v4, target-size v3."
   - version: 9
     date: 2026-12-13
     change: [severity, fixed-false-positive, editorial]
