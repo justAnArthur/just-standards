@@ -142,7 +142,7 @@ basis:
 ```
 
 - **`law`** is a statute or regulation (EUR-Lex, Slov-Lex); **`regulator`** a body that enforces one (the EDPB, a data protection authority); **`spec`** a standard (W3C, WHATWG, an RFC, schema.org, Open Graph); **`official-docs`** the docs of the vendor or project the item is about (Google Search Central, MDN, Next.js).
-- **A practice has a sentence of `why`**, and shows as "best practice" wherever results are shown. So does a source basis's `practice`: the part of the check, such as a threshold, that its sources don't set.
+- **A practice has a sentence of `why`**, and shows as "best practice" wherever results are shown. A source basis's `practice` (the part of the check, such as a threshold, that its sources don't set) is recorded with the item: `standards validate` checks its why and `standards sources` watches its references. Nothing shows it in results yet.
 - **A Lawful item rests on the law:** it cites at least one `law` or `regulator` source, and is never a practice.
 - **A practice is never `must`**, except in Built well (above).
 - **Every URL is in the pack's `sources.lock.json`**, so `standards sources` can tell when a page changed for a person to re-read. A practice's references are watched too.
