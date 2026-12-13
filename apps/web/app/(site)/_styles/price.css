@@ -1,0 +1,41 @@
+/* ---------- price ---------- */
+.pr-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 12px; align-items: stretch; }
+.pr-card { background: var(--card); border-radius: 18px; padding: 30px 30px 28px; display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.pr-card h3 { margin: 0; font: 400 32px/1 var(--serif); letter-spacing: -0.01em; }
+.pr-price { margin: 14px 0 0; color: var(--ink-2); font-size: 14px; }
+.pr-price span { font: 400 56px/1 var(--serif); color: var(--ink); letter-spacing: -0.02em; margin-right: 4px; }
+.pr-list { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 9px; align-content: start; width: 100%; }
+.pr-list li { display: flex; gap: 10px; font-size: 14px; line-height: 1.4; color: var(--ink-2); }
+.pr-list li::before { content: ''; flex: none; width: 7px; height: 7px; margin-top: 6px; background: var(--ink); }
+.pr-card > .btn { margin-top: auto; }
+.pr-free > .btn { margin-top: auto; }
+.pr-free .pr-list { margin-bottom: 28px; }
+
+/* Watch: the main card, lifted off the panel */
+.pr-watch { box-shadow: 0 0 0 1px var(--ink-3), 0 1px 2px rgb(var(--shadow-rgb) / 0.05), 0 18px 36px -20px rgb(var(--shadow-rgb) / 0.25); }
+.pr-meta { width: 100%; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; align-items: baseline; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; }
+.pr-meta-k { font-size: 13px; color: var(--ink-3); }
+.pr-bands { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.pr-bands b { font-weight: 500; color: var(--ink); }
+.pr-example { margin: 8px 0 0; font-size: 13px; color: var(--ink-3); }
+.pr-watch > .btn { margin-top: 22px; }
+
+/* the founding offer: a discount on Watch, a slim strip under both cards */
+.pr-founding { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 22px; padding: 18px 22px; background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }
+.pr-pill { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--ink); color: var(--on-ink); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pr-founding-t { flex: 1; min-width: 0; }
+.pr-founding h4 { margin: 0; font: 400 22px/1.2 var(--serif); }
+.pr-founding p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink-3); }
+.pr-founding .btn { flex: none; }
+
+@media (max-width: 960px) {
+  .pr-grid { grid-template-columns: 1fr; }
+  .pr-founding { flex-direction: column; align-items: flex-start; gap: 12px; }
+}
+
+@media (max-width: 720px) {
+  .pr-card { padding: 24px 20px 22px; }
+  .pr-price span { font-size: 48px; }
+  .pr-card > .btn { align-self: stretch; text-align: center; justify-content: center; }
+  .pr-founding { padding: 18px 20px; }
+}

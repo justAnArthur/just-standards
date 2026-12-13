@@ -1,0 +1,35 @@
+/* ---------- why evidence: a comparison table with real alternatives ---------- */
+.section#evidence { padding-top: 220px; }
+.ev-panel { overflow-x: auto; }
+.ev-panel:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.ev-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 18px; overflow: hidden; font-size: 14px; line-height: 1.45; }
+.ev-table th, .ev-table td { padding: 18px 20px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.ev-table tbody tr:last-child > * { border-bottom: 0; }
+.ev-table thead th { font-size: 12px; font-weight: 500; color: var(--ink-3); background: var(--tint); white-space: nowrap; }
+.ev-table tbody th { width: 18%; font: 400 22px/1.15 var(--serif); letter-spacing: -0.01em; color: var(--ink); }
+.ev-table td { color: var(--ink-2); width: 27%; }
+.ev-table td.ev-better { color: var(--ink); font-weight: 500; }
+.ev-table tbody tr { transition: background-color 0.15s; }
+.ev-table tbody tr:hover { background: var(--tint); }
+
+@media (max-width: 900px) {
+  .section#evidence { padding-top: 160px; }
+  /* two columns on a phone: the tool and where we differ; the other two answers stay in the markup for wider screens */
+  .ev-panel { overflow: visible; padding: 6px; }
+  .ev-table { table-layout: fixed; font-size: 14px; }
+  .ev-table :is(th, td):is(:nth-child(2), :nth-child(4)) { display: none; }
+  .ev-table th, .ev-table td { padding: 14px 14px; }
+  .ev-table thead th { padding-block: 12px; }
+  .ev-table tbody th { width: 38%; font-size: 20px; overflow-wrap: anywhere; }
+  .ev-table td { width: auto; }
+}
+
+@media (max-width: 400px) {
+  .ev-table th, .ev-table td { padding: 12px 10px; }
+  .ev-table tbody th { width: 34%; font-size: 17px; }
+  .ev-table td { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-table tbody tr { transition: none; }
+}

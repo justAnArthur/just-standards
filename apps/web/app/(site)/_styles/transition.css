@@ -1,0 +1,41 @@
+/* ---------- the flow: entering an address, and the field of squares between pages (tr-*) ---------- */
+.tr-cover { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 100; pointer-events: all; }
+/* the arriving page waits, hidden, until its script has put the field over it */
+html.tr-in body { visibility: hidden; animation: tr-safe 0s 2s forwards; }
+@keyframes tr-safe { to { visibility: visible; } }
+
+/* the six lamps in the field light up as the address takes shape */
+.tr-lamps { flex: none; display: grid; grid-template-columns: repeat(3, 6px); grid-auto-rows: 6px; gap: 3px; align-content: center; margin: 0 2px 0 16px; }
+.tr-lamps i { display: block; box-shadow: inset 0 0 0 1px var(--faint); background: transparent; transition: background-color 0.18s, box-shadow 0.18s, transform 0.18s var(--ease-out); }
+.tr-lamps i[data-s] { background: var(--met); box-shadow: none; transform: scale(1.12); }
+.tr-lamps i:nth-child(2) { transition-delay: 30ms; }
+.tr-lamps i:nth-child(3) { transition-delay: 60ms; }
+.tr-lamps i:nth-child(4) { transition-delay: 90ms; }
+.tr-lamps i:nth-child(5) { transition-delay: 120ms; }
+.tr-lamps i:nth-child(6) { transition-delay: 150ms; }
+.tr-lamps i[data-s='manual'] { background: var(--manual); }
+.tr-lamps i[data-s='not_met'] { background: var(--not-met); transition-delay: 0ms; }
+.scan[data-invalid] .tr-lamps { animation: tr-nudge 0.32s ease-in-out; }
+@keyframes tr-nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* one fixed-height line under the field: the domain it resolved to, or what is wrong */
+.tr-line { position: relative; display: flex; align-items: center; justify-content: center; min-height: 28px; margin: 12px 0 0; width: min(560px, 100%); font-size: 14px; }
+.tr-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 12px 4px 10px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); animation: tr-chip 0.3s var(--ease-out); }
+.tr-chip b { font-weight: 500; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tr-chip[hidden], .tr-msg[hidden] { display: none; }
+@keyframes tr-chip { from { opacity: 0; transform: translateY(4px); } }
+.tr-msg { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); }
+.tr-msg::before { content: ''; width: 10px; height: 10px; flex: none; background: var(--not-met); }
+
+/* the main action says it is ready once the address is one we can scan */
+.scan .btn-primary::after { content: '\2192'; display: inline-block; max-width: 0; overflow: hidden; opacity: 0; transition: max-width 0.25s var(--ease-out), opacity 0.2s; }
+.scan[data-ready] .btn-primary::after { max-width: 1.2em; opacity: 1; }
+.scan[data-busy] .btn-primary { pointer-events: none; }
+
+@media (max-width: 720px) {
+  .tr-lamps { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-lamps i, .scan .btn-primary::after { transition: none; }
+  .tr-chip, .scan[data-invalid] .tr-lamps { animation: none; }
+}
