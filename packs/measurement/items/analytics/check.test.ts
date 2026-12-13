@@ -31,6 +31,10 @@ const site = serve({
   // the site's own event endpoint, answering 200: no analytics tool's protocol
   '/own-event/': html("<main><h1>Hi</h1></main><script>fetch('/api/event', { method: 'POST', body: JSON.stringify({ name: 'visit' }) })</script>"),
   '/api/event': () => new Response('ok'),
+  // Vercel Web Analytics' loader, which sends nothing to an automated browser (navigator.webdriver)
+  '/vercel/': html("<main><h1>Hi</h1></main><script defer src='/_vercel/insights/script.js'></script>"),
+  '/_vercel/insights/script.js': () =>
+    new Response('if (!navigator.webdriver) fetch("/_vercel/insights/view", { method: "POST" })', { headers: { 'content-type': 'text/javascript' } }),
 })
 afterAll(async () => {
   site.stop()
@@ -48,6 +52,12 @@ describe.skipIf(!available)('analytics', () => {
     expect(await checkItem('measurement/analytics', site.url('/placeholder/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('placeholder ID (G-XXXXXXX)'),
+    })
+  })
+  test("a loader that sends nothing to an automated browser (Vercel Analytics) is couldn't measure, never a fail or a pass", async () => {
+    expect(await checkItem('measurement/analytics', site.url('/vercel/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('loads Vercel Analytics, which sends nothing to an automated browser'),
     })
   })
   test('a pageview after the visitor accepts passes', async () => {

@@ -36,6 +36,19 @@ describe('leftovers', () => {
     ].join('')
     expect(await leftovers(html('<title>{{ignored in head}}</title>', body))).toEqual([])
   })
+
+  // just-standards.vercel.app/sk, 2026-12-13: "pravidlá, ktoré dovoľujú váš text zobraziť a citovať" is a sentence, not a template
+  test('"váš text" in a sentence is prose; alone, or with "sem" or "napíšte", it is a template left in', async () => {
+    expect(await leftovers(html('', '<p>Prečíta pravidlá, ktoré dovoľujú váš text zobraziť a citovať.</p><p>Skontrolujeme váš text a obrázky.</p>'))).toEqual(
+      [],
+    )
+    expect(await leftovers(html('', '<h2>Váš text</h2><p>Váš text sem</p><p>Napíšte sem váš text</p><p>Vložte váš text</p>'))).toEqual([
+      'a template\'s sample copy "Váš text"',
+      'a template\'s sample copy "Váš text sem"',
+      'a template\'s sample copy "Napíšte sem váš text"',
+      'a template\'s sample copy "Vložte váš text"',
+    ])
+  })
 })
 
 const clean = site({ '/': html('<title>Acme</title>', '<h1>Acme</h1><p>Rent a car from 22 €/day.</p>') })

@@ -1,5 +1,5 @@
 id: content
-version: 15
+version: 16
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -24,6 +24,10 @@ items:
   # runtime
   - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 16
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "no-placeholder v6: 'váš text' (your text) in a sentence is prose ('pravidlá, ktoré dovoľujú váš text zobraziť a citovať' on just-standards.vercel.app/sk was taken for a template's sample copy). It counts as one alone ('Váš text'), before 'sem', 'tu' or 'zde', or after 'napíšte', 'vložte', 'zadajte' or 'zadejte'."
   - version: 15
     date: 2026-12-13
     change: fixed-false-positive

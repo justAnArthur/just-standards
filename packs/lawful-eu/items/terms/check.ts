@@ -99,7 +99,7 @@ export default async function terms({ asset }: Context): Promise<Outcome> {
       evidence: `${home.final} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
   const links = await linksOf(home.html, home.final)
-  const sells = await salesSign(home.html, links)
+  const sells = await salesSign(home.html, links, home.final)
   if (!sells)
     return {
       state: 'na',

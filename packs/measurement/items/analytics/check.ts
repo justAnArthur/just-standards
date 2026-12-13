@@ -67,6 +67,15 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
   { name: 'Cloudflare Web Analytics', pageview: ({ path }) => /\/cdn-cgi\/rum$/.test(path) },
 ]
 
+/**
+ * Loaders whose tool sends nothing to an automated browser, by design: Vercel Web Analytics skips any browser that
+ * reports `navigator.webdriver`, as the checker's does. With one loaded and no pageview seen, the check can't tell a
+ * working setup from a broken one: couldn't measure, never pass or fail.
+ */
+export const SILENT_FOR_BOTS: { name: string; loader(hit: Hit): boolean }[] = [
+  { name: 'Vercel Analytics', loader: ({ path }) => /\/_vercel\/insights\/script(\.debug)?\.js$/.test(path) },
+]
+
 const decoded = (text: string) => {
   try {
     return decodeURIComponent(text.replace(/\+/g, ' '))
@@ -111,7 +120,19 @@ export default async function analytics([visit]: Visit[], _ctx: Context): Promis
     return tool && request.status !== 0 && request.status < 400 ? [{ tool: tool.name, sent: hit.sent, interacted: request.interacted }] : []
   })
   const consent = accepted ? ` after accepting cookies ("${accepted}")` : ' (no cookie banner to accept)'
-  if (hits.length === 0) return { state: 'fail', evidence: `${pathOf(visit.final)} sent no analytics pageview${consent}` }
+  if (hits.length === 0) {
+    const silent = visit.requests.flatMap(request => {
+      const loaded = hitOf(request.url)
+      const tool = loaded && request.status >= 200 && request.status < 400 && SILENT_FOR_BOTS.find(candidate => candidate.loader(loaded))
+      return tool ? [tool.name] : []
+    })[0]
+    if (silent)
+      return {
+        state: 'error',
+        evidence: `${pathOf(visit.final)} loads ${silent}, which sends nothing to an automated browser such as the checker's, so its pageview can't be seen${consent}`,
+      }
+    return { state: 'fail', evidence: `${pathOf(visit.final)} sent no analytics pageview${consent}` }
+  }
   const fake = hits.find(hit => PLACEHOLDER_ID.test(hit.sent))
   if (fake) return { state: 'fail', evidence: `the ${fake.tool} pageview goes to a placeholder ID (${fake.sent.match(PLACEHOLDER_ID)?.[0]})` }
   const tools = [...new Set(hits.map(hit => `${hit.tool}${hit.interacted ? ' after consent' : ''}`))]

@@ -1,3 +1,4 @@
+import { siteOf } from 'just-standards/sdk'
 import { type Link, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
 
@@ -40,15 +41,25 @@ const SCALE = new RegExp(`^[\\d\\s.,]*\\s${SCALE_WORD.source}(?!\\p{L})|^[\\d.,]
 const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
 
 /**
- * Whether the home page sells, and how it shows: Product/Offer JSON-LD, a link to a cart, checkout, booking or price
- * list, or a price (not an amount in thousands or millions). Undefined when it shows none: the site then makes no distance
+ * Whether the home page at `home` sells, and how it shows: Product/Offer JSON-LD, a link to a cart, checkout, booking or
+ * price list, or a price (not an amount in thousands or millions). A link counts by its text wherever it goes (the
+ * control is on this page), but by its path only on this site: /pricing on another site is that site's price list (a
+ * comparison linking a competitor's pricing page). Undefined when it shows none: the site then makes no distance
  * contracts the checks can see.
  */
-export async function salesSign(html: string, links: Link[]) {
+export async function salesSign(html: string, links: Link[], home: string) {
   const { nodes } = await jsonLdNodes(html)
   if (nodesOfType(nodes, OFFERS).length) return 'Product or Offer JSON-LD'
   const label = (text: string) => text.length <= MAX_LABEL && (SHOP.test(text) || PRICE_LIST_LABEL.test(text.trim()))
-  const shop = links.find(link => label(link.text.toLowerCase()) || shopPath(pathOf(link.href)))
+  const site = siteOf(new URL(home).hostname)
+  const ours = (href: string) => {
+    try {
+      return siteOf(new URL(href).hostname) === site
+    } catch {
+      return false
+    }
+  }
+  const shop = links.find(link => label(link.text.toLowerCase()) || (ours(link.href) && shopPath(pathOf(link.href))))
   if (shop) return `a link to "${shop.text || pathOf(shop.href)}"`
   const text = await visibleText(html)
   // only a currency written first can have a scale after the amount: "29 € k objednávke" is a price

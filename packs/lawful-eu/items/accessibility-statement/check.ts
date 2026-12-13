@@ -66,7 +66,7 @@ export default async function accessibilityStatement({ asset }: Context): Promis
       state: 'error',
       evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
-  const sells = await salesSign(home.html, await linksOf(home.html, home.final))
+  const sells = await salesSign(home.html, await linksOf(home.html, home.final), home.final)
   if (!sells)
     return {
       state: 'na',

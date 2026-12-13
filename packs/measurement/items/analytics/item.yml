@@ -1,5 +1,5 @@
 id: analytics
-version: 4
+version: 5
 title: The home page sends an analytics pageview, after consent where it needs one
 label: analytics
 why: without analytics nobody knows which pages, campaigns or changes bring bookings; a tool dropped in a rebuild, or a loader that never sends a hit, goes unnoticed for months
