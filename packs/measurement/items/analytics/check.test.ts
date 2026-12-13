@@ -35,6 +35,9 @@ const site = serve({
   '/vercel/': html("<main><h1>Hi</h1></main><script defer src='/_vercel/insights/script.js'></script>"),
   '/_vercel/insights/script.js': () =>
     new Response('if (!navigator.webdriver) fetch("/_vercel/insights/view", { method: "POST" })', { headers: { 'content-type': 'text/javascript' } }),
+  // the same loader on a project with Web Analytics off, behind a catch-all page: 200 text/html, no script
+  '/catch-all/': html("<main><h1>Hi</h1></main><script defer src='/spa/_vercel/insights/script.js'></script>"),
+  '/spa/_vercel/insights/script.js': html('<main><h1>Not a script</h1></main>'),
 })
 afterAll(async () => {
   site.stop()
@@ -58,6 +61,12 @@ describe.skipIf(!available)('analytics', () => {
     expect(await checkItem('measurement/analytics', site.url('/vercel/'))).toMatchObject({
       state: 'error',
       evidence: expect.stringContaining('loads Vercel Analytics, which sends nothing to an automated browser'),
+    })
+  })
+  test('junk: the loader answered by a catch-all HTML page (Web Analytics off) sends nothing: not met', async () => {
+    expect(await checkItem('measurement/analytics', site.url('/catch-all/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('/catch-all/ sent no analytics pageview'),
     })
   })
   test('a pageview after the visitor accepts passes', async () => {

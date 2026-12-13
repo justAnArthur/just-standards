@@ -26,8 +26,8 @@ items:
 changelog:
   - version: 16
     date: 2026-12-13
-    change: fixed-false-positive
-    notes: "no-placeholder v6: 'váš text' (your text) in a sentence is prose ('pravidlá, ktoré dovoľujú váš text zobraziť a citovať' on just-standards.vercel.app/sk was taken for a template's sample copy). It counts as one alone ('Váš text'), before 'sem', 'tu' or 'zde', or after 'napíšte', 'vložte', 'zadajte' or 'zadejte'."
+    change: [fixed-false-positive, loosened]
+    notes: "no-placeholder v6: 'váš text' (your text) in a sentence is prose ('pravidlá, ktoré dovoľujú váš text zobraziť a citovať' on just-standards.vercel.app/sk was taken for a template's sample copy). It counts as one when it is the whole text: alone ('Váš text', 'Váš text…'), with sem, tu or zde, after napíšte, vložte, zadajte, zadejte, doplňte or upravte, or as 'Tu bude váš text'; 'svoj' and 'svůj' count like 'váš' ('Sem napíšte svoj text', newly caught). Loosened: 'Vložte váš text do formulára…' and 'Váš text tu zostane uložený' are prose now."
   - version: 15
     date: 2026-12-13
     change: fixed-false-positive

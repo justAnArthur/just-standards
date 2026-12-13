@@ -19,8 +19,8 @@ items:
 changelog:
   - version: 7
     date: 2026-12-13
-    change: fixed-false-positive
-    notes: "From scoring just-standards.vercel.app, which sells nothing yet and read as a shop: its comparison links a competitor's price list (ohdear.app/pricing), and a link's path counted as a sign of selling wherever it went. A link now counts by its path (/pricing, /cart, /checkout) only on the site's own registrable domain; by its text ('Košík', 'Book now') it still counts wherever it goes, since the control is on the page. Raised: terms v8, withdrawal-function v5, accessibility-statement v8, which ask only a site that sells."
+    change: [fixed-false-positive, loosened]
+    notes: "From scoring just-standards.vercel.app, which sells nothing yet and read as a shop: its comparison links a competitor's price list (ohdear.app/pricing), and a price-list path counted as a sign of selling wherever the link went. A price-list path (/pricing, /preise, /cennik) now counts only on the site's own registrable domain, since another site's /pricing is that site's own; a cart's, checkout's or booking's path (/kosik, /cart, /checkout) still counts anywhere, since a shop's cart may live on its platform, and a link's text ('Košík', 'Book now') wherever it goes (loosened: a site that links only another site's price list is no longer asked for terms). Raised: terms v8, withdrawal-function v5, accessibility-statement v8, which ask only a site that sells."
   - version: 6
     date: 2026-12-13
     change: fixed-false-positive

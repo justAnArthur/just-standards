@@ -189,15 +189,17 @@ test('an amount in millions or thousands is a figure about money, not a price: a
 })
 
 // just-standards.vercel.app, 2026-12-13: its comparison links a competitor's pricing page, which made it read as a shop
-test("a link to another site's price list is no sign of selling; this site's own /pricing still is", async () => {
+test("another site's price list is no sign of selling; this site's own /pricing is, and so is a cart on a shop platform", async () => {
   const brochure = serve({
     '/': home(
       'en',
       '<a href="/about">About</a>',
-      'Compare us: <a href="https://ohdear.app/pricing">ohdear.app/pricing</a>, <a href="https://www.other.example/shop/cart">their plans</a>',
+      'Compare us: <a href="https://ohdear.app/pricing">ohdear.app/pricing</a>, <a href="https://rival.example/pricing/">their plans</a>',
     ),
     '/own/': home('en', '<a href="/about">About</a>', 'Monitoring for agencies <a href="/pricing/">see plans</a>'),
+    '/platform/': home('sk', '<a href="/kontakt">Kontakt</a>', 'Naše tričká <a href="https://brand-eshop.example/kosik"><svg></svg></a>'),
   })
   expect(await terms(brochure.ctx())).toEqual({ state: 'na', evidence: expect.stringContaining('the home page shows no sign of selling') })
   expect((await terms(brochure.ctx('/own/'))).evidence).toStartWith('the site sells (a link to "see plans")')
+  expect((await terms(brochure.ctx('/platform/'))).evidence).toStartWith('the site sells (a link to "/kosik")')
 })

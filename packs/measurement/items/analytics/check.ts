@@ -63,7 +63,7 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
     name: 'Pirsch',
     pageview: ({ host, path, sent }) => /\/(hit|p\/pv|api\/v1\/hit)$/.test(path) && (on(host, 'pirsch.io') || /identification_code|[?&]code=/.test(sent)),
   },
-  { name: 'Vercel Analytics', pageview: ({ path }) => /\/_vercel\/insights\/view$/.test(path) },
+  { name: 'Vercel Analytics', pageview: ({ path }) => /\/insights\/view$/.test(path) },
   { name: 'Cloudflare Web Analytics', pageview: ({ path }) => /\/cdn-cgi\/rum$/.test(path) },
 ]
 
@@ -73,8 +73,16 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
  * working setup from a broken one: couldn't measure, never pass or fail.
  */
 export const SILENT_FOR_BOTS: { name: string; loader(hit: Hit): boolean }[] = [
-  { name: 'Vercel Analytics', loader: ({ path }) => /\/_vercel\/insights\/script(\.debug)?\.js$/.test(path) },
+  // /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, or Vercel's own script hosts
+  {
+    name: 'Vercel Analytics',
+    loader: ({ host, path }) =>
+      /\/insights\/script(\.debug)?\.js$/.test(path) ||
+      ((on(host, 'vercel-scripts.com') || on(host, 'vercel-insights.com')) && /\/script(\.debug)?\.js$/.test(path)),
+  },
 ]
+/** A loader that really arrived: a script, answered 2xx. A catch-all page answering 200 text/html, or a redirect, is none. */
+const SCRIPT = /^(text|application)\/(x-)?(javascript|ecmascript)$/
 
 const decoded = (text: string) => {
   try {
@@ -123,7 +131,8 @@ export default async function analytics([visit]: Visit[], _ctx: Context): Promis
   if (hits.length === 0) {
     const silent = visit.requests.flatMap(request => {
       const loaded = hitOf(request.url)
-      const tool = loaded && request.status >= 200 && request.status < 400 && SILENT_FOR_BOTS.find(candidate => candidate.loader(loaded))
+      const tool =
+        loaded && request.status >= 200 && request.status < 300 && SCRIPT.test(request.mime) && SILENT_FOR_BOTS.find(candidate => candidate.loader(loaded))
       return tool ? [tool.name] : []
     })[0]
     if (silent)

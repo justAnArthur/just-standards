@@ -38,16 +38,26 @@ describe('leftovers', () => {
   })
 
   // just-standards.vercel.app/sk, 2026-12-13: "pravidlá, ktoré dovoľujú váš text zobraziť a citovať" is a sentence, not a template
-  test('"váš text" in a sentence is prose; alone, or with "sem" or "napíšte", it is a template left in', async () => {
-    expect(await leftovers(html('', '<p>Prečíta pravidlá, ktoré dovoľujú váš text zobraziť a citovať.</p><p>Skontrolujeme váš text a obrázky.</p>'))).toEqual(
-      [],
-    )
-    expect(await leftovers(html('', '<h2>Váš text</h2><p>Váš text sem</p><p>Napíšte sem váš text</p><p>Vložte váš text</p>'))).toEqual([
-      'a template\'s sample copy "Váš text"',
-      'a template\'s sample copy "Váš text sem"',
-      'a template\'s sample copy "Napíšte sem váš text"',
-      'a template\'s sample copy "Vložte váš text"',
-    ])
+  test('"váš text" in a sentence is prose; the whole text, alone or with its instruction, is a template left in', async () => {
+    const prose = [
+      'Prečíta pravidlá, ktoré dovoľujú váš text zobraziť a citovať.',
+      'Skontrolujeme váš text a obrázky.',
+      'Vložte váš text do formulára a my ho preložíme.',
+      'Váš text tu zostane uložený aj po odhlásení.',
+      'Váš text zde zůstane v bezpečí.',
+    ]
+    expect(await leftovers(html('', prose.map(line => `<p>${line}</p>`).join('')))).toEqual([])
+    const templates = [
+      'Váš text',
+      'Váš text…',
+      'Váš text sem',
+      'Napíšte sem váš text',
+      'Vložte váš text',
+      'Sem napíšte svoj text',
+      'Zde napište svůj text',
+      'Tu bude váš text',
+    ]
+    expect(await leftovers(html('', templates.map(line => `<p>${line}</p>`).join('')))).toEqual(templates.map(line => `a template's sample copy "${line}"`))
   })
 })
 
