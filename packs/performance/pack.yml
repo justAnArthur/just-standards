@@ -1,5 +1,5 @@
 id: performance
-version: 11
+version: 12
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page''s weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.'
@@ -21,6 +21,10 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 12
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: image-dimensions v3, lcp-image v3, modern-images v6, page-weight v4, static-cache v5, third-party v4, ttfb v6, web-fonts v2."
   - version: 11
     date: 2026-12-12
     change: tightened

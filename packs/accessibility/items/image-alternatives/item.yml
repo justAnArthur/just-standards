@@ -1,5 +1,5 @@
 id: image-alternatives
-version: 2
+version: 4
 title: Every image says what it is, or is marked decorative
 label: image names
 why: >-
@@ -8,7 +8,7 @@ why: >-
 applies_to: [website, webapp]
 group: names
 tags: [accessibility, seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 layer: cms-content

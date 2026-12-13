@@ -4,6 +4,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **A refusal of the checker is couldn't measure, never not met** (behaviour change). `refused(status, headers?)` and
+  `refusal(response)` from `just-standards/sdk/firewall` (additive): whether the host refused the checker (a 401, 403 or
+  429, or an error a firewall marks as a challenge), and why, for the evidence. `challenged` is unchanged: it still
+  names only a firewall's challenge or a 429. In the engine, the `browser`, `crawl` and `http` kinds and `follow` now
+  report a refused page as `error` (a refused page of a sample leaves it, named in the evidence) where a plain 403 was
+  `fail`; an `http` request whose item asks for that very status is still judged. Only a 429 or a challenge is asked once
+  more after a backoff (`turnedAway`, unchanged): a plain 401 or 403 is the host's final answer.
 - **`merged` in item.yml**, for an item that other items were merged into (not just moved): it lists those of its
   `aliases` that were other items (`merged: [code-quality/no-env, repo/no-env]` on `security-source/tracked-secrets`).
   They still resolve like any alias (results, `requires`, labels, `--item`, a pack that adopted them), but a waiver saved
@@ -18,6 +25,12 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   "parse a srcset attribute": candidates with no space after the comma, commas inside a URL kept, descriptors skipped
   (the first `)` ends a parenthesis).
 - **New helpers** (additive; every existing export is unchanged):
+  - `languageWords(text, a, b)` from `just-standards/sdk/language`: how many words of a text only `a` explains and how
+    many only `b` does, by their common words the other doesn't share, every occurrence counted: the same evidence for
+    both. It weighs how much of a page each language writes, where `detectLanguage` tells which reads clearest. Throws
+    on a language the detector doesn't know. `detectLanguage` is unchanged.
+  - `pngPixels(bytes)` and the type `Pixels` from `just-standards/sdk/image`: the RGBA pixels of an 8-bit RGB or RGBA
+    PNG without interlace, as Chromium's screenshots are; throws on any other PNG.
   - `lookup(name, type)` and the type `DnsType` from `just-standards/sdk`: DNS records over DNS-over-HTTPS. A resolver
     that can't answer (SERVFAIL, REFUSED) throws instead of returning no records; the `dns` check kind reports it as
     `error`, not as a missing record.

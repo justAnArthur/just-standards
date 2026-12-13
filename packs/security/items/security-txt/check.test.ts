@@ -9,6 +9,8 @@ const FILES: Record<string, string | { body: string; status?: number; type?: str
   soft404: { body: '<!doctype html><title>Acme</title>', type: 'text/html' },
   nocontact: '# security\nExpires: 2027-01-01T00:00:00Z\nCanonical: {url}\n',
   missing: { body: 'nope', status: 404 },
+  // a firewall refusing the checker: the file wasn't read, so nothing is known about it
+  refused: { body: 'Access denied', status: 403 },
   // the cheapest file that passed before: a word for a contact, an expiry decades away
   junk: 'Contact: x\nExpires: 2099-01-01T00:00:00Z\n',
   // Canonical is optional, and a phone number is a contact
@@ -60,4 +62,8 @@ test('a tel: contact without a Canonical passes: the RFC requires neither an e-m
 
 test("junk: another site's file copied, canonical and all, fails", async () => {
   expect((await check('copied')).evidence).toContain('Canonical https://other.test/.well-known/security.txt is not')
+})
+
+test("a refusal of the checker is couldn't measure, not a missing file", async () => {
+  expect(await check('refused')).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403') })
 })

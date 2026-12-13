@@ -79,6 +79,8 @@ async function itemProblems(item: LoadedItem, pack: LoadedPack, lock: Record<str
     if (pack.area === 'lawful') add('a Lawful item rests on the law: its basis is sources, never a practice')
     else if (item.severity === 'must' && pack.area !== 'built-well') add('a practice is never must, except in Built well: cite a source, or make it should')
   }
+  if (basis?.kind === 'source' && basis.practice && basis.practice.why.trim().split(/\s+/).length < 5)
+    add("a source basis's practice needs a why of a sentence at least")
   if (pack.area === 'lawful') {
     if (basis?.kind === 'source' && !basis.sources.some(source => source.type === 'law' || source.type === 'regulator')) {
       add('a Lawful item cites at least one law or regulator')

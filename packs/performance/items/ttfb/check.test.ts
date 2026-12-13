@@ -14,6 +14,7 @@ const server = Bun.serve({
   async fetch(request) {
     const { pathname, search } = new URL(request.url)
     if (pathname === '/old') return Response.redirect('/', 301)
+    if (pathname === '/refused') return new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } })
     if (pathname === '/challenged')
       return new Response('<html><title>Security Verification</title></html>', {
         status: 403,
@@ -98,4 +99,8 @@ test('junk: a CDN-cached home page does not hide a slow origin', async () => {
 
 test("a firewall's challenge is couldn't measure: its time isn't the site's", async () => {
   expect(await check(contextOf({ url: `${url}challenged` }))).toMatchObject({ state: 'error', evidence: expect.stringContaining('cf-mitigated: challenge') })
+})
+
+test("a plain refusal (403 without a challenge header) is couldn't measure too, not a slow or failing page", async () => {
+  expect(await check(contextOf({ url: `${url}refused` }))).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403') })
 })

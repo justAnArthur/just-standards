@@ -22,13 +22,14 @@ export type { ScanOptions, ScanSummary } from './scan.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
 export { PrivateAddressError } from './web/index.ts'
-export { alias, authorize, CHECK_HEADER, checkedSite, get, headersFor, isPreview, local, sameUrl, timed, turnedAway, wasRetried } from './expect.ts'
+export { alias, authorize, CHECK_HEADER, checkedSite, get, headersFor, isPreview, local, refused, sameUrl, timed, turnedAway, wasRetried } from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export type { DnsType } from './kinds/index.ts'
 export {
   BROWSER_UA,
   CRAWLER_UA,
   imageSize,
+  pngPixels,
   isNested,
   jsonLdNodes,
   NESTED,
@@ -65,7 +66,7 @@ export {
   spread,
   trackingCookie,
 } from './web/index.ts'
-export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Sniffed, VideoInfo, Visit } from './web/index.ts'
+export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,

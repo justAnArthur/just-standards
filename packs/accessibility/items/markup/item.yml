@@ -1,5 +1,5 @@
 id: markup
-version: 2
+version: 4
 title: The markup says what each part is
 label: markup
 why: >-
@@ -49,7 +49,7 @@ basis:
     - title: "axe-core: rule descriptions and their WCAG success criteria"
       url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
       type: official-docs
-      section: "aria-*, duplicate-id-aria, list, listitem, definition-list, dlitem, td-headers-attr, th-has-data-cells, frame-title-unique, form-field-multiple-labels, label-content-name-mismatch, valid-lang, avoid-inline-spacing"
+      section: "aria-*, duplicate-id-aria, list, listitem, definition-list, dlitem, td-headers-attr, th-has-data-cells, frame-title-unique, form-field-multiple-labels, valid-lang, avoid-inline-spacing"
 runs_on: anonymous
 cost: free
 interval: weekly
@@ -58,6 +58,7 @@ manual:
   - the reading order matches the visual order (WCAG 1.3.2)
   - custom widgets (tabs, accordions, menus, carousels) behave as their ARIA role promises, not only carry the attributes
   - text keeps working with larger line, letter and word spacing set by the visitor's own style sheet (WCAG 1.4.12)
+  - 'each control''s name holds the words of its visible label, in order (WCAG 2.5.3): axe''s label-content-name-mismatch fails names that only add a separator between them, which the ACT rule it implements passes, so a person checks it'
 check:
   kind: browser
   pages: [/]
@@ -90,7 +91,6 @@ check:
           - duplicate-id-aria
           - form-field-multiple-labels
           - frame-title-unique
-          - label-content-name-mismatch
           - list
           - listitem
           - td-headers-attr

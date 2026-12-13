@@ -119,3 +119,12 @@ test('a page that redirects to another host (a sign-in site) is judged by neithe
   const outcome = await headers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` } } as Context)
   expect(outcome.state).toBe('pass')
 })
+
+test("a site that refuses the checker is couldn't measure: the refusal's headers aren't the site's", async () => {
+  const walled = Bun.serve({ port: 0, fetch: () => new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } }) })
+  servers.push(walled)
+  expect(await headers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${walled.port}` } } as Context)).toMatchObject({
+    state: 'error',
+    evidence: expect.stringContaining('answered 403'),
+  })
+})
