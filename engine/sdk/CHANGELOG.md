@@ -6,17 +6,20 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 - **`publicBody(url, html)`** from `just-standards/sdk/legal` (additive): whether a site is a public body's, and what
   says so: a host in a listed government zone (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`, `gob.mx`, `go.jp`, `admin.ch`,
-  `bund.de`, `europa.eu`, `.gov`, `.mil`), or the JSON-LD's own subject (what its WebSite or WebPage names as publisher,
-  else a block's top-level node) declaring itself a `GovernmentOrganization`; undefined otherwise.
+  `bund.de`, `europa.eu`, `.gov`, `.mil`), or its JSON-LD naming as who runs it only `GovernmentOrganization`s (the WebSite's or
+  WebPage's publisher or copyright holder, else the organizations at the top level of its blocks; never what a page is
+  `about`); undefined otherwise, and when they disagree.
 - **`legalNames(text, brands?)`** (additive argument): a name in lower case before its legal form (`bergfex GmbH`)
   counts from the first of its words that is one of `brands` on (a generic host label such as `shop` or `app` is none);
   without them the result is unchanged. `Société anonyme`, `Société
   par actions simplifiée`, `Sociedad Anónima` and `Sociedad Limitada` are legal forms (behaviour change).
 - **`companyIds` reads more register labels** (behaviour change): `Company ID`, `Company code`, `Company registration
   ID` and `code`, `Registered (company) number`, `Registry code`, `Registrikood`, `Business ID`, `Įmonės kodas` and
-  `Firmenbuchnummer` (as `Firmenbuch`), as written, capitalised (never `Order ID No.`), and an Austrian `FN` with its check letter (`293157p`), `RCS de Paris sous le n°
+  `Firmenbuchnummer` (as `Firmenbuch`), as a sentence starts them, in Title Case or in capitals (never `Order ID No.`);
+  no label's number counts after "order", "booking" or "your", or before "of your order", and an Austrian `FN` with its check letter (`293157p`), `RCS de Paris sous le n°
   …`, and a Czech IČO grouped `031 27 371`. `lawful-eu/company` and `lawful-eu/privacy` read them.
-- **`legalPages` picks the imprint by what names it** (behaviour change): a link whose text names an imprint or legal
+- **`legalPages` picks the imprint by what names it** (the ranking is the engine's `rankedLegalLinks`, which the
+  scan's jurisdiction also reads; a link that says only "Legal", or a path `/legal`, names an imprint) (behaviour change): a link whose text names an imprint or legal
   notice (`Impressum`, `Legal notice`, `Mentions légales`, `Aviso legal`…), else one whose path ends in such a segment
   (`/imprint`, `/impressum.html`), else an about page by the link's whole text (`About us »`) or its last path segment
   (`/about-us`, `/o-nas.html`). It took
