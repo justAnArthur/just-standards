@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { detectJurisdiction, establishmentNotApplicable, nationalNotApplicable, notApplicable } from './features.ts'
 import { site } from '../../sdk/testing/web.ts'
+import { alias } from './expect.ts'
 import type { Asset } from '../workspace/index.ts'
 
 const page = (lang: string, body = '', head = '') => `<!doctype html><html lang="${lang}"><head>${head}</head><body>${body}</body></html>`
@@ -49,7 +50,14 @@ describe('detectJurisdiction', () => {
     ['a UK government domain', 'https://www.gov.uk/', page('en'), true],
     ['a Swiss domain in German', 'https://www.admin.ch/de', page('de'), true],
     ["another country's domain no item names", 'https://www.digital.go.jp/', page('ja'), true],
-    ['two kinds of signal outside, no domain', 'https://example.com/', page('en-US', '10 USD'), true],
+    // the language and the currency describe the audience: en-US is a CMS's default, and a site may show a checker in
+    // the US its prices in USD
+    ['no domain, en-US and prices in USD', 'https://example.com/', page('en-US', '10 USD'), false],
+    ['an operator registered in Ireland, on a .co.uk', 'https://brand.co.uk/', page('en-GB', '£10. Brand Ltd, registered in Ireland'), false],
+    ['a German imprint on a .ch', 'https://brand.ch/', page('de', 'Brand GmbH, Hauptstraße 1, D-80331 München'), false],
+    ['a Slovak postcode on a .uk', 'https://brand.uk/', page('en', 'Mlynské Nivy 16, 821 09 Bratislava'), false],
+    ['Northern Ireland is the UK', 'https://www.gov.uk/', page('en', 'Services in England, Wales and Northern Ireland'), true],
+    ['.md is sold as a generic domain', 'https://notes.md/', page('en'), false],
     ['one weak signal: en-US alone', 'https://example.com/', page('en-US'), false],
     ['a generic ccTLD (.io) says nothing', 'https://plausible.io/', page('en'), false],
     ['nor does .im, sold as "instant messaging" (toss.im is Korean)', 'https://toss.im/', page('ko'), false],
@@ -119,28 +127,36 @@ describe('which items apply', () => {
 })
 
 describe('an item whose law binds only operators established in the EU', () => {
-  // localhost has no domain to go by: the language and the currency are two kinds of signal
-  const outside = site({ '/': page('en-US', 'Price 10 USD') })
-  const unclear = site({ '/': page('en', 'Hello') })
-  const inside = site({ '/': page('sk', 'Cena 12,90 €') })
-  afterAll(() => [outside, unclear, inside].forEach(fixture => fixture.server.stop(true)))
-  const assetOf = (fixture: ReturnType<typeof site>) => ({ id: 'site', kind: 'website', url: fixture.url }) as Asset
+  // each fixture is served as the production host it stands for, so its domain counts
+  const served = (host: string, routes: Parameters<typeof site>[0]) => {
+    const fixture = site(routes)
+    const unalias = alias(`https://${host}/`, fixture.url)
+    return { url: `https://${host}/`, stop: () => (unalias(), fixture.server.stop(true)) }
+  }
+  const legal = (text: string) => page('en-GB', `<p>${text}</p>`)
+  const uk = served('shop.example.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a> £10'), '/legal': legal('Example Ltd, 1 High St, London') })
+  const irish = served('shop.example2.co.uk', { '/': page('en-GB', '<a href="/legal">Legal</a> £10'), '/legal': legal('Example Ltd, registered in Ireland') })
+  const us = served('shop.example.com', { '/': page('en-US', 'Price 10 USD') })
+  const inside = served('shop.example.sk', { '/': page('sk', 'Cena 12,90 €') })
+  afterAll(() => [uk, irish, us, inside].forEach(fixture => fixture.stop()))
+  const assetOf = (fixture: { url: string }) => ({ id: 'site', kind: 'website', url: fixture.url }) as Asset
   const company = { jurisdictions: ['eu' as const], jurisdiction_by: 'establishment' as const }
 
   test('is not applicable on the scan of a site outside the EU and the EEA beyond doubt, and says why', async () => {
-    const outcome = await establishmentNotApplicable(company, assetOf(outside))
-    expect(outcome).toEqual({
+    expect(await establishmentNotApplicable(company, assetOf(uk))).toEqual({
       state: 'na',
       reason: 'jurisdiction',
       evidence:
-        'not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (outside the EU: language en-US, prices in USD)',
+        'not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (outside the EU (gb): .uk domain, language en-GB)',
     })
   })
 
-  test('applies where unsure (R12) or in the EU, and an item that binds by audience applies everywhere', async () => {
-    expect(await establishmentNotApplicable(company, assetOf(unclear))).toBeUndefined()
+  test('applies when its legal page names an EU country, where unsure (R12), in the EU, and when it binds by audience', async () => {
+    expect(await establishmentNotApplicable(company, assetOf(irish))).toBeUndefined()
+    // en-US and prices in USD say who the site serves, never where its operator is
+    expect(await establishmentNotApplicable(company, assetOf(us))).toBeUndefined()
     expect(await establishmentNotApplicable(company, assetOf(inside))).toBeUndefined()
-    expect(await establishmentNotApplicable({ jurisdictions: ['eu'] }, assetOf(outside))).toBeUndefined()
-    expect(await establishmentNotApplicable({ jurisdictions: ['eu'], jurisdiction_by: 'audience' }, assetOf(outside))).toBeUndefined()
+    expect(await establishmentNotApplicable({ jurisdictions: ['eu'] }, assetOf(uk))).toBeUndefined()
+    expect(await establishmentNotApplicable({ jurisdictions: ['eu'], jurisdiction_by: 'audience' }, assetOf(uk))).toBeUndefined()
   })
 })
