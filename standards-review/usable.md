@@ -289,7 +289,7 @@ The bar: zero false "not met" on at least 5 confirmed met and 5 confirmed not-me
 | `control-names` | 8 | 8 (+ sportisimo.sk, the verifier's reading) | none | **reached** | must |
 | `image-alternatives` | 0 (30 met proposals, not confirmed) | 4 (+ nay.sk, sme.sk) | none | not reached: no confirmed met | should |
 | `form-labels` | 0 (37 met proposals, not confirmed) | 3 (+ autobazar.eu) | none | not reached: no confirmed met, 4 not met | should |
-| `keyboard` (v4) | 10 | 5 | After three reviews' fixes (lightness floor, decision 8): 8 of the 10 confirmed met pass. gov.uk fails on its 3 feedback buttons, whose focus is a yellow fill over a pale panel (ΔL\* about 10) and a bottom bar 2 px thicker: under the floor, and beyond the 14 stops the verifier sampled. **Needs a person.** ikea.com is `error` (stops it couldn't judge). All 5 not met fail. Each visit 33–58 s | not reached | should |
+| `keyboard` (v4) | 10 | 5 | none. After four reviews' fixes (decision 8), 8 of the 10 confirmed met pass, gov.uk included (its feedback buttons' yellow fill counts by colour); ikea.com and pravda.sk are `error` (stops the page rendered again or the probe had no time left to look at); all 5 not met fail; none came out `manual`. Each visit 33–58 s | not reached | should |
 | `viewport` (v6) | 5 | 2 | none (nehnutelnosti.sk: below) | not reached: 2 not met | should |
 | `html-lang` (v7) | 1 (europcar.sk, for 3.1.1) | 1 (cas.sk) | none: v5 failed europcar.sk; v7 gives it `error` (can't tell), not a pass | not reached | should |
 
@@ -379,8 +379,9 @@ and pelikan.sk too.
 | europcar.sk | not met | needs a person (the "Auto" tab) | not met: two selects |
 | sme.sk | not met | needs a person (only in the Funding Choices dialog) | not met: the search input and the menu toggle |
 | kaufland.sk | not met ("never reach") | needs a person | not met: a promo popup opened during the run and held Tab between its link and its close button |
-| deque.com, dm.sk, nhs.uk, webaim.org, posta.sk, pravda.sk, bazos.sk | met | confirmed met | met, each |
-| gov.uk | met | confirmed met (14 of 14 sampled stops) | not met on its 3 feedback buttons ("Yes this page is useful"…), stops the verifier didn't sample: a yellow fill over a pale panel (ΔL\* about 10) and a bottom bar 2 px thicker, under the lightness floor (decision 8). **Needs a person**: whether that focus is visible enough is the floor's call |
+| deque.com, dm.sk, nhs.uk, webaim.org, posta.sk, bazos.sk | met | confirmed met | met, each |
+| pravda.sk | met | confirmed met | met on earlier runs; **error** on the last: 3 stops in a block the page rendered again, or past the probe's time |
+| gov.uk | met | confirmed met (14 of 14 sampled stops) | met: its 3 feedback buttons turn from a grey-bordered outline to a yellow fill with a thicker bottom bar, which counts as a whole-control fill by colour (decision 8). The lightness-only floor of the third review failed them |
 | ikea.com/sk | met | confirmed met | **error**: 17 stops the probe couldn't judge (rendered again, or past its time) |
 | ryanair.com | met | confirmed met | **met**: v3 failed its market switcher, whose chevron turns yellow on focus, a change inside the control |
 | design-system.service.gov.uk, a11yproject.com, profesia.sk | met | needs a person (probably met) | met |
@@ -410,7 +411,7 @@ and pelikan.sk too.
   for each); lidl.sk ("…" and WCAG 2.4.4); zara.com; and the 9 unnamed met labels.
 - **image-alternatives:** 4ka.sk, aktuality.sk, pravda.sk, ryanair.com, zara.com, and the 30 met proposals.
 - **form-labels:** zara.com and the 37 met proposals.
-- **keyboard:** gov.uk (its feedback buttons under the lightness floor); lidl.sk; heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
+- **keyboard:** lidl.sk; heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
   different stops: screenshots of the stops the check names show no focus. Also europcar.sk, sme.sk, kaufland.sk,
   design-system.service.gov.uk, a11yproject.com, profesia.sk, bbc.co.uk, aktuality.sk, nehnutelnosti.sk and
   w3.org/WAI. And a re-verification of v4 on every keyboard label.
@@ -577,6 +578,17 @@ couldn't measure.
    - **What colours are measured against.** Colours are composited over what is behind them, so a translucent colour
      counts as the shade it paints. Over a background image anywhere behind the element, the styles aren't trusted
      and only the pixels decide.
+   - **A whole-control fill counts by its colour (fourth review).** GOV.UK's feedback buttons turn from a grey-bordered
+     outline to a yellow fill, about 10 in lightness over their pale panel, and their bottom bar thickens from 3 to
+     5 px. Anyone sighted sees it, and Understanding 2.4.7 accepts a background change. So a change over most of the
+     control's inside (half its area or more), or a bar along one whole side with a fill inside, counts when its colour
+     moves by CIEDE2000 10 or more. Thin rings and lines keep the lightness floor, so yellow rings on white still don't
+     pass. A red button turning blue at the same lightness passes as a fill.
+   - **Borderline goes to a person.** A stop where an eye can tell something changed (CIEDE2000 1 or more on 4 pixels)
+     but no floor is reached gets `manual`, with the largest lightness and colour change. It is never a pass or a
+     fail. That covers a yellow ring on white, a `#f2f2f2` ring (CIEDE2000 3, above what an eye can just tell, so not a
+     confident fail), a translucent grey, a badge or a menu that isn't a ring. Only a stop where nothing noticeable
+     changes fails.
    - **A ring.** On 3 sides of a band reaching 24 px out from the element (fewer where the viewport cuts a side off
      outside, never under 2), the change must run along the side. It must span as many columns (top and bottom) or
      rows (left and right) as the side's straight, visible run, at least half the side and never under 4 px. A round
