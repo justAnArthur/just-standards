@@ -96,13 +96,27 @@ export const IMPRINT = /impressum|imprint|legal notice|o nás|o nas|o-nas|about|
  */
 const IMPRINT_TEXT =
   /impressum|imprint|anbieterkennzeichnung|legal notice|legal info(?:rmation)?|site notice|company (?:info(?:rmation)?|details)|mentions légales|aviso legal|note legali|colofon|prevádzkovateľ|údaje o (?:spoločnosti|firme|společnosti)|um okkum/
-/** The same by a link's path: a segment of its own (`/impressum`, `/legal-notice`), not a word inside one (`/impressum/autor-1`). */
-const IMPRINT_PATH = /\/(?:impressum|imprint|legal-notice|site-notice|mentions-legales|aviso-legal|note-legali|colofon)\/?$/
+/**
+ * The same by a link's path: a last segment of its own, with or without a file extension (`/impressum`,
+ * `/en/legal-notice.html`, `/imprint.php`), not a word inside one (`/impressum/autor-1`).
+ */
+const IMPRINT_PATH = /\/(?:impressum|imprint|legal-notice|site-notice|mentions-legales|aviso-legal|note-legali|colofon)(?:\.[a-z]{2,5})?\/?$/
 /** An about page, by a link's whole text ("About us", "O nás"), never "more about our process". */
 const ABOUT_TEXT =
-  /^(?:about(?: us| [\p{L}\d.-]+)?|o nás|o nas|o spoločnosti|o společnosti|o firme|über uns|qui sommes-nous|à propos|chi siamo|sobre nosotros|over ons|om oss)$/u
-/** The same by a link's path: its last segment (`/about`, `/about-us/`, `/o-nas`), never an article that says "about". */
-const ABOUT_PATH = /\/(?:about(?:-us)?|o-nas|o-spolocnosti|o-spolecnosti|o-firme|ueber-uns|uber-uns|a-propos|chi-siamo|over-ons|om-oss)\/?$/
+  /^(?:(?:viac|více|mehr|more) )?(?:about(?: us| the company| [\p{L}\d.-]+)?|o nás(?: a kontakt)?|o nas|o spoločnosti|o společnosti|o firme|über uns|qui sommes-nous|à propos|chi siamo|sobre nosotros|over ons|om oss)$/u
+/**
+ * The same by a link's path: its last segment, with or without a file extension (`/about`, `/about-us/`, `/o-nas.html`,
+ * `/about/company`), never an article that says "about".
+ */
+const ABOUT_PATH =
+  /\/(?:about(?:-us)?|about\/(?:us|company)|o-nas|o-spolocnosti|o-spolecnosti|o-firme|ueber-uns|uber-uns|a-propos|chi-siamo|over-ons|om-oss)(?:\.[a-z]{2,5})?\/?$/
+
+/** A link's text without the arrows and punctuation around it: "About Us »" reads "about us". */
+const bare = (text: string) =>
+  text
+    .replace(/[^\p{L}\d\s.-]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 /** The patterns that hold for a page in `lang`: its own and the universal ones, or every language when it is unknown. */
 export function wordsFor(words: Words, lang: string | undefined) {
@@ -223,7 +237,7 @@ function imprintOf(links: Link[], host: string) {
   const tests: ((link: Link) => boolean)[] = [
     link => IMPRINT_TEXT.test(link.text),
     link => IMPRINT_PATH.test(pathOf(link.href)),
-    link => ABOUT_TEXT.test(link.text.trim()),
+    link => ABOUT_TEXT.test(bare(link.text)),
     link => ABOUT_PATH.test(pathOf(link.href)),
   ]
   for (const test of tests) {
