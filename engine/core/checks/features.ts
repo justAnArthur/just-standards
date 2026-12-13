@@ -195,6 +195,20 @@ const COUNTRIES = new Set<string>(Jurisdiction.options)
 /** A ccTLD's country: the ones that differ from their code, else the code itself when it is a known jurisdiction. */
 const TLD_COUNTRY: Record<string, Jurisdiction> = { uk: 'gb', gr: 'gr', el: 'gr' }
 
+/** The states outside the EU where EU single-market law applies too, through the EEA Agreement (the e-Commerce Directive, the GDPR). */
+const EEA_ONLY = new Set<string>(['is', 'li', 'no'])
+
+/**
+ * Two-letter domains that say nothing about a country: ccTLDs sold to anyone and used as generic ones (`.io`, `.co`,
+ * `.ai`, `.me`, `.tv`…), and those of territories inside the EU that are not a member state's own code (Åland, the
+ * French outermost regions).
+ */
+const NOT_A_COUNTRY = new Set([
+  ...['ac', 'ag', 'ai', 'am', 'as', 'bz', 'cc', 'cd', 'co', 'cx', 'dj', 'fm', 'gg', 'gl', 'gs', 'io', 'la', 'ly', 'me', 'ms', 'mu', 'nu'],
+  ...['sc', 'sh', 'so', 'st', 'tk', 'to', 'tv', 'vc', 'vg', 'ws'],
+  ...['ax', 'gf', 'gp', 'mf', 'mq', 're', 'yt'],
+])
+
 /** Languages spoken as a national language in one jurisdiction only; the others (en, de, fr, es, pt, nl, it, sv, el) say nothing about the country. */
 const LANGUAGE_COUNTRY: Record<string, Jurisdiction> = {
   sk: 'sk',
@@ -294,6 +308,12 @@ export interface JurisdictionFound {
   country?: Jurisdiction
   /** The country the imprint's address gives, for national items that aren't about the imprint. */
   imprint?: Jurisdiction
+  /**
+   * Whether the site is outside the EU and the EEA beyond doubt, for items whose law binds only operators established
+   * there: no signal points into them, and a country's domain outside them does, or signals of two other kinds. The
+   * imprint never counts towards it (O7: such an item is about the imprint), though an EU address rules it out.
+   */
+  outside: boolean
   signals: JurisdictionSignal[]
   /** What was read, whether or not it points anywhere: the host and the page's declared language. */
   seen: { host: string; language?: string }
@@ -317,7 +337,9 @@ function tldSignal(host: string): JurisdictionSignal | undefined {
   const tld = host.split('.').pop()?.toLowerCase() ?? ''
   if (tld === 'eu') return signalOf('tld', '.eu', undefined, true)
   const country = TLD_COUNTRY[tld] ?? (COUNTRIES.has(tld) && tld !== 'eu' ? (tld as Jurisdiction) : undefined)
-  return country ? signalOf('tld', `.${tld}`, country) : undefined
+  if (country) return signalOf('tld', `.${tld}`, country)
+  // another country's domain (.jp, .br, .nz): outside the EU, though no item names its law
+  return /^[a-z]{2}$/.test(tld) && !NOT_A_COUNTRY.has(tld) ? signalOf('tld', `.${tld}`, undefined, false) : undefined
 }
 
 function languageSignal(tag: string | undefined): JurisdictionSignal | undefined {
@@ -397,6 +419,9 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
   const eu = signals.some(signal => signal.eu) ? 'yes' : signals.length ? 'no' : 'unclear'
   const inside = new Set(signals.filter(signal => signal.eu).map(signal => signal.signal))
   const confident = eu === 'yes' && !signals.some(signal => !signal.eu) && (inside.has('address') || inside.size >= 2)
+  const beyond = signals.filter(signal => signal.signal !== 'address')
+  const outsideKinds = new Set(beyond.map(signal => signal.signal))
+  const outside = !signals.some(signal => signal.eu || (signal.country && EEA_ONLY.has(signal.country))) && (outsideKinds.has('tld') || outsideKinds.size >= 2)
   // one address country is the imprint's; several (a chain's branches) name none
   // confident (R12): the national ccTLD with a language or currency of the same country, never the imprint (O7)
   const tld = signals.find(signal => signal.signal === 'tld' && signal.country)
@@ -413,6 +438,7 @@ export async function detectJurisdiction(url: string, html: string): Promise<Jur
     confident,
     ...(country ? { country } : {}),
     ...(imprint ? { imprint } : {}),
+    outside,
     signals,
     seen: { host, ...(language ? { language } : {}) },
     evidence,
@@ -424,6 +450,22 @@ export async function jurisdictionOf(asset: Asset): Promise<JurisdictionFound | 
   if (!asset.url) return undefined
   const home = await homeOf(asset.url)
   return home && detectJurisdiction(home.url, home.html)
+}
+
+/**
+ * On the anonymous scan, the `na` outcome for an EU item whose law binds only operators established in the EU or the
+ * EEA (`jurisdiction_by: establishment`, as the e-Commerce Directive's Art. 5 through its Art. 3), on a site outside
+ * them beyond doubt. Unsure, it applies (R12). A business that adopts the item has it checked.
+ */
+export async function establishmentNotApplicable(item: Pick<LoadedItem, 'jurisdictions' | 'jurisdiction_by'>, asset: Asset): Promise<Outcome | undefined> {
+  if (item.jurisdiction_by !== 'establishment' || !item.jurisdictions?.includes('eu')) return undefined
+  const found = await jurisdictionOf(asset)
+  if (!found?.outside) return undefined
+  return {
+    state: 'na',
+    reason: 'jurisdiction',
+    evidence: `not applicable: the law binds operators established in the EU or the EEA, and the site is outside them (${found.evidence})`,
+  }
 }
 
 /**

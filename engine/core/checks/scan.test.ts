@@ -160,6 +160,28 @@ describe('scan', () => {
     expect(adopted.state).toBe('pass')
   })
 
+  test('an item whose law binds only operators established in the EU is left out on the scan of a site outside it, checked where unsure', async () => {
+    const abroad = site({ '/': '<!doctype html><html lang="en-US"><body><h1>Car hire in Boston</h1><p>From 40 USD a day.</p></body></html>' })
+    try {
+      // the national item's check, with the EU's jurisdiction bound by establishment
+      const national = scanItems(packs).find(entry => entry.key === 'scanned/national')!
+      const item = { ...national, key: 'scanned/established', jurisdictions: ['eu' as const], jurisdiction_by: 'establishment' as const }
+      const scanOf = async (target: string) => {
+        const asset = { id: 'site', kind: 'website' as const, url: target }
+        const business = { id: 'scan', name: 'scan', assets: [asset], packs: ['scanned'], waivers: [] }
+        return checkCell(business, { asset, item }, undefined, { ai: { model: SCAN_MODEL, budget: noBudget('none') } })
+      }
+      expect(await scanOf(abroad.url)).toMatchObject({ state: 'na', reason: 'jurisdiction' })
+      // the test site says nothing about its country: unsure, EU-wide items apply (R12)
+      expect((await scanOf(url)).state).toBe('pass')
+      // a business that adopts it has it checked wherever it is
+      const asset = { id: 'site', kind: 'website' as const, url: abroad.url }
+      expect((await checkCell({ id: 'acme', name: 'Acme', assets: [asset], packs: ['scanned'], waivers: [] }, { asset, item })).state).toBe('pass')
+    } finally {
+      abroad.server.stop(true)
+    }
+  })
+
   test('without a budget set, AI-judged items pause rather than spend', async () => {
     const restoreBudget = setEnv({ STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '' })
     try {

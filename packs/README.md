@@ -150,7 +150,9 @@ basis:
 
 ### Jurisdictions
 
-`jurisdictions` names where the law an item follows applies: `eu` (every member state), or a country in lower case (`de`, `sk`, `us`), with a subdivision where its own law differs (`us-ca`). Every Lawful item names them; an item without them applies everywhere. A site's jurisdiction will be detected, never set: from its imprint, its domain, its language and its currency, with a national item applying only when the detection is sure. Until that detection lands the engine doesn't read the field, and a Lawful item applies to every site, as before.
+`jurisdictions` names where the law an item follows applies: `eu` (every member state), or a country in lower case (`de`, `sk`, `us`), with a subdivision where its own law differs (`us-ca`). Every Lawful item names them; an item without them applies everywhere. A site's jurisdiction is detected, never set: from its imprint, its domain, its language and its currency. On the anonymous scan, national items are not switched on yet (`na`, with the reason `jurisdiction`), and EU-wide items apply on every site where the detection is unsure. A business that adopts an item has it checked wherever it is.
+
+`jurisdiction_by` says what brings a site under that law: `audience` (the default), the people it serves, as the GDPR (Art. 3(2)) and consumer law reach a site from abroad; or `establishment`, only where its operator is established, as the e-Commerce Directive's Art. 5 binds providers established in a member state (its Art. 3). On the anonymous scan an `establishment` item of `eu` is `na` on a site outside the EU and the EEA beyond doubt: no signal points into them, and a country's domain outside them does (`.uk`, `.ch`, `.jp`), or signals of two other kinds do (`en-US` and prices in USD). The imprint never counts towards it, since such an item is about the imprint.
 
 ### Where and how often it runs
 
