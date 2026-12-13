@@ -130,6 +130,11 @@ const site = serve({
   '/untabbable/': html(
     `<style>a:focus-visible{outline:3px solid #1a5fb4}</style><header><nav><a href="/login" tabindex="-1">Sign in</a> <a href="/fleet">Fleet</a></nav></header><main><h1>Cars</h1></main>`,
   ),
+  // a "ring" a shade off the white page: a change nobody sees
+  '/faint/': html(
+    `<style>a{outline:none}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #f2f2f2}</style>
+     <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>Cars</h1></main>`,
+  ),
   // more stops than the first half of the Tab budget, every one ringed by its wrapper
   '/many/': ringed('p{margin:4px}', 60),
   // a consent message in a frame that holds focus: nothing past it is ever reached
@@ -185,6 +190,12 @@ describe.skipIf(!available)('keyboard', () => {
     expect(await checkItem('accessibility/keyboard', site.url('/untabbable/'))).toMatchObject({
       state: 'fail',
       evidence: expect.stringContaining('never reach "Sign in" (a)'),
+    })
+  })
+  test('junk: a ring a shade off the background, under 3:1, is no visible focus', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/faint/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
     })
   })
   test('every stop the engine records has its ring looked for, not only the first 40', async () => {

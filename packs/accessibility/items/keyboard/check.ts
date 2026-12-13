@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core'
 import type { Context, Focus, Outcome, Visit } from 'just-standards/sdk'
+import { pngPixels } from 'just-standards/sdk/image'
 import { closeBanner } from 'just-standards/sdk/probe'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from 'just-standards/sdk/dom'
 
@@ -207,6 +208,33 @@ function focusedBox() {
 
 type Clip = { x: number; y: number; width: number; height: number }
 
+/**
+ * The contrast a pixel's colour must change by to show focus: 3:1, WCAG 2.4.13's floor between the focused and unfocused
+ * states (and 1.4.11's for what is not text). WCAG 2.4.7 sets none; a change nobody can see shows nothing.
+ */
+const VISIBLE_CONTRAST = 3
+
+/** WCAG's relative luminance of an sRGB colour. */
+function luminance(red: number, green: number, blue: number) {
+  const linear = (channel: number) => {
+    const c = channel / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+}
+
+/** How many pixels change between two screenshots of one clip by at least VISIBLE_CONTRAST. */
+function visiblyChanged(before: Buffer, after: Buffer) {
+  if (before.equals(after)) return 0
+  const [a, b] = [pngPixels(before), pngPixels(after)]
+  let count = 0
+  for (let i = 0; i < a.rgba.length; i += 4) {
+    const [one, two] = [luminance(a.rgba[i]!, a.rgba[i + 1]!, a.rgba[i + 2]!), luminance(b.rgba[i]!, b.rgba[i + 1]!, b.rgba[i + 2]!)]
+    if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) >= VISIBLE_CONTRAST) count++
+  }
+  return count
+}
+
 /** The box itself, inside the viewport. */
 function insideOf(box: Clip & { vw: number; vh: number }): Clip {
   const left = Math.max(0, Math.floor(box.x))
@@ -283,7 +311,9 @@ async function drawRing(page: Page) {
   if (band.length < 2) return
   // and the element's own box: an icon or a word inside it that changes colour shows focus on it too
   const inside = insideOf(box)
-  const shoot = () => Promise.all([...band, inside].map(clip => page.screenshot({ clip, animations: 'disabled', caret: 'hide' })))
+  const clips = [...band, inside]
+  // one screenshot pixel per CSS pixel, so the floors below are in CSS pixels
+  const shoot = () => Promise.all(clips.map(clip => page.screenshot({ clip, animations: 'disabled', caret: 'hide', scale: 'css' })))
   const focused = await shoot()
   await page.evaluate(() => {
     // the element focus is on, inside a web component's shadow root too: the engine records that one, not its host
@@ -293,9 +323,13 @@ async function drawRing(page: Page) {
     held?.blur?.()
   })
   const blurred = await shoot()
-  const changed = blurred.filter((shot, i) => !shot.equals(focused[i] as Buffer))
-  const sides = changed.filter(shot => shot !== blurred[band.length]).length
-  let ring = sides >= Math.min(SIDES, band.length) || changed.includes(blurred[band.length] as Buffer)
+  // a side shows a ring when a line of it as long as the side changes visibly; the inside, when a line across it does
+  const shown = clips.map(
+    (clip, i) =>
+      visiblyChanged(focused[i] as Buffer, blurred[i] as Buffer) >= (i < band.length ? Math.max(clip.width, clip.height) : Math.min(clip.width, clip.height)),
+  )
+  const sides = shown.slice(0, band.length).filter(Boolean).length
+  let ring = sides >= Math.min(SIDES, band.length) || shown[band.length] === true
   if (ring) {
     await page.waitForTimeout(STILL_MS)
     const later = await shoot()
