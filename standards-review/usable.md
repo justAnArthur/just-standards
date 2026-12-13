@@ -243,7 +243,7 @@ Plus `axe-rules.test.ts`: every rule the engine runs belongs to exactly one item
 |---|---|---|---|
 | `image-alternatives`, `form-labels`, `keyboard`, `viewport`, `html-lang` | `should` in v1, back to `must` when each has 5 confirmed met and 5 confirmed not-met labels with no false "not met" (section 3) | severity | same |
 | `keyboard` | looks for a ring once the element is at rest: after a smooth scroll (orange.sk, telekom.sk) or a carousel's scripted slide. Looks at every stop the engine records, not 40 of 80 (alza.sk). Marks the focused element inside a web component, not its host (ikea.com). Counts a change inside the control's own box, such as an icon turning colour (ryanair.com). Leaves the page at the top with its header settled before the engine's Tab run (deque.com). Doesn't take a shortcut link parked beside the page, or a roving-tabindex group's other options, for header controls (martinus.sk). A stop the page rendered again after the probe looked at it is `error`, not "no visible focus" (lidl.sk). The cookie banner's own focus is on `manual:`. 9 new tests, each failing on v3 | fixed-false-positive | 3 → 4 |
-| `html-lang` | judges the language a page uses most (WCAG 3.1.1, "the language which is used most"), counting each language's own common words alike: passes when the declared language writes at least as many, fails at twice as many for another, and between the two is an `error`, never a pass. A short English passage on a Slovak page is 3.1.2, a person's | fixed-false-positive | 5 → 7 (the crawl change made it 6) |
+| `html-lang` | judges the language a page uses most (WCAG 3.1.1, "the language which is used most"), weighing the declared language against every other the detector knows (bar its close neighbours), even when it wins the detector, and counting each language's own common words alike: passes when the declared language writes at least as many, fails at twice as many for another, and between the two is an `error`, never a pass. A short English passage on a Slovak page is 3.1.2, a person's | fixed-false-positive | 5 → 7 (the crawl change made it 6) |
 | SDK | `languageWords(text, a, b)`: the occurrences of each language's common words the other lacks, the same evidence for both (an alphabet's letters were dropped after review: English has none of its own to weigh against Slovak's); `pngPixels(bytes)` reads a screenshot's pixels; `detectLanguage` unchanged | `feat(sdk)` | — |
 | `markup` | `label-content-name-mismatch` left to a person; WCAG 2.5.3 on `manual:` (decision 3) | fixed-false-positive | 1 → 3 (the crawl change made it 2) |
 | `contrast`, `control-names`, `image-alternatives`, `form-labels` | recipes: a failure inside the cookie banner counts and is fixed in the consent tool; hiding the banner from the checker is forbidden (decision 2) | editorial | same |
@@ -289,7 +289,7 @@ The bar: zero false "not met" on at least 5 confirmed met and 5 confirmed not-me
 | `control-names` | 8 | 8 (+ sportisimo.sk, the verifier's reading) | none | **reached** | must |
 | `image-alternatives` | 0 (30 met proposals, not confirmed) | 4 (+ nay.sk, sme.sk) | none | not reached: no confirmed met | should |
 | `form-labels` | 0 (37 met proposals, not confirmed) | 3 (+ autobazar.eu) | none | not reached: no confirmed met, 4 not met | should |
-| `keyboard` (v4) | 10 | 5 | none, re-run after review's floor and time budget (each visit 33–58 s); v3 had false "not met" on alza.sk and ryanair.com, now fixed | not reached: v4 needs re-verifying, and 4 sites the verifier read as met still fail on stops it didn't sample (below) | should |
+| `keyboard` (v4) | 10 | 5 | none. After both reviews' fixes, 8 of the 10 confirmed met pass and 2 are `error` (ikea.com, pravda.sk: stops the page rendered again or the probe had no time left to look at; alza.sk, read as met by the verifier, too); all 5 not met fail; each visit 33–58 s. v3 had false "not met" on alza.sk and ryanair.com | not reached: v4 needs re-verifying, and 4 sites the verifier read as met still fail on stops it didn't sample (below) | should |
 | `viewport` (v6) | 5 | 2 | none (nehnutelnosti.sk: below) | not reached: 2 not met | should |
 | `html-lang` (v7) | 1 (europcar.sk, for 3.1.1) | 1 (cas.sk) | none: v5 failed europcar.sk; v7 gives it `error` (can't tell), not a pass | not reached | should |
 
@@ -375,7 +375,7 @@ and pelikan.sk too.
 | orange.sk | not met | disagrees: met (14 of 14) | not met: the carousel's tab links ("Samsung Galaxy A57"…), stops 28–32, beyond the 14 the verifier sampled; identical focused and blurred screenshots. **Needs a person** |
 | telekom.sk | not met | disagrees: met (14 of 14) | not met: the header's menu buttons ("Vianoce", a second Tab stop under each link); identical full-width screenshots focused and blurred. **Needs a person** |
 | martinus.sk | not met ("never reach") | disagrees: met (navigation and a field reached) | the "never reach" is fixed (shortcut links parked at x=-1974 and a roving-tabindex theme switch were taken for targets); still not met: Tab lands on banner-carousel slides at x=-1477 and -857, still off screen 1.2 s later. **Needs a person** |
-| lidl.sk | not met | disagrees: met (14 of 14) | v4 before review: **error** (the recommendations block re-renders between the probe's look and the Tab run). After review's 3:1 floor: **not met**: the category tiles draw a 2 px blue ring that sits on a red-pink image along most of its length, under 3:1 there, and clears it only on the white bottom edge (decision 8; WCAG 1.4.11 asks 3:1 against adjacent colours for a focus indicator). **Needs a person** |
+| lidl.sk | not met | disagrees: met (14 of 14) | **error**: stops in blocks the page renders again, or that the probe had no time left to look at, couldn't be judged. Under the first review's 3:1 floor it failed on its tiles' blue ring over a red image; the ΔE floor (decision 8) counts that ring. **Needs a person** |
 | europcar.sk | not met | needs a person (the "Auto" tab) | not met: two selects |
 | sme.sk | not met | needs a person (only in the Funding Choices dialog) | not met: the search input and the menu toggle |
 | kaufland.sk | not met ("never reach") | needs a person | not met: a promo popup opened during the run and held Tab between its link and its close button |
@@ -408,7 +408,7 @@ and pelikan.sk too.
   for each); lidl.sk ("…" and WCAG 2.4.4); zara.com; and the 9 unnamed met labels.
 - **image-alternatives:** 4ka.sk, aktuality.sk, pravda.sk, ryanair.com, zara.com, and the 30 met proposals.
 - **form-labels:** zara.com and the 37 met proposals.
-- **keyboard:** lidl.sk (its tiles' ring under 3:1 on their image, decision 8); heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
+- **keyboard:** lidl.sk; heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
   different stops: screenshots of the stops the check names show no focus. Also europcar.sk, sme.sk, kaufland.sk,
   design-system.service.gov.uk, a11yproject.com, profesia.sk, bbc.co.uk, aktuality.sk, nehnutelnosti.sk and
   w3.org/WAI. And a re-verification of v4 on every keyboard label.
@@ -464,8 +464,9 @@ What the runs showed about the engine:
   failing nodes (selector, HTML, ratio) with the verdict lets a verifier check a label against what the check saw.
   This belongs with the recorded corpus (row 9).
 - **E14. The style comparison counts any change as focus.** `describeFocus` reports `changes: true` for any style that
-  differs, a background a shade off included. The probe now holds pixels to 3:1 (decision 8). The engine's snapshot
-  should apply the same floor: a colour change below 3:1, or a 0.5 px outline, is no visible focus.
+  differs, a background a shade off included. The keyboard probe now judges styles and pixels by one floor, a colour
+  difference of ΔE 15 (decision 8), and no longer relies on the engine's flag. The engine's snapshot should apply the
+  same floor, so other items reading `changes` get it too.
 - **E4. Focus not obscured (WCAG 2.4.11).** `Focus` records `shown` (a box in the viewport) but not whether another
   element covers it. Add `obscured: boolean`, from `elementFromPoint` at the box's corners and centre being neither the
   element nor inside it (the cookie banner closed first). Then proposal P1.
@@ -545,15 +546,27 @@ couldn't measure.
    seed it with the confirmed labels in section 3 only, one entry per site, item and page. The labels a person still
    has to settle wait for that person. The 46 sites are a starting list, not labels.
 
-8. **What counts as a visible change of focus (after review, 2026-12-13).** WCAG 2.4.7 asks for a visible focus
-   indicator and sets no size or contrast, so one changed pixel counted. Never passing what can't be seen means taking
-   a floor, and WCAG's own is 2.4.13 Focus Appearance (AAA): the indicator changes by at least 3:1 between the focused
-   and unfocused states. The check takes that contrast, and a smaller area than 2.4.13's 2 px perimeter, because it
-   judges 2.4.7, not AAA. A pixel counts when its colour changes by 3:1. A ring needs, on 3 sides of a band reaching 24 px
-   out from the element, a 1 CSS px line of such pixels as long as the element's own side (a field's box draws its ring
-   around the input: ryanair.com). A transparent control (a custom radio) is looked at on its label or wrapper. A change inside the control needs a 1 px line across its shorter side. Text selection's light
-   highlight no longer counts as focus. A ring a shade off the page fails (`junk` test).
-   The engine's own style comparison still counts any style change as focus (E14).
+8. **What counts as a visible change of focus (after two reviews, 2026-12-13).** WCAG 2.4.7 asks for a visible
+   focus indicator and sets no measure, so at first one changed pixel counted.
+   - The first floor was 2.4.13's (AAA): 3:1 luminance contrast between the focused and unfocused states. Applied to
+     every stop, it failed confirmed-met sites whose focus anyone sees. nhs.uk's pale blue search button turns yellow
+     with a dark bar: 1.1:1 and 2.2:1. GOV.UK's yellow focus is 1.1:1 against white. Luminance contrast doesn't
+     measure hue, so it can't be the test of "visible".
+   - The floor is now a colour difference, CIE76 ΔE of at least 15, about six times what an eye can just tell apart.
+     It is the same for pixels and for styles. A ring a shade off a white page (#f2f2f2, ΔE 4.5) fails, whether the
+     control's own outline (`junk` test) or a wrapper's; the NHS and GOV.UK yellows are ΔE 85 to 89.
+   - A pixel counts when its colour moves that far. A ring needs, on 3 sides of a band reaching 24 px out from the
+     element, a 1 CSS px line of such pixels as long as the straight, visible run of the element's side. A pill's
+     rounded ends and anything off screen are left out. A side whose outside the viewport cuts off isn't required
+     (a page-wide link), but at least 2 sides must change. A change inside the control needs a line across its
+     shorter side. A transparent control (a custom radio) is looked at on its label or wrapper.
+   - Styles: a focused colour counts when it differs that much from its unfocused value: an outline or shadow from
+     what is behind it; a border, background or text colour from its own unfocused value; an added underline in a
+     colour that far from the background. It is checked on the element, its parent and its first child, and only
+     while the element is in view. A style change below the floor, or on an element off screen, shows nothing.
+   - A stop that neither pixels nor styles show is "no visible focus" if the probe looked at it, and `error` if not.
+     The engine's own style comparison (E14) is no longer relied on.
+
 9. **The probe's time (after review).** The visit is cut off at 90 s. The probe looks for rings for at most 45 s,
    waiting up to 1 s per stop for it to come to rest. A stop it couldn't judge is `error`, never a pass or a fail.
    That covers a stop still moving after that second, one whose blurred shots don't hold still, and one left when
