@@ -135,6 +135,32 @@ const site = serve({
     `<style>a{outline:none}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #f2f2f2}</style>
      <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>Cars</h1></main>`,
   ),
+  // links that never stop moving (a news ticker), ringed by their wrappers: nothing the pixels can settle, and too many to wait on
+  '/ticker/': html(
+    `<style>a{outline:none}.ring{display:inline-block;padding:3px}.ring:focus-within{box-shadow:0 0 0 3px #1a5fb4}.tick{position:relative}</style>
+     <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>News</h1>${Array.from({ length: 80 }, (_, i) => `<p class="tick"><span class="ring"><span><a href="/news/${i}">News ${i}</a></span></span></p>`).join('')}</main>
+     <script>
+       const ticks = [...document.querySelectorAll('.tick')]
+       const step = now => { for (const tick of ticks) tick.style.left = 20 + 20 * Math.sin(now / 90) + 'px'; requestAnimationFrame(step) }
+       requestAnimationFrame(step)
+     </script>`,
+  ),
+  // a booking field: the input sits inside a padded box, and the box draws the ring 16 px out from the input
+  '/field/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}body{background:#073590}.field{display:inline-block;padding:16px 18px;background:#fff;border:2px solid #fff;border-radius:4px}.field:focus-within{border-color:#073590;box-shadow:0 0 0 2px #fff}.field input{border:0;outline:none;font:16px sans-serif}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><form><label class="field">From <span><input name="from" value="Bratislava"></span></label></form></main>`,
+  ),
+  // a custom radio: a transparent input over its circle, its label laid out by its children (no box of its own), the pill
+  // around both drawing the ring
+  '/pill/': html(
+    `<style>a:focus-visible{outline:3px solid #1a5fb4}.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:2px solid transparent;border-radius:20px}.pill:focus-within{border-color:#1a5fb4}.pill span{position:relative;width:24px;height:24px}.pill input{position:absolute;inset:0;margin:0;opacity:0}.pill i{display:block;width:20px;height:20px;border:2px solid #333;border-radius:50%}.pill label{display:contents}</style>
+     <header><nav><a href="/fleet">Fleet</a></nav></header><main><h1>Book</h1><form><div class="pill"><span><input type="radio" name="trip" id="return" checked><i></i></span><label for="return">Return trip</label></div></form></main>`,
+  ),
+  // a thin ring a wrapper draws close around the link: shorter than the band, which reaches 24 px past each corner
+  '/thin/': html(
+    `<style>a{outline:none}.ring{display:inline-block}.ring:focus-within{outline:1px solid #1a5fb4;outline-offset:3px}</style>
+     <header><nav><span class="ring"><span><a href="/fleet">Fleet</a></span></span></nav></header><main><h1>Cars</h1></main>`,
+  ),
   // more stops than the first half of the Tab budget, every one ringed by its wrapper
   '/many/': ringed('p{margin:4px}', 60),
   // a consent message in a frame that holds focus: nothing past it is ever reached
@@ -177,7 +203,7 @@ describe.skipIf(!available)('keyboard', () => {
   test('links the page rendered again after the check looked at them are an error, never "no visible focus"', async () => {
     expect(await checkItem('accessibility/keyboard', site.url('/rerender/'))).toMatchObject({
       state: 'error',
-      evidence: expect.stringContaining('put in by the page after the check looked at their pixels'),
+      evidence: expect.stringContaining('the page put them in after the check looked'),
     })
   })
   test("focus shown by a change inside the control (its icon's colour) is visible focus", async () => {
@@ -197,6 +223,21 @@ describe.skipIf(!available)('keyboard', () => {
       state: 'fail',
       evidence: expect.stringContaining('no visible focus on "Fleet" (a)'),
     })
+  })
+  test('stops that never hold still, more than the time to look at them, are an error, and the visit still finishes', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/ticker/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining("their pixels couldn't be judged"),
+    })
+  }, 150_000)
+  test('a ring the field around an input draws, beyond the input itself, is visible focus', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/field/'))).toMatchObject({ state: 'pass' })
+  })
+  test('a custom radio whose pill draws the ring, its label without a box of its own, shows focus', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/pill/'))).toMatchObject({ state: 'pass' })
+  })
+  test('a 1 px ring drawn close around the control is visible focus: a line as long as its side', async () => {
+    expect(await checkItem('accessibility/keyboard', site.url('/thin/'))).toMatchObject({ state: 'pass' })
   })
   test('every stop the engine records has its ring looked for, not only the first 40', async () => {
     expect((await checkItem('accessibility/keyboard', site.url('/many/'))).state).toBe('pass')
