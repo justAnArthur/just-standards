@@ -23,6 +23,9 @@ const config: NextConfig = {
     ]
   },
   experimental: {
+    // an address no route matches gets the site's own styled not-found page (app/global-not-found.tsx): there is no
+    // root layout above the site's and the app's
+    globalNotFound: true,
     // The Turbopack dev cache grows by gigabytes; keep it off.
     turbopackFileSystemCacheForDev: false,
   },

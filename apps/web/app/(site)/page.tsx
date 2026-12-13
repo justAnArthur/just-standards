@@ -3,7 +3,6 @@ import { siteData } from './_data/index.ts'
 import { Chrome } from './_ui/chrome.tsx'
 import { Footer } from './_ui/footer.tsx'
 import { Areas } from './_ui/landing/areas.tsx'
-import { Evidence } from './_ui/landing/evidence.tsx'
 import { Faq } from './_ui/landing/faq.tsx'
 import { Globe } from './_ui/landing/globe.tsx'
 import { Hero } from './_ui/landing/hero.tsx'
@@ -25,7 +24,6 @@ export default function Checker() {
         <How />
         <Areas data={data} />
         <Globe data={data} />
-        <Evidence />
         <Price />
         <Faq />
         <Last />
