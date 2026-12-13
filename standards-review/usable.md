@@ -13,9 +13,9 @@ Scope: the one pack of the Usable area, `accessibility` (version 6 → 7, then 8
 | names | `alt-text` | should | the crawl's `<img>` alt text: missing and junk | kept; now requires `image-alternatives` |
 | forms | `form-labels` | should (must until v8) | axe `label`, `select-name`, 5 pages | new (from `axe`) |
 | forms | `input-purpose` | should | axe `autocomplete-valid`, 5 pages | new (from `axe`) |
-| markup | `markup` | should | axe ARIA, list, table, language-of-parts and inline-spacing rules, 5 pages | new (from `axe`); v2 leaves label-in-name to a person |
+| markup | `markup` | should | axe ARIA, list, table, language-of-parts and inline-spacing rules, 5 pages | new (from `axe`); v3 leaves label-in-name to a person |
 | media | `media` | should | axe `no-autoplay-audio`, `meta-refresh`, `blink`, `marquee`, 5 pages | new (from `axe`) |
-| page | `html-lang` | should (must until v8) | the crawl's `<html lang>` against the language the page writes most | kept, v6 |
+| page | `html-lang` | should (must until v8) | the crawl's `<html lang>` against the language the page writes most; can't tell is an error | kept, v7 |
 | page | `viewport` | should (must until v8) | the crawl's pages read again as a phone: device width, zoom allowed | kept, v4 (a script now) |
 | interaction | `keyboard` | should (must until v8) | Tab through the home page's header and forms, visible focus (styles, then pixels), no trap | kept, v4 |
 | interaction | `focusable-content` | should | axe scrollable regions, frames, aria-hidden focus, nested controls, bypass, 5 pages | new (from `axe`) |
@@ -243,9 +243,9 @@ Plus `axe-rules.test.ts`: every rule the engine runs belongs to exactly one item
 |---|---|---|---|
 | `image-alternatives`, `form-labels`, `keyboard`, `viewport`, `html-lang` | `should` in v1, back to `must` when each has 5 confirmed met and 5 confirmed not-met labels with no false "not met" (section 3) | severity | same |
 | `keyboard` | looks for a ring once the element is at rest: after a smooth scroll (orange.sk, telekom.sk) or a carousel's scripted slide. Looks at every stop the engine records, not 40 of 80 (alza.sk). Marks the focused element inside a web component, not its host (ikea.com). Counts a change inside the control's own box, such as an icon turning colour (ryanair.com). Leaves the page at the top with its header settled before the engine's Tab run (deque.com). Doesn't take a shortcut link parked beside the page, or a roving-tabindex group's other options, for header controls (martinus.sk). A stop the page rendered again after the probe looked at it is `error`, not "no visible focus" (lidl.sk). The cookie banner's own focus is on `manual:`. 9 new tests, each failing on v3 | fixed-false-positive | 3 → 4 |
-| `html-lang` | fails a page only when another language also writes most of its words, menus and listings counted (WCAG 3.1.1, "the language which is used most"). An English passage on a Slovak page is 3.1.2, a person's (europcar.sk) | fixed-false-positive | 5 → 6 |
-| SDK | `languageWords(text, a, b)`: the words only one of two languages explains, by its common words or a letter only its alphabet has; `detectLanguage` unchanged | `feat(sdk)` | — |
-| `markup` | `label-content-name-mismatch` left to a person; WCAG 2.5.3 on `manual:` (decision 3) | fixed-false-positive | 1 → 2 |
+| `html-lang` | judges the language a page uses most (WCAG 3.1.1, "the language which is used most"), counting each language's own common words alike: passes when the declared language writes at least as many, fails at twice as many for another, and between the two is an `error`, never a pass. A short English passage on a Slovak page is 3.1.2, a person's | fixed-false-positive | 5 → 7 (the crawl change made it 6) |
+| SDK | `languageWords(text, a, b)`: the occurrences of each language's common words the other lacks, the same evidence for both (an alphabet's letters were dropped after review: English has none of its own to weigh against Slovak's); `pngPixels(bytes)` reads a screenshot's pixels; `detectLanguage` unchanged | `feat(sdk)` | — |
+| `markup` | `label-content-name-mismatch` left to a person; WCAG 2.5.3 on `manual:` (decision 3) | fixed-false-positive | 1 → 3 (the crawl change made it 2) |
 | `contrast`, `control-names`, `image-alternatives`, `form-labels` | recipes: a failure inside the cookie banner counts and is fixed in the consent tool; hiding the banner from the checker is forbidden (decision 2) | editorial | same |
 | `form-labels` | `manual:` adds WCAG 3.3.4, 3.3.7 and 3.2.4 (decision 4) | editorial | same |
 
@@ -289,9 +289,9 @@ The bar: zero false "not met" on at least 5 confirmed met and 5 confirmed not-me
 | `control-names` | 8 | 8 (+ sportisimo.sk, the verifier's reading) | none | **reached** | must |
 | `image-alternatives` | 0 (30 met proposals, not confirmed) | 4 (+ nay.sk, sme.sk) | none | not reached: no confirmed met | should |
 | `form-labels` | 0 (37 met proposals, not confirmed) | 3 (+ autobazar.eu) | none | not reached: no confirmed met, 4 not met | should |
-| `keyboard` (v4) | 10 | 5 | none; v3 had false "not met" on alza.sk and ryanair.com, now fixed | not reached: v4 needs re-verifying, and 4 sites the verifier read as met still fail on stops it didn't sample (below) | should |
-| `viewport` (v4) | 5 | 2 | none (nehnutelnosti.sk: below) | not reached: 2 not met | should |
-| `html-lang` (v6) | 1 (europcar.sk, for 3.1.1) | 1 (cas.sk) | none; v5 failed europcar.sk, now fixed | not reached | should |
+| `keyboard` (v4) | 10 | 5 | none, re-run after review's floor and time budget (each visit 33–58 s); v3 had false "not met" on alza.sk and ryanair.com, now fixed | not reached: v4 needs re-verifying, and 4 sites the verifier read as met still fail on stops it didn't sample (below) | should |
+| `viewport` (v6) | 5 | 2 | none (nehnutelnosti.sk: below) | not reached: 2 not met | should |
+| `html-lang` (v7) | 1 (europcar.sk, for 3.1.1) | 1 (cas.sk) | none: v5 failed europcar.sk; v7 gives it `error` (can't tell), not a pass | not reached | should |
 
 ### `contrast` (WCAG 1.4.3, 1.4.1)
 
@@ -366,7 +366,7 @@ and pelikan.sk too.
 
 | Site | Proposed | Verifier | Check now (v4) |
 |---|---|---|---|
-| cas.sk | not met | confirmed not met (the skip link stays at x=-9999) | not met (the same) |
+| cas.sk | not met | confirmed not met (the skip link stays at x=-9999) | not met (the same). One run in three gave `error`: the page was still shifting, so the stop never came to rest to be judged |
 | topky.sk | not met | confirmed not met (the closed off-canvas menu's links) | not met (the same) |
 | datart.sk, nay.sk | not met | confirmed not met (the notice dialog's links; the banner "×", the search button) | not met (the same stops) |
 | slovensko.sk | not met | confirmed not met (13 of 14 stops) | not met |
@@ -375,7 +375,7 @@ and pelikan.sk too.
 | orange.sk | not met | disagrees: met (14 of 14) | not met: the carousel's tab links ("Samsung Galaxy A57"…), stops 28–32, beyond the 14 the verifier sampled; identical focused and blurred screenshots. **Needs a person** |
 | telekom.sk | not met | disagrees: met (14 of 14) | not met: the header's menu buttons ("Vianoce", a second Tab stop under each link); identical full-width screenshots focused and blurred. **Needs a person** |
 | martinus.sk | not met ("never reach") | disagrees: met (navigation and a field reached) | the "never reach" is fixed (shortcut links parked at x=-1974 and a roving-tabindex theme switch were taken for targets); still not met: Tab lands on banner-carousel slides at x=-1477 and -857, still off screen 1.2 s later. **Needs a person** |
-| lidl.sk | not met | disagrees: met (14 of 14) | **error**: the recommendations block re-renders between the probe's look and the Tab run, so 7 stops couldn't be judged; v3 called them "no visible focus" |
+| lidl.sk | not met | disagrees: met (14 of 14) | v4 before review: **error** (the recommendations block re-renders between the probe's look and the Tab run). After review's 3:1 floor: **not met**: the category tiles draw a 2 px blue ring that sits on a red-pink image along most of its length, under 3:1 there, and clears it only on the white bottom edge (decision 8; WCAG 1.4.11 asks 3:1 against adjacent colours for a focus indicator). **Needs a person** |
 | europcar.sk | not met | needs a person (the "Auto" tab) | not met: two selects |
 | sme.sk | not met | needs a person (only in the Funding Choices dialog) | not met: the search input and the menu toggle |
 | kaufland.sk | not met ("never reach") | needs a person | not met: a promo popup opened during the run and held Tab between its link and its close button |
@@ -387,7 +387,7 @@ and pelikan.sk too.
 
 ### `viewport` (WCAG 1.4.4)
 
-| Site | Proposed | Verifier | Check now (v4) |
+| Site | Proposed | Verifier | Check now (v6) |
 |---|---|---|---|
 | webaim.org, gov.uk, nhs.uk, bbc.co.uk, bazos.sk | met | confirmed met | met (14 to 20 pages read as a phone) |
 | ryanair.com | not met | confirmed not met (`user-scalable=no` on a route page) | not met (the same on several route pages) |
@@ -396,9 +396,9 @@ and pelikan.sk too.
 
 ### `html-lang` (WCAG 3.1.1)
 
-| Site | Proposed | Verifier | Check now (v6) |
+| Site | Proposed | Verifier | Check now (v7) |
 |---|---|---|---|
-| europcar.sk | not met | disagrees: met for 3.1.1 (Slovak navigation, heading and copy; a ~260-word English SEO block is 3.1.2) | **met**: v5 failed /partners/local-partners and /fleetguide on that block. v6 counts each language's own words: 141 and 223 Slovak against 38 English |
+| europcar.sk | not met | disagrees: met for 3.1.1 (Slovak navigation, heading and copy; a ~260-word English SEO block is 3.1.2) | **error**: v5 failed /partners/local-partners and /fleetguide on that block. v7 counts each language's own common words alike: 38 English against 34 and 35 Slovak, so it can't tell which the page uses most. A draft that also counted Slovak letters passed it; review rejected that as weighted toward Slovak |
 | cas.sk | in the unnamed "30+ met"? | confirmed not met (`<html id="root-html">`, no lang) | not met (no `<html lang>` on 14 of 14 pages). No met label named cas.sk, so none needs correcting; it is now a confirmed not met |
 
 ### Labels that need a person
@@ -408,7 +408,7 @@ and pelikan.sk too.
   for each); lidl.sk ("…" and WCAG 2.4.4); zara.com; and the 9 unnamed met labels.
 - **image-alternatives:** 4ka.sk, aktuality.sk, pravda.sk, ryanair.com, zara.com, and the 30 met proposals.
 - **form-labels:** zara.com and the 37 met proposals.
-- **keyboard:** heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
+- **keyboard:** lidl.sk (its tiles' ring under 3:1 on their image, decision 8); heureka.sk, orange.sk, telekom.sk and martinus.sk. On each, the check and the verifier looked at
   different stops: screenshots of the stops the check names show no focus. Also europcar.sk, sme.sk, kaufland.sk,
   design-system.service.gov.uk, a11yproject.com, profesia.sk, bbc.co.uk, aktuality.sk, nehnutelnosti.sk and
   w3.org/WAI. And a re-verification of v4 on every keyboard label.
@@ -420,7 +420,7 @@ and pelikan.sk too.
 |---|---|---|
 | `reflow` | bazos.sk (57 px), pravda.sk (a 468 px ad), slovensko.sk (590 px), sme.sk (5 px), ryanair.com (6 px), a11yproject.com (text cut off under `overflow-x: hidden`) | the 5–6 px cases are real but slight |
 | `target-size` | developer.mozilla.org, bazos.sk, sme.sk, slovensko.sk, w3.org/WAI | desktop layout only (E6) |
-| `markup` | gov.uk, bbc.co.uk, ikea, heureka, alza, ryanair, sme (v1) | most were `label-content-name-mismatch`, which v2 leaves to a person (decision 3) |
+| `markup` | gov.uk, bbc.co.uk, ikea, heureka, alza, ryanair, sme (v1) | most were `label-content-name-mismatch`, which v3 leaves to a person (decision 3) |
 | `focusable-content`, `media`, `input-purpose` | none outside zara.com's 403 | — |
 
 What the runs showed about the engine:
@@ -463,6 +463,9 @@ What the runs showed about the engine:
   "didn't reproduce" on a second visit because their content changed between visits. A run that records each page's
   failing nodes (selector, HTML, ratio) with the verdict lets a verifier check a label against what the check saw.
   This belongs with the recorded corpus (row 9).
+- **E14. The style comparison counts any change as focus.** `describeFocus` reports `changes: true` for any style that
+  differs, a background a shade off included. The probe now holds pixels to 3:1 (decision 8). The engine's snapshot
+  should apply the same floor: a colour change below 3:1, or a 0.5 px outline, is no visible focus.
 - **E4. Focus not obscured (WCAG 2.4.11).** `Focus` records `shown` (a box in the viewport) but not whether another
   element covers it. Add `obscured: boolean`, from `elementFromPoint` at the box's corners and centre being neither the
   element nor inside it (the cookie banner closed first). Then proposal P1.
@@ -525,7 +528,7 @@ couldn't measure.
    order, as a contiguous run, and ignores punctuation between them. bbc.co.uk's audio links are named
    "Audio: Global News Podcast - Are planned festive ceasefires…" around the visible "Global News Podcast" and title.
    That passes the ACT rule, but axe fails it: the headings sit beside a photo whose alt repeats them. gov.uk showed no
-   node on 2026-12-13. A failure of axe's rule is therefore no evidence of a 2.5.3 failure. `markup` v2 no longer
+   node on 2026-12-13. A failure of axe's rule is therefore no evidence of a 2.5.3 failure. `markup` v3 no longer
    runs it: it is left to review in `axe-rules.test.ts`, and 2.5.3 is on `markup`'s `manual:` list. A label-in-name
    check that follows the ACT algorithm is proposal P11. A test with BBC's markup fails before and passes after.
 4. **WCAG 3.2.4, 3.3.4 and 3.3.7 go on `form-labels`' `manual:` list now.** WCAG counts them toward conformance, and
@@ -542,11 +545,25 @@ couldn't measure.
    seed it with the confirmed labels in section 3 only, one entry per site, item and page. The labels a person still
    has to settle wait for that person. The 46 sites are a starting list, not labels.
 
+8. **What counts as a visible change of focus (after review, 2026-12-13).** WCAG 2.4.7 asks for a visible focus
+   indicator and sets no size or contrast, so one changed pixel counted. Never passing what can't be seen means taking
+   a floor, and WCAG's own is 2.4.13 Focus Appearance (AAA): the indicator changes by at least 3:1 between the focused
+   and unfocused states. The check takes that contrast, and a smaller area than 2.4.13's 2 px perimeter, because it
+   judges 2.4.7, not AAA. A pixel counts when its colour changes by 3:1. A ring needs, on 3 sides of a band reaching 24 px
+   out from the element, a 1 CSS px line of such pixels as long as the element's own side (a field's box draws its ring
+   around the input: ryanair.com). A transparent control (a custom radio) is looked at on its label or wrapper. A change inside the control needs a 1 px line across its shorter side. Text selection's light
+   highlight no longer counts as focus. A ring a shade off the page fails (`junk` test).
+   The engine's own style comparison still counts any style change as focus (E14).
+9. **The probe's time (after review).** The visit is cut off at 90 s. The probe looks for rings for at most 45 s,
+   waiting up to 1 s per stop for it to come to rest. A stop it couldn't judge is `error`, never a pass or a fail.
+   That covers a stop still moving after that second, one whose blurred shots don't hold still, and one left when
+   time runs out. On 21 real home pages the whole item took 33 to 58 s.
+
 ## 8. Artifacts
 
 - Commits on `claude/review-usable-dbac1e` (merged): the split and the new items; `fix(sdk)` for the language detector;
   three `fix(packs)` for keyboard, viewport and reflow; this file.
-- Commits on `review/usable-decisions`: `feat(sdk)` `languageWords`; `fix(packs)` html-lang v6, keyboard v4, markup v2;
+- Commits on `review/usable-decisions`: `feat(sdk)` `languageWords`, `pngPixels`; `fix(packs)` html-lang v7, keyboard v4, markup v3; after review, the item versions, html-lang's symmetric count, keyboard's contrast floor and time budget;
   `fix(packs)` accessibility v8 (severities, cookie banners, form-labels' manual list); this file; the web catalog.
 - Engine needs, short, for the engine session: the shared notes folder, `usable-engine-needs.md` (E10–E13 added).
 - The runs' raw results stayed in the worktree's ignored `tmp/` and were deleted after this write-up. The verifier's
