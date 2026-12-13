@@ -16,20 +16,16 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **`companyIds` reads more register labels** (behaviour change): `Company ID`, `Company code`, `Company registration
   ID` and `code`, `Registered (company) number`, `Registry code`, `Registrikood`, `Business ID`, `Įmonės kodas` and
   `Firmenbuchnummer` (as `Firmenbuch`), as a sentence starts them, in Title Case or in capitals (never `Order ID No.`);
-  no label's number counts after "order", "booking" or "your", or before "of your order", and an Austrian `FN` with its check letter (`293157p`), `RCS de Paris sous le n°
-  …`, and a Czech IČO grouped `031 27 371`. `lawful-eu/company` and `lawful-eu/privacy` read them.
-- **`legalPages` picks the imprint by what names it** (the ranking is the engine's `rankedLegalLinks`, which the
-  scan's jurisdiction also reads; a link that says only "Legal", or a path `/legal`, names an imprint) (behaviour change): a link whose text names an imprint or legal
+  an Austrian `FN` with its check letter (`293157p`), `RCS de Paris sous le n° …`, and a Czech IČO grouped `031 27 371`.
+  No label's number counts after "order", "booking" or "your", or before "of your order". `lawful-eu/company` and
+  `lawful-eu/privacy` read them.
+- **`legalPages` picks the imprint by what names it** (the ranking is the engine's `rankedLegalLinks`; a link that
+  says only "Legal", or a path `/legal`, names an imprint) (behaviour change): a link whose text names an imprint or legal
   notice (`Impressum`, `Legal notice`, `Mentions légales`, `Aviso legal`…), else one whose path ends in such a segment
   (`/imprint`, `/impressum.html`), else an about page by the link's whole text (`About us »`) or its last path segment
   (`/about-us`, `/o-nas.html`). It took
   the first link whose text or path held `about` or `impressum` anywhere: an article, `/impressum/autor-1`. `IMPRINT`
   is unchanged. `lawful-eu/company` and `lawful-de/dispute-resolution` read the imprint.
-- **`jurisdiction_by` in item.yml** (`audience` | `establishment`): see packs/README.md, "Jurisdictions". The detected
-  jurisdiction's signals now include another country's domain (`.jp`, `.br`) as outside the EU, never a ccTLD sold as a
-  generic one (`.io`, `.co`, `.ai`, `.me`, `.tv`, `.md`…). `eeaMention(text)` (engine): the EU or EEA country name or
-  EU postcode a text writes.
-
 - **A refusal of the checker is couldn't measure, never not met** (behaviour change). `refused(status, headers?)` and
   `refusal(response)` from `just-standards/sdk/firewall` (additive): whether the host refused the checker (a 401, 403 or
   429, or an error a firewall marks as a challenge), and why, for the evidence. `challenged` is unchanged: it still

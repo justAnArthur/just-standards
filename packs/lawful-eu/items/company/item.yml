@@ -20,8 +20,6 @@ basis:
       type: law
       section: "Art. 5(1)"
 jurisdictions: [eu]
-# Art. 5 binds providers established in a member state (Art. 3); the EEA Agreement extends it to Iceland, Liechtenstein and Norway
-jurisdiction_by: establishment
 manual:
   - "an operator named without a legal form or register ID: Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether it is needs a person, and the check reports it as couldn't check"
   - "the supervisory authority, the professional body and title, where the activity needs them (Art. 5(1)(e) and (f))"

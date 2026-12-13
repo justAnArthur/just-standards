@@ -67,8 +67,7 @@ export {
   trackingCookie,
 } from './web/index.ts'
 export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
-export { bareHost, legalLinkRank, rankedLegalLinks } from './web/index.ts'
-export type { LegalLink } from './web/index.ts'
+export { rankedLegalLinks } from './web/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
@@ -93,6 +92,6 @@ export type {
 } from './web/index.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './web/index.ts'
 export type { Alternate, Locale, Site } from './web/index.ts'
-export { detectJurisdiction, establishmentNotApplicable, EU_MEMBERS, featureOf, jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
+export { detectJurisdiction, EU_MEMBERS, featureOf, jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 export type { JurisdictionFound, JurisdictionSignal } from './features.ts'
 export { BASELINE, BaselineError, countFindings, ratchet, readBaseline, writeBaseline } from './baseline.ts'

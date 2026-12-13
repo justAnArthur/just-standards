@@ -1,5 +1,5 @@
-// Which of a page's links leads to who runs the site: an imprint or legal notice first, then an about page, then the
-// contact page. The SDK's `legalPages` and the scan's jurisdiction read the same links in the same order.
+// Which of a page's links leads to who runs the site: an imprint or legal notice first, then an about page. The SDK's
+// `legalPages` reads them in this order.
 
 /** A link as a page gives it: absolute, with its visible text lowercased. */
 export interface LegalLink {
@@ -27,8 +27,6 @@ const ABOUT_TEXT =
  */
 const ABOUT_PATH =
   /\/(?:about(?:-us)?|about\/(?:us|company)|o-nas|o-spolocnosti|o-spolecnosti|o-firme|ueber-uns|uber-uns|a-propos|chi-siamo|over-ons|om-oss)(?:\.[a-z]{2,5})?\/?$/
-/** The contact page, by a link's text or path. */
-const CONTACT = /kontakt|contact|samband|kapcsolat|contatt|contacto/
 
 /** A link's text without the arrows and punctuation around it: "About Us »" reads "about us". */
 const bare = (text: string) =>
@@ -38,7 +36,7 @@ const bare = (text: string) =>
     .trim()
 
 /** A host without its `www.`: www.brand.com and brand.com are one site. */
-export const bareHost = (url: string) => new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+const bareHost = (url: string) => new URL(url).hostname.toLowerCase().replace(/^www\./, '')
 
 const pathOf = (url: string) => {
   const { pathname } = new URL(url)
@@ -50,34 +48,28 @@ const pathOf = (url: string) => {
 }
 
 /**
- * How a link ranks as the way to who runs the site: 0 named an imprint or legal notice by its text, 1 by its path, 2 an
- * about page by its whole text, 3 by its path, 4 the contact page; undefined for any other link. An imprint may be on
- * another host (a group's `brand-group.de/impressum`, `legal.brand.com`); the others only on the site's own.
+ * How a link on the site itself ranks as the way to who runs it: 0 named an imprint or legal notice by its text, 1 by
+ * its path, 2 an about page by its whole text, 3 by its path; undefined for any other link.
  */
-export function legalLinkRank(link: LegalLink, host: string): number | undefined {
+function legalLinkRank(link: LegalLink, host: string): number | undefined {
   let path: string
-  let own: boolean
   try {
+    if (bareHost(link.href) !== host.replace(/^www\./, '')) return undefined
     path = pathOf(link.href)
-    own = bareHost(link.href) === host.replace(/^www\./, '')
   } catch {
     return undefined
   }
   if (IMPRINT_TEXT.test(link.text)) return 0
   if (IMPRINT_PATH.test(path)) return 1
-  if (!own) return undefined
   if (ABOUT_TEXT.test(bare(link.text))) return 2
   if (ABOUT_PATH.test(path)) return 3
-  if (CONTACT.test(link.text) || CONTACT.test(path)) return 4
 }
 
-/** The links that lead to who runs the site, best first (by rank, then in document order), each once. */
-export function legalLinks(links: LegalLink[], host: string, { otherHosts = true, upTo = 4 } = {}) {
+/** The links on the site itself that lead to who runs it, best first (by rank, then in document order), each once. */
+export function legalLinks(links: LegalLink[], host: string) {
   const ranked = links.flatMap((link, order) => {
     const rank = legalLinkRank(link, host)
-    if (rank === undefined || rank > upTo) return []
-    if (!otherHosts && bareHost(link.href) !== host.replace(/^www\./, '')) return []
-    return [{ href: link.href, rank, order }]
+    return rank === undefined ? [] : [{ href: link.href, rank, order }]
   })
   ranked.sort((a, b) => a.rank - b.rank || a.order - b.order)
   return [...new Set(ranked.map(link => link.href))]
