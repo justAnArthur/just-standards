@@ -177,8 +177,9 @@ export async function startScan(
 ): Promise<StartedScan> {
   if (!e.SCAN_LIMIT_SECRET) throw new ScanRefused(503, 'scans are not set up on this deployment (SCAN_LIMIT_SECRET)')
   if (!mayMigrate(e)) throw new ScanRefused(503, "this preview shares production's database: scans run on production, or a preview with its own database")
-  if (!guarding() && isProduction(e))
-    throw new ScanRefused(503, 'the private-address guard is off (STANDARDS_PRIVATE_HOSTS): production scans nothing without it')
+  // STANDARDS_PRIVATE_HOSTS is for local tests: no deployment scans without the guard
+  if (!guarding() && (isProduction(e) || e.VERCEL_ENV))
+    throw new ScanRefused(503, 'the private-address guard is off (STANDARDS_PRIVATE_HOSTS): a deployment scans nothing without it')
   if (typeof typed !== 'string' || !typed.trim() || typed.length > MAX_URL) throw new ScanRefused(400, 'give the URL to scan, like https://example.com')
   const client = clientKey(headers, e)
   if (!client) throw new ScanRefused(503, "this request doesn't say who is asking (x-real-ip), so no limit can count it")

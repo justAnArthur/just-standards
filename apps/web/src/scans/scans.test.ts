@@ -73,11 +73,14 @@ describe('the private-address guard', () => {
     expect(row).toMatchObject({ id, url: `https://${PUBLIC[0]}/`, host: PUBLIC[0], state: 'queued' })
   })
 
-  test('production refuses every scan while the guard is switched off', async () => {
+  test('production, and any Vercel deployment, refuses every scan while the guard is switched off', async () => {
     const off = withEnv({ STANDARDS_PRIVATE_HOSTS: '*' })
     try {
-      const refused = await refusal(startScan(db, { url: site(0), headers: from('203.0.113.9') }, scanEnvOf({ NODE_ENV: 'production' }), T0))
-      expect(refused.status).toBe(503)
+      for (const vars of [{ NODE_ENV: 'production' }, { VERCEL_ENV: 'preview', PREVIEW_DB_BRANCHED: '1' }, { VERCEL_ENV: 'development' }]) {
+        const refused = await refusal(startScan(db, { url: site(0), headers: from('203.0.113.9') }, scanEnvOf(vars), T0))
+        expect(refused.status).toBe(503)
+        expect(refused.message).toContain('private-address guard is off')
+      }
     } finally {
       off()
     }

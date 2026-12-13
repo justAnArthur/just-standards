@@ -62,7 +62,7 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
 - **Private addresses.** The URL is resolved before anything is counted or stored, and refused when any of its addresses is private,
   loopback, link-local (169.254.169.254, the cloud metadata service), CGNAT, unspecified or reserved: the engine's guard
   (`engine/core/guard`). The engine applies it again in the sandbox to every request, redirect hop and browser request, and the sandbox's
-  network policy denies those ranges too. Production refuses every scan while the guard is switched off (`STANDARDS_PRIVATE_HOSTS=*`).
+  network policy denies those ranges too. Production and every Vercel deployment refuse every scan while the guard is switched off (`STANDARDS_PRIVATE_HOSTS=*`).
 - **Limits**, stored in the database (`scan_limit`), so they hold across instances. A scan takes one from each in one transaction, or none:
   - per target, whoever asks: `SCAN_PER_HOST` (1) per `SCAN_HOST_WINDOW_MIN` (15) minutes. A target is the registrable domain by
     the public suffix list (`tldts`, its private part included): `shop.example.co.uk` and `blog.example.co.uk` are one target,
