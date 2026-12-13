@@ -1,6 +1,6 @@
 // What checks of a site's legal pages share, whichever jurisdiction's pack they are in: reading a linked legal page as
 // text, the operator's name, and the shape of company and VAT numbers.
-import { get, ownJsonLdNodes, streamed } from '../../core/checks/index.ts'
+import { get, select, streamed } from '../../core/checks/index.ts'
 import { compatibleLanguages, detectLanguage } from '../language.ts'
 import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from './text.ts'
 
@@ -106,17 +106,25 @@ const CREDIT =
 /** A name of up to three words written in lower case before a legal form ("bergfex GmbH", "teenage engineering AB"). */
 const LOWER_NAMED = new RegExp(`(?<![\\p{L}\\d])((?:[\\p{Ll}\\d][\\p{L}\\d&'’-]*\\s+){0,2}[\\p{Ll}\\d][\\p{L}\\d&'’-]*),?\\s+(${FORM.source})`, 'gu')
 
+/** Host labels that name no brand: a shop's or an app's subdomain, a language's. */
+const GENERIC_LABELS = new Set(['www', 'shop', 'eshop', 'e-shop', 'store', 'app', 'web', 'blog', 'online', 'site', 'home', 'info', 'mail', 'portal'])
+
 /**
  * Company names with their legal form, as written in `text`, leaving out a web agency that a credit names. A name in
- * lower case counts only when it holds one of `brands` (the site's own, as its host spells it: `bergfex` for
- * bergfex.at): lower-case words before a form are otherwise prose ("contracts with the GmbH").
+ * lower case counts only from one of `brands` on (the site's own, as its host spells it: `bergfex` for bergfex.at, never a
+ * generic label such as `shop`): lower-case words before a form are otherwise prose ("mit der bergfex GmbH" names
+ * "bergfex GmbH", "contracts with the GmbH" nothing).
  */
 export function legalNames(text: string, brands: string[] = []) {
   const credited = (match: RegExpMatchArray) => CREDIT.test(text.slice(Math.max(0, (match.index ?? 0) - 40), match.index))
-  const own = new Set(brands.map(brand => brand.toLowerCase()).filter(brand => brand.length >= 3))
-  const lower = own.size ? [...text.matchAll(LOWER_NAMED)].filter(match => (match[1] ?? '').split(/\s+/).some(word => own.has(word.toLowerCase()))) : []
-  const found = [...text.matchAll(NAMED), ...lower].filter(match => !credited(match))
-  return [...new Set(found.map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim()))]
+  const own = new Set(brands.map(brand => brand.toLowerCase()).filter(brand => brand.length >= 3 && !GENERIC_LABELS.has(brand)))
+  const named = [...text.matchAll(NAMED)].filter(match => !credited(match)).map(match => `${(match[1] ?? '').trim()} ${(match[2] ?? '').trim()}`.trim())
+  const lower = (own.size ? [...text.matchAll(LOWER_NAMED)] : []).flatMap(match => {
+    const words = (match[1] ?? '').trim().split(/\s+/)
+    const start = words.findIndex(word => own.has(word.toLowerCase()))
+    return start === -1 || credited(match) ? [] : [`${words.slice(start).join(' ')} ${(match[2] ?? '').trim()}`]
+  })
+  return [...new Set([...named, ...lower])]
 }
 
 /** How far before a company ID its company's name may be written: "Infinity Forwarding, s. r. o., Jarošova 2961/1, 831 03 Bratislava, IČO …". */
@@ -211,26 +219,42 @@ const VAT: Record<string, RegExp> = {
   XI: /^\d{9}$|^\d{12}$/,
 }
 
+/** After a label: "nr" or "number", a French RCS's court, then the number. */
+const ID_NUMBER = [
+  String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB]|\s+de\s+\p{Lu}[\p{L}-]+\s+sous le n\s?°))?`,
+  // grouped in threes (31 322 832) or as Czech IČOs are (031 27 371); an Austrian FN ends in its check letter (293157p)
+  String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{3}\s\d{2}\s\d{3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12}(?:(?<=(?:FN|Firmenbuch)\S*\s*[:.]?\s*\d+)\s?[a-z]\b)?)(?!\d)`,
+].join('')
+
 /**
  * A company register ID after its label, `IČO 31 322 832`, `HRB 12345`, `CVR-nr. 10150817`, `KvK 12345678`,
- * `RCS Paris B 123 456 789`, `RCS de Paris sous le n° 433 891 850`, `Org.nr 556123-4567`, `Company ID: 35 892 030`, `IČO: 031 27 371`, `FN 293157p`: the label (without "nr", "number"), then the number. A label translated
- * with the original in brackets, `Company ID (IČO) 52910822`, `Firmennummer (IČO) 52910822`, is read by the original.
+ * `RCS Paris B 123 456 789`, `RCS de Paris sous le n° 433 891 850`, `Org.nr 556123-4567`, `IČO: 031 27 371`,
+ * `FN 293157p`: the label (without "nr", "number"), then the number. A label translated with the original in brackets,
+ * `Company ID (IČO) 52910822`, `Firmennummer (IČO) 52910822`, is read by the original.
  */
 const ID = new RegExp(
-  [
-    String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|Firmenbuch|V-tal|Y-tunnus|Reg\.?\s?no|`,
-    String.raw`Company (?:registration )?(?:number|no|ID|code)|Registration (?:number|no|ID|code)|Registered (?:company )?(?:number|no)|`,
-    String.raw`Registry code|Registrikood|Business ID|ID No|Įmonės kodas|Cégjegyzékszám)`,
-    String.raw`(?:[\s-]?(?:nr|no|nummer|number|číslo)\b)?\.?(?:(?<=RCS)(?:(?:\s+\p{Lu}[\p{L}-]+){1,2}\s+[AB]|\s+de\s+\p{Lu}[\p{L}-]+\s+sous le n\s?°))?`,
-    // grouped in threes (31 322 832) or as Czech IČOs are (031 27 371); an Austrian FN ends in its check letter (293157p)
-    String.raw`[)\]]?\s*[:.]?\s*(\d{1,3}(?:\s\d{3}){1,3}|\d{3}\s\d{2}\s\d{3}|\d{6}-\d{4}|\d{7}-\d|\d{4,12}(?:(?<=(?:FN|Firmenbuch)\S*\s*[:.]?\s*\d+)\s?[a-z]\b)?)(?!\d)`,
-  ].join(''),
+  String.raw`\b(IČO|IČ(?!\s?DPH)|ICO|CVR|HRB|HRA|KRS|REGON|KvK|RCS|SIRE[NT]|Org\.?\s?nr|FN|V-tal|Y-tunnus|Reg\.?\s?no|` +
+    String.raw`Company (?:registration )?(?:number|no)|Registration (?:number|no)|Cégjegyzékszám)` +
+    ID_NUMBER,
   'giu',
+)
+/**
+ * Labels in English words that also name other numbers ("Order ID", "registration code" of an event), read only as a
+ * company's or a register's and as written, capitalised: `Company ID: 35 892 030`, `Registry code 14532901`,
+ * `Business ID 1234567-8`, `Registered number 01234567`, `Firmenbuchnummer: 293157p`, `Įmonės kodas 302299016`.
+ */
+const COMPANY_ID = new RegExp(
+  String.raw`(?<![\p{L}])(Company (?:registration )?(?:ID|code)|Registered (?:company )?(?:number|no)|Registry code|Registrikood|Business ID|Įmonės kodas|Firmenbuch)` +
+    ID_NUMBER,
+  'gu',
 )
 
 /** The company register IDs `text` gives, with their label (its base: `CVR` for "CVR-nr.") and where each is written. */
 export function companyIds(text: string) {
-  return [...text.matchAll(ID)].map(match => ({
+  const found = [...text.matchAll(ID), ...text.matchAll(COMPANY_ID)]
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .filter((match, i, all) => i === 0 || (match.index ?? 0) >= (all[i - 1]!.index ?? 0) + all[i - 1]![0].length)
+  return found.map(match => ({
     label: (match[1] ?? '').replace(/\s+/g, ' '),
     number: match[2] ?? '',
     index: match.index ?? 0,
@@ -292,20 +316,73 @@ export function emailsOf(text: string, html: string) {
 }
 
 /**
- * Hosts only a state's own bodies get: a country's government domain (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`, `gob.mx`,
- * `govt.nz`, `go.jp`), the Swiss federal administration's `admin.ch`, the German federation's `bund.de`, the EU's
- * `europa.eu`, and the US government's `.gov` and `.mil`.
+ * Government zones: second-level domains only a state's own bodies are given (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`,
+ * `gob.mx`, `govt.nz`, `go.jp`), and a state's own domains (`admin.ch`, `bund.de`, `europa.eu`, `canada.ca`). A list,
+ * never a pattern: on a flat ccTLD anyone may register `gov.de` or `gob.cz`, or a subdomain `shop.govt.sk`.
  */
-const GOVERNMENT_HOST = /(?:^|\.)(?:(?:gov|gob|gouv|govt)\.[a-z]{2}|gv\.at|admin\.ch|bund\.de|europa\.eu|go\.(?:jp|kr|id|th|ke|tz|ug)|gc\.ca|gov|mil)$/
+const GOVERNMENT_ZONES = new Set([
+  ...['uk', 'pl', 'pt', 'it', 'gr', 'si', 'hr', 'lv', 'lt', 'ro', 'cy', 'mt', 'ie', 'sk', 'cz', 'br', 'za', 'sg', 'rw', 'in'].map(cc => `gov.${cc}`),
+  ...['au', 'il', 'ng', 'gh', 'ph', 'my', 'pk', 'cn', 'hk', 'tw', 'co', 'tr', 'ua', 'kz', 'eg', 'sa', 'ae', 'bd', 'lk', 'np'].map(cc => `gov.${cc}`),
+  ...['mx', 'pe', 'cl', 'ar', 'es', 'ec', 'bo', 'gt', 've', 'do', 'hn', 'sv', 'pa', 'ni'].map(cc => `gob.${cc}`),
+  ...['fr', 'qc.ca', 'ci', 'sn', 'ht'].map(cc => `gouv.${cc}`),
+  ...['jp', 'kr', 'id', 'th', 'ke', 'tz', 'ug'].map(cc => `go.${cc}`),
+  ...['govt.nz', 'gv.at', 'gub.uy', 'gc.ca', 'canada.ca', 'admin.ch', 'bund.de', 'europa.eu'],
+])
+/** The US government's top-level domains. */
+const GOVERNMENT_TLD = /\.(?:gov|mil)$/
+
+/** Properties by which a page's WebSite or WebPage says whose it is. */
+const SUBJECT_OF = ['publisher', 'about', 'mainEntity', 'author', 'copyrightHolder']
+
+type JsonLd = Record<string, unknown>
+const typesOfNode = (node: JsonLd) =>
+  [node['@type']]
+    .flat()
+    .filter(Boolean)
+    .map(type => String(type).replace(/^.*[/#]/, ''))
 
 /**
- * Whether the site is a public body's, and what says so: a government domain, or the page's own JSON-LD declaring a
- * `GovernmentOrganization` (never one it only names, as a partner or a funder). Undefined when nothing does: a public
- * body on an ordinary domain without that JSON-LD isn't told from a company.
+ * The page's own subject in its JSON-LD: the nodes its WebSite or WebPage names as its publisher (or what it is about),
+ * by `@id` or inline; without those, each block's own top-level node. A node only listed in a `@graph` (a funder, a
+ * partner) or nested as another's property is not the page's subject.
+ */
+async function subjectNodes(html: string) {
+  const roots: JsonLd[] = []
+  const graph: JsonLd[] = []
+  for (const block of await select(html, 'script[type="application/ld+json" i]')) {
+    try {
+      for (const node of [JSON.parse(block.text)].flat() as JsonLd[]) {
+        if (!node || typeof node !== 'object') continue
+        if (Array.isArray(node['@graph'])) graph.push(...(node['@graph'] as JsonLd[]).filter(entry => entry && typeof entry === 'object'))
+        else roots.push(node)
+      }
+    } catch {
+      // a block that doesn't parse declares nothing
+    }
+  }
+  const all = [...roots, ...graph]
+  const byId = new Map(all.flatMap(node => (typeof node['@id'] === 'string' ? [[node['@id'], node] as const] : [])))
+  const pages = all.filter(node => typesOfNode(node).some(type => type === 'WebSite' || type === 'WebPage'))
+  const named = pages.flatMap(page =>
+    SUBJECT_OF.flatMap(key => [page[key]].flat()).flatMap(value => {
+      if (!value || typeof value !== 'object') return []
+      const node = value as JsonLd
+      const target = typeof node['@id'] === 'string' ? byId.get(node['@id']) : undefined
+      return [target ?? node]
+    }),
+  )
+  return named.length ? named : roots
+}
+
+/**
+ * Whether the site is a public body's, and what says so: a host in a government zone, or the page's own subject in its
+ * JSON-LD declaring itself a `GovernmentOrganization` (self-declared: the item's manual list says so). Undefined when
+ * nothing does: a public body on an ordinary domain without that JSON-LD isn't told from a company.
  */
 export async function publicBody(url: string, html: string) {
-  const host = new URL(url).hostname.toLowerCase()
-  if (GOVERNMENT_HOST.test(host)) return `${host.replace(/^www\./, '')} is a government domain`
-  const own = nodesOfType(await ownJsonLdNodes(html), ['GovernmentOrganization'])[0]
+  const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+  const zone = [...GOVERNMENT_ZONES].find(zone => host === zone || host.endsWith(`.${zone}`))
+  if (zone || GOVERNMENT_TLD.test(host)) return `${host} is a government domain`
+  const own = (await subjectNodes(html)).find(node => typesOfNode(node).includes('GovernmentOrganization'))
   if (own) return `its JSON-LD declares a GovernmentOrganization${propertyText(own.name) ? ` (${propertyText(own.name)})` : ''}`
 }

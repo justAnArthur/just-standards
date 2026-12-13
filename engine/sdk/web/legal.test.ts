@@ -69,12 +69,21 @@ test('register numbers under the labels real imprints use, and a Czech IČO grou
   ])
   expect(ids('MANUFAKTURA s.r.o., Melantrichova 970/17 IČO: 031 27 371 DIČ: CZ03127371')).toEqual(['IČO 031 27 371'])
   expect(ids('Plausible Insights OÜ Registration number: 14709274 VAT number: EE102324299')).toEqual(['Registration number 14709274'])
-  expect(ids('Registry code 14532901. Business ID 1234567-8. ID No. 12345678. Registered number 01234567.')).toEqual([
+  expect(ids('Registry code 14532901. Business ID 1234567-8. Registered number 01234567.')).toEqual([
     'Registry code 14532901',
     'Business ID 1234567-8',
-    'ID No 12345678',
     'Registered number 01234567',
   ])
+  // junk: numbers an order, a ticket or an event gives, under labels that are not a company's or a register's
+  for (const other of [
+    'Order ID No. 12345678',
+    'Customer ID no 12345678',
+    'Ticket ID No 12345678',
+    'registration code 482913',
+    'Registration ID: 48291312 for the event',
+    'company ID 35892030',
+  ])
+    expect([other, ids(other)]).toEqual([other, []])
   expect(ids('UID-Nummer: ATU63421700 Firmenbuchnummer: 293157p Firmenbuchgericht: Graz; FN 293157 p')).toEqual(['Firmenbuch 293157p', 'FN 293157 p'])
   expect(ids('Immatriculée au RCS de Paris sous le n ° 433 891 850 Dont le siège')).toEqual(['RCS 433 891 850'])
   // unchanged: an IČO in threes, and one glued to the next label
@@ -87,6 +96,10 @@ test("a name in lower case counts before its legal form only when it is the site
   // junk: prose before a form, and the brand's name in lower case without being told it is the brand
   expect(legalNames('Verträge mit der GmbH', ['bergfex'])).toEqual([])
   expect(legalNames('Impressum bergfex GmbH')).toEqual([])
+  // the name starts at the brand: the prose before it is not part of it
+  expect(legalNames('Verträge mit der bergfex GmbH', ['bergfex'])).toEqual(['bergfex GmbH'])
+  // a host's generic label is no brand: shop.example.sk does not make "the shop s.r.o." a name
+  expect(legalNames('payments to the shop s.r.o. are final', ['shop', 'example'])).toEqual([])
   expect(legalNames('Editeur SOCIÉTE ÉDITRICE DU MONDE Société anonyme à directoire')).toEqual(['Editeur SOCIÉTE ÉDITRICE DU MONDE Société anonyme'])
   expect(legalNames('Corporación RTVE, Sociedad Anónima')).toEqual(['Corporación RTVE Sociedad Anónima'])
 })
@@ -102,6 +115,28 @@ test("publicBody tells a government domain or the page's own GovernmentOrganizat
   // junk: a company's domain that merely contains "gov", a company whose JSON-LD names a ministry it worked for
   expect(await publicBody('https://govtech-solutions.sk/', page())).toBeUndefined()
   expect(await publicBody('https://admin.sk/', page())).toBeUndefined()
+  // junk: ordinary registrations on ccTLDs without government zones, and subdomains of them
+  for (const url of ['https://shop.govt.sk/', 'https://x.gov.de/', 'https://gob.cz/', 'https://app.gov.io/', 'https://gouv.nl/', 'https://x.gov.eu/'])
+    expect([url, await publicBody(url, page())]).toEqual([url, undefined])
+  // junk: a company whose @graph lists a ministry by @id, as a funder; its WebSite's publisher is the company
+  const graph = ld({
+    '@graph': [
+      { '@type': 'WebSite', '@id': '#site', publisher: { '@id': '#acme' } },
+      { '@type': 'Organization', '@id': '#acme', name: 'Acme s.r.o.', funder: { '@id': '#ministry' } },
+      { '@type': 'GovernmentOrganization', '@id': '#ministry', name: 'Ministry of Economy' },
+    ],
+  })
+  expect(await publicBody('https://acme.sk/', page(graph))).toBeUndefined()
+  // the same, with the ministry as the WebSite's publisher by @id, as rijksoverheid.nl writes it
+  const ministry = ld({
+    '@graph': [
+      { '@type': 'WebSite', '@id': '#site', publisher: { '@id': '#org' } },
+      { '@type': 'GovernmentOrganization', '@id': '#org', name: 'Ministerie van Algemene Zaken' },
+    ],
+  })
+  expect(await publicBody('https://www.rijksoverheid.nl/', page(ministry))).toBe(
+    'its JSON-LD declares a GovernmentOrganization (Ministerie van Algemene Zaken)',
+  )
   const partner = ld({ '@type': 'Organization', name: 'Acme s.r.o.', funder: { '@type': 'GovernmentOrganization', name: 'Ministry' } })
   expect(await publicBody('https://acme.sk/', page(partner))).toBeUndefined()
 })
