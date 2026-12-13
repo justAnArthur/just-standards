@@ -251,10 +251,12 @@ describe('politeness to a checked site', () => {
     }
   })
 
-  test('turnedAway: a 429, or a 403 marked as a challenge', () => {
+  test('turnedAway: a refusal (401, 403, 429), or an error marked as a challenge', () => {
     expect(turnedAway(new Response('', { status: 429 }))).toBe(true)
     expect(turnedAway(new Response('', { status: 403, headers: { 'cf-mitigated': 'challenge' } }))).toBe(true)
-    expect(turnedAway(new Response('', { status: 403 }))).toBe(false)
+    expect(turnedAway(new Response('', { status: 403 }))).toBe(true)
+    expect(turnedAway(new Response('', { status: 401 }))).toBe(true)
+    expect(turnedAway(new Response('', { status: 404 }))).toBe(false)
     expect(turnedAway(new Response('', { status: 200, headers: { 'x-vercel-mitigated': 'challenge' } }))).toBe(false)
   })
 })

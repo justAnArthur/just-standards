@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { checkedSite, get } from '../../core/checks/index.ts'
 import { setEnv } from '../../core/env/index.ts'
 import { loopback } from '../testing/loopback.ts'
-import { challenged } from './firewall.ts'
+import { challenged, refusal, refused } from './firewall.ts'
 
 const site = loopback({
   fetch(request) {
@@ -31,4 +31,15 @@ test("a checked site's firewall that turns a second ask away too is reported as 
 test('an answer that was not asked again is reported as it is', () => {
   expect(challenged(new Response('', { status: 429 }))).toBe('the host answered 429 (rate limited) instead of the page')
   expect(challenged(new Response('', { status: 200 }))).toBeUndefined()
+})
+
+test("refusal: a firewall's reason, or a plain refusal of the checker; nothing for a real answer", () => {
+  expect(refusal(new Response('', { status: 403 }))).toBe('the host answered 403 to the checker instead of the page, so nothing was read')
+  expect(refusal(new Response('', { status: 401 }))).toBe('the host answered 401 to the checker instead of the page, so nothing was read')
+  expect(refusal(new Response('', { status: 429 }))).toBe('the host answered 429 (rate limited) instead of the page')
+  expect(refusal(new Response('', { status: 404 }))).toBeUndefined()
+  expect(refusal(new Response('', { status: 200 }))).toBeUndefined()
+  expect(refused(403)).toBe(true)
+  expect(refused(503, new Headers({ 'cf-mitigated': 'challenge' }))).toBe(true)
+  expect(refused(200, new Headers({ 'x-vercel-mitigated': 'challenge' }))).toBe(false)
 })

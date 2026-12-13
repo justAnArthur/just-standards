@@ -1,5 +1,5 @@
 import type { Crawler } from '../../workspace/index.ts'
-import { get } from '../expect.ts'
+import { get, refused } from '../expect.ts'
 import { select } from './html.ts'
 import { normalize, visibleText } from './text.ts'
 
@@ -18,9 +18,6 @@ export const CRAWLER_UA: Record<Crawler, string> = {
   applebot:
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)',
 }
-
-/** Answers a firewall gives a client it won't serve. */
-const REFUSED = new Set([401, 403, 429])
 
 /** The check can't say either way: its outcome is an error, not a pass or a fail. */
 export class Unverifiable extends Error {}
@@ -84,13 +81,13 @@ export async function sameForUa(crawlers: Crawler[], url: string) {
   const browser = await snapshot(url, BROWSER_UA)
   if (typeof browser === 'string') return `${url} ${browser}`
   // A firewall that turns the checker's browser away leaves nothing to compare with.
-  if (browser.challenged || REFUSED.has(browser.status))
+  if (browser.challenged || refused(browser.status))
     throw new Unverifiable(`${url} answered a browser ${browser.status}: the host's firewall turned the checker away`)
   for (const crawler of crawlers) {
     const bot = await snapshot(url, CRAWLER_UA[crawler])
     if (typeof bot === 'string') return `${url} ${bot} for ${crawler}`
     // A crawler's name from the checker's address is a fake crawler to a firewall that checks addresses: real ones pass it.
-    if (bot.challenged || REFUSED.has(bot.status)) continue
+    if (bot.challenged || refused(bot.status)) continue
     if (bot.status !== browser.status) return `${url} answers ${crawler} ${bot.status}, a browser ${browser.status}`
     if (bot.robots !== browser.robots)
       return `${url} tells ${crawler} "${bot.robots || 'nothing'}" in its robots directives, a browser "${browser.robots || 'nothing'}"`
