@@ -14,7 +14,7 @@ changelog:
   - version: 4
     date: 2026-12-13
     change: fixed-false-positive
-    notes: "dispute-resolution v2: the imprint it reads is the page a link names as an imprint or legal notice ('Impressum', 'Imprint', 'Legal notice', or a path of its own such as /impressum), before an about page, and an about page only by a link's whole text or its last path segment: it read the first link whose text or path held 'impressum' or 'about' anywhere, such as an author's page under /impressum/autor-… on spiegel.de, or an article that says 'about'. Found in the real scans of 2026-12-13 (lawful-eu/company read the same page)."
+    notes: "impressum v4: a company name ending in 'Société anonyme', 'Société par actions simplifiée', 'Sociedad Anónima' or 'Sociedad Limitada' is read as a name with its legal form (the SDK's legalNames). dispute-resolution v2: the imprint it reads is the page a link names as an imprint or legal notice ('Impressum', 'Imprint', 'Legal notice', or a path of its own such as /impressum), before an about page, and an about page only by a link's whole text or its last path segment, with or without a file extension (/impressum.html): it read the first link whose text or path held 'impressum' or 'about' anywhere, such as an author's page under /impressum/autor-… on spiegel.de, or an article that says 'about'. Found in the real scans of 2026-12-13 (lawful-eu/company read the same page)."
   - version: 3
     date: 2026-12-12
     change: tightened

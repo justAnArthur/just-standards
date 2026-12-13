@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
-import privacyPolicy from './check.ts'
+import privacyPolicy, { policyGaps } from './check.ts'
 
 const FOOTER_SK = '<p>Prevádzkovateľ: Acme Rent s.r.o., IČO 31322832</p>'
 const page = (lang: string, footer: string, main = 'Požičovňa áut') => html('<title>Acme</title>', `<main>${main}</main><footer>${footer}</footer>`, lang)
@@ -181,4 +181,18 @@ test('junk: a Dutch page of filler behind a "Privacyverklaring" link', async () 
   const outcome = await privacyPolicy(junk.ctx())
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain('states no purposes in nl')
+})
+
+// sygic.com's own wording: the controller named by its register number under "Company ID", without its legal form
+test('the controller is named by a register number labelled "Company ID" (v7)', () => {
+  const text = `The controller is the operator of this site, Company ID: 35 892 030, Mlynské Nivy 16, 821 09 Bratislava. ${filler('We keep the data only as long as the purpose and the law require.', 20)}`
+  const gaps = policyGaps({ url: 'https://www.sygic.com/privacy', final: 'https://www.sygic.com/privacy', html: '', text, words: 300 }, undefined, [])
+  expect(gaps).not.toContain('names no controller (a company with its legal form or ID)')
+  // junk: an order's number is no controller
+  const order = policyGaps(
+    { url: 'https://shop.example/privacy', final: 'https://shop.example/privacy', html: '', text: text.replace('Company ID', 'Order ID No.'), words: 300 },
+    undefined,
+    [],
+  )
+  expect(order).toContain('names no controller (a company with its legal form or ID)')
 })
