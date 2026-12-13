@@ -35,6 +35,13 @@ const site = serve({
   '/vercel/': html("<main><h1>Hi</h1></main><script defer src='/_vercel/insights/script.js'></script>"),
   '/_vercel/insights/script.js': () =>
     new Response('if (!navigator.webdriver) fetch("/_vercel/insights/view", { method: "POST" })', { headers: { 'content-type': 'text/javascript' } }),
+  // @vercel/analytics 2 loads from a hashed path on the site's own host
+  '/hashed/': html("<main><h1>Hi</h1></main><script defer src='/aa72891a6d43593b/script.js' data-sdkn='@vercel/analytics/next'></script>"),
+  // Speed Insights alone loads from the same kind of hashed path, tagged with its own SDK: no analytics
+  '/speed/': html("<main><h1>Hi</h1></main><script defer src='/1baaa6ca22643d18/script.js' data-sdkn='@vercel/speed-insights/next'></script>"),
+  '/1baaa6ca22643d18/script.js': () => new Response('void 0', { headers: { 'content-type': 'application/javascript' } }),
+  '/aa72891a6d43593b/script.js': () =>
+    new Response('if (!navigator.webdriver) fetch("/aa72891a6d43593b/view", { method: "POST" })', { headers: { 'content-type': 'application/javascript' } }),
   // the same loader on a project with Web Analytics off, behind a catch-all page: 200 text/html, no script
   '/catch-all/': html("<main><h1>Hi</h1></main><script defer src='/spa/_vercel/insights/script.js'></script>"),
   '/spa/_vercel/insights/script.js': html('<main><h1>Not a script</h1></main>'),
@@ -61,6 +68,18 @@ describe.skipIf(!available)('analytics', () => {
     expect(await checkItem('measurement/analytics', site.url('/vercel/'))).toMatchObject({
       state: 'error',
       evidence: expect.stringContaining('loads Vercel Analytics, which sends nothing to an automated browser'),
+    })
+  })
+  test("@vercel/analytics 2's hashed loader is recognised too: couldn't measure", async () => {
+    expect(await checkItem('measurement/analytics', site.url('/hashed/'))).toMatchObject({
+      state: 'error',
+      evidence: expect.stringContaining('loads Vercel Analytics'),
+    })
+  })
+  test('junk: Speed Insights alone, at a hashed path like analytics, is no analytics: not met', async () => {
+    expect(await checkItem('measurement/analytics', site.url('/speed/'))).toMatchObject({
+      state: 'fail',
+      evidence: expect.stringContaining('/speed/ sent no analytics pageview'),
     })
   })
   test('junk: the loader answered by a catch-all HTML page (Web Analytics off) sends nothing: not met', async () => {
@@ -112,6 +131,10 @@ describe('pageview protocols', () => {
     expect(tool('https://cdn.usefathom.com/?h=https%3A%2F%2Facme.sk&p=%2F&sid=ABCDEFGH')).toBe('Fathom')
     expect(tool('https://queue.simpleanalyticscdn.com/events')).toBe('Simple Analytics')
     expect(tool('https://eu.i.posthog.com/e/?ip=1&_=1700000000&ver=1.200.0')).toBe('PostHog')
+    expect(tool('https://acme.sk/_vercel/insights/view', '{"o":"https://acme.sk/","sv":"0.1.3","ts":1}')).toBe('Vercel Analytics')
+    expect(tool('https://acme.sk/aa72891a6d43593b/view', '{"o":"https://acme.sk/","sv":"0.1.3","dp":"/","ts":1}')).toBe('Vercel Analytics')
+    // a hashed path alone, without Vercel's body, is no pageview
+    expect(tool('https://acme.sk/aa72891a6d43593b/view', '{"name":"visit"}')).toBeUndefined()
   })
   test('junk: a path that only looks like a collector is not a pageview', () => {
     expect(tool('https://acme.sk/api/event', '{"name":"signup"}')).toBeUndefined()
