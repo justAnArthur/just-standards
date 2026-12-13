@@ -51,7 +51,8 @@ export function clientKey(headers: Headers, e: Env): string | undefined {
   const header = e.VERCEL_ENV ? 'x-real-ip' : e.SCAN_CLIENT_IP_HEADER
   // a trusted header carries exactly one address, or the request isn't counted (and so refused)
   const trusted = header ? headers.get(header)?.trim() : undefined
-  const local = () => [headers.get('x-real-ip'), headers.get('x-forwarded-for')?.split(',')[0]].map(value => value?.trim()).find(value => value && isIP(value)) ?? 'local'
+  const local = () =>
+    [headers.get('x-real-ip'), headers.get('x-forwarded-for')?.split(',')[0]].map(value => value?.trim()).find(value => value && isIP(value)) ?? 'local'
   const address = header ? (trusted && isIP(trusted) ? trusted : undefined) : isProduction(e) ? undefined : local()
   if (!address || !e.SCAN_LIMIT_SECRET) return undefined
   return createHmac('sha256', e.SCAN_LIMIT_SECRET).update(clientOf(address)).digest('base64url')
