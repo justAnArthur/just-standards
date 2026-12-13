@@ -379,7 +379,9 @@ test('GitHub Packages is read with the deployment’s PAT before the App’s pac
 })
 
 describe("the run's secrets, each only where it is needed", () => {
-  const ENGINE = join(import.meta.dir, '../../../../engine')
+  // The engine's own exec and run, as a pack's check gets them (just-standards/sdk), resolved here: the harness runs elsewhere.
+  const SDK = Bun.resolveSync('just-standards/sdk', import.meta.dir)
+  const SDK_EXEC = Bun.resolveSync('just-standards/sdk/exec', import.meta.dir)
   const options = { claude: { CLAUDE_CODE_OAUTH_TOKEN: 'test-oauth-token' }, psiKey: 'test-psi-key', packagesToken: 'ghp_test_packages_pat' }
   const repoRun = request({
     onlyAssets: ['code'],
@@ -408,7 +410,8 @@ describe("the run's secrets, each only where it is needed", () => {
       await writeFile(script, '#!/bin/sh\nenv\n')
       await writeFile(
         join(dir, 'harness.ts'),
-        `import { exec, run } from '${ENGINE}/core/shell/index.ts'
+        `import { run } from '${SDK}'
+import { exec } from '${SDK_EXEC}'
 const repo = await exec(['sh', '${script}'], { cwd: '${dir}', timeoutMs: 10_000 })
 const host = await run(['sh', '${script}'], '${dir}')
 console.log(JSON.stringify({ repo: repo.stdout, host: host.stdout }))`,
