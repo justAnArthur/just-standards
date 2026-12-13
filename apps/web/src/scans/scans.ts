@@ -5,7 +5,7 @@ import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { getDomain } from 'tldts'
-import { guarding, PrivateAddressError, publicAddress, scannable } from '../../../../engine/core/guard/index.ts'
+import { guarding, PrivateAddressError, scannable } from '../../../../engine/core/guard/index.ts'
 import { type Db, schema } from '../db/index.ts'
 import { type Env, isProduction, mayMigrate } from '../env/index.ts'
 import type { Executor } from '../execution/index.ts'
@@ -79,10 +79,12 @@ export function clientOf(address: string): string {
 /**
  * The target the per-host limit counts: the registrable domain, by the public suffix list with its private part, so
  * `shop.example.co.uk` and `blog.example.co.uk` are one target while `alice.github.io` and `bob.github.io` are two. An
- * IP literal is its own target.
+ * IP literal is counted by its address, an IPv6 one by its /64. Never by the address a name resolves to: many sites
+ * share one (a CDN's anycast address), and one busy site would block them all.
  */
 export function hostKey(url: string): string {
   const host = new URL(url).hostname.toLowerCase().replace(/^\[(.*)\]$/, '$1')
+  if (isIP(host)) return clientOf(host)
   return getDomain(host, { allowPrivateDomains: true }) ?? host
 }
 
@@ -96,7 +98,7 @@ const windowOf = (now: Date, minutes: number) => {
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /** Takes one scan from a limit's window, or none when it is used up: one statement, so instances can't both take the last. */
-async function take(tx: Tx, kind: 'ip' | 'host' | 'address' | 'all', key: string, windowStart: Date, limit: number): Promise<boolean> {
+async function take(tx: Tx, kind: 'ip' | 'host' | 'all', key: string, windowStart: Date, limit: number): Promise<boolean> {
   const { scanLimit } = schema
   const taken = await tx
     .insert(scanLimit)
@@ -132,20 +134,19 @@ async function reserveAi(tx: Tx, day: string, e: Env): Promise<number> {
 /** What a typed URL means: `example.com` is `https://example.com`. */
 const withScheme = (url: string) => (/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`)
 
-/** The engine's private-address guard: whether a URL may be scanned, and the public address it resolves to. */
+/** The engine's private-address guard: whether a URL may be scanned. */
 export interface Guard {
   scannable: (url: string) => Promise<string>
-  publicAddress: (url: string) => Promise<string>
 }
-const ENGINE_GUARD: Guard = { scannable, publicAddress }
+const ENGINE_GUARD: Guard = { scannable }
 
-/** The URL as the private-address guard accepts it, with the address it resolves to, or why not, said plainly. */
-async function guarded(typed: string, guard: Guard): Promise<{ url: string; address: string }> {
+/** The URL as the private-address guard accepts it, or why not, said plainly. */
+async function guarded(typed: string, guard: Guard): Promise<string> {
   try {
     const url = await guard.scannable(withScheme(typed))
     const parsed = new URL(url)
     if (parsed.username || parsed.password) throw new ScanRefused(400, 'give the URL without a user name or password')
-    return { url, address: await guard.publicAddress(url) }
+    return url
   } catch (error) {
     if (error instanceof ScanRefused) throw error
     if (error instanceof PrivateAddressError) throw new ScanRefused(400, `${error.host} can't be scanned: it is a private or reserved address`)
@@ -184,7 +185,7 @@ export async function startScan(
   const client = clientKey(headers, e)
   if (!client) throw new ScanRefused(503, "this request doesn't say who is asking (x-real-ip), so no limit can count it")
 
-  const { url, address } = await guarded(typed.trim(), guard)
+  const url = await guarded(typed.trim(), guard)
   const host = hostKey(url)
   const token = randomBytes(24).toString('base64url')
   const id = idOf(token)
@@ -199,14 +200,6 @@ export async function startScan(
         throw new ScanRefused(
           429,
           `${host} was scanned a moment ago: to go easy on it, scan it again in ${minutes(hostWindow.secondsLeft)}`,
-          'host',
-          hostWindow.secondsLeft,
-        )
-      // the server behind it too: many names (aliases, IP literals) for one server share its limit
-      if (!(await take(tx, 'address', clientOf(address), hostWindow.start, e.SCAN_PER_ADDRESS)))
-        throw new ScanRefused(
-          429,
-          `the server behind ${host} was scanned several times a moment ago: scan it again in ${minutes(hostWindow.secondsLeft)}`,
           'host',
           hostWindow.secondsLeft,
         )

@@ -686,12 +686,12 @@ export const anonymousScan = pgTable(
 
 /**
  * The scan limits, a row per fixed window: scans per client (`ip`, an HMAC of the address, never the address), per
- * target domain (`host`), per server it resolves to (`address`) and in all (`all`). A scan takes one of each in one transaction, or none.
+ * target domain (`host`) and in all (`all`). A scan takes one of each in one transaction, or none.
  */
 export const scanLimit = pgTable(
   'scan_limit',
   {
-    kind: text('kind', { enum: ['ip', 'host', 'address', 'all'] }).notNull(),
+    kind: text('kind', { enum: ['ip', 'host', 'all'] }).notNull(),
     key: text('key').notNull(),
     windowStart: timestamp('window_start').notNull(),
     count: integer('count').notNull(),

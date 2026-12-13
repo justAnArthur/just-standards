@@ -110,11 +110,6 @@ export const Env = z.object({
   /** Scans of one host (whoever asks) per window, and the window in minutes: no hammering one site. */
   SCAN_PER_HOST: z.coerce.number().int().positive().default(1),
   SCAN_HOST_WINDOW_MIN: z.coerce.number().int().positive().default(15),
-  /**
-   * Scans of sites on one server (the address a target resolves to) per host window: aliases and IP literals of one
-   * server share it. Higher than SCAN_PER_HOST, since a CDN serves many sites from one address.
-   */
-  SCAN_PER_ADDRESS: z.coerce.number().int().positive().default(10),
   /** Scans in all per day (UTC). */
   SCAN_DAILY_CAP: z.coerce.number().int().positive().default(500),
   /**

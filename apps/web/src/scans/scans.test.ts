@@ -124,27 +124,23 @@ describe('the limits', () => {
     await startScan(db, { url: 'https://93.184.215.14/c', headers: from('203.0.113.2') }, e, new Date(T0.getTime() + 15 * MIN))
   })
 
-  test('per target domain: subdomains share one limit, a platform’s sites (github.io) don’t, and one server shares one too', async () => {
-    const e = scanEnvOf({ SCAN_PER_HOST: '1', SCAN_PER_ADDRESS: '2' })
-    // names resolved without a network: each to the address given
-    const resolving = (addresses: Record<string, string>) => ({
-      scannable: async (url: string) => new URL(url).href,
-      publicAddress: async (url: string) => addresses[new URL(url).hostname]!,
-    })
-    const guard = resolving({
-      'shop.example.co.uk': PUBLIC[0]!,
-      'blog.example.co.uk': PUBLIC[1]!,
-      'alice.github.io': PUBLIC[2]!,
-      'bob.github.io': PUBLIC[2]!,
-      'other.test': PUBLIC[2]!,
-    })
+  test('per target domain: subdomains share one limit, a platform’s sites (github.io) don’t, nor do sites behind one shared address', async () => {
+    const e = scanEnvOf({ SCAN_PER_HOST: '1' })
+    // names taken as they are, without a network: what is counted is the name, not the address it resolves to
+    const guard = { scannable: async (url: string) => new URL(url).href }
     const start = (url: string, ip: string) => startScan(db, { url, headers: from(ip) }, e, T0, guard)
     await start('https://shop.example.co.uk/', '203.0.113.1')
     expect(await refusal(start('https://blog.example.co.uk/', '203.0.113.2'))).toMatchObject({ status: 429, limit: 'host' })
     await start('https://alice.github.io/', '203.0.113.3')
     await start('https://bob.github.io/', '203.0.113.4')
-    // a third name on the same server: the server's limit
-    expect(await refusal(start('https://other.test/', '203.0.113.5'))).toMatchObject({ status: 429, limit: 'host' })
+    // a dozen sites on one anycast address (a CDN): scanning them all can't block the next one
+    for (let i = 0; i < 12; i++) await start(`https://site-${i}.test/`, `203.0.113.${10 + i}`)
+  })
+
+  test('an IP literal target is counted by its address: an IPv6 one by its /64', async () => {
+    const e = scanEnvOf({ SCAN_PER_HOST: '1' })
+    await startScan(db, { url: 'https://[2606:4700:1:2::1]/', headers: from('203.0.113.1') }, e, T0)
+    expect(await refusal(startScan(db, { url: 'https://[2606:4700:1:2::99]/', headers: from('203.0.113.2') }, e, T0))).toMatchObject({ limit: 'host' })
   })
 
   test('the daily cap: refused once reached, and a refusal takes nothing from the other limits', async () => {
