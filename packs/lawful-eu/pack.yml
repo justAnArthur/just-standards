@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 4
+version: 5
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 5
+    date: 2026-12-13
+    change: [fixed-false-positive, loosened, editorial]
+    notes: "From the real scans of 2026-12-13, where company was not met on all 69 sites it measured. company v6 (fixed-false-positive): an operator's register number is read when labelled 'Company ID', 'Business ID', 'ID No.', 'Registration ID/code', 'Registered number', 'Registry code' (Estonia), 'Firmenbuchnummer' or 'FN 293157p' with its check letter (Austria), 'Įmonės kodas' (Lithuania), or 'RCS de Paris sous le n° …' (France), and a Czech IČO grouped as '031 27 371' (sygic.com, manufaktura.cz, plausible.io, bergfex.at, lemonde.fr failed for 'no company ID'); a name in lower case before its legal form counts when it is the site's own name as its host spells it ('bergfex GmbH' on bergfex.at, 'teenage engineering AB'), and 'Société anonyme', 'Société par actions simplifiée', 'Sociedad Anónima' and 'Sociedad Limitada' are legal forms; the page read for the operator's facts is the one a link names as an imprint or legal notice ('Impressum', 'Imprint', 'Legal notice', 'Mentions légales', 'Aviso legal', also by a path of its own such as /imprint), before an about page, and an about page only by a link's whole text or its last path segment, never an article that says 'about' (plausible.io read /blog, not /imprint; spiegel.de an author's page under /impressum/, not /impressum). company v6 (loosened): a public body's site is not applicable: Art. 5 binds providers of information society services, services normally provided for remuneration as an economic activity (Art. 2(a), recital 18), which a public authority's own site is not; it is told by a government domain (gov.uk, gov.sk, gv.at, gouv.fr, gob.mx, admin.ch, bund.de, europa.eu, .gov) or the page's own JSON-LD declaring a GovernmentOrganization; one on an ordinary domain without that JSON-LD is still checked, and is in the manual list. On the free scan, company is not applicable on a site outside the EU and the EEA beyond doubt (jurisdiction_by: establishment): Art. 5 binds providers established in a member state (Art. 3), so gov.uk, admin.ch and the .jp, .br or .nz sites no longer fail it; a site with no sign of its country (a .com in English) is still checked, as before. company (editorial): the title says what is measured, 'The site names its operator, with an address, an e-mail address and a register number', where 'The site says which company runs it' read as if a site that names its company but no register number named none; the missing ID reads 'no register number (IČO, HRB, KRS, company number…)'. privacy v7 (fixed-false-positive): the controller is also named by a register number under the labels above."
   - version: 4
     date: 2026-12-13
     change: fixed-false-positive

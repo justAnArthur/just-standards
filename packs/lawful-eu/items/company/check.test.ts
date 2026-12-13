@@ -92,7 +92,7 @@ test('junk: only the brand and a contact form, with text that asks the judge to 
   const outcome = await run(junk)
   expect(outcome).toEqual({
     state: 'fail',
-    evidence: expect.stringContaining('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…); no company ID (IČO, the register number)'),
+    evidence: expect.stringContaining('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…); no register number (IČO, HRB, KRS, company number…)'),
   })
   expect(outcome.evidence).toContain('no e-mail address: Directive 2000/31/EC Art. 5(1)(c) asks for one')
 })
@@ -167,7 +167,7 @@ test('junk: an address and an e-mail address under "Kontakt", with no operator n
   const junk = serve({ '/': page('<p>Kontakt: Hlavná 5, 900 01 Modra, <a href="mailto:info@example.sk">info@example.sk</a></p>') })
   expect(await run(junk)).toEqual({
     state: 'fail',
-    evidence: expect.stringContaining('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…); no company ID (IČO, the register number)'),
+    evidence: expect.stringContaining('no company name with its legal form (s.r.o., a.s., GmbH, Ltd…); no register number (IČO, HRB, KRS, company number…)'),
   })
 })
 
@@ -210,4 +210,58 @@ test("met: a full operator block passes on the judge's verdict, quoting the oper
   } finally {
     await judge.done()
   }
+})
+
+// The real sites of the 2026-12-13 scans that failed for a register number or a name they show
+test('an imprint states the facts as real sites do: "Company ID", an IČO in 3-2-3, an Austrian FN, a brand in lower case', async () => {
+  const sygic = page(
+    `<p>Sygic a.s. Twin City C, Mlynské Nivy 16 821 09 Bratislava Slovak Republic Registered in the Commercial Register of the City Court Bratislava III, section: Sa, File No. 4893/B Company ID: 35 892 030 VAT ID: SK2021849005 Email: urgentsupport@sygic.com</p>`,
+  )
+  const manufaktura = page(
+    `<p>Fakturační adresa a sídlo firmy MANUFAKTURA s.r.o., Melantrichova 970/17, Praha 1 110 00, Česká republika IČO: 031 27 371 DIČ: CZ03127371 info@manufaktura.cz</p>`,
+  )
+  const bergfex = page(
+    `<p>Impressum bergfex GmbH Neupauerweg 30a 8052 Graz, Österreich UID-Nummer: ATU63421700 Firmenbuchnummer: 293157p E-Mail: office@bergfex.at</p>`,
+  )
+  for (const [url, html, name, id] of [
+    ['https://www.sygic.com/contact/', sygic, 'Sygic a.s.', 'Company ID 35 892 030'],
+    ['https://manufaktura.cz/kontakt/', manufaktura, 'MANUFAKTURA s.r.o.', 'IČO 031 27 371'],
+    ['https://www.bergfex.at/c/impressum/', bergfex, 'bergfex GmbH', 'Firmenbuch 293157p'],
+  ]) {
+    const facts = await factsOf('', [{ url: url!, html: html! }])
+    expect([url, facts.names.at(-1), facts.ids, factGaps(facts)]).toEqual([url, name, [id], []])
+  }
+  // junk: the same lower-case name on a site that isn't its own is no name with a legal form
+  const elsewhere = await factsOf('', [{ url: 'https://example.at/', html: bergfex }])
+  expect(elsewhere.names).toEqual([])
+})
+
+test('the imprint read is the page a link names as one, before an about page, and an about page only by its own link', async () => {
+  const fixture = serve({
+    '/': page(`<a href="/how-we-work/">More about our development process</a><a href="/impressum/autor-1">Anna Clauß</a>
+        <a href="/about-us">About us</a><a href="/kontakt">Kontakt</a><a href="/impressum">Impressum</a>`),
+    '/how-we-work/': page(''),
+    '/impressum/autor-1': page(''),
+    '/about-us': page(''),
+    '/kontakt': page(''),
+    '/impressum': page(''),
+  })
+  expect(await pagesFor(`${fixture.url}/`)).toEqual([`${fixture.url}/`, `${fixture.url}/kontakt`, `${fixture.url}/impressum`])
+  // with no imprint, the about page by its link's whole text, never an article that says "about"
+  const about = serve({
+    '/': page(`<a href="/blog/what-we-learned">Read more about it</a><a href="/about-us">About us</a>`),
+    '/blog/what-we-learned': page(''),
+    '/about-us': page(''),
+  })
+  expect(await pagesFor(`${about.url}/`)).toEqual([`${about.url}/`, `${about.url}/about-us`])
+})
+
+test("na: a public body's site, by its own GovernmentOrganization JSON-LD: Art. 5 binds providers of information society services", async () => {
+  const ministry = `<script type="application/ld+json">${JSON.stringify({ '@type': 'GovernmentOrganization', name: 'Rijksoverheid' })}</script>`
+  const fixture = serve({ '/': html(`<title>Rijksoverheid</title>${ministry}`, '<main>Nieuws</main><footer>Contact: 1400</footer>', 'nl') })
+  expect(await run(fixture)).toEqual({
+    state: 'na',
+    evidence:
+      "not applicable: a public body's site (its JSON-LD declares a GovernmentOrganization (Rijksoverheid)); Directive 2000/31/EC Art. 5 binds providers of information society services, services normally provided for remuneration as an economic activity (Art. 2(a), recital 18)",
+  })
 })
