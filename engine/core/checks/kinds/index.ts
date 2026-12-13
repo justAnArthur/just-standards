@@ -11,10 +11,15 @@ import { http } from './http.ts'
 import { repo } from './repo.ts'
 import { script } from './script.ts'
 import { AiBudgetSpent } from '../budget.ts'
+import { noteLeftOut } from '../web/index.ts'
 
 export type { Context } from '../context.ts'
 
 export async function runCheck(ctx: Context): Promise<Outcome> {
+  return noteLeftOut(() => dispatch(ctx))
+}
+
+async function dispatch(ctx: Context): Promise<Outcome> {
   const { check } = ctx.item
   try {
     // the site's own origin gets its asset's bypass secret, for its firewall's bypass rule; no other host does

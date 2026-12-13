@@ -1,5 +1,5 @@
 id: map-link
-version: 2
+version: 3
 title: Each location page links to a map of that location, or embeds one
 label: map link
 why: the next step after reading an address is finding the way; a link to Google Maps, Apple Maps or OpenStreetMap (or an embedded map) takes one tap
