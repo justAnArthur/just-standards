@@ -108,14 +108,17 @@ export const Env = z.object({
       'a header only your proxy sets: a client can prepend its own values to x-forwarded-for and forwarded',
     )
     .optional(),
-  /** Scans one client may start per window, and the window in minutes. */
+  /** Scans one client may start per window, and the window in minutes: 5 a day (UTC) by default. */
   SCAN_PER_CLIENT: z.coerce.number().int().positive().default(5),
-  SCAN_CLIENT_WINDOW_MIN: z.coerce.number().int().positive().default(60),
+  SCAN_CLIENT_WINDOW_MIN: z.coerce.number().int().positive().default(1440),
   /** Scans of one host (whoever asks) per window, and the window in minutes: no hammering one site. */
   SCAN_PER_HOST: z.coerce.number().int().positive().default(1),
   SCAN_HOST_WINDOW_MIN: z.coerce.number().int().positive().default(15),
-  /** Scans in all per day (UTC). */
-  SCAN_DAILY_CAP: z.coerce.number().int().positive().default(500),
+  /**
+   * Scans in all per day (UTC). A warning is logged when a day's scans cross 80% of it, and when the last is taken;
+   * the same for one client's window and the AI budget (src/scans/README.md).
+   */
+  SCAN_DAILY_CAP: z.coerce.number().int().positive().default(1000),
   /**
    * The AI-judged items' budget for anonymous scans, USD a day (UTC), shared by every instance through the database;
    * unset, AI-judged items pause on every scan and the rest runs. Each scan reserves at most SCAN_AI_PER_SCAN_USD of it.

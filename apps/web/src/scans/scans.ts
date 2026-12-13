@@ -3,7 +3,7 @@
 // closed: a URL the private-address guard refuses, a limit reached, or a database that can't be read refuses the scan.
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
-import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { getDomain } from 'tldts'
 import { guarding, PrivateAddressError, scannable } from '../../../../engine/core/guard/index.ts'
 import { type Db, schema } from '../db/index.ts'
@@ -110,6 +110,11 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /** Takes one from a limit's window (a scan's, or a waitlist sign-up's), or none when it is used up: one statement, so instances can't both take the last. */
 export async function take(tx: Tx, kind: (typeof schema.scanLimit.$inferInsert)['kind'], key: string, windowStart: Date, limit: number): Promise<boolean> {
+  return (await taken(tx, kind, key, windowStart, limit)) !== undefined
+}
+
+/** Takes one from a limit's window as `take` does: the window's count with this one, or undefined when it was used up. */
+async function taken(tx: Tx, kind: (typeof schema.scanLimit.$inferInsert)['kind'], key: string, windowStart: Date, limit: number): Promise<number | undefined> {
   const { scanLimit } = schema
   const taken = await tx
     .insert(scanLimit)
@@ -120,25 +125,62 @@ export async function take(tx: Tx, kind: (typeof schema.scanLimit.$inferInsert)[
       setWhere: lt(scanLimit.count, limit),
     })
     .returning({ count: scanLimit.count })
-  return taken.length > 0
+  return taken[0]?.count
 }
+
+/** The share of a limit at which it is near: a warning is logged as it is crossed. */
+const NEAR = 0.8
+
+/** A limit near or reached, as its warning is logged: which limit and window, never who asked. */
+export interface LimitWarning {
+  limit: 'client' | 'daily' | 'ai_budget'
+  level: 'near' | 'reached'
+  /** The window: its length in minutes and its start; the AI budget's is its UTC day. */
+  window_min: number
+  window_start: string
+  /** How much of it is used, this scan's share included, and how much there is (USD for the AI budget). */
+  used: number
+  of: number
+}
+
+/**
+ * The warning a limit's window just crossed into, from its count with this scan's one: `reached` as the last one is
+ * taken, `near` as the count reaches 80% (when that is short of the limit). Every later scan in the window counts past
+ * it, so each window warns once for each.
+ */
+function crossed(count: number, of: number): LimitWarning['level'] | undefined {
+  if (count === of) return 'reached'
+  if (count === Math.ceil(of * NEAR)) return 'near'
+  return undefined
+}
+
+/** Logs a limit's warning: one JSON line. */
+const warnLimit = (warning: LimitWarning) => console.warn(JSON.stringify({ event: 'anonymous_scan.limit', ...warning }))
 
 /**
  * What this scan's AI-judged items may spend, in millionths of a USD, reserved from the day's budget under a row lock:
  * a whole SCAN_AI_PER_SCAN_USD, or nothing when less than that is left or no budget is set (they pause; the rest runs).
  */
-async function reserveAi(tx: Tx, day: string, e: Env): Promise<number> {
+async function reserveAi(tx: Tx, day: string, e: Env, warnings: LimitWarning[]): Promise<number> {
   if (e.SCAN_AI_DAILY_USD === undefined) return 0
   const { scanAiDay } = schema
   await tx.insert(scanAiDay).values({ day }).onConflictDoNothing()
   const [row] = await tx.select().from(scanAiDay).where(eq(scanAiDay.day, day)).for('update')
   if (!row) throw new Error(`the AI budget's day ${day} has no row`)
   const perScan = Math.round(e.SCAN_AI_PER_SCAN_USD * MICRO)
-  if (Math.round(e.SCAN_AI_DAILY_USD * MICRO) - row.spent - row.reserved < perScan) return 0
+  const budget = Math.round(e.SCAN_AI_DAILY_USD * MICRO)
+  const before = row.spent + row.reserved
+  if (budget - before < perScan) return 0
   await tx
     .update(scanAiDay)
     .set({ reserved: sql`${scanAiDay.reserved} + ${perScan}` })
     .where(eq(scanAiDay.day, day))
+  // crossed by this reservation: 80% of the day's budget, and the last whole share taken (the next scan pauses its AI)
+  const after = before + perScan
+  const of = e.SCAN_AI_DAILY_USD
+  const window = { limit: 'ai_budget', window_min: 24 * 60, window_start: `${day}T00:00:00.000Z`, used: after / MICRO, of } as const
+  if (before < budget * NEAR && after >= budget * NEAR) warnings.push({ ...window, level: 'near' })
+  if (budget - after < perScan) warnings.push({ ...window, level: 'reached' })
   return perScan
 }
 
@@ -204,6 +246,8 @@ export async function startScan(
   const hostWindow = windowOf(now, e.SCAN_HOST_WINDOW_MIN)
   const clientWindow = windowOf(now, e.SCAN_CLIENT_WINDOW_MIN)
   const dayWindow = windowOf(now, 24 * 60)
+  // limits near or reached by this scan: logged once it is stored, since a refused scan takes nothing back
+  const warnings: LimitWarning[] = []
   try {
     await stopStale(db, now)
     await db.transaction(async tx => {
@@ -214,16 +258,38 @@ export async function startScan(
           'host',
           hostWindow.secondsLeft,
         )
-      if (!(await take(tx, 'ip', client, clientWindow.start, e.SCAN_PER_CLIENT)))
+      const clientCount = await taken(tx, 'ip', client, clientWindow.start, e.SCAN_PER_CLIENT)
+      if (clientCount === undefined)
         throw new ScanRefused(
           429,
-          `you have started ${e.SCAN_PER_CLIENT} scans in a short while: start the next one in ${minutes(clientWindow.secondsLeft)}`,
+          `you have started your ${e.SCAN_PER_CLIENT} free scans for now: start the next one in ${minutes(clientWindow.secondsLeft)}`,
           'client',
           clientWindow.secondsLeft,
         )
-      if (!(await take(tx, 'all', 'all', dayWindow.start, e.SCAN_DAILY_CAP)))
-        throw new ScanRefused(429, "today's free scans are used up: scan again tomorrow (UTC)", 'daily', dayWindow.secondsLeft)
-      const aiReserved = await reserveAi(tx, day, e)
+      const dayCount = await taken(tx, 'all', 'all', dayWindow.start, e.SCAN_DAILY_CAP)
+      if (dayCount === undefined) throw new ScanRefused(429, "today's free scans are used up: scan again tomorrow (UTC)", 'daily', dayWindow.secondsLeft)
+      // The per-host limit warns of nothing: one scan a window, so every scan reaches it, and it spares the site, not us.
+      const clientLevel = crossed(clientCount, e.SCAN_PER_CLIENT)
+      if (clientLevel)
+        warnings.push({
+          limit: 'client',
+          level: clientLevel,
+          window_min: e.SCAN_CLIENT_WINDOW_MIN,
+          window_start: clientWindow.start.toISOString(),
+          used: clientCount,
+          of: e.SCAN_PER_CLIENT,
+        })
+      const dayLevel = crossed(dayCount, e.SCAN_DAILY_CAP)
+      if (dayLevel)
+        warnings.push({
+          limit: 'daily',
+          level: dayLevel,
+          window_min: 24 * 60,
+          window_start: dayWindow.start.toISOString(),
+          used: dayCount,
+          of: e.SCAN_DAILY_CAP,
+        })
+      const aiReserved = await reserveAi(tx, day, e, warnings)
       await tx.insert(schema.anonymousScan).values({
         id,
         url,
@@ -244,11 +310,14 @@ export async function startScan(
     )
     throw new ScanRefused(503, "scans can't start right now: try again in a few minutes")
   }
+  for (const warning of warnings) warnLimit(warning)
   return { token, id }
 }
 
+/** A wait, said plainly: in minutes up to two hours, in hours past that. */
 const minutes = (seconds: number) => {
   const m = Math.max(1, Math.ceil(seconds / 60))
+  if (m >= 120) return `${Math.ceil(m / 60)} hours`
   return m === 1 ? 'a minute' : `${m} minutes`
 }
 
@@ -338,18 +407,53 @@ export async function recordLine(db: Db, id: string, line: string): Promise<{ re
   return undefined
 }
 
-/** Ends a running scan: done with its result, or failed with why. */
-export async function finishScan(db: Db, id: string, ended: { result?: ScanResult; error?: string }, now = new Date()) {
-  const { anonymousScan } = schema
-  await db
-    .update(anonymousScan)
-    .set(ended.result ? { state: 'done', result: ended.result, finishedAt: now } : { state: 'failed', error: ended.error ?? STOPPED, finishedAt: now })
-    .where(and(eq(anonymousScan.id, id), inArray(anonymousScan.state, ['queued', 'running'])))
+/** How a scan ended: see `anonymous_scan.outcome`. */
+export type ScanOutcome = NonNullable<(typeof schema.anonymousScan.$inferSelect)['outcome']>
+
+/** How a scan ended: done with its result, or failed, how and why (a sentence the page shows), with the engine's exit code if it exited. */
+export type Ended = { result: ScanResult; exitCode?: number } | { outcome: Exclude<ScanOutcome, 'done'>; error: string; exitCode?: number }
+
+/** What the line logged for a finished scan is made of. */
+const FINISHED = {
+  id: schema.anonymousScan.id,
+  outcome: schema.anonymousScan.outcome,
+  exitCode: schema.anonymousScan.exitCode,
+  startedAt: schema.anonymousScan.startedAt,
+  finishedAt: schema.anonymousScan.finishedAt,
 }
 
 /**
- * Runs a claimed scan with `executor` and records it as the lines come: the step a scan's workflow runs. The engine's
- * own output goes to the log, never to the scan: a failed scan keeps a sentence.
+ * The one line logged for each finished scan, to count how scans end and how long they run: the first 12 characters
+ * of its id (a hash of its token, which opens nothing), its outcome, its run time in ms (from its claim; null when it
+ * never started) and the engine's exit code. Never its URL, the engine's output or who asked.
+ */
+function logFinished(scan: { id: string; outcome: ScanOutcome | null; exitCode: number | null; startedAt: Date | null; finishedAt: Date | null }) {
+  const ms = scan.startedAt && scan.finishedAt ? scan.finishedAt.getTime() - scan.startedAt.getTime() : null
+  console.info(JSON.stringify({ event: 'anonymous_scan.finished', scan: scan.id.slice(0, 12), outcome: scan.outcome, ms, exit: scan.exitCode }))
+}
+
+/** Ends a scan still queued or running, as `ended` says, and logs its line: once. */
+export async function finishScan(db: Db, id: string, ended: Ended, now = new Date()) {
+  const { anonymousScan } = schema
+  const [finished] = await db
+    .update(anonymousScan)
+    .set(
+      'result' in ended
+        ? { state: 'done', outcome: 'done', result: ended.result, exitCode: ended.exitCode ?? null, finishedAt: now }
+        : { state: 'failed', outcome: ended.outcome, error: ended.error, exitCode: ended.exitCode ?? null, finishedAt: now },
+    )
+    .where(and(eq(anonymousScan.id, id), inArray(anonymousScan.state, ['queued', 'running'])))
+    .returning(FINISHED)
+  if (finished) logFinished(finished)
+}
+
+/** Whether `signal` stopped the scan because its step's time ran out (AbortSignal.timeout). */
+const timedOut = (signal?: AbortSignal) => signal?.aborted === true && signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError'
+
+/**
+ * Runs a claimed scan with `executor` and records it as the lines come: the step a scan's workflow runs. `signal` is
+ * the step's time: a scan it stops is `timed_out`. The engine's own output goes to no log and not to the scan: a
+ * failed scan keeps a sentence.
  */
 export async function runScan(db: Db, id: string, executor: Executor, signal?: AbortSignal): Promise<void> {
   const claimed = await claimScan(db, id)
@@ -357,23 +461,37 @@ export async function runScan(db: Db, id: string, executor: Executor, signal?: A
   if (!executor.scan) throw new Error('this executor runs no scans')
   let result: ScanResult | undefined
   let invalid: string | undefined
-  const outcome = await executor.scan(
-    { runId: `scan-${id.slice(0, 12)}`, url: claimed.url, aiUsd: claimed.aiReserved / MICRO },
-    async line => {
-      const recorded = await recordLine(db, id, line)
-      if (recorded && 'result' in recorded) result = recorded.result
-      if (recorded && 'invalid' in recorded) invalid = recorded.invalid
-    },
-    signal,
-  )
-  if (result) return finishScan(db, id, { result })
+  let exitCode: number | undefined
+  try {
+    const exited = await executor.scan(
+      { runId: `scan-${id.slice(0, 12)}`, url: claimed.url, aiUsd: claimed.aiReserved / MICRO },
+      async line => {
+        const recorded = await recordLine(db, id, line)
+        if (recorded && 'result' in recorded) result = recorded.result
+        if (recorded && 'invalid' in recorded) invalid = recorded.invalid
+      },
+      signal,
+    )
+    exitCode = exited.exitCode
+  } catch (error) {
+    // stopped by its time: recorded below; anything else is the workflow's to record (`stopped`)
+    if (!timedOut(signal)) throw error
+  }
+  if (result) return finishScan(db, id, { result, exitCode })
+  if (timedOut(signal)) return finishScan(db, id, { outcome: 'timed_out', error: 'the scan ran out of time before it finished', exitCode })
   // the engine's own output stays out of the logs: it quotes the site (its URL, page text, names on it)
-  console.error(`anonymous scan ${id.slice(0, 12)} failed (exit ${outcome.exitCode})${invalid ? `: the result broke the contract: ${invalid}` : ''}`)
-  await finishScan(db, id, { error: invalid ? "the scan's result couldn't be read" : "the scan couldn't finish" })
+  if (invalid) console.error(`anonymous scan ${id.slice(0, 12)}: the result broke the contract: ${invalid}`)
+  await finishScan(
+    db,
+    id,
+    invalid
+      ? { outcome: 'invalid', error: "the scan's result couldn't be read", exitCode }
+      : { outcome: 'failed', error: "the scan couldn't finish", exitCode },
+  )
 }
 
-/** Ends a scan whose run stopped, with why. */
-export const failScan = (db: Db, id: string, why: string) => finishScan(db, id, { error: why })
+/** Ends a scan whose run stopped (`stopped`), or whose workflow never started (`lost`), with why. */
+export const failScan = (db: Db, id: string, why: string, outcome: 'stopped' | 'lost') => finishScan(db, id, { outcome, error: why })
 
 /**
  * Gives a finished scan's AI reservation back to its day and counts what it spent: once. A scan that ran and didn't
@@ -408,7 +526,7 @@ export async function stopStale(db: Db, now = new Date()) {
   const { anonymousScan } = schema
   const stale = await db
     .update(anonymousScan)
-    .set({ state: 'failed', error: STOPPED, finishedAt: now })
+    .set({ state: 'failed', outcome: 'lost', error: STOPPED, finishedAt: now })
     .where(
       and(
         inArray(anonymousScan.state, ['queued', 'running']),
@@ -418,7 +536,8 @@ export async function stopStale(db: Db, now = new Date()) {
         ),
       ),
     )
-    .returning({ id: anonymousScan.id })
+    .returning(FINISHED)
+  for (const scan of stale) logFinished(scan)
   const unsettled = await db
     .select({ id: anonymousScan.id })
     .from(anonymousScan)
@@ -427,16 +546,83 @@ export async function stopStale(db: Db, now = new Date()) {
   return { stopped: stale.length, settled: unsettled.length }
 }
 
+/** Days counted again by each cleanup: every scan asked for on them is still kept (30 days), so the count is whole. */
+const SUMMARY_DAYS = 28
+
+/** One day's scans as `scan_day` keeps them and the cleanup logs them. */
+export type ScanDay = Omit<typeof schema.scanDay.$inferSelect, 'updatedAt'>
+
 /**
- * The daily cleanup: scans past their 30 days are deleted, with their results; scans whose workflow is gone are failed
- * and their AI reservation settled; limit windows and budget days past use are deleted.
+ * Counts the finished scans of each of the last SUMMARY_DAYS whole days (UTC, by when they were asked for) into
+ * `scan_day`: how many ended each way, and their run time's median, 95th percentile and longest. Counted again each
+ * day, so a missed cleanup or a scan finished late is still counted; scans finished before outcomes were kept aren't.
+ * Returns the days counted, oldest first.
+ */
+export async function summarizeScans(db: Db, now = new Date()): Promise<ScanDay[]> {
+  const { anonymousScan, scanDay } = schema
+  const today = windowOf(now, 24 * 60).start
+  const ms = sql`extract(epoch from (${anonymousScan.finishedAt} - ${anonymousScan.startedAt})) * 1000`
+  const of = (outcome: ScanOutcome) => sql<number>`(count(*) filter (where ${anonymousScan.outcome} = ${outcome}))::int`
+  const day = sql<string>`to_char(${anonymousScan.createdAt}, 'YYYY-MM-DD')`
+  const days = await db
+    .select({
+      day,
+      done: of('done'),
+      failed: of('failed'),
+      invalid: of('invalid'),
+      timedOut: of('timed_out'),
+      stopped: of('stopped'),
+      lost: of('lost'),
+      p50Ms: sql<number | null>`round(percentile_cont(0.5) within group (order by ${ms}))::int`,
+      p95Ms: sql<number | null>`round(percentile_cont(0.95) within group (order by ${ms}))::int`,
+      maxMs: sql<number | null>`round(max(${ms}))::int`,
+    })
+    .from(anonymousScan)
+    .where(
+      and(
+        isNotNull(anonymousScan.outcome),
+        gte(anonymousScan.createdAt, new Date(today.getTime() - SUMMARY_DAYS * DAY_MS)),
+        lt(anonymousScan.createdAt, today),
+      ),
+    )
+    .groupBy(day)
+    .orderBy(day)
+  for (const counted of days) {
+    const row = { ...counted, updatedAt: now }
+    await db.insert(scanDay).values(row).onConflictDoUpdate({ target: scanDay.day, set: row })
+  }
+  return days
+}
+
+/**
+ * The daily cleanup: scans whose workflow is gone are failed and their AI reservation settled; the last days' scans
+ * are counted into `scan_day` and yesterday's logged, in one line; then scans past their 30 days are deleted, with
+ * their results, and limit windows and budget days past use.
  */
 export async function expireScans(db: Db, now = new Date()) {
   const { anonymousScan, scanLimit, scanAiDay } = schema
   const { stopped, settled } = await stopStale(db, now)
+  const days = await summarizeScans(db, now)
+  const yesterday = new Date(windowOf(now, 24 * 60).start.getTime() - DAY_MS).toISOString().slice(0, 10)
+  const counted = days.find(row => row.day === yesterday)
+  console.info(
+    JSON.stringify({
+      event: 'anonymous_scan.day',
+      day: yesterday,
+      done: counted?.done ?? 0,
+      failed: counted?.failed ?? 0,
+      invalid: counted?.invalid ?? 0,
+      timed_out: counted?.timedOut ?? 0,
+      stopped: counted?.stopped ?? 0,
+      lost: counted?.lost ?? 0,
+      p50_ms: counted?.p50Ms ?? null,
+      p95_ms: counted?.p95Ms ?? null,
+      max_ms: counted?.maxMs ?? null,
+    }),
+  )
   const deleted = await db.delete(anonymousScan).where(lte(anonymousScan.expiresAt, now)).returning({ id: anonymousScan.id })
   await db.delete(scanLimit).where(lt(scanLimit.windowStart, new Date(now.getTime() - LIMIT_KEEP_MS)))
   const oldDay = new Date(now.getTime() - RETENTION_DAYS * DAY_MS).toISOString().slice(0, 10)
   await db.delete(scanAiDay).where(lt(scanAiDay.day, oldDay))
-  return { deleted: deleted.length, stopped, settled }
+  return { deleted: deleted.length, stopped, settled, summarized: days.length }
 }

@@ -46,7 +46,7 @@ const STATE_ORDER: State[] = ['not_met', 'couldnt_measure', 'manual', 'met']
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
-const minutes = (seconds: number) => (seconds < 90 ? 'a minute' : `${Math.ceil(seconds / 60)} minutes`)
+const minutes = (seconds: number) => (seconds < 90 ? 'a minute' : seconds < 7200 ? `${Math.ceil(seconds / 60)} minutes` : `${Math.ceil(seconds / 3600)} hours`)
 
 /** The score: 100 × weight of what is met ÷ weight of everything measured; manual, couldn't measure and n/a left out. */
 function scoreOf(states: { severity: string; state: string }[]) {
@@ -195,14 +195,18 @@ export function ScanReport({ items, children }: { items: Record<string, { area: 
       if (response.status === 429)
         return fail({
           title:
-            limit === 'host' ? 'This site was scanned a moment ago' : limit === 'daily' ? "Today's free scans are used up" : "You've started several scans",
+            limit === 'host'
+              ? 'This site was scanned a moment ago'
+              : limit === 'daily'
+                ? "Today's free scans are used up"
+                : "You've used your free scans for today",
           lead: error ? sentence(error) : 'A limit on free scans was reached.',
           detail: [
             limit === 'host'
               ? 'One site is scanned once in a while, whoever asks, so a scan is never a load on it.'
               : limit === 'daily'
                 ? 'Free scans have a daily total, counted in UTC days.'
-                : 'Each visitor can start a few scans an hour.',
+                : 'Each visitor can start a few scans a day, counted in UTC days.',
             later,
           ],
           address: next.href,

@@ -1,6 +1,7 @@
 // The scan endpoints over HTTP: a private URL refused with 400 before anything starts; a result served as exactly the
 // v1 contract, privately, by its link's token alone, sent in a header so it is in no request path or log.
 import { afterAll, expect, test } from 'bun:test'
+import { eq } from 'drizzle-orm'
 import sample from '../../../../site/sample-result.json' with { type: 'json' }
 
 process.env.DATABASE_URL = 'pglite://memory'
@@ -89,4 +90,33 @@ test('a done scan: its status, then exactly the v1 contract, never cached; anoth
     expect((await result(get('/api/scans/result', other))).status).toBe(404)
     expect((await status(get('/api/scans/status', other))).status).toBe(404)
   }
+})
+
+test('a scan whose workflow does not start is refused with 503, and recorded and logged as lost', async () => {
+  const lines: string[] = []
+  const { info, error } = console
+  console.info = (...args: unknown[]) => void lines.push(args.map(String).join(' '))
+  console.error = () => undefined
+  let response: Response
+  try {
+    // this test's process has no Workflow runtime: `start` refuses the workflow
+    response = await POST(
+      new Request('https://app.test/api/scans', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-real-ip': '203.0.113.50' },
+        body: JSON.stringify({ url: 'https://1.0.0.1/' }),
+      }),
+    )
+  } finally {
+    Object.assign(console, { info, error })
+  }
+  expect(response.status).toBe(503)
+  const database = await db()
+  const [row] = await database.select().from(schema.anonymousScan).where(eq(schema.anonymousScan.host, '1.0.0.1'))
+  expect(row).toMatchObject({ state: 'failed', outcome: 'lost', error: "the scan couldn't start" })
+  const finished = lines.filter(line => line.includes('"anonymous_scan.finished"'))
+  expect(finished.map(line => JSON.parse(line) as unknown)).toEqual([
+    { event: 'anonymous_scan.finished', scan: row!.id.slice(0, 12), outcome: 'lost', ms: null, exit: null },
+  ])
+  expect(finished.join(' ')).not.toContain('1.0.0.1')
 })

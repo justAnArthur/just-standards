@@ -73,37 +73,77 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
     the public suffix list (`tldts`, its private part included): `shop.example.co.uk` and `blog.example.co.uk` are one target,
     `alice.github.io` and `bob.github.io` two; an IP literal is counted by its address (an IPv6 one by its /64). Never by the address a
     name resolves to: many sites share one (a CDN's anycast address), and one busy site would block them all;
-  - per client: `SCAN_PER_CLIENT` (5) per `SCAN_CLIENT_WINDOW_MIN` (60) minutes, counted by an HMAC of the address under
+  - per client: `SCAN_PER_CLIENT` (5) per `SCAN_CLIENT_WINDOW_MIN` (1440) minutes, a UTC day, counted by an HMAC of the address under
     `SCAN_LIMIT_SECRET`, never the address; an IPv6 client by its /64. The address comes only from a trusted source: on Vercel
     `x-real-ip`, which Vercel sets; self-hosted, the header `SCAN_CLIENT_IP_HEADER` names, set by your proxy (never `x-forwarded-for` or `forwarded`, which a client can
     prepend to). It must hold exactly one address. Production with neither refuses;
-  - in all: `SCAN_DAILY_CAP` (500) a day (UTC).
+  - in all: `SCAN_DAILY_CAP` (1000) a day (UTC).
 
-  Windows are fixed (they start on the hour, the quarter hour, at UTC midnight), not sliding.
+  Windows are fixed (they start on the quarter hour, at UTC midnight), not sliding. As the per-client limit or the daily cap
+  crosses 80% of a window and as its last scan is taken, one warning is logged (below), decided from the window's count
+  inside the scan's transaction and written once it commits: each window warns once of each, and a scan refused later
+  in its transaction warns of nothing. The per-target limit warns of nothing: at one scan a window every scan reaches it,
+  and it spares the site, not our capacity.
 - **The AI budget.** `SCAN_AI_DAILY_USD` a day (UTC), shared through the database (`scan_ai_day`). Each scan reserves
   `SCAN_AI_PER_SCAN_USD` (0.10) of what is left when it starts, under a row lock, and the engine in the sandbox gets that as a budget
   for its run alone (`STANDARDS_AI_RUN_USD`, no date): each judge call holds its share (`STANDARDS_AI_CALL_USD`, 0.02) before it starts,
-  so calls at once can't overshoot it. With less than a share left, or no budget set, the scan runs with its AI-judged items paused. When it ends,
+  so calls at once can't overshoot it. With less than a share left, or no budget set, the scan runs with its AI-judged items paused.
+  The reservation that crosses 80% of the day's budget, and the one that takes its last whole share, each log a warning. When it ends,
   what it spent (the results' `cost_usd`) is counted and the reservation given back; a scan that ran and failed is charged at least
   its reservation, one that never started nothing. Each new scan first fails the scans whose workflow is gone and settles them, so a lost
   scan's share comes back then, not at the nightly cleanup. A ledger that can't be read refuses the scan. The judge signs in with `ANTHROPIC_API_KEY` only, never a subscription token.
 - **Deployments.** Without `SCAN_LIMIT_SECRET` every scan is refused. A preview that shares production's database
   (no `PREVIEW_DB_BRANCHED=1`) refuses every scan, so previews never write to production's data.
 
+## Time
+
+A scan's engine runs inside one Workflow step, and the step inside one Vercel Function invocation: on Hobby that
+invocation may run 300 s at most, and that is the limit a scan meets. The step gives the scan until 45 s before the
+Function's deadline (`getDeadline()`, `stepBudgetMs` in `src/execution/runs.ts`: about 255 s; 195 s when Vercel gives no
+deadline), then stops it through its signal (`AbortSignal.timeout`): the sandbox and the engine in it are stopped, and
+the scan ends `timed_out`. The sandbox's own timeout (that budget plus a minute) only stops a sandbox whose Function
+died. The engine has no whole-scan timeout of its own, only per request (a page visit 90 s, PageSpeed 120 s). A scan
+whose workflow disappears (the Function killed before it could record anything) is ended `lost` after 20 minutes.
+
+## How scans end
+
+Each scan's row keeps when it was claimed (`started_at`), when it ended (`finished_at`), its `outcome` and the engine's
+`exit_code`:
+
+| `outcome` | `state` | When |
+| --- | --- | --- |
+| `done` | `done` | The engine printed a result the contract accepts. |
+| `failed` | `failed` | The engine exited without a result; `exit_code` says how. |
+| `invalid` | `failed` | Its result broke the contract. |
+| `timed_out` | `failed` | Its step's time ran out (above) and the engine was stopped. |
+| `stopped` | `failed` | Its step threw (the sandbox didn't start, say). |
+| `lost` | `failed` | Its workflow never started, or is gone (20 minutes without finishing). |
+
+Each ending logs one line: `{"event":"anonymous_scan.finished","scan":"<first 12 of its id>","outcome":"timed_out","ms":255000,"exit":143}`,
+`ms` from the claim to the end (null for a scan that never started).
+
+The daily cleanup counts the scans of each of the last 28 whole UTC days (by when they were asked for, all still kept)
+into `scan_day`: how many ended each way, and the median, 95th percentile and longest run time. It counts them again
+each day, so a missed run or a late ending is still counted, and the rows stay after the scans are deleted: one a day,
+counts only. It logs yesterday's in one line, `{"event":"anonymous_scan.day","day":"2026-12-14","done":…,"timed_out":…,"p50_ms":…,"p95_ms":…,"max_ms":…}`.
+Scans that ended before outcomes were kept aren't counted.
+
 ## What is kept
 
 `anonymous_scan` keeps the URL and its host, the state, each landed item with its state, the contract (checked strictly: a key it doesn't
 have refuses the result) and the AI spend. Not who asked. The row's id is the SHA-256 of the link's token; the token itself is never stored.
 
-`GET /api/cron/scans` (Vercel Cron, daily, `Authorization: Bearer <CRON_SECRET>`) deletes scans past their 30 days, fails scans whose
-workflow is gone (20 minutes without finishing) and settles their AI reservation, and deletes limit windows over two days old and AI budget
-days over 30. A link past its 30 days opens nothing even before the cleanup runs.
+`GET /api/cron/scans` (Vercel Cron, daily, `Authorization: Bearer <CRON_SECRET>`) fails scans whose workflow is gone (20 minutes
+without finishing) and settles their AI reservation, counts the last days into `scan_day` (above), then deletes scans past their 30 days,
+limit windows over two days old and AI budget days over 30. `scan_day` is kept. A link past its 30 days opens nothing even before the cleanup runs.
 
 **What the logs keep**, outside the 30 days: Vercel's request logs (method, path, status, client address), which carry no token and no
 scanned URL, since the token is in a header and the URL in the POST body. Our own lines name a scan by the first 12 characters of its id
-(a hash of the token, which opens nothing) with the engine's exit code or why its workflow stopped (cut at 200 characters), or say that
-the database refused, by its error code. Never the engine's output (it quotes the scanned site: its URL, its text, names on it), a
-database error's values, or the client's address.
+(a hash of the token, which opens nothing) with its outcome, run time and the engine's exit code, or why its workflow stopped (cut at 200
+characters), or the contract key its result broke; or say that the database refused, by its error code. A limit's warning,
+`{"event":"anonymous_scan.limit","limit":"client"|"daily"|"ai_budget","level":"near"|"reached","window_min","window_start","used","of"}`,
+names the limit and its window, never who reached it. The day's line has counts only. Never the engine's output (it quotes the scanned
+site: its URL, its text, names on it), a database error's values, the client's address or its HMAC.
 
 ## Running it locally
 

@@ -6,7 +6,21 @@ import sample from '../../../site/sample-result.json' with { type: 'json' }
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { env, withEnv } from '../env/index.ts'
 import { type Executor, FakeExecutor, type ScanRequest, scanEnv } from '../execution/index.ts'
-import { clientKey, expireScans, idOf, recordLine, runScan, ScanRefused, ScanResult, scanOf, settleAi, startScan } from './index.ts'
+import {
+  claimScan,
+  clientKey,
+  expireScans,
+  failScan,
+  finishScan,
+  idOf,
+  recordLine,
+  runScan,
+  ScanRefused,
+  ScanResult,
+  scanOf,
+  settleAi,
+  startScan,
+} from './index.ts'
 
 const SECRET = 'a-test-secret-that-is-long-enough-1234'
 const T0 = new Date('2026-12-14T10:00:00.000Z')
@@ -41,6 +55,34 @@ async function refusal(promise: Promise<unknown>): Promise<ScanRefused> {
 }
 
 const count = async (table: typeof schema.scanLimit | typeof schema.anonymousScan) => (await db.select().from(table)).length
+
+/** Every line `run` logs (info, warn and error), as written. */
+async function logsOf(run: () => Promise<unknown>): Promise<string[]> {
+  const lines: string[] = []
+  const { info, warn, error } = console
+  const keep = (...args: unknown[]) =>
+    void lines.push(args.map(arg => (arg instanceof Error ? `${arg.message} ${JSON.stringify(arg)}` : String(arg))).join(' '))
+  console.info = keep
+  console.warn = keep
+  console.error = keep
+  try {
+    await run()
+  } finally {
+    Object.assign(console, { info, warn, error })
+  }
+  return lines
+}
+
+/** The structured lines among `lines` for `event`, without it. */
+const events = (lines: string[], event: string) =>
+  lines
+    .filter(line => line.startsWith('{'))
+    .map(line => JSON.parse(line) as Record<string, unknown>)
+    .filter(line => line.event === event)
+    .map(({ event: _, ...rest }) => rest)
+
+/** Names taken as they are, without a network. */
+const NAMES = { scannable: async (url: string) => new URL(url).href }
 
 describe('the private-address guard', () => {
   test.each([
@@ -160,6 +202,55 @@ describe('the limits', () => {
     await startScan(db, { url: site(2), headers: from('203.0.113.3') }, e, new Date('2026-12-15T00:00:01.000Z'))
   })
 
+  test('by default a client may start 5 scans a UTC day, hours apart or not, and the day 1000 in all', async () => {
+    const e = scanEnvOf()
+    expect(e.SCAN_DAILY_CAP).toBe(1000)
+    const at = (hours: number) => new Date(T0.getTime() + hours * 60 * MIN)
+    for (let i = 0; i < 5; i++) await startScan(db, { url: `https://site-${i}.test/`, headers: from('203.0.113.1') }, e, at(i * 2), NAMES)
+    // 18:00: six hours to UTC midnight
+    const refused = await refusal(startScan(db, { url: 'https://site-5.test/', headers: from('203.0.113.1') }, e, at(8), NAMES))
+    expect(refused).toMatchObject({ status: 429, limit: 'client', retryAfter: 6 * 3600 })
+    expect(refused.message).toContain('in 6 hours')
+    await startScan(db, { url: 'https://site-5.test/', headers: from('203.0.113.1') }, e, new Date('2026-12-15T00:00:01.000Z'), NAMES)
+  })
+
+  test('a warning is logged as the per-client limit and the daily cap cross 80% and as they are reached: once each, never naming the client', async () => {
+    const e = scanEnvOf({ SCAN_DAILY_CAP: '10' })
+    let n = 0
+    const start = (ip: string) => startScan(db, { url: `https://site-${n++}.test/`, headers: from(ip) }, e, T0, NAMES)
+    const lines = await logsOf(async () => {
+      for (let i = 0; i < 5; i++) await start('203.0.113.1')
+      // refused: nothing more is crossed
+      await refusal(start('203.0.113.1'))
+      for (let i = 0; i < 5; i++) await start(`203.0.113.${10 + i}`)
+      await refusal(start('203.0.113.20'))
+    })
+    const client = { limit: 'client', window_min: 1440, window_start: '2026-12-14T00:00:00.000Z', of: 5 }
+    const daily = { limit: 'daily', window_min: 1440, window_start: '2026-12-14T00:00:00.000Z', of: 10 }
+    expect(events(lines, 'anonymous_scan.limit')).toEqual([
+      { ...client, level: 'near', used: 4 },
+      { ...client, level: 'reached', used: 5 },
+      { ...daily, level: 'near', used: 8 },
+      { ...daily, level: 'reached', used: 10 },
+    ])
+    const hmac = clientKey(from('203.0.113.1'), e)!
+    for (const line of lines) {
+      expect(line).not.toContain('203.0.113')
+      expect(line).not.toContain(hmac)
+    }
+  })
+
+  test('a limit crossed by a scan refused later in its transaction warns of nothing: the scan took nothing', async () => {
+    const e = scanEnvOf({ SCAN_DAILY_CAP: '4' })
+    let n = 0
+    const start = (ip: string) => startScan(db, { url: `https://site-${n++}.test/`, headers: from(ip) }, e, T0, NAMES)
+    for (let i = 0; i < 3; i++) await start('203.0.113.1')
+    await start('203.0.113.2')
+    // the client's 4th would cross its 80%, but the day is used up: rolled back, so not logged
+    const lines = await logsOf(() => refusal(start('203.0.113.1')))
+    expect(events(lines, 'anonymous_scan.limit')).toEqual([])
+  })
+
   test('a limit store that can’t be read or written refuses the scan', async () => {
     await db.execute(sql`drop table scan_limit`)
     const refused = await refusal(startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0))
@@ -227,6 +318,18 @@ describe('the daily AI budget, shared through the database', () => {
     expect(await aiDay()).toMatchObject({ day: '2026-12-14', reserved: 200_000, spent: 0 })
     for (const id of ids) await runScan(db, id, executor)
     expect(requests.map(request => request.aiUsd)).toEqual([0.1, 0.1, 0])
+  })
+
+  test('a warning is logged as the day’s AI budget crosses 80% and as its last share is reserved: once each', async () => {
+    const e = scanEnvOf({ SCAN_AI_DAILY_USD: '0.5', SCAN_AI_PER_SCAN_USD: '0.1' })
+    const lines = await logsOf(async () => {
+      for (const i of [0, 1, 2, 3, 4, 5]) await startScan(db, { url: `https://site-${i}.test/`, headers: from(`203.0.113.${i}`) }, e, T0, NAMES)
+    })
+    const ai = { limit: 'ai_budget', window_min: 1440, window_start: '2026-12-14T00:00:00.000Z', of: 0.5 }
+    expect(events(lines, 'anonymous_scan.limit')).toEqual([
+      { ...ai, level: 'near', used: 0.4 },
+      { ...ai, level: 'reached', used: 0.5 },
+    ])
   })
 
   test('with no budget set, every scan runs with AI paused', async () => {
@@ -328,11 +431,7 @@ describe('a scan’s life', () => {
   })
 
   test("what the logs get of a failed scan: its exit code, never the engine's output (page text, the URL) or a database error's values", async () => {
-    const logged: string[] = []
-    const original = console.error
-    console.error = (...args: unknown[]) =>
-      void logged.push(args.map(arg => (arg instanceof Error ? `${arg.message} ${JSON.stringify(arg)}` : String(arg))).join(' '))
-    try {
+    const logged = await logsOf(async () => {
       const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
       const leaking: Executor = {
         run: new FakeExecutor(0).run,
@@ -341,9 +440,7 @@ describe('a scan’s life', () => {
       await runScan(db, id, leaking)
       await db.execute(sql`drop table anonymous_scan`)
       await refusal(startScan(db, { url: site(1), headers: from('203.0.113.1') }, scanEnvOf(), T0))
-    } finally {
-      console.error = original
-    }
+    })
     expect(logged.length).toBeGreaterThan(0)
     for (const line of logged) {
       expect(line).not.toContain('jane@example.com')
@@ -365,6 +462,132 @@ describe('a scan’s life', () => {
     expect(await expireScans(db, later)).toMatchObject({ stopped: 1, settled: 1 })
     const [row] = await db.select().from(schema.anonymousScan)
     expect(row).toMatchObject({ id, state: 'failed', aiSettled: true })
+  })
+})
+
+/** An executor whose engine runs until its signal stops it: as a scan past its step's time. */
+const hanging = (how: 'throws' | 'exits'): Executor => ({
+  run: new FakeExecutor(0).run,
+  scan: (_request, _onLine, signal) =>
+    new Promise((resolve, reject) =>
+      signal!.addEventListener('abort', () => (how === 'throws' ? reject(signal!.reason) : resolve({ exitCode: 143, stderr: 'stopped' })), { once: true }),
+    ),
+})
+
+const rowOf = async (id: string) => (await db.select().from(schema.anonymousScan).where(eq(schema.anonymousScan.id, id)))[0]!
+
+describe('how a scan ends, kept on its row and logged in one line', () => {
+  /** Starts a scan of a new site, and runs it with `executor` while its lines are kept. */
+  let n = 0
+  async function ended(executor: Executor, signal?: AbortSignal) {
+    const { id } = await startScan(db, { url: `https://site-${n++}.test/`, headers: from('203.0.113.1') }, scanEnvOf(), new Date(), NAMES)
+    let thrown: unknown
+    const lines = await logsOf(() => runScan(db, id, executor, signal).catch(error => void (thrown = error)))
+    return { id, row: await rowOf(id), finished: events(lines, 'anonymous_scan.finished'), lines, thrown }
+  }
+
+  test('done: its outcome, exit code, start and end; its line has its id’s prefix, outcome and run time, never its URL', async () => {
+    const { id, row, finished, lines } = await ended(new FakeExecutor(0))
+    expect(row).toMatchObject({ state: 'done', outcome: 'done', exitCode: 0 })
+    expect(row.finishedAt!.getTime()).toBeGreaterThanOrEqual(row.startedAt!.getTime())
+    expect(finished).toEqual([{ scan: id.slice(0, 12), outcome: 'done', ms: row.finishedAt!.getTime() - row.startedAt!.getTime(), exit: 0 }])
+    for (const line of lines) expect(line).not.toContain('.test')
+  })
+
+  test('failed: the engine exited without a result, with its exit code', async () => {
+    const failing: Executor = { run: new FakeExecutor(0).run, scan: async () => ({ exitCode: 3, stderr: 'boom' }) }
+    const { row, finished } = await ended(failing)
+    expect(row).toMatchObject({ state: 'failed', outcome: 'failed', exitCode: 3, error: "the scan couldn't finish" })
+    expect(finished).toMatchObject([{ outcome: 'failed', exit: 3 }])
+  })
+
+  test('invalid: its result broke the contract', async () => {
+    const { row, finished } = await ended(recording([JSON.stringify({ ...sample, extra: 1 })]).executor)
+    expect(row).toMatchObject({ state: 'failed', outcome: 'invalid', exitCode: 0 })
+    expect(finished).toMatchObject([{ outcome: 'invalid' }])
+  })
+
+  test.each(['throws', 'exits'] as const)('timed out: its step’s time ran out and the engine was stopped (the executor %s)', async how => {
+    const { row, finished, thrown } = await ended(hanging(how), AbortSignal.timeout(20))
+    expect(thrown).toBeUndefined()
+    expect(row).toMatchObject({
+      state: 'failed',
+      outcome: 'timed_out',
+      exitCode: how === 'exits' ? 143 : null,
+      error: 'the scan ran out of time before it finished',
+    })
+    expect(finished).toMatchObject([{ outcome: 'timed_out' }])
+    expect(finished[0]!.ms).toBeGreaterThanOrEqual(0)
+  })
+
+  test('stopped: anything else its step threw is the workflow’s to record', async () => {
+    const broken: Executor = { run: new FakeExecutor(0).run, scan: async () => Promise.reject(new Error('the sandbox did not start')) }
+    const { id, row, finished, thrown } = await ended(broken, AbortSignal.timeout(60_000))
+    expect(thrown).toBeInstanceOf(Error)
+    expect(row.state).toBe('running')
+    expect(finished).toEqual([])
+    const lines = await logsOf(() => failScan(db, id, 'the scan stopped before it finished', 'stopped'))
+    expect(await rowOf(id)).toMatchObject({ state: 'failed', outcome: 'stopped' })
+    expect(events(lines, 'anonymous_scan.finished')).toMatchObject([{ outcome: 'stopped' }])
+  })
+
+  test('lost: its workflow is gone; a scan that never started has no run time; a scan ends once', async () => {
+    const { id } = await startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf(), T0)
+    const lines = await logsOf(() => expireScans(db, new Date(T0.getTime() + 21 * MIN)))
+    expect(await rowOf(id)).toMatchObject({ state: 'failed', outcome: 'lost', exitCode: null })
+    expect(events(lines, 'anonymous_scan.finished')).toEqual([{ scan: id.slice(0, 12), outcome: 'lost', ms: null, exit: null }])
+    // a late end changes nothing and logs nothing
+    const late = await logsOf(() => finishScan(db, id, { result: ScanResult.parse(sample) }))
+    expect(events(late, 'anonymous_scan.finished')).toEqual([])
+    expect(await rowOf(id)).toMatchObject({ outcome: 'lost' })
+  })
+})
+
+describe('the days’ counts', () => {
+  test('the cleanup counts each day’s scans into scan_day and logs yesterday’s, and the counts outlive the 30 days', async () => {
+    const e = scanEnvOf()
+    let n = 0
+    /** A scan asked for at T0, run for `seconds`, ended as `outcome`. */
+    async function scan(seconds: number, end: (id: string, at: Date) => Promise<void>) {
+      const { id } = await startScan(db, { url: `https://site-${n++}.test/`, headers: from(`203.0.113.${n}`) }, e, T0, NAMES)
+      const started = new Date(T0.getTime() + MIN)
+      await claimScan(db, id, started)
+      await end(id, new Date(started.getTime() + seconds * 1000))
+    }
+    const result = ScanResult.parse(sample)
+    await scan(10, (id, at) => finishScan(db, id, { result, exitCode: 0 }, at))
+    await scan(30, (id, at) => finishScan(db, id, { result, exitCode: 0 }, at))
+    await scan(255, (id, at) => finishScan(db, id, { outcome: 'timed_out', error: 'x' }, at))
+    await scan(20, (id, at) => finishScan(db, id, { outcome: 'failed', error: 'x', exitCode: 1 }, at))
+    // never started: lost by the cleanup, no run time
+    await startScan(db, { url: 'https://site-lost.test/', headers: from('203.0.113.99') }, e, T0, NAMES)
+    // today's scan isn't counted until its day is over
+    const cron = new Date('2026-12-15T04:30:00.000Z')
+    await startScan(db, { url: 'https://site-today.test/', headers: from('203.0.113.98') }, e, new Date('2026-12-15T01:00:00.000Z'), NAMES)
+
+    const lines = await logsOf(() => expireScans(db, cron))
+    const day = { day: '2026-12-14', done: 2, failed: 1, invalid: 0, timed_out: 1, stopped: 0, lost: 1, p50_ms: 25_000, p95_ms: 221_250, max_ms: 255_000 }
+    expect(events(lines, 'anonymous_scan.day')).toEqual([day])
+    const kept = { day: '2026-12-14', done: 2, failed: 1, invalid: 0, timedOut: 1, stopped: 0, lost: 1, p50Ms: 25_000, p95Ms: 221_250, maxMs: 255_000 }
+    expect(await db.select().from(schema.scanDay)).toMatchObject([kept])
+
+    // counted again the next day: the same numbers, and that day's scan (lost) counted too
+    const days = () => db.select().from(schema.scanDay).orderBy(schema.scanDay.day)
+    await expireScans(db, new Date(cron.getTime() + DAY))
+    const both = [kept, { day: '2026-12-15', done: 0, lost: 1, p50Ms: null }]
+    expect(await days()).toMatchObject(both)
+    // past the 30 days the scans are gone; their counts stay
+    await expireScans(db, new Date(cron.getTime() + 31 * DAY))
+    expect(await count(schema.anonymousScan)).toBe(0)
+    expect(await days()).toMatchObject(both)
+  })
+
+  test('a day without scans logs zeros and stores nothing', async () => {
+    const lines = await logsOf(() => expireScans(db, T0))
+    expect(events(lines, 'anonymous_scan.day')).toEqual([
+      { day: '2026-12-13', done: 0, failed: 0, invalid: 0, timed_out: 0, stopped: 0, lost: 0, p50_ms: null, p95_ms: null, max_ms: null },
+    ])
+    expect(await db.select().from(schema.scanDay)).toEqual([])
   })
 })
 
