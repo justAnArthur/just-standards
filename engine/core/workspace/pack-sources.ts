@@ -31,7 +31,7 @@ export type PackSource = z.infer<typeof PackSource>
 const Manifest = z.object({ sdk: z.number().int().positive().default(SDK_VERSION) }).passthrough()
 
 /** The engine's own folder: what `just-standards` resolves to inside a source. */
-export const ENGINE_ROOT = resolve(import.meta.dir, '../../..')
+export const ENGINE_ROOT = resolve(import.meta.dirname, '../../..')
 
 export async function readSources(root: string): Promise<PackSource[]> {
   const file = join(root, 'packs.yml')
