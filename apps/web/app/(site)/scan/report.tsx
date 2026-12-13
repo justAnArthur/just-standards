@@ -7,13 +7,12 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScanResult } from '../../../src/scans/index.ts'
 import { parseSite, type Site } from '../_client/transition.ts'
+import { followScan, type Landed, type LandedState, readFragment } from './follow.ts'
 
 type State = 'met' | 'not_met' | 'manual' | 'couldnt_measure'
-type LandedState = State | 'na'
 type Finding = ScanResult['findings'][number]
 type Basis = Finding['basis']
 type Severity = Finding['severity']
-type Landed = { item: string; state: LandedState }
 type Phase = 'idle' | 'starting' | 'scan' | 'settle' | 'done' | 'error'
 interface Failure {
   title: string
@@ -43,8 +42,6 @@ const SIGNAL: Record<string, string> = { domain: 'Domain', language: 'Language',
 const WEIGHT: Record<string, number> = { must: 3, should: 2, nice: 1 }
 const SEV_RANK: Record<Severity, number> = { must: 0, should: 1, nice: 2 }
 const STATE_ORDER: State[] = ['not_met', 'couldnt_measure', 'manual', 'met']
-const POLL_MS = 2000
-const TOKEN = /^[A-Za-z0-9_-]{16,200}$/
 
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
@@ -59,8 +56,7 @@ function scoreOf(states: { severity: string; state: string }[]) {
   return { met, all, score: all ? Math.round((100 * met) / all) : 0, must: states.filter(f => f.state === 'not_met' && f.severity === 'must').length }
 }
 
-const authed = (token: string) => ({ headers: { authorization: `Bearer ${token}` }, cache: 'no-store' as const })
-const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 const errorOf = async (response: Response) => {
   try {
     const body = (await response.json()) as { error?: unknown; limit?: unknown }
@@ -100,68 +96,54 @@ export function ScanReport({ items, children }: { items: Record<string, { area: 
     async (id: string, generation: number) => {
       setToken(id)
       setPhase(current => (current === 'idle' || current === 'starting' ? 'scan' : current))
-      let misses = 0
-      while (run.current === generation) {
-        let response: Response
-        try {
-          response = await fetch('/api/scans/status', authed(id))
-        } catch {
-          if (++misses < 4) {
-            await sleep(POLL_MS)
-            continue
-          }
+      const outcome = await followScan(id, {
+        fetch: (url, init) => fetch(url, init),
+        sleep,
+        alive: () => run.current === generation,
+        onStatus: status => {
+          setSite(parseSite(status.url))
+          setExpires(status.expires_at)
+          setLanded(status.landed)
+        },
+      })
+      if (run.current !== generation) return
+      switch (outcome.kind) {
+        case 'done':
+          setResult(outcome.result)
+          setPhase('settle')
+          say('Report ready.')
+          return
+        case 'failed':
           return fail({
-            title: 'We lost the connection',
-            lead: 'This page could not reach our server, so it stopped following the scan. The scan itself may still be running.',
-            detail: ['Check your connection, then reload this page: the link in the address bar still opens the scan.'],
-            retry: `/scan#${id}`,
+            title: 'The scan stopped',
+            lead: outcome.error ? sentence(outcome.error) : 'The scan stopped before it finished, so there is no report.',
+            detail: ['Nothing is wrong on your side of this page. The site may have been down for a moment, or turned our visitor away.'],
+            address: outcome.url,
+            retry: `/scan#url=${encodeURIComponent(outcome.url)}`,
           })
-        }
-        if (run.current !== generation) return
-        if (response.status === 404)
+        case 'gone':
           return fail({
             title: 'No scan at this link',
-            lead: (await errorOf(response)).error ?? 'The link may have expired: results are kept 30 days.',
+            lead: outcome.error ? sentence(outcome.error) : 'The link may have expired: results are kept 30 days.',
             detail: ['A scan link opens its result for 30 days, then the result is deleted.'],
             address: '',
           })
-        if (!response.ok) {
-          if (++misses < 4) {
-            await sleep(POLL_MS)
-            continue
-          }
-          return fail({ title: "We couldn't follow the scan", lead: `Our server answered ${response.status}.`, detail: [], retry: `/scan#${id}` })
-        }
-        misses = 0
-        const status = (await response.json()) as { state: string; url: string; expires_at: string; landed: Landed[]; error?: string }
-        setSite(parseSite(status.url))
-        setExpires(status.expires_at)
-        setLanded(status.landed)
-        if (status.state === 'failed')
-          return fail({
-            title: 'The scan stopped',
-            lead: status.error ? sentence(status.error) : 'The scan stopped before it finished, so there is no report.',
-            detail: ['Nothing is wrong on your side of this page. The site may have been down for a moment, or turned our visitor away.'],
-            address: status.url,
-            retry: `/scan#url=${encodeURIComponent(status.url)}`,
-          })
-        if (status.state === 'done') {
-          const answer = await fetch('/api/scans/result', authed(id))
-          if (run.current !== generation) return
-          if (answer.status === 200) {
-            setResult((await answer.json()) as ScanResult)
-            setPhase('settle')
-            say('Report ready.')
-            return
-          }
-          if (answer.status === 422) {
-            const { error } = await errorOf(answer)
-            return fail({ title: 'The scan stopped', lead: error ? sentence(error) : 'There is no report.', detail: [], address: status.url })
-          }
-          if (answer.status === 404)
-            return fail({ title: 'No scan at this link', lead: 'The link may have expired: results are kept 30 days.', detail: [], address: '' })
-        }
-        await sleep(POLL_MS)
+        case 'lost':
+          return fail(
+            outcome.network
+              ? {
+                  title: 'We lost the connection',
+                  lead: 'This page could not reach our server, so it stopped following the scan. The scan itself may still be running.',
+                  detail: ['Check your connection, then reload this page: the link in the address bar still opens the scan.'],
+                  retry: `/scan#${id}`,
+                }
+              : {
+                  title: "We couldn't follow the scan",
+                  lead: `Our server kept answering ${outcome.status ?? 'with an error'}, so this page stopped asking.`,
+                  detail: ['The scan and its link are kept: try again in a few minutes.'],
+                  retry: `/scan#${id}`,
+                },
+          )
       }
     },
     [fail, say],
@@ -240,19 +222,19 @@ export function ScanReport({ items, children }: { items: Record<string, { area: 
   // the fragment says what to do: start a scan, follow one, or ask for an address
   useEffect(() => {
     const read = () => {
-      const hash = decodeURIComponent(location.hash.slice(1))
+      const fragment = readFragment(location.hash)
       // a section of the report, not a scan (links to sections scroll without touching the fragment, see below)
-      if (hash.startsWith('s-')) return
+      if (fragment.kind === 'section') return
       const generation = ++run.current
       setResult(null)
       setLanded([])
       setFailure(null)
       setToken(null)
-      if (!hash) {
+      if (fragment.kind === 'none') {
         setSite(null)
         setPhase('idle')
-      } else if (hash.startsWith('url=')) void start(hash.slice(4), generation)
-      else if (TOKEN.test(hash)) void follow(hash, generation)
+      } else if (fragment.kind === 'start') void start(fragment.url, generation)
+      else if (fragment.kind === 'follow') void follow(fragment.token, generation)
       else
         fail({
           title: 'No scan at this link',
