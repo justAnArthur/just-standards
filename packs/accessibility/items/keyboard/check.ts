@@ -30,8 +30,10 @@ interface Probe {
   targets: { id: string; tag: string; text: string; order: number }[]
   /** elements Tab can stop on */
   tabbable: number
-  /** stops whose focus style changes only in ways nobody sees: a transparent outline or shadow */
+  /** stops whose focus style changes only in ways nobody sees (a transparent outline or shadow), and whose pixels show no ring */
   invisible?: string[]
+  /** stops whose styles changed only in transparent colours, and whose pixels the probe couldn't judge */
+  unlooked?: string[]
 }
 
 /**
@@ -46,8 +48,9 @@ const targetOf = (stop: Focus) => marksOf(stop).find(mark => mark !== RING && ma
 const ringed = (stop: Focus) => marksOf(stop).includes(RING)
 /** Whether the probe looked at this very element: one a script put in after it (a block rendered again) it never saw. */
 const looked = (stop: Focus) => marksOf(stop).includes(LOOKED)
-/** The band around the element's edge a focus ring is drawn in: this far outside it (an outline offset, a wrapper's ring)… */
-const PAD = 8
+/** The band around the element's edge a focus ring is drawn in: this far outside it (an outline offset, a ring a field's
+ * wrapper draws around its input, ryanair.com's)… */
+const PAD = 24
 /** …and this far inside it (a border or a background that changes). */
 const INSET = 2
 /** Sides of the band that must change: a ring goes around, a menu opening below the element doesn't. */
@@ -124,6 +127,11 @@ function markTargets(max: number) {
 const SETTLE_MS = 1000
 /** How often to measure where it is meanwhile. */
 const SETTLE_STEP_MS = 50
+/**
+ * How long the probe looks for rings in all: the visit is cut off at 90 s, and the engine's own Tab run and the page's
+ * load come on top. Stops past it aren't looked at: an error if nothing else shows their focus, never a pass.
+ */
+const LOOK_BUDGET_MS = 45_000
 /** How long the blurred band must hold still: what changes by itself in it (a video, a GIF) says nothing about focus. */
 const STILL_MS = 150
 
@@ -181,15 +189,17 @@ function look(last: boolean) {
     }
   }
   window.__stdLook = active && active !== document.body && active.id !== '__std-look' && !last ? { el: active, ...snap(active) } : undefined
-  if (!last) return []
-  // a transparent outline beside a ring the pixels show (a wrapper's ring, the element coming into view) is fine
-  const shown = (el: DomElement) => (el.getAttribute('data-std-target') ?? '').split(' ').includes('ring')
+  if (!last) return { invisible: [], unlooked: [] }
+  // a transparent outline beside a ring the pixels show (a wrapper's ring, the element coming into view) is fine; one
+  // whose pixels weren't judged can't be called invisible
+  const marks = (el: DomElement) => (el.getAttribute('data-std-target') ?? '').split(' ')
   const labelOf = (el: DomElement) =>
     `"${String(el.innerText || el.getAttribute('aria-label') || el.tagName)
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 40)}" (${el.tagName.toLowerCase()})`
-  return [...new Set(window.__stdInvisible ?? [])].filter(el => !shown(el)).map(labelOf)
+  const plain = [...new Set(window.__stdInvisible ?? [])].filter(el => !marks(el).includes('ring'))
+  return { invisible: plain.filter(el => marks(el).includes('looked')).map(labelOf), unlooked: plain.filter(el => !marks(el).includes('looked')).map(labelOf) }
 }
 
 /** In the page: the box focus is drawn around, or null when none shows; a visually hidden input (a custom checkbox) is looked at on its label. */
@@ -200,9 +210,12 @@ function focusedBox() {
   const field = el as DomField
   const visible = (box: { width: number; height: number; bottom: number; right: number; top: number; left: number }) =>
     box.width >= 2 && box.height >= 2 && box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth
-  let box = el.getBoundingClientRect()
-  if (!visible(box) || Number(getComputedStyle(el).opacity) <= 0.05) box = (field.labels?.[0] ?? el.parentElement ?? el).getBoundingClientRect()
-  if (!visible(box)) return null
+  // a transparent or empty control (a custom radio, a stretched link) shows focus on its label or wrapper: the first of
+  // them with a box on screen, else its own transparent box, where the visible circle or card is drawn
+  const own = el.getBoundingClientRect()
+  const candidates = visible(own) && Number(getComputedStyle(el).opacity) > 0.05 ? [el] : [field.labels?.[0], el.parentElement, el]
+  const box = candidates.map(candidate => candidate?.getBoundingClientRect()).find(rect => rect && visible(rect))
+  if (!box) return null
   return { x: box.left, y: box.top, width: box.width, height: box.height, vw: innerWidth, vh: innerHeight }
 }
 
@@ -242,14 +255,17 @@ function insideOf(box: Clip & { vw: number; vh: number }): Clip {
   return { x: left, y: top, width: Math.min(box.vw, Math.ceil(box.x + box.width)) - left, height: Math.min(box.vh, Math.ceil(box.y + box.height)) - top }
 }
 
-/** The four sides of the band around a box, inside the viewport. */
-function bandOf(box: Clip & { vw: number; vh: number }): Clip[] {
+/**
+ * The four sides of the band around a box, inside the viewport, each with how many pixels must change visibly for it to
+ * show a ring: a 1 px line as long as the element's own side.
+ */
+function bandOf(box: Clip & { vw: number; vh: number }): (Clip & { need: number })[] {
   const { x, y, width, height } = box
   const sides = [
-    { x: x - PAD, y: y - PAD, width: width + 2 * PAD, height: PAD + INSET },
-    { x: x - PAD, y: y + height - INSET, width: width + 2 * PAD, height: PAD + INSET },
-    { x: x - PAD, y, width: PAD + INSET, height },
-    { x: x + width - INSET, y, width: PAD + INSET, height },
+    { x: x - PAD, y: y - PAD, width: width + 2 * PAD, height: PAD + INSET, need: width },
+    { x: x - PAD, y: y + height - INSET, width: width + 2 * PAD, height: PAD + INSET, need: width },
+    { x: x - PAD, y, width: PAD + INSET, height, need: height },
+    { x: x + width - INSET, y, width: PAD + INSET, height, need: height },
   ]
   return sides
     .map(side => {
@@ -260,6 +276,7 @@ function bandOf(box: Clip & { vw: number; vh: number }): Clip[] {
         y: top,
         width: Math.min(box.vw, Math.ceil(side.x + side.width)) - left,
         height: Math.min(box.vh, Math.ceil(side.y + side.height)) - top,
+        need: Math.floor(side.need),
       }
     })
     .filter(side => side.width >= 1 && side.height >= 1)
@@ -279,9 +296,10 @@ async function settle(page: Page) {
   for (let waited = 0; waited < SETTLE_MS; waited += SETTLE_STEP_MS) {
     await page.waitForTimeout(SETTLE_STEP_MS)
     const now = await page.evaluate(placeOfFocus)
-    if (now === place) return
+    if (now === place) return true
     place = now
   }
+  return false
 }
 
 /**
@@ -300,18 +318,18 @@ async function drawRing(page: Page) {
     const looked = (window.__stdLooked ??= [])
     if (looked.includes(el)) return true
     looked.push(el)
-    el.setAttribute('data-std-target', [el.getAttribute('data-std-target'), 'looked'].filter(Boolean).join(' '))
     return false
   })
   if (again) return
-  await settle(page)
+  // still moving after SETTLE_MS (a ticker, an endless animation): its pixels can't be judged, so it isn't marked looked
+  if (!(await settle(page))) return
   const box = await page.evaluate(focusedBox)
-  if (!box) return
-  const band = bandOf(box)
-  if (band.length < 2) return
+  const band = box ? bandOf(box) : []
+  // at rest and out of sight: looked at, and nothing shows
+  if (!box || band.length < 2) return await markFocused(page, { ring: false })
   // and the element's own box: an icon or a word inside it that changes colour shows focus on it too
   const inside = insideOf(box)
-  const clips = [...band, inside]
+  const clips = [...band.map(({ need: _, ...clip }) => clip), inside]
   // one screenshot pixel per CSS pixel, so the floors below are in CSS pixels
   const shoot = () => Promise.all(clips.map(clip => page.screenshot({ clip, animations: 'disabled', caret: 'hide', scale: 'css' })))
   const focused = await shoot()
@@ -324,21 +342,21 @@ async function drawRing(page: Page) {
   })
   const blurred = await shoot()
   // a side shows a ring when a line of it as long as the side changes visibly; the inside, when a line across it does
-  const shown = clips.map(
-    (clip, i) =>
-      visiblyChanged(focused[i] as Buffer, blurred[i] as Buffer) >= (i < band.length ? Math.max(clip.width, clip.height) : Math.min(clip.width, clip.height)),
-  )
+  const shown = clips.map((clip, i) => visiblyChanged(focused[i] as Buffer, blurred[i] as Buffer) >= (band[i]?.need ?? Math.min(clip.width, clip.height)))
   const sides = shown.slice(0, band.length).filter(Boolean).length
-  let ring = sides >= Math.min(SIDES, band.length) || shown[band.length] === true
-  if (ring) {
-    await page.waitForTimeout(STILL_MS)
-    const later = await shoot()
-    ring = blurred.every((shot, i) => shot.equals(later[i] as Buffer))
-  }
-  await page.evaluate(mark => {
-    const held = window.__stdHeld
-    if (mark && held) held.setAttribute('data-std-target', [held.getAttribute('data-std-target'), 'ring'].filter(Boolean).join(' '))
-    held?.focus()
+  const ring = sides >= Math.min(SIDES, band.length) || shown[band.length] === true
+  // a change seen only while the blurred shots hold still is focus; one that doesn't hold still can't be judged
+  const still = !ring || (await page.waitForTimeout(STILL_MS).then(shoot)).every((shot, i) => shot.equals(blurred[i] as Buffer))
+  await page.evaluate(() => window.__stdHeld?.focus())
+  if (still) await markFocused(page, { ring })
+}
+
+/** Marks the element focus is on as looked at, and as drawing a ring when it does: the verdict is that element's own. */
+async function markFocused(page: Page, { ring }: { ring: boolean }) {
+  await page.evaluate(ring => {
+    let el = document.activeElement
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+    if (el) el.setAttribute('data-std-target', [el.getAttribute('data-std-target'), 'looked', ring ? 'ring' : ''].filter(Boolean).join(' '))
   }, ring)
 }
 
@@ -349,16 +367,18 @@ export async function probe(page: Page, _visit: Visit, { item }: Context): Promi
   const dismissed = await closeBanner(page)
   const marked = await page.evaluate(markTargets, TARGETS)
   await page.evaluate(fromTheTop)
+  const started = Date.now()
   for (let i = 0; i < looks; i++) {
     await page.keyboard.press('Tab')
     await page.evaluate(look, false)
-    await drawRing(page)
+    // past the budget the visit must still finish: the stops left aren't looked at, and say so
+    if (Date.now() - started < LOOK_BUDGET_MS) await drawRing(page)
   }
   await page.evaluate(() => document.activeElement?.blur?.())
-  const invisible = await page.evaluate(look, true)
+  const { invisible, unlooked } = await page.evaluate(look, true)
   await page.evaluate(() => document.getElementById('__std-look')?.remove())
   await backToTheTop(page)
-  return { ...dismissed, ...marked, invisible }
+  return { ...dismissed, ...marked, invisible, unlooked }
 }
 
 /** How long the controls Tab must reach have to hold still at the top before the engine's own Tab run starts. */
@@ -414,7 +434,7 @@ function trapOf(stops: Focus[], tabbable: number) {
 /** Tab reaches the header's links and buttons and the first forms' controls, every stop shows focus, and nothing traps it. */
 export default async function keyboardNav([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   const stops = visit?.keyboard ?? []
-  const { targets, tabbable, dismissed, invisible = [] } = (visit?.probe ?? { targets: [], tabbable: 0 }) as Probe
+  const { targets, tabbable, dismissed, invisible = [], unlooked = [] } = (visit?.probe ?? { targets: [], tabbable: 0 }) as Probe
   const on = stops.filter(stop => !stop.none)
   if (on.length === 0) return { state: 'fail', evidence: `${stops.length} Tab presses focused nothing on the page` }
   // focus held inside a frame to the end (a consent message in an iframe the banner closer can't reach): what is beyond
@@ -463,10 +483,11 @@ export default async function keyboardNav([visit]: Visit[], _ctx: Context): Prom
 
   const first = dismissed ? ` after closing the cookie banner ("${dismissed}")` : ''
   if (failures.length) return { state: 'fail', evidence: `${failures.join('; ')}${first}` }
-  if (unjudged.length)
+  const unsure = [...new Set([...unjudged.map(name), ...unlooked])]
+  if (unsure.length)
     return {
       state: 'error',
-      evidence: `${unjudged.length} Tab stops (${unjudged.slice(0, SHOWN).map(name).join(', ')}) showed no focus in their styles, and were put in by the page after the check looked at their pixels (a block rendered again), so their focus couldn't be judged${first}`,
+      evidence: `${unsure.length} Tab stops (${unsure.slice(0, SHOWN).join(', ')}) showed no focus in their styles, or only in a transparent colour, and their pixels couldn't be judged: the page put them in after the check looked (a block rendered again), they never held still, or the check ran out of time to look${first}`,
     }
   const distinct = new Set(on.map(stop => stop.key)).size
   const beyond = untried ? ` (${untried} more lie beyond ${stops.length} Tab presses, not tried)` : ''
