@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import sample from '../../../../site/sample-result.json' with { type: 'json' }
+import sample from 'just-standards/contract/sample-result.json' with { type: 'json' }
 import { followScan, MAX_MISSES, POLL_MS, readFragment, type Status } from './follow.ts'
 
 const TOKEN = 'R9Xw_vqSlCVxImtLwIYq5K-41upq9yVR'

@@ -60,7 +60,7 @@ function fixture() {
     ['only-shop.example', 'Only Shop GmbH', 'AT', 'Austria', 'shop'],
   ]
   writeFileSync(join(dir, 'sites.yml'), ['sites:', ...sites.map(s => site(...s))].join('\n'))
-  const sample = readFileSync(join(import.meta.dir, '../../../site/sample-result.json'), 'utf8')
+  const sample = readFileSync(Bun.resolveSync('just-standards/contract/sample-result.json', import.meta.dir), 'utf8')
   for (const [host] of sites) writeFileSync(join(dir, 'results', `${host}.json`), sample.replaceAll('justanarthur.github.io', host))
   return dir
 }

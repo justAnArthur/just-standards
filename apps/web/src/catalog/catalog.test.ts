@@ -8,8 +8,8 @@ import recipes from './recipes.json' with { type: 'json' }
 import { generateWithRecipes } from './generate.ts'
 import { anonymousItems, builtinPacks, builtinRecipe, defaultPacks, itemKeys } from './index.ts'
 
-test('builtin.json and recipes.json match packs/ (regenerate with `bun scripts/catalog.ts`)', async () => {
-  const fresh = await generateWithRecipes(join(import.meta.dir, '..', '..', '..', '..'), await mkdtemp(join(tmpdir(), 'catalog-test-')))
+test('builtin.json and recipes.json match the engine packs (regenerate with `bun scripts/catalog.ts`)', async () => {
+  const fresh = await generateWithRecipes(await mkdtemp(join(tmpdir(), 'catalog-test-')))
   expect(fresh.packs).toEqual(builtin as never)
   expect(fresh.recipes).toEqual(recipes)
   expect(fresh.aliases).toEqual(aliases)

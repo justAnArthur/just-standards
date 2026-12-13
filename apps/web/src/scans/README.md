@@ -2,7 +2,7 @@
 
 Anyone can scan a URL from the public checker page, without signing in. The engine's `standards scan <url> --json --stream` runs in
 the execution layer's executor (Vercel Sandbox, or the fake off production), one Workflow per scan (`workflow.ts`). The result is the
-frozen v1 contract (`apps/site/sample-result.json`, rules in `apps/site/sample-result.md`), kept for 30 days and readable only by its link.
+frozen v1 contract (`just-standards/contract/sample-result.json`, rules in `just-standards/contract/sample-result.md`), kept for 30 days and readable only by its link.
 
 ## The API
 

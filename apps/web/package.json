@@ -25,6 +25,7 @@
     "@vercel/sandbox": "5.2.0",
     "better-auth": "1.7.29",
     "drizzle-orm": "0.45.4",
+    "just-standards": "workspace:*",
     "next": "16.5.0",
     "postgres": "^4.2.0",
     "react": "19.3.1",

@@ -2,7 +2,7 @@
 // limits, the shared AI budget, a store that can't be read; the 30-day deletion; and the v1 contract it returns.
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { eq, sql } from 'drizzle-orm'
-import sample from '../../../site/sample-result.json' with { type: 'json' }
+import sample from 'just-standards/contract/sample-result.json' with { type: 'json' }
 import { type Db, memoryDb, schema } from '../db/index.ts'
 import { env, withEnv } from '../env/index.ts'
 import { type Executor, FakeExecutor, type ScanRequest, scanEnv } from '../execution/index.ts'

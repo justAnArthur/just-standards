@@ -6,7 +6,7 @@ import { notFound, tokenOf } from '../http.ts'
 export const dynamic = 'force-dynamic'
 
 /**
- * A done scan's result, exactly the v1 contract (apps/site/sample-result.md); 202 while it runs, 422 when it failed.
+ * A done scan's result, exactly the v1 contract (just-standards/contract/sample-result.md); 202 while it runs, 422 when it failed.
  * Its link's token comes in `Authorization: Bearer <token>`, never the path.
  */
 export async function GET(request: Request) {
