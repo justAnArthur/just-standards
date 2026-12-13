@@ -52,6 +52,7 @@ describe('detectJurisdiction', () => {
     ['two kinds of signal outside, no domain', 'https://example.com/', page('en-US', '10 USD'), true],
     ['one weak signal: en-US alone', 'https://example.com/', page('en-US'), false],
     ['a generic ccTLD (.io) says nothing', 'https://plausible.io/', page('en'), false],
+    ['nor does .im, sold as "instant messaging" (toss.im is Korean)', 'https://toss.im/', page('ko'), false],
     ['nothing at all (canva.com)', 'https://www.canva.com/', page('en'), false],
     ['an EEA state is inside the single market', 'https://example.no/', page('nb', '100 NOK'), false],
     ['an EU signal rules it out', 'https://example.co.uk/', page('en-GB', '12 €'), false],

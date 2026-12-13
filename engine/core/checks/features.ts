@@ -204,7 +204,7 @@ const EEA_ONLY = new Set<string>(['is', 'li', 'no'])
  * French outermost regions).
  */
 const NOT_A_COUNTRY = new Set([
-  ...['ac', 'ag', 'ai', 'am', 'as', 'bz', 'cc', 'cd', 'co', 'cx', 'dj', 'fm', 'gg', 'gl', 'gs', 'io', 'la', 'ly', 'me', 'ms', 'mu', 'nu'],
+  ...['ac', 'ag', 'ai', 'am', 'as', 'bz', 'cc', 'cd', 'co', 'cx', 'dj', 'fm', 'gg', 'gl', 'gs', 'im', 'io', 'la', 'ly', 'me', 'ms', 'mu', 'nu'],
   ...['sc', 'sh', 'so', 'st', 'tk', 'to', 'tv', 'vc', 'vg', 'ws'],
   ...['ax', 'gf', 'gp', 'mf', 'mq', 're', 'yt'],
 ])
