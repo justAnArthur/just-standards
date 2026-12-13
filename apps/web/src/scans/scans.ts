@@ -40,13 +40,19 @@ export const idOf = (token: string) => createHash('sha256').update(token).digest
 const TOKEN = /^[A-Za-z0-9_-]{32}$/
 
 /**
- * Who is asking, as the per-client limit counts it: an HMAC of their address, never the address. On Vercel the
- * address is `x-real-ip`, which Vercel sets itself; a production deployment without it refuses. Elsewhere (local
- * development) the first `x-forwarded-for` hop, or one shared bucket.
+ * Who is asking, as the per-client limit counts it: an HMAC of their address, never the address. The address comes
+ * only from a source this deployment trusts: on Vercel `x-real-ip`, which Vercel sets itself; behind a proxy of our
+ * own, the header SCAN_CLIENT_IP_HEADER names, which that proxy sets. Production with neither has no address it can
+ * trust and refuses. Off production (local development), `x-real-ip`, the first `x-forwarded-for` hop, or one shared
+ * bucket.
  */
 export function clientKey(headers: Headers, e: Env): string | undefined {
-  const real = headers.get('x-real-ip')?.trim()
-  const address = e.VERCEL_ENV || isProduction(e) ? real : real || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+  const header = e.VERCEL_ENV ? 'x-real-ip' : e.SCAN_CLIENT_IP_HEADER
+  const address = header
+    ? headers.get(header)?.trim()
+    : isProduction(e)
+      ? undefined
+      : headers.get('x-real-ip')?.trim() || headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
   if (!address || !e.SCAN_LIMIT_SECRET) return undefined
   return createHmac('sha256', e.SCAN_LIMIT_SECRET).update(clientOf(address)).digest('base64url')
 }

@@ -95,6 +95,15 @@ export const Env = z.object({
    * while it is unset.
    */
   SCAN_LIMIT_SECRET: secret.optional(),
+  /**
+   * Off Vercel (self-hosted): the header the proxy in front of this deployment sets to the client's address, such as
+   * `x-real-ip`. A header the client sends itself can't be trusted, so production off Vercel refuses every scan
+   * without it. On Vercel, Vercel's own `x-real-ip` is used and this is ignored.
+   */
+  SCAN_CLIENT_IP_HEADER: z
+    .string()
+    .regex(/^[a-z0-9-]+$/i, 'a header name, such as x-real-ip')
+    .optional(),
   /** Scans one client may start per window, and the window in minutes. */
   SCAN_PER_CLIENT: z.coerce.number().int().positive().default(5),
   SCAN_CLIENT_WINDOW_MIN: z.coerce.number().int().positive().default(60),

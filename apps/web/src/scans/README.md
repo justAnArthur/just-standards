@@ -66,7 +66,8 @@ Each fails closed: when it can't decide, the scan is refused, never let through.
 - **Limits**, stored in the database (`scan_limit`), so they hold across instances. A scan takes one from each in one transaction, or none:
   - per target host, whoever asks: `SCAN_PER_HOST` (1) per `SCAN_HOST_WINDOW_MIN` (15) minutes; `www.example.com` and `example.com` are one;
   - per client: `SCAN_PER_CLIENT` (5) per `SCAN_CLIENT_WINDOW_MIN` (60) minutes, counted by an HMAC of the address under
-    `SCAN_LIMIT_SECRET`, never the address. On Vercel the address is `x-real-ip`, which Vercel sets; production without it refuses;
+    `SCAN_LIMIT_SECRET`, never the address; an IPv6 client by its /64. The address comes only from a trusted source: on Vercel
+    `x-real-ip`, which Vercel sets; self-hosted, the header `SCAN_CLIENT_IP_HEADER` names, set by your proxy. Production with neither refuses;
   - in all: `SCAN_DAILY_CAP` (500) a day (UTC).
 
   Windows are fixed (they start on the hour, the quarter hour, at UTC midnight), not sliding.

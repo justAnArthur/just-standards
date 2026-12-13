@@ -149,6 +149,15 @@ describe('the limits', () => {
     expect((await refusal(startScan(db, { url: site(0), headers }, production, T0))).status).toBe(503)
   })
 
+  test('self-hosted production trusts no client-sent address: only the header its configured proxy sets', async () => {
+    const selfHosted = scanEnvOf({ NODE_ENV: 'production' })
+    expect((await refusal(startScan(db, { url: site(0), headers: from('203.0.113.1') }, selfHosted, T0))).status).toBe(503)
+    const proxied = scanEnvOf({ NODE_ENV: 'production', SCAN_CLIENT_IP_HEADER: 'x-client-ip' })
+    expect((await refusal(startScan(db, { url: site(0), headers: from('203.0.113.1') }, proxied, T0))).status).toBe(503)
+    await startScan(db, { url: site(0), headers: new Headers({ 'x-client-ip': '203.0.113.1', 'x-real-ip': '198.51.100.1' }) }, proxied, T0)
+    expect(clientKey(new Headers({ 'x-client-ip': '203.0.113.1', 'x-real-ip': '198.51.100.1' }), proxied)).toBe(clientKey(new Headers({ 'x-client-ip': '203.0.113.1' }), proxied)!)
+  })
+
   test("a preview sharing production's database starts no scan", async () => {
     expect((await refusal(startScan(db, { url: site(0), headers: from('203.0.113.1') }, scanEnvOf({ VERCEL_ENV: 'preview' }), T0))).status).toBe(503)
   })
