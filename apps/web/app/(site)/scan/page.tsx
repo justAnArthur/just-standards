@@ -12,8 +12,8 @@ import { ScanReport } from './report.tsx'
 export const metadata: Metadata = {
   title: 'Scan a site: just-standards',
   description: 'A free scan of a website for law, search, speed, safety, usability and trust, with the evidence and the source for each finding.',
-  // a result is private to its link
-  robots: { index: false, follow: true },
+  // the served page is only the scan form: a result is rendered in the browser from its link's fragment, which no
+  // crawler sees, and the API answers it with noindex
   referrer: 'no-referrer',
 }
 

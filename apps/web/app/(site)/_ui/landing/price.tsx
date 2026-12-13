@@ -69,7 +69,7 @@ export function Price() {
                 For the first 50 accounts or until 28 February 2027, whichever comes first. A refundable reservation, not a charge today. After that, €9 a site.
               </p>
             </div>
-            <a className="btn btn-ink" href="/waitlist#founding">
+            <a className="btn btn-ink" href="/waitlist#founding=1">
               Reserve a founding spot
             </a>
           </aside>

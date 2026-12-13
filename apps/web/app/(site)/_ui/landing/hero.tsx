@@ -21,7 +21,7 @@ export function Hero({ data }: { data: SiteData }) {
             <span className="line">{words('Check any website')}</span> <span className="line">{words('against one standard')}</span>
           </h1>
           <p className="lede" data-fade>
-            Law, search, speed, safety, usability and trust, checked in one pass, with the evidence for every finding. Free, in about a minute.
+            Law, search, speed, safety, usability and trust, checked in one pass, with the evidence for every finding. Free, in a few minutes.
           </p>
           <form className="scan" action="/scan" method="get" data-fade data-scan-form>
             <span className="tr-lamps" aria-hidden="true">

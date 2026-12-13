@@ -140,6 +140,8 @@
 .ax-hint { font-size: 0.82em; color: var(--ink-3); }
 .ax-f { position: relative; font: inherit; cursor: pointer; }
 .ax-f:focus { outline: none; }
+/* the demo's ring (.is-on) is what it switches off; real keyboard focus stays visible whatever the demo shows */
+.ax-f:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .ax-f::after { content: none; }
 .ax-skip { justify-self: start; padding: 0.3em 0.8em; border: 0; border-radius: 6px; background: var(--ink); color: var(--on-ink); font-size: 0.86em; }
 .ax-nav { display: flex; align-items: center; gap: 0.3em; }

@@ -167,6 +167,12 @@ let entered: Promise<void> | undefined
 /** Plays the arrival if the last page left through go(); resolves when the page is clear. Runs once per page. */
 export function playEnter(): Promise<void> {
   if (entered) return entered
+  // coming back with the browser's back button must not show a stuck field
+  window.addEventListener('pageshow', event => {
+    if (!event.persisted) return
+    leaving = false
+    document.querySelectorAll('.tr-cover').forEach(c => c.remove())
+  })
   const root = document.documentElement
   const f = ((): { to: string; fx: number; fy: number; t: number } | null => {
     try {
@@ -187,10 +193,3 @@ export function playEnter(): Promise<void> {
   root.classList.remove('tr-in')
   return (entered = run(cover, 'enter', ENTER_MS).then(() => cover.remove()))
 }
-
-// coming back with the browser's back button must not show a stuck field
-window.addEventListener('pageshow', event => {
-  if (!event.persisted) return
-  leaving = false
-  document.querySelectorAll('.tr-cover').forEach(c => c.remove())
-})

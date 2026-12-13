@@ -4,6 +4,24 @@ import { withWorkflow } from 'workflow/next'
 const config: NextConfig = {
   // PGlite (local development and tests) loads its own WebAssembly; don't bundle it.
   serverExternalPackages: ['@electric-sql/pglite'],
+  // no `x-powered-by: Next.js`: the software isn't the visitor's business
+  poweredByHeader: false,
+  // On every response: HTTPS only from the first visit on (two years; includeSubDomains and preload are the domain
+  // owner's call), no MIME sniffing, no framing by other sites, and no powerful browser features nobody uses here.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+        ],
+      },
+    ]
+  },
   experimental: {
     // The Turbopack dev cache grows by gigabytes; keep it off.
     turbopackFileSystemCacheForDev: false,

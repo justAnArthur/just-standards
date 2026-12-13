@@ -3,6 +3,7 @@
 import type { Metadata, Viewport } from 'next'
 import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
+import { appUrl, env } from '../../src/env/index.ts'
 import './_styles/base.css'
 import './_styles/nav.css'
 import './_styles/hero.css'
@@ -31,6 +32,8 @@ const serif = localFont({
 })
 
 export const metadata: Metadata = {
+  // absolute URLs for the share card and canonical links: this deployment's own origin
+  metadataBase: new URL(appUrl(env())),
   title: 'just-standards: check any website against one standard',
   description: 'A free scan of any website for law, search, speed, safety, usability and trust, with the evidence for each finding.',
 }
