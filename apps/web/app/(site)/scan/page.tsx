@@ -30,7 +30,8 @@ export default function ScanPage() {
             <div className="rs-t-card">
               <h3>We do</h3>
               <ul>
-                <li>Open public pages like a visitor, one after another, at a gentle pace.</li>
+                <li>Open public pages in a real browser, a few at a time, with pauses between requests to the same site.</li>
+                <li>Fetch a few of those pages again as search and AI crawlers (Googlebot, GPTBot, ClaudeBot), to see whether they get the same page.</li>
                 <li>Read what any browser can read: pages, headers, robots.txt, the sitemap.</li>
                 <li>Keep the evidence for each finding, so you can see why a square is that color.</li>
               </ul>
