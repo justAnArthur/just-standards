@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview: loaded in a browser, the home page sends a pageview to the business's analytics tool (Umami, GA4 directly or through GTM, Plausible, Matomo, Fathom, Simple Analytics, PostHog, Vercel Analytics, Cloudflare Web Analytics), at once for a cookie-free tool, or once the visitor accepts the cookie banner for one that needs consent, under the business's real site or measurement ID.
+The check passes on the PR's preview (with Vercel Analytics it reports couldn't measure instead, since that tool sends nothing to an automated browser: confirm the visit in its dashboard): loaded in a browser, the home page sends a pageview to the business's analytics tool (Umami, GA4 directly or through GTM, Plausible, Matomo, Fathom, Simple Analytics, PostHog, Vercel Analytics, Cloudflare Web Analytics), at once for a cookie-free tool, or once the visitor accepts the cookie banner for one that needs consent, under the business's real site or measurement ID.
 
 ## Make what is missing
 - Use the tool the business already uses on its other sites (the business context, or a sibling site in the same repo), with its existing instance (a self-hosted Umami, the GTM container).

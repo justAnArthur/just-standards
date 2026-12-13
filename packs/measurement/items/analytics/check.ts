@@ -63,9 +63,26 @@ export const PAGEVIEWS: { name: string; pageview(hit: Hit): boolean }[] = [
     name: 'Pirsch',
     pageview: ({ host, path, sent }) => /\/(hit|p\/pv|api\/v1\/hit)$/.test(path) && (on(host, 'pirsch.io') || /identification_code|[?&]code=/.test(sent)),
   },
-  { name: 'Vercel Analytics', pageview: ({ path }) => /\/_vercel\/insights\/view$/.test(path) },
+  { name: 'Vercel Analytics', pageview: ({ path }) => /\/insights\/view$/.test(path) },
   { name: 'Cloudflare Web Analytics', pageview: ({ path }) => /\/cdn-cgi\/rum$/.test(path) },
 ]
+
+/**
+ * Loaders whose tool sends nothing to an automated browser, by design: Vercel Web Analytics skips any browser that
+ * reports `navigator.webdriver`, as the checker's does. With one loaded and no pageview seen, the check can't tell a
+ * working setup from a broken one: couldn't measure, never pass or fail.
+ */
+export const SILENT_FOR_BOTS: { name: string; loader(hit: Hit): boolean }[] = [
+  // /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, or Vercel's own script hosts
+  {
+    name: 'Vercel Analytics',
+    loader: ({ host, path }) =>
+      /\/insights\/script(\.debug)?\.js$/.test(path) ||
+      ((on(host, 'vercel-scripts.com') || on(host, 'vercel-insights.com')) && /\/script(\.debug)?\.js$/.test(path)),
+  },
+]
+/** A loader that really arrived: a script, answered 2xx. A catch-all page answering 200 text/html, or a redirect, is none. */
+const SCRIPT = /^(text|application)\/(x-)?(javascript|ecmascript)$/
 
 const decoded = (text: string) => {
   try {
@@ -111,7 +128,20 @@ export default async function analytics([visit]: Visit[], _ctx: Context): Promis
     return tool && request.status !== 0 && request.status < 400 ? [{ tool: tool.name, sent: hit.sent, interacted: request.interacted }] : []
   })
   const consent = accepted ? ` after accepting cookies ("${accepted}")` : ' (no cookie banner to accept)'
-  if (hits.length === 0) return { state: 'fail', evidence: `${pathOf(visit.final)} sent no analytics pageview${consent}` }
+  if (hits.length === 0) {
+    const silent = visit.requests.flatMap(request => {
+      const loaded = hitOf(request.url)
+      const tool =
+        loaded && request.status >= 200 && request.status < 300 && SCRIPT.test(request.mime) && SILENT_FOR_BOTS.find(candidate => candidate.loader(loaded))
+      return tool ? [tool.name] : []
+    })[0]
+    if (silent)
+      return {
+        state: 'error',
+        evidence: `${pathOf(visit.final)} loads ${silent}, which sends nothing to an automated browser such as the checker's, so its pageview can't be seen${consent}`,
+      }
+    return { state: 'fail', evidence: `${pathOf(visit.final)} sent no analytics pageview${consent}` }
+  }
   const fake = hits.find(hit => PLACEHOLDER_ID.test(hit.sent))
   if (fake) return { state: 'fail', evidence: `the ${fake.tool} pageview goes to a placeholder ID (${fake.sent.match(PLACEHOLDER_ID)?.[0]})` }
   const tools = [...new Set(hits.map(hit => `${hit.tool}${hit.interacted ? ' after consent' : ''}`))]

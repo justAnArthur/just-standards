@@ -1,3 +1,4 @@
+import { siteOf } from 'just-standards/sdk'
 import { type Link, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, visibleText } from 'just-standards/sdk/text'
 
@@ -19,12 +20,16 @@ const MAX_LABEL = 40
 /** Longer than this, a path segment is an article's slug ("preise-und-auszeichnungen"), not a shop's route. */
 const MAX_SEGMENT = 20
 
-/** A path with a short segment that starts with a shop's word: `/kosik`, `/warenkorb`, `/checkout/cart`, `/pricing`. */
-const shopPath = (path: string) =>
+/**
+ * A path with a short segment that starts with a shop's word: `/kosik`, `/warenkorb`, `/checkout/cart`, on any site (a
+ * shop's cart may live on its platform's domain); or a price list's, `/pricing`, only on this site, since another
+ * site's /pricing is that site's own (a comparison linking a competitor's price list).
+ */
+const shopPath = (path: string, ours: boolean) =>
   path
     .toLowerCase()
     .split('/')
-    .some(segment => segment.length <= MAX_SEGMENT && (SHOP.exec(segment)?.index === 0 || PRICE_LIST.exec(segment)?.index === 0))
+    .some(segment => segment.length <= MAX_SEGMENT && (SHOP.exec(segment)?.index === 0 || (ours && PRICE_LIST.exec(segment)?.index === 0)))
 /** An amount with its currency, either side: 29 €, €29, 1 290 Kč, 9,90 EUR, 4990 Ft, 99 zł, 199 kr, £5. */
 const PRICE =
   /(?:[€£$]|(?<!\p{L})(?:eur|czk|huf|pln|dkk|sek|nok|chf|ron|gbp))\s?\d|\d(?:[\d\s.,]*\d)?\s?(?:[€£$]|(?:eur|kč|czk|ft|huf|zł|pln|kr|dkk|sek|nok|chf|lei|ron|gbp)(?!\p{L}))/iu
@@ -40,15 +45,24 @@ const SCALE = new RegExp(`^[\\d\\s.,]*\\s${SCALE_WORD.source}(?!\\p{L})|^[\\d.,]
 const OFFERS = ['Product', 'ProductGroup', 'Offer', 'AggregateOffer']
 
 /**
- * Whether the home page sells, and how it shows: Product/Offer JSON-LD, a link to a cart, checkout, booking or price
- * list, or a price (not an amount in thousands or millions). Undefined when it shows none: the site then makes no distance
+ * Whether the home page at `home` sells, and how it shows: Product/Offer JSON-LD, a link to a cart, checkout, booking or
+ * price list, or a price (not an amount in thousands or millions). A link counts by its text wherever it goes (the
+ * control is on this page); by its path, a cart's or checkout's anywhere, a price list's only on this site. Undefined when it shows none: the site then makes no distance
  * contracts the checks can see.
  */
-export async function salesSign(html: string, links: Link[]) {
+export async function salesSign(html: string, links: Link[], home: string) {
   const { nodes } = await jsonLdNodes(html)
   if (nodesOfType(nodes, OFFERS).length) return 'Product or Offer JSON-LD'
   const label = (text: string) => text.length <= MAX_LABEL && (SHOP.test(text) || PRICE_LIST_LABEL.test(text.trim()))
-  const shop = links.find(link => label(link.text.toLowerCase()) || shopPath(pathOf(link.href)))
+  const site = siteOf(new URL(home).hostname)
+  const ours = (href: string) => {
+    try {
+      return siteOf(new URL(href).hostname) === site
+    } catch {
+      return false
+    }
+  }
+  const shop = links.find(link => label(link.text.toLowerCase()) || shopPath(pathOf(link.href), ours(link.href)))
   if (shop) return `a link to "${shop.text || pathOf(shop.href)}"`
   const text = await visibleText(html)
   // only a currency written first can have a scale after the amount: "29 € k objednávke" is a price

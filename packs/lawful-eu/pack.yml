@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 6
+version: 7
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 7
+    date: 2026-12-13
+    change: [fixed-false-positive, loosened]
+    notes: "From scoring just-standards.vercel.app, which sells nothing yet and read as a shop: its comparison links a competitor's price list (ohdear.app/pricing), and a price-list path counted as a sign of selling wherever the link went. A price-list path (/pricing, /preise, /cennik) now counts only on the site's own registrable domain, since another site's /pricing is that site's own; a cart's, checkout's or booking's path (/kosik, /cart, /checkout) still counts anywhere, since a shop's cart may live on its platform, and a link's text ('Košík', 'Book now') wherever it goes (loosened: a site that links only another site's price list is no longer asked for terms). Raised: terms v8, withdrawal-function v5, accessibility-statement v8, which ask only a site that sells."
   - version: 6
     date: 2026-12-13
     change: fixed-false-positive
