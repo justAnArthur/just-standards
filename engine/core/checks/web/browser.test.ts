@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { canLaunch, closeBrowser, visit } from './browser.ts'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { canLaunch, capture, closeBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -171,5 +174,25 @@ describe.skipIf(!available)('browser check', () => {
 
   test('a missing page fails', async () => {
     expect(await run({ kind: 'browser', pages: ['/gone'], expect: [{ console: {} }] })).toMatchObject({ state: 'fail', evidence: '/gone answered 404' })
+  })
+})
+
+describe.skipIf(!available)('capture', () => {
+  test('writes a JPEG of the page in each viewport, and nothing for a page that answers an error', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'capture-'))
+    try {
+      for (const viewport of ['desktop', 'mobile'] as const) {
+        const path = join(dir, `${viewport}.jpg`)
+        expect(await capture(`${base}/`, viewport, path)).toEqual({ written: true, path })
+        const bytes = new Uint8Array(await Bun.file(path).arrayBuffer())
+        // a JPEG starts with FF D8 FF
+        expect([...bytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff])
+      }
+      const missing = join(dir, 'gone.jpg')
+      expect(await capture(`${base}/gone`, 'desktop', missing)).toEqual({ written: false, reason: 'the page answered 404' })
+      expect(await Bun.file(missing).exists()).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

@@ -331,6 +331,25 @@ export async function visit(url: string, options: VisitOptions): Promise<Visit> 
   return again.error?.startsWith(CUT) ? { ...again, error: `${again.error}, twice` } : again
 }
 
+/** A screenshot taken, or why there is none. */
+export type Capture = { written: true; path: string } | { written: false; reason: string }
+
+/**
+ * What the page looks like above the fold in `viewport`: a JPEG of the viewport, written to `path`. Nothing is written
+ * when the page couldn't be loaded, answered an error status or a firewall's challenge: a picture of an error or a
+ * challenge page is not the site, so the reason comes back instead. Never throws for the page; a file that can't be
+ * written throws.
+ */
+export async function capture(url: string, viewport: Viewport, path: string): Promise<Capture> {
+  const seen = await visit(url, { viewport, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
+  if (seen.error) return { written: false, reason: seen.error }
+  if (seen.status >= 400) return { written: false, reason: `the page answered ${seen.status}` }
+  if (!(seen.probe instanceof Uint8Array)) return { written: false, reason: 'the browser returned no image' }
+  await Bun.write(path, seen.probe)
+  return { written: true, path }
+}
+
 async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
   return withContext(

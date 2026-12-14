@@ -48,6 +48,7 @@ export {
   visibleText,
   AXE_TAGS,
   canLaunch,
+  capture,
   clickConsent,
   consentButtons,
   crawl,
@@ -66,7 +67,7 @@ export {
   spread,
   trackingCookie,
 } from './web/index.ts'
-export type { ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
+export type { Capture, ConsentButton, Element, Focus, ImageSize, JsonLdNode, Page, Pixels, Sniffed, VideoInfo, Visit } from './web/index.ts'
 export { rankedLegalLinks } from './web/index.ts'
 export type {
   ComputedStyleOf,
