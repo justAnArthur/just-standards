@@ -136,11 +136,12 @@ function summary(expect: BrowserExpect, visits: Visit[]) {
 
 export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<Outcome> {
   const { asset } = ctx
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  if (check.expect.length === 0 && !check.script) return { state: 'error', evidence: `${ctx.item.key}: a browser check needs expect or script` }
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
+  if (check.expect.length === 0 && !check.script)
+    return { state: 'error', reason: 'prerequisite', evidence: `${ctx.item.key}: a browser check needs expect or script` }
   const module: BrowserScript = check.script ? await import(join(ctx.item.dir, check.script)) : {}
   if (check.refusals === 'judge' && !module.default)
-    return { state: 'error', evidence: `${ctx.item.key}: refusals: judge needs a script whose default export judges them` }
+    return { state: 'error', reason: 'prerequisite', evidence: `${ctx.item.key}: refusals: judge needs a script whose default export judges them` }
 
   const urls = await pagesOf(check, asset.url)
   const probe = module.probe
@@ -152,6 +153,9 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
     probe: probe && ((page: Page, v: Visit) => probe(page, v, ctx)),
   }
   const answered = await Promise.all(urls.map(url => (options.probe ? fresh(url, options) : shared(url, options))))
+  // the checker's own guard refused a page: nothing of the site was read, and the cause is ours, never the site's
+  const guarded = answered.find(v => v.guarded)
+  if (guarded) return { state: 'error', evidence: `${pathOf(guarded.url)} wasn't read: the checker's private-address guard refused its host` }
   // the refusal is what the item judges: its script reads every visit as it came back, challenge and all
   if (check.refusals === 'judge' && module.default) return module.default(answered, ctx)
 
@@ -159,18 +163,26 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   if (challenged)
     return {
       state: 'error',
+      reason: 'refused',
       evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
     }
   // a page that refused the checker (401, 403, 429) wasn't read: the first page refusing is an error, another leaves the sample
   const refusing = answered.filter(v => refused(v.status))
   const first = answered[0]
   if (first && refusing.includes(first))
-    return { state: 'error', evidence: `${pathOf(first.url)} answered ${first.status}: the host refused the checker, so the page wasn't read` }
+    return {
+      state: 'error',
+      reason: 'refused',
+      evidence: `${pathOf(first.url)} answered ${first.status}: the host refused the checker, so the page wasn't read`,
+    }
   const visits = answered.filter(v => !refusing.includes(v))
   const broken = visits.find(v => v.error || v.status === 0 || v.status >= 500)
   if (broken)
     return {
       state: 'error',
+      // a server error is the site's; a page that loaded and then failed (axe, the probe) is the check's; a page that never
+      // loaded (status 0) may be the site, the network or the browser, so it says no reason
+      ...(broken.status >= 500 ? { reason: 'unavailable' as const } : broken.status ? { reason: 'error' as const } : {}),
       evidence: `${broken.url} ${broken.error ? `${broken.status ? 'was' : 'did not load:'} ${broken.error}` : `answered ${broken.status}`}`,
     }
   const missing = visits.filter(v => v.status >= 400)

@@ -42,7 +42,7 @@ describe('http', () => {
     const restore = quick()
     try {
       const outcome = await run({ kind: 'http', requests: [{ path: '/', expect: [{ header: 'x-content-type-options', equals: 'nosniff' }] }] }, asset(walled))
-      expect(outcome.state).toBe('error')
+      expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
       expect(outcome.evidence).toContain('answered 403: the host refused the checker')
     } finally {
       restore()
@@ -59,7 +59,7 @@ describe('http', () => {
     try {
       const follow = (id: string) => ({ kind: 'http', requests: [{ path: '/', expect: [{ select: `a#${id}`, attr: 'href', follow: { status: 200 } }] }] })
       const refused = await run(follow('refusing'), asset(partly))
-      expect(refused.state).toBe('error')
+      expect(refused).toMatchObject({ state: 'error', reason: 'refused' })
       expect(refused.evidence).toContain('answered 403: the host refused the checker')
       expect((await run(follow('missing'), asset(partly))).state).toBe('fail')
     } finally {
@@ -73,7 +73,7 @@ describe('crawl', () => {
     const restore = quick()
     try {
       const outcome = await run({ kind: 'crawl', pages: 3, expect: [{ select: 'h1' }] }, asset(walled))
-      expect(outcome.state).toBe('error')
+      expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
       expect(outcome.evidence).toContain('answered 403: the host refused the checker')
     } finally {
       restore()
@@ -114,7 +114,7 @@ describe('browser', async () => {
     const restore = quick()
     try {
       const outcome = await run({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] }, asset(walled))
-      expect(outcome.state).toBe('error')
+      expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
       expect(outcome.evidence).toContain('/ answered 403: the host refused the checker')
     } finally {
       restore()

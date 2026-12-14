@@ -183,6 +183,7 @@ export const listed = (hits: string[]) => `${hits.slice(0, SHOWN).join(', ')}${h
 
 export const needsLocal = (co: Checkout): Outcome => ({
   state: 'error',
+  reason: 'prerequisite',
   evidence: `this check reads every source file and needs a local checkout: give the asset a path (${co.where} has none)`,
 })
 

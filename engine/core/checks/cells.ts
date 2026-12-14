@@ -162,7 +162,7 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string, 
     (await notApplicable(cell.item, cell.asset)) ??
     (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) }))
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
-  const { state, evidence } = await ratchet(cell.item, cell.asset, checked)
+  const { state, evidence, reason } = await ratchet(cell.item, cell.asset, checked)
   // a Lawful result says what the jurisdiction was detected from
   const jurisdiction = cell.item.jurisdictions ? (await jurisdictionOf(cell.asset))?.evidence : undefined
   return {
@@ -175,7 +175,8 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string, 
     checked_at: new Date().toISOString(),
     ms: Math.round(performance.now() - started),
     ...(checked.cost_usd ? { cost_usd: checked.cost_usd } : {}),
-    ...(checked.reason ? { reason: checked.reason } : {}),
+    // why it couldn't be measured (or isn't applicable), from the outcome as held to the baseline
+    ...(reason ? { reason } : {}),
     ...(jurisdiction ? { jurisdiction } : {}),
   }
 }

@@ -2,8 +2,8 @@ import { realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { env, toolEnv } from '../../env/index.ts'
-import { get } from '../expect.ts'
-import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
+import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
+import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
@@ -310,7 +310,7 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
   }
 }
 
-type Page = { url: string; fields: Fields } | { url: string; error: string }
+type Page = { url: string; fields: Fields } | { url: string; error: string; reason?: CouldntMeasureReason }
 
 /** A long text keeps its head and its end, where the footer (company IDs, contacts) is, and loses the middle. */
 function cut(text: string) {
@@ -322,10 +322,10 @@ function cut(text: string) {
 async function fetchPage(url: string): Promise<Page> {
   try {
     const response = await get(url)
-    if (!response.ok) return { url, error: `answered ${response.status}` }
+    if (!response.ok) return { url, error: `answered ${response.status}`, reason: refused(response.status, response.headers) ? 'refused' : 'unavailable' }
     return { url, fields: await fieldsOf(streamed(await response.text()), response.url || url) }
   } catch (error) {
-    return { url, error: `did not respond (${(error as Error).message})` }
+    return { url, error: `did not respond (${(error as Error).message})`, ...reasonOf(whyUnanswered(error)) }
   }
 }
 
@@ -480,7 +480,7 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
     // still not a verdict, but one to look at: it had something to read, and may be dodging a fail
     const had = [pages.length && `${pages.length} page${pages.length > 1 ? 's' : ''}`, checkout && 'the checkout'].filter(Boolean)
     const lead = had.length ? `the judge answered "${COULDNT_CHECK}" though it was given ${had.join(' and ')} to read` : `the judge couldn't check`
-    return { state: 'error', evidence: `${lead}: ${verdict.evidence.trim()}` }
+    return { state: 'error', reason: 'error', evidence: `${lead}: ${verdict.evidence.trim()}` }
   }
   const quote = (verdict.quote ?? '').trim()
   const removed = [...new Set(pages.flatMap(fields => fields.removed))]
@@ -493,18 +493,31 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
   const cuts = quote ? [pages.length ? cutTooShort(quote) : undefined, files.length ? cutTooShort(quote, piecesOf(quote, true)) : undefined] : []
   const cut = cuts.find(Boolean)
   if (cut && cuts.every((reason, i) => reason || !(i === 0 ? pages.length : files.length)))
-    return { state: 'error', evidence: `the judge cut its quote too short to rest on, ${cut} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
+    return {
+      state: 'error',
+      reason: 'error',
+      evidence: `the judge cut its quote too short to rest on, ${cut} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}`,
+    }
   if (quote && !quoted(quote, pages, files)) {
     const where = files.length ? (pages.length ? "on the page or in the checkout's docs" : "in the checkout's docs") : 'on the page'
-    return { state: 'error', evidence: `the judge quoted text that isn't ${where} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}` }
+    return {
+      state: 'error',
+      reason: 'error',
+      evidence: `the judge quoted text that isn't ${where} ("${quote.slice(0, 120)}"): ${verdict.evidence.trim()}${note}`,
+    }
   }
   if (!pages.length) return { state: verdict.state, evidence }
   if (verdict.state !== 'pass') return { state: verdict.state, evidence }
-  if (quoteLength(quote) < MIN_QUOTE_CHARS) return { state: 'error', evidence: `the judge passed without quoting the page: ${verdict.evidence.trim()}${note}` }
+  if (quoteLength(quote) < MIN_QUOTE_CHARS)
+    return { state: 'error', reason: 'error', evidence: `the judge passed without quoting the page: ${verdict.evidence.trim()}${note}` }
   const wanted = compact(quote)
   const doubtful = pages.flatMap(fields => fields.flagged).find(sentence => compact(sentence).includes(wanted) || wanted.includes(compact(sentence)))
   if (doubtful)
-    return { state: 'error', evidence: `the judge's pass rests on text that may address the judge ("${doubtful.slice(0, 120)}"): ${verdict.evidence.trim()}` }
+    return {
+      state: 'error',
+      reason: 'error',
+      evidence: `the judge's pass rests on text that may address the judge ("${doubtful.slice(0, 120)}"): ${verdict.evidence.trim()}`,
+    }
   return { state: verdict.state, evidence }
 }
 
@@ -547,12 +560,12 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
   const pages: { url: string; fields: Fields }[] = []
   for (const page of fetched) {
-    if ('error' in page) return { state: 'error', evidence: `${page.url} ${page.error}` }
+    if ('error' in page) return { state: 'error', ...reasonOf(page.reason), evidence: `${page.url} ${page.error}` }
     pages.push(page)
   }
 
   const missing = unreadable(ctx, check.pages.length, pages.length)
-  if (missing) return { state: 'error', evidence: missing }
+  if (missing) return { state: 'error', reason: 'prerequisite', evidence: missing }
 
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
@@ -582,14 +595,14 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
       stderr: 'pipe',
     })
   } catch (error) {
-    return { state: 'error', evidence: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
+    return { state: 'error', reason: 'prerequisite', evidence: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
   }
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
-  if (code !== 0) return { state: 'error', evidence: judgeFailure(code, stdout, stderr) }
+  if (code !== 0) return { state: 'error', reason: 'error', evidence: judgeFailure(code, stdout, stderr) }
   const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict; total_cost_usd?: number }
   // paid for whatever the verdict: a judge that gave none still cost its turns
   const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
-  if (output.is_error || !output.structured_output) return { state: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
+  if (output.is_error || !output.structured_output) return { state: 'error', reason: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
   const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
   const outcome = verdictOf(
     output.structured_output,

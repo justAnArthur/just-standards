@@ -19,7 +19,7 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
   if (asset.path) {
     const root = expandHome(asset.path)
     const listed = await run(['git', 'ls-files'], root)
-    if (!listed.ok) return { state: 'error', evidence: `${root} is not a git checkout` }
+    if (!listed.ok) return { state: 'error', reason: 'prerequisite', evidence: `${root} is not a git checkout` }
     return {
       where: root,
       local: true,
@@ -34,13 +34,13 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
       },
     }
   }
-  if (!asset.repo) return { state: 'error', evidence: `asset ${asset.id} has neither a path nor a repo` }
+  if (!asset.repo) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has neither a path nor a repo` }
   const repo = asset.repo
   let files: string[]
   try {
     files = await remoteFiles(repo)
   } catch (error) {
-    return { state: 'error', evidence: error instanceof Error ? error.message : String(error) }
+    return { state: 'error', reason: 'error', evidence: error instanceof Error ? error.message : String(error) }
   }
   return { where: `github.com/${repo}`, local: false, files, read: path => remoteFile(repo, path) }
 }

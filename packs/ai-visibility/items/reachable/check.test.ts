@@ -20,7 +20,11 @@ describe('one answer', () => {
     expect(browserAnswer(visit(429)).kind).toBe('limited')
     expect(browserAnswer(visit(200)).kind).toBe('loaded')
     for (const status of [404, 500, 503]) expect(browserAnswer(visit(status)).kind).toBe('broken')
-    expect(browserAnswer(visit(0, { error: 'net::ERR_NAME_NOT_RESOLVED' }))).toEqual({ kind: 'broken', said: 'no page (net::ERR_NAME_NOT_RESOLVED)' })
+    expect(browserAnswer(visit(0, { error: 'net::ERR_NAME_NOT_RESOLVED' }))).toEqual({
+      kind: 'broken',
+      said: 'no page (net::ERR_NAME_NOT_RESOLVED)',
+      unexplained: true,
+    })
   })
   test('a plain request names a firewall only from its own header; a CDN is only what the answer was served through', () => {
     expect(plainAnswer(response(403, { 'cf-mitigated': 'challenge', server: 'cloudflare' }))).toEqual({
@@ -61,16 +65,23 @@ describe('the verdict', () => {
     expect(outcome.evidence).toStartWith('the host (served through Akamai) turned the checker away from /')
   })
   test("a rate limit (a 429 without a challenge) is couldn't measure, never not met", () => {
-    expect(judge('/', refusedBy, { kind: 'limited', said: '429' })).toMatchObject({ state: 'error', evidence: expect.stringContaining('rate limited') })
-    expect(judge('/', { kind: 'limited', said: '429' }, loaded).state).toBe('error')
+    expect(judge('/', refusedBy, { kind: 'limited', said: '429' })).toMatchObject({
+      state: 'error',
+      reason: 'refused',
+      evidence: expect.stringContaining('rate limited'),
+    })
+    expect(judge('/', { kind: 'limited', said: '429' }, loaded)).toMatchObject({ state: 'error', reason: 'refused' })
   })
   test('one refused and the other let in is for a person', () => {
     expect(judge('/', loaded, { kind: 'refused', said: '403' }).state).toBe('manual')
     expect(judge('/', refusedBy, loaded).state).toBe('manual')
   })
   test("an outage is couldn't measure, never not met", () => {
-    expect(judge('/', refusedBy, { kind: 'broken', said: '503' }).state).toBe('error')
-    expect(judge('/', { kind: 'broken', said: 'no page (timeout)' }, loaded).state).toBe('error')
+    expect(judge('/', refusedBy, { kind: 'broken', said: '503' })).toMatchObject({ state: 'error', reason: 'unavailable' })
+    // no page for a cause that can't be told (the site, the network, the checker): no reason, never a guess
+    const unexplained = judge('/', { kind: 'broken', said: 'no page (timeout)', unexplained: true }, loaded)
+    expect(unexplained.state).toBe('error')
+    expect(unexplained).not.toHaveProperty('reason')
   })
 })
 
@@ -116,7 +127,7 @@ describe.if(available)('on a site', () => {
     expect(await checkItem('ai-visibility/reachable', uaRule.url('/'))).toMatchObject({ state: 'manual' })
   })
   test('a site that is down is an error, not a refusal', async () => {
-    expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({ state: 'error' })
+    expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({ state: 'error', reason: 'unavailable' })
   })
   test('a site the checker passes with its bypass secret is for a person to check from outside it', async () => {
     const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))

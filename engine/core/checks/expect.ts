@@ -1,5 +1,18 @@
-import type { Follow, ValueAssertion } from '../workspace/index.ts'
-import { assertPublic, guarding, guardProxy, imageSize, KIND_OF, REFUSED_HEADER, shownOn, sniff, Unverifiable, videoInfo } from './web/index.ts'
+import type { CouldntMeasureReason, Follow, ValueAssertion } from '../workspace/index.ts'
+import {
+  assertPublic,
+  guarding,
+  guardProxy,
+  imageSize,
+  KIND_OF,
+  PrivateAddressError,
+  REFUSED_HEADER,
+  refusedByGuard,
+  shownOn,
+  sniff,
+  Unverifiable,
+  videoInfo,
+} from './web/index.ts'
 import { env } from '../env/index.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
@@ -178,8 +191,10 @@ export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
 /**
  * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
  * marks as a challenge (Vercel, Cloudflare). Nothing of the page was read, so a check can't say it is met or not met.
+ * The guard's own refusal (its proxy's 403, marked REFUSED_HEADER) is the checker's, not the host's: never refused.
  */
 export function refused(status: number, headers?: Pick<Headers, 'get'>) {
+  if (headers?.get(REFUSED_HEADER)) return false
   return REFUSALS.has(status) || (status >= 400 && challengeMarked(headers))
 }
 
@@ -243,6 +258,71 @@ export async function timed(url: string, init: RequestInit = {}): Promise<{ resp
   }
 }
 
+/** Errors `get` and `timed` threw for a request the site didn't answer for, with why (`whyUnanswered`). */
+const unanswered = new WeakMap<object, CouldntMeasureReason>()
+
+/** `error`, marked as a request the site didn't answer for, for `reason`. */
+function marked<E>(error: E, reason: CouldntMeasureReason): E {
+  if (typeof error === 'object' && error !== null) unanswered.set(error, reason)
+  return error
+}
+
+/**
+ * Why `get` or `timed` threw, as a couldn't-measure reason: `unavailable` when the site didn't answer (fetch failed: a
+ * network error, a timeout; endless redirects; a name that doesn't exist), `refused` for a deployment behind Vercel's
+ * sign-in; an error's `cause` is followed. Undefined for anything else the engine can't pin on the site: the guard
+ * refusing a private address (by its lookup or its proxy) and our own resolver failing for a moment included.
+ */
+export function whyUnanswered(error: unknown): CouldntMeasureReason | undefined {
+  // an error that wraps another (`new Error(…, { cause })`) says why its cause does: followed a few levels, no further
+  for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
+    if (error instanceof PrivateAddressError) return error.address === 'no address' ? 'unavailable' : undefined
+    const reason = unanswered.get(error)
+    if (reason) return reason
+    error = (error as { cause?: unknown }).cause
+  }
+  return undefined
+}
+
+/**
+ * Whether a lookup or fetch error is the site's: its name doesn't exist (ENOTFOUND), or it didn't answer. A temporary
+ * failure of our own resolver (EAI_AGAIN) and the guard's proxy refusing a host (a failed tunnel to a host it just
+ * refused) are the checker's, never the site's.
+ */
+export function sitesFault(error: unknown, url: string) {
+  const { code } = (error ?? {}) as { code?: string }
+  if (code === 'EAI_AGAIN') return false
+  if (code === 'ERR_PROXY_TUNNEL' && refusedByGuard(url)) {
+    guarded(error)
+    return false
+  }
+  return true
+}
+
+/** Errors that are the private-address guard refusing a request: its proxy's 403, or a tunnel it refused. */
+const guardRefusals = new WeakSet<object>()
+
+function guarded<E>(error: E): E {
+  if (typeof error === 'object' && error !== null) guardRefusals.add(error)
+  return error
+}
+
+/**
+ * Whether `error` is the private-address guard refusing the request (its lookup, its proxy's 403, a tunnel it refused),
+ * an error's `cause` followed: the checker's own rule, which says nothing about the site and gives it no reason.
+ */
+export function refusedByTheGuard(error: unknown): boolean {
+  for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
+    if (error instanceof PrivateAddressError) return error.address !== 'no address'
+    if (guardRefusals.has(error)) return true
+    error = (error as { cause?: unknown }).cause
+  }
+  return false
+}
+
+/** `{ reason }` to spread into an outcome, or nothing when the reason isn't known. */
+export const reasonOf = (reason: CouldntMeasureReason | undefined) => (reason ? { reason } : {})
+
 /**
  * The response, as sent. A checked site's page that follows its redirects to Vercel's sign-in throws: the checks would
  * grade the sign-in page, not the site. A request that handles redirects itself (`redirect: 'manual'`) sees the 3xx.
@@ -251,8 +331,11 @@ export async function get(url: string, init: RequestInit = {}) {
   const { response } = await timed(url, init)
   if ((init.redirect ?? 'follow') === 'follow' && isSite(new URL(local(url)).origin) && VERCEL_LOGIN.test(response.url)) {
     await response.body?.cancel()
-    throw new Error(
-      `${url} is behind Vercel Deployment Protection: the checks would grade its sign-in page; give them a protection bypass or check the public domain`,
+    throw marked(
+      new Error(
+        `${url} is behind Vercel Deployment Protection: the checks would grade its sign-in page; give them a protection bypass or check the public domain`,
+      ),
+      'refused',
     )
   }
   return response
@@ -289,7 +372,7 @@ async function guardedHop(url: string) {
 /** A refusal from the guard's proxy (the host answered differently on its second lookup), thrown as the error it is. */
 async function guardRefusal(response: Response) {
   if (response.status !== 403 || !response.headers.get(REFUSED_HEADER)) return response
-  throw new Error((await response.text()).trim())
+  throw guarded(new Error((await response.text()).trim()))
 }
 
 /**
@@ -303,7 +386,10 @@ async function send(target: string, init: RequestInit) {
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
-    const guard = await guardedHop(url)
+    // a host whose name doesn't resolve has no site to answer; the guard refusing a private address is the guard's
+    const guard = await guardedHop(url).catch(error => {
+      throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error
+    })
     const extra = headersFor(url)
     const manual = follows && (!!extra || !!guard.proxy)
     const response = await guardRefusal(
@@ -314,12 +400,14 @@ async function send(target: string, init: RequestInit) {
         headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
         signal,
         ...guard,
+      }).catch(error => {
+        throw sitesFault(error, url) ? marked(error, 'unavailable') : error
       }),
     )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
     if (!next) return response
     await response.body?.cancel()
-    if (hop >= MAX_REDIRECTS) throw new Error(`${target} redirects more than ${MAX_REDIRECTS} times`)
+    if (hop >= MAX_REDIRECTS) throw marked(new Error(`${target} redirects more than ${MAX_REDIRECTS} times`), 'unavailable')
     // as fetch does: a 303, and a 301 or 302 of a POST, is followed with a GET
     const method = (request.method ?? 'GET').toUpperCase()
     if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
@@ -418,7 +506,7 @@ async function follow(url: string, expect: Follow) {
   if (response.status !== expect.status) {
     await response.body?.cancel()
     if (refused(response.status, response.headers))
-      throw new Unverifiable(`${url} answered ${response.status}: the host refused the checker, so it wasn't read`)
+      throw new Unverifiable(`${url} answered ${response.status}: the host refused the checker, so it wasn't read`, 'refused')
     return `${url} answered ${response.status}, expected ${expect.status}`
   }
   const type = response.headers.get('content-type') ?? ''

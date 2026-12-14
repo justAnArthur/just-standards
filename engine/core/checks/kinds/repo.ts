@@ -74,10 +74,10 @@ async function expectOne(expect: RepoExpect, src: Source) {
 }
 
 export async function repo(check: RepoCheck, { asset }: Context): Promise<Outcome> {
-  if (!(asset.path || asset.repo)) return { state: 'error', evidence: `asset ${asset.id} has neither a path nor a repo` }
+  if (!(asset.path || asset.repo)) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has neither a path nor a repo` }
   const src = source(asset)
   if (asset.path && !(await run(['git', '-C', src.where, 'rev-parse', '--git-dir'])).ok) {
-    return { state: 'error', evidence: `${src.where} is not a git checkout` }
+    return { state: 'error', reason: 'prerequisite', evidence: `${src.where} is not a git checkout` }
   }
   const failures: string[] = []
   // expectations that couldn't be told (a repo that can't be read, a grep without a checkout): never a missing file

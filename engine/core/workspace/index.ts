@@ -10,6 +10,7 @@ export {
   Change,
   Check,
   Cost,
+  CouldntMeasureReason,
   Feature,
   FixMode,
   Interval,

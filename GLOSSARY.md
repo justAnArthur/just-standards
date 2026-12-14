@@ -60,6 +60,10 @@ _Avoid_: redirect, legacy id
 How an **Item** is measured on an **Asset**, ending in pass (met), fail (not met), manual (a person must look), error or not applicable, with evidence.
 _Avoid_: test, audit, probe
 
+**Couldn't measure**:
+A **Check** that ended in error: nothing was read to say met or not met. Where the engine knows why, it says so in a reason: budget (AI checks paused), refused (the host turned the checker away), unavailable (the site didn't serve the page), prerequisite (something the check needs is missing on our side) or error (the check itself failed).
+_Avoid_: failed, broken (for the site)
+
 **Recipe**:
 The instructions a **Worker** follows to make an **Item** pass, and when to hand off to a person.
 _Avoid_: playbook, fix guide

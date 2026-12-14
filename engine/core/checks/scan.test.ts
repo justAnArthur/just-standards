@@ -101,7 +101,8 @@ describe('scan', () => {
     const summary = await scan(url, { packs, budget: dailyBudget({ usd: 1, ledger: join(dir, 'refused') }) })
     const undeclared = byItem(summary.results)['scanned/undeclared']!
     expect(undeclared.state).toBe('error')
-    expect(undeclared.reason).toBeUndefined()
+    // the item is incomplete, not the budget: never counted as paused
+    expect(undeclared.reason).toBe('prerequisite')
     expect(undeclared.evidence).toBe("scanned/undeclared asks the AI judge but doesn't declare `cost: model` in its item.yml")
   })
 

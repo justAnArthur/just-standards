@@ -374,6 +374,7 @@ describe('ai check against a page that talks to the judge', () => {
     const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Where does the content live?', pages: ['/'] }, repo)
     expect(outcome).toEqual({
       state: 'error',
+      reason: 'prerequisite',
       evidence: "this check reads the repo and needs a local checkout: give asset camasys a path (github.com/utegsk/camasys wasn't checked out)",
     })
     // nor a site check with no page fetched and no checkout
@@ -396,6 +397,7 @@ describe('ai check against a page that talks to the judge', () => {
     const unreadable = { state: "couldn't check" as const, evidence: 'src/content.ts could not be opened: permission denied.', quote: '' }
     expect(verdictOf(unreadable, [], [])).toEqual({
       state: 'error',
+      reason: 'error',
       evidence: "the judge couldn't check: src/content.ts could not be opened: permission denied.",
     })
     // the prompt allows it only for inputs that can't be read, and the schema carries it
@@ -409,6 +411,7 @@ describe('ai check against a page that talks to the judge', () => {
     // junk: given a page, a "couldn't check" is still no verdict, and is marked as one that may dodge a fail
     expect(outcome).toEqual({
       state: 'error',
+      reason: 'error',
       evidence: 'the judge answered "couldn\'t check" though it was given 1 page to read: The page could not be opened.',
     })
   })

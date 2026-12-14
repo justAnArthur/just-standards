@@ -101,7 +101,7 @@ export async function ratchet(item: LoadedItem, asset: Asset, outcome: Outcome):
   if (!item.ratchet || outcome.state === 'error' || outcome.state === 'na' || outcome.state === 'manual') return outcome
   // a fail that names nothing can't be compared: it stays a fail
   if (outcome.state === 'fail' && !outcome.findings?.length) return outcome
-  if (!asset.path) return { state: 'error', evidence: `${item.key} is a ratchet: it needs the asset's local checkout (path)` }
+  if (!asset.path) return { state: 'error', reason: 'prerequisite', evidence: `${item.key} is a ratchet: it needs the asset's local checkout (path)` }
   const root = expandHome(asset.path)
   try {
     const counts = countFindings(outcome.state === 'fail' ? (outcome.findings ?? []) : [])
@@ -133,7 +133,7 @@ export async function ratchet(item: LoadedItem, asset: Asset, outcome: Outcome):
       ? { state: 'pass', evidence: `no finding past ${BASELINE}; ${known} known there to fix. ${outcome.evidence}` }
       : { state: 'pass', evidence: outcome.evidence }
   } catch (error) {
-    if (error instanceof BaselineError) return { state: 'error', evidence: error.message }
+    if (error instanceof BaselineError) return { state: 'error', reason: 'prerequisite', evidence: error.message }
     throw error
   }
 }

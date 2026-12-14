@@ -2,10 +2,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import { setEnv } from '../../env/index.ts'
-import { get } from '../expect.ts'
+import { get, refused, refusedByTheGuard, whyUnanswered } from '../expect.ts'
+import { runCheck } from '../kinds/index.ts'
+import { type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 import { loopback } from '../../../sdk/testing/loopback.ts'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
-import { forgetLookups, guardProxy, isPrivateAddress, publicAddress, REFUSED_HEADER } from '../../guard/index.ts'
+import { forgetLookups, guardProxy, isPrivateAddress, publicAddress, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 
 describe('isPrivateAddress', () => {
   test.each([
@@ -86,6 +88,33 @@ describe('the guard on get', () => {
     expect(hits).toEqual([])
   })
 
+  test("the guard's refusal is the checker's, never the site's: no couldn't-measure reason", async () => {
+    const restoreAll = setEnv({ STANDARDS_PRIVATE_HOSTS: '' })
+    try {
+      const thrown = await get(`http://127.0.0.1:${server.port}/`).then(
+        () => undefined,
+        (error: unknown) => error,
+      )
+      expect(refusedByTheGuard(thrown)).toBe(true)
+      expect(refusedByTheGuard(new Error('wrapped', { cause: thrown }))).toBe(true)
+      expect(whyUnanswered(thrown)).toBeUndefined()
+      const business = { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as Business
+      const check = Check.parse({ kind: 'http', requests: [{ path: '/', expect: [{ status: 200 }] }] })
+      const outcome = await runCheck({
+        business,
+        asset: { id: 'site', kind: 'website', url: `http://127.0.0.1:${server.port}` },
+        item: { check } as LoadedItem,
+      })
+      expect(outcome.state).toBe('error')
+      expect(outcome).not.toHaveProperty('reason')
+    } finally {
+      restoreAll()
+    }
+    // the proxy's own 403 is never a refusal by the host
+    expect(refused(403, new Headers({ [REFUSED_HEADER]: 'private-address' }))).toBe(false)
+    expect(refused(403, new Headers())).toBe(true)
+  })
+
   test('lets an allowed host through, through the proxy, its redirects followed hop by hop', async () => {
     const response = await get(`http://localhost:${server.port}/to-self`)
     expect(response.status).toBe(200)
@@ -129,6 +158,9 @@ describe('the guard on get', () => {
     const tunnel = await ask(`CONNECT 169.254.169.254:443 HTTP/1.1\r\nhost: 169.254.169.254:443\r\n\r\n`)
     expect(tunnel).toStartWith('HTTP/1.1 403')
     expect(hits).toEqual([])
+    // remembered, so a failed tunnel to that host is told from a site that didn't answer
+    expect(refusedByGuard('https://169.254.169.254/')).toBe(true)
+    expect(refusedByGuard('https://example.com/')).toBe(false)
   })
 })
 
@@ -179,6 +211,12 @@ describe('the guard in the browser', async () => {
     const result = await visit(`http://localhost:${server.port}/go-private`, { viewport: 'desktop' })
     expect(hits).toEqual(['/go-private'])
     expect(result.status === 403 || !!result.error).toBe(true)
+    // the guard's refusal, marked as such: a check gives it no reason and never reads it as the host refusing
+    expect(result.guarded).toBe(true)
+    const business = { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as Business
+    const check = Check.parse({ kind: 'browser', pages: ['/go-private'], expect: [{ console: {} }] })
+    const outcome = await runCheck({ business, asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` }, item: { check } as LoadedItem })
+    expect(outcome).toEqual({ state: 'error', evidence: "/go-private wasn't read: the checker's private-address guard refused its host" })
   })
 })
 

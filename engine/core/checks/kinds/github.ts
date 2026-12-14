@@ -88,7 +88,7 @@ async function field(repo: string, name: GithubField): Promise<string | string[]
 }
 
 export async function github(check: GithubCheck, { asset }: Context): Promise<Outcome> {
-  if (!asset.repo) return { state: 'error', evidence: `asset ${asset.id} has no repo` }
+  if (!asset.repo) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no repo` }
   const failures: string[] = []
   try {
     if (check.public_only && (await meta(asset.repo)).isPrivate) {
@@ -99,7 +99,7 @@ export async function github(check: GithubCheck, { asset }: Context): Promise<Ou
       if (failure) failures.push(failure)
     }
   } catch (error) {
-    return { state: 'error', evidence: (error as Error).message }
+    return { state: 'error', reason: 'error', evidence: (error as Error).message }
   }
   if (failures.length > 0) return { state: 'fail', evidence: failures.join('; ') }
   return { state: 'pass', evidence: `github.com/${asset.repo}` }
