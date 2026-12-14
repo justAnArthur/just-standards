@@ -71,7 +71,7 @@ async function itemProblems(item: LoadedItem, pack: LoadedPack, lock: Record<str
   if (!basis)
     add(
       item.sources?.length
-        ? 'sources is the older field: move them into basis.sources, each with its type'
+        ? 'no basis: sources alone, the field before the v1 model, is an error now; move them into basis.sources, each with its type'
         : 'no basis: give its sources, or a practice and why',
     )
   if (basis?.kind === 'practice') {
@@ -90,7 +90,7 @@ async function itemProblems(item: LoadedItem, pack: LoadedPack, lock: Record<str
   for (const source of basis ? citedBy(item) : []) {
     if (!(source.url in lock)) add(`cites a source its pack's sources.lock.json lacks: ${source.url} (standards sources --add --pack ${pack.id})`)
   }
-  if (item.applies_when?.dependency) add('applies_when.dependency is the older field: name the framework in stacks', false)
+  if (item.applies_when?.dependency) add('applies_when.dependency is deprecated (a warning, still read): name the framework in stacks', false)
 
   for (const field of ['runs_on', 'cost', 'interval'] as const) if (!item[field]) add(`no ${field}`)
   const kind = item.check.kind
