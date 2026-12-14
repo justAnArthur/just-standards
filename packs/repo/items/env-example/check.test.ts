@@ -124,11 +124,12 @@ test("placeholders in a URL's password, honest placeholders in words and a local
 
 test('junk: a shell default, a short number by a word, or a strong password on a reserved host is read as the secret it is', async () => {
   const key = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
+  const strong = crypto.randomUUID().replaceAll('-', '').slice(0, 20)
   for (const [name, value] of [
     ['VITE_KEY', `\${VITE_KEY:-${key}}`],
     ['DATABASE_URL', dsnOf(`${PASSWORD}${PASSWORD}`, 'db.example.com:5432/acme')],
     ['DATABASE_URL', dsnOf(CHOSEN[0] as string, 'prod.acme.io/acme')],
-    ['DATABASE_URL', dsnOf(PASSWORD, 'pg-prod-01:5432/acme')],
+    ['DATABASE_URL', dsnOf(strong, 'pg-prod-01:5432/acme')],
   ]) {
     const outcome = await run({ ...code, '.env.example': `SMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\nDATABASE_URL=\n${name}=${value}\n` })
     expect([value, outcome.state]).toEqual([value, 'fail'])
