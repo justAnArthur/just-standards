@@ -62,8 +62,8 @@ const LOCATION_NAME = /(name|url|uri|path|endpoint|file|dir)$/i
 const LOCATION_VALUE = /^([a-z][\w+.-]*:\/\/|\.{0,2}\/|~\/)|^[\w.-]+(\/[\w.-]+)+\.\w{1,5}$/i
 /** Test fixtures and tests: generated keys and made-up config values live there by design. */
 export const FIXTURE = /(^|\/)(fixtures?|__fixtures__|testdata)\/|\.(test|spec)\.[cm]?[jt]sx?$/
-/** A PEM body that says it is made up, or is too short or too plain to be a key. */
-const FAKE_PEM = /fake|example|dummy|test|placeholder|\.\.\.|x{8,}/i
+/** A word of a note that says a key is made up (`fake`, `dummy-key`, `test_only`): read only in text that can't be base64. */
+const MADE_UP_WORD = /^(fake|dummy|example|test|testing|placeholder|sample)([-_.][\w.-]*)?$/i
 /** Shannon entropy in bits per character. */
 export function entropy(value: string) {
   const counts = new Map<string, number>()
@@ -116,14 +116,92 @@ export function secretsIn(line: string, config: boolean): string[] {
  */
 export const isFirebaseWebKey = (line: string, text: string) => /\bapiKey\b/.test(line) && /authDomain|firebaseapp\.com|initializeApp/.test(text)
 
-/** Whether the PEM block that starts at `start` is made up: a test's key that says so, or a body too short or plain for one. */
+const BASE64 = /^[A-Za-z0-9+/=]*$/
+/** How far after its header a PEM block's END is looked for: a 4096-bit RSA key takes about 50 lines, a PGP key more. */
+const PEM_LINES = 400
+
+/**
+ * One line of a PEM block as a file writes it: the base64 it carries (bare, in quotes joined by `+` or `,`, or in a
+ * string opened or closed on another line), or, when it carries none, its text: a comment, a note, a header such as
+ * `Proc-Type: 4,ENCRYPTED`.
+ */
+function pemLine(raw: string): { base64: string } | { text: string } {
+  const line = raw.trim().replace(/\\$/, '')
+  if (BASE64.test(line)) return { base64: line }
+  const quoted: string[] = []
+  const rest = line.replace(/(["'`])([A-Za-z0-9+/=]*)\1/g, (_, _quote, body: string) => (quoted.push(body), ''))
+  if (quoted.length && /^[\s+,;()]*$/.test(rest)) return { base64: quoted.join('') }
+  const open = line.replace(/^[\s+,(]*["'`]/, '').replace(/["'`][\s+,;)]*$/, '')
+  return open !== line && BASE64.test(open) ? { base64: open } : { text: open }
+}
+
+/** The bytes of a base64 text, undefined when it isn't base64 (wrong characters, length or padding). */
+function bytesOf(base64: string) {
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(base64) || base64.length % 4 !== 0 || base64.length === 0) return undefined
+  return Uint8Array.from(atob(base64), char => char.charCodeAt(0))
+}
+
+/** Whether the bytes are one DER SEQUENCE and nothing else, as every PKCS #1, PKCS #8 and SEC 1 key is. */
+function derSequence(bytes: Uint8Array) {
+  if (bytes.length < 2 || bytes[0] !== 0x30) return false
+  const first = bytes[1] as number
+  if (first < 0x80) return 2 + first === bytes.length
+  const size = first & 0x7f
+  if (size === 0 || size > 4 || bytes.length < 2 + size) return false
+  const length = bytes.slice(2, 2 + size).reduce((sum, byte) => sum * 256 + byte, 0)
+  return 2 + size + length === bytes.length
+}
+
+/** The CRC-24 of OpenPGP's ASCII armor (RFC 9580, section 6.1). */
+function crc24(bytes: Uint8Array) {
+  let crc = 0xb704ce
+  for (const byte of bytes) {
+    crc ^= byte << 16
+    for (let bit = 0; bit < 8; bit++) {
+      crc <<= 1
+      if (crc & 0x1000000) crc ^= 0x1864cfb
+    }
+  }
+  return crc & 0xffffff
+}
+
+/** Whether a PEM body of this type is a key: the structure its format gives every real one. */
+function keyShaped(type: string, base64: string[], texts: string[]) {
+  if (type.startsWith('PGP')) {
+    // a PGP block ends in its checksum, `=` and four characters, which no base64 line starts with
+    const checksum = base64.length > 1 && /^=[A-Za-z0-9+/]{4}$/.test(base64.at(-1) as string) ? (base64.pop() as string) : undefined
+    const bytes = bytesOf(base64.join(''))
+    if (!bytes || !((bytes[0] as number) & 0x80)) return false
+    return checksum === undefined || bytesOf(checksum.slice(1))?.reduce((sum, byte) => sum * 256 + byte, 0) === crc24(bytes)
+  }
+  const bytes = bytesOf(base64.join(''))
+  if (!bytes) return false
+  if (type.startsWith('OPENSSH')) return new TextDecoder().decode(bytes.slice(0, 15)) === 'openssh-key-v1\0'
+  // an encrypted key of OpenSSL's older format is ciphertext under a `Proc-Type: 4,ENCRYPTED` header: whole cipher blocks
+  if (texts.some(text => /^Proc-Type:\s*4,ENCRYPTED/i.test(text))) return bytes.length >= 64 && bytes.length % 8 === 0
+  return derSequence(bytes)
+}
+
+/**
+ * Whether the PEM block that starts at `start` is made up: its body isn't a key (not base64, cut short, not the
+ * structure its format gives every key: one DER SEQUENCE, OpenSSH's magic, a PGP packet and its checksum), or a note in
+ * it says so (`# fake key`, `"dummy key for tests"`). The note is read only in its text that can't be base64, never in
+ * the key's own characters: a real key whose base64 happens to spell `test` is still a key.
+ */
 export function fakePem(lines: string[], start: number) {
-  const end = lines.findIndex((line, i) => i > start && /-----END /.test(line))
-  const body = lines
-    .slice(start + 1, end === -1 ? start + 1 : end)
-    .join('')
-    .replace(/\s|\\n|["'`+,]/g, '')
-  return FAKE_PEM.test(body) || body.length < 64 || entropy(body) < 4
+  const [, type = '', after = ''] = (lines[start] ?? '').match(/-----BEGIN ([A-Z ]*PRIVATE KEY(?: BLOCK)?)-----(.*)/) ?? []
+  const tail = [after, ...lines.slice(start + 1, start + PEM_LINES)].join('\n')
+  const end = tail.indexOf('-----END ')
+  if (end === -1) return true
+  const parsed = tail
+    .slice(0, end)
+    .split(/\r?\n|\\r\\n|\\n/)
+    .map(pemLine)
+  const base64 = parsed.flatMap(line => ('base64' in line && line.base64 ? [line.base64] : []))
+  const texts = parsed.flatMap(line => ('text' in line ? [line.text] : []))
+  // a note is words apart: a line of base64 has no space in it
+  const noted = texts.some(text => /\S\s+\S/.test(text) && text.split(/\s+/).some(word => MADE_UP_WORD.test(word.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ''))))
+  return noted || !keyShaped(type, base64, texts)
 }
 
 /**

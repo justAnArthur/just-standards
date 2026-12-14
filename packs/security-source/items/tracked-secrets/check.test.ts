@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
+import { generateKeyPairSync } from 'node:crypto'
 import { contextOf, gitRepo } from 'just-standards/sdk/testing/repo'
 import trackedSecrets, { entropy, envFile, fakePem, secretsIn } from './check.ts'
 
@@ -114,7 +115,44 @@ test('entropy', () => {
 
 // A PEM header built here, so the repo itself holds none.
 const pem = (body: string) => [`-----BEGIN ${'PRIVATE'} KEY-----`, body, `-----END ${'PRIVATE'} KEY-----`].join('\n')
-const KEY_BODY = () => Array.from({ length: 12 }, () => random(64, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/')).join('\n')
+/** Base64 in PEM's lines of 64. */
+const lines64 = (base64: string) => base64.match(/.{1,64}/g)!.join('\n')
+/**
+ * A key's body, fixed: one DER SEQUENCE of 1190 bytes, as an RSA key in PKCS #8 is, filled from a seeded generator, with
+ * `spell` written into its base64 at a group boundary. A key is key-shaped whatever its characters spell, so a fixed
+ * body is as real to the check as a fresh one, and the test the same on every run.
+ */
+function keyBody(seed: number, spell = '') {
+  const bytes = new Uint8Array(1194)
+  bytes.set([0x30, 0x82, 0x04, 0xa6])
+  let state = seed
+  for (let i = 4; i < bytes.length; i++) {
+    state = (state * 1103515245 + 12345) >>> 0
+    bytes[i] = state >>> 24
+  }
+  // byte 600 starts base64 group 200: characters 800 on
+  if (spell)
+    bytes.set(
+      Uint8Array.from(atob(spell), char => char.charCodeAt(0)),
+      600,
+    )
+  return lines64(btoa(String.fromCharCode(...bytes)))
+}
+const KEY_BODY = () => keyBody(1)
+/** Real keys of every format OpenSSL writes as PEM, made here: their bodies differ on each run, never their shape. */
+const realKeys = () => {
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey
+  const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey
+  const ed = generateKeyPairSync('ed25519').privateKey
+  return [
+    rsa.export({ type: 'pkcs8', format: 'pem' }),
+    rsa.export({ type: 'pkcs1', format: 'pem' }),
+    rsa.export({ type: 'pkcs8', format: 'pem', cipher: 'aes-256-cbc', passphrase: random(16) }),
+    rsa.export({ type: 'pkcs1', format: 'pem', cipher: 'aes-256-cbc', passphrase: random(16) }),
+    ec.export({ type: 'sec1', format: 'pem' }),
+    ed.export({ type: 'pkcs8', format: 'pem' }),
+  ] as string[]
+}
 
 test('locations are not credentials: a URL, a path, or a setting named for one', () => {
   expect(secretsIn(`AUTH_TOKEN_URL=https://auth.example.net/oauth/${random(24)}`, true)).toEqual([])
@@ -152,6 +190,46 @@ test('junk: a real key outside fixtures still fails, even named like a fixture v
   const outcome = await check({ 'config/key.pem': pem(`FAKE${KEY_BODY()}`) })
   expect(outcome.state).toBe('fail')
   expect(fakePem(pem(KEY_BODY()).split('\n'), 0)).toBe(false)
+})
+
+// The fail-open this guards against: words were read in the key's own base64, so a random key that spelled `test`
+// (about one in 250) was made up in a fixture, and a real key passed.
+test('junk: a real key whose base64 spells a made-up word is still a key, in a fixture too', async () => {
+  for (const word of ['test', 'fake', 'TEST', 'Fake']) {
+    const body = keyBody(7, word)
+    expect(body.replace(/\n/g, '').slice(800, 804)).toBe(word)
+    expect(fakePem(pem(body).split('\n'), 0)).toBe(false)
+  }
+  const outcome = await check({ 'test/fixtures/key.pem': pem(keyBody(7, 'test')) })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('private-key in test/fixtures/key.pem:1')
+})
+
+test('real keys of every PEM format are keys however a file writes them: bare, in a JSON string, joined in quotes', () => {
+  for (const key of realKeys()) {
+    const lines = key.trim().split('\n')
+    expect(fakePem(lines, 0)).toBe(false)
+    expect(fakePem([`{ "private_key": ${JSON.stringify(key)} }`], 0)).toBe(false)
+    const joined = lines.map((line, i) => `  '${line}\\n'${i < lines.length - 1 ? ' +' : ''}`)
+    expect(fakePem(joined, 0)).toBe(false)
+  }
+})
+
+test('a made-up key is told by its shape or by a note outside its base64', () => {
+  const at = (text: string) => fakePem(text.split('\n'), 0)
+  // not base64, cut short, or base64 of no key
+  expect(at(pem('MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC...'))).toBe(true)
+  expect(at(pem(KEY_BODY().slice(0, 600)))).toBe(true)
+  expect(at(pem(lines64('MIIE'.padEnd(1600, 'A'))))).toBe(true)
+  expect(at(pem(lines64(btoa(random(1200)))))).toBe(true)
+  expect(at(pem(KEY_BODY()).replace('-----END', ''))).toBe(true)
+  // a note, in a comment or in a string of words, names it made up
+  expect(at(pem(`# fake key for tests\n${KEY_BODY()}`))).toBe(true)
+  expect(at(pem(`"dummy key, do not use"\n${KEY_BODY()}`))).toBe(true)
+  // an OpenSSH key needs its magic, a PGP key its packet and checksum
+  const openssh = (bytes: string) => [`-----BEGIN OPENSSH ${'PRIVATE'} KEY-----`, lines64(btoa(bytes)), `-----END OPENSSH ${'PRIVATE'} KEY-----`].join('\n')
+  expect(at(openssh(`openssh-key-v1\0${random(400)}`))).toBe(false)
+  expect(at(openssh(random(400)))).toBe(true)
 })
 
 test("a made-up database password on reserved example hosts isn't a secret; a real host or a human password is", () => {

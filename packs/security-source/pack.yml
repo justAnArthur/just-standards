@@ -1,5 +1,5 @@
 id: security-source
-version: 2
+version: 3
 strict: true
 title: Security in the code
 description: "What a site's repo leaves open to anyone who can read it or runs its code, read in the repo: dependencies with a known critical or high vulnerability, secrets in tracked files (a committed .env included) and in the git history, secrets a Next.js app inlines into the browser's JavaScript, and a Payload secret written into the code. The security of the live site, read from the outside, is the security pack. Items for a stack apply only to checkouts that use it."
@@ -15,6 +15,10 @@ items:
   - tracked-secrets
   - secrets-history
 changelog:
+  - version: 3
+    date: 2026-12-14
+    change: [fixed-false-positive, tightened]
+    notes: "tracked-secrets v6: a private key in a test fixture is made up only when its body isn't a key (not base64, cut short, or not the structure its format gives every key: one DER SEQUENCE for PKCS #1, PKCS #8 and SEC 1, whole cipher blocks under OpenSSL's Proc-Type: 4,ENCRYPTED, OpenSSH's magic, a PGP packet and its armor checksum) or when a note in the block says so in words outside its base64 (`# fake key`). It read the words fake, example, dummy, test and placeholder in the key's own base64, so a real random key that spelled one of them by chance (about one in 250) passed in a fixture (tightened); a long made-up body that isn't a key is now told apart however random it looks (fixed-false-positive). A key written as one JSON string (`\\n` escapes) or joined in quotes is read whole."
   - version: 2
     date: 2026-12-12
     change: [severity, editorial]
