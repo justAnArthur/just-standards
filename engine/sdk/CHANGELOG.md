@@ -54,6 +54,13 @@ loses results. Do the migration step before you upgrade.
 - **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
   and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`
   (set by the host) says nothing about production.
+- **`standards sources --add --pack <id> --from-file <saved.html> --url <cited url>`** (additive): locks a source
+  whose site answers automated reads with a bot challenge (EUR-Lex's 202), from the page the owner saved in their own
+  browser. The hash is computed from the file as from a fetched page; the lock entry says `via: "saved-page"` and
+  `saved_at`. It refuses a URL no item of the pack cites, a file that isn't that page (no canonical, `og:url` or
+  saved-from URL naming it, and, for EUR-Lex, not the CELEX number and consolidation date in its text) and a file
+  without the cited `#fragment`. `standards sources` still fetches such a source; when it is blocked again it reports
+  `blocked …, kept from saved page dated <date>`. packs/README.md, "A source its site blocks".
 
 ### Other changes
 

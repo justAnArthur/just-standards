@@ -59,6 +59,8 @@ import {
   adoptionWarnings,
   checkSources,
   droppedWaivers,
+  lockSavedPage,
+  SourceError,
   importProblems,
   modelProblems,
   recipeProblems,
@@ -85,6 +87,9 @@ const USAGE = `standards <command> [options]
         --add                        write the sources not in the lock yet (changed ones stay as locked)
         --update                     write every new hash, accepting changed sources (after re-reading them)
         --pack <id>…                 only these packs (--pack again for several)
+        --from-file <html> --url <u> lock one source a site blocks (a 202 bot challenge) from the page the owner saved in
+                                     their own browser ("Save Page As", HTML only), with --add or --update and one --pack;
+                                     <u> is the URL as the item cites it, #fragment included, and the file must be that page
   spec <business> <asset>            every standard the asset adopted, by category, with its recipe: a definition of done (Markdown)
         --severity must,should  --category seo,sharing
   fix <business> <asset> <item…>     a worker fixes the items in a new worktree and opens a PR; NDJSON
@@ -137,6 +142,8 @@ const { values: flags, positionals } = parseArgs({
     update: { type: 'boolean' },
     add: { type: 'boolean' },
     pack: { type: 'string', multiple: true },
+    'from-file': { type: 'string' },
+    url: { type: 'string' },
     warnings: { type: 'boolean' },
     stream: { type: 'boolean' },
     screenshot: { type: 'string' },
@@ -368,10 +375,19 @@ async function main() {
     return console.log(await fixPrompt(ws, business!, assetId, items, branch))
   }
   if (command === 'sources') {
+    if (flags['from-file'] || flags.url) return sourceFromFile(ws)
     const changes = await checkSources(ws, { update: flags.update, add: flags.add, packs: flags.pack })
     for (const change of changes) {
       if (json) line(change)
-      else if (change.state !== 'same') console.log(`${change.state.padEnd(8)} ${change.url}  (${change.items.join(', ')})`)
+      else if (change.state === 'blocked' && change.saved_at) {
+        console.log(`blocked  ${change.url}  (${change.items.join(', ')}), kept from saved page dated ${change.saved_at.slice(0, 10)}`)
+      } else if (change.state !== 'same') console.log(`${change.state.padEnd(8)} ${change.url}  (${change.items.join(', ')})`)
+    }
+    const blocked = changes.filter(change => change.state === 'blocked' && !change.saved_at)
+    if (!json && blocked.length && (flags.add || flags.update)) {
+      console.error(
+        `warning: ${blocked.length} sources answered with a bot challenge and stay as locked, or unlocked if new: open each in your browser, save the page (HTML only) and run standards sources --add --pack <id> --from-file <saved.html> --url <cited url>`,
+      )
     }
     const wrote = flags.update ? '; locks updated' : flags.add ? '; new sources added to the locks' : ''
     if (!json) console.log(`${changes.length} sources, ${changes.filter(c => c.state !== 'same').length} new, changed or gone${wrote}`)
@@ -498,8 +514,32 @@ async function github(sub: string | undefined) {
   throw new RunError('usage: standards github status | github login')
 }
 
+/** `standards sources --from-file <html> --url <url>`: one blocked source, locked from the page the owner saved. */
+async function sourceFromFile(ws: Workspace) {
+  const file = flags['from-file']
+  const url = flags.url
+  const usage = 'usage: standards sources --add|--update --pack <id> --from-file <saved.html> --url <cited url>'
+  if (!file || !url || flags.pack?.length !== 1 || !(flags.add || flags.update)) throw new SourceError(usage)
+  const change = await lockSavedPage(ws, { pack: flags.pack[0]!, url, file: expandHome(file), update: flags.update })
+  if (json) return line(change)
+  const dated = change.saved_at!.slice(0, 10)
+  if (change.state === 'new') return console.log(`locked   ${url}  (${change.items.join(', ')}) from the page saved ${dated}`)
+  if (change.state === 'changed' && flags.update) return console.log(`updated  ${url}  (${change.items.join(', ')}) from the page saved ${dated}`)
+  if (change.state === 'changed') {
+    return console.log(`changed  ${url}  (${change.items.join(', ')}): the saved page differs from the lock, which stays; --update after re-reading it`)
+  }
+  console.log(`same     ${url}  (${change.items.join(', ')})`)
+}
+
 main().catch(error => {
-  if (!(error instanceof ConfigError || error instanceof PromptError || error instanceof RunError || error instanceof SelectionError)) throw error
+  if (!(
+    error instanceof ConfigError ||
+    error instanceof SourceError ||
+    error instanceof PromptError ||
+    error instanceof RunError ||
+    error instanceof SelectionError
+  ))
+    throw error
   console.error(error.message)
   process.exit(1)
 })
