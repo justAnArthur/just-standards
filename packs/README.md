@@ -208,6 +208,25 @@ Each pack keeps its own `sources.lock.json`, beside its `pack.yml`. A session th
 
 A changed source is accepted only after a person re-read it and brought the item in line: `standards sources --update --pack <pack>`. Two sessions on the same pack can still both add lines to its lock: keep either side of the conflict and run `--add` again after the merge.
 
+### A source its site blocks
+
+Some sites answer `standards sources` with a bot challenge (EUR-Lex answers with an HTTP 202 and no page): the source shows as `blocked` and can't be locked from a fetch. Don't get around the wall; read the page as a person does and lock it from that copy:
+
+1. Open the URL the item cites in your own browser and save the page: "Save Page As", **Webpage, HTML Only** (the page as the server sent it, so its text hashes as a fetch of it would).
+2. Run `standards sources --add --pack <pack> --from-file <saved.html> --url '<cited url>'`, the URL exactly as the item cites it, `#fragment` included.
+
+It locks that one source with `via: "saved-page"`, the file's date as `saved_at` and the time it read the file as `checked_at`. It refuses:
+
+- a URL no item of the pack cites, exactly as cited;
+- a file that isn't a plain HTML save: an MHTML archive, or a "Webpage, Complete" save (it points at a `<name>_files/` folder);
+- a file that isn't that page: every canonical, `og:url` or browser saved-from URL in it must name the cited URL (its fragment aside), and it must carry one, or, on EUR-Lex, its text must hold the document's header, `<CELEX> — <LANG> — <dd.mm.yyyy>`, with the URL's CELEX number, language and consolidation date (the number alone is not enough: an info page, a search result or a list of versions names it too);
+- a file in another language than the URL asks for (its `<html lang>`, against `/legal-content/EN/…`);
+- a file without the cited `#fragment`, or dated in the future.
+
+A saved page that differs from the lock leaves the lock as it was, as `--add` does; `--update` replaces it after you re-read the page.
+
+`standards sources` keeps fetching such a source. While the site still blocks it, it reports `blocked …, kept from saved page dated <date>`: the lock is as old as that copy, so save the page again when it may have changed. A fetch that matches the saved page confirms it (its `checked_at` moves on, `via` stays); one that differs reports `changed …, locked from a saved page dated <date>`, since the difference may come from how the page was saved.
+
 ## Strict checks
 
 A pass must mean a real solution, not the cheapest value that turns the cell green. A pack with `strict: true` in `pack.yml` is held to these by `standards validate`; for other packs they are warnings (`--warnings` lists them).
