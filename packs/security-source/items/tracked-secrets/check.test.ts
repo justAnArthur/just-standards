@@ -139,8 +139,11 @@ function keyBody(seed: number, spell = '') {
   return lines64(btoa(String.fromCharCode(...bytes)))
 }
 const KEY_BODY = () => keyBody(1)
-/** Real keys of every format OpenSSL writes as PEM, made here: their bodies differ on each run, never their shape. */
-const realKeys = () => {
+/**
+ * Real keys of every format OpenSSL writes as PEM, made once as the file loads (RSA's prime search takes a varying
+ * time, kept out of any test's timeout): their bodies differ on each run, never their shape.
+ */
+const REAL_KEYS = (() => {
   const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey
   const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey
   const ed = generateKeyPairSync('ed25519').privateKey
@@ -152,7 +155,7 @@ const realKeys = () => {
     ec.export({ type: 'sec1', format: 'pem' }),
     ed.export({ type: 'pkcs8', format: 'pem' }),
   ] as string[]
-}
+})()
 
 test('locations are not credentials: a URL, a path, or a setting named for one', () => {
   expect(secretsIn(`AUTH_TOKEN_URL=https://auth.example.net/oauth/${random(24)}`, true)).toEqual([])
@@ -206,7 +209,7 @@ test('junk: a real key whose base64 spells a made-up word is still a key, in a f
 })
 
 test('real keys of every PEM format are keys however a file writes them: bare, in a JSON string, joined in quotes', () => {
-  for (const key of realKeys()) {
+  for (const key of REAL_KEYS) {
     const lines = key.trim().split('\n')
     expect(fakePem(lines, 0)).toBe(false)
     expect(fakePem([`{ "private_key": ${JSON.stringify(key)} }`], 0)).toBe(false)
