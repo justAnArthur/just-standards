@@ -92,6 +92,20 @@ describe('crawl', () => {
   })
 })
 
+describe('refusals', () => {
+  test('left out, it stays out: existing checks parse as before', () => {
+    expect(Check.parse({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] })).not.toHaveProperty('refusals')
+  })
+  test('judge needs a script and takes no expect', () => {
+    const issues = (check: unknown) => Check.safeParse(check).error?.issues.map(issue => issue.message) ?? []
+    expect(issues({ kind: 'browser', refusals: 'judge' })).toEqual(['refusals: judge needs a script to judge the refused visits'])
+    expect(issues({ kind: 'browser', refusals: 'judge', script: 'check.ts', expect: [{ console: {} }] })).toEqual([
+      "refusals: judge takes no expect: it would judge a refusal's page as the site's",
+    ])
+    expect(issues({ kind: 'browser', refusals: 'judge', script: 'check.ts' })).toEqual([])
+  })
+})
+
 describe('browser', async () => {
   const available = await canLaunch()
   if (!available) console.warn('refused.test.ts: browser tests skipped, no Chromium could be launched')
@@ -131,8 +145,6 @@ describe('browser', async () => {
       const check = Check.parse({ kind: 'browser', pages: ['/'], refusals: 'judge', script: 'judge.ts' })
       const outcome = await runCheck({ business, asset: asset(walled), item: { check, dir } as LoadedItem })
       expect(outcome).toMatchObject({ state: 'fail', evidence: '/ 403' })
-      // without a script there is nothing to judge them
-      expect(Check.parse({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] })).toMatchObject({ refusals: 'error' })
     } finally {
       restore()
       await rm(dir, { recursive: true, force: true })

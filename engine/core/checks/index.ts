@@ -22,7 +22,26 @@ export type { ScanOptions, ScanSummary } from './scan.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
 export { PrivateAddressError } from './web/index.ts'
-export { alias, authorize, CHECK_HEADER, checkedSite, get, headersFor, isPreview, local, refused, sameUrl, timed, turnedAway, wasRetried } from './expect.ts'
+export {
+  alias,
+  authorize,
+  bypassed,
+  challengeMarked,
+  challengedBy,
+  CHECK_HEADER,
+  checkedSite,
+  firewallOf,
+  get,
+  headersFor,
+  isPreview,
+  local,
+  mitigation,
+  refused,
+  sameUrl,
+  timed,
+  turnedAway,
+  wasRetried,
+} from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export type { DnsType } from './kinds/index.ts'
 export {

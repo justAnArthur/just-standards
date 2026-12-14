@@ -196,29 +196,37 @@ export const Check = z.discriminatedUnion('kind', [
    *     expect:
    *       - axe: { impact: [serious, critical] }
    */
-  z.object({
-    kind: z.literal('browser'),
-    pages: z.array(z.string()).min(1).default(['/']),
-    /** pages sampled across the sitemap, on the asset's host, besides `pages` */
-    sample: z.number().int().min(0).max(10).default(0),
-    /** mobile: 390×844 at 2× with touch; desktop: 1366×900 */
-    viewport: z.enum(['mobile', 'desktop']).default('mobile'),
-    /** emulate `prefers-reduced-motion: reduce` */
-    reduced_motion: z.boolean().default(false),
-    /** run axe-core on each page (WCAG 2.2 A and AA rules) */
-    axe: z.boolean().default(false),
-    /** press Tab this many times from the top of the page, recording each stop */
-    keyboard: z.object({ tabs: z.number().int().positive().max(200).default(40) }).optional(),
-    expect: z.array(BrowserExpect).default([]),
-    /** the item's module: `probe` and a default judge (see above) */
-    script: z.string().optional(),
-    /**
-     * A page that refused the checker (401, 403, 429) or that a firewall answered with a challenge was never read, so by
-     * default (`error`) the check couldn't measure it. `judge` hands those visits to the `script` as they are, for an
-     * item whose finding is the refusal itself (ai-visibility/reachable); it needs a script.
-     */
-    refusals: z.enum(['error', 'judge']).default('error'),
-  }),
+  z
+    .object({
+      kind: z.literal('browser'),
+      pages: z.array(z.string()).min(1).default(['/']),
+      /** pages sampled across the sitemap, on the asset's host, besides `pages` */
+      sample: z.number().int().min(0).max(10).default(0),
+      /** mobile: 390×844 at 2× with touch; desktop: 1366×900 */
+      viewport: z.enum(['mobile', 'desktop']).default('mobile'),
+      /** emulate `prefers-reduced-motion: reduce` */
+      reduced_motion: z.boolean().default(false),
+      /** run axe-core on each page (WCAG 2.2 A and AA rules) */
+      axe: z.boolean().default(false),
+      /** press Tab this many times from the top of the page, recording each stop */
+      keyboard: z.object({ tabs: z.number().int().positive().max(200).default(40) }).optional(),
+      expect: z.array(BrowserExpect).default([]),
+      /** the item's module: `probe` and a default judge (see above) */
+      script: z.string().optional(),
+      /**
+       * A page that refused the checker (401, 403, 429) or that a firewall answered with a challenge was never read, so by
+       * default (`error`) the check couldn't measure it. `judge` hands those visits to the `script` as they are, for an
+       * item whose finding is the refusal itself (ai-visibility/reachable): it needs a `script` and takes no `expect`, which
+       * would judge a refusal's page as if it were the site's. Left out, it is `error`.
+       */
+      refusals: z.enum(['error', 'judge']).optional(),
+    })
+    .superRefine((check, ctx) => {
+      if (check.refusals !== 'judge') return
+      if (!check.script) ctx.addIssue({ code: 'custom', path: ['refusals'], message: 'refusals: judge needs a script to judge the refused visits' })
+      if (check.expect.length)
+        ctx.addIssue({ code: 'custom', path: ['expect'], message: "refusals: judge takes no expect: it would judge a refusal's page as the site's" })
+    }),
   z.object({
     kind: z.literal('http'),
     requests: z

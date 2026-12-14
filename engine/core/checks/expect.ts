@@ -148,8 +148,32 @@ async function paced(origin: string) {
 /** The answers a host gives a client it won't serve: unauthorized, forbidden, rate limited. */
 const REFUSALS = new Set([401, 403, 429])
 
+/** What a firewall (Vercel, Cloudflare) marked its own answer as, rather than the site's: `challenge`, `deny`, …; undefined for the site's. */
+export const mitigation = (headers?: Pick<Headers, 'get'>) => headers?.get('x-vercel-mitigated') ?? headers?.get('cf-mitigated') ?? undefined
+
 /** An answer a firewall (Vercel, Cloudflare) marks as its challenge rather than the site's. */
-const challengeMarked = (headers?: Pick<Headers, 'get'>) => [headers?.get('x-vercel-mitigated'), headers?.get('cf-mitigated')].includes('challenge')
+export const challengeMarked = (headers?: Pick<Headers, 'get'>) => [headers?.get('x-vercel-mitigated'), headers?.get('cf-mitigated')].includes('challenge')
+
+/** Which firewall marked the answer as its challenge: Vercel's or Cloudflare's; undefined for the site's own answer. */
+export function challengedBy(headers: Pick<Headers, 'get'>) {
+  if (headers.get('x-vercel-mitigated') === 'challenge') return "Vercel's firewall"
+  if (headers.get('cf-mitigated') === 'challenge') return 'Cloudflare'
+}
+
+/**
+ * The bot protection that says, in a header of its own, that it answered instead of the site: Vercel's or Cloudflare's
+ * mitigation header (a challenge or a deny), DataDome's challenge id, Sucuri's block. Undefined otherwise, the site's own
+ * 403 behind a CDN included: a CDN's server header says only what the answer was served through.
+ */
+export function firewallOf(headers: Pick<Headers, 'get'>) {
+  if (headers.get('x-vercel-mitigated')) return "Vercel's firewall"
+  if (headers.get('cf-mitigated')) return 'Cloudflare'
+  if (headers.get('x-datadome-cid')) return 'DataDome'
+  if (headers.get('x-sucuri-block')) return 'Sucuri'
+}
+
+/** Whether requests to `url` carry its site's bypass secret (CHECK_HEADER), so its firewall lets the checker through. */
+export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
 
 /**
  * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall

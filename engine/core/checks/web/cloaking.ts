@@ -1,5 +1,5 @@
 import type { Crawler } from '../../workspace/index.ts'
-import { get, refused } from '../expect.ts'
+import { get, mitigation, refused } from '../expect.ts'
 import { select } from './html.ts'
 import { normalize, visibleText } from './text.ts'
 
@@ -42,7 +42,7 @@ async function snapshot(url: string, userAgent: string): Promise<Snapshot | stri
   } catch (error) {
     return `did not respond (${(error as Error).message})`
   }
-  const challenged = !!(response.headers.get('x-vercel-mitigated') ?? response.headers.get('cf-mitigated'))
+  const challenged = !!mitigation(response.headers)
   const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : (await response.body?.cancel(), '')
   const first = async (selector: string, attr?: string) => {
     const [element] = await select(html, selector)
