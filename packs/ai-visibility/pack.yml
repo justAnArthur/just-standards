@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 12
+version: 13
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -7,6 +7,7 @@ area: found
 strict: true
 items:
   # access
+  - { id: reachable, since: 13 }
   - ai-crawlers
   - { id: llms-txt, since: 2 }
   - { id: markdown, since: 9 }
@@ -14,6 +15,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 13
+    date: 2026-12-14
+    change: added
+    notes: "Added: ai-visibility/reachable (must: the site lets checkers and agents in). The home page is read in the scan's browser and by a plain request; a firewall that refuses or challenges both (401, 403, 429, a Cloudflare or Vercel challenge) is not met, named in the evidence, since it turns away AI agents and crawlers it doesn't recognise the same way, and every other check reads nothing. One refused and the other let in is left to a person; an outage or a timeout is couldn't measure. A site the checker passes with its bypass secret isn't measured. A robots.txt rule stays ai-crawlers'. The engine's browser check gained refusals: judge for it."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive

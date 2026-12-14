@@ -1,0 +1,49 @@
+id: reachable
+version: 1
+title: The site lets checkers and agents in
+label: reachable
+why: an AI assistant that visits a site for a person, an AI search crawler and a checker all come from cloud addresses; a firewall that answers them 401, 403, 429 or a bot challenge instead of the home page shuts them all out, so the assistant can't read, compare or buy for the person, and every other check reads nothing. Verified crawlers on the firewall's own list may still be let in; agents and tools it doesn't recognise are not
+applies_to: [website]
+group: access
+tags: [ai, seo]
+severity: must
+strength: substance
+scope: home
+preview: false
+fix: propose
+layer: infra
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "OpenAI: Help ensure cloud browser access to your site (ChatGPT's agent and your firewall)"
+      url: "https://developers.openai.com/commerce/agent-access"
+      type: official-docs
+      section: Ensure reliable site access
+    - title: "OpenAI: Overview of OpenAI crawlers (allow OAI-SearchBot and requests from the published IP ranges)"
+      url: "https://developers.openai.com/api/docs/bots"
+      type: official-docs
+    - title: "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (4xx, 429)"
+      url: "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
+      type: official-docs
+    - title: "Cloudflare: Verified bots (and AI Crawler and Agent access policies)"
+      url: "https://developers.cloudflare.com/bots/concepts/bot/verified-bots/"
+      type: official-docs
+    - title: "Vercel: Attack Challenge Mode (known bots are allowed through)"
+      url: "https://vercel.com/docs/vercel-firewall/attack-challenge-mode"
+      type: official-docs
+  practice:
+    why: The sources say a firewall that blocks agents and crawlers keeps them from the site, and how to let the verified ones in; that a refusal to both the checker's browser and its plain request, from its address, is the refusal an unrecognised agent gets is ours.
+runs_on: anonymous
+cost: free
+interval: daily
+manual:
+  - "whether the firewall lets the verified crawlers and signed agents in (Googlebot, OAI-SearchBot, ChatGPT's agent): they come from addresses and with signatures the checker can't send"
+check:
+  # the home page in the scan's browser (shared with the other browser items) and a plain request; both refused or
+  # challenged is not met, both loading is met, one of each is for a person, an outage is couldn't measure
+  kind: browser
+  pages: [/]
+  viewport: desktop
+  refusals: judge
+  script: check.ts
