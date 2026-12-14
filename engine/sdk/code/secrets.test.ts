@@ -64,7 +64,7 @@ test('a random secret that spells a marker word is a secret, wherever the word s
     )
   }
   // a marker counts as a whole word, never inside one
-  holds(['there', 'yourkeyhere'], false)
+  holds(['there', 'yourkeyhere', ['kJhGf', 'Your', 'DsAqWeRtYuIoPzX'].join('')], false)
 })
 
 test('a placeholder is told by its whole shape', () => {
@@ -159,8 +159,19 @@ test('a URL password: a placeholder, any on loopback, or a weak one on private, 
     dsnOf(strong, '127.0.0.1:5432/app'),
     dsnOf('postgres', 'supabase_db:5432/postgres', 'postgres'),
     dsnOf('rootpass', 'my-compose-db:5432/app'),
-    dsnOf(['Change', 'Me', '123'].join(''), 'prod.acme.io/app'),
-    dsnOf(['Your', 'Secret', 'Key', '123'].join(''), 'prod.acme.io/app'),
+    dsnOf(strong, '0.0.0.0:5432/app'),
+    dsnOf(strong, 'host.docker.internal:5432/app'),
+    ...[
+      ['postgres', '123'],
+      ['root', '123'],
+      ['Postgres', '2024'],
+    ].map(parts => dsnOf(parts.join(''), 'supabase_db:5432/app')),
+    // a placeholder with a number is excused only on reserved, placeholder, private or loopback hosts
+    ...['db.example.com', 'supabase_db', 'HOST.neon.tech'].flatMap(host => [
+      dsnOf(['Change', 'Me', '123'].join(''), `${host}/app`),
+      dsnOf(['Your', 'Secret', 'Key', '123'].join(''), `${host}/app`),
+      dsnOf(['Example', 'Real', 'Pass', '99'].join('_'), `${host}/app`),
+    ]),
     dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
     dsnOf('pass', 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/dbname', 'alex', 'postgresql'),
     dsnOf('pass', 'HOST.neon.tech/app'),
@@ -173,6 +184,10 @@ test('a URL password: a placeholder, any on loopback, or a weak one on private, 
     dsnOf(`\${DB_PASSWORD:-${strong}}`, 'db.acme.io/app'),
     dsnOf(strong, 'smtp.acme.io:587', 'mailer', 'smtp'),
     dsnOf(['123', '456'].join(''), 'prod.acme.io/app'),
+    dsnOf(['qwxzpmrt', 'lkjhgfds'].join(''), 'supabase_db:5432/app'),
+    dsnOf(['Change', 'Me', '123'].join(''), 'prod.acme.io/app'),
+    dsnOf(['Your', 'Secret', 'Key', '123'].join(''), 'prod.acme.io/app'),
+    dsnOf(['Example', 'Real', 'Pass', '99'].join('_'), 'prod.acme.io/app'),
     dsnOf(['1234', '5678'].join(''), 'prod.acme.io/app'),
     // a name without a dot is a private network's, and production's may be one: a strong password there counts
     ...['supabase_db', 'my-compose-db', 'prod-db', 'postgres-primary', 'pg-prod-01', 'mongo-0,mongo-1', 'redis-master', 'rabbitmq'].map(host =>

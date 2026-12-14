@@ -29,7 +29,8 @@ const REFERENCE = /\$\{\w*\}|\{\{[^{}]*\}\}|\$\([^()]*\)|^\$[A-Za-z_]\w*$|^%[A-Z
 /** Runs of punctuation that fill a blank: `****`, `...`, `…`, `##`. */
 const FILL_RUN = /\*+|\.{3,}|…+|#{2,}/g
 /** Letters of a word: lower or upper case, or Title-case words run together (`LocalDevelopmentSecretKey`, `ThisIsATest`), each part of up to 15. */
-const LETTERS = '[a-z]{1,15}|[A-Z]{1,15}|[A-Z]?[a-z]{1,15}(?:[A-Z][a-z]{0,15})*'
+// a Title-case part has 2 letters or more, or is `A` or `I`: random case-mixed letters (`kJhGf…`) are no words
+const LETTERS = '[a-z]{1,15}|[A-Z]{1,15}|(?:[A-Z][a-z]{1,15}|[a-z]{2,15}|[AI])(?:[A-Z][a-z]{1,15}|[AI])*'
 const WORD = new RegExp(`^(?:${LETTERS})$`)
 /** Words with a number after (`ChangeMe123`, `Secret123`): a placeholder's word only when a part of it is a marker. */
 const WORD_DIGITS = new RegExp(`^(?:${LETTERS})\\d{1,3}$`)
@@ -106,7 +107,7 @@ export function urlPasswords(line: string, any = false): UrlPassword[] {
 }
 
 /** The developer's own machine: any password there reaches nothing anyone else can. */
-const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\]|::1|0\.0\.0\.0|host\.docker\.internal)$/
 /**
  * A name a database has on a private network (`db`, `postgres`, `supabase_db`, a compose or cluster service, any name
  * without a dot): a weak password is a local default there, a strong one may be production's (`pg-prod-01`, `redis-master`).
@@ -116,8 +117,8 @@ const PRIVATE_NAME = /^[A-Za-z][\w-]*$/
 const RESERVED_HOST = /^([\w-]+\.)*(example\.(com|net|org)|example|test|invalid|localhost)$/i
 /** Passwords that say they are made up. A human one (`Summer2024!`) is not, whatever host it is written with. */
 const MADE_UP_PASSWORD = /^(p|pw|pwd|pass|passw(or)?d|secret|test|testing|user|u|x+|dev|local|fake|dummy|example)$/i
-/** A password that is one short word (`postgres`, `rootpass`): a local default, never a random one. */
-const WEAK_PASSWORD = /^([a-z]{1,16}|[A-Z]{1,16})$/
+/** A password that is one short word, with up to 4 digits after (`postgres`, `root123`, `Postgres2024`): a local default, never a random one. */
+const WEAK_PASSWORD = /^([a-z]{1,10}|[A-Z]{1,10}|[A-Z][a-z]{1,9})\d{0,4}$/
 
 export const reservedHost = (host: string) => RESERVED_HOST.test(host)
 export const madeUpPassword = (password: string) => MADE_UP_PASSWORD.test(password)
@@ -130,13 +131,17 @@ export const placeholderHost = (host: string) =>
 
 /**
  * Whether a URL's password may be real. It isn't when it is a placeholder (`your_password`, `${DB_PASSWORD}`,
- * `ChangeMe123`), when every host is the developer's own machine (loopback), or when it is an obvious fake or one short
- * word (`password`, `postgres`) and every host is loopback, a private name (`db`, `supabase_db`), reserved
+ * never one with a number in it), when every host is the developer's own machine (loopback), or when it is a placeholder
+ * with a number (`ChangeMe123`), an obvious fake or one short word (`password`, `postgres123`) and every host is loopback, a private name (`db`, `supabase_db`), reserved
  * (`db.example.com`) or a blank (`HOST.neon.tech`). A strong password counts on every other host: on `db.example.com`
  * it may be a real one copied there, on `pg-prod-01` it may be production's.
  */
 export function realPassword({ password, hosts }: UrlPassword) {
-  if (placeholder(password) || hosts.every(host => LOOPBACK.test(host))) return false
-  const weak = madeUpPassword(password) || WEAK_PASSWORD.test(password)
+  if (hosts.every(host => LOOPBACK.test(host))) return false
+  // a placeholder with a number in it (`ChangeMe123`, `Example_Real_Pass_99`) is in a chosen password's shape: excused
+  // only where a weak one is
+  const blank = placeholder(password)
+  if (blank && !/\d/.test(password)) return false
+  const weak = blank || madeUpPassword(password) || WEAK_PASSWORD.test(password)
   return !(weak && hosts.every(host => LOOPBACK.test(host) || PRIVATE_NAME.test(host) || reservedHost(host) || placeholderHost(host)))
 }

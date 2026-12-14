@@ -59,7 +59,7 @@ loses results. Do the migration step before you upgrade.
   counted out (`123456`) are a blank only beside a marker; `markers` adds words the caller reads as a blank. `literal(value)`:
   a shell default (`${VAR:-x}`) read as its value `x`. `urlPasswords(line, any?)` and `realPassword`: the passwords in
   database URLs (any scheme with `any`) and whether one may be real (not a placeholder, not on loopback only, not an
-  obvious fake or one short word on private names such as `supabase_db`, reserved or placeholder hosts only); `reservedHost`, `placeholderHost`, `madeUpPassword`.
+  obvious fake, one short word or a placeholder with a number on private names such as `supabase_db`, reserved or placeholder hosts only); `reservedHost`, `placeholderHost`, `madeUpPassword`.
 - **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
   and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`
   (set by the host) says nothing about production.
