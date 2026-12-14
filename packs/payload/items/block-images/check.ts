@@ -97,8 +97,9 @@ interface Source {
  * Every block an editor can add shows a picture in the block picker: `admin.images.thumbnail` (Payload 3; `imageURL`
  * before it, deprecated) on the Block, pointing at a picture of
  * it the site serves, one per block. Block slugs are read from the generated payload-types.ts (each `blockType`); a
- * block is this repo's own when its config is here: `slug: 'x'` in an object with `fields`, or a block factory's call
- * (`block('x', …)`, a function whose first parameter is `slug`). A toolkit's blocks carry the toolkit's pictures.
+ * block is this repo's own when its config is here: `slug: 'x'` in an object with `fields`, else a block factory's call
+ * (`block('x', …)`, a function whose first parameter is `slug` and whose result has `fields`). A toolkit's blocks carry
+ * the toolkit's pictures.
  */
 export default (ctx: Context) =>
   perPayloadApp(ctx, async (app, co) => {
@@ -111,19 +112,35 @@ export default (ctx: Context) =>
         : { pass: 'no blocks' }
     const slugs = [...new Set([...((await co.read(types)) ?? '').matchAll(/\bblockType\s*:\s*'([^']+)'/g)].map(match => match[1]!))]
 
-    const factories = [
-      ...new Set(code.flatMap(({ text }) => [...text.matchAll(/(?:const|function)\s+([A-Za-z_$][\w$]*)\s*=?\s*(?:<[^>]*>)?\s*\(\s*slug\b/g)].map(m => m[1]!))),
-    ]
-    /** Where a block's config is: the object holding its slug, or the factory call that makes it. */
+    // functions in the code, `function blockAdmin(…) { … }` or `const blockAdmin = (…) => …`: by their text, the helpers
+    // that may build a block's `admin`; and the block factories among them, whose first parameter is `slug` and whose
+    // result has `fields`, as a block does (a route or a query that takes a collection's slug first makes no block)
+    const helpers = new Map<string, string>()
+    const factories = new Set<string>()
+    for (const { text } of code)
+      for (const m of text.matchAll(/(?:function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(|const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:<[^>]*>)?\s*\()/g)) {
+        // the body opens after the parameters, which may have their own `{…}` types
+        const params = closing(text, m.index + m[0].length - 1)
+        const open = params < 0 ? -1 : text.indexOf('{', params)
+        const end = open < 0 ? -1 : closing(text, open)
+        if (end < 0) continue
+        const name = (m[1] ?? m[2])!
+        helpers.set(name, text.slice(m.index, end + 1))
+        if (/^\s*slug\b/.test(text.slice(m.index + m[0].length, params)) && /\bfields\b\s*[:,}\n]/.test(text.slice(params + 1, end + 1))) factories.add(name)
+      }
+    /**
+     * Where a block's config is: the object holding its slug and fields, anywhere in the code, else the factory call that
+     * makes it. A slug written as a block config wins over a call that merely passes the same slug (a collection route).
+     */
     const configOf = (slug: string) => {
-      for (const source of code) {
+      for (const source of code)
         for (const match of source.text.matchAll(new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`, 'g'))) {
           const object = enclosing(source.text, match.index)
           if (object && /\bfields\s*:/.test(object)) return { source, object }
         }
+      for (const source of code)
         for (const factory of factories)
           if (new RegExp(`\\b${escape(factory)}\\s*\\(\\s*(['"\`])${escape(slug)}\\1`).test(source.text)) return { source, object: undefined }
-      }
       return undefined
     }
     const own = slugs.flatMap(slug => {
@@ -132,16 +149,6 @@ export default (ctx: Context) =>
     })
     if (own.length === 0) return { pass: slugs.length ? `the ${slugs.length} blocks come from a toolkit` : 'no blocks' }
 
-    // functions that build a block's `admin`: `function blockAdmin(…) { … }` or `const blockAdmin = (…) => …`, their text
-    const helpers = new Map<string, string>()
-    for (const { text } of code)
-      for (const m of text.matchAll(/(?:function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(|const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:<[^>]*>)?\s*\()/g)) {
-        // the body opens after the parameters, which may have their own `{…}` types
-        const params = closing(text, m.index + m[0].length - 1)
-        const open = params < 0 ? -1 : text.indexOf('{', params)
-        const end = open < 0 ? -1 : closing(text, open)
-        if (end > 0) helpers.set((m[1] ?? m[2])!, text.slice(m.index, end + 1))
-      }
     const prefix = app.root ? `${app.root}/` : ''
     /** Why a file isn't a picture of a block, or its content hash when it is one: its bytes are its identity. */
     const pictures = new Map<string, { problem?: string; hash?: string }>()

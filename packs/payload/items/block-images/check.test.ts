@@ -46,6 +46,27 @@ test('blocks with their own picture pass: a literal per block, an imported pictu
   expect(factory.state).toBe('pass')
 })
 
+test("a collection route made by a slug-first function, in a file that sorts first, isn't the block of the same slug", async () => {
+  const route =
+    'export function createCollectionRoute(\n  slug: "pages" | "projects",\n  prefix: "" | "/projects",\n) {\n  const base = createPageExports({ slug, prefix })\n  return base\n}\n'
+  const withBlock = await run({
+    ...types('projects'),
+    'app/(frontend)/[locale]/projects/[slug]/page.tsx': 'export default createCollectionRoute("projects", "/projects").default\n',
+    'lib/seo/collectionRoute.tsx': route,
+    'components/blocks/projects/config.ts':
+      'export const ProjectsBlock: Block = {\n  slug: "projects",\n  admin: { images: { thumbnail: { url: "/blocks/projects.png", alt: "Projects" } } },\n  fields: [],\n}\n',
+    'public/blocks/projects.png': png(480, 1),
+  })
+  expect(withBlock).toEqual({ state: 'pass', evidence: 'all 1 blocks show their own picture in the block picker' })
+  // the route alone makes no block of this repo's: the block is a toolkit's
+  const toolkit = await run({
+    ...types('projects'),
+    'app/(frontend)/[locale]/projects/[slug]/page.tsx': 'export default createCollectionRoute("projects", "/projects").default\n',
+    'lib/seo/collectionRoute.tsx': route,
+  })
+  expect(toolkit).toEqual({ state: 'pass', evidence: 'the 1 blocks come from a toolkit' })
+})
+
 test('fails naming the blocks with no picture', async () => {
   const outcome = await run({
     ...types('hero', 'cta'),
