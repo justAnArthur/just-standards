@@ -8,7 +8,7 @@ import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
-import { assertPublic, guarding, guardProxy } from '../../guard/index.ts'
+import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -260,6 +260,8 @@ export interface Visit {
   error?: string
   /** the bot protection that answered instead of the site: a challenge page says nothing about the site */
   challenged?: string
+  /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
+  guarded?: true
   viewport: Viewport
   dpr: number
   /** every request until the visit ended, in order */
@@ -447,6 +449,10 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         result.status = response?.status() ?? 0
         result.final = page.url()
         const headers = response?.headers() ?? {}
+        if (headers[REFUSED_HEADER]) {
+          result.guarded = true
+          return result
+        }
         const challenger = challengedBy({ get: (name: string) => headers[name] ?? null })
         if (challenger) {
           result.challenged = challenger
@@ -473,6 +479,8 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         await Promise.all(pending)
       } catch (error) {
         result.error = cut ? `${CUT} ${VISIT_TIMEOUT_MS / 1000} s ${phase}` : (error as Error).message.split('\n')[0]
+        // a page that never loaded because the guard's proxy refused its tunnel is the guard's, not the site's
+        if (!result.status && refusedByGuard(url)) result.guarded = true
       } finally {
         clearTimeout(deadline)
       }

@@ -4,6 +4,36 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+### Breaking for hosts and code that reads results
+
+- **A couldn't-measure finding in the v1 scan result gains an optional `reason` key, and `Reason` widens.** The key is
+  additive to v1 (no v2), but a host that validates the result strictly (unknown keys refused, a zod `strictObject`)
+  rejects every scan that has a couldn't-measure finding, which is almost every real scan, until it knows the key.
+  `Reason` (`Outcome.reason`, `Result.reason`) widens from `'budget' | 'jurisdiction'` to seven members, so an exhaustive
+  `switch` over it stops type-checking.
+  Upgrade step: before you upgrade, add `reason: CouldntMeasureReason.optional()` (from `just-standards/schema`) to the
+  finding schema of any strict reader of `standards scan --json`, and handle `refused`, `unavailable`, `prerequisite` and
+  `error` (beside `budget` and `jurisdiction`) in any exhaustive switch over `Reason`. Then read `reason === 'budget'`
+  instead of matching the evidence's wording ("AI checks paused…").
+
+### Added
+
+- **A couldn't-measure result says why.** `CouldntMeasureReason`, a zod enum in `just-standards/schema` (its type in
+  `just-standards/sdk`): `budget` (AI checks paused), `refused` (the host turned the checker away), `unavailable` (the
+  site didn't serve the page), `prerequisite` (something the check needs is missing on our side) and `error` (the check
+  itself failed); `jurisdiction` stays the `na` reason. The engine's runners (http, crawl, browser, dns, psi, repo, github,
+  ai, the ratchet), the SDK's `homePage`, `htmlPages`, `unreachable` (places), `checkout` and `needsLocal`, and
+  `ai-visibility/reachable` set it where they know the cause; a check that throws gets `error`, `prerequisite` for an
+  incomplete setup (`ConfigError`, `AiNotDeclared`), or `unavailable` / `refused` when it threw because the site didn't
+  answer. The checker's own private-address guard and a temporary failure of our resolver give no reason, and neither
+  does a cause the engine can't tell. `whyUnanswered(error)` (`just-standards/sdk`, following `cause`) says which for an
+  error `get` or `timed` threw; a crawled `Page` carries it as `unanswered`, a browser `Visit` the guard refused is
+  `guarded`, and `Unverifiable` takes an optional reason. The v1 scan result adds it as an optional `reason` on a
+  `couldnt_measure` finding (engine/contract/sample-result.md); states and evidence are unchanged. A pack's own `error`
+  outcomes may set `reason` too; one that doesn't leaves the key out rather than guessing.
+
+## 0.8.0
+
 ### Breaking for pack authors
 
 Each of these turns a pack that loaded and passed before into one that fails `standards validate`, errors at run time or
@@ -50,17 +80,6 @@ loses results. Do the migration step before you upgrade.
   prerelease it is. A tag after a partial version (`15-rc`) names no version and is dropped, as before.
 
 ### Added
-
-- **A couldn't-measure result says why** (additive). `Outcome.reason` and `Result.reason` gain `refused`, `unavailable`,
-  `prerequisite` and `error` beside `budget` (`CouldntMeasureReason`, a zod enum in `just-standards/schema`, its type in
-  `just-standards/sdk`); `jurisdiction` stays the `na` reason. The engine's runners (http, crawl, browser, dns, psi, repo,
-  github, ai, the ratchet), the SDK's `homePage`, `htmlPages`, `unreachable` (places), `checkout` and `needsLocal`, and
-  `ai-visibility/reachable` set it where they know the cause; a check that throws gets `error`, or `unavailable` /
-  `refused` when it threw because the site didn't answer. `whyUnanswered(error)` (`just-standards/sdk`) tells a pack
-  which, for an error `get` or `timed` threw; a crawled `Page` carries it as `unanswered`. The v1 scan result
-  (`standards scan --json`) adds it as an optional `reason` on a `couldnt_measure` finding (engine/contract/sample-result.md):
-  states, evidence and the rest of the shape are unchanged, no v2. A pack's own `error` outcomes may set `reason` too;
-  one that doesn't leaves the key out rather than guessing.
 
 - **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
   and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`

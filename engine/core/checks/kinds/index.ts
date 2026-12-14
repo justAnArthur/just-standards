@@ -1,5 +1,5 @@
 import { ConfigError, type Outcome, secretOf } from '../../workspace/index.ts'
-import { checkedSite, whyUnanswered } from '../expect.ts'
+import { checkedSite, refusedByTheGuard, whyUnanswered } from '../expect.ts'
 import { ai } from './ai.ts'
 import { browserCheck } from './browser.ts'
 import type { Context } from '../context.ts'
@@ -10,7 +10,7 @@ import { github } from './github.ts'
 import { http } from './http.ts'
 import { repo } from './repo.ts'
 import { script } from './script.ts'
-import { AiBudgetSpent } from '../budget.ts'
+import { AiBudgetSpent, AiNotDeclared } from '../budget.ts'
 import { noteLeftOut } from '../web/index.ts'
 
 export type { Context } from '../context.ts'
@@ -36,10 +36,16 @@ async function dispatch(ctx: Context): Promise<Outcome> {
   } catch (error) {
     // the daily AI budget is spent: only the AI-judged items pause, and say why
     if (error instanceof AiBudgetSpent) return { state: 'error', reason: 'budget', evidence: error.message }
-    // the workspace's config (a secret it names but doesn't give) is missing; a request the site didn't answer for says
-    // so; anything else a check throws is the check failing
-    const reason = error instanceof ConfigError ? 'prerequisite' : (whyUnanswered(error) ?? 'error')
-    return { state: 'error', reason, evidence: (error as Error).message }
+    const evidence = (error as Error).message
+    // the guard refusing a request is the checker's own rule: nothing about the site, so no reason
+    if (refusedByTheGuard(error)) return { state: 'error', evidence }
+    // An incomplete setup: a secret the workspace names but doesn't give, an item that asks the judge without `cost: model`.
+    if (error instanceof ConfigError || error instanceof AiNotDeclared) return { state: 'error', reason: 'prerequisite', evidence }
+    // Anything else that escapes a check is the check failing (`error`), unless it is a request the site didn't answer for.
+    // A runner that catches a request's failure itself (http, crawl, homePage) instead says only what whyUnanswered
+    // knows and leaves the key out otherwise: there the failure is a request's, which may be the site's or ours, while
+    // here the check let it escape, which is the check's.
+    return { state: 'error', reason: whyUnanswered(error) ?? 'error', evidence }
   }
 }
 

@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCheck } from './index.ts'
-import { get, whyUnanswered } from '../expect.ts'
+import { get, sitesFault, whyUnanswered } from '../expect.ts'
 import { canLaunch, closeBrowser, PrivateAddressError } from '../web/index.ts'
 import { setEnv } from '../../env/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -73,6 +73,10 @@ describe('browser', async () => {
       reason: 'unavailable',
     })
     expect(await run({ kind: 'browser', pages: ['/'] }, asset(`http://localhost:${site.port}`))).toMatchObject({ state: 'error', reason: 'prerequisite' })
+    // a page that never loaded, for a cause the engine can't tell (the site, the network, the browser): no reason
+    const never = await run({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] }, asset(deadUrl))
+    expect(never.state).toBe('error')
+    expect(never).not.toHaveProperty('reason')
   })
 })
 
@@ -109,6 +113,17 @@ describe('whyUnanswered', () => {
     expect(whyUnanswered(await thrown(`http://localhost:${site.port}/loop`))).toBe('unavailable')
     expect(whyUnanswered(await thrown('http://no-such-host.invalid/'))).toBe('unavailable')
     expect(whyUnanswered(new PrivateAddressError('no-such-host.example', 'no address'))).toBe('unavailable')
+    // an error that wraps one says why its cause does
+    expect(whyUnanswered(new Error('the check gave up', { cause: await thrown(deadUrl) }))).toBe('unavailable')
+  })
+  test("our own resolver failing for a moment (EAI_AGAIN) isn't the site's; a name that doesn't exist is", () => {
+    const lookup = (code: string) => Object.assign(new Error(`getaddrinfo ${code}`), { code, syscall: 'getaddrinfo' })
+    expect(sitesFault(lookup('EAI_AGAIN'), 'https://example.com/')).toBe(false)
+    expect(sitesFault(lookup('ENOTFOUND'), 'https://example.com/')).toBe(true)
+    // a failed tunnel through the guard's proxy is the site's only when the guard didn't just refuse that host
+    expect(sitesFault(Object.assign(new Error('Proxy refused to open a tunnel: 502 Bad Gateway'), { code: 'ERR_PROXY_TUNNEL' }), 'https://example.com/')).toBe(
+      true,
+    )
   })
   test("the guard refusing a private address, or any other error, is not the site's: no reason", () => {
     expect(whyUnanswered(new PrivateAddressError('intranet.example', '10.0.0.1'))).toBeUndefined()

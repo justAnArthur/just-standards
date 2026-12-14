@@ -42,6 +42,7 @@ export {
   turnedAway,
   wasRetried,
   reasonOf,
+  refusedByTheGuard,
   whyUnanswered,
 } from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'

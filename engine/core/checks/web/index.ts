@@ -1,4 +1,14 @@
-export { assertPublic, forgetLookups, guarding, guardProxy, isPrivateAddress, PrivateAddressError, publicAddress, REFUSED_HEADER } from '../../guard/index.ts'
+export {
+  assertPublic,
+  forgetLookups,
+  guarding,
+  guardProxy,
+  isPrivateAddress,
+  PrivateAddressError,
+  publicAddress,
+  REFUSED_HEADER,
+  refusedByGuard,
+} from '../../guard/index.ts'
 export { AXE_TAGS, type Capture, canLaunch, capture, closeBrowser, visit } from './browser.ts'
 export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './consent.ts'

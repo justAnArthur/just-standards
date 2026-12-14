@@ -1,4 +1,4 @@
-import type { Crawler } from '../../workspace/index.ts'
+import type { CouldntMeasureReason, Crawler } from '../../workspace/index.ts'
 import { get, mitigation, refused } from '../expect.ts'
 import { select } from './html.ts'
 import { normalize, visibleText } from './text.ts'
@@ -19,8 +19,15 @@ export const CRAWLER_UA: Record<Crawler, string> = {
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)',
 }
 
-/** The check can't say either way: its outcome is an error, not a pass or a fail. */
-export class Unverifiable extends Error {}
+/** The check can't say either way: its outcome is an error, not a pass or a fail, with why where the thrower knows. */
+export class Unverifiable extends Error {
+  constructor(
+    message: string,
+    readonly reason?: CouldntMeasureReason,
+  ) {
+    super(message)
+  }
+}
 
 /** Under this share of shared words, two copies of a page are different pages. */
 const SAME_TEXT = 0.7
@@ -82,7 +89,7 @@ export async function sameForUa(crawlers: Crawler[], url: string) {
   if (typeof browser === 'string') return `${url} ${browser}`
   // A firewall that turns the checker's browser away leaves nothing to compare with.
   if (browser.challenged || refused(browser.status))
-    throw new Unverifiable(`${url} answered a browser ${browser.status}: the host's firewall turned the checker away`)
+    throw new Unverifiable(`${url} answered a browser ${browser.status}: the host's firewall turned the checker away`, 'refused')
   for (const crawler of crawlers) {
     const bot = await snapshot(url, CRAWLER_UA[crawler])
     if (typeof bot === 'string') return `${url} ${bot} for ${crawler}`

@@ -182,6 +182,33 @@ export async function scannable(url: string) {
 
 const MAX_HEAD_BYTES = 64 * 1024
 
+/** How long the proxy remembers a host it refused: long enough for the request that was refused to ask. */
+const REFUSAL_MEMORY_MS = 60_000
+/** Hosts the proxy refused, by hostname, with when. */
+const refusedHosts = new Map<string, number>()
+
+/**
+ * Whether the guard's proxy just refused `url`'s host (a private address on its own lookup). A refused CONNECT reaches
+ * fetch and Chromium only as a failed tunnel, which looks like a site that didn't answer: this tells the two apart, so
+ * the guard's refusal is never put on the site.
+ */
+export function refusedByGuard(url: string) {
+  let host: string
+  try {
+    host = new URL(url).hostname
+  } catch {
+    return false
+  }
+  const at = refusedHosts.get(host)
+  return at !== undefined && Date.now() - at < REFUSAL_MEMORY_MS
+}
+
+function remember(host: string) {
+  const now = Date.now()
+  for (const [known, at] of refusedHosts) if (now - at >= REFUSAL_MEMORY_MS) refusedHosts.delete(known)
+  refusedHosts.set(host, now)
+}
+
 function refuse(client: Socket, reason: string) {
   const body = `${reason}\n`
   client.end(
@@ -228,6 +255,7 @@ async function forward(client: Socket, head: string, rest: Buffer) {
   try {
     address = await publicAddress(url.href)
   } catch (error) {
+    remember(url.hostname)
     return refuse(client, (error as Error).message)
   }
   // to the address just checked, never the name: a second lookup could answer differently

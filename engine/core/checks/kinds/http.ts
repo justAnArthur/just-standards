@@ -175,7 +175,7 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
       try {
         failure = await expectOne(expect, response, body, url)
       } catch (error) {
-        if (error instanceof Unverifiable) return { state: 'error', reason: 'refused', evidence: error.message }
+        if (error instanceof Unverifiable) return { state: 'error', ...reasonOf(error.reason), evidence: error.message }
         throw error
       }
       if (failure) failures.push(failure)

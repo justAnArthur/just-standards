@@ -153,6 +153,9 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
     probe: probe && ((page: Page, v: Visit) => probe(page, v, ctx)),
   }
   const answered = await Promise.all(urls.map(url => (options.probe ? fresh(url, options) : shared(url, options))))
+  // the checker's own guard refused a page: nothing of the site was read, and the cause is ours, never the site's
+  const guarded = answered.find(v => v.guarded)
+  if (guarded) return { state: 'error', evidence: `${pathOf(guarded.url)} wasn't read: the checker's private-address guard refused its host` }
   // the refusal is what the item judges: its script reads every visit as it came back, challenge and all
   if (check.refusals === 'judge' && module.default) return module.default(answered, ctx)
 
@@ -177,8 +180,9 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   if (broken)
     return {
       state: 'error',
-      // no page, or a server error, is the site's; a page that loaded and then failed (axe, the probe) is the check's
-      reason: broken.status === 0 || broken.status >= 500 ? 'unavailable' : 'error',
+      // a server error is the site's; a page that loaded and then failed (axe, the probe) is the check's; a page that never
+      // loaded (status 0) may be the site, the network or the browser, so it says no reason
+      ...(broken.status >= 500 ? { reason: 'unavailable' as const } : broken.status ? { reason: 'error' as const } : {}),
       evidence: `${broken.url} ${broken.error ? `${broken.status ? 'was' : 'did not load:'} ${broken.error}` : `answered ${broken.status}`}`,
     }
   const missing = visits.filter(v => v.status >= 400)

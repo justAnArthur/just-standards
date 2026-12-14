@@ -18,13 +18,15 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   - `budget`: an AI-judged item paused because the AI budget is spent; the checker's limit, not the site.
   - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot challenge,
     or a deployment behind Vercel's sign-in.
-  - `unavailable`: the site didn't serve the page: no answer (a network error, a timeout, a name that doesn't resolve, endless
-    redirects), a server error (5xx), or another error status that isn't a refusal.
-  - `prerequisite`: something the check needs is missing on the checker's side (an asset's url, repo or checkout; Claude Code;
-    a PageSpeed Insights key; an incomplete item).
+  - `unavailable`: the site didn't serve the page: no answer to a request (a network error, a timeout, a name that doesn't
+    exist, endless redirects), a server error (5xx), or another error status that isn't a refusal.
+  - `prerequisite`: something the check needs is missing on the checker's side (an asset's url, repo or checkout; a secret;
+    Claude Code; a PageSpeed Insights key; an incomplete item, such as an AI-judged one without `cost: model`).
   - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over HTTPS)
     failed, or the AI judge's answer couldn't be relied on.
-  A host that validates strictly (unknown keys refused) adds the optional key before it upgrades to an engine that emits it.
+  No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
+  a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
+  optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
 

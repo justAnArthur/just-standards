@@ -7,6 +7,7 @@ import {
   KIND_OF,
   PrivateAddressError,
   REFUSED_HEADER,
+  refusedByGuard,
   shownOn,
   sniff,
   Unverifiable,
@@ -190,8 +191,10 @@ export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
 /**
  * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
  * marks as a challenge (Vercel, Cloudflare). Nothing of the page was read, so a check can't say it is met or not met.
+ * The guard's own refusal (its proxy's 403, marked REFUSED_HEADER) is the checker's, not the host's: never refused.
  */
 export function refused(status: number, headers?: Pick<Headers, 'get'>) {
+  if (headers?.get(REFUSED_HEADER)) return false
   return REFUSALS.has(status) || (status >= 400 && challengeMarked(headers))
 }
 
@@ -266,12 +269,55 @@ function marked<E>(error: E, reason: CouldntMeasureReason): E {
 
 /**
  * Why `get` or `timed` threw, as a couldn't-measure reason: `unavailable` when the site didn't answer (fetch failed: a
- * network error, a timeout; endless redirects; a name that doesn't resolve), `refused` for a deployment behind Vercel's
- * sign-in. Undefined for anything else the engine can't pin on the site, the guard refusing a private address included.
+ * network error, a timeout; endless redirects; a name that doesn't exist), `refused` for a deployment behind Vercel's
+ * sign-in; an error's `cause` is followed. Undefined for anything else the engine can't pin on the site: the guard
+ * refusing a private address (by its lookup or its proxy) and our own resolver failing for a moment included.
  */
 export function whyUnanswered(error: unknown): CouldntMeasureReason | undefined {
-  if (error instanceof PrivateAddressError) return error.address === 'no address' ? 'unavailable' : undefined
-  return typeof error === 'object' && error !== null ? unanswered.get(error) : undefined
+  // an error that wraps another (`new Error(…, { cause })`) says why its cause does: followed a few levels, no further
+  for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
+    if (error instanceof PrivateAddressError) return error.address === 'no address' ? 'unavailable' : undefined
+    const reason = unanswered.get(error)
+    if (reason) return reason
+    error = (error as { cause?: unknown }).cause
+  }
+  return undefined
+}
+
+/**
+ * Whether a lookup or fetch error is the site's: its name doesn't exist (ENOTFOUND), or it didn't answer. A temporary
+ * failure of our own resolver (EAI_AGAIN) and the guard's proxy refusing a host (a failed tunnel to a host it just
+ * refused) are the checker's, never the site's.
+ */
+export function sitesFault(error: unknown, url: string) {
+  const { code } = (error ?? {}) as { code?: string }
+  if (code === 'EAI_AGAIN') return false
+  if (code === 'ERR_PROXY_TUNNEL' && refusedByGuard(url)) {
+    guarded(error)
+    return false
+  }
+  return true
+}
+
+/** Errors that are the private-address guard refusing a request: its proxy's 403, or a tunnel it refused. */
+const guardRefusals = new WeakSet<object>()
+
+function guarded<E>(error: E): E {
+  if (typeof error === 'object' && error !== null) guardRefusals.add(error)
+  return error
+}
+
+/**
+ * Whether `error` is the private-address guard refusing the request (its lookup, its proxy's 403, a tunnel it refused),
+ * an error's `cause` followed: the checker's own rule, which says nothing about the site and gives it no reason.
+ */
+export function refusedByTheGuard(error: unknown): boolean {
+  for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
+    if (error instanceof PrivateAddressError) return error.address !== 'no address'
+    if (guardRefusals.has(error)) return true
+    error = (error as { cause?: unknown }).cause
+  }
+  return false
 }
 
 /** `{ reason }` to spread into an outcome, or nothing when the reason isn't known. */
@@ -326,7 +372,7 @@ async function guardedHop(url: string) {
 /** A refusal from the guard's proxy (the host answered differently on its second lookup), thrown as the error it is. */
 async function guardRefusal(response: Response) {
   if (response.status !== 403 || !response.headers.get(REFUSED_HEADER)) return response
-  throw new Error((await response.text()).trim())
+  throw guarded(new Error((await response.text()).trim()))
 }
 
 /**
@@ -342,7 +388,7 @@ async function send(target: string, init: RequestInit) {
   for (let hop = 0; ; hop++) {
     // a host whose name doesn't resolve has no site to answer; the guard refusing a private address is the guard's
     const guard = await guardedHop(url).catch(error => {
-      throw (error as { syscall?: string }).syscall === 'getaddrinfo' ? marked(error, 'unavailable') : error
+      throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error
     })
     const extra = headersFor(url)
     const manual = follows && (!!extra || !!guard.proxy)
@@ -355,7 +401,7 @@ async function send(target: string, init: RequestInit) {
         signal,
         ...guard,
       }).catch(error => {
-        throw marked(error, 'unavailable')
+        throw sitesFault(error, url) ? marked(error, 'unavailable') : error
       }),
     )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
@@ -460,7 +506,7 @@ async function follow(url: string, expect: Follow) {
   if (response.status !== expect.status) {
     await response.body?.cancel()
     if (refused(response.status, response.headers))
-      throw new Unverifiable(`${url} answered ${response.status}: the host refused the checker, so it wasn't read`)
+      throw new Unverifiable(`${url} answered ${response.status}: the host refused the checker, so it wasn't read`, 'refused')
     return `${url} answered ${response.status}, expected ${expect.status}`
   }
   const type = response.headers.get('content-type') ?? ''

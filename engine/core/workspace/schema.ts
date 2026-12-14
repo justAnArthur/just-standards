@@ -695,7 +695,8 @@ export type Worker = z.infer<typeof Worker>
 export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
 
 /**
- * Why an `error` result couldn't be measured, where the engine knows; a result whose cause it can't tell has none. The
+ * Why an `error` result couldn't be measured, where the engine knows; a result whose cause it can't tell has none, nor
+ * does one the checker's own private-address guard refused (that is our rule, never the site). The
  * v1 scan result carries it as `reason` on a `couldnt_measure` finding (engine/contract/sample-result.md), so a host
  * reads it instead of the evidence's wording.
  *
@@ -703,10 +704,12 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
  *   the site.
  * - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot
  *   challenge (Vercel, Cloudflare), or a deployment behind Vercel's sign-in.
- * - `unavailable`: the site didn't serve the page: no answer (a network error, a timeout, a name that doesn't resolve,
- *   endless redirects), a server error (5xx), or another error status that isn't a refusal.
+ * - `unavailable`: the site didn't serve the page: no answer to a request (a network error, a timeout, a name that
+ *   doesn't exist, endless redirects), a server error (5xx), or another error status that isn't a refusal. Not a
+ *   temporary failure of our own resolver, and not a browser page that never loaded for a cause the engine can't tell.
  * - `prerequisite`: something the check needs is missing on the checker's side: the asset has no url, repo or local
- *   checkout; Claude Code isn't installed; PageSpeed Insights needs a key; the item's check is incomplete.
+ *   checkout; a secret the workspace names isn't given; Claude Code isn't installed; PageSpeed Insights needs a key; the
+ *   item is incomplete (a browser check without expect or script, an AI-judged item without `cost: model`).
  * - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over
  *   HTTPS) failed, or the AI judge's answer can't be relied on.
  */

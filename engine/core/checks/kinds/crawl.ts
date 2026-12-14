@@ -61,7 +61,7 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
       try {
         failure = await expectOne(expect, page, page.html, page.final)
       } catch (error) {
-        if (error instanceof Unverifiable) return { state: 'error', reason: 'refused', evidence: error.message }
+        if (error instanceof Unverifiable) return { state: 'error', ...reasonOf(error.reason), evidence: error.message }
         throw error
       }
       if (failure) failures.push(`${pathOf(page.url)}: ${failure.replace(` on ${page.final}`, '')}`)

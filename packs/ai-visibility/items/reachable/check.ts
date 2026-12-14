@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { type Context, get, type Outcome, pathOf, type Visit, whyUnanswered } from 'just-standards/sdk'
 import { bypassed, challengeMarked, firewallOf, refused } from 'just-standards/sdk/firewall'
 
 /**
@@ -13,6 +13,8 @@ export interface Answer {
   firewall?: string
   /** the CDN the answer was served through, by its server header: it may be the site's own answer */
   via?: string
+  /** for `broken`: no page, for a cause that may be the site, the network or the checker; an error status is the site's */
+  unexplained?: true
 }
 
 /** The CDN an answer was served through, by its server header. It says nothing about who refused. */
@@ -28,7 +30,7 @@ export function servedThrough(headers: Pick<Headers, 'get'>) {
 /** The checker's browser on the home page, as the scan's visit recorded it. */
 export function browserAnswer(visit: Visit): Answer {
   if (visit.challenged) return { kind: 'refused', said: `${visit.status} with a challenge`, firewall: visit.challenged }
-  if (visit.error || visit.status === 0) return { kind: 'broken', said: `no page (${visit.error ?? 'no answer'})` }
+  if (visit.error || visit.status === 0) return { kind: 'broken', said: `no page (${visit.error ?? 'no answer'})`, unexplained: true }
   if (visit.status === 429) return { kind: 'limited', said: '429' }
   if (refused(visit.status)) return { kind: 'refused', said: `${visit.status}` }
   if (visit.status >= 200 && visit.status < 400) return { kind: 'loaded', said: `${visit.status}` }
@@ -63,7 +65,7 @@ function whoOf(browser: Answer, plain: Answer) {
  * refused and the other let in is a person's to look at: a rule on the checker's user agent, or a challenge a browser
  * solves and a fetch can't, isn't every agent shut out. A rate limit, an outage or a timeout says nothing about the
  * site's policy: couldn't measure, never met, never not met, with the reason (`refused` for the rate limit, `unavailable`
- * for a reader that got no page).
+ * when the site answered with an error or didn't answer the plain request; none when a cause can't be told).
  */
 export function judge(path: string, browser: Answer, plain: Answer): Outcome {
   const both = `a browser got ${browser.said}, a plain request ${plain.said}`
@@ -76,7 +78,12 @@ export function judge(path: string, browser: Answer, plain: Answer): Outcome {
       evidence: `${whoOf(browser, plain)} turned the checker away from ${path} (${both}), as it turns away AI agents that browse for a person without being on a verified list: they can't read the site; verified crawlers and visitors' own browsers may still get through`,
     }
   if (browser.kind === 'broken' || plain.kind === 'broken')
-    return { state: 'error', reason: 'unavailable', evidence: `${path} couldn't be read (${both}): that is the site or the network, not its bot protection` }
+    return {
+      state: 'error',
+      // the site's when every reader that got no page knows it was the site; else no reason, never a guess
+      ...([browser, plain].some(answer => answer.kind === 'broken' && answer.unexplained) ? {} : { reason: 'unavailable' as const }),
+      evidence: `${path} couldn't be read (${both}): that is the site or the network, not its bot protection`,
+    }
   const [shut, open] = browser.kind === 'refused' ? ['a browser', 'a plain request'] : ['a plain request', 'a browser']
   return {
     state: 'manual',
@@ -98,13 +105,15 @@ export default async function reachable(visits: Visit[], { asset }: Context): Pr
     }
   const home = visits[0]
   if (!home) return { state: 'error', reason: 'error', evidence: `${asset.url} wasn't visited` }
+  // the checker's own guard refused the home page: that says nothing about the site, and gives it no reason
+  if (home.guarded) return { state: 'error', evidence: `${pathOf(home.url)} wasn't read: the checker's private-address guard refused its host` }
   let plain: Answer
   try {
     const response = await get(asset.url)
     await response.body?.cancel()
     plain = plainAnswer(response)
   } catch (error) {
-    plain = { kind: 'broken', said: `no answer (${(error as Error).message})` }
+    plain = { kind: 'broken', said: `no answer (${(error as Error).message})`, ...(whyUnanswered(error) === 'unavailable' ? {} : { unexplained: true }) }
   }
   return judge(pathOf(home.url), browserAnswer(home), plain)
 }

@@ -20,7 +20,11 @@ describe('one answer', () => {
     expect(browserAnswer(visit(429)).kind).toBe('limited')
     expect(browserAnswer(visit(200)).kind).toBe('loaded')
     for (const status of [404, 500, 503]) expect(browserAnswer(visit(status)).kind).toBe('broken')
-    expect(browserAnswer(visit(0, { error: 'net::ERR_NAME_NOT_RESOLVED' }))).toEqual({ kind: 'broken', said: 'no page (net::ERR_NAME_NOT_RESOLVED)' })
+    expect(browserAnswer(visit(0, { error: 'net::ERR_NAME_NOT_RESOLVED' }))).toEqual({
+      kind: 'broken',
+      said: 'no page (net::ERR_NAME_NOT_RESOLVED)',
+      unexplained: true,
+    })
   })
   test('a plain request names a firewall only from its own header; a CDN is only what the answer was served through', () => {
     expect(plainAnswer(response(403, { 'cf-mitigated': 'challenge', server: 'cloudflare' }))).toEqual({
@@ -74,7 +78,10 @@ describe('the verdict', () => {
   })
   test("an outage is couldn't measure, never not met", () => {
     expect(judge('/', refusedBy, { kind: 'broken', said: '503' })).toMatchObject({ state: 'error', reason: 'unavailable' })
-    expect(judge('/', { kind: 'broken', said: 'no page (timeout)' }, loaded)).toMatchObject({ state: 'error', reason: 'unavailable' })
+    // no page for a cause that can't be told (the site, the network, the checker): no reason, never a guess
+    const unexplained = judge('/', { kind: 'broken', said: 'no page (timeout)', unexplained: true }, loaded)
+    expect(unexplained.state).toBe('error')
+    expect(unexplained).not.toHaveProperty('reason')
   })
 })
 
