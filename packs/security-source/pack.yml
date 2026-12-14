@@ -18,7 +18,7 @@ changelog:
   - version: 4
     date: 2026-12-14
     change: tightened
-    notes: "tracked-secrets v7: a value is a placeholder only by its whole shape (empty; a reference such as `${API_KEY}` or `<your key>`; or only blank-filling words, fill characters and punctuation with one that says it is a blank: `your_api_key_here`, `changeme`, `sk_test_xxxxxxxx`), never by a word inside it. It read your, example, changeme, placeholder, replace, dummy, sample, todo, fixme and redacted anywhere in a config value or a database URL's password, so a real random secret that spelled one of them by chance passed as a placeholder."
+    notes: "tracked-secrets v7: a value is a placeholder only by its whole shape (empty; a reference such as `${API_KEY}` or `<your key>`; or only words, short numbers, fill characters and punctuation with one whole word or fill that says it is a blank: `your-32-character-secret-goes-here`, `changeme`, `sk_test_xxxxxxxx`), never by a word inside it, and never in a password policy's shape (`Example_Real_Pass_99`); a short number by a word (`Secret-123`) is a chosen password; a shell default (`${API_TOKEN:-…}`) is read as its value; a database URL on a compose service (a host without a dot, `supabase_db`) is local, and one on a placeholder host (`ep-xxx-xxx.neon.tech`) with a placeholder or obvious fake password is made up, judged by the SDK as env-example judges it. It read your, example, changeme, placeholder, replace, dummy, sample, todo, fixme and redacted anywhere in a config value or a database URL's password, so a real random secret that spelled one of them by chance passed as a placeholder."
   - version: 3
     date: 2026-12-14
     change: [fixed-false-positive, tightened]

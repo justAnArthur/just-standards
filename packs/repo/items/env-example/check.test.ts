@@ -78,14 +78,46 @@ test('junk: a real key that spells a placeholder word is still a secret', async 
   }
 })
 
-test("placeholders in a URL's password and words of a local stand-in are not secrets", async () => {
+test("placeholders in a URL's password, honest placeholders in words and a local stand-in are not secrets", async () => {
+  const values = [
+    'your-super-secret-jwt-token-with-at-least-32-characters-long',
+    'your-32-character-secret-goes-here',
+    'your-github-personal-access-token',
+    'replace-with-a-long-random-string',
+    'change-this-secret-in-production',
+    'Dev-Secret-Change-In-Production',
+    'supersecret-change-in-production-1',
+    'LocalDevelopmentSecretKey',
+    'Local_Test_Secret_Password',
+    '<from the dashboard>',
+    '${API_SECRET:-}',
+  ]
+  const urls = [
+    'postgres://app:your_password@db.acme.io:5432/acme',
+    'postgres://user:password@db.example.com:5432/acme',
+    'postgresql://neondb_owner:npg_xxxxxxxxxxxx@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb',
+    `postgres://app:${PASSWORD}@supabase_db:5432/postgres`,
+  ]
+  const example = values.map((value, i) => `API_SECRET=${value}\nDATABASE_URL=${urls[i % urls.length]}`).join('\n')
   const outcome = await run({
     ...code,
-    '.env.example':
-      'DATABASE_URL=postgres://app:your_password@db.acme.io:5432/acme\nSMTP_HOST=\nSMTP_PORT=\nVITE_KEY=<from the dashboard>\nNEXT_PUBLIC_SITE=\nAPI_SECRET=Local_Test_Secret_Password_1\n',
+    '.env.example': `${example}\nSMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\n`,
     'src/api.ts': 'export const s = process.env.API_SECRET\n',
   })
   expect(outcome).toMatchObject({ state: 'pass' })
+})
+
+test('junk: a shell default, a short number by a word, or a strong password on a reserved host is read as the secret it is', async () => {
+  const key = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
+  for (const [name, value] of [
+    ['VITE_KEY', `\${VITE_KEY:-${key}}`],
+    ['DATABASE_URL', `postgres://app:${PASSWORD}${PASSWORD}@db.example.com:5432/acme`],
+    ['DATABASE_URL', 'postgres://app:Secret-123@prod.acme.io/acme'],
+  ]) {
+    const outcome = await run({ ...code, '.env.example': `SMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\nDATABASE_URL=\n${name}=${value}\n` })
+    expect([value, outcome.state]).toEqual([value, 'fail'])
+    expect(outcome.evidence).toContain(`${name} (.env.example)`)
+  }
 })
 
 test('code that reads no variables is na: there is nothing to list', async () => {

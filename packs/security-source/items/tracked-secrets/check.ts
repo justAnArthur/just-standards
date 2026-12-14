@@ -1,7 +1,7 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { placeholder } from 'just-standards/sdk/secrets'
+import { literal, madeUpPassword, placeholder, realPassword, reservedHost, urlPasswords } from 'just-standards/sdk/secrets'
 
 const SHOWN = 8
 /** Read through GitHub's API one file at a time, a remote checkout is scanned in its config files only, up to this many. */
@@ -69,28 +69,8 @@ export function entropy(value: string) {
   return [...counts.values()].reduce((sum, n) => sum - (n / value.length) * Math.log2(n / value.length), 0)
 }
 
-/** A database URL with a password, to a host that isn't the developer's own machine or a compose service. */
-const DB_URL = /\b(?:postgres(?:ql)?(?:\+\w+)?|mysql(?:\+\w+)?|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?):\/\/[^:\s/'"@]*:([^@\s'"]+)@([^/\s'"?#]+)/g
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|db|database|postgres|mysql|mongo|redis|host\.docker\.internal)$/
-/** Names reserved for examples and tests (RFC 2606, RFC 6761): no real database answers there. */
-const RESERVED_HOST = /^([\w-]+\.)*(example\.(com|net|org)|example|test|invalid|localhost)$/i
-/** Passwords that say they are made up. A human one (`Summer2024!`) is not, whatever host it is written with. */
-const FAKE_PASSWORD = /^(p|pw|pwd|pass|passw(or)?d|secret|test|testing|user|u|x+|dev|local|fake|dummy|example)$/i
-/** Whether every host of a database URL (`a.example.com,b.example.com`) is a reserved name, none a real one. */
-export const reservedHosts = (authority: string) => hostsOf(authority).every(host => RESERVED_HOST.test(host))
-/** The hosts of a URL's authority after its `@`, without ports: `a:5432,b:5432` is `a` and `b`. */
-const hostsOf = (authority: string) => authority.split(',').map(host => host.replace(/:\d*$/, ''))
-/** A host written as a blank to fill: `host`, `hostname`, `HOST.neon.tech`, `your-db.example`. */
-const PLACEHOLDER_HOST = /^(host|hostname|server|db-host|[A-Z][A-Z0-9_]*(\.[\w-]+)*)$/
-/** A made-up credential anywhere: an obvious fake password on reserved or placeholder hosts only. */
-const madeUp = (password: string, hosts: string) =>
-  FAKE_PASSWORD.test(password) && hostsOf(hosts).every(host => RESERVED_HOST.test(host) || PLACEHOLDER_HOST.test(host))
-
 /** The database URLs on a line whose password may be real: not a placeholder, not local, not an obvious fake on reserved hosts. */
-export const passwordUrls = (line: string) =>
-  [...line.matchAll(DB_URL)].filter(
-    ([, password = '', hosts = '']) => !placeholder(password) && !hostsOf(hosts).every(host => LOCAL_HOST.test(host)) && !madeUp(password, hosts),
-  )
+export const passwordUrls = (line: string) => urlPasswords(line).filter(realPassword)
 
 /** What on one line looks like a secret, by rule id; never the value. */
 export function secretsIn(line: string, config: boolean): string[] {
@@ -100,7 +80,9 @@ export function secretsIn(line: string, config: boolean): string[] {
   if (config && found.length === 0) {
     // NAME=value, NAME: value, "name": "value"; commented out too: a value in the repo is published either way
     const pair = line.match(/^\s*(?:#\s*)?(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
-    const [, name = '', value = ''] = pair ?? []
+    const [, name = '', written = ''] = pair ?? []
+    // a shell default (`${API_TOKEN:-…}`) is read as the value it is
+    const value = literal(written)
     const secretValue =
       pair && SECRET_NAME.test(name) && !LOCATION_NAME.test(name) && !LOCATION_VALUE.test(value) && !placeholder(value) && !variableName(value)
     if (secretValue && value.length >= 20 && entropy(value) >= 3.5) found.push('high-entropy-value')
@@ -250,8 +232,7 @@ export default async function trackedSecrets(ctx: Context): Promise<Outcome> {
           (rule === 'high-entropy-value' ||
             (rule === 'private-key' && fakePem(lines, i)) ||
             // a test's database URL on reserved hosts only: a value no real database answers to
-            (rule === 'database-url-password' &&
-              passwordUrls(line).every(([, password = '', hosts = '']) => reservedHosts(hosts) || FAKE_PASSWORD.test(password))))
+            (rule === 'database-url-password' && passwordUrls(line).every(({ password, hosts }) => hosts.every(reservedHost) || madeUpPassword(password))))
         )
           fixtures.push(at)
         else hits.push(`${rule} in ${at}`)

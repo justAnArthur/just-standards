@@ -248,9 +248,21 @@ test('junk: a random secret that spells a placeholder word is still a secret: in
   expect(outcome.evidence).toContain('high-entropy-value in config.json:2')
 })
 
+test('junk: a shell default is read as the value it is, and a short number by a word is a chosen password', () => {
+  const value = random(24)
+  expect(secretsIn(`API_TOKEN=\${API_TOKEN:-${value}}`, true)).toEqual(['high-entropy-value'])
+  expect(secretsIn(`DATABASE_URL=postgres://app:\${DB_PASSWORD:-${value}}@db.acme.io/app`, true)).toEqual(['database-url-password'])
+  for (const password of ['Secret-123', 'pass-123', 'db_password_456', 'App-Secret-321', 'Access-Token-890'])
+    expect([password, secretsIn(`DATABASE_URL=postgres://app:${password}@prod.acme.io/app`, true)]).toEqual([password, ['database-url-password']])
+})
+
 test('placeholders in a value or a database URL pass by their whole shape', () => {
   for (const value of ['your_api_token_here', '<token>', '${API_TOKEN}', 'xxxxxxxxxxxxxxxxxxxxxxxx', 'changeme', '[YOUR-TOKEN]'])
     expect([value, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([value, []])
+  for (const value of ['your-super-secret-jwt-token-with-at-least-32-characters-long', 'replace-with-a-long-random-string', '${API_TOKEN:-}'])
+    expect([value, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([value, []])
+  expect(secretsIn('DATABASE_URL=postgresql://neondb_owner:npg_xxxxxxxxxxxx@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', true)).toEqual([])
+  expect(secretsIn(`DATABASE_URL=postgres://app:${random(20)}@supabase_db:5432/postgres`, true)).toEqual([])
   for (const password of ['your_password', '<password>', '${DB_PASSWORD}', 'changeme', '****'])
     expect([password, secretsIn(`DATABASE_URL=postgres://app:${password}@db.acme.io:5432/app`, true)]).toEqual([password, []])
 })
