@@ -74,7 +74,7 @@ test('validate holds every pack and item to the model: area, basis, jurisdiction
       "look/unlocked: cites a source its pack's sources.lock.json lacks",
       'look/unlocked: no interval',
       'look/judged: it asks the AI judge',
-      'look/older: sources is the older field',
+      'look/older: no basis',
       // a verified pack outside just-standards, which isn't strict either
       'code: verified',
       'code: a verified pack is strict',

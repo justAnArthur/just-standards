@@ -4,6 +4,59 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+### Breaking for pack authors
+
+Each of these turns a pack that loaded and passed before into one that fails `standards validate`, errors at run time or
+loses results. Do the migration step before you upgrade.
+
+- **`standards validate` enforces the v1 model for every pack** (errors, not warnings, for the bundled packs and every
+  pack source a workspace loads alike; packs/README.md, "The model"). Each pack needs an `area` in pack.yml (`lawful`,
+  `found`, `fast`, `safe`, `usable`, `trustworthy`, `converts` or `built-well`); each item a `basis` (its `sources`,
+  each with a `type`, or a `practice` with a sentence of `why`), and `runs_on`, `cost` and `interval`; an item with
+  `runs_on: source` a `level`; a Lawful item `jurisdictions` and a `law` or `regulator` source; every cited URL an entry
+  in the pack's `sources.lock.json`; every changelog entry dated 2026-12-12 or later a `change`. An item that has only
+  the pre-v1 `sources:` list (no `basis`) is an error, not a deprecation. `applies_when.dependency` is the one older
+  field that only warns (it is still read): name the framework in `stacks`.
+  Migration: add `area` to pack.yml; move each item's `sources:` into `basis: { kind: source, sources: [...] }` with a
+  `type` per source (`law`, `regulator`, `spec`, `official-docs`), or write `basis: { kind: practice, why: ... }`; add
+  `runs_on`, `cost` (`model` for anything that asks the AI judge) and `interval` (and `level` for repo items); run
+  `standards sources --add --pack <id>` to write `sources.lock.json`; run `standards validate` until it is clean.
+- **`ai()` throws `AiNotDeclared` for an item without `cost: model`** (behaviour change: it used to call the model for
+  any item). `runCheck` turns the throw into an `error` result, so such an item never passes; `standards validate`
+  flags it earlier from the item's code. On an anonymous scan it also holds its share of the daily AI budget before it
+  calls the model (`AiBudgetSpent`, an `error` with the reason `budget`, when none is left). Migration: set `cost: model` in the item.yml of every item whose check is an
+  `ai` check or whose script imports `ai` from `just-standards/sdk`.
+- **The private-address guard is on for every check** (behaviour change). `get`, `timed` and the browser refuse
+  any host that is, or resolves to, a private, loopback, link-local, CGNAT or reserved address, on every redirect hop,
+  so a pack's test that serves fixtures on `localhost` gets an `error` where it got a result. Migration: set
+  `STANDARDS_PRIVATE_HOSTS=*` (or a comma-separated list of the hosts) in the test process only, as this repo's
+  bunfig.toml test preload (`engine/core/env/test-preload.ts`) does; importing the SDK's testing helpers never turns the
+  guard off, and it is never set in production.
+- **Item keys removed without an alias**: their saved results, waivers and `std:` labels don't carry over. `accessibility/axe` is split by WCAG success criterion into nine
+  items: `contrast`, `control-names`, `image-alternatives`, `form-labels`, `markup`, `focusable-content`, `media`,
+  `target-size` and `input-purpose` (all `accessibility/…`). `legal-eu/adr` (and its old alias `eu-consumer/adr-info`)
+  is now `lawful-sk/adr`, Slovak law, which only a business that adopts `lawful-sk` gets. Migration: replace the old key
+  with the new ones in `requires`, waivers and labels, adopt `lawful-sk` where Slovak ADR applies, and re-run the checks.
+- **`atLeast(version, since)` from `just-standards/sdk/next` takes a list and its meaning changed.** `since` is a
+  release (`'16.0.0'`) or the first prerelease of each channel that had the feature, all of one release
+  (`['15.0.0-canary.171', '15.0.0-rc.1']`). It used to be a plain semver comparison, which orders prereleases by their
+  tag's name (`rc` after `canary`), not by time: `atLeast('15.0.0-rc.1', '15.0.0-canary.171')` was true, though the rc
+  channel was cut months before canary.171 and may lack the feature. Now a prerelease of that release counts only from
+  the first one named for its own channel, and a channel not named never does, so that call is false; a later release
+  (`15.0.1`, `16.0.0`) is still true, and an unknown version still counts as the latest. A single string `since` keeps
+  working. Migration: where a feature arrived in prereleases, pass the first canary and the first rc that had it.
+- **`versionOf(app, co)` from `just-standards/sdk/next` keeps the prerelease tag** of the range it reads
+  (`^15.0.0-canary.53` gives `15.0.0-canary.53`, where it gave `15.0.0`), so a canary or rc app is compared as the
+  prerelease it is. A tag after a partial version (`15-rc`) names no version and is dropped, as before.
+
+### Added
+
+- **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
+  and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`
+  (set by the host) says nothing about production.
+
+### Other changes
+
 - **`refusals: judge` on a browser check** (additive, `item.yml`): the visits of pages that refused the checker (401, 403,
   429) or that a firewall answered with a challenge go to the item's `script` as they came back, for an item whose finding
   is the refusal itself (`ai-visibility/reachable`). Left out (or `error`), such a page is couldn't measure, as before.
@@ -84,9 +137,3 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   `manual` case.
 - **`Outcome.reason`.** `budget` on an `error` when the daily AI budget is spent ("AI checks paused today"),
   `jurisdiction` on an `na` when the item's jurisdiction wasn't detected on the site.
-- **`ai()` refuses an item without `cost: model`** and, on an anonymous scan, checks the daily AI budget before it calls
-  the model.
-- **The private-address guard.** `get`, `timed` and the browser refuse hosts that are, or resolve to, private,
-  loopback, link-local, CGNAT or reserved addresses, on every redirect hop. Tests that serve fixtures on `localhost`
-  set `STANDARDS_PRIVATE_HOSTS=*` (this repo does it in its bunfig.toml test preload); importing the testing helpers
-  never switches the guard off.

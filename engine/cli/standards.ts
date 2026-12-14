@@ -342,7 +342,7 @@ async function main() {
     if (modelWarned.length) {
       const items = new Set(modelWarned.map(finding => finding.item)).size
       console.error(
-        `warning: ${modelWarned.length} model findings on ${items} items: fixtures of packs not verified yet, older fields (standards validate --warnings lists them)`,
+        `warning: ${modelWarned.length} model findings on ${items} items: fixtures of packs not verified yet, the deprecated applies_when.dependency (standards validate --warnings lists them)`,
       )
       if (flags.warnings) console.error(modelWarned.map(finding => `  ${finding.item}: ${finding.problem}`).join('\n'))
     }
