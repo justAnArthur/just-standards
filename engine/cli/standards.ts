@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   BASELINE,
   type CellStatus,
   checkBusiness,
+  capture,
   closeBrowser,
   notApplicable,
   runCheck,
@@ -74,7 +76,8 @@ const USAGE = `standards <command> [options]
         --item <pack/item>…          (default: every ratchet item the asset has)
   status [business…]                 the saved state of every cell
   scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
-                                     --json: the v1 result contract (engine/contract/sample-result.md), --stream: results first
+                                     --json: the v1 result contract (engine/contract/sample-result.md), --stream: results first,
+                                     --screenshot <dir>: desktop.jpg and mobile.jpg of the page above the fold
                                      (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -136,6 +139,7 @@ const { values: flags, positionals } = parseArgs({
     pack: { type: 'string', multiple: true },
     warnings: { type: 'boolean' },
     stream: { type: 'boolean' },
+    screenshot: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -456,7 +460,7 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
  * each result as it lands, then "X of Y met" and what needs a person.
  */
 async function scanUrl(url: string | undefined) {
-  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream]')
+  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream] [--screenshot <dir>]')
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
   await scannable(url).catch(error => {
     throw new RunError((error as Error).message)
@@ -465,6 +469,17 @@ async function scanUrl(url: string | undefined) {
   const packs = await loadPacks([BUNDLED_PACKS])
   const onResult = json ? (flags.stream ? (result: Result) => line({ type: 'result', ...result }) : undefined) : printResult
   try {
+    // the screenshots first, in two page loads of their own (the scan's checks load the page again). One that can't be
+    // taken is said on stderr, never in the result: the result contract carries no picture, and a scan without one is
+    // still the scan
+    if (flags.screenshot !== undefined) {
+      if (!flags.screenshot) throw new RunError('--screenshot needs a folder')
+      await mkdir(flags.screenshot, { recursive: true })
+      for (const viewport of ['desktop', 'mobile'] as const) {
+        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`))
+        if (!shot.written) console.error(`no ${viewport} screenshot: ${shot.reason}`)
+      }
+    }
     const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}) })
     if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
     const { met, of, manual, error } = summary.tally

@@ -1,5 +1,6 @@
 // One headless Chromium per process, shared by every `browser` check: launched on first use, closed when no check has
 // used it for a moment (so a CLI run exits) or by `closeBrowser`.
+import { rm } from 'node:fs/promises'
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -329,6 +330,28 @@ export async function visit(url: string, options: VisitOptions): Promise<Visit> 
   // the page. A second cut stands, and says it was the second.
   const again = await politely(url, () => visitNow(url, options))
   return again.error?.startsWith(CUT) ? { ...again, error: `${again.error}, twice` } : again
+}
+
+/** A screenshot taken, or why there is none. */
+export type Capture = { written: true; path: string } | { written: false; reason: string }
+
+/**
+ * What the page looks like above the fold in `viewport`: a JPEG of the viewport, written to `path`. Nothing is written
+ * when the page couldn't be loaded, answered an error status or a firewall's challenge: a picture of an error or a
+ * challenge page is not the site, so the reason comes back instead. Never throws for the page; a file that can't be
+ * written throws.
+ */
+export async function capture(url: string, viewport: Viewport, path: string): Promise<Capture> {
+  // an earlier picture at `path` would pass for this one when nothing is written
+  await rm(path, { force: true })
+  const seen = await visit(url, { viewport, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
+  if (seen.error) return { written: false, reason: seen.error }
+  if (seen.status === 0) return { written: false, reason: 'the page did not respond' }
+  if (seen.status >= 400) return { written: false, reason: `the page answered ${seen.status}` }
+  if (!(seen.probe instanceof Uint8Array)) return { written: false, reason: 'the browser returned no image' }
+  await Bun.write(path, seen.probe)
+  return { written: true, path }
 }
 
 async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
