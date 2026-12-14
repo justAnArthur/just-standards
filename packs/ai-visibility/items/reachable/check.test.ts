@@ -1,7 +1,10 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { type Context, closeBrowser, type Visit } from 'just-standards/sdk'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { closeBrowser, type Visit } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
-import reachable, { browserAnswer, firewallOf, judge, plainAnswer } from './check.ts'
+import { browserAnswer, judge, plainAnswer, servedThrough } from './check.ts'
 
 setDefaultTimeout(90_000)
 
@@ -12,23 +15,29 @@ describe('one answer', () => {
   test("a browser's challenge is a refusal, named by the firewall the visit saw", () => {
     expect(browserAnswer(visit(403, { challenged: 'Cloudflare' }))).toEqual({ kind: 'refused', said: '403 with a challenge', firewall: 'Cloudflare' })
   })
-  test('a 401, 403 or 429 is a refusal; a 2xx is the page; a 5xx, a 404 or no answer is nothing to judge', () => {
-    for (const status of [401, 403, 429]) expect(browserAnswer(visit(status)).kind).toBe('refused')
+  test('a 401 or 403 is a refusal, a 429 a rate limit; a 2xx is the page; a 5xx, a 404 or no answer is nothing to judge', () => {
+    for (const status of [401, 403]) expect(browserAnswer(visit(status)).kind).toBe('refused')
+    expect(browserAnswer(visit(429)).kind).toBe('limited')
     expect(browserAnswer(visit(200)).kind).toBe('loaded')
     for (const status of [404, 500, 503]) expect(browserAnswer(visit(status)).kind).toBe('broken')
     expect(browserAnswer(visit(0, { error: 'net::ERR_NAME_NOT_RESOLVED' }))).toEqual({ kind: 'broken', said: 'no page (net::ERR_NAME_NOT_RESOLVED)' })
   })
-  test('a plain request names the firewall from its challenge header, else the CDN that answered', () => {
+  test('a plain request names a firewall only from its own header; a CDN is only what the answer was served through', () => {
     expect(plainAnswer(response(403, { 'cf-mitigated': 'challenge', server: 'cloudflare' }))).toEqual({
       kind: 'refused',
       said: '403 with a challenge',
       firewall: 'Cloudflare',
+      via: 'Cloudflare',
     })
-    expect(plainAnswer(response(403, { server: 'AkamaiGHost' }))).toEqual({ kind: 'refused', said: '403', firewall: 'Akamai' })
+    expect(plainAnswer(response(403, { 'x-vercel-mitigated': 'deny' }))).toEqual({ kind: 'refused', said: '403', firewall: "Vercel's firewall" })
+    expect(plainAnswer(response(403, { server: 'AkamaiGHost' }))).toEqual({ kind: 'refused', said: '403', via: 'Akamai' })
+    // the app's own 403 behind Cloudflare is not Cloudflare's
+    expect(plainAnswer(response(403, { server: 'cloudflare' }))).toEqual({ kind: 'refused', said: '403', via: 'Cloudflare' })
     expect(plainAnswer(response(403, { 'x-datadome-cid': 'AHrl' }))).toEqual({ kind: 'refused', said: '403', firewall: 'DataDome' })
-    expect(plainAnswer(response(429))).toEqual({ kind: 'refused', said: '429' })
+    expect(plainAnswer(response(429))).toEqual({ kind: 'limited', said: '429' })
+    expect(plainAnswer(response(429, { 'cf-mitigated': 'challenge' })).kind).toBe('refused')
     expect(plainAnswer(response(200, { server: 'cloudflare' })).kind).toBe('loaded')
-    expect(firewallOf(new Headers({ server: 'nginx' }))).toBeUndefined()
+    expect(servedThrough(new Headers({ server: 'nginx' }))).toBeUndefined()
   })
   test("junk: a challenge served with 200 is the firewall's page, not the site", () => {
     expect(plainAnswer(response(200, { 'x-vercel-mitigated': 'challenge' })).kind).toBe('refused')
@@ -46,6 +55,15 @@ describe('the verdict', () => {
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toStartWith('Cloudflare turned the checker away from / (a browser got 403 with a challenge, a plain request 403)')
   })
+  test('a refusal no firewall claims is the host, served through its CDN', () => {
+    const outcome = judge('/', { kind: 'refused', said: '403' }, { kind: 'refused', said: '403', via: 'Akamai' })
+    expect(outcome).toMatchObject({ state: 'fail' })
+    expect(outcome.evidence).toStartWith('the host (served through Akamai) turned the checker away from /')
+  })
+  test("a rate limit (a 429 without a challenge) is couldn't measure, never not met", () => {
+    expect(judge('/', refusedBy, { kind: 'limited', said: '429' })).toMatchObject({ state: 'error', evidence: expect.stringContaining('rate limited') })
+    expect(judge('/', { kind: 'limited', said: '429' }, loaded).state).toBe('error')
+  })
   test('one refused and the other let in is for a person', () => {
     expect(judge('/', loaded, { kind: 'refused', said: '403' }).state).toBe('manual')
     expect(judge('/', refusedBy, loaded).state).toBe('manual')
@@ -53,10 +71,6 @@ describe('the verdict', () => {
   test("an outage is couldn't measure, never not met", () => {
     expect(judge('/', refusedBy, { kind: 'broken', said: '503' }).state).toBe('error')
     expect(judge('/', { kind: 'broken', said: 'no page (timeout)' }, loaded).state).toBe('error')
-  })
-  test("a site the checker passes with its bypass secret isn't measured", async () => {
-    const ctx = { asset: { id: 'site', kind: 'website', url: 'https://acme.example/', check_bypass: 'acme-bypass' } } as unknown as Context
-    expect(await reachable([visit(200)], ctx)).toMatchObject({ state: 'error' })
   })
 })
 
@@ -76,9 +90,16 @@ const uaRule = serve({
       : new Response('Forbidden', { status: 403 }),
 })
 const down = serve({ '/': () => new Response('Bad gateway', { status: 502 }) })
+// a firewall that lets the checker through with the site's bypass secret only
+const bypassing = serve({
+  '/': request =>
+    request.headers.get('x-standards-check') === 'acme-secret'
+      ? new Response(page, { headers: { 'content-type': 'text/html' } })
+      : new Response('Just a moment...', { status: 403, headers: { 'cf-mitigated': 'challenge' } }),
+})
 
 afterAll(async () => {
-  for (const s of [open, walled, uaRule, down]) s.stop()
+  for (const s of [open, walled, uaRule, down, bypassing]) s.stop()
   await closeBrowser()
 })
 
@@ -96,5 +117,15 @@ describe.if(available)('on a site', () => {
   })
   test('a site that is down is an error, not a refusal', async () => {
     expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({ state: 'error' })
+  })
+  test('a site the checker passes with its bypass secret is for a person to check from outside it', async () => {
+    const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))
+    try {
+      await writeFile(join(wsDir, 'secrets.yml'), 'acme-bypass: acme-secret\n')
+      const outcome = await checkItem('ai-visibility/reachable', bypassing.url('/'), { asset: { check_bypass: 'acme-bypass' }, wsDir })
+      expect(outcome).toMatchObject({ state: 'manual', evidence: expect.stringContaining('bypass secret') })
+    } finally {
+      await rm(wsDir, { recursive: true, force: true })
+    }
   })
 })

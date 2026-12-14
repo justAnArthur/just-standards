@@ -18,7 +18,7 @@ changelog:
   - version: 13
     date: 2026-12-14
     change: added
-    notes: "Added: ai-visibility/reachable (must: the site lets checkers and agents in). The home page is read in the scan's browser and by a plain request; a firewall that refuses or challenges both (401, 403, 429, a Cloudflare or Vercel challenge) is not met, named in the evidence, since it turns away AI agents and crawlers it doesn't recognise the same way, and every other check reads nothing. One refused and the other let in is left to a person; an outage or a timeout is couldn't measure. A site the checker passes with its bypass secret isn't measured. A robots.txt rule stays ai-crawlers'. The engine's browser check gained refusals: judge for it."
+    notes: "Added: ai-visibility/reachable (must: public pages are open to AI agents, verified or not). Most agents browsing for a person aren't verified bots, so a verified-bot allowlist alone doesn't meet it; bot protection stays as rate limits and challenges on sensitive paths. The home page is read in the scan's browser and by a plain request; a refusal or challenge to both (401, 403, a firewall's challenge) is not met, naming the firewall only when its own header says it answered (else the host, served through its CDN). One refused and the other let in is left to a person; a 429 without a challenge, an outage or a timeout is couldn't measure; a site the checker passes with its bypass secret is left to a person. A robots.txt rule stays ai-crawlers'. The engine's browser check gained refusals: judge for it."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive

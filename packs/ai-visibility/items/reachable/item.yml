@@ -1,8 +1,8 @@
 id: reachable
 version: 1
-title: The site lets checkers and agents in
+title: Public pages are open to AI agents, verified or not
 label: reachable
-why: an AI assistant that visits a site for a person, an AI search crawler and a checker all come from cloud addresses; a firewall that answers them 401, 403, 429 or a bot challenge instead of the home page shuts them all out, so the assistant can't read, compare or buy for the person, and every other check reads nothing. Verified crawlers on the firewall's own list may still be let in; agents and tools it doesn't recognise are not
+why: most AI assistants that browse a site for a person today, in a cloud browser or with a plain fetch, are on no firewall's list of verified bots; a public page that answers them 401, 403 or a bot challenge is broken for the visitor who sent them, since the assistant can't read, compare or buy for them, and every other check of the site reads nothing. A verified-bot allowlist lets search crawlers and a few signed agents in, not the rest, so it doesn't meet this alone. Bot protection stays, as rate limits on public pages and challenges on login, checkout, account pages, APIs and forms
 applies_to: [website]
 group: access
 tags: [ai, seo]
@@ -16,32 +16,36 @@ owner_role: engineering
 basis:
   kind: source
   sources:
-    - title: "OpenAI: Help ensure cloud browser access to your site (ChatGPT's agent and your firewall)"
+    - title: "OpenAI: Help ensure cloud browser access to your site (a firewall may block or interrupt ChatGPT's cloud browser visiting for a person)"
       url: "https://developers.openai.com/commerce/agent-access"
       type: official-docs
       section: Ensure reliable site access
     - title: "OpenAI: Overview of OpenAI crawlers (allow OAI-SearchBot and requests from the published IP ranges)"
       url: "https://developers.openai.com/api/docs/bots"
       type: official-docs
-    - title: "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (4xx, 429)"
+    - title: "Google Crawling Infrastructure: How HTTP status codes affect Google's crawlers (content of a 4xx answer is ignored; 429)"
       url: "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes"
       type: official-docs
-    - title: "Cloudflare: Verified bots (and AI Crawler and Agent access policies)"
+    - title: "Cloudflare: Verified bots (a list bots apply to, a complement to an open site)"
       url: "https://developers.cloudflare.com/bots/concepts/bot/verified-bots/"
       type: official-docs
-    - title: "Vercel: Attack Challenge Mode (known bots are allowed through)"
+    - title: "Cloudflare: Bot Fight Mode (challenges traffic matching known bots; WAF rules can't skip it)"
+      url: "https://developers.cloudflare.com/bots/get-started/bot-fight-mode/"
+      type: official-docs
+      section: Limitations
+    - title: "Vercel: Attack Challenge Mode (every visitor challenged, known bots let through)"
       url: "https://vercel.com/docs/vercel-firewall/attack-challenge-mode"
       type: official-docs
   practice:
-    why: The sources say a firewall that blocks agents and crawlers keeps them from the site, and how to let the verified ones in; that a refusal to both the checker's browser and its plain request, from its address, is the refusal an unrecognised agent gets is ours.
+    why: "Ours, not the sources': the standard holds public pages open to unverified automated readers, not only to verified bots, because most agents browsing for people aren't verified; and a refusal or challenge to both the checker's browser and its plain request, neither verified nor signed, stands for what such an agent gets. It is a must as broken for visitors: the agents and assistants acting for them can't use the site."
 runs_on: anonymous
 cost: free
 interval: daily
 manual:
-  - "whether the firewall lets the verified crawlers and signed agents in (Googlebot, OAI-SearchBot, ChatGPT's agent): they come from addresses and with signatures the checker can't send"
+  - "what the public pages give an agent from other addresses and networks: the check reads the home page from the checker's address only"
 check:
   # the home page in the scan's browser (shared with the other browser items) and a plain request; both refused or
-  # challenged is not met, both loading is met, one of each is for a person, an outage is couldn't measure
+  # challenged is not met, both loading is met, one of each is for a person, a rate limit or an outage is couldn't measure
   kind: browser
   pages: [/]
   viewport: desktop

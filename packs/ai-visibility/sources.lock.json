@@ -6,6 +6,13 @@
       "ai-visibility/reachable"
     ]
   },
+  "https://developers.cloudflare.com/bots/get-started/bot-fight-mode/": {
+    "sha256": "f689ae323f11744edd0c9c65e268444a57b15cd6c7d913ce52f690e7f0ec3fc5",
+    "checked_at": "2026-12-14T09:00:42.542Z",
+    "items": [
+      "ai-visibility/reachable"
+    ]
+  },
   "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers": {
     "sha256": "2289a6e7fe45ab9457292d2a1d5f86279d6f4a793275fb686dcce33fbe910497",
     "checked_at": "2026-12-12T17:06:08.809Z",
