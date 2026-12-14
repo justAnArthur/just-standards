@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { placeholder } from './secrets.ts'
+import { literal, placeholder, placeholderHost, realPassword, urlPasswords } from './secrets.ts'
 
 /** Random-looking characters from a seeded generator: the same on every run, built here so the repo holds no key. */
 function randomRun(seed: number, length: number) {
@@ -15,6 +15,7 @@ const MARKERS = [
   'XXXX',
   'your',
   'YOUR',
+  'Your',
   'changeme',
   'change',
   'example',
@@ -29,73 +30,127 @@ const MARKERS = [
   'here',
   '...',
   '0000',
+  '123456',
 ]
+const holds = (values: string[], expected: boolean, markers: string[] = []) => {
+  for (const value of values) expect([value, placeholder(value, markers)]).toEqual([value, expected])
+}
 
 // The fail-open this guards against: a marker read anywhere in a value made a random key that spelled one a placeholder.
 test('a random secret that spells a marker word is a secret, wherever the word sits', () => {
   for (const [i, word] of MARKERS.entries()) {
     const head = randomRun(i + 1, 12)
     const tail = randomRun(i + 101, 12)
-    for (const value of [
-      ['sk', 'live', `${head}${word}${tail}`].join('_'),
-      `${head}${word}${tail}`,
-      `${word}${head}${tail}`,
-      `${head}${tail}${word}`,
-      ['re', `${head}${word}${tail}`].join('_'),
-    ])
-      expect([value, placeholder(value)]).toEqual([value, false])
+    holds(
+      [
+        ['sk', 'live', `${head}${word}${tail}`].join('_'),
+        `${head}${word}${tail}`,
+        `${word}${head}${tail}`,
+        `${head}${tail}${word}`,
+        ['re', `${head}${word}${tail}`].join('_'),
+      ],
+      false,
+    )
   }
+  // a marker counts as a whole word, never inside one
+  holds(['there', 'yourkeyhere', 'Example_Real_Pass_99'], false)
 })
 
 test('a placeholder is told by its whole shape', () => {
-  const shapes = [
-    '',
-    '  ',
-    'x',
-    'xxx',
-    'XXXXXXXX',
-    '***',
-    '...',
-    '-',
-    '0000',
-    'changeme',
-    'change-me',
-    'CHANGE_ME',
-    'your-api-key',
-    'your_api_key_here',
-    'YOUR_SECRET_KEY',
-    'yourkeyhere',
-    'put-your-token-here',
-    'replace_with_your_key',
-    '<your-key>',
-    '<token>',
-    '<from the provider dashboard>',
-    '[YOUR-TOKEN]',
-    '{your-key}',
-    '"your-key"',
-    '${API_KEY}',
-    '{{ secrets.API_KEY }}',
-    '$API_KEY',
-    '%API_KEY%',
-    '$(cat /run/secrets/key)',
-    'process.env.API_KEY',
-    '{env:API_KEY}',
-    ['sk', 'test', 'x'.repeat(24)].join('_'),
-    ['sk', 'live', 'X'.repeat(24)].join('_'),
-    ['sk', 'test', 'your', 'key', 'here'].join('_'),
-    ['re', 'your', 'key', 'here'].join('_'),
-    ['sk', 'live', '${STRIPE_KEY}'].join('_'),
-    ['pk', 'test', '1234567890'].join('_'),
-    'redacted',
-    'TODO',
-    'dummy-secret',
-    'example-token-123',
-  ]
-  for (const value of shapes) expect([value, placeholder(value)]).toEqual([value, true])
+  holds(
+    [
+      '',
+      '  ',
+      'x',
+      'xxx',
+      'XXXXXXXX',
+      '***',
+      '...',
+      '-',
+      '0000',
+      'changeme',
+      'change-me',
+      'ChangeMe',
+      'CHANGE_ME',
+      'your-api-key',
+      'your_api_key_here',
+      'YOUR_SECRET_KEY',
+      'put-your-token-here',
+      'replace_with_your_key',
+      '<your-key>',
+      '<token>',
+      '<from the provider dashboard>',
+      '[YOUR-TOKEN]',
+      '{your-key}',
+      '"your-key"',
+      '${API_KEY}',
+      '${API_KEY:-}',
+      '${API_KEY:-your-key-here}',
+      '{{ secrets.API_KEY }}',
+      '$API_KEY',
+      '%API_KEY%',
+      '$(cat /run/secrets/key)',
+      'process.env.API_KEY',
+      '{env:API_KEY}',
+      ['sk', 'test', 'x'.repeat(24)].join('_'),
+      ['sk', 'live', 'X'.repeat(24)].join('_'),
+      ['sk', 'test', 'your', 'key', 'here'].join('_'),
+      ['re', 'your', 'key', 'here'].join('_'),
+      ['sk', 'live', '${STRIPE_KEY}'].join('_'),
+      ['pk', 'test', '1234567890'].join('_'),
+      'redacted',
+      'TODO',
+      'dummy-secret',
+      'example-token-123',
+      // honest placeholders of real projects: English words, a short number among them
+      'your-super-secret-jwt-token-with-at-least-32-characters-long',
+      'your-32-character-secret-goes-here',
+      'your-github-personal-access-token',
+      'replace-with-a-long-random-string',
+      'change-this-secret-in-production',
+      'Dev-Secret-Change-In-Production',
+      'supersecret-change-in-production-1',
+    ],
+    true,
+  )
+  holds(['LocalDevelopmentSecretKey', 'local-test-secret'], true, ['local'])
 })
 
-test('words alone are not a placeholder without one that says so; a caller adds its own', () => {
-  for (const value of ['secret', 'password', 'mypassword', 'sk_live', 'test-key', 'api-token']) expect([value, placeholder(value)]).toEqual([value, false])
-  expect(placeholder('local-test-secret', ['local', 'test'])).toBe(true)
-  expect(placeholder(`local${randomRun(9, 24)}`, ['local'])).toBe(false)
+test('words or a short number alone are no placeholder: one word must say it is a blank', () => {
+  holds(['secret', 'password', 'mypassword', 'sk_live', 'test-key', 'api-token', 'LocalDevelopmentSecretKey'], false)
+  holds(['Secret-123', 'pass-123', 'db_password_456', 'App-Secret-321', 'Access-Token-890', '123', '84629175'], false)
+  holds([`local${randomRun(9, 24)}`], false, ['local'])
+})
+
+test('a shell default is read as the value it is', () => {
+  const key = ['sk', 'live', randomRun(3, 24)].join('_')
+  expect(literal(`\${STRIPE_KEY:-${key}}`)).toBe(key)
+  for (const form of [':-', '-', ':=', '=']) holds([`\${STRIPE_KEY${form}${key}}`, `\${TOKEN${form}${randomRun(4, 24)}}`], false)
+})
+
+test('a URL password: a placeholder, local or an obvious fake on reserved or placeholder hosts is none; a strong one on any host counts', () => {
+  const real = (url: string) => urlPasswords(url, true).some(realPassword)
+  const strong = randomRun(5, 20)
+  for (const url of [
+    'postgres://user:password@db.example.com:5432/app',
+    'postgres://app:your_password@db.acme.io/app',
+    'postgres://app:${DB_PASSWORD}@db.acme.io/app',
+    `postgres://app:${strong}@localhost:5432/app`,
+    `postgres://app:${strong}@supabase_db:5432/postgres`,
+    `postgres://app:${strong}@my-compose-db:5432/app`,
+    'postgresql://neondb_owner:npg_xxxxxxxxxxxx@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb',
+    'postgresql://alex:pass@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/dbname',
+    'postgres://app:pass@HOST.neon.tech/app',
+  ])
+    expect([url, real(url)]).toEqual([url, false])
+  for (const url of [
+    `postgres://app:${strong}@db.example.com:5432/app`,
+    'postgres://app:Secret-123@prod.acme.io/app',
+    'postgres://app:pass@db.acme.io/app',
+    `postgres://app:\${DB_PASSWORD:-${strong}}@db.acme.io/app`,
+    `smtp://mailer:${strong}@smtp.acme.io:587`,
+  ])
+    expect([url, real(url)]).toEqual([url, true])
+  expect(['ep-xxx-xxx-123456.aws.neon.tech', 'HOST.neon.tech', 'your-db.acme.io'].every(placeholderHost)).toBe(true)
+  expect(['ep-cool-darkness-a1b2c3.aws.neon.tech', 'db.example.com', 'prod.acme.io'].some(placeholderHost)).toBe(false)
 })

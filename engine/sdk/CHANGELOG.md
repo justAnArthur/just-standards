@@ -51,10 +51,14 @@ loses results. Do the migration step before you upgrade.
 
 ### Added
 
-- **`placeholder(value, markers?)` from `just-standards/sdk/secrets`** (additive): whether a config or example value
-  is a blank to fill by its whole shape (empty; `${VAR}`, `<your key>`; or only blank-filling words, fill characters
-  such as `xxxx` and punctuation, with one that says it is a blank), never by a word inside it, so a random secret that
-  spells `your` or `xxx` is a secret. `markers` adds words the caller reads as a blank.
+- **`just-standards/sdk/secrets`** (additive), for checks that read config and example files. `placeholder(value,
+  markers?)`: whether a value is a blank to fill by its whole shape (empty; `${VAR}`, `<your key>`; or only words, short
+  numbers, fill characters such as `xxxx` and punctuation, with one whole word or fill that says it is a blank:
+  `your-32-character-secret-goes-here`, `sk_test_xxxxxxxx`), never by a word inside a random run, and never in a
+  password policy's shape (`Example_Real_Pass_99`); `markers` adds words the caller reads as a blank. `literal(value)`:
+  a shell default (`${VAR:-x}`) read as its value `x`. `urlPasswords(line, any?)` and `realPassword`: the passwords in
+  database URLs (any scheme with `any`) and whether one may be real (not a placeholder, not on local or compose hosts
+  only, not an obvious fake on reserved or placeholder hosts only); `reservedHost`, `placeholderHost`, `madeUpPassword`.
 - **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
   and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`
   (set by the host) says nothing about production.
