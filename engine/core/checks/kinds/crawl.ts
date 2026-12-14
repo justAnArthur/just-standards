@@ -1,4 +1,4 @@
-import { refused, sameUrl } from '../expect.ts'
+import { reasonOf, refused, sameUrl } from '../expect.ts'
 import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -27,13 +27,14 @@ async function unlisted(page: Page, disallowed: string[]) {
 }
 
 export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const pages = await crawl(asset.url, check.pages)
   const home = pages[0]
-  if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 500) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (!home || home.status === 0)
+    return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
+  if (home.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${home.url} answered ${home.status}` }
   if (refused(home.status, home.headers))
-    return { state: 'error', evidence: `${home.url} answered ${home.status}: the host refused the checker, so no page was read` }
+    return { state: 'error', reason: 'refused', evidence: `${home.url} answered ${home.status}: the host refused the checker, so no page was read` }
 
   const failures: string[] = []
   // a page that refused the checker wasn't read: it leaves the sample, named in the evidence, and fails nothing
@@ -60,7 +61,7 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
       try {
         failure = await expectOne(expect, page, page.html, page.final)
       } catch (error) {
-        if (error instanceof Unverifiable) return { state: 'error', evidence: error.message }
+        if (error instanceof Unverifiable) return { state: 'error', reason: 'refused', evidence: error.message }
         throw error
       }
       if (failure) failures.push(`${pathOf(page.url)}: ${failure.replace(` on ${page.final}`, '')}`)

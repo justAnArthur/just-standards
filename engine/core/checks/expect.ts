@@ -1,5 +1,17 @@
-import type { Follow, ValueAssertion } from '../workspace/index.ts'
-import { assertPublic, guarding, guardProxy, imageSize, KIND_OF, REFUSED_HEADER, shownOn, sniff, Unverifiable, videoInfo } from './web/index.ts'
+import type { CouldntMeasureReason, Follow, ValueAssertion } from '../workspace/index.ts'
+import {
+  assertPublic,
+  guarding,
+  guardProxy,
+  imageSize,
+  KIND_OF,
+  PrivateAddressError,
+  REFUSED_HEADER,
+  shownOn,
+  sniff,
+  Unverifiable,
+  videoInfo,
+} from './web/index.ts'
 import { env } from '../env/index.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
@@ -243,6 +255,28 @@ export async function timed(url: string, init: RequestInit = {}): Promise<{ resp
   }
 }
 
+/** Errors `get` and `timed` threw for a request the site didn't answer for, with why (`whyUnanswered`). */
+const unanswered = new WeakMap<object, CouldntMeasureReason>()
+
+/** `error`, marked as a request the site didn't answer for, for `reason`. */
+function marked<E>(error: E, reason: CouldntMeasureReason): E {
+  if (typeof error === 'object' && error !== null) unanswered.set(error, reason)
+  return error
+}
+
+/**
+ * Why `get` or `timed` threw, as a couldn't-measure reason: `unavailable` when the site didn't answer (fetch failed: a
+ * network error, a timeout; endless redirects; a name that doesn't resolve), `refused` for a deployment behind Vercel's
+ * sign-in. Undefined for anything else the engine can't pin on the site, the guard refusing a private address included.
+ */
+export function whyUnanswered(error: unknown): CouldntMeasureReason | undefined {
+  if (error instanceof PrivateAddressError) return error.address === 'no address' ? 'unavailable' : undefined
+  return typeof error === 'object' && error !== null ? unanswered.get(error) : undefined
+}
+
+/** `{ reason }` to spread into an outcome, or nothing when the reason isn't known. */
+export const reasonOf = (reason: CouldntMeasureReason | undefined) => (reason ? { reason } : {})
+
 /**
  * The response, as sent. A checked site's page that follows its redirects to Vercel's sign-in throws: the checks would
  * grade the sign-in page, not the site. A request that handles redirects itself (`redirect: 'manual'`) sees the 3xx.
@@ -251,8 +285,11 @@ export async function get(url: string, init: RequestInit = {}) {
   const { response } = await timed(url, init)
   if ((init.redirect ?? 'follow') === 'follow' && isSite(new URL(local(url)).origin) && VERCEL_LOGIN.test(response.url)) {
     await response.body?.cancel()
-    throw new Error(
-      `${url} is behind Vercel Deployment Protection: the checks would grade its sign-in page; give them a protection bypass or check the public domain`,
+    throw marked(
+      new Error(
+        `${url} is behind Vercel Deployment Protection: the checks would grade its sign-in page; give them a protection bypass or check the public domain`,
+      ),
+      'refused',
     )
   }
   return response
@@ -303,7 +340,10 @@ async function send(target: string, init: RequestInit) {
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
-    const guard = await guardedHop(url)
+    // a host whose name doesn't resolve has no site to answer; the guard refusing a private address is the guard's
+    const guard = await guardedHop(url).catch(error => {
+      throw (error as { syscall?: string }).syscall === 'getaddrinfo' ? marked(error, 'unavailable') : error
+    })
     const extra = headersFor(url)
     const manual = follows && (!!extra || !!guard.proxy)
     const response = await guardRefusal(
@@ -314,12 +354,14 @@ async function send(target: string, init: RequestInit) {
         headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
         signal,
         ...guard,
+      }).catch(error => {
+        throw marked(error, 'unavailable')
       }),
     )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
     if (!next) return response
     await response.body?.cancel()
-    if (hop >= MAX_REDIRECTS) throw new Error(`${target} redirects more than ${MAX_REDIRECTS} times`)
+    if (hop >= MAX_REDIRECTS) throw marked(new Error(`${target} redirects more than ${MAX_REDIRECTS} times`), 'unavailable')
     // as fetch does: a 303, and a 301 or 302 of a POST, is followed with a GET
     const method = (request.method ?? 'GET').toUpperCase()
     if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {

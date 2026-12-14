@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { get, local, sameUrl } from '../expect.ts'
+import { get, local, sameUrl, whyUnanswered } from '../expect.ts'
+import type { CouldntMeasureReason } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
 const CHILD_SITEMAPS = 5
@@ -75,6 +76,8 @@ export interface Page {
   /** The HTML as the server sent it, before any script runs: what a crawler that runs none reads. */
   sent: string
   error?: string
+  /** For a page that got no answer (status 0): why, when the engine can tell (`whyUnanswered`). */
+  unanswered?: CouldntMeasureReason
   /** How the crawl came to it: the home page, the sitemap, or a link on another page. */
   via?: 'home' | 'sitemap' | 'link'
   /** The sitemap lists it; undefined when the site has no sitemap. */
@@ -88,7 +91,18 @@ async function fetchPage(url: string, via: Page['via']): Promise<Page> {
     if (!sent) await response.body?.cancel()
     return { url, final: response.url || url, status: response.status, headers: response.headers, html: streamed(sent), sent, via }
   } catch (error) {
-    return { url, final: url, status: 0, headers: new Headers(), html: '', sent: '', error: (error as Error).message, via }
+    const unanswered = whyUnanswered(error)
+    return {
+      url,
+      final: url,
+      status: 0,
+      headers: new Headers(),
+      html: '',
+      sent: '',
+      error: (error as Error).message,
+      ...(unanswered ? { unanswered } : {}),
+      via,
+    }
   }
 }
 

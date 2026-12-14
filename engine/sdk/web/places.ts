@@ -1,7 +1,7 @@
 // What the local-business items share: a page's visible text and links, its JSON-LD, phone numbers and addresses compared
 // loosely, the locations the business context lists, and one survey per site of the pages where locations are told.
 import { join } from 'node:path'
-import { type Context, decode, get, isPreview, local, resolve, select, sitemapOf, sitemapPages, streamed } from '../../core/checks/index.ts'
+import { type Context, decode, get, isPreview, local, refused, resolve, select, sitemapOf, sitemapPages, streamed } from '../../core/checks/index.ts'
 import { CONTACT, hostOf, linksOf, pathOf, pick, type Link } from './links.ts'
 
 export { pathOf } from './links.ts'
@@ -551,5 +551,7 @@ export const describe = (place: Place) => `${place.name || '(no name)'}${place.s
 export async function unreachable(ctx: Context) {
   const home = await page(ctx.asset.url as string)
   const why = home.status === 0 ? 'did not respond' : home.status === 200 ? 'answered 200 without HTML' : `answered ${home.status}`
-  return { state: 'error' as const, evidence: `${ctx.asset.url} ${why}` }
+  // an error status is the site's: a refusal, or a page it didn't serve; no answer or no HTML can't be told apart here
+  const reason = home.status === 0 || home.status === 200 ? undefined : refused(home.status, home.headers) ? ('refused' as const) : ('unavailable' as const)
+  return { state: 'error' as const, ...(reason ? { reason } : {}), evidence: `${ctx.asset.url} ${why}` }
 }

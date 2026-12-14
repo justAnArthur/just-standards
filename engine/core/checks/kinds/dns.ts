@@ -32,7 +32,7 @@ export async function lookup(name: string, type: DnsType): Promise<string[]> {
 }
 
 export async function dns(check: DnsCheck, { asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const domain = domainOf(asset.url)
   const failures: string[] = []
   const seen: string[] = []
@@ -42,7 +42,7 @@ export async function dns(check: DnsCheck, { asset }: Context): Promise<Outcome>
     try {
       values = await lookup(name, record.type)
     } catch (error) {
-      return { state: 'error', evidence: `DNS lookup of ${record.type} ${name} failed: ${(error as Error).message}` }
+      return { state: 'error', reason: 'error', evidence: `DNS lookup of ${record.type} ${name} failed: ${(error as Error).message}` }
     }
     const label = `${record.type} ${name}`
     if (values.length === 0) {

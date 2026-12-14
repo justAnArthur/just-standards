@@ -62,19 +62,21 @@ function whoOf(browser: Answer, plain: Answer) {
  * real browser and a plain fetch alike, as it does an AI agent browsing for a person that isn't on a verified list. One
  * refused and the other let in is a person's to look at: a rule on the checker's user agent, or a challenge a browser
  * solves and a fetch can't, isn't every agent shut out. A rate limit, an outage or a timeout says nothing about the
- * site's policy: couldn't measure, never met, never not met.
+ * site's policy: couldn't measure, never met, never not met, with the reason (`refused` for the rate limit, `unavailable`
+ * for a reader that got no page).
  */
 export function judge(path: string, browser: Answer, plain: Answer): Outcome {
   const both = `a browser got ${browser.said}, a plain request ${plain.said}`
   if (browser.kind === 'loaded' && plain.kind === 'loaded') return { state: 'pass', evidence: `${path} loads for the checker: ${both}` }
-  if (browser.kind === 'limited' || plain.kind === 'limited') return { state: 'error', evidence: `${path} was rate limited (${both}): try again later` }
+  if (browser.kind === 'limited' || plain.kind === 'limited')
+    return { state: 'error', reason: 'refused', evidence: `${path} was rate limited (${both}): try again later` }
   if (browser.kind === 'refused' && plain.kind === 'refused')
     return {
       state: 'fail',
       evidence: `${whoOf(browser, plain)} turned the checker away from ${path} (${both}), as it turns away AI agents that browse for a person without being on a verified list: they can't read the site; verified crawlers and visitors' own browsers may still get through`,
     }
   if (browser.kind === 'broken' || plain.kind === 'broken')
-    return { state: 'error', evidence: `${path} couldn't be read (${both}): that is the site or the network, not its bot protection` }
+    return { state: 'error', reason: 'unavailable', evidence: `${path} couldn't be read (${both}): that is the site or the network, not its bot protection` }
   const [shut, open] = browser.kind === 'refused' ? ['a browser', 'a plain request'] : ['a plain request', 'a browser']
   return {
     state: 'manual',
@@ -87,7 +89,7 @@ export function judge(path: string, browser: Answer, plain: Answer): Outcome {
  * challenges both turns away the AI agents that browse for people today, and every other check of the site reads nothing.
  */
 export default async function reachable(visits: Visit[], { asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   // the checker's requests carry this site's bypass secret: its firewall lets them through, as it doesn't an agent
   if (bypassed(asset.url))
     return {
@@ -95,7 +97,7 @@ export default async function reachable(visits: Visit[], { asset }: Context): Pr
       evidence: `the checker passes this site's firewall with its bypass secret, so it can't see what an agent without it gets: a person checks the home page from outside the bypass (a cloud address, no x-standards-check header)`,
     }
   const home = visits[0]
-  if (!home) return { state: 'error', evidence: `${asset.url} wasn't visited` }
+  if (!home) return { state: 'error', reason: 'error', evidence: `${asset.url} wasn't visited` }
   let plain: Answer
   try {
     const response = await get(asset.url)

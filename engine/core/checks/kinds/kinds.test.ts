@@ -237,6 +237,7 @@ describe("a website's check_bypass secret", () => {
     const outcome = await run(check, asset({ id: 'third', check_bypass: 'third-bypass' }), wsDir)
     expect(outcome).toEqual({
       state: 'error',
+      reason: 'prerequisite',
       evidence: `no secret third-bypass: set STANDARDS_SECRET_THIRD_BYPASS or put it in ${join(wsDir, 'secrets.yml')}`,
     })
   })

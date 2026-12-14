@@ -1,5 +1,5 @@
-import { type Outcome, secretOf } from '../../workspace/index.ts'
-import { checkedSite } from '../expect.ts'
+import { ConfigError, type Outcome, secretOf } from '../../workspace/index.ts'
+import { checkedSite, whyUnanswered } from '../expect.ts'
 import { ai } from './ai.ts'
 import { browserCheck } from './browser.ts'
 import type { Context } from '../context.ts'
@@ -36,7 +36,10 @@ async function dispatch(ctx: Context): Promise<Outcome> {
   } catch (error) {
     // the daily AI budget is spent: only the AI-judged items pause, and say why
     if (error instanceof AiBudgetSpent) return { state: 'error', reason: 'budget', evidence: error.message }
-    return { state: 'error', evidence: (error as Error).message }
+    // the workspace's config (a secret it names but doesn't give) is missing; a request the site didn't answer for says
+    // so; anything else a check throws is the check failing
+    const reason = error instanceof ConfigError ? 'prerequisite' : (whyUnanswered(error) ?? 'error')
+    return { state: 'error', reason, evidence: (error as Error).message }
   }
 }
 

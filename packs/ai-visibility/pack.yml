@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 13
+version: 14
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -15,6 +15,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 14
+    date: 2026-12-14
+    change: editorial
+    notes: "ai-visibility/reachable says why it couldn't measure, in the result's reason: refused for a rate limit (a 429 without a challenge), unavailable when a reader got no page (an outage, a timeout, an error status that isn't a refusal). States and evidence are unchanged."
   - version: 13
     date: 2026-12-14
     change: added

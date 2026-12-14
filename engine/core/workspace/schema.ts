@@ -695,10 +695,29 @@ export type Worker = z.infer<typeof Worker>
 export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
 
 /**
- * Why a result is what it is, where its state alone doesn't say: `budget`, an `error` because the daily AI budget is
- * spent ("AI checks paused today"); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.
+ * Why an `error` result couldn't be measured, where the engine knows; a result whose cause it can't tell has none. The
+ * v1 scan result carries it as `reason` on a `couldnt_measure` finding (engine/contract/sample-result.md), so a host
+ * reads it instead of the evidence's wording.
+ *
+ * - `budget`: an AI-judged item paused because the daily AI budget is spent ("AI checks paused today"); our limit, not
+ *   the site.
+ * - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot
+ *   challenge (Vercel, Cloudflare), or a deployment behind Vercel's sign-in.
+ * - `unavailable`: the site didn't serve the page: no answer (a network error, a timeout, a name that doesn't resolve,
+ *   endless redirects), a server error (5xx), or another error status that isn't a refusal.
+ * - `prerequisite`: something the check needs is missing on the checker's side: the asset has no url, repo or local
+ *   checkout; Claude Code isn't installed; PageSpeed Insights needs a key; the item's check is incomplete.
+ * - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over
+ *   HTTPS) failed, or the AI judge's answer can't be relied on.
  */
-export type Reason = 'budget' | 'jurisdiction'
+export const CouldntMeasureReason = z.enum(['budget', 'refused', 'unavailable', 'prerequisite', 'error'])
+export type CouldntMeasureReason = z.infer<typeof CouldntMeasureReason>
+
+/**
+ * Why a result is what it is, where its state alone doesn't say: for an `error`, why it couldn't be measured
+ * (CouldntMeasureReason); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.
+ */
+export type Reason = CouldntMeasureReason | 'jurisdiction'
 
 /** One thing a check counted against the asset: a file, and the rule or measure it broke there. */
 export interface Finding {

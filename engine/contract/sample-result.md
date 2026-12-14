@@ -12,6 +12,19 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
 - `findings`: sorted by area, then not met, couldn't measure, needs a manual review, met; must-haves first. Each has `item`, `title`,
   `area`, `severity` (must, should, nice), `state` (`met`, `not_met`, `manual`, `couldnt_measure`), `evidence` (quoted from the site),
   `basis` (typed sources, or a practice with its why) and, when not met, `fix_prompt` (the text to paste into a coding agent).
+- `reason` (additive to v1, optional): on a `couldnt_measure` finding, why it couldn't be measured, where the engine knows; absent
+  on every other finding and when the cause is unknown, so a v1 reader that ignores unknown keys keeps working. Hosts read it
+  instead of the evidence's wording. `CouldntMeasureReason` in `just-standards/schema` is its zod enum:
+  - `budget`: an AI-judged item paused because the AI budget is spent; the checker's limit, not the site.
+  - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot challenge,
+    or a deployment behind Vercel's sign-in.
+  - `unavailable`: the site didn't serve the page: no answer (a network error, a timeout, a name that doesn't resolve, endless
+    redirects), a server error (5xx), or another error status that isn't a refusal.
+  - `prerequisite`: something the check needs is missing on the checker's side (an asset's url, repo or checkout; Claude Code;
+    a PageSpeed Insights key; an incomplete item).
+  - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over HTTPS)
+    failed, or the AI judge's answer couldn't be relied on.
+  A host that validates strictly (unknown keys refused) adds the optional key before it upgrades to an engine that emits it.
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
 

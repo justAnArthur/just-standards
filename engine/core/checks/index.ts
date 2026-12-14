@@ -41,6 +41,8 @@ export {
   timed,
   turnedAway,
   wasRetried,
+  reasonOf,
+  whyUnanswered,
 } from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export type { DnsType } from './kinds/index.ts'

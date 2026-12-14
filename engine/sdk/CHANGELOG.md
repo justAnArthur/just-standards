@@ -51,6 +51,17 @@ loses results. Do the migration step before you upgrade.
 
 ### Added
 
+- **A couldn't-measure result says why** (additive). `Outcome.reason` and `Result.reason` gain `refused`, `unavailable`,
+  `prerequisite` and `error` beside `budget` (`CouldntMeasureReason`, a zod enum in `just-standards/schema`, its type in
+  `just-standards/sdk`); `jurisdiction` stays the `na` reason. The engine's runners (http, crawl, browser, dns, psi, repo,
+  github, ai, the ratchet), the SDK's `homePage`, `htmlPages`, `unreachable` (places), `checkout` and `needsLocal`, and
+  `ai-visibility/reachable` set it where they know the cause; a check that throws gets `error`, or `unavailable` /
+  `refused` when it threw because the site didn't answer. `whyUnanswered(error)` (`just-standards/sdk`) tells a pack
+  which, for an error `get` or `timed` threw; a crawled `Page` carries it as `unanswered`. The v1 scan result
+  (`standards scan --json`) adds it as an optional `reason` on a `couldnt_measure` finding (engine/contract/sample-result.md):
+  states, evidence and the rest of the shape are unchanged, no v2. A pack's own `error` outcomes may set `reason` too;
+  one that doesn't leaves the key out rather than guessing.
+
 - **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
   and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`
   (set by the host) says nothing about production.

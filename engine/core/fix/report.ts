@@ -1,7 +1,17 @@
 // The scan result as the website reads it: the frozen v1 contract (engine/contract/sample-result.md). The engine's states
 // stay pass, fail, manual, error and na (R15); this maps them to the words a report shows, and gives every finding
 // not met the fix prompt `standards prompt` would.
-import { BUNDLED_PACKS, type Area, type Basis, type Business, type LoadedItem, type LoadedPack, type Result, type Severity } from '../workspace/index.ts'
+import {
+  BUNDLED_PACKS,
+  type Area,
+  type Basis,
+  type Business,
+  CouldntMeasureReason,
+  type LoadedItem,
+  type LoadedPack,
+  type Result,
+  type Severity,
+} from '../workspace/index.ts'
 import { EU_MEMBERS, type JurisdictionFound, type ScanSummary } from '../checks/index.ts'
 import { fixPrompt } from './prompt.ts'
 
@@ -41,6 +51,11 @@ export interface Finding {
   severity: Severity
   state: FindingState
   evidence: string
+  /**
+   * Couldn't measure only, and only where the engine knows why (CouldntMeasureReason): `budget`, `refused`,
+   * `unavailable`, `prerequisite` or `error`. Additive to v1: absent on every other finding and when the cause is unknown.
+   */
+  reason?: CouldntMeasureReason
   basis: Basis
   checked_at: string
   /** when not met: the brief to paste into a coding agent */
@@ -75,6 +90,12 @@ export interface ScanReport {
 
 const findingState = (state: Result['state']): FindingState | undefined =>
   state === 'pass' ? 'met' : state === 'fail' ? 'not_met' : state === 'manual' ? 'manual' : state === 'error' ? 'couldnt_measure' : undefined
+
+/** A couldn't-measure result's reason for the contract: `jurisdiction` belongs to `na` and is never a finding's. */
+const measureReason = (result: Result) => {
+  const parsed = CouldntMeasureReason.safeParse(result.reason)
+  return parsed.success ? { reason: parsed.data } : {}
+}
 
 const region = new Intl.DisplayNames('en', { type: 'region' })
 const languageName = new Intl.DisplayNames('en', { type: 'language' })
@@ -197,6 +218,7 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
       severity: item.severity,
       state,
       evidence: result.evidence,
+      ...(state === 'couldnt_measure' ? measureReason(result) : {}),
       basis: basisOf(item),
       checked_at: result.checked_at,
       ...(state === 'not_met' ? { fix_prompt: await prompt(item.key) } : {}),

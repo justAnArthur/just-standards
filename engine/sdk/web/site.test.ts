@@ -19,10 +19,17 @@ describe('homePage', () => {
     expect(await (page as Response).text()).toContain('<title>Home</title>')
   })
   test('an error for another status, the firewall, no answer or no url', async () => {
-    expect(await homePage(web.ctx('/broken'))).toEqual({ state: 'error', evidence: `${web.url}/broken answered 500` })
-    expect(await homePage(web.ctx('/blocked'))).toEqual({ state: 'error', evidence: 'the host answered 429 (rate limited) instead of the page' })
-    expect((await homePage({ asset: { id: 'x', kind: 'website', url: 'http://localhost:1' } })) as object).toMatchObject({ state: 'error' })
-    expect(await homePage({ asset: { id: 'x', kind: 'website' } })).toEqual({ state: 'error', evidence: 'asset x has no url' })
+    expect(await homePage(web.ctx('/broken'))).toEqual({ state: 'error', reason: 'unavailable', evidence: `${web.url}/broken answered 500` })
+    expect(await homePage(web.ctx('/blocked'))).toEqual({
+      state: 'error',
+      reason: 'refused',
+      evidence: 'the host answered 429 (rate limited) instead of the page',
+    })
+    expect((await homePage({ asset: { id: 'x', kind: 'website', url: 'http://localhost:1' } })) as object).toMatchObject({
+      state: 'error',
+      reason: 'unavailable',
+    })
+    expect(await homePage({ asset: { id: 'x', kind: 'website' } })).toEqual({ state: 'error', reason: 'prerequisite', evidence: 'asset x has no url' })
   })
 })
 

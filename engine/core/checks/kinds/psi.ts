@@ -59,7 +59,7 @@ function ask(query: URLSearchParams) {
 const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`)
 
 export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const page = resolve(check.path, asset.url)
   const query = new URLSearchParams({ url: page, strategy: check.strategy, category: 'performance' })
   const key = await keyOf(wsDir)
@@ -72,13 +72,14 @@ export async function psi(check: PsiCheck, { asset, wsDir }: Context): Promise<O
       if (!key && /quota/i.test(answer.error?.message ?? '')) {
         return {
           state: 'error',
+          reason: 'prerequisite',
           evidence: "PageSpeed Insights' shared keyless quota is used up: put a psi-key in the workspace's secrets.yml (or PSI_KEY in the environment)",
         }
       }
-      return { state: 'error', evidence: `PageSpeed Insights: ${answer.error?.message ?? asked.status}` }
+      return { state: 'error', reason: 'error', evidence: `PageSpeed Insights: ${answer.error?.message ?? asked.status}` }
     }
   } catch (error) {
-    return { state: 'error', evidence: `PageSpeed Insights did not answer for ${page}: ${(error as Error).message}` }
+    return { state: 'error', reason: 'error', evidence: `PageSpeed Insights did not answer for ${page}: ${(error as Error).message}` }
   }
 
   const failures: string[] = []

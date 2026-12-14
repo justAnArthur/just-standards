@@ -4,7 +4,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
-import { Basis } from '../core/workspace/index.ts'
+import { Basis, CouldntMeasureReason } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
@@ -87,8 +87,21 @@ test('standards scan --json has the sample result’s structure and keeps its ru
   expect(stdout).not.toMatch(/(^|[\s`"'(])\/(Users|home|private|var|tmp|root|opt|srv|mnt)\//)
   const lines = stdout.trim().split('\n')
   expect(lines).toHaveLength(1)
-  const result = JSON.parse(lines[0]!) as ScanReport
+  const scanned = JSON.parse(lines[0]!) as ScanReport
   const frozen = sample as unknown as ScanReport
+
+  // `reason`, additive to v1 and not in the frozen sample: on a couldn't-measure finding only, a CouldntMeasureReason;
+  // the AI-judged items, with no AI budget, are paused for it. The rest is held to the sample without it.
+  for (const finding of scanned.findings) {
+    if (!('reason' in finding)) continue
+    expect(finding.state).toBe('couldnt_measure')
+    expect(CouldntMeasureReason.options).toContain(finding.reason!)
+  }
+  expect(scanned.findings.some(f => f.reason === 'budget')).toBe(true)
+  const result: ScanReport = {
+    ...scanned,
+    findings: scanned.findings.map(finding => Object.fromEntries(Object.entries(finding).filter(([key]) => key !== 'reason')) as unknown as Finding),
+  }
 
   // keys and types, as the sample has them
   const shape = shapeOf([sample])

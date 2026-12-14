@@ -1,5 +1,5 @@
 // What checks of a website share: its home page, the links and images of a page, and short evidence.
-import { type Context, decode, get, hostOf } from '../../core/checks/index.ts'
+import { type Context, decode, get, hostOf, reasonOf, refused, whyUnanswered } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 import { challenged } from './firewall.ts'
 
@@ -8,16 +8,17 @@ import { challenged } from './firewall.ts'
  * status. The body is left unread, for the check to read as text or bytes.
  */
 export async function homePage({ asset }: Pick<Context, 'asset'>): Promise<Response | Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   let response: Response
   try {
     response = await get(asset.url)
   } catch (error) {
-    return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
+    return { state: 'error', ...reasonOf(whyUnanswered(error)), evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
   if (response.status === 200) return response
   await response.body?.cancel()
-  return { state: 'error', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
+  const turnedAway = challenged(response) !== undefined || refused(response.status, response.headers)
+  return { state: 'error', reason: turnedAway ? 'refused' : 'unavailable', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
 }
 
 /**
