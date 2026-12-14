@@ -1,9 +1,30 @@
 {
+  "https://developers.cloudflare.com/bots/concepts/bot/verified-bots/": {
+    "sha256": "656d89f98cf8f844b91f25378f11cfc2c371529d951c873a1eff21249b46b23c",
+    "checked_at": "2026-12-14T08:46:32.642Z",
+    "items": [
+      "ai-visibility/reachable"
+    ]
+  },
+  "https://developers.cloudflare.com/bots/get-started/bot-fight-mode/": {
+    "sha256": "f689ae323f11744edd0c9c65e268444a57b15cd6c7d913ce52f690e7f0ec3fc5",
+    "checked_at": "2026-12-14T09:00:42.542Z",
+    "items": [
+      "ai-visibility/reachable"
+    ]
+  },
   "https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers": {
     "sha256": "2289a6e7fe45ab9457292d2a1d5f86279d6f4a793275fb686dcce33fbe910497",
     "checked_at": "2026-12-12T17:06:08.809Z",
     "items": [
       "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-14T08:46:32.551Z",
+    "items": [
+      "ai-visibility/reachable"
     ]
   },
   "https://developers.google.com/search/docs/appearance/ai-features": {
@@ -31,7 +52,15 @@
     "sha256": "e61186c1eb40d5c09591ae9f9e42a1cada06c5b4fb6deeac10aac482cbcf4652",
     "checked_at": "2026-12-12T22:09:51.786Z",
     "items": [
+      "ai-visibility/reachable",
       "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://developers.openai.com/commerce/agent-access": {
+    "sha256": "73aafb409ea52c631b564f773c0ed5ff017df18d3bb0f1cb32844be2c7e7e010",
+    "checked_at": "2026-12-14T08:46:31.581Z",
+    "items": [
+      "ai-visibility/reachable"
     ]
   },
   "https://docs.perplexity.ai/docs/resources/perplexity-crawlers": {
@@ -61,6 +90,13 @@
     "checked_at": "2026-12-06T22:25:58.772Z",
     "items": [
       "ai-visibility/ai-crawlers"
+    ]
+  },
+  "https://vercel.com/docs/vercel-firewall/attack-challenge-mode": {
+    "sha256": "01b0cceed064670e2ee4ebccbf490cd1ba46901512ee6d61bcce2f99257885d3",
+    "checked_at": "2026-12-14T08:46:33.137Z",
+    "items": [
+      "ai-visibility/reachable"
     ]
   },
   "https://web.dev/articles/rendering-on-the-web": {

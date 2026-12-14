@@ -1,4 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runCheck } from './index.ts'
 import { canLaunch, closeBrowser } from '../web/index.ts'
 import { setEnv } from '../../env/index.ts'
@@ -89,6 +92,20 @@ describe('crawl', () => {
   })
 })
 
+describe('refusals', () => {
+  test('left out, it stays out: existing checks parse as before', () => {
+    expect(Check.parse({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] })).not.toHaveProperty('refusals')
+  })
+  test('judge needs a script and takes no expect', () => {
+    const issues = (check: unknown) => Check.safeParse(check).error?.issues.map(issue => issue.message) ?? []
+    expect(issues({ kind: 'browser', refusals: 'judge' })).toEqual(['refusals: judge needs a script to judge the refused visits'])
+    expect(issues({ kind: 'browser', refusals: 'judge', script: 'check.ts', expect: [{ console: {} }] })).toEqual([
+      "refusals: judge takes no expect: it would judge a refusal's page as the site's",
+    ])
+    expect(issues({ kind: 'browser', refusals: 'judge', script: 'check.ts' })).toEqual([])
+  })
+})
+
 describe('browser', async () => {
   const available = await canLaunch()
   if (!available) console.warn('refused.test.ts: browser tests skipped, no Chromium could be launched')
@@ -114,6 +131,23 @@ describe('browser', async () => {
       expect(missing.state).toBe('fail')
     } finally {
       restore()
+    }
+  })
+
+  test.skipIf(!available)('refusals: judge hands the refused visit to the script, for an item about the refusal itself', async () => {
+    const restore = quick()
+    const dir = await mkdtemp(join(tmpdir(), 'refusals-'))
+    try {
+      await writeFile(
+        join(dir, 'judge.ts'),
+        "export default async visits => ({ state: 'fail', evidence: visits.map(v => `${new URL(v.url).pathname} ${v.status}`).join() })",
+      )
+      const check = Check.parse({ kind: 'browser', pages: ['/'], refusals: 'judge', script: 'judge.ts' })
+      const outcome = await runCheck({ business, asset: asset(walled), item: { check, dir } as LoadedItem })
+      expect(outcome).toMatchObject({ state: 'fail', evidence: '/ 403' })
+    } finally {
+      restore()
+      await rm(dir, { recursive: true, force: true })
     }
   })
 })

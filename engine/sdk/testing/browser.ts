@@ -15,11 +15,14 @@ export async function browserAvailable(suite: string) {
 const business = { id: 'acme', name: 'Acme', assets: [], packs: [], waivers: [] } as unknown as Business
 const packs = loadPacks([BUNDLED_PACKS])
 
-/** Runs a bundled item (`pack/item`) on `url`. */
-export async function checkItem(key: string, url: string) {
+/**
+ * Runs a bundled item (`pack/item`) on `url`; `asset` adds to the website asset (a `check_bypass` name), `wsDir` is the
+ * workspace whose `secrets.yml` holds its value.
+ */
+export async function checkItem(key: string, url: string, { asset, wsDir }: { asset?: Partial<Asset>; wsDir?: string } = {}) {
   const item = [...(await packs).values()].flatMap(pack => pack.entries).find(entry => entry.key === key || entry.aliases.includes(key))
   if (!item) throw new Error(`no item ${key}`)
-  return runCheck({ business, asset: { id: 'site', kind: 'website', url } as Asset, item })
+  return runCheck({ business, asset: { id: 'site', kind: 'website', url, ...asset } as Asset, item, ...(wsDir ? { wsDir } : {}) })
 }
 
 /** A site of HTML pages by path; `/robots.txt` and `/sitemap.xml` list them. A page is HTML, or a Response. */

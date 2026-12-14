@@ -1,7 +1,7 @@
 // Shared by the security, content and i18n packs and the website items that read pages whole.
-import { refused, wasRetried } from '../../core/checks/index.ts'
+import { bypassed, challengeMarked, challengedBy, firewallOf, mitigation, refused, wasRetried } from '../../core/checks/index.ts'
 
-export { refused }
+export { bypassed, challengeMarked, challengedBy, firewallOf, mitigation, refused }
 
 /**
  * Why an answer is the host's firewall rather than the site: a bot challenge (Vercel and Cloudflare mark it) or a rate

@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
-import { CHECK_HEADER, headersFor, local, rewriting, staysWith } from '../expect.ts'
+import { CHECK_HEADER, challengedBy, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
@@ -447,9 +447,11 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         result.status = response?.status() ?? 0
         result.final = page.url()
         const headers = response?.headers() ?? {}
-        if (headers['x-vercel-mitigated'] === 'challenge') result.challenged = "Vercel's firewall"
-        else if (headers['cf-mitigated'] === 'challenge') result.challenged = 'Cloudflare'
-        if (result.challenged) return result
+        const challenger = challengedBy({ get: (name: string) => headers[name] ?? null })
+        if (challenger) {
+          result.challenged = challenger
+          return result
+        }
         site = siteOf(hostOf(result.final))
         phase = 'waiting for the page to settle'
         await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {})
