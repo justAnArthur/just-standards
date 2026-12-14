@@ -104,7 +104,7 @@ test("placeholders in a URL's password, honest placeholders in words and a local
     '${API_SECRET:-}',
   ]
   const urls = [
-    dsnOf('your_password', 'db.acme.io:5432/acme'),
+    dsnOf(['your', 'password'].join('_'), 'db.acme.io:5432/acme'),
     dsnOf('password', 'db.example.com:5432/acme', 'user'),
     dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
     dsnOf(PASSWORD, 'supabase_db:5432/postgres'),

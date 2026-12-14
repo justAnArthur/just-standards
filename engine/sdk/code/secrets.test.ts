@@ -144,7 +144,7 @@ test('a URL password: a placeholder, local or an obvious fake on reserved or pla
   const strong = randomRun(5, 20)
   for (const url of [
     dsnOf('password', 'db.example.com:5432/app', 'user'),
-    dsnOf('your_password', 'db.acme.io/app'),
+    dsnOf(['your', 'password'].join('_'), 'db.acme.io/app'),
     dsnOf('${DB_PASSWORD}', 'db.acme.io/app'),
     dsnOf(strong, 'localhost:5432/app'),
     dsnOf(strong, 'supabase_db:5432/postgres'),

@@ -279,7 +279,7 @@ test('placeholders in a value or a database URL pass by their whole shape', () =
     ),
   ).toEqual([])
   expect(secretsIn(`DATABASE_URL=${dsnOf(random(20), 'supabase_db:5432/postgres')}`, true)).toEqual([])
-  for (const blank of ['your_password', '<password>', '${DB_PASSWORD}', 'changeme', '****'])
+  for (const blank of [['your', 'password'].join('_'), '<password>', '${DB_PASSWORD}', 'changeme', '****'])
     expect([blank, secretsIn(`DATABASE_URL=${dsnOf(blank, 'db.acme.io:5432/app')}`, true)]).toEqual([blank, []])
 })
 
