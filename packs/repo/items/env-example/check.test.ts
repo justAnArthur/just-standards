@@ -66,6 +66,28 @@ test('placeholders and local defaults are not secrets', async () => {
   expect(outcome.state).toBe('pass')
 })
 
+// The fail-open this guards against: a word read anywhere in a value (`your`, `xxx`, `example`, `test`, `local`) made a
+// real key that spelled one by chance a placeholder, so a copied .env passed.
+test('junk: a real key that spells a placeholder word is still a secret', async () => {
+  const run24 = (seed: string) => crypto.randomUUID().replaceAll('-', '').slice(0, 12) + seed + crypto.randomUUID().replaceAll('-', '').slice(0, 12)
+  for (const word of ['your', 'xxx', 'example', 'change', 'replace', 'dummy', 'test', 'local', 'secret']) {
+    const key = ['sk', 'live', run24(word)].join('_')
+    const outcome = await run({ ...code, '.env.example': `DATABASE_URL=\nSMTP_HOST=\nSMTP_PORT=\nVITE_KEY=${key}\nNEXT_PUBLIC_SITE=\n` })
+    expect([word, outcome.state]).toEqual([word, 'fail'])
+    expect(outcome.evidence).toContain('VITE_KEY (.env.example)')
+  }
+})
+
+test("placeholders in a URL's password and words of a local stand-in are not secrets", async () => {
+  const outcome = await run({
+    ...code,
+    '.env.example':
+      'DATABASE_URL=postgres://app:your_password@db.acme.io:5432/acme\nSMTP_HOST=\nSMTP_PORT=\nVITE_KEY=<from the dashboard>\nNEXT_PUBLIC_SITE=\nAPI_SECRET=Local_Test_Secret_Password_1\n',
+    'src/api.ts': 'export const s = process.env.API_SECRET\n',
+  })
+  expect(outcome).toMatchObject({ state: 'pass' })
+})
+
 test('code that reads no variables is na: there is nothing to list', async () => {
   expect((await run({ 'index.ts': 'console.log(1)\n' })).state).toBe('na')
 })

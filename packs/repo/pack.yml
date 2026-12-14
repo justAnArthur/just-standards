@@ -1,5 +1,5 @@
 id: repo
-version: 13
+version: 14
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
@@ -16,6 +16,10 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 14
+    date: 2026-12-14
+    change: tightened
+    notes: "env-example v5: a value in an example file is a placeholder only by its whole shape (empty; a reference such as `${API_KEY}` or `<your key>`; or only blank-filling words, fill characters and punctuation with one that says it is a blank: `your_api_key_here`, `sk_test_your_key_here`, `sk_test_xxxxxxxx`), and a local stand-in only when it is made of words (`local-test-secret`), never by a word inside it. It read your, change, example, replace, xxx, placeholder, dummy, `...`, secret, password, test and local anywhere in a value, so a real key that spelled one of them by chance (`sk_live_…your…`) passed as a placeholder. A URL's password is read on its own: `postgres://app:your_password@db.acme.io` is a placeholder, a real password on a host named example is not."
   - version: 13
     date: 2026-12-13
     change: fixed-false-positive

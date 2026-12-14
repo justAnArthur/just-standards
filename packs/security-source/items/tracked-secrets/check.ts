@@ -1,6 +1,7 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
+import { placeholder } from 'just-standards/sdk/secrets'
 
 const SHOWN = 8
 /** Read through GitHub's API one file at a time, a remote checkout is scanned in its config files only, up to this many. */
@@ -47,9 +48,6 @@ const SKIP =
   /(^|\/)(node_modules|vendor)\/|(^|\/)(package-lock\.json|bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|composer\.lock|Cargo\.lock)$|\.min\.[cm]?js$|\.(png|jpe?g|gif|webp|avif|ico|pdf|woff2?|ttf|mp4|webm|zip|gz)$/i
 /** Names that hold a credential. */
 const SECRET_NAME = /(secret|token|passw(or)?d|api[_-]?key|private[_-]?key|access[_-]?key|auth[_-]?key|client[_-]?secret|signing[_-]?key|webhook)/i
-/** Values that say they are not a real one. */
-const PLACEHOLDER =
-  /^(x+|\*+|\.+|-+|0+)$|your|example|changeme|change[_-]?me|placeholder|replace|dummy|sample|todo|fixme|redacted|<|>|\$\{|\{\{|process\.env|^\$\w+$|\{env:/i
 /**
  * A value that names a variable (`CROWDIN_PERSONAL_TOKEN`): upper-case words joined by `_`, no run of digits.
  * A base32 seed (`JBSWY3DP…`), an all-caps key or hyphenated words (a passphrase) are not names.
@@ -91,7 +89,7 @@ const madeUp = (password: string, hosts: string) =>
 /** The database URLs on a line whose password may be real: not a placeholder, not local, not an obvious fake on reserved hosts. */
 export const passwordUrls = (line: string) =>
   [...line.matchAll(DB_URL)].filter(
-    ([, password = '', hosts = '']) => !PLACEHOLDER.test(password) && !hostsOf(hosts).every(host => LOCAL_HOST.test(host)) && !madeUp(password, hosts),
+    ([, password = '', hosts = '']) => !placeholder(password) && !hostsOf(hosts).every(host => LOCAL_HOST.test(host)) && !madeUp(password, hosts),
   )
 
 /** What on one line looks like a secret, by rule id; never the value. */
@@ -104,7 +102,7 @@ export function secretsIn(line: string, config: boolean): string[] {
     const pair = line.match(/^\s*(?:#\s*)?(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
     const [, name = '', value = ''] = pair ?? []
     const secretValue =
-      pair && SECRET_NAME.test(name) && !LOCATION_NAME.test(name) && !LOCATION_VALUE.test(value) && !PLACEHOLDER.test(value) && !variableName(value)
+      pair && SECRET_NAME.test(name) && !LOCATION_NAME.test(name) && !LOCATION_VALUE.test(value) && !placeholder(value) && !variableName(value)
     if (secretValue && value.length >= 20 && entropy(value) >= 3.5) found.push('high-entropy-value')
   }
   return found

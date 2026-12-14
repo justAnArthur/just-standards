@@ -235,6 +235,26 @@ test('a made-up key is told by its shape or by a note outside its base64', () =>
   expect(at(openssh(random(400)))).toBe(true)
 })
 
+// The fail-open this guards against: a marker word read anywhere in a value made a random secret that spelled one
+// (`your`, `xxx`, `example`, `todo`) a placeholder, so it passed.
+test('junk: a random secret that spells a placeholder word is still a secret: in config, in a database URL, by a key rule', async () => {
+  for (const word of ['your', 'xxx', 'example', 'changeme', 'replace', 'placeholder', 'dummy', 'sample', 'todo', 'fixme', 'redacted']) {
+    const value = `${random(12)}${word}${random(12)}`
+    expect([word, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([word, ['high-entropy-value']])
+    expect([word, secretsIn(`DATABASE_URL=postgres://app:${value}@db.acme.io:5432/app`, true)]).toEqual([word, ['database-url-password']])
+  }
+  const outcome = await check({ 'config.json': `{\n  "apiToken": "${random(12)}your${random(12)}"\n}\n` })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('high-entropy-value in config.json:2')
+})
+
+test('placeholders in a value or a database URL pass by their whole shape', () => {
+  for (const value of ['your_api_token_here', '<token>', '${API_TOKEN}', 'xxxxxxxxxxxxxxxxxxxxxxxx', 'changeme', '[YOUR-TOKEN]'])
+    expect([value, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([value, []])
+  for (const password of ['your_password', '<password>', '${DB_PASSWORD}', 'changeme', '****'])
+    expect([password, secretsIn(`DATABASE_URL=postgres://app:${password}@db.acme.io:5432/app`, true)]).toEqual([password, []])
+})
+
 test("a made-up database password on reserved example hosts isn't a secret; a real host or a human password is", () => {
   // written at run time, so no line of this file is a credential a scanner flags
   const fake = 'pass'

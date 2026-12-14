@@ -1,5 +1,5 @@
 id: security-source
-version: 3
+version: 4
 strict: true
 title: Security in the code
 description: "What a site's repo leaves open to anyone who can read it or runs its code, read in the repo: dependencies with a known critical or high vulnerability, secrets in tracked files (a committed .env included) and in the git history, secrets a Next.js app inlines into the browser's JavaScript, and a Payload secret written into the code. The security of the live site, read from the outside, is the security pack. Items for a stack apply only to checkouts that use it."
@@ -15,6 +15,10 @@ items:
   - tracked-secrets
   - secrets-history
 changelog:
+  - version: 4
+    date: 2026-12-14
+    change: tightened
+    notes: "tracked-secrets v7: a value is a placeholder only by its whole shape (empty; a reference such as `${API_KEY}` or `<your key>`; or only blank-filling words, fill characters and punctuation with one that says it is a blank: `your_api_key_here`, `changeme`, `sk_test_xxxxxxxx`), never by a word inside it. It read your, example, changeme, placeholder, replace, dummy, sample, todo, fixme and redacted anywhere in a config value or a database URL's password, so a real random secret that spelled one of them by chance passed as a placeholder."
   - version: 3
     date: 2026-12-14
     change: [fixed-false-positive, tightened]
