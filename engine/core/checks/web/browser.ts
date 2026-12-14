@@ -1,5 +1,6 @@
 // One headless Chromium per process, shared by every `browser` check: launched on first use, closed when no check has
 // used it for a moment (so a CLI run exits) or by `closeBrowser`.
+import { rm } from 'node:fs/promises'
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -341,9 +342,12 @@ export type Capture = { written: true; path: string } | { written: false; reason
  * written throws.
  */
 export async function capture(url: string, viewport: Viewport, path: string): Promise<Capture> {
+  // an earlier picture at `path` would pass for this one when nothing is written
+  await rm(path, { force: true })
   const seen = await visit(url, { viewport, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
   if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
   if (seen.error) return { written: false, reason: seen.error }
+  if (seen.status === 0) return { written: false, reason: 'the page did not respond' }
   if (seen.status >= 400) return { written: false, reason: `the page answered ${seen.status}` }
   if (!(seen.probe instanceof Uint8Array)) return { written: false, reason: 'the browser returned no image' }
   await Bun.write(path, seen.probe)

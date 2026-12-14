@@ -469,9 +469,11 @@ async function scanUrl(url: string | undefined) {
   const packs = await loadPacks([BUNDLED_PACKS])
   const onResult = json ? (flags.stream ? (result: Result) => line({ type: 'result', ...result }) : undefined) : printResult
   try {
-    // the screenshots first: the page as the scan found it. One that can't be taken is said on stderr, never in the
-    // result: the result contract carries no picture, and a scan without one is still the scan
-    if (flags.screenshot) {
+    // the screenshots first, in two page loads of their own (the scan's checks load the page again). One that can't be
+    // taken is said on stderr, never in the result: the result contract carries no picture, and a scan without one is
+    // still the scan
+    if (flags.screenshot !== undefined) {
+      if (!flags.screenshot) throw new RunError('--screenshot needs a folder')
       await mkdir(flags.screenshot, { recursive: true })
       for (const viewport of ['desktop', 'mobile'] as const) {
         const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`))

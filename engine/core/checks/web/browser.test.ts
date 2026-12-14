@@ -188,9 +188,10 @@ describe.skipIf(!available)('capture', () => {
         // a JPEG starts with FF D8 FF
         expect([...bytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff])
       }
-      const missing = join(dir, 'gone.jpg')
-      expect(await capture(`${base}/gone`, 'desktop', missing)).toEqual({ written: false, reason: 'the page answered 404' })
-      expect(await Bun.file(missing).exists()).toBe(false)
+      // a picture left from an earlier run is not kept for a page that now answers an error
+      const stale = join(dir, 'desktop.jpg')
+      expect(await capture(`${base}/gone`, 'desktop', stale)).toEqual({ written: false, reason: 'the page answered 404' })
+      expect(await Bun.file(stale).exists()).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
