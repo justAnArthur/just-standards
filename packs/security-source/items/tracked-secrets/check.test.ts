@@ -17,6 +17,17 @@ const random = (n: number, alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmno
 // a fixed value (each hex digit three times, 4 bits per character): a random one fell under 3.5 bits now and then
 const hex = () => '71efaeb0f48ac8063cd85fd62131e7cab52d0b5762439994'
 
+/** A URL with a password, built at run time so no line of this file is a credential a scanner flags. */
+const dsnOf = (password: string, rest: string, user = 'app', scheme = 'postgres') => [scheme, '://', user, ':', password, '@', rest].join('')
+/** Passwords a person chose: words and a short number, built at run time like the URLs. */
+const CHOSEN = [
+  ['Secret', '123'],
+  ['pass', '123'],
+  ['db_password', '456'],
+  ['App-Secret', '321'],
+  ['Access-Token', '890'],
+].map(parts => parts.join('-'))
+
 test('junk: a real-looking secret in .env.example (not a .env file) fails', async () => {
   const outcome = await check({
     '.env.example': `DATABASE_URL=postgres://user:pass@localhost:5432/app\nPAYLOAD_SECRET=${hex()}\nNEXT_PUBLIC_SITE_URL=https://example.com\n`,
@@ -233,6 +244,49 @@ test('a made-up key is told by its shape or by a note outside its base64', () =>
   const openssh = (bytes: string) => [`-----BEGIN OPENSSH ${'PRIVATE'} KEY-----`, lines64(btoa(bytes)), `-----END OPENSSH ${'PRIVATE'} KEY-----`].join('\n')
   expect(at(openssh(`openssh-key-v1\0${random(400)}`))).toBe(false)
   expect(at(openssh(random(400)))).toBe(true)
+})
+
+// The fail-open this guards against: a marker word read anywhere in a value made a random secret that spelled one
+// (`your`, `xxx`, `example`, `todo`) a placeholder, so it passed.
+test('junk: a random secret that spells a placeholder word is still a secret: in config, in a database URL, by a key rule', async () => {
+  for (const word of ['your', 'xxx', 'example', 'changeme', 'replace', 'placeholder', 'dummy', 'sample', 'todo', 'fixme', 'redacted']) {
+    const value = `${random(12)}${word}${random(12)}`
+    expect([word, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([word, ['high-entropy-value']])
+    expect([word, secretsIn(`DATABASE_URL=${dsnOf(value, 'db.acme.io:5432/app')}`, true)]).toEqual([word, ['database-url-password']])
+  }
+  const outcome = await check({ 'config.json': `{\n  "apiToken": "${random(12)}your${random(12)}"\n}\n` })
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('high-entropy-value in config.json:2')
+})
+
+test('junk: a shell default is read as the value it is, and a short number by a word is a chosen password', () => {
+  const value = random(24)
+  expect(secretsIn(`API_TOKEN=\${API_TOKEN:-${value}}`, true)).toEqual(['high-entropy-value'])
+  expect(secretsIn(`DATABASE_URL=${dsnOf(`\${DB_PASSWORD:-${value}}`, 'db.acme.io/app')}`, true)).toEqual(['database-url-password'])
+  // a strong password on a private name (a compose or cluster service) may be production's; a whole counted run is a password
+  for (const host of ['supabase_db', 'prod-db', 'postgres-primary', 'pg-prod-01', 'mongo-0,mongo-1', 'redis-master', 'rabbitmq'])
+    expect([host, secretsIn(`DATABASE_URL=${dsnOf(random(20), `${host}:5432/app`)}`, true)]).toEqual([host, ['database-url-password']])
+  for (const counted of [['123', '456'].join(''), ['1234', '5678'].join('')])
+    expect([counted, secretsIn(`DATABASE_URL=${dsnOf(counted, 'prod.acme.io/app')}`, true)]).toEqual([counted, ['database-url-password']])
+  for (const chosen of CHOSEN)
+    expect([chosen, secretsIn(`DATABASE_URL=${dsnOf(chosen, 'prod.acme.io/app')}`, true)]).toEqual([chosen, ['database-url-password']])
+})
+
+test('placeholders in a value or a database URL pass by their whole shape', () => {
+  for (const value of ['your_api_token_here', '<token>', '${API_TOKEN}', 'xxxxxxxxxxxxxxxxxxxxxxxx', 'changeme', '[YOUR-TOKEN]'])
+    expect([value, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([value, []])
+  for (const value of ['your-super-secret-jwt-token-with-at-least-32-characters-long', 'replace-with-a-long-random-string', '${API_TOKEN:-}'])
+    expect([value, secretsIn(`API_TOKEN=${value}`, true)]).toEqual([value, []])
+  expect(
+    secretsIn(
+      `DATABASE_URL=${dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql')}`,
+      true,
+    ),
+  ).toEqual([])
+  expect(secretsIn(`DATABASE_URL=${dsnOf('postgres', 'supabase_db:5432/postgres', 'postgres')}`, true)).toEqual([])
+  expect(secretsIn(`DATABASE_URL=${dsnOf(random(20), 'localhost:5432/app')}`, true)).toEqual([])
+  for (const blank of [['your', 'password'].join('_'), '<password>', '${DB_PASSWORD}', 'changeme', '****'])
+    expect([blank, secretsIn(`DATABASE_URL=${dsnOf(blank, 'db.acme.io:5432/app')}`, true)]).toEqual([blank, []])
 })
 
 test("a made-up database password on reserved example hosts isn't a secret; a real host or a human password is", () => {

@@ -1,5 +1,5 @@
 id: env-example
-version: 4
+version: 5
 title: .env.example lists every variable the code reads
 label: .env.example
 why: >-

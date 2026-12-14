@@ -23,6 +23,17 @@ const code = {
 const PASSWORD = Array.from({ length: 10 }, (_, i) => 'Hb4tN8wQ2zK6'[(i * 7) % 12]).join('')
 const LIVE_KEY = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
 
+/** A URL with a password, built at run time so no line of this file is a credential a scanner flags. */
+const dsnOf = (password: string, rest: string, user = 'app', scheme = 'postgres') => [scheme, '://', user, ':', password, '@', rest].join('')
+/** Passwords a person chose: words and a short number, built at run time like the URLs. */
+const CHOSEN = [
+  ['Secret', '123'],
+  ['pass', '123'],
+  ['db_password', '456'],
+  ['App-Secret', '321'],
+  ['Access-Token', '890'],
+].map(parts => parts.join('-'))
+
 test('no example file fails and names what the code reads', async () => {
   const outcome = await run(code)
   expect(outcome.state).toBe('fail')
@@ -64,6 +75,66 @@ test('placeholders and local defaults are not secrets', async () => {
       'DATABASE_URL=postgres://postgres:postgres@localhost:5432/acme\nSMTP_HOST=localhost\nSMTP_PORT=25\nVITE_KEY=sk_test_your_key_here\nNEXT_PUBLIC_SITE=http://localhost:3000\n',
   })
   expect(outcome.state).toBe('pass')
+})
+
+// The fail-open this guards against: a word read anywhere in a value (`your`, `xxx`, `example`, `test`, `local`) made a
+// real key that spelled one by chance a placeholder, so a copied .env passed.
+test('junk: a real key that spells a placeholder word is still a secret', async () => {
+  const run24 = (seed: string) => crypto.randomUUID().replaceAll('-', '').slice(0, 12) + seed + crypto.randomUUID().replaceAll('-', '').slice(0, 12)
+  for (const word of ['your', 'xxx', 'example', 'change', 'replace', 'dummy', 'test', 'local', 'secret']) {
+    const key = ['sk', 'live', run24(word)].join('_')
+    const outcome = await run({ ...code, '.env.example': `DATABASE_URL=\nSMTP_HOST=\nSMTP_PORT=\nVITE_KEY=${key}\nNEXT_PUBLIC_SITE=\n` })
+    expect([word, outcome.state]).toEqual([word, 'fail'])
+    expect(outcome.evidence).toContain('VITE_KEY (.env.example)')
+  }
+})
+
+test("placeholders in a URL's password, honest placeholders in words and a local stand-in are not secrets", async () => {
+  const values = [
+    'your-super-secret-jwt-token-with-at-least-32-characters-long',
+    'your-32-character-secret-goes-here',
+    'your-github-personal-access-token',
+    'replace-with-a-long-random-string',
+    'change-this-secret-in-production',
+    'Dev-Secret-Change-In-Production',
+    'supersecret-change-in-production-1',
+    'LocalDevelopmentSecretKey',
+    'Local_Test_Secret_Password_1',
+    'ThisIsATestSecretForLocalDev1',
+    'Your-32-Character-Secret-Here',
+    'Replace_Me_With_32_Chars',
+    'your_jwt_secret_at_least_32chars',
+    '<from the dashboard>',
+    '${API_SECRET:-}',
+  ]
+  const urls = [
+    dsnOf(['your', 'password'].join('_'), 'db.acme.io:5432/acme'),
+    dsnOf('password', 'db.example.com:5432/acme', 'user'),
+    dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
+    dsnOf('postgres', 'supabase_db:5432/postgres', 'postgres'),
+  ]
+  const example = values.map((value, i) => `API_SECRET=${value}\nDATABASE_URL=${urls[i % urls.length]}`).join('\n')
+  const outcome = await run({
+    ...code,
+    '.env.example': `${example}\nSMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\n`,
+    'src/api.ts': 'export const s = process.env.API_SECRET\n',
+  })
+  expect(outcome).toMatchObject({ state: 'pass' })
+})
+
+test('junk: a shell default, a short number by a word, or a strong password on a reserved host is read as the secret it is', async () => {
+  const key = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
+  const strong = crypto.randomUUID().replaceAll('-', '').slice(0, 20)
+  for (const [name, value] of [
+    ['VITE_KEY', `\${VITE_KEY:-${key}}`],
+    ['DATABASE_URL', dsnOf(`${PASSWORD}${PASSWORD}`, 'db.example.com:5432/acme')],
+    ['DATABASE_URL', dsnOf(CHOSEN[0] as string, 'prod.acme.io/acme')],
+    ['DATABASE_URL', dsnOf(strong, 'pg-prod-01:5432/acme')],
+  ]) {
+    const outcome = await run({ ...code, '.env.example': `SMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\nDATABASE_URL=\n${name}=${value}\n` })
+    expect([value, outcome.state]).toEqual([value, 'fail'])
+    expect(outcome.evidence).toContain(`${name} (.env.example)`)
+  }
 })
 
 test('code that reads no variables is na: there is nothing to list', async () => {

@@ -1,6 +1,7 @@
 import { basename } from 'node:path'
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
+import { literal, placeholder, realPassword, urlPasswords } from 'just-standards/sdk/secrets'
 
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts|vue|svelte|astro)$/
 const NOT_RUNTIME =
@@ -24,17 +25,24 @@ const PROVIDED =
 /** `import.meta.env`'s own fields in Vite and Astro. */
 const BUNDLER = /^(MODE|DEV|PROD|SSR|BASE_URL|SITE|ASSETS_PREFIX)$/
 
-/** Values that are secrets whatever the name: live and test API keys, access tokens, private keys, credentials in a URL. */
+/** Values that are secrets whatever the name: live and test API keys, access tokens, private keys. */
 const SECRET_VALUE =
-  /^(sk_(live|test)_\w{10,}|rk_live_\w{10,}|whsec_\w{10,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|sk-(ant-|proj-)?[\w-]{20,}|SG\.[\w-]{16,}\.[\w-]{16,}|-----BEGIN)|^[a-z][\w+.-]*:\/\/[^:/@\s]+:[^@\s]{6,}@(?!(localhost|127\.0\.0\.1|db|postgres)([:/]|$))/
-const FAKE = /your|change|example|replace|xxx|placeholder|dummy|<|\.\.\./i
+  /^(sk_(live|test)_\w{10,}|rk_live_\w{10,}|whsec_\w{10,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AKIA[0-9A-Z]{16}|sk-(ant-|proj-)?[\w-]{20,}|SG\.[\w-]{16,}\.[\w-]{16,}|-----BEGIN)/
+/** Words that, in an example file, say a value is a local stand-in (`local-test-secret`, `LocalDevelopmentSecretKey`), never a real one. */
+const LOCAL = ['local', 'dev', 'test']
 const SECRET_NAME = /SECRET|TOKEN|PASSWORD|PASSWD|PRIVATE|API_KEY|ACCESS_KEY|SERVICE_ROLE/
 
 /** A value an example shouldn't hold: a known secret format, or a long random string under a secret's name. */
-function realSecret(name: string, value: string) {
-  if (!value || FAKE.test(value)) return false
+function realSecret(name: string, written: string) {
+  // a shell default (`${STRIPE_KEY:-sk_live_…}`) is read as the value it is
+  const value = literal(written)
+  // by the value's whole shape, never a word inside it: a random key that spells `your` or `test` is still a key
+  if (placeholder(value)) return false
+  // a URL's password is judged as tracked-secrets judges it: by itself and the hosts it is written with
+  const urls = urlPasswords(value, true)
+  if (urls.length > 0) return urls.some(realPassword)
   if (SECRET_VALUE.test(value)) return true
-  if (/secret|password|test|local/i.test(value)) return false
+  if (placeholder(value, LOCAL)) return false
   // mostly one character (`GK000…000`, a local emulator's all-zero key) is a blank, not a key
   const most = Math.max(...[...new Set(value)].map(char => value.split(char).length - 1))
   if (most / value.length >= 0.6) return false

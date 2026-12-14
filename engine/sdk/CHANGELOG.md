@@ -81,6 +81,15 @@ loses results. Do the migration step before you upgrade.
 
 ### Added
 
+- **`just-standards/sdk/secrets`** (additive), for checks that read config and example files. `placeholder(value,
+  markers?)`: whether a value is a blank to fill by its whole shape (empty; `${VAR}`, `<your key>`; or only words, short
+  numbers, fill characters such as `xxxx` and punctuation, with one whole word or fill that says it is a blank:
+  `your-32-character-secret-goes-here`, `sk_test_xxxxxxxx`), never by a word inside a random run; a word with a
+  number after it (`Secret123`) is a chosen password unless a part of it is a marker (`ChangeMe123`), and digits
+  counted out (`123456`) are a blank only beside a marker; `markers` adds words the caller reads as a blank. `literal(value)`:
+  a shell default (`${VAR:-x}`) read as its value `x`. `urlPasswords(line, any?)` and `realPassword`: the passwords in
+  database URLs (any scheme with `any`) and whether one may be real (not a placeholder, not on loopback only, not an
+  obvious fake, one short word or a placeholder with a number on private names such as `supabase_db`, reserved or placeholder hosts only); `reservedHost`, `placeholderHost`, `madeUpPassword`.
 - **`AXE_TAGS` and `isPreview` from `just-standards/sdk`** (additive): the axe-core tags the engine runs (WCAG 2.2 A
   and AA), which an `axe` expectation's rules can come from; and whether a URL is a deploy preview, whose own `noindex`
   (set by the host) says nothing about production.

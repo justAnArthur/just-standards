@@ -1,5 +1,5 @@
 id: repo
-version: 13
+version: 14
 title: Repo
 description: 'What any repo needs so a person or an agent can read it from the outside and run it: a README written from the code, a description and homepage on GitHub, a license, a .gitignore, no tracked .env files, AGENTS.md with the commands, and an .env.example. House styles (banner, topics, README tiers) are the personal repo-standard pack.'
 kind: implementation
@@ -16,6 +16,10 @@ items:
   # env
   - { id: env-example, since: 3 }
 changelog:
+  - version: 14
+    date: 2026-12-14
+    change: tightened
+    notes: "env-example v5: a value in an example file is a placeholder only by its whole shape (empty; a reference such as `${API_KEY}` or `<your key>`; or only words, short numbers, fill characters and punctuation with one whole word or fill that says it is a blank: `your-super-secret-jwt-token-with-at-least-32-characters-long`, `sk_test_your_key_here`, `sk_test_xxxxxxxx`), and a local stand-in only when it is made of words with local, dev or test among them (`LocalDevelopmentSecretKey`, `Local_Test_Secret_Password_1`), never by a word inside it; a word with a number after it (`Secret123`) or digits counted out alone (`123456`) are a chosen password; a shell default (`${STRIPE_KEY:-sk_live_…}`) is read as its value. It read your, change, example, replace, xxx, placeholder, dummy, `...`, secret, password, test and local anywhere in a value, so a real key that spelled one of them by chance (`sk_live_…your…`) passed as a placeholder. A URL's password is judged as tracked-secrets judges it (the SDK's realPassword): a placeholder without a number (`your_password`), any password on loopback, or an obvious fake, one short word (`postgres123`) or a placeholder with a number (`ChangeMe123`) on private, reserved or placeholder hosts (`postgres@supabase_db`, `user:password@db.example.com`, Neon's `npg_xxxx@ep-xxx-xxx….neon.tech`) is none; a strong password on db.example.com or on a private name such as pg-prod-01 still counts."
   - version: 13
     date: 2026-12-13
     change: fixed-false-positive
