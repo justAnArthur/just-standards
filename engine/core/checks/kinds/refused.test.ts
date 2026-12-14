@@ -1,4 +1,7 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runCheck } from './index.ts'
 import { canLaunch, closeBrowser } from '../web/index.ts'
 import { setEnv } from '../../env/index.ts'
@@ -114,6 +117,25 @@ describe('browser', async () => {
       expect(missing.state).toBe('fail')
     } finally {
       restore()
+    }
+  })
+
+  test.skipIf(!available)('refusals: judge hands the refused visit to the script, for an item about the refusal itself', async () => {
+    const restore = quick()
+    const dir = await mkdtemp(join(tmpdir(), 'refusals-'))
+    try {
+      await writeFile(
+        join(dir, 'judge.ts'),
+        "export default async visits => ({ state: 'fail', evidence: visits.map(v => `${new URL(v.url).pathname} ${v.status}`).join() })",
+      )
+      const check = Check.parse({ kind: 'browser', pages: ['/'], refusals: 'judge', script: 'judge.ts' })
+      const outcome = await runCheck({ business, asset: asset(walled), item: { check, dir } as LoadedItem })
+      expect(outcome).toMatchObject({ state: 'fail', evidence: '/ 403' })
+      // without a script there is nothing to judge them
+      expect(Check.parse({ kind: 'browser', pages: ['/'], expect: [{ console: {} }] })).toMatchObject({ refusals: 'error' })
+    } finally {
+      restore()
+      await rm(dir, { recursive: true, force: true })
     }
   })
 })

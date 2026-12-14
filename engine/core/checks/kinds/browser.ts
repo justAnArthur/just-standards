@@ -139,6 +139,8 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   if (check.expect.length === 0 && !check.script) return { state: 'error', evidence: `${ctx.item.key}: a browser check needs expect or script` }
   const module: BrowserScript = check.script ? await import(join(ctx.item.dir, check.script)) : {}
+  if (check.refusals === 'judge' && !module.default)
+    return { state: 'error', evidence: `${ctx.item.key}: refusals: judge needs a script whose default export judges them` }
 
   const urls = await pagesOf(check, asset.url)
   const probe = module.probe
@@ -150,6 +152,8 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
     probe: probe && ((page: Page, v: Visit) => probe(page, v, ctx)),
   }
   const answered = await Promise.all(urls.map(url => (options.probe ? fresh(url, options) : shared(url, options))))
+  // the refusal is what the item judges: its script reads every visit as it came back, challenge and all
+  if (check.refusals === 'judge' && module.default) return module.default(answered, ctx)
 
   const challenged = answered.find(v => v.challenged)
   if (challenged)

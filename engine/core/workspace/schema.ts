@@ -212,6 +212,12 @@ export const Check = z.discriminatedUnion('kind', [
     expect: z.array(BrowserExpect).default([]),
     /** the item's module: `probe` and a default judge (see above) */
     script: z.string().optional(),
+    /**
+     * A page that refused the checker (401, 403, 429) or that a firewall answered with a challenge was never read, so by
+     * default (`error`) the check couldn't measure it. `judge` hands those visits to the `script` as they are, for an
+     * item whose finding is the refusal itself (ai-visibility/reachable); it needs a script.
+     */
+    refusals: z.enum(['error', 'judge']).default('error'),
   }),
   z.object({
     kind: z.literal('http'),

@@ -4,6 +4,10 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ## Next minor
 
+- **`refusals: judge` on a browser check** (additive, `item.yml`): the visits of pages that refused the checker (401, 403,
+  429) or that a firewall answered with a challenge go to the item's `script` as they came back, for an item whose finding
+  is the refusal itself (`ai-visibility/reachable`). The default, `error`, is unchanged: such a page is couldn't measure.
+  It needs a script with a default export.
 - **`publicBody(url, html)`** from `just-standards/sdk/legal` (additive): whether a site is a public body's, and what
   says so: a host in a listed government zone (`gov.uk`, `gov.sk`, `gv.at`, `gouv.fr`, `gob.mx`, `go.jp`, `admin.ch`,
   `bund.de`, `europa.eu`, `.gov`, `.mil`), or its JSON-LD naming as who runs it only `GovernmentOrganization`s (the WebSite's or
