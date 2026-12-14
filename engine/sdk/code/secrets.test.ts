@@ -64,7 +64,7 @@ test('a random secret that spells a marker word is a secret, wherever the word s
     )
   }
   // a marker counts as a whole word, never inside one
-  holds(['there', 'yourkeyhere', 'Example_Real_Pass_99'], false)
+  holds(['there', 'yourkeyhere'], false)
 })
 
 test('a placeholder is told by its whole shape', () => {
@@ -108,7 +108,7 @@ test('a placeholder is told by its whole shape', () => {
       ['sk', 'test', 'your', 'key', 'here'].join('_'),
       ['re', 'your', 'key', 'here'].join('_'),
       ['sk', 'live', '${STRIPE_KEY}'].join('_'),
-      ['pk', 'test', '1234567890'].join('_'),
+      ['your', 'key', '123456'].join('-'),
       'redacted',
       'TODO',
       'dummy-secret',
@@ -121,15 +121,24 @@ test('a placeholder is told by its whole shape', () => {
       'change-this-secret-in-production',
       'Dev-Secret-Change-In-Production',
       'supersecret-change-in-production-1',
+      // numbers beside words, a count before one, and a word with a number after whose part is a marker
+      'Your-32-Character-Secret-Here',
+      'Replace_Me_With_32_Chars',
+      'your_jwt_secret_at_least_32chars',
+      ['sk', 'test', 'YourStripeKeyHere123'].join('_'),
+      'ChangeMe123',
+      'YourSecretKey123',
     ],
     true,
   )
-  holds(['LocalDevelopmentSecretKey', 'local-test-secret'], true, ['local'])
+  holds(['LocalDevelopmentSecretKey', 'local-test-secret', 'ThisIsATestSecretForLocalDev1', 'Local_Test_Secret_Password_1'], true, ['local', 'dev', 'test'])
 })
 
 test('words or a short number alone are no placeholder: one word must say it is a blank', () => {
   holds(['secret', 'password', 'mypassword', 'sk_live', 'test-key', 'api-token', 'LocalDevelopmentSecretKey'], false)
   holds([...CHOSEN, '123', '84629175'], false)
+  // a word with a number after it is a chosen password; digits counted out are a blank only beside a marker
+  holds(['Pass99', 'Secret123', 'password1', ['pk', 'test', '1234567890'].join('_'), '123456', '12345678'], false)
   holds([`local${randomRun(9, 24)}`], false, ['local'])
 })
 
@@ -139,7 +148,7 @@ test('a shell default is read as the value it is', () => {
   for (const form of [':-', '-', ':=', '=']) holds([`\${STRIPE_KEY${form}${key}}`, `\${TOKEN${form}${randomRun(4, 24)}}`], false)
 })
 
-test('a URL password: a placeholder, local or an obvious fake on reserved or placeholder hosts is none; a strong one on any host counts', () => {
+test('a URL password: a placeholder, any on loopback, or a weak one on private, reserved or placeholder hosts is none; a strong one elsewhere counts', () => {
   const real = (url: string) => urlPasswords(url, true).some(realPassword)
   const strong = randomRun(5, 20)
   for (const url of [
@@ -147,8 +156,11 @@ test('a URL password: a placeholder, local or an obvious fake on reserved or pla
     dsnOf(['your', 'password'].join('_'), 'db.acme.io/app'),
     dsnOf('${DB_PASSWORD}', 'db.acme.io/app'),
     dsnOf(strong, 'localhost:5432/app'),
-    dsnOf(strong, 'supabase_db:5432/postgres'),
-    dsnOf(strong, 'my-compose-db:5432/app'),
+    dsnOf(strong, '127.0.0.1:5432/app'),
+    dsnOf('postgres', 'supabase_db:5432/postgres', 'postgres'),
+    dsnOf('rootpass', 'my-compose-db:5432/app'),
+    dsnOf(['Change', 'Me', '123'].join(''), 'prod.acme.io/app'),
+    dsnOf(['Your', 'Secret', 'Key', '123'].join(''), 'prod.acme.io/app'),
     dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
     dsnOf('pass', 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/dbname', 'alex', 'postgresql'),
     dsnOf('pass', 'HOST.neon.tech/app'),
@@ -160,6 +172,12 @@ test('a URL password: a placeholder, local or an obvious fake on reserved or pla
     dsnOf('pass', 'db.acme.io/app'),
     dsnOf(`\${DB_PASSWORD:-${strong}}`, 'db.acme.io/app'),
     dsnOf(strong, 'smtp.acme.io:587', 'mailer', 'smtp'),
+    dsnOf(['123', '456'].join(''), 'prod.acme.io/app'),
+    dsnOf(['1234', '5678'].join(''), 'prod.acme.io/app'),
+    // a name without a dot is a private network's, and production's may be one: a strong password there counts
+    ...['supabase_db', 'my-compose-db', 'prod-db', 'postgres-primary', 'pg-prod-01', 'mongo-0,mongo-1', 'redis-master', 'rabbitmq'].map(host =>
+      dsnOf(strong, `${host}:5432/app`),
+    ),
   ])
     expect([url, real(url)]).toEqual([url, true])
   expect(['ep-xxx-xxx-123456.aws.neon.tech', 'HOST.neon.tech', 'your-db.acme.io'].every(placeholderHost)).toBe(true)

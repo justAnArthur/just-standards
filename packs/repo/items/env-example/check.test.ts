@@ -99,7 +99,11 @@ test("placeholders in a URL's password, honest placeholders in words and a local
     'Dev-Secret-Change-In-Production',
     'supersecret-change-in-production-1',
     'LocalDevelopmentSecretKey',
-    'Local_Test_Secret_Password',
+    'Local_Test_Secret_Password_1',
+    'ThisIsATestSecretForLocalDev1',
+    'Your-32-Character-Secret-Here',
+    'Replace_Me_With_32_Chars',
+    'your_jwt_secret_at_least_32chars',
     '<from the dashboard>',
     '${API_SECRET:-}',
   ]
@@ -107,7 +111,7 @@ test("placeholders in a URL's password, honest placeholders in words and a local
     dsnOf(['your', 'password'].join('_'), 'db.acme.io:5432/acme'),
     dsnOf('password', 'db.example.com:5432/acme', 'user'),
     dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
-    dsnOf(PASSWORD, 'supabase_db:5432/postgres'),
+    dsnOf('postgres', 'supabase_db:5432/postgres', 'postgres'),
   ]
   const example = values.map((value, i) => `API_SECRET=${value}\nDATABASE_URL=${urls[i % urls.length]}`).join('\n')
   const outcome = await run({
@@ -124,6 +128,7 @@ test('junk: a shell default, a short number by a word, or a strong password on a
     ['VITE_KEY', `\${VITE_KEY:-${key}}`],
     ['DATABASE_URL', dsnOf(`${PASSWORD}${PASSWORD}`, 'db.example.com:5432/acme')],
     ['DATABASE_URL', dsnOf(CHOSEN[0] as string, 'prod.acme.io/acme')],
+    ['DATABASE_URL', dsnOf(PASSWORD, 'pg-prod-01:5432/acme')],
   ]) {
     const outcome = await run({ ...code, '.env.example': `SMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\nDATABASE_URL=\n${name}=${value}\n` })
     expect([value, outcome.state]).toEqual([value, 'fail'])

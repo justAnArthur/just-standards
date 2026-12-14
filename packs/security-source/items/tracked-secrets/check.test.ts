@@ -263,6 +263,11 @@ test('junk: a shell default is read as the value it is, and a short number by a 
   const value = random(24)
   expect(secretsIn(`API_TOKEN=\${API_TOKEN:-${value}}`, true)).toEqual(['high-entropy-value'])
   expect(secretsIn(`DATABASE_URL=${dsnOf(`\${DB_PASSWORD:-${value}}`, 'db.acme.io/app')}`, true)).toEqual(['database-url-password'])
+  // a strong password on a private name (a compose or cluster service) may be production's; a whole counted run is a password
+  for (const host of ['supabase_db', 'prod-db', 'postgres-primary', 'pg-prod-01', 'mongo-0,mongo-1', 'redis-master', 'rabbitmq'])
+    expect([host, secretsIn(`DATABASE_URL=${dsnOf(random(20), `${host}:5432/app`)}`, true)]).toEqual([host, ['database-url-password']])
+  for (const counted of [['123', '456'].join(''), ['1234', '5678'].join('')])
+    expect([counted, secretsIn(`DATABASE_URL=${dsnOf(counted, 'prod.acme.io/app')}`, true)]).toEqual([counted, ['database-url-password']])
   for (const chosen of CHOSEN)
     expect([chosen, secretsIn(`DATABASE_URL=${dsnOf(chosen, 'prod.acme.io/app')}`, true)]).toEqual([chosen, ['database-url-password']])
 })
@@ -278,7 +283,8 @@ test('placeholders in a value or a database URL pass by their whole shape', () =
       true,
     ),
   ).toEqual([])
-  expect(secretsIn(`DATABASE_URL=${dsnOf(random(20), 'supabase_db:5432/postgres')}`, true)).toEqual([])
+  expect(secretsIn(`DATABASE_URL=${dsnOf('postgres', 'supabase_db:5432/postgres', 'postgres')}`, true)).toEqual([])
+  expect(secretsIn(`DATABASE_URL=${dsnOf(random(20), 'localhost:5432/app')}`, true)).toEqual([])
   for (const blank of [['your', 'password'].join('_'), '<password>', '${DB_PASSWORD}', 'changeme', '****'])
     expect([blank, secretsIn(`DATABASE_URL=${dsnOf(blank, 'db.acme.io:5432/app')}`, true)]).toEqual([blank, []])
 })

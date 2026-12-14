@@ -28,22 +28,24 @@ const DEFAULTED = /\$\{\w+:?[-=]([^{}]*)\}/g
 const REFERENCE = /\$\{\w*\}|\{\{[^{}]*\}\}|\$\([^()]*\)|^\$[A-Za-z_]\w*$|^%[A-Za-z_]\w*%$|\bprocess\.env\.\w+|\{env:[^{}]*\}|<[^<>]*>/g
 /** Runs of punctuation that fill a blank: `****`, `...`, `…`, `##`. */
 const FILL_RUN = /\*+|\.{3,}|…+|#{2,}/g
-/** A word of a placeholder: lower or upper case letters, or Title-case words run together (`LocalDevelopmentSecretKey`), each of 1 to 15 letters, with up to 3 digits after. */
-const WORD = /^([a-z]{1,15}|[A-Z]{1,15}|[A-Z]?[a-z]{1,15}([A-Z][a-z]{1,15})*)\d{0,3}$/
-/** A short number in a placeholder's words (`32-characters`, `production-1`): a word, never a blank on its own. */
+/** Letters of a word: lower or upper case, or Title-case words run together (`LocalDevelopmentSecretKey`, `ThisIsATest`), each part of up to 15. */
+const LETTERS = '[a-z]{1,15}|[A-Z]{1,15}|[A-Z]?[a-z]{1,15}(?:[A-Z][a-z]{0,15})*'
+const WORD = new RegExp(`^(?:${LETTERS})$`)
+/** Words with a number after (`ChangeMe123`, `Secret123`): a placeholder's word only when a part of it is a marker. */
+const WORD_DIGITS = new RegExp(`^(?:${LETTERS})\\d{1,3}$`)
+/** A count before a word (`32chars`). */
+const COUNT_WORD = /^\d{1,3}[a-z]{1,15}$/
+/** A short number among a placeholder's words (`32-characters`, `production-1`). */
 const NUMBER = /^\d{1,5}$/
-
+/** Characters that fill a blank: `xxxx`, `0000`. */
+const FILL = /^(x+|0{3,})$/i
 /**
- * Characters that fill a blank: `xxxx`, a run of one digit (`0000`), digits counted out (`123456`, `0123456789`). A short
- * number (`123`) is not one: `Secret-123` is a chosen password.
+ * Digits counted out (`123456`, `0123456789`): a word of a placeholder beside a marker (`your-key-123456`), never a
+ * blank on its own: `123456` alone is a password.
  */
-function fill(token: string) {
-  if (/^x+$/i.test(token)) return true
-  if (/^(\d)\1{3,}$/.test(token)) return true
-  return token.length >= 6 && ('01234567890'.includes(token) || '9876543210'.includes(token))
-}
+const counted = (token: string) => token.length >= 6 && ('01234567890'.includes(token) || '9876543210'.includes(token))
 
-/** The words of a token, its Title-case parts apart: `LocalSecret` is `local` and `secret`. */
+/** The words of a token, its Title-case parts apart: `LocalSecret` is `local` and `secret`, `ChangeMe123` is `change` and `me`. */
 const partsOf = (token: string) =>
   token
     .replace(/\d+$/, '')
@@ -65,21 +67,21 @@ export function literal(value: string) {
  * Whether a value is a placeholder by its whole shape: empty; a reference to a value kept elsewhere (`${VAR}`,
  * `<your key>`; a shell default is read as its default); or made only of words, short numbers, fill characters
  * (`xxxx`, `***`, `0000`) and punctuation, with at least one whole word or fill that says it is a blank
- * (`your_api_key_here`, `change-this-secret-in-production`, `sk_test_xxxxxxxx`, `[YOUR-TOKEN]`). A random run is one
- * token that is no word, so a key that spells `your` inside it is a secret; and a value in a password policy's shape
- * (capitals, small letters and digits: `Example_Real_Pass_99`) is a chosen one. `markers` adds words that say a value is a
- * blank in the caller's setting (`local` in an example file).
+ * (`your_api_key_here`, `Your-32-Character-Secret-Here`, `sk_test_xxxxxxxx`, `[YOUR-TOKEN]`). A random run is one token
+ * that is no word, so a key that spells `your` inside it is a secret. A word with a number after it is a chosen
+ * password (`Pass99`, `Secret123`) unless a part of it is a marker (`ChangeMe123`, `YourStripeKeyHere123`), and
+ * digits counted out (`123456`) are a blank only beside a marker. `markers` adds words that say a value is a blank in the
+ * caller's setting (`local` in an example file).
  */
 export function placeholder(value: string, markers: readonly string[] = []): boolean {
   const text = literal(value).replace(REFERENCE, ' xxx ').replace(FILL_RUN, ' xxx ')
   const tokens = text.split(/[^A-Za-z0-9]+/).filter(Boolean)
   // empty, or punctuation only (`-`, `.`): nothing chosen
   if (tokens.length === 0) return true
-  if (!tokens.every(token => fill(token) || NUMBER.test(token) || WORD.test(token))) return false
-  const chosen = tokens.filter(token => !fill(token))
-  if (/[A-Z]/.test(chosen.join('')) && /[a-z]/.test(chosen.join('')) && /\d/.test(chosen.join(''))) return false
   const marks = new Set([...MARKERS, ...markers.map(marker => marker.toLowerCase())])
-  return tokens.some(token => fill(token) || (!NUMBER.test(token) && partsOf(token).some(part => marks.has(part))))
+  const marked = (token: string) => (WORD.test(token) || WORD_DIGITS.test(token)) && partsOf(token).some(part => marks.has(part))
+  const wordLike = (token: string) => FILL.test(token) || NUMBER.test(token) || counted(token) || WORD.test(token) || COUNT_WORD.test(token) || marked(token)
+  return tokens.every(wordLike) && tokens.some(token => FILL.test(token) || marked(token))
 }
 
 /** A password in a URL, with the hosts it is written with (without ports). */
@@ -103,14 +105,20 @@ export function urlPasswords(line: string, any = false): UrlPassword[] {
   }))
 }
 
-/** The developer's own machine, a container's name for it, or a compose service (a name without a dot): no real database is reached there. */
-const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[A-Za-z][\w-]*)$/
+/** The developer's own machine: any password there reaches nothing anyone else can. */
+const LOOPBACK = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/
+/**
+ * A name a database has on a private network (`db`, `postgres`, `supabase_db`, a compose or cluster service, any name
+ * without a dot): a weak password is a local default there, a strong one may be production's (`pg-prod-01`, `redis-master`).
+ */
+const PRIVATE_NAME = /^[A-Za-z][\w-]*$/
 /** Names reserved for examples and tests (RFC 2606, RFC 6761): no real database answers there. */
 const RESERVED_HOST = /^([\w-]+\.)*(example\.(com|net|org)|example|test|invalid|localhost)$/i
 /** Passwords that say they are made up. A human one (`Summer2024!`) is not, whatever host it is written with. */
 const MADE_UP_PASSWORD = /^(p|pw|pwd|pass|passw(or)?d|secret|test|testing|user|u|x+|dev|local|fake|dummy|example)$/i
+/** A password that is one short word (`postgres`, `rootpass`): a local default, never a random one. */
+const WEAK_PASSWORD = /^([a-z]{1,16}|[A-Z]{1,16})$/
 
-const localHost = (host: string) => LOCAL_HOST.test(host)
 export const reservedHost = (host: string) => RESERVED_HOST.test(host)
 export const madeUpPassword = (password: string) => MADE_UP_PASSWORD.test(password)
 /**
@@ -118,14 +126,17 @@ export const madeUpPassword = (password: string) => MADE_UP_PASSWORD.test(passwo
  * in it as a whole word (`ep-xxx-xxx-123456.us-east-2.aws.neon.tech`, `your-db.acme.io`).
  */
 export const placeholderHost = (host: string) =>
-  /^[\w.-]+$/.test(host) && (/^[A-Z][A-Z0-9_]*(\.|$)/.test(host) || host.split(/[.\-_]/).some(word => fill(word) || /^yours?$/i.test(word)))
+  /^[\w.-]+$/.test(host) && (/^[A-Z][A-Z0-9_]*(\.|$)/.test(host) || host.split(/[.\-_]/).some(word => /^(x{3,}|0{3,}|yours?)$/i.test(word)))
 
 /**
- * Whether a URL's password may be real: it isn't a placeholder (`your_password`, `${DB_PASSWORD}`), its hosts aren't
- * all local, and it isn't an obvious fake (`password`) on reserved or placeholder hosts only. A strong password on
- * `db.example.com` may be a real one copied there, so it counts.
+ * Whether a URL's password may be real. It isn't when it is a placeholder (`your_password`, `${DB_PASSWORD}`,
+ * `ChangeMe123`), when every host is the developer's own machine (loopback), or when it is an obvious fake or one short
+ * word (`password`, `postgres`) and every host is loopback, a private name (`db`, `supabase_db`), reserved
+ * (`db.example.com`) or a blank (`HOST.neon.tech`). A strong password counts on every other host: on `db.example.com`
+ * it may be a real one copied there, on `pg-prod-01` it may be production's.
  */
 export function realPassword({ password, hosts }: UrlPassword) {
-  if (placeholder(password) || hosts.every(localHost)) return false
-  return !(madeUpPassword(password) && hosts.every(host => reservedHost(host) || placeholderHost(host)))
+  if (placeholder(password) || hosts.every(host => LOOPBACK.test(host))) return false
+  const weak = madeUpPassword(password) || WEAK_PASSWORD.test(password)
+  return !(weak && hosts.every(host => LOOPBACK.test(host) || PRIVATE_NAME.test(host) || reservedHost(host) || placeholderHost(host)))
 }
