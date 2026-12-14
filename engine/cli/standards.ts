@@ -381,6 +381,10 @@ async function main() {
       if (json) line(change)
       else if (change.state === 'blocked' && change.saved_at) {
         console.log(`blocked  ${change.url}  (${change.items.join(', ')}), kept from saved page dated ${change.saved_at.slice(0, 10)}`)
+      } else if (change.state === 'changed' && change.saved_at) {
+        console.log(
+          `changed  ${change.url}  (${change.items.join(', ')}), locked from a saved page dated ${change.saved_at.slice(0, 10)}: the difference may come from how that page was saved`,
+        )
       } else if (change.state !== 'same') console.log(`${change.state.padEnd(8)} ${change.url}  (${change.items.join(', ')})`)
     }
     const blocked = changes.filter(change => change.state === 'blocked' && !change.saved_at)

@@ -20,7 +20,7 @@ export interface Locked {
    * because the site answers automated reads with a bot challenge. Absent: fetched by `standards sources`.
    */
   via?: 'saved-page'
-  /** When the owner saved that copy (the file's modification time); `checked_at` is the same date. */
+  /** When the owner saved that copy (the file's modification time); `checked_at` is when the engine last read it. */
   saved_at?: string
 }
 
@@ -39,7 +39,10 @@ export interface SourceChange {
    */
   state: 'new' | 'changed' | 'blocked' | 'gone' | 'same'
   status?: number
-  /** A blocked source whose lock entry came from a saved page: the date of that page, which the lock keeps. */
+  /**
+   * The source's lock entry came from a saved page of this date: a `blocked` one is kept from it; a `changed` one may
+   * differ only by how that page was saved.
+   */
   saved_at?: string
 }
 
@@ -139,10 +142,14 @@ export async function checkSources(ws: Workspace, { update = false, add = false,
         continue
       }
       const state = !before ? 'new' : before.sha256 === page.hash ? 'same' : 'changed'
-      changes.push({ pack: pack.id, url, title, items, state })
+      const saved = state === 'changed' && before?.via === 'saved-page' ? { saved_at: before.saved_at } : {}
+      changes.push({ pack: pack.id, url, title, items, state, ...saved })
       // The items citing a source can change while its text doesn't: keep that list current either way.
       const write = state === 'new' || (update && state === 'changed')
       if (write) lock[url] = { sha256: page.hash, checked_at: new Date().toISOString(), items }
+      // a fetch that matches a saved page confirms it: still from that page, read again now
+      else if ((update || add) && before && state === 'same' && before.via === 'saved-page')
+        lock[url] = { ...before, items, checked_at: new Date().toISOString() }
       else if ((update || add) && before) lock[url] = { ...before, items }
     }
     if (!update && !add) continue
@@ -202,25 +209,58 @@ async function claimedUrls(html: string) {
   return urls
 }
 
+/** The ways the parts of an EUR-Lex header are set apart: a dash, as a character or an entity, between spaces. */
+const SPACE = String.raw`(?:\s|&nbsp;|&#160;)*`
+const DASH = String.raw`${SPACE}(?:—|–|-|&mdash;|&#8212;|&ndash;)${SPACE}`
+
 /**
- * The identifier a document carries in its own text, where its URL names one: EUR-Lex's CELEX number
- * (`uri=CELEX:02011L0083-20260927`, a consolidated version: the base number and the consolidation date, written
- * `27.09.2026` in the document). What the page must show; undefined for a URL without one.
+ * What a page of an EUR-Lex document must show in its text, where the URL names one by CELEX number: the header a
+ * consolidated text opens with, `02011L0083 — EN — 27.09.2026`, with the URL's number, language and consolidation date
+ * (any date for a URL without one). Not the number anywhere: a document's info page, a search result or its list of
+ * versions name it too. Undefined for any other URL.
  */
-function identifierOf(url: string) {
+function documentHeaderOf(url: string) {
   const parsed = new URL(url)
   if (parsed.hostname !== 'eur-lex.europa.eu') return undefined
   const celex = parsed.searchParams.get('uri')?.match(/^CELEX:([0-9A-Z()]+?)(?:-(\d{4})(\d{2})(\d{2}))?$/i)
   if (!celex) return undefined
   const [, number, year, month, day] = celex
+  const language = languageOf(url) ?? '[A-Z]{2}'
   const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const patterns = [{ what: `CELEX number ${number}`, pattern: new RegExp(`(?<![0-9A-Z])${escape(number!)}(?![0-9A-Z])`, 'i') }]
-  if (year) {
-    // the consolidated text's header dates it: 27.09.2026 (some print 27.9.2026)
-    const date = `0?${Number(day)}\\.0?${Number(month)}\\.${year}`
-    patterns.push({ what: `consolidation date ${day}.${month}.${year}`, pattern: new RegExp(`(?<![\\d.])${date}(?![\\d])|${year}${month}${day}`) })
+  // some print 27.9.2026
+  const date = year ? String.raw`0?${Number(day)}\.0?${Number(month)}\.${year}` : String.raw`\d{1,2}\.\d{1,2}\.\d{4}`
+  return {
+    what: `the header ${number} — ${languageOf(url) ?? '<language>'} — ${year ? `${day}.${month}.${year}` : '<date>'} of the document's text`,
+    pattern: new RegExp(String.raw`(?<![0-9A-Z])${escape(number!)}${DASH}${language}${DASH}${date}(?![\d])`, 'i'),
   }
-  return patterns
+}
+
+/** The language a URL asks for, where it names one: EUR-Lex's `/legal-content/EN/…`. */
+function languageOf(url: string) {
+  const parsed = new URL(url)
+  if (parsed.hostname !== 'eur-lex.europa.eu') return undefined
+  return parsed.pathname.match(/^\/legal-content\/([A-Z]{2})\//i)?.[1]?.toUpperCase()
+}
+
+/** The `lang` of the document's `<html>`, if it has one. */
+async function htmlLangOf(html: string) {
+  let lang: string | undefined
+  await new HTMLRewriter()
+    .on('html[lang]', { element: element => void (lang ??= element.getAttribute('lang') ?? undefined) })
+    .transform(new Response(html))
+    .text()
+  return lang
+}
+
+/**
+ * Why a file is not a plain HTML save of a page, if it isn't: an MHTML archive (MIME headers before the page) or a
+ * "Webpage, Complete" save, whose page the browser rewrote from what it showed and whose images and scripts it points
+ * at a `<name>_files/` folder.
+ */
+function notPlainSave(html: string) {
+  if (/^\s*(?:MIME-Version|From|Subject|Date|Snapshot-Content-Location|Content-Type):/i.test(html.slice(0, 2000))) return 'it is an MHTML archive'
+  if (/(?:src|href)\s*=\s*["']?[^"'\s>]*_files\//i.test(html)) return 'it is a "Webpage, Complete" save (it points at a _files/ folder)'
+  return undefined
 }
 
 export interface SavedPageOptions {
@@ -238,8 +278,9 @@ export interface SavedPageOptions {
  * Locks a cited source from a copy of its page the owner saved in their own browser, for a site that answers
  * `standards sources` with a bot challenge (EUR-Lex): the hash is computed from the file exactly as from a fetched page,
  * and the entry says it came from a saved page and when. Fails closed: the URL must be cited by an item of the pack, and
- * the file must be that page (a canonical, og:url or saved-from URL that names it, or the document's own identifier,
- * such as EUR-Lex's CELEX number, in its text) and hold the cited #fragment.
+ * the file must be a plain HTML save of that page: every canonical, og:url or saved-from URL it carries names that page
+ * (and it carries one, or, on EUR-Lex, its text opens with the document's header: CELEX number, language, date), its
+ * `<html lang>` is the language the URL asks for, it holds the cited #fragment and its date is not in the future.
  */
 export async function lockSavedPage(ws: Workspace, { pack: id, url, file, update = false }: SavedPageOptions): Promise<SourceChange> {
   const pack = ws.packs.get(id)
@@ -255,24 +296,36 @@ export async function lockSavedPage(ws: Workspace, { pack: id, url, file, update
   const saved = Bun.file(file)
   if (!(await saved.exists())) throw new SourceError(`no file ${file}`)
   const html = await saved.text()
+  const page = pageOf(url)
+  const refuse = (why: string) => new SourceError(`${file} is not the page ${page}: ${why}`)
 
-  const claimed = (await claimedUrls(html)).filter(claim => URL.canParse(claim, url))
-  const named = claimed.some(claim => pageOf(new URL(claim, url).href) === pageOf(url))
-  const identifier = identifierOf(url)
-  const text = identifier ? await visibleText(html) : ''
-  const missing = identifier?.filter(({ pattern }) => !pattern.test(text)).map(({ what }) => what)
-  if (!named && !(identifier && missing?.length === 0)) {
-    const said = claimed.length ? `it says it is ${claimed.join(', ')}` : 'it names no URL (no canonical, og:url or saved-from mark)'
-    const shows = identifier ? `, and its text lacks the ${missing!.join(' and the ')}` : ''
-    throw new SourceError(`${file} is not the page ${pageOf(url)}: ${said}${shows}. Open the cited URL in your browser and save that page.`)
+  const notPlain = notPlainSave(html)
+  if (notPlain) throw refuse(`${notPlain}. Save it from your browser as "Webpage, HTML Only".`)
+  // Every URL the file says it is must be the cited page; a page that names another is another page.
+  const claimed = await claimedUrls(html)
+  const other = claimed.filter(claim => !URL.canParse(claim, url) || pageOf(new URL(claim, url).href) !== page)
+  if (other.length) throw refuse(`it says it is ${other.join(', ')}. Open the cited URL in your browser and save that page.`)
+  const header = documentHeaderOf(url)
+  if (header && !header.pattern.test(await visibleText(html))) {
+    throw refuse(
+      `its text lacks ${header.what} (an info page, a search result or another version names the document too). Open the cited URL and save that page.`,
+    )
   }
+  if (!header && !claimed.length) throw refuse('it names no URL (no canonical, og:url or saved-from mark), so nothing shows it is that page')
+  const language = languageOf(url)
+  const lang = await htmlLangOf(html)
+  if (language && lang && lang.split('-')[0]!.toUpperCase() !== language) throw refuse(`it is in ${lang}, and the URL cites the ${language} text`)
   const fragment = new URL(url).hash.slice(1)
   if (fragment && !(await anchorsOf(html)).has(decodeURIComponent(fragment))) {
     throw new SourceError(`${file} has no #${decodeURIComponent(fragment)}, the part ${url} cites: save the whole page, not a part of it`)
   }
+  const mtime = (await stat(file)).mtime
+  // a minute's leeway for a clock a little ahead
+  if (mtime.getTime() > Date.now() + 60_000)
+    throw new SourceError(`${file} is dated ${mtime.toISOString()}, in the future: it can't be when the page was saved`)
 
   const hash = sha256(await textOf(html))
-  const savedAt = (await stat(file)).mtime.toISOString()
+  const savedAt = mtime.toISOString()
   const lock = await lockOf(pack.dir)
   const before = lock[url]
   const state = !before ? 'new' : before.sha256 === hash ? 'same' : 'changed'
@@ -280,7 +333,7 @@ export async function lockSavedPage(ws: Workspace, { pack: id, url, file, update
   // as with --add: a changed source waits for a person to re-read it (--update); the lock keeps what it had
   if (state === 'same' || (state === 'changed' && !update)) lock[url] = { ...before!, items: source.items }
   else {
-    lock[url] = { sha256: hash, checked_at: savedAt, items: source.items, via: 'saved-page', saved_at: savedAt }
+    lock[url] = { sha256: hash, checked_at: new Date().toISOString(), items: source.items, via: 'saved-page', saved_at: savedAt }
   }
   await writeLock(pack.dir, lock)
   return change
