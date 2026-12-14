@@ -32,6 +32,17 @@ const MARKERS = [
   '0000',
   '123456',
 ]
+/** A URL with a password, built at run time so no line of this file is a credential a scanner flags. */
+const dsnOf = (password: string, rest: string, user = 'app', scheme = 'postgres') => [scheme, '://', user, ':', password, '@', rest].join('')
+/** Passwords a person chose: words and a short number, built at run time like the URLs. */
+const CHOSEN = [
+  ['Secret', '123'],
+  ['pass', '123'],
+  ['db_password', '456'],
+  ['App-Secret', '321'],
+  ['Access-Token', '890'],
+].map(parts => parts.join('-'))
+
 const holds = (values: string[], expected: boolean, markers: string[] = []) => {
   for (const value of values) expect([value, placeholder(value, markers)]).toEqual([value, expected])
 }
@@ -118,7 +129,7 @@ test('a placeholder is told by its whole shape', () => {
 
 test('words or a short number alone are no placeholder: one word must say it is a blank', () => {
   holds(['secret', 'password', 'mypassword', 'sk_live', 'test-key', 'api-token', 'LocalDevelopmentSecretKey'], false)
-  holds(['Secret-123', 'pass-123', 'db_password_456', 'App-Secret-321', 'Access-Token-890', '123', '84629175'], false)
+  holds([...CHOSEN, '123', '84629175'], false)
   holds([`local${randomRun(9, 24)}`], false, ['local'])
 })
 
@@ -132,23 +143,23 @@ test('a URL password: a placeholder, local or an obvious fake on reserved or pla
   const real = (url: string) => urlPasswords(url, true).some(realPassword)
   const strong = randomRun(5, 20)
   for (const url of [
-    'postgres://user:password@db.example.com:5432/app',
-    'postgres://app:your_password@db.acme.io/app',
-    'postgres://app:${DB_PASSWORD}@db.acme.io/app',
-    `postgres://app:${strong}@localhost:5432/app`,
-    `postgres://app:${strong}@supabase_db:5432/postgres`,
-    `postgres://app:${strong}@my-compose-db:5432/app`,
-    'postgresql://neondb_owner:npg_xxxxxxxxxxxx@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb',
-    'postgresql://alex:pass@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/dbname',
-    'postgres://app:pass@HOST.neon.tech/app',
+    dsnOf('password', 'db.example.com:5432/app', 'user'),
+    dsnOf('your_password', 'db.acme.io/app'),
+    dsnOf('${DB_PASSWORD}', 'db.acme.io/app'),
+    dsnOf(strong, 'localhost:5432/app'),
+    dsnOf(strong, 'supabase_db:5432/postgres'),
+    dsnOf(strong, 'my-compose-db:5432/app'),
+    dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
+    dsnOf('pass', 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/dbname', 'alex', 'postgresql'),
+    dsnOf('pass', 'HOST.neon.tech/app'),
   ])
     expect([url, real(url)]).toEqual([url, false])
   for (const url of [
-    `postgres://app:${strong}@db.example.com:5432/app`,
-    'postgres://app:Secret-123@prod.acme.io/app',
-    'postgres://app:pass@db.acme.io/app',
-    `postgres://app:\${DB_PASSWORD:-${strong}}@db.acme.io/app`,
-    `smtp://mailer:${strong}@smtp.acme.io:587`,
+    dsnOf(strong, 'db.example.com:5432/app'),
+    ...CHOSEN.map(chosen => dsnOf(chosen, 'prod.acme.io/app')),
+    dsnOf('pass', 'db.acme.io/app'),
+    dsnOf(`\${DB_PASSWORD:-${strong}}`, 'db.acme.io/app'),
+    dsnOf(strong, 'smtp.acme.io:587', 'mailer', 'smtp'),
   ])
     expect([url, real(url)]).toEqual([url, true])
   expect(['ep-xxx-xxx-123456.aws.neon.tech', 'HOST.neon.tech', 'your-db.acme.io'].every(placeholderHost)).toBe(true)

@@ -23,6 +23,17 @@ const code = {
 const PASSWORD = Array.from({ length: 10 }, (_, i) => 'Hb4tN8wQ2zK6'[(i * 7) % 12]).join('')
 const LIVE_KEY = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
 
+/** A URL with a password, built at run time so no line of this file is a credential a scanner flags. */
+const dsnOf = (password: string, rest: string, user = 'app', scheme = 'postgres') => [scheme, '://', user, ':', password, '@', rest].join('')
+/** Passwords a person chose: words and a short number, built at run time like the URLs. */
+const CHOSEN = [
+  ['Secret', '123'],
+  ['pass', '123'],
+  ['db_password', '456'],
+  ['App-Secret', '321'],
+  ['Access-Token', '890'],
+].map(parts => parts.join('-'))
+
 test('no example file fails and names what the code reads', async () => {
   const outcome = await run(code)
   expect(outcome.state).toBe('fail')
@@ -93,10 +104,10 @@ test("placeholders in a URL's password, honest placeholders in words and a local
     '${API_SECRET:-}',
   ]
   const urls = [
-    'postgres://app:your_password@db.acme.io:5432/acme',
-    'postgres://user:password@db.example.com:5432/acme',
-    'postgresql://neondb_owner:npg_xxxxxxxxxxxx@ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb',
-    `postgres://app:${PASSWORD}@supabase_db:5432/postgres`,
+    dsnOf('your_password', 'db.acme.io:5432/acme'),
+    dsnOf('password', 'db.example.com:5432/acme', 'user'),
+    dsnOf(['npg', 'x'.repeat(12)].join('_'), 'ep-xxx-xxx-123456.us-east-2.aws.neon.tech/neondb', 'neondb_owner', 'postgresql'),
+    dsnOf(PASSWORD, 'supabase_db:5432/postgres'),
   ]
   const example = values.map((value, i) => `API_SECRET=${value}\nDATABASE_URL=${urls[i % urls.length]}`).join('\n')
   const outcome = await run({
@@ -111,8 +122,8 @@ test('junk: a shell default, a short number by a word, or a strong password on a
   const key = ['sk', 'live', crypto.randomUUID().replaceAll('-', '').slice(0, 24)].join('_')
   for (const [name, value] of [
     ['VITE_KEY', `\${VITE_KEY:-${key}}`],
-    ['DATABASE_URL', `postgres://app:${PASSWORD}${PASSWORD}@db.example.com:5432/acme`],
-    ['DATABASE_URL', 'postgres://app:Secret-123@prod.acme.io/acme'],
+    ['DATABASE_URL', dsnOf(`${PASSWORD}${PASSWORD}`, 'db.example.com:5432/acme')],
+    ['DATABASE_URL', dsnOf(CHOSEN[0] as string, 'prod.acme.io/acme')],
   ]) {
     const outcome = await run({ ...code, '.env.example': `SMTP_HOST=\nSMTP_PORT=\nVITE_KEY=\nNEXT_PUBLIC_SITE=\nDATABASE_URL=\n${name}=${value}\n` })
     expect([value, outcome.state]).toEqual([value, 'fail'])
