@@ -1,0 +1,147 @@
+{
+  "https://about.validator.nu/": {
+    "sha256": "f36a788d27f6cb3247b30acdc7a4ae44fb53ad24a8fe5d111037c9f413f178c1",
+    "checked_at": "2026-11-21T12:16:46.913Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://developer.chrome.com/docs/lighthouse/best-practices/errors-in-console": {
+    "sha256": "0fb18e28e7f9d92fc9587ed98a7e0e66c271231d9aae5ca9ec00c73cef35a736",
+    "checked_at": "2026-11-21T12:08:29.419Z",
+    "items": [
+      "content/no-console-errors"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset": {
+    "sha256": "0ce2abeba53ee5ab0a07b5e00f480fcd751fe64a5af9c63668b4d2d59c770dbf",
+    "checked_at": "2026-12-06T22:26:09.620Z",
+    "items": [
+      "content/charset"
+    ]
+  },
+  "https://developers.google.com/crawling/docs/troubleshooting/http-status-codes": {
+    "sha256": "b94983b7b663b81ef90beb41d19a952ab79ef26e58c32818ce0c2ef2c6e3a0f6",
+    "checked_at": "2026-12-06T22:26:08.500Z",
+    "items": [
+      "content/not-found"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/article": {
+    "sha256": "598fc9380e892dad76699052315e8c6d3c35410db013fa2a074c8b2379c476d9",
+    "checked_at": "2026-12-12T17:35:02.887Z",
+    "items": [
+      "content/bylines"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/local-business": {
+    "sha256": "fec42fda6c769f9b1a55e251607d2812bae13fbf205c23382f30fdbe0b17bc46",
+    "checked_at": "2026-12-06T22:26:09.137Z",
+    "items": [
+      "content/facts"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/structured-data/sd-policies": {
+    "sha256": "335ffcdb4e1dd5361174191562cebfa27665b99d33f74d305ed7dc16d53b106c",
+    "checked_at": "2026-12-06T22:26:09.584Z",
+    "items": [
+      "content/facts"
+    ]
+  },
+  "https://developers.google.com/search/docs/fundamentals/creating-helpful-content": {
+    "sha256": "2191454ebedb2f1e533de796644718a7719d44ce26117a45ac8a6c941323fb67",
+    "checked_at": "2026-12-12T17:35:02.485Z",
+    "items": [
+      "content/bylines",
+      "content/hero",
+      "content/no-placeholder"
+    ]
+  },
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02005L0029-20260927#art_6": {
+    "sha256": "ec10f2f226d33ed13f280d583a3457cfe54541557aeee608237b6f0e3166ba38",
+    "checked_at": "2026-11-21T12:08:15.071Z",
+    "items": [
+      "content/promo-freshness"
+    ]
+  },
+  "https://github.com/validator/validator/wiki/Output-%C2%BB-JSON": {
+    "sha256": "f833d85a79a286c9355ba7df8527e653249031bf98d43c55a6be7e930c72ed53",
+    "checked_at": "2026-12-06T22:26:10.762Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://github.com/validator/validator/wiki/Service-%C2%BB-Input-%C2%BB-POST-body": {
+    "sha256": "4d413aeecde9d0e52ef891a4ef0c18e27891511772066116dea5b7f366ccb5ff",
+    "checked_at": "2026-12-06T22:26:10.237Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-src": {
+    "sha256": "38645fe2a77c92df48cccef6ac9ad323f85710308b0daac6b2bef237d2b3cbc4",
+    "checked_at": "2026-12-12T17:35:01.752Z",
+    "items": [
+      "content/broken-images"
+    ]
+  },
+  "https://html.spec.whatwg.org/multipage/semantics.html#charset": {
+    "sha256": "7f203b0a68a3400a73dc66ca07400f9747928a232e001d3ed29ddf8a9150bd2a",
+    "checked_at": "2026-12-06T22:26:09.584Z",
+    "items": [
+      "content/charset"
+    ]
+  },
+  "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf": {
+    "sha256": "7c1e437c97708a37a246329b1d1730f69717d8d06f84f821768593af33162a77",
+    "checked_at": "2026-12-12T17:35:00.127Z",
+    "items": [
+      "content/facts",
+      "content/bylines",
+      "content/contact-reachable",
+      "content/promo-freshness"
+    ]
+  },
+  "https://validator.github.io/validator/": {
+    "sha256": "a0bee80310a5cbfacf44d60b2e1f1e43426b2202406bb9353d4e26e3a3922153",
+    "checked_at": "2026-11-21T12:16:46.038Z",
+    "items": [
+      "content/html-valid"
+    ]
+  },
+  "https://www.nngroup.com/articles/error-message-guidelines/": {
+    "sha256": "392823d3aecb00178a518cad640981579c9ba9c1bb6da312c916c27ea1650bea",
+    "checked_at": "2026-12-12T17:34:58.819Z",
+    "items": [
+      "content/not-found-page"
+    ]
+  },
+  "https://www.nngroup.com/articles/ten-usability-heuristics/": {
+    "sha256": "9cc4a570b3a22aa9f67eef5716ddc9d5904a418757fade92f098cb469dfe06b1",
+    "checked_at": "2026-12-12T17:34:58.644Z",
+    "items": [
+      "content/not-found-page"
+    ]
+  },
+  "https://www.nngroup.com/articles/top-ten-guidelines-for-homepage-usability/": {
+    "sha256": "ed481251286e68dca5ba1eec01a36e62ce17c5e401be9d00aa86c5519df508df",
+    "checked_at": "2026-12-12T17:35:03.540Z",
+    "items": [
+      "content/hero"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc3966.html": {
+    "sha256": "5f582459ff84f52fa9e91feb9759fde9dd3e0304e1114251312e2905f35891fb",
+    "checked_at": "2026-11-21T12:08:15.781Z",
+    "items": [
+      "content/contact-reachable"
+    ]
+  },
+  "https://www.rfc-editor.org/rfc/rfc9110.html#status.404": {
+    "sha256": "a154d47bd964c40995d96629b8bf50059f9fe459e139723a244b09d6e69da4fb",
+    "checked_at": "2026-11-21T12:16:39.729Z",
+    "items": [
+      "content/not-found"
+    ]
+  }
+}

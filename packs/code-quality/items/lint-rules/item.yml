@@ -19,12 +19,28 @@ fix: auto
 layer: site
 # A PR is checked on the run's own worktree, in place.
 preview: true
-sources:
-  - { title: "typescript-eslint: no-explicit-any", url: "https://typescript-eslint.io/rules/no-explicit-any/" }
-  - { title: "ESLint: no-empty (allowEmptyCatch)", url: "https://eslint.org/docs/latest/rules/no-empty" }
-  - { title: "ESLint: disabling rules with inline comments (descriptions)", url: "https://eslint.org/docs/latest/use/configure/rules#disabling-rules" }
-  - { title: "Biome: noExplicitAny", url: "https://biomejs.dev/linter/rules/no-explicit-any/" }
-  - { title: "TypeScript: noImplicitAny", url: "https://www.typescriptlang.org/tsconfig/#noImplicitAny" }
+basis:
+  kind: source
+  sources:
+    - title: "typescript-eslint: no-explicit-any"
+      url: "https://typescript-eslint.io/rules/no-explicit-any/"
+      type: official-docs
+    - title: "ESLint: no-empty (allowEmptyCatch)"
+      url: "https://eslint.org/docs/latest/rules/no-empty"
+      type: official-docs
+    - title: "ESLint: disabling rules with inline comments (descriptions)"
+      url: "https://eslint.org/docs/latest/use/configure/rules#disabling-rules"
+      type: official-docs
+    - title: "Biome: noExplicitAny"
+      url: "https://biomejs.dev/linter/rules/no-explicit-any/"
+      type: official-docs
+    - title: "TypeScript: noImplicitAny"
+      url: "https://www.typescriptlang.org/tsconfig/#noImplicitAny"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

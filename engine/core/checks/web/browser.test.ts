@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { canLaunch, closeBrowser, visit } from './browser.ts'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { canLaunch, capture, closeBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -18,6 +21,7 @@ let bypassSeen = ''
 /** `host/path` of each request, with the CHECK_HEADER it carried. */
 const tokenSeen: string[] = []
 let loadingNow = 0
+let sharedLoads = 0
 let mostAtOnce = 0
 const server = loopback({
   async fetch(request) {
@@ -48,6 +52,10 @@ const server = loopback({
           console.error('boom')
           setTimeout(() => { throw new Error('late') }, 10)
         </script>`)
+    }
+    if (pathname === '/shared') {
+      sharedLoads++
+      return html('<main><h1>Shared</h1><img src="/logo.png" width="10" height="10"></main>')
     }
     if (pathname === '/preview') {
       bypassSeen = request.headers.get('x-vercel-protection-bypass') ?? ''
@@ -152,7 +160,40 @@ describe.skipIf(!available)('browser check', () => {
     expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringMatching(/^\/: \d+ KB transferred, JS \d+ KB \(\/; mobile\)$/) })
   })
 
+  test('axe items split the rules between them, and share one visit and one axe run per page', async () => {
+    const images = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { rules: ['image-alt'] } }] })
+    expect(images).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/shared: image-alt (critical) ×1') })
+    const contrast = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { tags: ['wcag143'] } }] })
+    expect(contrast).toMatchObject({ state: 'pass', evidence: 'no serious or critical axe violations tagged wcag143 (/shared; desktop)' })
+    expect(await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { impact: ['minor'] } }] })).toMatchObject({ state: 'pass' })
+    expect(sharedLoads).toBe(1)
+    // another viewport is another visit
+    await run({ kind: 'browser', pages: ['/shared'], viewport: 'mobile', expect: [{ axe: { rules: ['image-alt'] } }] })
+    expect(sharedLoads).toBe(2)
+  })
+
   test('a missing page fails', async () => {
     expect(await run({ kind: 'browser', pages: ['/gone'], expect: [{ console: {} }] })).toMatchObject({ state: 'fail', evidence: '/gone answered 404' })
+  })
+})
+
+describe.skipIf(!available)('capture', () => {
+  test('writes a JPEG of the page in each viewport, and nothing for a page that answers an error', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'capture-'))
+    try {
+      for (const viewport of ['desktop', 'mobile'] as const) {
+        const path = join(dir, `${viewport}.jpg`)
+        expect(await capture(`${base}/`, viewport, path)).toEqual({ written: true, path })
+        const bytes = new Uint8Array(await Bun.file(path).arrayBuffer())
+        // a JPEG starts with FF D8 FF
+        expect([...bytes.slice(0, 3)]).toEqual([0xff, 0xd8, 0xff])
+      }
+      // a picture left from an earlier run is not kept for a page that now answers an error
+      const stale = join(dir, 'desktop.jpg')
+      expect(await capture(`${base}/gone`, 'desktop', stale)).toEqual({ written: false, reason: 'the page answered 404' })
+      expect(await Bun.file(stale).exists()).toBe(false)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

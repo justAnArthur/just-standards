@@ -28,21 +28,9 @@ bun run format
 bun test ./engine ./packs
 ```
 
-There is no build for the engine: Bun runs the TypeScript. The web app in `apps/web` is a Bun workspace:
+There is no build for the engine: Bun runs the TypeScript. The runner in `apps/runner` is a Bun workspace (`bun --cwd apps/runner test`, `bun --cwd apps/runner check`).
 
-```bash
-bun --cwd apps/web dev
-```
-
-```bash
-bun --cwd apps/web test
-```
-
-```bash
-bun --cwd apps/web check
-```
-
-It runs on PGlite (`DATABASE_URL=pglite://.pglite`) without a Postgres server; its variables are in `apps/web/.env.example`.
+This repo is the open part: what users run (the CLI and check runner, the SDK and pack format, the packs, local fix runs, the runner). The hosted product (the web app, the free scan service, hosted runs, the deploy gate) is private and consumes this repo only through the published `just-standards` package and its exports; what it needs from the engine is exported here, never copied there.
 
 ## Layout
 
@@ -50,19 +38,20 @@ It runs on PGlite (`DATABASE_URL=pglite://.pglite`) without a Postgres server; i
 engine/cli/standards.ts the CLI: parses arguments and calls the modules below through their index.ts
 engine/core/workspace/  the model: schema, loading a workspace and its packs and pack sources, writing config
 engine/core/checks/     running a check: context, expectations, cells and status; kinds/ (one runner per check kind), web/ (browser, crawl, HTML, consent, trackers)
+engine/core/guard/      the private-address guard: which URLs and addresses a check (or a scan a host starts) may reach
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/      running programs: run, gh, reading process output
+engine/contract/        the frozen v1 result of `standards scan --json` (sample-result.json, its rules in .md), exported as just-standards/contract/*
 engine/sdk/             the public API packs import as just-standards/sdk: web/ (pages, links, text, images), code/ (checkouts, Next.js, Payload, npm); testing/ holds fixtures for pack tests; package.json exports each by its subpath
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
-apps/web/app/           the web app's routes (Next.js App Router)
-apps/web/src/           the web app's modules: env, db (Drizzle schema, migrations in apps/web/drizzle), auth, github, businesses, catalog (built-in packs as data: `bun scripts/catalog.ts`), execution (Executor: Vercel Sandbox or fake, one Workflow per check run), results (append-only results, cells), grid, runs
+apps/runner/            just-standards-runner: connects a user's machine to the hosted app and runs its fixes and check runs there with the user's Claude Code
 .github/                workflows, the banner, brand assets
 ```
 
 ## Rules
 
-- A module is entered through its `index.ts`. Import `engine/core/checks/index.ts`, not `engine/core/checks/kinds/http.ts`, from outside `engine/core/checks`. Dependencies point one way: `fix` and `catalog` use `checks`, `checks` uses `workspace`, all may use `shell`.
+- A module is entered through its `index.ts`. Import `engine/core/checks/index.ts`, not `engine/core/checks/kinds/http.ts`, from outside `engine/core/checks`. Dependencies point one way: `fix` and `catalog` use `checks`, `checks` uses `workspace` and `guard`, all may use `shell`.
 - Design notes and plans stay out of git (`docs/` is ignored); what the code needs explained lives next to it.
 - The environment is read only through `env()` (`engine/core/env`, `just-standards/sdk` for packs): one zod schema with every variable and its default.
 - In-page code (functions handed to `page.evaluate`) is typed with the DOM facade in `engine/core/checks/web/dom.ts` (`just-standards/sdk/dom`), never `any`: the DOM lib would clash with Bun's types.

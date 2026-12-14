@@ -1,0 +1,123 @@
+{
+  "https://nextjs.org/docs/app/api-reference/components/font": {
+    "sha256": "473c9e8214f79ae6b6697dbdf193aff63e6b90dcf062b9bce7d99dbff67df061",
+    "checked_at": "2026-12-06T22:26:27.141Z",
+    "items": [
+      "nextjs/next-font"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/components/image": {
+    "sha256": "81e4ac9da4a93a2ccef43464c1fcb89ca4e73993c0c4f276c32ec17c0e02a15a",
+    "checked_at": "2026-12-06T22:26:22.798Z",
+    "items": [
+      "nextjs/apis-current",
+      "nextjs/image-config",
+      "nextjs/next-image"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents": {
+    "sha256": "2d304c434005529a0dc6572c802443978252735a1f365c3957f3210f2b8bc765",
+    "checked_at": "2026-12-06T22:26:23.195Z",
+    "items": [
+      "nextjs/cache-components"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/directives/use-cache": {
+    "sha256": "b5fdad893bbf84a11fd97e721a3acfc5f4fb5c6f00267b822bff33626706d243",
+    "checked_at": "2026-12-06T22:26:23.785Z",
+    "items": [
+      "nextjs/cache-components"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/file-conventions/error": {
+    "sha256": "43e21913c47ef0d7707ac29ab7f4c6a97af6f9f03bbb6d4ed978bdff706c4019",
+    "checked_at": "2026-12-12T17:37:44.167Z",
+    "items": [
+      "nextjs/global-error"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/file-conventions/proxy": {
+    "sha256": "9d83ec0aa12b6031b4b27ee69689f86df023e002397b985f92effd2bdfe0673b",
+    "checked_at": "2026-12-06T22:26:25.830Z",
+    "items": [
+      "nextjs/proxy"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config": {
+    "sha256": "1c07f836527570e113c145fde4228b258030171a48fb483f6a4e98ee80b26906",
+    "checked_at": "2026-12-06T22:26:23.124Z",
+    "items": [
+      "nextjs/apis-current",
+      "nextjs/cache-components"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/functions/generate-metadata": {
+    "sha256": "c6603a55369a11cd89058ab0991d4ad3fb6553e6e47162cf6a340a7f2a11ed21",
+    "checked_at": "2026-12-06T22:26:26.811Z",
+    "items": [
+      "nextjs/metadata-api"
+    ]
+  },
+  "https://nextjs.org/docs/app/getting-started/metadata-and-og-images": {
+    "sha256": "0ec52357d44e4dc5a3d26611e86caf2c0d69ec8f04a161e082749524c5c306b1",
+    "checked_at": "2026-12-06T22:26:26.411Z",
+    "items": [
+      "nextjs/metadata-api"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/migrating-to-cache-components": {
+    "sha256": "bd13df14960e9be6ae9ac9cd32b3cde4a476687a080ea58b705b24b93d0a2000",
+    "checked_at": "2026-12-06T22:26:23.261Z",
+    "items": [
+      "nextjs/cache-components"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/production-checklist": {
+    "sha256": "c1787e078ac9e9de310f405f2d7f6764434168df1e7bfe8cf78d1185d6251908",
+    "checked_at": "2026-12-06T22:26:24.107Z",
+    "items": [
+      "nextjs/metadata-api",
+      "nextjs/next-font",
+      "nextjs/next-image",
+      "nextjs/global-error",
+      "nextjs/next-script"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/scripts": {
+    "sha256": "616f0e776646097ccc9694651363ecc424d3bf611281c112d2aba00f1efdd3bc",
+    "checked_at": "2026-12-06T22:26:27.576Z",
+    "items": [
+      "nextjs/next-script"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/upgrading": {
+    "sha256": "ed1d2c9318fd522a4bf012c589100239708094494a33392ddd9525838c0d08be",
+    "checked_at": "2026-12-06T22:26:26.106Z",
+    "items": [
+      "nextjs/framework-current"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/upgrading/version-15": {
+    "sha256": "62038f9656652f1f6f5a0634f798127a05bd350b524aa423d636ba29fc0c25da",
+    "checked_at": "2026-12-06T22:26:22.196Z",
+    "items": [
+      "nextjs/apis-current"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/upgrading/version-16": {
+    "sha256": "88c2c0db4cfb25e7a98fb65ed3bb29cf80dc4a499c7fd5d931dc5b0cb6a70771",
+    "checked_at": "2026-12-06T22:26:21.874Z",
+    "items": [
+      "nextjs/apis-current",
+      "nextjs/image-config",
+      "nextjs/proxy"
+    ]
+  },
+  "https://nextjs.org/support-policy": {
+    "sha256": "586926d0965ab0b89c6668d84ca7e8c582e750a1b3e28a7c728255a4e3169e86",
+    "checked_at": "2026-11-21T12:16:50.002Z",
+    "items": [
+      "nextjs/framework-current"
+    ]
+  }
+}

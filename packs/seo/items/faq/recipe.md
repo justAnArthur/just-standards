@@ -18,7 +18,7 @@ Nothing on this item needs a person: the questions and answers are already the s
 - **The site:** the FAQ component that renders the list and the markup.
 - **CMS content:** the questions and answers themselves (fix a wrong answer in the CMS, not in the markup).
 - **Payload + Next on the shared toolkit (payload-www):** the FAQ block and its JSON-LD, when the toolkit ships them: fix them there.
-- Don't touch: pages without an FAQ (don't add FAQ markup to pages to show rich results).
+- Don't touch: pages without an FAQ (don't add FAQ markup to pages that have none: Google no longer shows FAQ rich results, and markup for questions the page doesn't ask is untrue).
 
 ## Forbidden shortcuts
 - Answers or questions that are only in the JSON-LD, or in an element hidden from everyone.

@@ -1,8 +1,8 @@
 id: static-cache
-version: 2
-title: Hashed assets cached for a year, others revalidated, HTML compressed
+version: 5
+title: Hashed assets cached for a year, others revalidated, text compressed
 label: static cache
-why: a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML compressed
+why: a returning visitor should download no script or stylesheet twice, and every visitor should get the HTML, scripts and stylesheets compressed
 applies_to: [website, webapp]
 group: delivery
 tags: [performance]
@@ -11,12 +11,33 @@ strength: format
 scope: home
 layer: infra
 owner_role: engineering
-sources:
-  - title: 'web.dev: Prevent unnecessary network requests with the HTTP Cache'
-    url: 'https://web.dev/articles/http-cache'
-  - title: 'Chrome for Developers (Lighthouse): Serve static assets with an efficient cache policy'
-    url: 'https://developer.chrome.com/docs/lighthouse/performance/uses-long-cache-ttl'
-  - title: 'Chrome for Developers (Lighthouse): Enable text compression'
-    url: 'https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression'
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Prevent unnecessary network requests with the HTTP Cache"
+      url: "https://web.dev/articles/http-cache"
+      type: official-docs
+      section: Long-lived caching for versioned URLs; Server revalidation for unversioned URLs
+    - title: "Chrome for Developers (Lighthouse): Serve static assets with an efficient cache policy"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/uses-long-cache-ttl"
+      type: official-docs
+    - title: "Chrome for Developers (Lighthouse): Enable text compression"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/uses-text-compression"
+      type: official-docs
+    - title: "MDN: Compression in HTTP"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Compression"
+      type: official-docs
+      section: End-to-end compression
+    - title: "RFC 9111: HTTP Caching"
+      url: "https://www.rfc-editor.org/rfc/rfc9111.html"
+      type: spec
+      section: 4.2 Freshness; 4.3 Validation; 5.2.2.1 max-age
+    - title: "RFC 8246: HTTP Immutable Responses"
+      url: "https://www.rfc-editor.org/rfc/rfc8246.html"
+      type: spec
+      section: 2. The Immutable Cache-Control Extension
+runs_on: anonymous
+cost: free
+interval: daily
 check:
   kind: script

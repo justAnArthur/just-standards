@@ -1,0 +1,266 @@
+{
+  "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion": {
+    "sha256": "d026563f14c5fcb6a620663a40c3778e6c3a0a6b0c365f160491fbcacccb72f2",
+    "checked_at": "2026-12-06T22:26:51.523Z",
+    "items": [
+      "accessibility/reduced-motion"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport": {
+    "sha256": "28e7a554909787b94a5a475b8809dd52bf5836727971699ee12291fea9151dbe",
+    "checked_at": "2026-12-06T22:26:51.036Z",
+    "items": [
+      "accessibility/viewport"
+    ]
+  },
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Global_attributes/lang": {
+    "sha256": "60087d0a28b8ee3370d1d0ae084b58e71016a387d5526b8811ab36d4517e03f2",
+    "checked_at": "2026-12-06T22:26:51.017Z",
+    "items": [
+      "accessibility/html-lang"
+    ]
+  },
+  "https://developers.google.com/search/docs/appearance/google-images": {
+    "sha256": "f1b4c71fb8b568c311886ed92daa5b5c0dc6e7f7f1239d99d98a7f79aa55ab67",
+    "checked_at": "2026-12-06T22:26:50.849Z",
+    "items": [
+      "accessibility/alt-text"
+    ]
+  },
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I": {
+    "sha256": "7cb15dfe7c5d9cbbadf4eeae23b7e51d298c988d83fff58a6266839c759ee061",
+    "checked_at": "2026-12-06T22:26:50.058Z",
+    "items": [
+      "accessibility/contrast",
+      "accessibility/control-names",
+      "accessibility/image-alternatives",
+      "accessibility/form-labels"
+    ]
+  },
+  "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md": {
+    "sha256": "57a8a4dcead7350a23f43992aa4ba45a845b115d96f56837072d0a9ba1ff5f4f",
+    "checked_at": "2026-11-21T12:08:36.107Z",
+    "items": [
+      "accessibility/contrast",
+      "accessibility/target-size",
+      "accessibility/control-names",
+      "accessibility/image-alternatives",
+      "accessibility/form-labels",
+      "accessibility/input-purpose",
+      "accessibility/markup",
+      "accessibility/media",
+      "accessibility/focusable-content"
+    ]
+  },
+  "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf": {
+    "sha256": "6fc625fde6fd8e43d78b0f34a5a01c2129e76e6f79aabc1b45e82a9ee2931167",
+    "checked_at": "2026-12-12T17:39:17.373Z",
+    "items": [
+      "accessibility/contrast",
+      "accessibility/reflow",
+      "accessibility/control-names",
+      "accessibility/image-alternatives",
+      "accessibility/alt-text",
+      "accessibility/form-labels",
+      "accessibility/input-purpose",
+      "accessibility/markup",
+      "accessibility/media",
+      "accessibility/html-lang",
+      "accessibility/viewport",
+      "accessibility/keyboard",
+      "accessibility/focusable-content",
+      "accessibility/reduced-motion",
+      "accessibility/skip-link"
+    ]
+  },
+  "https://www.w3.org/International/questions/qa-html-language-declarations": {
+    "sha256": "437aee0db91fc48bb9518d54e9b017eab9503e7205b5bad324b5a945e674a9c2",
+    "checked_at": "2026-11-21T12:08:12.307Z",
+    "items": [
+      "accessibility/html-lang"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Techniques/general/G1": {
+    "sha256": "065e4b8440c2389b40d6bd488733ccc5c399759efa9bac0bb65266e0beef3e4c",
+    "checked_at": "2026-11-21T12:08:36.784Z",
+    "items": [
+      "accessibility/skip-link"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html": {
+    "sha256": "5d1f7c3e5f2cf4c8de7caa54c522602c7db38618c407423cc640c2b63db13f64",
+    "checked_at": "2026-12-06T22:26:51.479Z",
+    "items": [
+      "accessibility/reduced-motion"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html": {
+    "sha256": "fc3fb5f5e6883222adc35ad22cb579ee83fd776eb266741ed2b80c5b1481943d",
+    "checked_at": "2026-12-12T17:39:19.418Z",
+    "items": [
+      "accessibility/media"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html": {
+    "sha256": "6c194cb769b1638eb8d35594884ae79f8e8be37c0ca954c3f2d15a39d4f3f70e",
+    "checked_at": "2026-12-06T22:26:51.662Z",
+    "items": [
+      "accessibility/focusable-content",
+      "accessibility/skip-link"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html": {
+    "sha256": "5bb4c05198e038d1c910466eab52cb5ac4bb2771b753a606fb2e6f67df07b52e",
+    "checked_at": "2026-12-12T17:39:16.705Z",
+    "items": [
+      "accessibility/contrast"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html": {
+    "sha256": "2b3c67e878898cf099ed3fed1fb16e73670f85fbccc4b57a11b76703d79a7f25",
+    "checked_at": "2026-12-13T04:09:36.697Z",
+    "items": [
+      "accessibility/keyboard"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/focus-visible.html": {
+    "sha256": "9b6726db9779e86e000c0e62808ac3b592825b7cb6897b264de0524bdae725a1",
+    "checked_at": "2026-12-06T22:26:51.452Z",
+    "items": [
+      "accessibility/keyboard"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html": {
+    "sha256": "cf372fbd5679bbeec7be7cfc0bbce7834929f48a48b204e19146a784e17867ac",
+    "checked_at": "2026-12-12T17:39:19.103Z",
+    "items": [
+      "accessibility/input-purpose"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html": {
+    "sha256": "d90b81d1e164d1bb9007c8b7a602de842b393410601d3ddc66de5aac8bd5eab2",
+    "checked_at": "2026-12-12T17:39:19.132Z",
+    "items": [
+      "accessibility/markup"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html": {
+    "sha256": "63f5d57e0084369c0056850c04788f35ec4b7c0267b950d127fbf17816b9a453",
+    "checked_at": "2026-12-06T22:26:51.302Z",
+    "items": [
+      "accessibility/keyboard",
+      "accessibility/focusable-content"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html": {
+    "sha256": "a4f5f126a831c06abc93a49adc15e1e9507f2a4677e4962281d7b18c509edd04",
+    "checked_at": "2026-12-12T19:04:27.810Z",
+    "items": [
+      "accessibility/markup"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html": {
+    "sha256": "60b2d34a486f585a79dd78dba9766310e9dd4fdcb069ebcbeba9e153afef1cc3",
+    "checked_at": "2026-12-12T17:39:18.980Z",
+    "items": [
+      "accessibility/form-labels",
+      "accessibility/markup"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html": {
+    "sha256": "0a49d4810f6a228a6ded3425e78e553d057fc1ff3533a605ba0de7a350a647d7",
+    "checked_at": "2026-12-06T22:26:50.979Z",
+    "items": [
+      "accessibility/html-lang"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html": {
+    "sha256": "09f8826c3acfb4dc93a47a4635f29536ab69f95d97d714703d6ec34ca3c2dcc2",
+    "checked_at": "2026-12-12T17:39:19.265Z",
+    "items": [
+      "accessibility/markup"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html": {
+    "sha256": "b896264635c6c88c0f2958f85bd4835227323dfc15d2490bc29c59ae32f77238",
+    "checked_at": "2026-12-12T17:39:18.337Z",
+    "items": [
+      "accessibility/control-names"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html": {
+    "sha256": "acb605ce25fe032faec55e7dec940ca67b6a735bbde1b5a14171b6a579c4cf56",
+    "checked_at": "2026-12-12T17:39:18.213Z",
+    "items": [
+      "accessibility/control-names",
+      "accessibility/form-labels",
+      "accessibility/markup",
+      "accessibility/focusable-content"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/no-keyboard-trap.html": {
+    "sha256": "ab66445ac4c871588a8dbe9ffd1e429113ed32cf2de380ea4a6527e87e1c5557",
+    "checked_at": "2026-12-06T22:26:51.425Z",
+    "items": [
+      "accessibility/keyboard"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html": {
+    "sha256": "19d35bd351c088b1c2391ac5bc5cda797b46152a10ebff6dc9f7934f29f5d843",
+    "checked_at": "2026-12-06T22:26:50.204Z",
+    "items": [
+      "accessibility/image-alternatives",
+      "accessibility/alt-text"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html": {
+    "sha256": "145f858e7f7a9ce751464907860cc7068f1747bc8f3e1d45b94cac5eed65c511",
+    "checked_at": "2026-12-06T22:26:51.505Z",
+    "items": [
+      "accessibility/media",
+      "accessibility/reduced-motion"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/reflow.html": {
+    "sha256": "99379794c25a19efcb7242aaa7082b49ae57c224f6b4d88cb71732ecd8d8c282",
+    "checked_at": "2026-12-12T17:39:18.087Z",
+    "items": [
+      "accessibility/reflow"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html": {
+    "sha256": "43de0c1125a135ff2d327e1c56d5233120a7786ddcf655f2fecac03f945ce17f",
+    "checked_at": "2026-12-06T22:26:51.169Z",
+    "items": [
+      "accessibility/viewport"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html": {
+    "sha256": "0a41cd2ab27f8aba0558b9772ac33c751641c099b20dad58264d3fccd0ef5b99",
+    "checked_at": "2026-12-12T17:39:18.059Z",
+    "items": [
+      "accessibility/target-size"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html": {
+    "sha256": "7200475591ca4bebe1d0b898ce81fc613fb6ff09945e2b0a67da5286d9b48755",
+    "checked_at": "2026-12-12T17:39:19.295Z",
+    "items": [
+      "accessibility/markup"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html": {
+    "sha256": "6f754825e097fc76cc5c92964d916390150c99375750446300e41fd4f43a134d",
+    "checked_at": "2026-12-12T17:39:19.546Z",
+    "items": [
+      "accessibility/media"
+    ]
+  },
+  "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html": {
+    "sha256": "2f9bce9367b4667678cafa7e0dbc8f76047533aa95ecfcbf2c1fb95c30bf1bbc",
+    "checked_at": "2026-12-12T17:39:16.734Z",
+    "items": [
+      "accessibility/contrast"
+    ]
+  }
+}

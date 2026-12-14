@@ -1,5 +1,5 @@
 id: one-h1
-version: 4
+version: 6
 title: One h1 per page
 label: one h1
 why: the h1 is what search engines, screen readers and AI summaries take as the page's subject; none or several blur it
@@ -10,11 +10,18 @@ severity: nice
 strength: format
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'W3C WAI tutorial: Page structure, headings'
-    url: 'https://www.w3.org/WAI/tutorials/page-structure/headings/'
-  - title: 'Google Search Central: Influencing your title links (main visual title)'
-    url: 'https://developers.google.com/search/docs/appearance/title-link'
+basis:
+  kind: source
+  sources:
+    - title: "W3C WAI tutorial: Page structure, headings"
+      url: "https://www.w3.org/WAI/tutorials/page-structure/headings/"
+      type: spec
+    - title: "Google Search Central: Influencing your title links (main visual title)"
+      url: "https://developers.google.com/search/docs/appearance/title-link"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: crawl
   expect:

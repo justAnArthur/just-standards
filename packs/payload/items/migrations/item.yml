@@ -1,9 +1,12 @@
 id: migrations
-version: 3
+version: 4
 title: Schema changes ship as committed migrations
 label: Migrations
 why: >-
-  with push on, Payload alters the production database from whatever code booted, and a deploy can drop columns with content in them; committed migrations, run before the build, change it on purpose and the same way everywhere
+  Payload's SQL adapters push schema changes only outside production, so production's schema changes only through
+  migrations: without committed migrations that the deploy runs, a new field reaches the code but not the database and
+  the site breaks, or the schema drifts between environments. Committed migrations, run on deploy, change it on purpose
+  and the same way everywhere. A MongoDB app is n/a: it has no SQL schema to migrate.
 applies_to: [repo]
 group: cms
 tags: [ops]
@@ -11,12 +14,20 @@ severity: must
 strength: substance
 scope: repo
 fix: propose
-sources:
-  - title: Payload docs, Migrations
-    url: https://payloadcms.com/docs/database/migrations
-  - title: Payload docs, Postgres (push)
-    url: https://payloadcms.com/docs/database/postgres
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Payload docs, Migrations"
+      url: "https://payloadcms.com/docs/database/migrations"
+      type: official-docs
+    - title: "Payload docs, Postgres (push)"
+      url: "https://payloadcms.com/docs/database/postgres"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

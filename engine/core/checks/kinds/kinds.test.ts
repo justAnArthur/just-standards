@@ -87,6 +87,33 @@ describe('crawl', () => {
   })
 })
 
+describe('a page that leaves the site', () => {
+  // the sitemap lists /account, which redirects to the sign-in page of another host: not the site's page
+  const signIn = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => new Response('<html><body>Sign in</body></html>', { headers: { 'content-type': 'text/html' } }),
+  })
+  const shop = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { origin, pathname } = new URL(request.url)
+      if (pathname === '/robots.txt') return new Response(`Sitemap: ${origin}/sitemap.xml`)
+      if (pathname === '/sitemap.xml')
+        return new Response(`<urlset>${['/', '/a', '/account'].map(p => `<url><loc>${origin}${p}</loc></url>`).join('')}</urlset>`)
+      if (pathname === '/account') return Response.redirect(`http://127.0.0.1:${signIn.port}/login`, 302)
+      return new Response(page(`Page ${pathname}`), { headers: { 'content-type': 'text/html' } })
+    },
+  })
+  afterAll(() => [signIn, shop].forEach(s => s.stop(true)))
+
+  test('is left out of the sample, and the evidence says how many and why', async () => {
+    const outcome = await run({ kind: 'crawl', pages: 5, expect: [{ select: 'title' }] }, asset({ url: `http://localhost:${shop.port}` }))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('1 crawled page left out: it redirects to another host (/account → 127.0.0.1)')
+  })
+})
+
 describe('dns', () => {
   test('one record of a name that holds is enough; TXT parts are joined', async () => {
     const outcome = await run(
@@ -108,7 +135,7 @@ describe('dns', () => {
 })
 
 describe('psi', () => {
-  test('field data wins; the lab run stands in when there is none', async () => {
+  test('field data decides; with none, the field assessment is manual, never judged on the lab run', async () => {
     const check = { kind: 'psi', field: { lcp_ms: 2500, inp_ms: 200, cls: 0.1 }, lab: { performance: 0.9 } }
     psiAnswer = {
       loadingExperience: {
@@ -133,8 +160,8 @@ describe('psi', () => {
     }
     const lab = await run(check)
     expect(lab).toEqual({
-      state: 'pass',
-      evidence: `http://localhost:${server.port}/: LCP 1.8 s; CLS 0.02; (lab: no field data, mobile); Lighthouse performance 95`,
+      state: 'manual',
+      evidence: `http://localhost:${server.port}/: no Chrome UX Report field data for the page or its origin (CrUX takes only publicly discoverable, sufficiently popular pages), so Core Web Vitals cannot be assessed from real visits; for reference, the lab run (not a field measure): LCP 1.8 s, CLS 0.02; Lighthouse performance 95`,
     })
   })
 })

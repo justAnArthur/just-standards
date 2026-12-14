@@ -1,12 +1,14 @@
 id: content
-version: 6
+version: 16
 title: Content
-description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
+description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
+area: trustworthy
 strict: true
 items:
   # errors
   - { id: not-found, since: 2 }
+  - { id: not-found-page, since: 9 }
   # identity
   - { id: facts, since: 2 }
   # markup
@@ -14,11 +16,54 @@ items:
   - { id: html-valid, since: 2 }
   # page
   - broken-images
+  - { id: bylines, since: 9 }
   - contact-reachable
   - { id: hero, since: 2 }
   - no-placeholder
   - promo-freshness
+  # runtime
+  - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 16
+    date: 2026-12-13
+    change: [fixed-false-positive, loosened]
+    notes: "no-placeholder v6: 'váš text' (your text) in a sentence is prose ('pravidlá, ktoré dovoľujú váš text zobraziť a citovať' on just-standards.vercel.app/sk was taken for a template's sample copy). It counts as one when it is the whole text: alone ('Váš text', 'Váš text…'), with sem, tu or zde, after napíšte, vložte, zadajte, zadejte, doplňte or upravte, or as 'Tu bude váš text'; 'svoj' and 'svůj' count like 'váš' ('Sem napíšte svoj text', newly caught). Loosened: 'Vložte váš text do formulára…' and 'Váš text tu zostane uložený' are prose now."
+  - version: 15
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: no-console-errors v4."
+  - version: 14
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (broken-images, bylines, charset, contact-reachable, html-valid, no-console-errors, no-placeholder) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 13
+    date: 2026-12-12
+    change: [severity, tightened, fixed-false-positive]
+    notes: "The Trustworthy decisions (standards-review/trustworthy.md, sections 5 and 8). promo-freshness v5 (severity): should, back to must when it has the labels; no site the precision run read showed a stale campaign, so it has no confirmed not-met label, and a must ships only with zero false positives on 5 met and 5 not-met. not-found v5 (tightened): unknown URLs are asked at every depth from one to four segments, not only one and four; avis.sk answered 200 at exactly three (a catch-all route at one depth) and passed. not-found-page v2 (fixed-false-positive): a 404 whose body is empty as served and drawn by JavaScript is an error, not a fail; what a visitor sees there, which the item's source is about, can't be read without a browser. bylines v2 (fixed-false-positive): an article's <address> counts as its byline (the HTML Standard gives it the article's author), and a byline followed by a <details> dateline is read as words (a fix in the engine's visible text): theguardian.com's galleries show their author and failed."
+  - version: 12
+    date: 2026-12-12
+    change: editorial
+    notes: "not-found marks the items merged into it (website/not-found, nextjs/error-pages) as merged, so a waiver or pass saved under either no longer waives or passes not-found. Nothing measured changed."
+  - version: 11
+    date: 2026-12-12
+    change: editorial
+    notes: "facts marks the two items merged into it (ai-visibility/entity-facts, local-business/nap-consistent) as merged, so a waiver or pass saved under either no longer waives or passes facts. Nothing measured changed."
+  - version: 10
+    date: 2026-12-12
+    change: moved
+    notes: "Moved from ops, which dissolves (standards-review/trustworthy.md, section 4), old key kept as an alias: ops/no-console-errors → content/no-console-errors (v2, nothing measured changed, still should), in its own group, runtime. A feature that broke silently (a form that doesn't send, a gallery that doesn't open) is what a site that looks finished and complete is about. A business adopting ops keeps getting it, and standards validate says to adopt content."
+  - version: 9
+    date: 2026-12-12
+    change: [added, loosened, fixed-false-positive, severity, editorial]
+    notes: "The Trustworthy review (standards-review/trustworthy.md). not-found v4 (loosened): the must holds what Google and RFC 9110 say, that an unknown URL answers a client error, never 200 or a server error; another 4xx than 404 passes with a note, and a firewall's challenge is an error, never a fail. What the 404 page shows moved to not-found-page (added, should, a practice: the page says so in words and links home). bylines (added, should): article pages name their author in visible text, the one their JSON-LD declares. promo-freshness v4 (fixed-false-positive): the code rule fails only campaigns tied to a day of the year with a past year (Black Friday 2025, Vianoce 2025); a generic 'Výpredaj 2025' is a clearance of last year's models as often as a stale offer, and is left to the judge; its basis cites the rater guidelines' 9.4 instead of Slovak law (the UCPD covers the EU). contact-reachable v4 (severity): should, not must; its legal duty (an e-mail address, e-Commerce Directive Art. 5) is lawful-eu/company's, so its basis is the rater guidelines' 2.5.3 and RFC 3966. Editorial (no item version bumped): broken-images cites the HTML standard (an img's src references an image), no-placeholder Google's helpful content questions (sloppy or hastily produced), facts the rater guidelines and declares cost: model (it asks the AI judge through askAbout) and drops the legal tag; hero keeps a practice basis with NN/g and Google references."
+  - version: 8
+    date: 2026-12-12
+    change: severity
+    notes: "broken-images v4 and no-placeholder v4 (severity): should, not must. Both rest on a practice, no cited source, and a practice is must only in Built well; the area review gives them a source and makes them must again, or keeps them should."
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is trustworthy; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level); the items that cited no source have a practice basis, provisional until the area review."
   - version: 6
     date: 2026-12-10
     notes: "facts v5 (fix): text in hidden=\"until-found\" panels and across line breaks is read as visitors read it."

@@ -1,0 +1,33 @@
+id: og-image-shape
+version: 2
+title: Share pictures are 1200×630, one per kind of page
+label: og:image shape
+why: LinkedIn, Facebook and X show a share picture full width at 1.91:1, and LinkedIn wants it at least 1200×627; a logo or a square is cropped to a strip or shown small, and posts or products that all share the home page's picture look the same in every share
+applies_to: [website, webapp]
+group: media
+tags: [sharing, brand]
+severity: should
+strength: substance
+scope: crawl
+fix: propose
+requires: [sharing/og-image]
+aliases: [sharing/og-image-size]
+merged: [sharing/og-image-size]
+owner_role: seo
+basis:
+  kind: source
+  sources:
+    - title: "LinkedIn Help: Make your website shareable on LinkedIn (image requirements)"
+      url: "https://www.linkedin.com/help/linkedin/answer/a521928"
+      type: official-docs
+      section: "Minimum image dimensions: 1200 (w) x 627 (h) pixels; Recommended ratio: 1.91:1"
+    - title: "The Open Graph protocol: structured properties (og:image:width, og:image:height)"
+      url: "https://ogp.me/#structured"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # every crawled page's first share picture, read by its bytes: 1200×630 or larger at that shape (±5%); and one picture
+  # (by its bytes) not the card of pages of different og:types and 5 or more titles. No picture at all is na (sharing/og-image)
+  kind: script

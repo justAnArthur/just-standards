@@ -1,0 +1,37 @@
+id: dispute-resolution
+version: 2
+title: The site says whether the operator takes part in consumer dispute resolution
+label: VSBG statement
+why: >-
+  the Verbraucherstreitbeilegungsgesetz (§ 36) asks a trader with a web site or general terms to tell consumers, easy to
+  find, whether it is willing or obliged to take part in proceedings before a consumer conciliation body, and to name
+  that body when it is; a missing statement is a frequent cease-and-desist letter (Abmahnung)
+applies_to: [website, webapp]
+group: policies
+tags: [legal]
+severity: should
+strength: substance
+scope: pages
+layer: cms-content
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "Verbraucherstreitbeilegungsgesetz (VSBG), § 36 Allgemeine Informationspflicht"
+      url: "https://www.gesetze-im-internet.de/vsbg/__36.html"
+      type: law
+      section: "§ 36(1), (2), (3)"
+    - title: "ADR Directive 2013/11/EU, Article 13: consumer information by traders"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13"
+      type: law
+      section: "Art. 13"
+jurisdictions: [de]
+manual:
+  - "the operator employed more than ten people on 31 December of the year before: a smaller trader is exempt from saying whether it takes part (§ 36(3))"
+  - "the site deals with consumers, not only with businesses"
+  - "where the operator takes part or must, the statement names the conciliation body with its address and web site (§ 36(1) Nr. 2)"
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  kind: script

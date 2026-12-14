@@ -1,4 +1,4 @@
-import { assertValue, get, isPreview, wasRetried } from '../expect.ts'
+import { assertValue, get, isPreview, mitigation, refused, wasRetried } from '../expect.ts'
 import {
   decode,
   jsonLdNodes,
@@ -147,10 +147,17 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     }
     if (response.status >= 500) return { state: 'error', evidence: `${url} answered ${response.status}` }
     // a firewall's bot challenge (Vercel, Cloudflare) is not the site: its page has a viewport and a theme-color of its own
-    const mitigated = response.headers.get('x-vercel-mitigated') ?? response.headers.get('cf-mitigated')
+    const mitigated = mitigation(response.headers)
+    const after = wasRetried(response.headers) ? ' after retry' : ''
     if (mitigated) {
-      const after = wasRetried(response.headers) ? ' after retry' : ''
+      await response.body?.cancel()
       return { state: 'error', evidence: `${url} answered ${response.status}: the host's firewall challenged the checker${after} (${mitigated})` }
+    }
+    // nor is a refusal (401, 403, 429), unless the item asks for exactly that answer
+    const asked = request.expect.some(expect => 'status' in expect && expect.status === response.status)
+    if (refused(response.status, response.headers) && !asked) {
+      await response.body?.cancel()
+      return { state: 'error', evidence: `${url} answered ${response.status}: the host refused the checker${after}, so the page wasn't read` }
     }
     // a page's HTML is read as visitors see it: React's streamed content swapped into place
     const text = await response.text()

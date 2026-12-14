@@ -1,8 +1,8 @@
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
-import { hostOf, pathOf, resolve, sitemapOf, sitemapPages, spread, type Visit } from '../web/index.ts'
-import { local, sameUrl } from '../expect.ts'
-import type { BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
+import { type AxeViolation, hostOf, pathOf, resolve, sitemapOf, sitemapPages, spread, type Visit, type VisitOptions } from '../web/index.ts'
+import { local, refused, sameUrl } from '../expect.ts'
+import type { AxeFilter, BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 
 type BrowserCheck = Extract<Check, { kind: 'browser' }>
@@ -23,6 +23,26 @@ export async function closeBrowser() {
   if (engine) await (await engine).closeBrowser()
 }
 
+const visited = new Map<string, Promise<Visit>>()
+
+/** A visit of its own: for an item whose probe clicks, so no other item may read the page it leaves. */
+const fresh = async (url: string, options: VisitOptions) => (await browser()).visit(url, options)
+
+/**
+ * One visit per page and set of options, shared by every item of the process that asks for the same (no probe): items
+ * that split axe's rules between them read one page load and one axe run per page. Like the crawl, it lasts the
+ * process, which is one check run.
+ */
+function shared(url: string, options: Omit<VisitOptions, 'probe'>) {
+  const key = JSON.stringify([url, options.viewport, !!options.reducedMotion, !!options.axe, options.tabs ?? 0])
+  let pending = visited.get(key)
+  if (!pending) {
+    pending = fresh(url, options)
+    visited.set(key, pending)
+  }
+  return pending
+}
+
 const SHOWN = 5
 const NOT_PAGES = /\.(pdf|jpe?g|png|webp|avif|gif|svg|xml|txt|zip|docx?|xlsx?)$/i
 
@@ -39,13 +59,30 @@ export async function pagesOf(check: Pick<BrowserCheck, 'pages' | 'sample'>, bas
   return [...urls, ...spread(own, check.sample)]
 }
 
+/** The violations an `axe` expectation answers for: of its impacts, and of its rules and tags when it names them. */
+export function axeViolations(filter: AxeFilter, violations: AxeViolation[]) {
+  return violations.filter(
+    violation =>
+      !!violation.impact &&
+      filter.impact.includes(violation.impact) &&
+      (!filter.rules || filter.rules.includes(violation.id)) &&
+      (!filter.tags || violation.tags.some(tag => filter.tags!.includes(tag))),
+  )
+}
+
+/** What an axe filter keeps to, for the evidence: `serious or critical axe violations`, then its rules and tags. */
+const axeScope = (filter: AxeFilter) =>
+  [`${filter.impact.join(' or ')} axe violations`, filter.rules && `of ${filter.rules.join(', ')}`, filter.tags && `tagged ${filter.tags.join(', ')}`]
+    .filter(Boolean)
+    .join(' ')
+
 /** The first way the visits miss one expectation, as failures for the evidence. */
 function judge(expect: BrowserExpect, visits: Visit[]): string[] {
   const failures: string[] = []
   for (const v of visits) {
     const where = pathOf(v.final)
     if ('axe' in expect) {
-      const bad = (v.axe ?? []).filter(violation => violation.impact && expect.axe.impact.includes(violation.impact))
+      const bad = axeViolations(expect.axe, v.axe ?? [])
       if (bad.length) failures.push(`${where}: ${bad.map(violation => `${violation.id} (${violation.impact}) ×${violation.nodes}`).join(', ')}`)
     }
     if ('console' in expect) {
@@ -92,7 +129,7 @@ function summary(expect: BrowserExpect, visits: Visit[]) {
       })
       .join('; ')
   }
-  if ('axe' in expect) return `no ${expect.axe.impact.join(' or ')} axe violations`
+  if ('axe' in expect) return `no ${axeScope(expect.axe)}`
   if ('console' in expect) return 'no console errors'
   return 'no tracker requests or tracker cookies before any choice'
 }
@@ -102,6 +139,8 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   if (check.expect.length === 0 && !check.script) return { state: 'error', evidence: `${ctx.item.key}: a browser check needs expect or script` }
   const module: BrowserScript = check.script ? await import(join(ctx.item.dir, check.script)) : {}
+  if (check.refusals === 'judge' && !module.default)
+    return { state: 'error', evidence: `${ctx.item.key}: refusals: judge needs a script whose default export judges them` }
 
   const urls = await pagesOf(check, asset.url)
   const probe = module.probe
@@ -112,16 +151,23 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
     tabs: check.keyboard?.tabs,
     probe: probe && ((page: Page, v: Visit) => probe(page, v, ctx)),
   }
-  const { visit } = await browser()
-  const visits = await Promise.all(urls.map(url => visit(url, options)))
+  const answered = await Promise.all(urls.map(url => (options.probe ? fresh(url, options) : shared(url, options))))
+  // the refusal is what the item judges: its script reads every visit as it came back, challenge and all
+  if (check.refusals === 'judge' && module.default) return module.default(answered, ctx)
 
-  const challenged = visits.find(v => v.challenged)
+  const challenged = answered.find(v => v.challenged)
   if (challenged)
     return {
       state: 'error',
       evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
     }
-  const broken = visits.find(v => v.error || v.status === 0 || v.status === 429 || v.status >= 500)
+  // a page that refused the checker (401, 403, 429) wasn't read: the first page refusing is an error, another leaves the sample
+  const refusing = answered.filter(v => refused(v.status))
+  const first = answered[0]
+  if (first && refusing.includes(first))
+    return { state: 'error', evidence: `${pathOf(first.url)} answered ${first.status}: the host refused the checker, so the page wasn't read` }
+  const visits = answered.filter(v => !refusing.includes(v))
+  const broken = visits.find(v => v.error || v.status === 0 || v.status >= 500)
   if (broken)
     return {
       state: 'error',
@@ -132,10 +178,13 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
 
   const failures = check.expect.flatMap(expect => judge(expect, visits))
   const scripted = module.default ? await module.default(visits, ctx) : undefined
-  const checked = `(${visits.map(v => pathOf(v.final)).join(', ')}; ${check.viewport})`
+  const unread = refusing.length ? `; ${refusing.map(v => `${pathOf(v.url)} (${v.status})`).join(', ')} refused the checker, not read` : ''
+  const checked = `(${visits.map(v => pathOf(v.final)).join(', ')}; ${check.viewport}${unread})`
   if (scripted?.state === 'error') return scripted
   // the script found the site lacks what the item is about: not applicable, whatever the declarative expectations say
   if (scripted?.state === 'na' && failures.length === 0) return { state: 'na', evidence: `${scripted.evidence} ${checked}` }
+  // the script can't decide, and nothing declarative failed: a person must look
+  if (scripted?.state === 'manual' && failures.length === 0) return { state: 'manual', evidence: `${scripted.evidence} ${checked}` }
   if (failures.length || scripted?.state === 'fail') {
     const all = [...failures, ...(scripted?.state === 'fail' ? [scripted.evidence] : [])]
     const more = all.length > SHOWN ? `; and ${all.length - SHOWN} more` : ''

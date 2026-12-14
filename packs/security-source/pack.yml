@@ -1,0 +1,29 @@
+id: security-source
+version: 3
+strict: true
+title: Security in the code
+description: "What a site's repo leaves open to anyone who can read it or runs its code, read in the repo: dependencies with a known critical or high vulnerability, secrets in tracked files (a committed .env included) and in the git history, secrets a Next.js app inlines into the browser's JavaScript, and a Payload secret written into the code. The security of the live site, read from the outside, is the security pack. Items for a stack apply only to checkouts that use it."
+kind: implementation
+area: safe
+items:
+  # config
+  - env-vars
+  - secret
+  # deps
+  - vulns
+  # secrets
+  - tracked-secrets
+  - secrets-history
+changelog:
+  - version: 3
+    date: 2026-12-14
+    change: [fixed-false-positive, tightened]
+    notes: "tracked-secrets v6: a private key in a test fixture is made up only when its body isn't a key (not base64, cut short, or not the structure its format gives every key: one DER SEQUENCE for PKCS #1, PKCS #8 and SEC 1, whole cipher blocks under OpenSSL's Proc-Type: 4,ENCRYPTED, OpenSSH's magic, a PGP packet and its armor checksum) or when a note in the block says so in words outside its base64 (`# fake key`). It read the words fake, example, dummy, test and placeholder in the key's own base64, so a real random key that spelled one of them by chance (about one in 250) passed in a fixture (tightened); a long made-up body that isn't a key is now told apart however random it looks (fixed-false-positive). A key written as one JSON string (`\\n` escapes) or joined in quotes is read whole."
+  - version: 2
+    date: 2026-12-12
+    change: [severity, editorial]
+    notes: "The Built well decisions (standards-review/built-well.md). Every item goes to should, not must, as none has the labels yet: vulns v3 (0 confirmed met labels: every lockfile in the corpus pins a critical or high advisory today), tracked-secrets v5 (4 confirmed not-met labels, none a real leaked key), secrets-history v5 (4 confirmed not-met, 5 that need a person), env-vars v3 (1 confirmed not-met) and secret v2 (1 confirmed not-met, 1 that needs a person); each back to must when it has the labels: zero false positives on at least 5 confirmed met and 5 confirmed not-met repos (standards-review/built-well.md, section 5). What each measures is unchanged. Editorial: secrets-history is strength substance, not external: it runs gitleaks itself, and packs/README.md calls a run of the tool substance; vulns stays external (it trusts OSV's advisory data)."
+  - version: 1
+    date: 2026-12-12
+    change: [moved, tightened, editorial]
+    notes: "First version, Safe's repo-reading pack (standards-review/safe.md, standards-review/built-well.md section 4): a key readable in the repo or a known critical advisory in a shipped dependency is an exposure of the owner and the visitors, not maintainability. Moved, old keys kept as aliases, nothing measured changed: code-quality/vulns → security-source/vulns (v2), code-quality/secrets-history → security-source/secrets-history (v4), nextjs/env-vars → security-source/env-vars (v2, stacks next), payload/secret → security-source/secret (v1, stacks payload). code-quality/no-env is merged into tracked-secrets and its key (and repo/no-env) is an alias of it. tracked-secrets v4 (moved from code-quality/tracked-secrets, tightened): no-env's rule is part of it, unchanged: any tracked env file a program loads (.env, .env.local, .env.production, .env_staging, apps/web/.env*, fixtures included; not .env.example, .env.sample, .env.template, .env.dist, .env.*.example) is a finding whatever it holds (tracked-env-file), the evidence naming the settings in it that look like credentials, never a value. So a business that had no-env loses nothing, and one that had only tracked-secrets now fails a tracked .env it used to pass when its values looked low-entropy. code-quality/no-env and repo/no-env are listed in merged: a waiver saved under them does not waive tracked-secrets (the engine reports it as dropped), and a pass saved under them never counts as tracked-secrets'. Every item stays must, each on a source: vulns cites the OWASP Top 10:2025 (A03, components with known vulnerabilities) beside OSV and CVSS, secrets-history the OWASP Secrets Management Cheat Sheet beside gitleaks and GitHub's docs, tracked-secrets GitHub's and Next.js' docs on committed env files (from no-env), env-vars the Next.js docs and secret the Payload docs (editorial). Recipes and fixtures move with each item; tracked-secrets' recipe and rubric say how to untrack an env file."

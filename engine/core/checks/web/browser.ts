@@ -1,12 +1,14 @@
 // One headless Chromium per process, shared by every `browser` check: launched on first use, closed when no check has
 // used it for a moment (so a CLI run exits) or by `closeBrowser`.
+import { rm } from 'node:fs/promises'
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
-import { CHECK_HEADER, headersFor, local, rewriting, staysWith } from '../expect.ts'
+import { CHECK_HEADER, challengedBy, headersFor, local, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
+import { assertPublic, guarding, guardProxy } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -96,13 +98,25 @@ function candidates(): LaunchOptions[] {
 let launched: Promise<Browser> | undefined
 let working: LaunchOptions | undefined
 
+/**
+ * With the private-address guard on (R7), Chromium sends every request through the guard's proxy, loopback included
+ * (Playwright adds `<-loopback>` to the bypass list): redirect hops, subresources, frames and workers each have their
+ * host checked, which request routing alone can't do (a route sees only the first URL of a redirect chain). WebRTC may
+ * not send UDP around the proxy.
+ */
+async function guardOptions(): Promise<LaunchOptions> {
+  if (!guarding()) return {}
+  return { proxy: { server: await guardProxy() }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] }
+}
+
 async function launch() {
+  const guard = await guardOptions()
   // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
-  if (working) return chromium.launch({ ...working, env: hostEnv(), headless: true })
+  if (working) return chromium.launch({ ...working, ...guard, env: hostEnv(), headless: true })
   const tried: string[] = []
   for (const options of candidates()) {
     try {
-      const browser = await chromium.launch({ ...options, env: hostEnv(), headless: true })
+      const browser = await chromium.launch({ ...options, ...guard, env: hostEnv(), headless: true })
       working = options
       return browser
     } catch (error) {
@@ -233,6 +247,8 @@ export interface AxeViolation {
   nodes: number
   /** up to three CSS selectors of failing nodes */
   targets: string[]
+  /** axe's tags for the rule: the WCAG level and success criterion (`wcag2aa`, `wcag143`), `EN-301-549`, … */
+  tags: string[]
 }
 
 export interface Visit {
@@ -316,6 +332,28 @@ export async function visit(url: string, options: VisitOptions): Promise<Visit> 
   return again.error?.startsWith(CUT) ? { ...again, error: `${again.error}, twice` } : again
 }
 
+/** A screenshot taken, or why there is none. */
+export type Capture = { written: true; path: string } | { written: false; reason: string }
+
+/**
+ * What the page looks like above the fold in `viewport`: a JPEG of the viewport, written to `path`. Nothing is written
+ * when the page couldn't be loaded, answered an error status or a firewall's challenge: a picture of an error or a
+ * challenge page is not the site, so the reason comes back instead. Never throws for the page; a file that can't be
+ * written throws.
+ */
+export async function capture(url: string, viewport: Viewport, path: string): Promise<Capture> {
+  // an earlier picture at `path` would pass for this one when nothing is written
+  await rm(path, { force: true })
+  const seen = await visit(url, { viewport, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
+  if (seen.error) return { written: false, reason: seen.error }
+  if (seen.status === 0) return { written: false, reason: 'the page did not respond' }
+  if (seen.status >= 400) return { written: false, reason: `the page answered ${seen.status}` }
+  if (!(seen.probe instanceof Uint8Array)) return { written: false, reason: 'the browser returned no image' }
+  await Bun.write(path, seen.probe)
+  return { written: true, path }
+}
+
 async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
   return withContext(
@@ -328,6 +366,17 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         await context.route('**/*', async route => {
           const request = route.request()
           const target = local(request.url())
+          // a preview's stand-in is fetched here, not by Chromium: checked here too
+          if (
+            target !== request.url() &&
+            /^https?:/.test(target) &&
+            (await assertPublic(target).then(
+              () => false,
+              () => true,
+            ))
+          ) {
+            return route.abort('blockedbyclient').catch(() => {})
+          }
           const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
           const headers = { ...request.headers(), ...extra }
@@ -398,9 +447,11 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         result.status = response?.status() ?? 0
         result.final = page.url()
         const headers = response?.headers() ?? {}
-        if (headers['x-vercel-mitigated'] === 'challenge') result.challenged = "Vercel's firewall"
-        else if (headers['cf-mitigated'] === 'challenge') result.challenged = 'Cloudflare'
-        if (result.challenged) return result
+        const challenger = challengedBy({ get: (name: string) => headers[name] ?? null })
+        if (challenger) {
+          result.challenged = challenger
+          return result
+        }
         site = siteOf(hostOf(result.final))
         phase = 'waiting for the page to settle'
         await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {})
@@ -433,7 +484,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
 // --- axe ----------------------------------------------------------------------------------------------------------
 
 /** WCAG 2.2 A and AA, the level EN 301 549 and the European Accessibility Act ask for; axe's best practices are left out. */
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function runAxe(page: Page): Promise<AxeViolation[]> {
   // evaluated, not added as a <script>: a Content-Security-Policy doesn't apply to it
@@ -448,6 +499,7 @@ async function runAxe(page: Page): Promise<AxeViolation[]> {
       help: v.help,
       nodes: v.nodes.length,
       targets: v.nodes.slice(0, 3).map(node => node.target.join(' ')),
+      tags: v.tags,
     }))
   }, AXE_TAGS)
 }

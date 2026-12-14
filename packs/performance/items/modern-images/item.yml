@@ -1,5 +1,5 @@
 id: modern-images
-version: 3
+version: 6
 title: Content images are AVIF or WebP, and not oversized
 label: modern images
 why: >-
@@ -13,13 +13,25 @@ strength: substance
 scope: crawl
 layer: site
 owner_role: engineering
-sources:
-  - title: 'web.dev: Choose the right image format'
-    url: 'https://web.dev/articles/choose-the-right-image-format'
-  - title: 'Chrome for Developers (Lighthouse): Serve images in modern formats'
-    url: 'https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images'
-  - title: 'Chrome for Developers (Lighthouse): Properly size images'
-    url: 'https://developer.chrome.com/docs/lighthouse/performance/uses-responsive-images'
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Choose the right image format"
+      url: "https://web.dev/articles/choose-the-right-image-format"
+      type: official-docs
+    - title: "web.dev: Image performance"
+      url: "https://web.dev/learn/performance/image-performance"
+      type: official-docs
+      section: Image size; File formats
+    - title: "Chrome for Developers (Lighthouse): Serve images in modern formats"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/uses-webp-images"
+      type: official-docs
+    - title: "Chrome for Developers (Lighthouse): Properly size images"
+      url: "https://developer.chrome.com/docs/lighthouse/performance/uses-responsive-images"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: browser
   pages: [/]

@@ -21,8 +21,13 @@ export const RULES: Rule[] = [
     what: "a template's sample copy",
     test: node =>
       node.match(
-        /\b(your|insert|add|enter|type|put|write) (own )?(text|title|heading|headline|content|description|copy|caption|name|company name|tagline|subtitle|paragraph) here\b|\b(heading|title|text|headline|subtitle|caption|content) (goes )?here\b|\b(sample|example|dummy|placeholder) (text|title|heading|headline|content|copy|paragraph|page|post|product|description)\b|\bclick (here )?to edit\b|\bjohn doe\b|\bjane doe\b|\b123 main st(reet)?\b|\(555\) ?555|\b(example|email|name|your|you)@(example|domain|yourdomain|email|company)\.(com|org|net)\b|\byour company name\b|\b(v[aá]š|vas) text\b|\btext sem\b|\bihr text hier\b/i,
-      ) ?? node.match(/^(sample|example|placeholder|dummy|heading|subheading|button( text)?|link text|title|subtitle|tagline|text|caption|hello world!?)$/i),
+        /\b(your|insert|add|enter|type|put|write) (own )?(text|title|heading|headline|content|description|copy|caption|name|company name|tagline|subtitle|paragraph) here\b|\b(heading|title|text|headline|subtitle|caption|content) (goes )?here\b|\b(sample|example|dummy|placeholder) (text|title|heading|headline|content|copy|paragraph|page|post|product|description)\b|\bclick (here )?to edit\b|\bjohn doe\b|\bjane doe\b|\b123 main st(reet)?\b|\(555\) ?555|\b(example|email|name|your|you)@(example|domain|yourdomain|email|company)\.(com|org|net)\b|\byour company name\b|\btext sem\b|\bihr text hier\b/i,
+      ) ??
+      node.match(/^(sample|example|placeholder|dummy|heading|subheading|button( text)?|link text|title|subtitle|tagline|text|caption|hello world!?)$/i) ??
+      // a Slovak or Czech template's "your text": the whole text, alone or with its instruction ("Napíšte sem váš text", "Váš text…")
+      node.match(
+        /^((sem|tu|zde) )?((nap[ií][sš]te|vlo[zž]te|zadajte|zadejte|dopl[nň]te|upravte) )?((sem|tu|zde) )?(bude |pr[ií]de |p[rř]ijde )?(v[aá]š|vas|svoj|sv[uů]j) text( (sem|tu|zde))?[.…!]*$/i,
+      ),
   },
   { what: 'a to-do', test: node => node.match(/\b(TODO|FIXME|TBD|XXX)\b(?=\s*[:\-–(]|$)/) },
   {

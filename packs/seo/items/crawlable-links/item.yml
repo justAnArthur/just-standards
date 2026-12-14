@@ -1,0 +1,26 @@
+id: crawlable-links
+version: 2
+title: Links are anchors a crawler can follow
+label: crawlable links
+why: search and AI crawlers find pages by following `<a href>` links to web addresses; a link made by a script (an `<a onclick>`, `href` on a span, a `javascript:` href) is a dead end to them, and the page behind it is found late or never
+applies_to: [website]
+group: crawl
+tags: [seo, ai]
+severity: should
+strength: format
+scope: crawl
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Link best practices for Google (make your links crawlable)"
+      url: "https://developers.google.com/search/docs/crawling-indexing/links-crawlable"
+      type: official-docs
+      section: Make your links crawlable
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # every crawled page's HTML: no <a> without href that onclick, routerLink or a data-href makes a link, no href on another
+  # element, no javascript: or file: href, no href that is no URL; an <a> with a role, an <a id> and mailto: are left out
+  kind: script

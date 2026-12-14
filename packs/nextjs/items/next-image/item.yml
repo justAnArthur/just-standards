@@ -9,12 +9,20 @@ tags: [code, performance]
 severity: should
 strength: substance
 scope: repo
-sources:
-  - title: Next.js docs, Image Component
-    url: https://nextjs.org/docs/app/api-reference/components/image
-  - title: Next.js docs, Production Checklist
-    url: https://nextjs.org/docs/app/guides/production-checklist
-applies_when: { dependency: next }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, Image Component"
+      url: "https://nextjs.org/docs/app/api-reference/components/image"
+      type: official-docs
+    - title: "Next.js docs, Production Checklist"
+      url: "https://nextjs.org/docs/app/guides/production-checklist"
+      type: official-docs
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

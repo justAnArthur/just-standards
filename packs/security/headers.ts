@@ -1,6 +1,6 @@
 // What the security items share: the crawl sample's responses, and Content-Security-Policy read into directives.
 import { type Context, crawl, get, type Outcome, type Page, pathOf, resolve } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { challenged, refusal } from 'just-standards/sdk/firewall'
 
 /** The crawl the seo and content items read too, so the pages are fetched once. */
 export const PAGES = 20
@@ -15,6 +15,12 @@ export interface Served {
 }
 
 export const isOutcome = (value: unknown): value is Outcome => typeof value === 'object' && value !== null && 'state' in value
+
+/** The asset's host and its www or bare twin: the responses that are this site's. */
+export function ownHosts(url: string) {
+  const { hostname } = new URL(url)
+  return new Set([hostname, hostname.startsWith('www.') ? hostname.slice(4) : `www.${hostname}`])
+}
 
 const responseOf = (page: Page): Served => ({ url: page.final, path: pathOf(page.url), status: page.status, headers: page.headers, html: page.html })
 
@@ -31,14 +37,22 @@ export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = fal
   const blocked = pages.find(page => challenged(page))
   if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
   if (first.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${first.status}` }
-  const answered = pages.filter(page => page.status > 0).map(responseOf)
+  const refusedHome = refusal(first)
+  if (refusedHome) return { state: 'error', evidence: `${pathOf(first.url)}: ${refusedHome}` }
+  // A page that redirects to another host (a sign-in at accounts.<brand>.com, a partner) ends on that host's response:
+  // its headers are that site's, not this one's.
+  const own = ownHosts(asset.url)
+  // a page that refused the checker holds the refusal's headers, not the site's: it leaves the sample
+  const answered = pages.filter(page => page.status > 0 && !refusal(page) && own.has(new URL(page.final).hostname)).map(responseOf)
+  if (answered.length === 0)
+    return { state: 'error', evidence: `every sampled page ends on another host (${new URL(first.final).hostname}): check that site instead` }
   if (notFound) {
     const url = resolve(`/standards-not-found-${Date.now().toString(36)}`, asset.url)
     try {
       const response = await get(url)
       const html = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
       if (!html) await response.body?.cancel()
-      if (!challenged(response)) answered.push({ url, path: `${pathOf(url)} (not found)`, status: response.status, headers: response.headers, html })
+      if (!refusal(response)) answered.push({ url, path: `${pathOf(url)} (not found)`, status: response.status, headers: response.headers, html })
     } catch {
       // the pages are enough to judge; a not-found path that doesn't answer adds nothing
     }
@@ -55,8 +69,11 @@ export async function home({ asset }: Pick<Context, 'asset'>): Promise<Served | 
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
-  const blocked = challenged(response)
-  if (blocked) return { state: 'error', evidence: blocked }
+  const blocked = refusal(response)
+  if (blocked) {
+    await response.body?.cancel()
+    return { state: 'error', evidence: `${asset.url}: ${blocked}` }
+  }
   if (response.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${response.status}` }
   const url = response.url || asset.url
   return { url, path: pathOf(url), status: response.status, headers: response.headers, html: await response.text() }
@@ -134,4 +151,37 @@ export function vectorProblem(policy: Policy): string | undefined {
 export function frameAncestors(policies: Policy[]) {
   const found = policies.filter(policy => policy.has('frame-ancestors'))
   return found.length > 0 ? found.map(policy => policy.get('frame-ancestors') as string[]) : undefined
+}
+
+/** One rule of a header item: what's wrong with a response, or undefined. */
+export interface Rule {
+  name: string
+  /** pages only: HTML responses */
+  pages?: boolean
+  problem: (response: Served) => string | undefined
+}
+
+/**
+ * Each rule over the responses it judges, the same problem on several responses as one line naming where:
+ * `every response`, or the paths. Empty when every response holds every rule.
+ */
+export function judge(responses: Served[], rules: Rule[]) {
+  const failures: string[] = []
+  for (const rule of rules) {
+    const judged = responses.filter(response => !rule.pages || response.html)
+    const byProblem = new Map<string, string[]>()
+    for (const response of judged) {
+      const problem = rule.problem(response)
+      if (problem) byProblem.set(problem, [...(byProblem.get(problem) ?? []), response.path])
+    }
+    for (const [problem, where] of byProblem) failures.push(`${problem} (${where.length === judged.length ? 'every response' : paths(where)})`)
+  }
+  return failures
+}
+
+/** `4 responses, 4 of them pages, a not-found path included`: what a header item read. */
+export function counted(responses: Served[]) {
+  const pages = responses.filter(response => response.html).length
+  const notFound = responses.some(response => response.path.endsWith('(not found)')) ? ', a not-found path included' : ''
+  return `${responses.length} responses, ${pages} of them pages${notFound}`
 }

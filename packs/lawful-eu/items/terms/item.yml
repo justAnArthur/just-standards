@@ -1,0 +1,33 @@
+id: terms
+version: 8
+title: A site that sells links its terms from the home page, and they cover the price, cancellation and complaints
+label: terms
+why: a consumer must be able to read the terms (VOP, rental conditions) and the complaints procedure before ordering; EU consumer law asks a trader to give the price, withdrawal and complaints information before a distance contract, and terms bind only when they were available to store
+applies_to: [website, webapp]
+group: policies
+tags: [legal]
+severity: should
+strength: substance
+scope: home
+layer: cms-content
+aliases: [legal-eu/terms, eu-consumer/terms]
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "Consumer Rights Directive 2011/83/EU (consolidated), Article 6: information requirements for distance contracts"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02011L0083-20260927#art_6"
+      type: law
+      section: "Art. 6"
+    - title: "E-Commerce Directive 2000/31/EC, Article 10(3): terms available to store and reproduce"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217"
+      type: law
+jurisdictions: [eu]
+manual:
+  - "the site sells to consumers, not only to businesses: consumer law doesn't cover a B2B-only shop"
+  - "the terms give every item of Art. 6(1) that applies: the total price with taxes and delivery, payment and delivery terms, the legal guarantee, the right of withdrawal or why there is none, and the model withdrawal form"
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  kind: script

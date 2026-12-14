@@ -1,0 +1,32 @@
+id: structured-data
+version: 2
+title: JSON-LD parses and names schema.org types
+label: structured data
+why: search engines and AI answers read who a business is, its places, prices and FAQs from JSON-LD; a block that isn't valid JSON is dropped whole, and a node with no schema.org context or type says nothing they can read, so every rich result and fact it was meant to carry is lost
+applies_to: [website]
+group: structured-data
+tags: [seo, ai]
+severity: should
+strength: format
+scope: crawl
+owner_role: seo
+basis:
+  kind: source
+  sources:
+    - title: "W3C: JSON-LD 1.1 (a JSON-LD document is valid JSON; @context and @type)"
+      url: "https://www.w3.org/TR/json-ld11/"
+      type: spec
+    - title: "Google Search Central: General structured data guidelines (technical guidelines, format)"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+      type: official-docs
+      section: Technical guidelines
+    - title: "Chrome for Developers: Lighthouse, structured data is valid"
+      url: "https://developer.chrome.com/docs/lighthouse/seo/structured-data"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # every JSON-LD block of every crawled page, as served: it parses as JSON, and each top-level node (each of an @graph) has
+  # a schema.org @context (its own or the block's) and an @type; a site without JSON-LD is n/a
+  kind: script

@@ -1,0 +1,29 @@
+id: lawful-de
+version: 4
+strict: true
+title: German law for sites run from Germany
+description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu."
+kind: outcome
+area: lawful
+items:
+  # identity
+  - { id: impressum, since: 1 }
+  # policies
+  - { id: dispute-resolution, since: 1 }
+changelog:
+  - version: 4
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "impressum v4: a company name ending in 'Société anonyme', 'Société par actions simplifiée', 'Sociedad Anónima' or 'Sociedad Limitada' is read as a name with its legal form (the SDK's legalNames). dispute-resolution v2: the imprint it reads is the page a link names as an imprint or legal notice ('Impressum', 'Imprint', 'Legal notice', or a link that says only 'Legal'; or a path of its own such as /impressum or /legal), before an about page, and an about page only by a link's whole text or its last path segment, with or without a file extension (/impressum.html): it read the first link whose text or path held 'impressum' or 'about' anywhere, such as an author's page under /impressum/autor-… on spiegel.de, or an article that says 'about'. Found in the real scans of 2026-12-13 (lawful-eu/company read the same page)."
+  - version: 3
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (impressum) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 2
+    date: 2026-12-12
+    change: severity
+    notes: "impressum v2 (severity): should, not must. A must ships only with zero false positives on at least 5 confirmed met and 5 confirmed not-met distinct real sites; impressum has 7 confirmed met and no confirmed not-met site yet. Back to must when it has the labels."
+  - version: 1
+    date: 2026-12-12
+    change: added
+    notes: "First version. impressum (must): every page reaches an imprint (DDG § 5) that names the operator with its legal form, an address with a postcode, an e-mail address, the representative of a company, and its register and number. dispute-resolution (should): the site says whether the operator takes part in consumer dispute resolution (VSBG § 36). Both report an app shell rendered in the browser as 'couldn't check'."

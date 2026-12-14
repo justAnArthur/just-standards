@@ -1,24 +1,34 @@
 id: robots
-version: 4
-title: robots.txt lets search crawlers in and names a working sitemap
+version: 6
+title: robots.txt lets search crawlers in
 label: robots + sitemap
-why: crawlers, including AI crawlers, find every page from the sitemap instead of guessing from links; a site-wide Disallow hides the site from search
+why: a site-wide Disallow, or a robots.txt that answers 5xx (which crawlers read as disallow all), hides the site from search, and a page the sitemap lists that robots.txt disallows can never be indexed. Naming the sitemap helps crawlers find every page and is reported when missing or broken
 applies_to: [website]
 group: crawl
 tags: [seo]
-severity: must
+severity: should
 strength: substance
 scope: sitemap
 aliases: [website/robots-sitemap]
 owner_role: seo
-sources:
-  - title: 'RFC 9309: Robots Exclusion Protocol'
-    url: 'https://www.rfc-editor.org/rfc/rfc9309.html'
-  - title: 'Google Crawling Infrastructure: How Google interprets the robots.txt specification'
-    url: 'https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec'
-  - title: 'sitemaps.org: Specifying the sitemap location in your robots.txt file'
-    url: 'https://www.sitemaps.org/protocol.html#submit_robots'
+basis:
+  kind: source
+  sources:
+    - title: "RFC 9309: Robots Exclusion Protocol"
+      url: "https://www.rfc-editor.org/rfc/rfc9309.html"
+      type: spec
+      section: "2.3.1.3 Unavailable status, 2.3.1.4 Unreachable status"
+    - title: "Google Crawling Infrastructure: How Google interprets the robots.txt specification"
+      url: "https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec"
+      type: official-docs
+    - title: "sitemaps.org: Specifying the sitemap location in your robots.txt file"
+      url: "https://www.sitemaps.org/protocol.html#submit_robots"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
-  # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for *, Googlebot and Bingbot;
-  # each Sitemap: line fetched and a real urlset or index
+  # robots.txt read per user-agent group (RFC 9309): the home page and every sitemap URL allowed for Googlebot and Bingbot (each under its own group, else *);
+  # each Sitemap: line fetched and read, a broken one reported. A 404 lets every crawler in (passes); a 5xx shuts them out
+  # (fails); no Sitemap: line and a robots.txt served as an HTML page are reported, not failed
   kind: script

@@ -1,5 +1,5 @@
 id: csp
-version: 4
+version: 7
 title: A Content-Security-Policy that holds scripts
 label: CSP
 why: a CSP on every page that allows only the site's own or nonce-marked scripts, and no plugins or injected <base>, turns an injected script (from a CMS field, a compromised tag, a third party) into a blocked request instead of a stolen session or a skimmed card
@@ -11,12 +11,20 @@ strength: substance
 scope: crawl
 fix: propose
 owner_role: engineering
-sources:
-  - title: 'MDN: Content Security Policy (CSP)'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP'
-  - title: 'web.dev: Mitigate cross-site scripting (XSS) with a strict Content Security Policy'
-    url: 'https://web.dev/articles/strict-csp'
-  - title: 'OWASP Content Security Policy Cheat Sheet'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html'
+basis:
+  kind: source
+  sources:
+    - title: "MDN: Content Security Policy (CSP)"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP"
+      type: official-docs
+    - title: "web.dev: Mitigate cross-site scripting (XSS) with a strict Content Security Policy"
+      url: "https://web.dev/articles/strict-csp"
+      type: official-docs
+    - title: "OWASP Content Security Policy Cheat Sheet"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: daily
 check:
   kind: script

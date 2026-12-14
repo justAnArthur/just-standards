@@ -35,7 +35,7 @@ describe.skipIf(!available)('page-weight', () => {
   test('junk: a lazy image below the fold still counts once the page is scrolled', async () => {
     const outcome = await checkItem('performance/page-weight', site.url('/lazy/'))
     expect(outcome.state).toBe('fail')
-    expect(outcome.evidence).toMatch(/over 1500 KB \(heaviest: \/g\d\.png 4\d\d KB/)
+    expect(outcome.evidence).toMatch(/over 1600 KB \(heaviest: \/g\d\.png 4\d\d KB/)
   })
   test('fails over 400 KB of script and names the heaviest file', async () => {
     const outcome = await checkItem('performance/page-weight', site.url('/heavy/'))

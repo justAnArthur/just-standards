@@ -16,9 +16,18 @@ scope: repo
 fix: propose
 layer: site
 tools: [jscpd]
-sources:
-  - { title: "jscpd: copy/paste detector", url: "https://github.com/kucherenko/jscpd" }
-  - { title: "The Pragmatic Programmer: DRY", url: "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/" }
+basis:
+  kind: practice
+  why: "Copied code is fixed in one copy and forgotten in the others, so the same bug ships twice and every change costs double; no authority sets a threshold, so the 5% bar is the craft's."
+  references:
+    - title: "The Pragmatic Programmer: DRY"
+      url: "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/"
+    - title: "jscpd: copy/paste detector (the tool the check runs)"
+      url: "https://github.com/kucherenko/jscpd"
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 owner_role: engineering
 check:
   kind: script

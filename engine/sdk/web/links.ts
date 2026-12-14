@@ -1,6 +1,6 @@
 // What the eu-consumer items share: a page's links, its language, the words legal pages go by in each language, and
 // a way to hand the right pages to an AI check.
-import { ai, type Context, get } from '../../core/checks/index.ts'
+import { ai, type Context, get, rankedLegalLinks } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 import { streamed } from '../../core/checks/web/index.ts'
 import { anchorsOf } from './site.ts'
@@ -193,12 +193,18 @@ export async function legalPages(url: string): Promise<LegalPages | undefined> {
   return {
     home: home.final,
     contact: pick(links, [CONTACT], host),
-    imprint: pick(links, [IMPRINT], host),
+    imprint: imprintOf(links, host),
     terms: pick(links, general, host),
     complaints: pick(links, [COMPLAINTS], host),
     links,
   }
 }
+
+/**
+ * The page that states who runs the site, on the site itself: a link named as an imprint or legal notice by its text,
+ * else by its path, else an about page by its whole text or its last path segment; the first in document order.
+ */
+const imprintOf = (links: Link[], host: string) => rankedLegalLinks(links, host)[0]
 
 /** The distinct pages of `found` among `keys`, home first, keeping only those that answer 200. */
 export function answering(found: LegalPages, keys: (keyof Omit<LegalPages, 'links' | 'home'>)[]) {

@@ -1,0 +1,191 @@
+{
+  "https://agents.md/": {
+    "sha256": "ed487907a4ecbbd6b2e32082cb7c53bc06a87b0a28285001594d807370485bde",
+    "checked_at": "2026-12-06T22:26:32.453Z",
+    "items": [
+      "code-quality/agents-md"
+    ]
+  },
+  "https://biomejs.dev/linter/rules/no-explicit-any/": {
+    "sha256": "91521ccbcf330c79ee33bfcd92c5824cf582d2bde200e82cabf187bf9c80371d",
+    "checked_at": "2026-12-12T16:11:14.367Z",
+    "items": [
+      "code-quality/lint-rules"
+    ]
+  },
+  "https://biomejs.dev/reference/cli/#biome-lint": {
+    "sha256": "ad703064e2d4eb2bdfac7713221e72baab6a52e1784a1cc3028acedb60239908",
+    "checked_at": "2026-12-12T16:11:12.333Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://code.claude.com/docs/en/memory": {
+    "sha256": "b6d102daff0339dbe5a3abe248e24fe1d1635198b406196c1dd15cbae6c1280d",
+    "checked_at": "2026-12-06T22:26:32.577Z",
+    "items": [
+      "code-quality/agents-md"
+    ]
+  },
+  "https://docs.github.com/en/get-started/git-basics/ignoring-files": {
+    "sha256": "35b22a8f0edf5595cae71bc6dc5dc08ca781afb92f7c3f6c438af1c97657f915",
+    "checked_at": "2026-12-06T22:26:32.896Z",
+    "items": [
+      "code-quality/gitignore"
+    ]
+  },
+  "https://docs.npmjs.com/cli/v11/commands/npm-ci": {
+    "sha256": "c60391cff40ff82650a070b939a5b76e49024267b5f3cfbff1a1fa1135de54ef",
+    "checked_at": "2026-12-12T17:37:35.644Z",
+    "items": [
+      "code-quality/lockfile"
+    ]
+  },
+  "https://docs.npmjs.com/cli/v11/configuring-npm/package-json#dependencies": {
+    "sha256": "a655dff45982016e51244913c3f3ff1641b26f83960416ec75cd51ab534aa5b7",
+    "checked_at": "2026-12-12T16:11:16.187Z",
+    "items": [
+      "code-quality/deps-current"
+    ]
+  },
+  "https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json": {
+    "sha256": "5a99f067d481ba2b76cc052592f3d7f3723eda48b79fbc6a16270ea899027ac4",
+    "checked_at": "2026-12-12T17:37:35.305Z",
+    "items": [
+      "code-quality/lockfile"
+    ]
+  },
+  "https://docs.npmjs.com/cli/v11/using-npm/workspaces": {
+    "sha256": "1626799b4dd080d4a5f52bb30465cf5a14e0f94be4fc3ecacbc0bbab31b31d54",
+    "checked_at": "2026-12-12T16:11:20.714Z",
+    "items": [
+      "code-quality/shared-code"
+    ]
+  },
+  "https://eslint.org/docs/latest/rules/no-empty": {
+    "sha256": "da6ce02364cb888de3f48358a0b63ea27802cf2adf4f88b197161eb8a82f88e9",
+    "checked_at": "2026-12-12T16:11:13.693Z",
+    "items": [
+      "code-quality/lint-rules"
+    ]
+  },
+  "https://eslint.org/docs/latest/use/command-line-interface": {
+    "sha256": "1fbc7961da55b75d883dfb23fee8876702d1a3e5beb17b26b74cb925aae65145",
+    "checked_at": "2026-12-06T22:26:29.910Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://eslint.org/docs/latest/use/configure/configuration-files": {
+    "sha256": "60189dcdbe0a0a324f50c870a2229e0e7d314a7e4afe4fe92cf3374909e6a352",
+    "checked_at": "2026-12-12T16:11:12.079Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://eslint.org/docs/latest/use/configure/rules#disabling-rules": {
+    "sha256": "7f42a0b7a5a6d86a7ee96c9fcf233168e28165ca8b2e0a0aa98f4cfe64596777",
+    "checked_at": "2026-12-12T16:11:13.843Z",
+    "items": [
+      "code-quality/lint-rules"
+    ]
+  },
+  "https://git-scm.com/docs/git-check-ignore": {
+    "sha256": "8271aa867aff4c240a94ad42349ae3d4e2a9a88797d69ae52e048b6b6f3730ca",
+    "checked_at": "2026-12-12T16:11:17.467Z",
+    "items": [
+      "code-quality/gitignore"
+    ]
+  },
+  "https://git-scm.com/docs/gitignore": {
+    "sha256": "ee96188becd8f75bd958a93ea13f0cac54a3b1ff543cc3727155046b8472f568",
+    "checked_at": "2026-11-21T12:08:37.529Z",
+    "items": [
+      "code-quality/gitignore"
+    ]
+  },
+  "https://github.com/kucherenko/jscpd": {
+    "sha256": "faf1e11864b6e39fc2bbb31927a3bd5a18550c4b4fd263188cc4e29ec5dd83dc",
+    "checked_at": "2026-12-12T16:11:19.584Z",
+    "items": [
+      "code-quality/duplication"
+    ]
+  },
+  "https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md": {
+    "sha256": "69ae40d3f6f566178329b59f876bf952661a2e98b60a78da2418fc5e30a486e4",
+    "checked_at": "2026-12-12T16:11:16.688Z",
+    "items": [
+      "code-quality/deps-current"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/config/eslint": {
+    "sha256": "19176dbeec7e6138f756f364d6d482e623accf5b7fc373fe739cba458fa67bb6",
+    "checked_at": "2026-12-12T16:11:12.403Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://nextjs.org/docs/app/guides/upgrading/version-16": {
+    "sha256": "c1c06c7e219b9522543c3d55cc0bfa103c1da761d246aba0174bcb751f140d2b",
+    "checked_at": "2026-12-12T16:11:12.546Z",
+    "items": [
+      "code-quality/lint"
+    ]
+  },
+  "https://pnpm.io/git": {
+    "sha256": "3e7a07115813302c7ece628fdac09774b81f2a344a58df3ef5a38711d1f3811a",
+    "checked_at": "2026-12-12T17:37:35.775Z",
+    "items": [
+      "code-quality/lockfile"
+    ]
+  },
+  "https://pragprog.com/titles/tpp20/the-pragmatic-programmer-20th-anniversary-edition/": {
+    "sha256": "f3d7734cc582e8757affbbb354419b26b8e22ca65a24b7d080d23ecbd86a249b",
+    "checked_at": "2026-12-12T16:11:20.326Z",
+    "items": [
+      "code-quality/duplication"
+    ]
+  },
+  "https://semver.org/": {
+    "sha256": "9be244c7675644938379518c82d968c9655275a06c784805f1060ad4de4a2c6a",
+    "checked_at": "2026-12-12T16:11:16.777Z",
+    "items": [
+      "code-quality/deps-current"
+    ]
+  },
+  "https://turborepo.com/docs/crafting-your-repository/structuring-a-repository": {
+    "sha256": "76d5d6bee8b78345bcc6e705ff2f260fbd9e679b564968d1d8e61addf9990cef",
+    "checked_at": "2026-12-12T16:11:21.207Z",
+    "items": [
+      "code-quality/shared-code"
+    ]
+  },
+  "https://typescript-eslint.io/rules/no-explicit-any/": {
+    "sha256": "82fef3f7fa4fb6198c5a3085abed1d7bdaf40c236e5e9cb29270dbe4ff390f66",
+    "checked_at": "2026-12-12T16:11:13.396Z",
+    "items": [
+      "code-quality/lint-rules"
+    ]
+  },
+  "https://www.typescriptlang.org/docs/handbook/compiler-options.html": {
+    "sha256": "acf5ce0053df8f967a2c7ec0d843a1d14a099cc026700993701eebbaac2c6f16",
+    "checked_at": "2026-12-06T22:26:30.551Z",
+    "items": [
+      "code-quality/typecheck"
+    ]
+  },
+  "https://www.typescriptlang.org/tsconfig/": {
+    "sha256": "eb288fed644777183a3d89c8ce603fb3a337e6174790d47c4e92a49b7982904f",
+    "checked_at": "2026-11-21T12:16:49.237Z",
+    "items": [
+      "code-quality/typecheck"
+    ]
+  },
+  "https://www.typescriptlang.org/tsconfig/#noImplicitAny": {
+    "sha256": "eb288fed644777183a3d89c8ce603fb3a337e6174790d47c4e92a49b7982904f",
+    "checked_at": "2026-12-12T16:11:14.367Z",
+    "items": [
+      "code-quality/lint-rules"
+    ]
+  }
+}

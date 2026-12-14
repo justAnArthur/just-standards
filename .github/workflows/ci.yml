@@ -1,0 +1,24 @@
+# On every push to main and every pull request: the packs validated, the engine's types, lint and format, and the
+# runner's (apps/runner) types and tests. The engine's and packs' own tests (`bun test ./engine ./packs`, ~15 min with
+# browsers) are not run here yet. Repo-owned, not the toolkit's.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun engine/cli/standards.ts validate
+      - run: bun run check
+      - run: bun run lint
+      - run: bun run format:check
+      - run: bun run check
+        working-directory: apps/runner
+      - run: bun run test
+        working-directory: apps/runner

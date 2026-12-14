@@ -1,15 +1,38 @@
 id: sharing
-version: 4
+version: 9
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
+area: found
 strict: true
 items:
   # media
   - { id: og-image, since: 2 }
+  - { id: og-image-shape, since: 6 }
   # tags
   - og-tags
 changelog:
+  - version: 9
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (og-image, og-image-shape, og-tags) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 8
+    date: 2026-12-12
+    change: [severity, tightened]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: og-tags v5 (6 met, 1 not met). og-image stays must: 6 confirmed met and 9 not met, no false positive. og-image v5 (tightened): a picture that answered 401 or 403 to the checker is left to a person (manual: a platform's share preview), never a pass; the evidence says which pictures were read."
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "og-tags and og-image-shape mark the items merged into them as merged (og-tags: sharing/og-complete, sharing/twitter-card; og-image-shape: sharing/og-image-size, which checked the size alone and not a card per kind of page), so a waiver or pass saved under one of those narrower items no longer waives or passes the whole item. Nothing measured changed. A pass saved under og-image-size (v1, like og-image-shape) no longer counts as og-image-shape's pass: it checked the size only, not a card per kind of page, so og-image-shape is checked again."
+  - version: 6
+    date: 2026-12-12
+    change: [added, loosened, moved, fixed-false-positive]
+    notes: "The Found review (standards-review/found.md), measured on 22 real sites. og-image v4 (loosened): the must is a picture every platform shows (absolute, answers 200, a PNG, JPEG, WebP or GIF by its bytes, at most 5 MB, not a blank placeholder); an image answering 401 or 403 to the checker is reported, not judged; its 1200x630 shape and a card per kind of page moved to the new should sharing/og-image-shape (added), which takes the alias sharing/og-image-size from og-image (moved), since the Open Graph protocol sets no size and LinkedIn documents 1200x627 at 1.91:1 as its recommendation. og-tags v4 (fixed-false-positive): what a page sets must be right (og:title its own, og:url this page, its canonical or the same page under another URL (90 % of its words shared), og:type a valid type, a namespaced one such as Facebook's product.item included); what it leaves out (a platform falls back to the page's title, URL and description, and the protocol reads a missing og:type as website), og:title and og:description lengths, and an inner page with the home page's og:title are reported, not failed. og:image presence is sharing/og-image's alone."
+
+  - version: 5
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 4
     date: 2026-12-06
     notes: "og-tags v3 (a script): og:title needs 3 letters or digits (\"Contact\", \"FAQ\"), not 10, and may be the site name on the home page only; og:site_name, og:locale and twitter:card = summary_large_image are reported under \"to improve\", not failed: must stays on title, description, url, type and an image. og-image v3: a PNG is decoded and fails when one colour covers 99.5% of it (a flat card of a few kilobytes passes; a JPEG, WebP or GIF still only fails under 5 KB, the documented limit); images are compared by their bytes, so og.png?p=2 is the same picture; and one site-wide card no longer fails a small site: it fails when the same picture is the card of pages of different og:types and 5 or more titles (posts or products sharing the home page's card), else the evidence notes it."

@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { type Cell, cellsOf, readResults, resultOf as savedResult, type Setup } from '../checks/index.ts'
-import { type Business, Category, resolveKey, type Result, Severity, type Workspace } from '../workspace/index.ts'
+import { type Business, Category, type LoadedPack, resolveKey, type Result, Severity, type Workspace } from '../workspace/index.ts'
+import engine from '../../../package.json' with { type: 'json' }
 
 export class PromptError extends Error {}
 
@@ -46,9 +47,26 @@ async function packNotes(ws: Workspace, cells: Cell[]) {
 const stateLine = (result: Result | undefined) =>
   result ? `Last check (${result.checked_at.slice(0, 10)}): **${result.state}**: ${result.evidence}` : 'Not checked yet.'
 
-async function itemSection(ws: Workspace, cell: Cell, result: Result | undefined, heading = '##') {
+/**
+ * Where a prompt says a pack's files are. `local`: the pack's folder on this machine, for a worker that runs here (a fix
+ * run). `portable`: a reference that holds wherever the prompt is read (a prompt printed, copied or shown on a page),
+ * so it never carries this machine's folder layout.
+ */
+export type PackFiles = 'local' | 'portable'
+
+const BUILT_IN_TREE = `https://github.com/justAnArthur/just-standards/tree/just-standards@${engine.version}/packs`
+
+export function packLocation(pack: LoadedPack, files: PackFiles) {
+  if (files === 'local') return `\`${pack.dir}\``
+  if (pack.source === 'built-in') return `${BUILT_IN_TREE}/${pack.id}`
+  if (pack.source === 'workspace') return `\`packs/${pack.id}\` in the standards workspace`
+  return `\`packs/${pack.id}\` in the \`${pack.source}\` pack source`
+}
+
+async function itemSection(ws: Workspace, cell: Cell, result: Result | undefined, heading: string, files: PackFiles) {
   const { item } = cell
   const recipe = await readText(join(item.dir, 'recipe.md'))
+  const pack = ws.packs.get(item.pack)
   return [
     `${heading} ${item.title} (\`${item.key}\` v${item.version}, ${item.severity})`,
     `Why: ${item.why}`,
@@ -58,7 +76,7 @@ async function itemSection(ws: Workspace, cell: Cell, result: Result | undefined
       : '',
     stateLine(result),
     `The check:\n\n\`\`\`json\n${JSON.stringify(item.check, null, 2)}\n\`\`\``,
-    recipe ? `${heading}# Recipe\n\n${recipe}\n\nFiles the recipe names are in its pack: \`${ws.packs.get(item.pack)?.dir}\`.` : '',
+    recipe ? `${heading}# Recipe\n\n${recipe}${pack ? `\n\nFiles the recipe names are in its pack: ${packLocation(pack, files)}.` : ''}` : '',
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -76,6 +94,10 @@ interface Background {
   setup?: Setup
   /** Programs the items need, checked to be installed. */
   tools?: string[]
+  /** `portable` unless the worker runs on this machine. */
+  packFiles?: PackFiles
+  /** The results the brief reports, by `asset:item`, instead of the workspace's saved ones (an anonymous scan saves none). */
+  results?: Record<string, Result>
 }
 
 /** What every brief starts with: the asset, the sites it shares a repo with, the business context and the notes of its packs. */
@@ -113,12 +135,12 @@ function cellsOfAsset(ws: Workspace, business: Business, assetId: string) {
 export async function fixPrompt(ws: Workspace, business: Business, assetId: string, keys: string[], branch: string, background: Background = {}) {
   const itemKeys = keys.map(key => resolveKey(ws, key))
   const cells = cellsOfAsset(ws, business, assetId)
-  const results = await readResults(ws, business.id)
+  const results = background.results ?? (await readResults(ws, business.id))
   const sections = await Promise.all(
     itemKeys.map(key => {
       const cell = cells.find(c => c.item.key === key)
       if (!cell) throw new PromptError(`${key} does not apply to ${business.id}/${assetId}`)
-      return itemSection(ws, cell, savedResult(results, assetId, cell.item))
+      return itemSection(ws, cell, savedResult(results, assetId, cell.item), '##', background.packFiles ?? 'portable')
     }),
   )
   if (background.mode === 'propose') {
@@ -139,7 +161,7 @@ export async function fixPrompt(ws: Workspace, business: Business, assetId: stri
   ].join('\n\n')
 }
 
-const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', na: '∅' }
+const GLYPH: Record<Result['state'], string> = { pass: '✓', fail: '✕', error: '!', manual: '?', na: '∅' }
 const CATEGORY_ORDER = Category.options
 const SEVERITY_ORDER = Severity.options
 
@@ -179,7 +201,7 @@ export async function specOf(ws: Workspace, business: Business, assetId: string,
   for (const category of CATEGORY_ORDER) {
     const inCategory = cells.filter(cell => cell.item.category === category)
     if (inCategory.length === 0) continue
-    groups.push(`## ${category}`, ...(await Promise.all(inCategory.map(cell => itemSection(ws, cell, resultOf(cell), '###')))))
+    groups.push(`## ${category}`, ...(await Promise.all(inCategory.map(cell => itemSection(ws, cell, resultOf(cell), '###', 'portable')))))
   }
 
   return [

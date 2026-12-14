@@ -1,0 +1,98 @@
+id: markup
+version: 4
+title: The markup says what each part is
+label: markup
+why: >-
+  on every page, invalid ARIA, lists and tables that aren't built as lists and tables, a label given twice or a language
+  change marked with a made-up code make a screen reader announce the wrong role, skip content or read it in the wrong
+  voice (WCAG 1.3.1, 4.1.2, 3.1.2, 1.4.12)
+applies_to: [website, webapp]
+group: markup
+tags: [accessibility]
+severity: should
+strength: substance
+scope: crawl
+layer: ui
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 1.3.1 Info and Relationships"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html"
+      type: spec
+      section: "SC 1.3.1"
+    - title: "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+      type: spec
+      section: "SC 4.1.2"
+    - title: "W3C: Understanding WCAG 2.2 SC 3.1.2 Language of Parts"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html"
+      type: spec
+      section: "SC 3.1.2"
+    - title: "W3C: Understanding WCAG 2.2 SC 2.5.3 Label in Name"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html"
+      type: spec
+      section: "SC 2.5.3"
+    - title: "W3C: Understanding WCAG 2.2 SC 3.3.2 Labels or Instructions"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html"
+      type: spec
+      section: "SC 3.3.2"
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.12 Text Spacing"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html"
+      type: spec
+      section: "SC 1.4.12"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.3.1, 9.4.1.2, 9.3.1.2, 9.3.3.2, 9.2.5.3, 9.1.4.12"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "aria-*, duplicate-id-aria, list, listitem, definition-list, dlitem, td-headers-attr, th-has-data-cells, frame-title-unique, form-field-multiple-labels, valid-lang, avoid-inline-spacing"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - headings and landmarks follow the page's visual structure and describe their section (WCAG 1.3.1, 2.4.6)
+  - the reading order matches the visual order (WCAG 1.3.2)
+  - custom widgets (tabs, accordions, menus, carousels) behave as their ARIA role promises, not only carry the attributes
+  - text keeps working with larger line, letter and word spacing set by the visitor's own style sheet (WCAG 1.4.12)
+  - 'each control''s name holds the words of its visible label, in order (WCAG 2.5.3): axe''s label-content-name-mismatch fails names that only add a separator between them, which the ACT rule it implements passes, so a person checks it'
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe:
+        impact: [minor, moderate, serious, critical]
+        rules:
+          - aria-allowed-attr
+          - aria-braille-equivalent
+          - aria-conditional-attr
+          - aria-deprecated-role
+          - aria-hidden-body
+          - aria-meter-name
+          - aria-progressbar-name
+          - aria-prohibited-attr
+          - aria-required-attr
+          - aria-required-children
+          - aria-required-parent
+          - aria-roledescription
+          - aria-roles
+          - aria-tab-name
+          - aria-tooltip-name
+          - aria-valid-attr
+          - aria-valid-attr-value
+          - avoid-inline-spacing
+          - definition-list
+          - dlitem
+          - duplicate-id-aria
+          - form-field-multiple-labels
+          - frame-title-unique
+          - list
+          - listitem
+          - td-headers-attr
+          - th-has-data-cells
+          - valid-lang

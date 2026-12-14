@@ -221,7 +221,7 @@ describe('same_for_ua', () => {
   test("a crawler a firewall refuses can't be compared and is skipped; a refused browser is an error", async () => {
     expect((await run({ kind: 'http', requests: [{ path: '/botwall', expect: [{ same_for_ua: ['googlebot'] }] }] })).state).toBe('pass')
     const wall = await run({ kind: 'http', requests: [{ path: '/wall', expect: [{ same_for_ua: ['googlebot'] }] }] })
-    expect(wall).toMatchObject({ state: 'error', evidence: expect.stringContaining('turned the checker away') })
+    expect(wall).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403: the host refused the checker') })
   })
 
   test('the same page for everyone passes', async () => {

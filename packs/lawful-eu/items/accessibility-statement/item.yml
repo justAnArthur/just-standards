@@ -1,0 +1,37 @@
+id: accessibility-statement
+version: 8
+title: A site that sells links an accessibility statement that names the standard it meets
+label: a11y statement
+why: >-
+  since 28 June 2025 the European Accessibility Act (Art. 13 and Annex V, transposed as Slovakia's 351/2022 and Germany's BFSG)
+  asks an e-commerce service to publish how it meets the accessibility requirements; visitors and market-surveillance
+  authorities look for it in the footer
+applies_to: [website, webapp]
+group: policies
+tags: [accessibility]
+severity: should
+strength: substance
+scope: crawl
+layer: cms-content
+aliases: [legal-eu/accessibility-statement, accessibility/accessibility-statement]
+owner_role: legal
+basis:
+  kind: source
+  sources:
+    - title: "EU Accessibility Act (Directive 2019/882), Annex V: information on services meeting the accessibility requirements"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_V"
+      type: law
+      section: "Art. 2(2)(f), Art. 13(2), Annex V"
+    - title: "W3C WAI: Developing an Accessibility Statement"
+      url: "https://www.w3.org/WAI/planning/statements/"
+      type: spec
+jurisdictions: [eu]
+manual:
+  - "the operator is not a microenterprise (fewer than 10 people and at most €2 million turnover or balance sheet), which the EAA exempts for services (Art. 4(5))"
+  - "the statement is true: the status it gives matches what the accessibility checks find"
+  - "the national law may ask for more, such as the market-surveillance authority (Germany's BFSG, Annex 3)"
+runs_on: anonymous
+cost: free
+interval: monthly
+check:
+  kind: script

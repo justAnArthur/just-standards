@@ -1,5 +1,6 @@
-export { canLaunch, closeBrowser, visit } from './browser.ts'
-export type { Focus, Visit } from './browser.ts'
+export { assertPublic, forgetLookups, guarding, guardProxy, isPrivateAddress, PrivateAddressError, publicAddress, REFUSED_HEADER } from '../../guard/index.ts'
+export { AXE_TAGS, type Capture, canLaunch, capture, closeBrowser, visit } from './browser.ts'
+export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
 export { clickConsent, consentButtons, dismissConsent } from './consent.ts'
 export type { ConsentButton } from './consent.ts'
 export {
@@ -9,6 +10,7 @@ export {
   outOfIndex,
   pathOf,
   resolve,
+  noteLeftOut,
   robotsOf,
   sampled,
   sitemapOf,
@@ -19,28 +21,35 @@ export {
   spread,
 } from './crawl.ts'
 export { BROWSER_UA, CRAWLER_UA, sameForUa, Unverifiable } from './cloaking.ts'
-export { ffprobe, imageSize, KIND_OF, mp4Info, sniff, videoInfo } from './media.ts'
-export type { ImageSize, Sniffed, VideoInfo } from './media.ts'
-export { jsonLdNodes, NESTED, nodesOfType, normalize, propertyText, shownOn, visibleText } from './text.ts'
+export { ffprobe, imageSize, KIND_OF, mp4Info, pngPixels, sniff, videoInfo } from './media.ts'
+export type { ImageSize, Pixels, Sniffed, VideoInfo } from './media.ts'
+export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, propertyText, shownOn, visibleText } from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
 export { decode, select, streamed } from './html.ts'
+export { legalLinks as rankedLegalLinks } from './imprint.ts'
 export type { Element } from './html.ts'
 export { siteOf, trackingCookie } from './trackers.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
+  DomCssRule,
   DomDocument,
   DomElement,
+  DomFetch,
   DomField,
+  DomFontFace,
   DomImage,
+  DomLcpEntry,
   DomList,
+  DomLocation,
   DomNode,
   DomRect,
   DomRoot,
   DomStyle,
   DomStyleSheet,
   DomVideo,
+  PerformanceObserverConstructor,
   StyleSheetConstructor,
 } from './dom.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './locales.ts'

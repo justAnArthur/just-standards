@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every crawled page (the home page, the sitemap's and those its links reach) has exactly one `<link rel="canonical">` with its own absolute URL, on the production host, in the spelling the site serves (www or not, trailing slash or not), and keeps naming that clean URL when asked for with a query string (`?utm_source=…`).
+The check passes on the PR's preview, and every crawled page (the home page, the sitemap's and those its links reach) that names a canonical names one, its own absolute URL (a variant URL with a query, `?colour=red`, may name the URL without it), on the production host, in the spelling the site serves (www or not, trailing slash or not), and keeps naming that clean URL when asked for with a query string (`?utm_source=…`). A page without a canonical, or with a relative one, is reported under "to improve", not failed: search engines don't require one, and pick a canonical themselves. Adding one to every page, built as below, is still the fix.
 
 ## Make what is missing
 - One function builds the canonical from the route's path and the production origin; every page uses it.

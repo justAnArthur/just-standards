@@ -1,25 +1,41 @@
 id: cwv
-version: 2
+version: 3
 title: Core Web Vitals pass on mobile
 label: Web Vitals
 why: Google ranks by them, and a slow, jumpy or laggy page loses visitors (and bookings) before it loads; field data is what real Chrome users got, the page's own or else its origin's
 applies_to: [website, webapp]
 group: field
 tags: [performance]
-severity: must
+severity: should  # back to must when it has 5 met and 5 not-met confirmed labels (standards-review/fast.md)
 strength: external
 scope: home
 layer: site
 aliases: [performance/cwv-field]
 preview: false
 owner_role: engineering
-sources:
-  - title: 'web.dev: Web Vitals'
-    url: 'https://web.dev/articles/vitals'
-  - title: 'Google Search Central: Understanding Core Web Vitals and Google search results'
-    url: 'https://developers.google.com/search/docs/appearance/core-web-vitals'
+basis:
+  kind: source
+  sources:
+    - title: "web.dev: Web Vitals"
+      url: "https://web.dev/articles/vitals"
+      type: official-docs
+      section: Core Web Vitals (LCP 2.5 s, INP 200 ms, CLS 0.1 at the 75th percentile)
+    - title: "Google Search Central: Understanding Core Web Vitals and Google search results"
+      url: "https://developers.google.com/search/docs/appearance/core-web-vitals"
+      type: official-docs
+    - title: "PageSpeed Insights: About PageSpeed Insights"
+      url: "https://developers.google.com/speed/docs/insights/v5/about"
+      type: official-docs
+      section: Real-user experience data; Core Web Vitals (page or origin, 28 days; INP without data is left out)
+    - title: "Chrome UX Report: Methodology"
+      url: "https://developer.chrome.com/docs/crux/methodology"
+      type: official-docs
+      section: Eligibility
+runs_on: site
+cost: free
+interval: weekly
 check:
   kind: psi
   strategy: mobile
-  # CrUX p75 over 28 days, "good" thresholds; a site without enough Chrome traffic falls back to the lab run (no INP there)
+  # CrUX p75 over 28 days, "good" thresholds; a page and origin with no CrUX data (too few visits) is manual: PSI "cannot be assessed", never judged on the lab run
   field: { lcp_ms: 2500, inp_ms: 200, cls: 0.1 }

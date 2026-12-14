@@ -11,12 +11,20 @@ severity: should
 strength: substance
 scope: repo
 fix: propose
-sources:
-  - title: Payload docs, Redirects Plugin
-    url: https://payloadcms.com/docs/plugins/redirects
-  - title: Google Search Central, Redirects and Google Search
-    url: https://developers.google.com/search/docs/crawling-indexing/301-redirects
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Payload docs, Redirects Plugin"
+      url: "https://payloadcms.com/docs/plugins/redirects"
+      type: official-docs
+    - title: "Google Search Central, Redirects and Google Search"
+      url: "https://developers.google.com/search/docs/crawling-indexing/301-redirects"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

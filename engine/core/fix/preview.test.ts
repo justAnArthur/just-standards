@@ -26,6 +26,25 @@ const aliased = Bun.serve({
     return new Response('nope', { status: 404 })
   },
 })
+// another preview of production: the home page links /old, which the sitemap leaves out and whose canonical names a 404
+const typo = Bun.serve({
+  port: 0,
+  fetch(request) {
+    const { pathname } = new URL(request.url)
+    const page = (path: string, canonical: string, body = '') =>
+      new Response(
+        `<html lang="en"><head><title>Acme ${path}</title><link rel="canonical" href="${PROD}${canonical}"></head><body><h1>Acme</h1>${body}</body></html>`,
+        {
+          headers: { 'content-type': 'text/html' },
+        },
+      )
+    if (pathname === '/robots.txt') return new Response(`Sitemap: ${PROD}/sitemap.xml`)
+    if (pathname === '/sitemap.xml') return new Response(`<urlset><url><loc>${PROD}/</loc></url></urlset>`)
+    if (pathname === '/') return page('/', '/', `<a href="${PROD}/old">Old</a>`)
+    if (pathname === '/old') return page('/old', '/gone')
+    return new Response('nope', { status: 404 })
+  },
+})
 const gh = process.env.STANDARDS_GH_BIN
 
 // A Vercel preview: without the bypass header it sends you to sign in.
@@ -56,6 +75,8 @@ case "$2" in
   "repos/acme/site/deployments/1/statuses") echo '[{"state":"success","environment_url":"${server.url.origin}"},{"state":"in_progress"}]' ;;
   "repos/acme/alias/deployments?sha=abc1234") echo '[{"id":9}]' ;;
   "repos/acme/alias/deployments/9/statuses") echo '[{"state":"success","environment_url":"${aliased.url.origin}"}]' ;;
+  "repos/acme/typo/deployments?sha=abc1234") echo '[{"id":7}]' ;;
+  "repos/acme/typo/deployments/7/statuses") echo '[{"state":"success","environment_url":"${typo.url.origin}"}]' ;;
   "repos/acme/site/deployments?per_page=30") echo '[{"id":1,"environment":"Preview","production_environment":false}]' ;;
   "repos/acme/pages/deployments?per_page=30") echo '[{"id":5,"environment":"github-pages","production_environment":false}]' ;;
   *) echo '[]' ;;
@@ -86,11 +107,16 @@ esac
     join(dir, 'businesses/alias.yml'),
     JSON.stringify({ id: 'alias', name: 'Alias', assets: [{ id: 'site', kind: 'website', url: PROD, repo: 'acme/alias' }], packs: ['seo', 'website'] }),
   )
+  await Bun.write(
+    join(dir, 'businesses/typo.yml'),
+    JSON.stringify({ id: 'typo', name: 'Typo', assets: [{ id: 'site', kind: 'website', url: PROD, repo: 'acme/typo' }], packs: ['seo'] }),
+  )
 })
 
 afterAll(async () => {
   server.stop(true)
   aliased.stop(true)
+  typo.stop(true)
   process.env.STANDARDS_GH_BIN = gh
   await rm(dir, { recursive: true, force: true })
 })
@@ -131,6 +157,13 @@ test("a preview stands in for production: its production URLs are read from it, 
   expect(preview.results[0]?.evidence).toContain('2 pages')
 })
 
+test('on a preview, a page found by a link is on the site: its canonical to a 404 fails', async () => {
+  const ws = await loadWorkspace(dir)
+  const preview = await checkPreview(ws, { business: 'typo', asset: 'site', items: ['seo/canonical-self'], worktree: '/nowhere' } as RunRecord, 'abc1234')
+  expect(preview.results[0]).toMatchObject({ item: 'seo/canonical-self', state: 'fail' })
+  expect(preview.results[0]?.evidence).toContain('/old: the canonical is')
+})
+
 test('a repo that only deploys production has no preview to wait for', async () => {
   expect(await hasPreviews('acme/site')).toBe(true)
   expect(await hasPreviews('acme/pages')).toBe(false)
@@ -140,11 +173,11 @@ test('an item that reads the code is checked in the worktree, though the repo is
   const ws = await loadWorkspace(dir)
   const preview = await checkPreview(
     ws,
-    { business: 'pages', asset: 'site', items: ['code-quality/no-env'], worktree: join(dir, 'pages') } as RunRecord,
+    { business: 'pages', asset: 'site', items: ['security-source/tracked-secrets'], worktree: join(dir, 'pages') } as RunRecord,
     'abc1234',
   )
   expect(preview.note).toBeUndefined()
-  expect(preview.results.map(r => [r.item, r.state])).toEqual([['code-quality/no-env', 'pass']])
+  expect(preview.results.map(r => [r.item, r.state])).toEqual([['security-source/tracked-secrets', 'pass']])
 })
 
 test('a missing secret names the file', async () => {

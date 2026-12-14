@@ -1,0 +1,86 @@
+{
+  "https://developers.google.com/search/docs/crawling-indexing/301-redirects": {
+    "sha256": "018ec26199c67d6e00803c8a3d5d9a22daf09b785a8932c9c488086ef3caf521",
+    "checked_at": "2026-12-06T22:26:08.200Z",
+    "items": [
+      "payload/redirects"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/functions/cacheLife": {
+    "sha256": "bf27abaa8bacde7923562f451031f6b80d256ef6ee83eece682ed44faab40ede",
+    "checked_at": "2026-12-12T16:11:11.248Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/functions/cacheTag": {
+    "sha256": "c712bd59bb74825784afe1e5304d68d5912a8ee6293b10fc5bac269d1104ca4d",
+    "checked_at": "2026-12-12T16:11:11.162Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
+  "https://nextjs.org/docs/app/api-reference/functions/revalidateTag": {
+    "sha256": "198917a5689d44e3bfd2dced1a4b962f8cd738db95526a0e977a99e871f578a9",
+    "checked_at": "2026-12-12T16:11:10.331Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
+  "https://payloadcms.com/docs/database/migrations": {
+    "sha256": "142ef7394a19ae003a50abbf496df4a81fdb50d033fc270fee55ce25f2723b22",
+    "checked_at": "2026-12-06T22:26:07.494Z",
+    "items": [
+      "payload/migrations"
+    ]
+  },
+  "https://payloadcms.com/docs/database/postgres": {
+    "sha256": "4c9bec075eba25fb2e8928ac0d99449b01e9d7b460829c596524d0abafab4919",
+    "checked_at": "2026-12-06T22:26:07.568Z",
+    "items": [
+      "payload/migrations"
+    ]
+  },
+  "https://payloadcms.com/docs/fields/blocks#block-configs": {
+    "sha256": "408e0b768cb680d2c923846a1e7c8d7be03068c77197428dff94c09f538d8b43",
+    "checked_at": "2026-12-12T16:11:10.161Z",
+    "items": [
+      "payload/block-images"
+    ]
+  },
+  "https://payloadcms.com/docs/hooks/collections": {
+    "sha256": "2b51417bb4504330f3130d27bea1f49f838add3a829271aab96368d8088b5f3e",
+    "checked_at": "2026-12-12T16:11:11.552Z",
+    "items": [
+      "payload/cache-on-publish"
+    ]
+  },
+  "https://payloadcms.com/docs/live-preview/overview": {
+    "sha256": "2d907545b8fdc48487e73c002f748aacd6fb5c8e37e0302e39da8604f9942868",
+    "checked_at": "2026-12-06T22:26:07.065Z",
+    "items": [
+      "payload/live-preview"
+    ]
+  },
+  "https://payloadcms.com/docs/plugins/redirects": {
+    "sha256": "f185632cb8211511c5b429656c0b8713ce335d30f7359c4ca56842ae5d9d9033",
+    "checked_at": "2026-12-06T22:26:07.823Z",
+    "items": [
+      "payload/redirects"
+    ]
+  },
+  "https://payloadcms.com/docs/upload/storage-adapters": {
+    "sha256": "d3cf1be1bf18e9a56c725de9ac97f209f8d9a4cd86df7861ca378c199d81480f",
+    "checked_at": "2026-12-06T22:26:07.132Z",
+    "items": [
+      "payload/media-storage"
+    ]
+  },
+  "https://vercel.com/docs/functions/limitations": {
+    "sha256": "e2b8f0b6098d9f938be64707a7409e7335642d51345d73d7f864dcd54cca8ec1",
+    "checked_at": "2026-12-06T22:26:07.423Z",
+    "items": [
+      "payload/media-storage"
+    ]
+  }
+}

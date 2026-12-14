@@ -4,7 +4,17 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { blockersOf, type Cell, cellsOf, cleanEnv, installDeps, managerOf, readResults } from '../checks/index.ts'
 import { ghBin, lines, run, RunError } from '../shell/index.ts'
-import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
+import {
+  type Business,
+  expandHome,
+  type ProposalRef,
+  resolveKey,
+  type Result as CheckResult,
+  type Review,
+  type RunRecord,
+  type Worker,
+  type Workspace,
+} from '../workspace/index.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
 import { rejectedBack, review } from './review.ts'
 import { fixPrompt } from './prompt.ts'
@@ -241,7 +251,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   record.setup = await installDeps(worktree, { scripts: true, signal: options.signal })
   if (options.signal?.aborted) return finish('stopped', `stopped by ${String(options.signal.reason ?? 'abort')}`)
   await writeRecord(ws, record)
-  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup: record.setup, tools: needed, mode })
+  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup: record.setup, tools: needed, mode, packFiles: 'local' })
   // The repo's package manager, so the worker can run its scripts, and the programs the items need.
   const tools = [...(managerOf(worktree)?.tools ?? []), ...needed.map(tool => `Bash(${tool} *)`)]
 
@@ -348,8 +358,8 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       .text()
       .catch(() => undefined)
     record.preview = await verify(ws, record, worktree, options.signal)
-    // not applicable any more (the tracker is gone) is done, not failing
-    failing = record.preview?.results.filter(r => r.state !== 'pass' && r.state !== 'na').map(r => r.item) ?? []
+    // not applicable any more (the tracker is gone) is done, not failing; nor is one a person must review (manual)
+    failing = record.preview?.results.filter(stillFails).map(r => r.item) ?? []
     await writeRecord(ws, record)
     if (stopped) break
     if (overBudget()) {
@@ -505,9 +515,12 @@ async function verify(ws: Workspace, record: RunRecord, worktree: string, signal
 
 const previewPollMs = () => settings().STANDARDS_PREVIEW_POLL_MS
 
+/** A preview's result the worker must still fix: not met, or couldn't be measured. Met, not applicable and manual are done. */
+const stillFails = (result: CheckResult) => !['pass', 'na', 'manual'].includes(result.state)
+
 /** The message that sends a worker back: what still fails on the preview, and what to do. */
 function sendBack(preview: NonNullable<RunRecord['preview']>, missing: string[] = []) {
-  const failing = preview.results.filter(r => r.state !== 'pass' && r.state !== 'na')
+  const failing = preview.results.filter(stillFails)
   return [
     `These standards still fail on the PR's preview (${preview.url ?? 'its worktree'}, commit ${preview.sha.slice(0, 7)}):`,
     '',

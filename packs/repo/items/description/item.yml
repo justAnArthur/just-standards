@@ -11,6 +11,18 @@ strength: format
 scope: github
 layer: person
 owner_role: engineering
+basis:
+  kind: practice
+  why: "The one-line description is what GitHub search, link previews and profile pages show of a repo; GitHub documents the field but recommends no content, so it rests on the craft."
+  references:
+    - title: "GitHub Docs: REST API, Update a repository (description)"
+      url: "https://docs.github.com/en/rest/repos/repos#update-a-repository"
+    - title: "GitHub Docs: Classifying your repository with topics (the About section)"
+      url: "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics"
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: github
   expect:

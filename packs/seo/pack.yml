@@ -1,26 +1,56 @@
 id: seo
-version: 6
+version: 12
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
+area: found
 strict: true
 items:
   # crawl
   - { id: canonical-host, since: 2 }
   - canonical-self
+  - { id: crawlable-links, since: 8 }
   - indexable
   - internal-links
   - { id: robots, since: 2 }
   - { id: sitemap, since: 2 }
+  - { id: snippets, since: 8 }
   # page
   - descriptions
+  - { id: link-text, since: 8 }
   - one-h1
   - titles
   # structured-data
   - breadcrumbs
   - { id: organization, since: 2 }
   - { id: faq, since: 3 }
+  - { id: structured-data, since: 8 }
 changelog:
+  - version: 12
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a crawled page answering 401, 403 or 429 was a failure; a refused home page is now an error, a refused sampled page leaves the sample and is named; a page answering 401, 403 or 429 had the refusal's headers and body judged; it is now an error, unless the item asks for that very status; a plain 401 or 403 (no challenge header) was scored not met; it is now an error, like a firewall's challenge. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: canonical-host v4, descriptions v4, faq v5, one-h1 v6, organization v5."
+  - version: 11
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (breadcrumbs, canonical-self, crawlable-links, descriptions, faq, indexable, internal-links, link-text, one-h1, sitemap, snippets, structured-data, titles) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 10
+    date: 2026-12-12
+    change: [severity, fixed-false-positive, tightened, editorial]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: canonical-self v4 (24 met, 0 not met); indexable v4 (6 met, 3 not met); internal-links v5 (5 met, 1 not met); robots v6 (5 met, 4 not met); titles v4 (6 met, 2 not met). canonical-self (fixed-false-positive, the other way: a miss): a page found by a link whose canonical names another URL is judged, though the crawl keeps such pages out of page standards, so a canonical to a URL answering 404 (danluu.com/simple-architectures/) fails. titles (fixed-false-positive): a link that lands on another host (lidl's /mla/ redirects to the sign-in page of accounts.lidl.com) isn't the site's page: the engine's crawl sample leaves it out. titles (fixed-false-positive): a <title> right in <html>, in a page that leaves <head> out as HTML allows (danluu.com's posts), is the page's title; a page served as a shell that JavaScript draws and serving no title (or one template title on every shell) is left to a person (manual), while a placeholder title fails and a title of its own is judged, since Google renders JavaScript and reads a title a script sets (JavaScript SEO basics), and a site of shells is an error. indexable: what Googlebot gets from a page that refused the checker is left to a person (manual: Search Console's URL Inspection), never a pass. descriptions v3 (tightened): the title it must differ from is found in a page without <head> too. faq v4 (editorial): Google removed the FAQ rich result and its documentation (May 2026); the basis is Google's general structured data guidelines (don't mark up content readers of the page can't see) and schema.org FAQPage; the check is unchanged. Sources re-read and their locks updated: build-sitemap, schema.org BreadcrumbList, Organization and FAQPage."
+  - version: 9
+    date: 2026-12-12
+    change: editorial
+    notes: "sitemap marks the items merged into it (website/sitemap-health, seo/url-hygiene) as merged, so a waiver or pass saved under either no longer waives or passes sitemap. Nothing measured changed."
+  - version: 8
+    date: 2026-12-12
+    change: [added, fixed-false-positive, tightened, severity]
+    notes: "The Found review (standards-review/found.md): every must now fails only what its source says is broken, measured on 22 real sites. Added: seo/crawlable-links (should: links are <a href> to web addresses, Google's link guidelines and Lighthouse's crawlable-anchors), seo/link-text (nice: internal links say where they lead, not \"read more\"), seo/structured-data (should: every JSON-LD block parses and names a schema.org @context and @type), seo/snippets (should: no nosnippet, max-snippet:0 or data-nosnippet on the main content of the home page and sitemap pages, which Google says keeps the text out of AI Overviews and AI Mode). titles v3 (fixed-false-positive): a script; fails a missing, blank or placeholder title, the site name alone on an inner page, or one template title on most pages (WCAG 2.4.2); a title out of 10-70 characters, or shared by a few pages, is reported (Google sets no length). indexable v3 (fixed-false-positive): judges the home page and the sitemap's pages only (a noindex page reached by links alone is kept out on purpose), and asks five of them again as Googlebot, where a 200 with noindex fails and a refusal to the checker's address is not judged; noindex and none count as whole directives (max-image-preview:none is none of them); on a preview its own X-Robots-Tag doesn't count, its meta tags do. internal-links v4 (fixed-false-positive): a 401 or 403 (a login, a firewall) is reported, a chain of redirects that lands is reported, hops off the site aren't counted, and only a loop or more than the 10 hops Google follows fails. canonical-host v3 (severity: must to should, as search engines pick a canonical themselves; fixed-false-positive): a temporary redirect or an extra hop that still lands on the site is reported. canonical-self v3 (fixed-false-positive): Google requires no canonical, so a page without one, or with a relative one, is reported; a URL with a query may name its URL without it, and a copy (90 % of its own words in the page it names) may name its original, a thin page whose words are the layout's being no copy; a canonical naming another page, or two that differ, still fail. robots v5 (fixed-false-positive): no robots.txt (a 404) lets every crawler in and passes (RFC 9309 2.3.1.3); no Sitemap: line, a broken one and a robots.txt served as HTML are reported; (tightened) a robots.txt answering 5xx fails, as crawlers read it as disallow all (2.3.1.4); Googlebot and Bingbot are judged under the groups they obey, so an allowlist (User-agent: * shut, named search crawlers open) passes. sitemap v3 (severity: must to should, as Google says a small, well-linked site may not need one; fixed-false-positive): uppercase paths, query strings and mixed trailing slashes are no longer failed; a #fragment still is."
+
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 6
     date: 2026-12-10
     notes: "one-h1 v4, faq v3, organization v4 (fix): a line break inside an element reads as a space (an h1 \"Európa<br>vlastným\" is two words, as on screen), and a closed accordion panel marked hidden=\"until-found\" is page text; plain hidden stays unseen."

@@ -1,7 +1,7 @@
 import { basename, normalize } from 'node:path'
 import type { Context } from 'just-standards/sdk'
 import { functionSpan } from 'just-standards/sdk/next'
-import { perPayloadApp, withoutComments } from 'just-standards/sdk/payload'
+import { perPayloadAppOrNa, withoutComments } from 'just-standards/sdk/payload'
 
 const MIGRATION = /(^|\/)migrations\/(?!index\.)[^/]+\.(ts|js)$/
 /** SQL adapters, whose `migrate:create` writes a schema snapshot (`<name>.json`) beside each schema migration. */
@@ -10,6 +10,9 @@ const SQL_ADAPTER = /^@payloadcms\/db-(postgres|vercel-postgres|sqlite|d1-sqlite
 const DEPLOY_FILE =
   /(^|\/)(\.github\/workflows\/[^/]+\.ya?ml|Dockerfile[\w.-]*|docker-compose[\w.-]*\.ya?ml|vercel\.json|netlify\.toml|Procfile|nixpacks\.toml|railway\.json|fly\.toml|\.justactions\.yml)$/
 const MIGRATE = /\bpayload\s+migrate(?!:)(\s|$|&|;|["'`])/
+/** A package script a deploy file runs: `pnpm db:migrate`, `npm run migrate`, `yarn workspace web migrate`. */
+const RUNS_SCRIPT = /\b(?:npm|pnpm|bun|yarn)\s+(?:--?[\w-]+(?:[= ]\S+)?\s+)*(?:run\s+)?([\w:.-]+)/g
+const MONGO_ADAPTER = '@payloadcms/db-mongodb'
 /** A wrapper script that runs `payload migrate` itself: `spawn('pnpm', ['exec', 'payload', 'migrate'])`. */
 const SPAWNS_MIGRATE = /['"`]payload['"`]\s*,\s*['"`]migrate['"`]/
 /** A package script that runs a local file: `node scripts/migrate-locked.mjs`. */
@@ -60,9 +63,11 @@ function deployScripts(scripts: Record<string, string>) {
 }
 
 export default (ctx: Context) =>
-  perPayloadApp(ctx, async (app, co) => {
+  perPayloadAppOrNa(ctx, async (app, co) => {
     const config = withoutComments(app.config?.text ?? '')
-    if (/\bpush\s*:\s*true\b/.test(config)) return { fail: `${app.config?.path} turns push on: Payload alters the database from whatever code boots` }
+    // MongoDB has no schema to push: migrations there only reshape existing data, when a change needs it
+    if (app.deps[MONGO_ADAPTER] && !Object.keys(app.deps).some(name => SQL_ADAPTER.test(name))) return { na: 'MongoDB (no SQL schema to migrate)' }
+    // `push` is not checked: the SQL adapters push only when NODE_ENV isn't production, so it never touches production
     const migrations = app.files.filter(path => MIGRATION.test(path))
     if (migrations.length === 0) return { fail: 'no migrations folder is committed' }
 
@@ -109,7 +114,12 @@ export default (ctx: Context) =>
     let inScripts: string | undefined
     for (const name of deployScripts(scripts)) if (!inScripts && (await migrates(scripts[name] as string))) inScripts = name
     let inDeploy: string | undefined
-    for (const path of co.files.filter(path => DEPLOY_FILE.test(path))) if (MIGRATE.test((await co.read(path)) ?? '')) inDeploy = path
+    for (const path of co.files.filter(path => DEPLOY_FILE.test(path))) {
+      const text = (await co.read(path)) ?? ''
+      // directly, or through a package script the file runs (`pnpm db:migrate` → `payload migrate`)
+      const viaScript = [...text.matchAll(RUNS_SCRIPT)].map(match => match[1] as string).find(name => scripts[name] && MIGRATE.test(scripts[name] as string))
+      if (MIGRATE.test(text) || viaScript) inDeploy = viaScript ? `${path} (the ${viaScript} script)` : path
+    }
     const runs = prod ? 'prodMigrations' : inScripts ? `the ${inScripts} script` : inDeploy
     if (!runs) problems.push('nothing the deploy runs applies them: no prodMigrations, and no build or deploy script (or CI, Dockerfile) runs payload migrate')
 

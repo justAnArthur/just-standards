@@ -1,0 +1,45 @@
+id: input-purpose
+version: 3
+title: Personal-data fields name their purpose with a valid autocomplete
+label: autocomplete
+why: >-
+  a name, e-mail, phone or address field with a valid autocomplete token is one the browser can fill and assistive tools
+  can mark with a familiar icon; an invalid token (a made-up value to stop autofill) takes both away from visitors with
+  motor or memory impairments (WCAG 1.3.5)
+applies_to: [website, webapp]
+group: forms
+tags: [accessibility, conversion]
+severity: should
+strength: format
+scope: crawl
+layer: ui
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 1.3.5 Identify Input Purpose"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html"
+      type: spec
+      section: "SC 1.3.5"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.3.5"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "autocomplete-valid"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - every field that asks for the visitor's own data has an autocomplete token at all (the check reads only the tokens given)
+  - the token matches what the field asks for (an e-mail field marked email, not name)
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe: { impact: [minor, moderate, serious, critical], rules: [autocomplete-valid] }

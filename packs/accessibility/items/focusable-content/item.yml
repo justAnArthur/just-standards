@@ -1,0 +1,57 @@
+id: focusable-content
+version: 3
+title: The keyboard can reach scrolling regions and frames, and skip the header
+label: focusable
+why: >-
+  on every page, a scrolling box nothing in it can focus, a frame whose content is out of the Tab order, a focusable
+  element hidden from screen readers, or a page with no heading, landmark or skip link to jump past the header leaves
+  keyboard and screen-reader visitors unable to reach or understand content (WCAG 2.1.1, 4.1.2, 2.4.1)
+applies_to: [website, webapp]
+group: interaction
+tags: [accessibility]
+severity: should
+strength: substance
+scope: crawl
+layer: ui
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 2.1.1 Keyboard"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html"
+      type: spec
+      section: "SC 2.1.1"
+    - title: "W3C: Understanding WCAG 2.2 SC 2.4.1 Bypass Blocks"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html"
+      type: spec
+      section: "SC 2.4.1"
+    - title: "W3C: Understanding WCAG 2.2 SC 4.1.2 Name, Role, Value"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html"
+      type: spec
+      section: "SC 4.1.2"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.2.1.1, 9.2.4.1, 9.4.1.2"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "scrollable-region-focusable, frame-focusable-content, aria-hidden-focus, nested-interactive, server-side-image-map, bypass"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - the focus order follows the meaning of the page (WCAG 2.4.3)
+  - nothing changes the page or moves focus just because a control got focus or a value changed (WCAG 3.2.1, 3.2.2)
+  - single-key shortcuts can be turned off or remapped (WCAG 2.1.4)
+  - focus isn't hidden behind a sticky header or a banner (WCAG 2.4.11)
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe:
+        impact: [minor, moderate, serious, critical]
+        rules: [scrollable-region-focusable, frame-focusable-content, aria-hidden-focus, nested-interactive, server-side-image-map, bypass]

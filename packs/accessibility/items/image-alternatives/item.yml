@@ -1,0 +1,52 @@
+id: image-alternatives
+version: 4
+title: Every image says what it is, or is marked decorative
+label: image names
+why: >-
+  on every page, an image, SVG or image button with no text alternative is announced as a file name or skipped, so a
+  blind visitor misses what it shows or can't press it (WCAG 1.1.1); `alt-text` then judges what the alt text says
+applies_to: [website, webapp]
+group: names
+tags: [accessibility, seo]
+severity: should
+strength: substance
+scope: crawl
+layer: cms-content
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 1.1.1 Non-text Content"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html"
+      type: spec
+      section: "SC 1.1.1"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.1.1"
+    - title: "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+      type: law
+      section: "Annex I"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "image-alt, input-image-alt, role-img-alt, svg-img-alt, object-alt, area-alt"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - the alt text says what the image shows or what the image link does (accessibility/alt-text catches only junk alt)
+  - images marked decorative (alt="") really add nothing
+  - charts, maps and infographics have a longer description next to them
+  - images of text (WCAG 1.4.5) where real text would do
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe:
+        impact: [serious, critical]
+        rules: [image-alt, input-image-alt, role-img-alt, svg-img-alt, object-alt, area-alt]

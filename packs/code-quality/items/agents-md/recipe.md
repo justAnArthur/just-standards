@@ -11,7 +11,7 @@ Write it from the repo, not from memory:
 ## Stacks
 - **Next.js:** dev server port, where `app/` is, `next.config` flags that matter (cacheComponents).
 - **Payload + Next:** how to start the admin (`/admin`), migrate (`payload migrate`), seed, and regenerate types and the import map.
-- **Monorepo:** the root commands, and how to run one package (`--filter`).
+- **Monorepo:** the closest file wins (agents.md). The root `AGENTS.md` holds the shared rules and the workspace commands, and points to each app; an app either has its own `AGENTS.md` with its commands, or the root file names the app's folder and shows its commands (`pnpm --filter @acme/www dev`). Use the workspace root's package manager everywhere.
 
 ## Hand off only when
 Never: everything needed is in the repo.

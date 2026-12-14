@@ -1,27 +1,30 @@
 id: titles
-version: 2
+version: 4
 title: Every page has its own title
 label: titles
-why: the title is the blue link in search results and the name an AI answer gives a page; a missing, duplicated or cut-off title loses the click
+why: the title is the blue link in search results, the name an AI answer gives a page and the tab's name; a page without one, with a placeholder, or with one template title on every page names nothing (WCAG 2.4.2 asks every page for a title that describes it). Google sets no length, so a long or short title is reported to improve, not failed
 applies_to: [website]
 group: page
 tags: [seo, sharing]
-severity: must
+severity: should
 strength: format
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Influencing your title links in search results'
-    url: 'https://developers.google.com/search/docs/appearance/title-link'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Influencing your title links in search results"
+      url: "https://developers.google.com/search/docs/appearance/title-link"
+      type: official-docs
+      section: Best practices for influencing title links
+    - title: "W3C: Understanding WCAG 2.2, Success Criterion 2.4.2 Page Titled"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/page-titled.html"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
-  kind: crawl
-  expect:
-    # `head > title`: an inline SVG's <title> is an icon's name, not the page's. Every title element holds, and none is the
-    # site name alone or a placeholder.
-    - select: head > title
-      min_length: 10
-      max_length: 70
-      unique: true
-      not_matches: '^(untitled|home ?page|new page|document|lorem ipsum.*|page \d+)$'
-      differs_from:
-        - { select: 'meta[property="og:site_name"]', attr: content }
+  # every crawled page: a <title> in <head> (an inline SVG's is an icon's), not blank, not a placeholder, not the site name
+  # alone on an inner page, and not one template title on most pages; out of 10-70 characters or shared by a few pages is
+  # reported to improve
+  kind: script

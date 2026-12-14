@@ -1,34 +1,29 @@
 id: indexable
-version: 2
+version: 4
 title: Pages in the sitemap can be indexed
 label: indexable
 why: a stray noindex (often left from staging) silently drops pages from search while the sitemap still asks for them
 applies_to: [website]
 group: crawl
 tags: [seo]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications'
-    url: 'https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag'
-  - title: 'Google Search Central: Block search indexing with noindex'
-    url: 'https://developers.google.com/search/docs/crawling-indexing/block-indexing'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications"
+      url: "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+      type: official-docs
+    - title: "Google Search Central: Block search indexing with noindex"
+      url: "https://developers.google.com/search/docs/crawling-indexing/block-indexing"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
-  kind: crawl
-  expect:
-    # every robots tag holds (`none` is noindex plus nofollow): an "index" tag beside a "noindex" one doesn't win
-    - select: meta[name="robots" i]
-      attr: content
-      optional: true
-      not_matches: 'noindex|\bnone\b'
-    - select: meta[name="googlebot" i]
-      attr: content
-      optional: true
-      not_matches: 'noindex|\bnone\b'
-    - header: x-robots-tag
-      optional: true
-      not_matches: 'noindex|\bnone\b'
-    # and the search crawlers get the page a browser gets: the same status, robots directives, canonical, title and text
-    - same_for_ua: [googlebot, bingbot]
+  # the home page and every crawled page the sitemap lists: no noindex (or none) in a robots or googlebot meta tag or the
+  # X-Robots-Tag header; five of them asked for again as Googlebot, where a 200 with noindex fails and a refusal (which a
+  # firewall gives the checker's address) is not judged
+  kind: script

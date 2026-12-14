@@ -1,11 +1,16 @@
 // The public API for pack authors: import from 'just-standards/sdk' (and its subpaths), never from the engine's files.
 
-export { closeBrowser } from '../core/checks/index.ts'
+/** The axe-core tags the engine runs (WCAG 2.2 A and AA): what an `axe` expectation's rules can come from. */
+export { AXE_TAGS, closeBrowser } from '../core/checks/index.ts'
 export type { Focus, Visit } from '../core/checks/index.ts'
 export { ai, readable } from '../core/checks/index.ts'
 export type { Context } from '../core/checks/index.ts'
 export { run } from '../core/shell/index.ts'
 export { http } from '../core/checks/index.ts'
+export { lookup } from '../core/checks/index.ts'
+export type { DnsType } from '../core/checks/index.ts'
+/** Whether a URL is a deploy preview, whose own noindex (set by the host) says nothing about production. */
+export { isPreview } from '../core/checks/index.ts'
 export { resolve } from '../core/checks/index.ts'
 export { runCheck } from '../core/checks/index.ts'
 export { clickConsent, consentButtons, dismissConsent } from '../core/checks/index.ts'

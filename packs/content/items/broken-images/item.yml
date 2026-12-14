@@ -1,14 +1,24 @@
 id: broken-images
-version: 3
+version: 5
 title: Every image loads
 label: broken images
 why: a broken image is a hole in the page (a car with no photo, a missing logo) and tells visitors and crawlers the site is neglected
 applies_to: [website, webapp]
 group: page
 tags: [content]
-severity: must
+severity: should
 strength: substance
 scope: crawl
 owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "HTML Living Standard: the img element, its src attribute"
+      url: "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-src"
+      type: spec
+      section: "4.8.3 The img element (src must reference an image resource)"
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

@@ -9,24 +9,44 @@ One project whose **Assets** (usually a repo and its websites, or a website alon
 _Avoid_: client, org, company
 
 **Account**:
-In the web app, the GitHub account or org the App is installed on: its members, the **Packs** and **Pack sources** its **Businesses** follow unless they switch some.
-_Avoid_: business (for the org), tenant, workspace
+Ours, not GitHub's: who signs up and pays, owning its **Sites**, the **Packs** and **Pack sources** they follow, and its members. A GitHub installation is connected to an account later, for its repos; it never is the account. (The hosted app still keys accounts by the GitHub account or org until the data model moves.)
+_Avoid_: GitHub account (for ours), business (for the org), tenant, workspace
 
 **Asset**:
 One thing a **Business** runs and is checked: a website, a web app or a repo.
 _Avoid_: site (for all kinds), project, target
+
+**Site**:
+One production URL an **Account** has checked, with the repo it is built from when connected, its detected **Jurisdictions** and **Stacks**. Several sites can share one repo. Today a website **Asset** of a **Business**.
+_Avoid_: domain, property, project
 
 **Workspace**:
 The folder that holds the **Businesses**, the **Workers**, the **Pack sources** and the saved results.
 _Avoid_: config, state dir
 
 **Pack**:
-A versioned set of **Items** on one subject, adopted by a **Business** as a whole.
+A versioned set of **Items** on one subject, in one **Area**, adopted by a **Business** as a whole.
 _Avoid_: ruleset, profile, category
 
+**Area**:
+One of the eight questions a **Pack** answers, in this order: Lawful, Found, Fast, Safe, Usable, Trustworthy, Converts, Built well. Every **Item** takes its pack's.
+_Avoid_: category, pillar, tag
+
+**Release**:
+The verified **Packs** at given versions, released together as just-standards vN, monthly, with hotfixes as vN.k. Results say which release they were checked against.
+_Avoid_: version (for the whole standard), edition
+
 **Item**:
-One standard in a **Pack**: why it matters, the **Check** that measures it and the **Recipe** that fixes it.
+One standard in a **Pack**: why it matters, its **Basis**, the **Check** that measures it and the **Recipe** that fixes it.
 _Avoid_: rule, requirement, standard (for one item)
+
+**Basis**:
+Why an **Item** may say what it says: the sources it follows, each a law, a regulator, a spec or official docs, or a practice with the reason in a sentence. A practice shows as best practice.
+_Avoid_: reference, citation, rationale
+
+**Jurisdiction**:
+Where a law applies: the EU, a country, or a state with its own law. A Lawful **Item** names the jurisdictions it follows; a **Site**'s are detected, never set.
+_Avoid_: country, region, market
 
 **Group**:
 The **Items** of a **Pack** that one fix site serves, such as a site's security headers.
@@ -37,7 +57,7 @@ A key an **Item** had before it moved or merged, by which saved results, **Waive
 _Avoid_: redirect, legacy id
 
 **Check**:
-How an **Item** is measured on an **Asset**, ending in pass, fail, error or not applicable, with evidence.
+How an **Item** is measured on an **Asset**, ending in pass (met), fail (not met), manual (a person must look), error or not applicable, with evidence.
 _Avoid_: test, audit, probe
 
 **Recipe**:
@@ -85,5 +105,5 @@ A repo or folder of **Packs** a **Workspace** loads besides the built-in ones.
 _Avoid_: plugin, registry, extension
 
 **Stack**:
-Notes on how a kind of codebase is built, given to **Workers** for **Assets** on it.
+A framework or tool an **Asset**'s code is built on (Next.js, Payload), read from its repo's dependencies: an **Item** with stacks applies only there. Also the notes on how such a codebase is built, given to **Workers** for **Assets** on it.
 _Avoid_: framework, template

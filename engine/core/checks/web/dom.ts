@@ -96,6 +96,10 @@ export interface DomDocument extends DomRoot {
   documentElement: DomElement & { scrollHeight: number }
   images: DomList<DomImage>
   adoptedStyleSheets: unknown[]
+  /** the document's stylesheets; reading `cssRules` of another origin's throws */
+  styleSheets: DomList<DomStyleSheet>
+  /** every font face the document knows, loaded or not */
+  fonts: Iterable<DomFontFace>
   createElement(tag: string): DomElement
   getElementById(id: string): DomElement | null
   getAnimations(): DomAnimation[]
@@ -104,7 +108,47 @@ export interface DomDocument extends DomRoot {
 }
 
 export interface DomStyleSheet {
+  readonly cssRules: DomList<DomCssRule>
   replaceSync(css: string): void
+}
+
+/** A CSS rule; `type` is CSSRule's constant (5 is `@font-face`), `style` is set on style and `@font-face` rules. */
+export interface DomCssRule {
+  type: number
+  style?: { getPropertyValue(name: string): string }
+}
+
+/** A FontFace in `document.fonts`. */
+export interface DomFontFace {
+  family: string
+  display: string
+  /** unloaded, loading, loaded or error */
+  status: string
+  weight: string
+  style: string
+}
+
+export interface DomLocation {
+  href: string
+  origin: string
+}
+
+/** The page's own `fetch`, with the page's cookies and user agent. */
+export type DomFetch = (
+  url: string,
+  init?: { credentials?: 'omit' | 'same-origin' | 'include' },
+) => Promise<{ ok: boolean; status: number; text(): Promise<string> }>
+
+/** A Largest Contentful Paint entry: the image's URL (empty for text) and the element painted. */
+export interface DomLcpEntry {
+  url: string
+  element: DomElement | null
+}
+
+/** A PerformanceObserver reading entries of one type, `largest-contentful-paint` for `DomLcpEntry`. */
+export type PerformanceObserverConstructor<Entry> = new (callback: (list: { getEntries(): Entry[] }) => void) => {
+  observe(options: { type: string; buffered?: boolean }): void
+  disconnect(): void
 }
 
 /** The globals in-page code reads, to declare at the top of a module: `declare const document: DomDocument, ...`. */

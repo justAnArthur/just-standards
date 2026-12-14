@@ -66,6 +66,53 @@ test('placeholders and local defaults are not secrets', async () => {
   expect(outcome.state).toBe('pass')
 })
 
-test('code that reads no variables passes', async () => {
-  expect((await run({ 'index.ts': 'console.log(1)\n' })).state).toBe('pass')
+test('code that reads no variables is na: there is nothing to list', async () => {
+  expect((await run({ 'index.ts': 'console.log(1)\n' })).state).toBe('na')
+})
+
+test('precision corpus (2026-12-12): a commented-out placeholder and an all-zero emulator key are no leaked secrets', async () => {
+  const outcome = await run({
+    'src/env.ts': 'export const env = [process.env.PAYLOAD_SECRET, process.env.S3_ACCESS_KEY_ID, process.env.S3_SECRET_ACCESS_KEY]\n',
+    '.env.example':
+      '# PAYLOAD_SECRET=jawliejfiwoeijfaowiejfoaiwjefoiawjef\nPAYLOAD_SECRET=\nS3_ACCESS_KEY_ID=GK000000000000000000000000\nS3_SECRET_ACCESS_KEY=0000000000000000000000000000000000000000000000000000000000000000\n',
+  })
+  expect(outcome).toMatchObject({ state: 'pass' })
+})
+
+test('junk: a real-looking secret in a commented-out line is published all the same and fails', async () => {
+  const outcome = await run({
+    'src/pay.ts': 'export const key = process.env.PAYMENT_API_KEY\n',
+    '.env.example': 'PAYMENT_API_KEY=\n# PAYMENT_API_KEY=pk9Xq2LmV7tR4sW8yB3nC6dF1gH5jK0z\n',
+  })
+  expect(outcome).toMatchObject({ state: 'fail', evidence: expect.stringContaining('PAYMENT_API_KEY (.env.example)') })
+})
+
+test('junk: an optional variable or one with a default is listed too, and the evidence names it beside a leaked value (precision corpus, jherr)', async () => {
+  const outcome = await run({
+    'payload.config.ts':
+      "export default { secret: process.env.PAYLOAD_SECRET || '', plugins: process.env.BLOB_READ_WRITE_TOKEN ? [blob({ token: process.env.BLOB_READ_WRITE_TOKEN })] : [], url: process.env.SITE_URL ?? 'http://localhost:3000' }\n",
+    '.env.example': `# PAYLOAD_SECRET=${PASSWORD}${PASSWORD}${PASSWORD}\n`,
+  })
+  expect(outcome.state).toBe('fail')
+  for (const part of ['misses BLOB_READ_WRITE_TOKEN', 'SITE_URL', 'real secrets, not placeholders: PAYLOAD_SECRET']) expect(outcome.evidence).toContain(part)
+})
+
+test("code that reads variables only by a computed name couldn't be measured: an error, never n/a (review of PR 87)", async () => {
+  const outcome = await run({
+    'src/config.ts': "export const get = (key: string) => process.env[key]\nexport const all = ['A', 'B'].map(name => Bun.env[name.toUpperCase()])\n",
+    'scripts/set.ts': "process.env[name] = 'x'\n",
+  })
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain('src/config.ts:1')
+  expect(outcome.evidence).toContain('src/config.ts:2')
+  expect(outcome.evidence).not.toContain('scripts/set.ts')
+  // a computed read beside named ones: the named ones are measured, the computed ones go to a person (review of PR 87)
+  const code = { 'src/config.ts': 'export const url = process.env.DATABASE_URL\nexport const get = (key: string) => process.env[key]\n' }
+  const named = await run({ ...code, '.env.example': 'DATABASE_URL=\n' })
+  expect(named.state).toBe('manual')
+  expect(named.evidence).toContain('lists the 1 variables the code reads by name')
+  expect(named.evidence).toContain('src/config.ts:2')
+  expect(named.evidence).not.toContain('lists all')
+  // junk: a named variable missing still fails, computed reads or not
+  expect((await run({ ...code, '.env.example': 'OTHER=\n' })).state).toBe('fail')
 })

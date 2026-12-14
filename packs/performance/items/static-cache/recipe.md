@@ -1,5 +1,5 @@
 ## Done when
-The check passes on production: the home page's HTML comes compressed (br or gzip), and every hashed script, stylesheet, font and image it references (`/_next/static/`, `/_astro/`, `*-<hash>.js`) is served with `Cache-Control: public, max-age=31536000, immutable`. Unhashed scripts and stylesheets are cached for a day or carry an `ETag` or `Last-Modified` so a returning visitor revalidates them instead of downloading them again.
+The check passes on production: the home page's HTML, and every script and stylesheet of 1.4 KB or more it references, come compressed (br or gzip), and every hashed script, stylesheet, font and image it references (`/_next/static/`, `/_astro/`, `*-<hash>.js`) is served with `Cache-Control: public, max-age=31536000, immutable` (a `max-age` of a year: `immutable` holds only while the response is fresh, RFC 8246). Unhashed scripts and stylesheets are cached for a day or carry an `ETag` or `Last-Modified` so a returning visitor revalidates them instead of downloading them again.
 
 ## Make what is missing
 - **Hosts that do it by default:** Vercel and Netlify already send `immutable` for `/_next/static` and compress HTML. If they don't here, something overrides them: a `headers()` rule in `next.config` with `source: '/(.*)'` that sets `Cache-Control` on everything, or a proxy (Cloudflare, nginx) in front. Scope the rule to HTML routes, or add an explicit rule for the hashed path.
@@ -24,6 +24,7 @@ The CDN or proxy in front isn't configured from this repo (a dashboard only a pe
 - Hashing only the files the home page references.
 - Moving scripts and styles inline into the HTML to have no assets to check.
 - A `no-store` on assets "to be safe".
+- `immutable` with a short `max-age`: it lasts only as long as the `max-age`.
 
 ## Don't
 - Don't mark HTML or un-hashed files immutable: visitors would never see a new version.

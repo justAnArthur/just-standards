@@ -10,11 +10,12 @@ my-standards/
   package.json                     devDependencies: just-standards (types and tests), typescript, @types/bun
   packs/
     <pack>/
-      pack.yml                     id, version, title, description, items, changelog
+      pack.yml                     id, version, title, description, area, items, changelog
+      sources.lock.json            what `standards sources` last read of each URL the pack's items cite
       notes.md                     what a fixer should know about code this pack applies to (optional)
       <helper>.ts                  code shared by this pack's items (optional)
       items/<item>/
-        item.yml                   the standard: why, group, tags, severity, strength, scope, applies_when, requires, fix, layer, check
+        item.yml                   the standard: why, basis, group, tags, severity, strength, scope, stacks, runs_on, cost, interval, check
         recipe.md                  how a worker fixes it (packs/RECIPE.md)
         check.ts                   for `kind: script` or a browser `script`
         check.test.ts              tests, with a fixture the check must fail
@@ -27,7 +28,7 @@ my-standards/
 1. **A pack is self-contained.** Its code imports `just-standards/sdk` (and its subpaths), npm packages, and files inside its own folder. It never imports the engine's files (`../../core/…`) or another pack's (`../../seo/shared.ts`). `standards validate` fails any import that reaches outside the pack. If two packs need the same helper, it belongs in the SDK: open a PR to just-standards.
 2. **Pack ids are unique across sources.** A source can't reuse the id of a built-in pack or another source's pack; the workspace refuses to load it. Prefix house packs if in doubt (`acme-seo`).
 3. **`requires` goes by key.** An item may require `pack/item` from any loaded pack (`brand-media/og-video` requires `ai-ready/brand-assets`). `validate` fails a key that no loaded pack has. Requiring another source's pack means that source must be in the workspace too: say so in your README.
-4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry, and give new items `since:`. Businesses can pin `pack@version`.
+4. **Version and log changes.** Bump `version` in `pack.yml`, add a `changelog` entry that says what kind of change it is (`change`, below), and give new items `since:`. Bump an item's own `version` whenever what its check measures changes: the check, a threshold, its severity. Businesses can pin `pack@version`.
 5. **Moving an item changes its key.** Saved results and `std:` labels use `pack/item`: list the old key in the item's `aliases`, and say so in both changelogs.
 
 ## The item, field by field
@@ -36,9 +37,9 @@ Packs are of three kinds (`kind` in `pack.yml`), so a pack answers one question:
 
 | Kind | Checked on | Built-in packs |
 |---|---|---|
-| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `legal-eu`, `content`, `brand`, `ops` |
+| `outcome` | the live URL, or a PR's preview | `seo`, `sharing`, `ai-visibility`, `performance`, `accessibility`, `security`, `lawful-eu`, `lawful-de`, `lawful-sk`, `content`, `brand`, `measurement` |
 | `vertical` | the live URL, only when the site has the feature | `i18n` (more than one language), `local-business` (places to visit) |
-| `implementation` | the repo | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
+| `implementation` | the repo | `security-source`, `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
 
 Inside a pack, items sit in **groups**: a group is one fix site (`security/headers` is one `headers()` block). The key stays `pack/item`; the group is a field.
 
@@ -51,14 +52,17 @@ strength: substance               # substance | format | presence | external: ho
 scope: crawl                      # home | pages | crawl | sitemap | repo | github | dns | external: what the check reads
 applies_when:
   feature: multilingual           # multilingual | locations | trackers | cookies | login | cms | video; without it: n/a
-  dependency: next                # and/or a dependency in the asset's checkout, with an optional `version` range
+stacks: [{ name: next, version: ">=15" }]  # only for checkouts that use one of these (next | payload | astro | typescript); `[next]` for any version
 requires: [brand/icons]           # must pass first: a fix builds on it
 implies: []                       # passing this makes those not applicable (a stricter item covers a looser one)
 fix: auto                         # auto | propose: propose never writes code, it files a proposal
 layer: site                       # site | toolkit | ui | cms-content | infra | person: who owns the fix
 aliases: [website/og-image]       # keys it had before it moved
+merged: []                        # those aliases that were other items merged into it: their waivers don't carry over
 history: false                    # true when its check reads the repo's git history: the checkout is a full clone, never shallow
 ```
+
+`applies_when.dependency` (with `version`) is the older way to say `stacks`: it still works, and `standards validate` warns.
 
 **Ratchet items.** An item with `ratchet: true` adopts a repo's existing debt without waiving it. Its check returns `findings` (`{ file, rule?, line? }`, from `just-standards/sdk`) with a fail. `standards baseline <business> <asset>` records them, file by file and rule by rule, in the asset's `.standards/baseline.json`, which the repo commits. After that, the cell fails:
 - a finding the baseline doesn't cover;
@@ -76,6 +80,7 @@ What a ratchet item must and mustn't do:
 - `should`: what a good site does, with a measurable effect.
 - `nice`: polish and cross-checks (`observatory`, `one-h1`, repo topics).
 - A `presence` item is never `must`: `standards validate` fails it.
+- A `must` rests on a source. A practice is `must` only in Built well, where a repo without a lockfile is broken whatever the authority: `standards validate` fails a practice `must` anywhere else.
 - An item can be `must` in a vertical and absent elsewhere.
 
 **Strength.** `substance` inspects the value itself (bytes, rendered text, a run of the tool); `format` checks its shape; `presence` only that it exists; `external` trusts another service's verdict.
@@ -89,6 +94,119 @@ What a ratchet item must and mustn't do:
 **Dependencies.** `requires` must have no cycle, and an outcome or vertical item doesn't require an implementation item (nor the reverse); `implies` may cross.
 
 **Moving an item.** Give it `aliases: [old/key]`. Saved results, waivers, `std:` labels, `requires` and `--item` find it by the old key, and a business adopting the old pack keeps getting it (`standards validate` warns, saying which packs to adopt and drop).
+
+**Merging items.** When another item is merged into this one, its key goes into `aliases` and also into `merged`. It still finds the item, but a waiver saved under it doesn't waive this one (it waived a narrower check; `standards validate` names it as dropped), and a pass saved under it never counts as this item's.
+
+## The model
+
+Every pack and item says what it answers, why we may say it, where it applies, and where and how often it runs. `standards validate` holds every pack to this, built-in or from a pack source; loading never refuses an older pack, so a source can migrate at its own pace.
+
+### Areas
+
+A pack answers one of eight questions, its `area` in `pack.yml`. Every item takes its pack's area, so one pack never spans two, and a group (one fix site) never does either. Reports, the overview and the gate list the areas in this order.
+
+| Area | What it answers | Built-in packs |
+|---|---|---|
+| `lawful` | Does it meet the law where it sells? | `lawful-eu`, `lawful-de`, `lawful-sk` |
+| `found` | Can search engines and AI agents find, read and cite it? | `seo`, `ai-visibility`, `sharing`, `i18n`, `local-business` |
+| `fast` | Does it load and respond fast for real visitors? | `performance` |
+| `safe` | Is it secure for its visitors and its owner? | `security` (the live site), `security-source` (the repo) |
+| `usable` | Can everyone use it, with any ability or device? | `accessibility` |
+| `trustworthy` | Is it honest, current and complete, and does it look the part? | `content`, `brand` |
+| `converts` | Can a visitor do what the site is for? | `measurement` |
+| `built-well` | Is the code maintainable and correct? (needs the repo) | `code-quality`, `repo`, `nextjs`, `payload`, `architecture` |
+
+An item that belongs to another area moves to a pack of that area, with its old key in `aliases`. Tags stay, as topics to search and filter by.
+
+### Basis
+
+Every item says why it is in the standard, as one of two kinds:
+
+```yaml
+basis:
+  kind: source
+  sources:
+    - title: Regulation (EU) 2016/679, Article 7(3)
+      url: https://eur-lex.europa.eu/eli/reg/2016/679/oj
+      type: law                   # law | regulator | spec | official-docs
+      section: Art. 7(3)          # optional: the article, section or heading it follows
+  practice:                       # optional: a part of the check the sources don't set (a measure, a threshold)
+    why: WCAG 2.4.7 asks for visible focus and sets no measure; the floor is ours, from these cases.
+    references: [{ title: …, url: … }]
+# or
+basis:
+  kind: practice
+  why: A favicon is how a tab and a bookmark are recognised; without one the site looks unfinished.
+  references:                     # optional: craft sources that describe the practice, without authority
+    - { title: …, url: … }
+```
+
+- **`law`** is a statute or regulation (EUR-Lex, Slov-Lex); **`regulator`** a body that enforces one (the EDPB, a data protection authority); **`spec`** a standard (W3C, WHATWG, an RFC, schema.org, Open Graph); **`official-docs`** the docs of the vendor or project the item is about (Google Search Central, MDN, Next.js).
+- **A practice has a sentence of `why`**, and shows as "best practice" wherever results are shown. A source basis's `practice` (the part of the check, such as a threshold, that its sources don't set) is recorded with the item: `standards validate` checks its why and `standards sources` watches its references. Nothing shows it in results yet.
+- **A Lawful item rests on the law:** it cites at least one `law` or `regulator` source, and is never a practice.
+- **A practice is never `must`**, except in Built well (above).
+- **Every URL is in the pack's `sources.lock.json`**, so `standards sources` can tell when a page changed for a person to re-read. A practice's references are watched too.
+- The older `sources:` list still loads; `standards validate` asks for a basis instead.
+
+### Jurisdictions
+
+`jurisdictions` names where the law an item follows applies: `eu` (every member state), or a country in lower case (`de`, `sk`, `us`), with a subdivision where its own law differs (`us-ca`). Every Lawful item names them; an item without them applies everywhere. A site's jurisdiction will be detected, never set: from its imprint, its domain, its language and its currency, with a national item applying only when the detection is sure. Until that detection lands the engine doesn't read the field, and a Lawful item applies to every site, as before.
+
+### Where and how often it runs
+
+| Field | Values | Says |
+|---|---|---|
+| `runs_on` | `anonymous`, `site`, `source` | `anonymous`: on a scan of any URL; `site`: only on a saved site (a quota such as PageSpeed's, a rate limit such as the Observatory's, or probes the owner must allow, as `intrusive` items are); `source`: only with the site's repo |
+| `cost` | `free`, `model` | `model`: its check asks a model (an `ai` check, or a script that imports `ai` from `just-standards/sdk`), so it runs within the AI budget |
+| `level` | `repo`, `app` | only on items that read the repo: `repo` runs once per repo and shows on every site of it; `app` runs on each site's app folder (`perApp`, `above`), so three apps in one monorepo get three results |
+| `interval` | `daily`, `weekly`, `monthly` | how long a result stays fresh before the watch re-checks it; an owner can override it per site |
+
+The engine doesn't act on these yet: they are declared now for the anonymous scan, the AI budget and the watch that will read them. The defaults: TLS, HTTP behaviour, headers and cookie consent `daily`; crawl-based SEO, links, accessibility and repo items `weekly`; pages that rarely change (the privacy policy, the imprint, the terms, `llms.txt`, `security.txt`) `monthly`.
+
+`standards validate` asks every item for `runs_on`, `cost` and `interval`, and fails:
+- a `psi` check or an `intrusive` item that runs `anonymous`;
+- a `repo` or `github` check that doesn't run on `source`;
+- a `source` item without a `level`, or a `level` on any other;
+- an item whose check asks the AI judge without `cost: model` (read from its code: an early warning; the judge itself refuses such an item at run time).
+
+### Changes
+
+Each changelog entry says what kind of change it is, in `change` (one kind, or a list when a version holds several):
+
+| `change` | Means | The item's `version` |
+|---|---|---|
+| `added` | a new item (with `since:`) | starts at 1 |
+| `tightened` | more sites will be not met | goes up |
+| `loosened` | fewer sites will be not met | goes up |
+| `fixed-false-positive` | a site that meets the standard was not met | goes up |
+| `severity` | moved between `must`, `should` and `nice` | goes up |
+| `moved` | a new key, the old one in `aliases` | stays |
+| `editorial` | nothing measured changed: wording, the basis, a recipe | stays |
+| `removed` | the item left the pack | — |
+
+An `editorial` change keeps every site's saved results current. Entries dated from 2026-12-12 on need a `change`; older ones were written before it.
+
+### Verified packs and the fixtures bar
+
+The standard is the packs marked `verified: true`, released together. Only this repo's packs may say so, and a verified pack is `strict: true`. Every item of a verified pack has fixtures in its tests:
+- a page or repo it must pass (a test that expects `pass`);
+- a junk fixture it must fail (`junk: …`, the strict rule);
+- each path to `manual` its script has, or that its `manual:` list implies;
+- `na`, where its script returns `na` itself (an `na` the engine decides, for a feature or a stack, is tested once in the engine).
+
+`standards validate` reads them from the test files: errors in a verified pack, warnings elsewhere (`--warnings` lists them).
+
+`manual:` lists what automation never covers on an item ("the alt text says what the image shows"): a report shows it for a person to look at, even when the check is met, so a met item never claims more than it checked.
+
+### Adding sources without conflicts
+
+Each pack keeps its own `sources.lock.json`, beside its `pack.yml`. A session that works on some packs touches only their locks, so sessions on different packs never conflict over them:
+
+1. Cite the new source in the item's `basis`.
+2. Run `standards sources --add --pack <pack>`: it reads the pack's sources and locks the new ones. A source whose page changed since it was locked stays as it was.
+3. Commit the lock with the item.
+
+A changed source is accepted only after a person re-read it and brought the item in line: `standards sources --update --pack <pack>`. Two sessions on the same pack can still both add lines to its lock: keep either side of the conflict and run `--add` again after the merge.
 
 ## Strict checks
 
@@ -112,6 +230,8 @@ The declarative matchers that make substance checks possible without code:
 | `same_for_ua: [googlebot, gptbot]` | the page each crawler gets has the browser's status, robots directives, canonical, title and text |
 | `in_sitemap: true` (crawl) | pages the crawl found by following links are in the sitemap |
 
+In a `browser` check, `axe: { impact, rules, tags }` keeps an item to the violations of its own axe rules (`color-contrast`) or tags (`wcag143`), so the rules can be split between items, each with its own basis and recipe. Browser items without a `probe` share their page loads and their axe run, one per page and viewport in a check run.
+
 A crawl is the home page, half its sample spread over the sitemap and half found by following internal links three levels down, so a sitemap that lists one URL can't shrink it. `just-standards/sdk/image` and `just-standards/sdk/text` give script checks the same tools: `sniff`, `imageSize`, `videoInfo`, `visibleText`, `jsonLdNodes`, `shownOn`.
 
 ## The SDK
@@ -120,12 +240,14 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 
 | Import | What it gives |
 |---|---|
-| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `get`, `timed` (a request and its time to first byte, its wait in the site's queue left out), `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types and `closeBrowser`; `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
+| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `isPreview` (a URL on the deploy preview being checked), `get`, `timed` (a request and its time to first byte, its wait in the site's queue left out), `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types `closeBrowser` and `AXE_TAGS` (the axe tags the engine runs); `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub; `above(co, names)`: files above a monorepo app's folder (its workspace's lockfile, `.npmrc`) |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
-| `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `PayloadApp`, `codeOf` |
-| `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
+| `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `perPayloadAppOrNa` (`na` when no app applies), `PayloadApp`, `codeOf`, `callArgs` (the `{…}` argument of each call to a function) |
+| `just-standards/sdk/lockfiles` | The versions a lockfile pins, without installing: `parseLockfile`, `readLockfile`, `lockfilesFor`, `lockfilesOf`, `LOCKFILES`, `markDev`; the package.json files asking for them: `manifestsOf`, `productionRoots` |
+| `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `srcsetUrls` (every URL a `srcset` names, parsed as the HTML standard does), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
 | `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
+| `just-standards/sdk/legal` | A site's legal pages, for any jurisdiction's pack: `readLegalPage`, `baselineOf` (a real page, not a soft 404), `matchIn` and `reads` (patterns per language), `legalNames`, `operatorNames`, `companyIds`, `validId`, `validVat`, `vatCandidate`, `emailsOf` (an e-mail address as written, in brackets against harvesters or behind Cloudflare's protection) and `cfDecode` (a Cloudflare-protected address), `readLanguage` (a page's language, its declared one unless the text plainly reads as the one its link expects), `rendersInBrowser` (an app shell or bot challenge, not a page to read)… |
 | `just-standards/sdk/places` | Places and JSON-LD: `jsonLd`, `isLocalBusiness`, `placeOf`, `samePlace`, `textOf`, `footerOf`… |
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
 | `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
@@ -161,7 +283,7 @@ assets:
     check_bypass: acme-bypass        # a secret's name, not its value
 ```
 
-The value comes from `STANDARDS_SECRET_<NAME>` in the environment of `standards check` (`STANDARDS_SECRET_ACME_BYPASS` here), else from the workspace's git-ignored `secrets.yml` (`acme-bypass: <value>`). In the web app, an owner sets it under the business's **Settings → Assets**, on each website; it is kept encrypted, never shown again, and handed only to the engine process that checks that website alone, in a sandbox where no repo is cloned or installed.
+The value comes from `STANDARDS_SECRET_<NAME>` in the environment of `standards check` (`STANDARDS_SECRET_ACME_BYPASS` here), else from the workspace's git-ignored `secrets.yml` (`acme-bypass: <value>`). In the hosted app, an owner sets it under the business's **Settings → Assets**, on each website; it is kept encrypted, never shown again, and handed only to the engine process that checks that website alone, in a sandbox where no repo is cloned or installed.
 
 It goes only to its own asset's origin (with and without `www.`), and to that site's preview when a fix is checked, through `get` and the browser's page loads, never to another host: not another checked site, PageSpeed, W3C Nu, npm, GitHub or a third party the page loads. A redirect to another origin goes out without it, and so do the browser's subresources (scripts, images), whose redirects it can't see before they are followed. The engine keeps it from every program it starts: a checked repo's tools get `toolEnv` (no tokens at all), git and gh `hostEnv` (no secret, no registry or API key), and the AI judge only its sign-in.
 
@@ -206,4 +328,11 @@ A run records `mode`, `base_sha`, `context`, `reviews`, `outcome` (`accepted`, `
 - `rejected`;
 - `proposal`.
 
-Only `pass` counts. `standards review <run>` reviews a run's diff again while its worktree exists.
+How a cell counts in "X of Y met":
+- **met (X and Y):** `pass`, and `pass-unreviewed`;
+- **not met (Y only):** `fail`, with or without `rejected` or `proposal`;
+- **neither:** `manual` (a person must look: listed under "needs a manual review"), `error` (couldn't measure; `reason: budget` when the daily AI budget is spent), `na`, a waived cell, and what isn't checked against the item as it is now: `pass-older`, `stale` and `unchecked`, until it is checked again.
+
+A pass saved under an item's alias at the same check version counts as a pass: a move or an `editorial` change keeps it. A `manual` result never blocks the items that `requires` it; they note the review they rest on (`rests_on_manual`).
+
+`standards review <run>` reviews a run's diff again while its worktree exists.

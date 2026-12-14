@@ -1,0 +1,38 @@
+id: https-redirect
+version: 3
+title: http:// sends visitors to https://
+label: HTTPS redirect
+why: >-
+  someone who types the domain, or follows an old http:// link, starts on http://; a site that answers there with a page
+  (or a meta refresh or script that only later moves to https) serves that first visit in the clear, where a network in
+  between can read and change it. A redirect status to https://, on the asset's host and on its www or bare twin, closes
+  that, and lets HSTS take over from the second visit. A host that doesn't listen on http at all is met too
+applies_to: [website, webapp]
+group: transport
+tags: [security]
+severity: should
+strength: substance
+scope: home
+layer: infra
+preview: false
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "RFC 6797: HTTP Strict Transport Security (HSTS), 7.2 HTTP Request Type"
+      url: "https://www.rfc-editor.org/rfc/rfc6797.html#section-7.2"
+      type: spec
+      section: "7.2"
+    - title: "OWASP Transport Layer Security Cheat Sheet: Use TLS for all pages"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html#use-tls-for-all-pages"
+      type: official-docs
+      section: Use TLS For All Pages
+    - title: "MDN HTTP Observatory: tests and score modifiers (charts.js of mdn/mdn-http-observatory)"
+      url: "https://raw.githubusercontent.com/mdn/mdn-http-observatory/main/src/grader/charts.js"
+      type: official-docs
+      section: redirection-*
+runs_on: anonymous
+cost: free
+interval: daily
+check:
+  kind: script

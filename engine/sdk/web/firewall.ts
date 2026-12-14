@@ -1,5 +1,7 @@
 // Shared by the security, content and i18n packs and the website items that read pages whole.
-import { wasRetried } from '../../core/checks/index.ts'
+import { bypassed, challengeMarked, challengedBy, firewallOf, mitigation, refused, wasRetried } from '../../core/checks/index.ts'
+
+export { bypassed, challengeMarked, challengedBy, firewallOf, mitigation, refused }
 
 /**
  * Why an answer is the host's firewall rather than the site: a bot challenge (Vercel and Cloudflare mark it) or a rate
@@ -15,4 +17,17 @@ export function challenged(response: { status: number; headers: Headers }) {
   }
   if (response.status === 429)
     return `the host answered 429 (rate limited${wasRetried(response.headers) ? ', challenged after retry' : ''}) instead of the page`
+}
+
+/**
+ * Why the host refused the checker instead of answering for the page (`refused`: a 401, 403 or 429, or a firewall's
+ * challenge), for the evidence; undefined for a real answer. A refusal says nothing about the page: checks report it as
+ * an error, never as not met.
+ */
+export function refusal(response: { status: number; headers: Headers }) {
+  const firewall = challenged(response)
+  if (firewall) return firewall
+  if (!refused(response.status, response.headers)) return undefined
+  const after = wasRetried(response.headers) ? ' (refused after retry)' : ''
+  return `the host answered ${response.status}${after} to the checker instead of the page, so nothing was read`
 }

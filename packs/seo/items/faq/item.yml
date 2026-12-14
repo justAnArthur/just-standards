@@ -1,8 +1,8 @@
 id: faq
-version: 3
+version: 5
 title: FAQ markup says what the page says
 label: faq schema
-why: search engines and AI answers quote FAQPage questions and answers as the site's own words; markup whose answers aren't on the page is spam to Google and a wrong answer in an AI summary
+why: FAQPage markup states the page's questions and answers as the site's own words for any reader of structured data; Google's structured data guidelines forbid marking up what readers of the page can't see, and markup whose answers aren't on the page tells machines something the page doesn't. Google no longer shows FAQ rich results (since May 2026), so this is about the markup being true, not a search feature
 applies_to: [website]
 group: structured-data
 tags: [seo, ai]
@@ -10,11 +10,19 @@ severity: should
 strength: substance
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: FAQ (FAQPage, Question, Answer) structured data'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/faqpage'
-  - title: 'schema.org: FAQPage'
-    url: 'https://schema.org/FAQPage'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: General structured data guidelines (don't mark up content that is not visible to readers of the page)"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/sd-policies"
+      type: official-docs
+      section: Quality guidelines
+    - title: "schema.org: FAQPage"
+      url: "https://schema.org/FAQPage"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: crawl
   expect:

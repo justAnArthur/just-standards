@@ -1,9 +1,10 @@
 id: i18n
-version: 6
+version: 11
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
 kind: vertical
+area: found
 items:
   # locales
   - copy-language
@@ -12,6 +13,27 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 11
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (copy-language, hreflang, switcher) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 10
+    date: 2026-12-12
+    change: [severity, fixed-false-positive]
+    notes: "The Found review's decisions (standards-review/found.md). Severity: a must ships as must in v1 only with zero false positives on at least 5 confirmed met and 5 confirmed not-met labels; these don't have the labels yet, so they are should, back to must when they have them: hreflang v5 (3 met, 2 not met, a false positive on apple (fixed)); locales-reachable v7 (5 met, 0 not met, a false positive on apple (fixed)). hreflang and locales-reachable (fixed-false-positive): a product called Mac is no Macedonian home: the engine reads a three-letter code as a language only when the language has no two-letter code (RFC 5646 §2.2.1), so apple.com's /mac/ link no longer declares a language. The Google multi-regional sites guide was re-read (it still says to let the user switch language and not to redirect by guessed language, and that Google reads the visible content's language) and its lock updated."
+  - version: 9
+    date: 2026-12-12
+    change: fixed-false-positive
+    notes: "copy-language v6, locales-reachable v6 (fix): the language detector counts the short words Slovak and Czech share (a, o, v, na, do, z, s, k, za, po, od) for both, so a Slovak menu (slovensko.sk: 'O portáli', 'Otázky a odpovede') no longer reads as Portuguese, whose commonest words are the same; short Portuguese copy is still told."
+  - version: 8
+    date: 2026-12-12
+    change: [fixed-false-positive, tightened]
+    notes: "The Found review (standards-review/found.md), measured on 22 real sites. hreflang v4 (fixed-false-positive): alternates in a Link header or the sitemap count, as Google reads the three ways alike; an x-default naming the page counts as the page listing itself; a missing x-default (which Google recommends), an alternate whose <html lang> says another language (which Google doesn't read) and an alternate that redirects from the checker's location (a redirect by country) are reported, not failed; (tightened) an alternate URL that isn't fully qualified fails, as Google asks. locales-reachable v5 (fixed-false-positive): a language's home redirecting to another of the site's homes is reported (a redirect by the visitor's country), and a home is read for its language only when the detector knows that language's words (a Romanian home no longer reads as Portuguese). copy-language v5 (fixed-false-positive): the same, for the pages it reads before the AI; and met and n/a fixtures."
+
+  - version: 7
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is found; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 6
     date: 2026-12-10
     notes: "copy-language v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese. locales-reachable v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."

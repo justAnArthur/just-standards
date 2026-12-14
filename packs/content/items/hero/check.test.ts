@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import hero, { firstScreen } from './check.ts'
 
 // The AI's verdict is not tested here (it needs `claude`; engine/core/checks/kinds/ai.test.ts tests what it is shown); the gate before it is.
@@ -39,4 +40,19 @@ test('a heading without a visible call to action fails', async () => {
     state: 'fail',
     evidence: 'the first screen under "Car rental in Bratislava for travellers" has no visible button or call to action',
   })
+})
+
+const clear = site({
+  '/': html('', '<header><h1>Car rental in Bratislava for travellers</h1><p>Pick up at the airport.</p><a class="btn" href="/book">Book a car</a></header>'),
+})
+afterAll(() => clear.server.stop(true))
+
+test('a visible heading and call to action the judge reads as clear pass', async () => {
+  const judge = await fakeJudge({ state: 'pass', evidence: 'Car rental, for travellers, book a car.', quote: 'Car rental in Bratislava for travellers' })
+  try {
+    const outcome = await hero(clear.ctx('/', { dir: import.meta.dir, cost: 'model' }))
+    expect(outcome.state).toBe('pass')
+  } finally {
+    await judge.done()
+  }
 })

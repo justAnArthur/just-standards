@@ -1,5 +1,5 @@
 id: organization
-version: 4
+version: 5
 title: Who runs the site, in JSON-LD the page agrees with
 label: organization
 why: search engines and AI answers read who is behind the site and what it offers from schema.org data
@@ -11,13 +11,21 @@ strength: substance
 scope: home
 aliases: [website/structured-data]
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Organization structured data'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/organization'
-  - title: 'Google Search Central: Introduction to structured data markup'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data'
-  - title: 'schema.org: Organization'
-    url: 'https://schema.org/Organization'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Organization structured data"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/organization"
+      type: official-docs
+    - title: "Google Search Central: Introduction to structured data markup"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+      type: official-docs
+    - title: "schema.org: Organization"
+      url: "https://schema.org/Organization"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: http
   requests:

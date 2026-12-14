@@ -1,5 +1,5 @@
 ## Done when
-`push` is off, the schema of every collection, global and block is captured in committed migrations under
+The schema of every collection, global and block is captured in committed migrations under
 `src/migrations/` (each schema migration made by `payload migrate:create`, with its schema snapshot; every migration with
 its line in `index.ts`), and the deploy runs them before the build (`prodMigrations` in the db adapter, or `payload migrate`
 in a script the build, the deploy, `ci`, CI or the Dockerfile runs, directly or through a wrapper such as
@@ -12,7 +12,7 @@ API, or SQL `UPDATE`/`INSERT`/`DELETE` only) needs no snapshot: `migrate:create`
 previous one says nothing. Write SQL keywords in upper case; the check reads them so.
 
 ## Make what is missing
-- Turn `push` off and run `payload migrate:create <name>` against an empty local database; commit the `.ts` and `.json`.
+- Run `payload migrate:create <name>` against an empty local database (don't mix `push` and migrations on the same local database: Payload warns); commit the `.ts` and `.json`.
 - A data change gets its own migration (`payload migrate:create <name>`, then write `up()` with the local API); commit
   the `.ts` and its `index.ts` line, without a snapshot. Keep schema and data changes in separate migrations.
 - For an existing production database, the first migration must match what `push` already created: create it from the
@@ -32,7 +32,7 @@ Marking the baseline migration as run on the production database: a person with 
 - A schema migration written by hand without the schema snapshot `payload migrate:create` writes.
 - A copied or empty snapshot beside a data migration, or DDL written in lower case to slip past the check.
 - A `migrate` script the build, deploy, CI or Dockerfile never runs.
-- `prodMigrations: []`, or `push` left on behind an environment check that is true in production.
+- `prodMigrations: []`, or a deploy that runs with `NODE_ENV` other than `production` (then `push` runs there).
 
 ## Don't
 - Don't edit a migration that already ran anywhere; add a new one.

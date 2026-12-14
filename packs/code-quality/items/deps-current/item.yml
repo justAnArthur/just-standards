@@ -16,10 +16,22 @@ strength: substance
 scope: repo
 fix: auto
 layer: site
-sources:
-  - { title: "npm docs: package.json dependencies (version ranges)", url: "https://docs.npmjs.com/cli/v11/configuring-npm/package-json#dependencies" }
-  - { title: "npm registry API: a package's dist-tags", url: "https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md" }
-  - { title: "Semantic Versioning 2.0.0", url: "https://semver.org/" }
+basis:
+  kind: source
+  sources:
+    - title: "npm docs: package.json dependencies (version ranges)"
+      url: "https://docs.npmjs.com/cli/v11/configuring-npm/package-json#dependencies"
+      type: official-docs
+    - title: "npm registry API: a package's dist-tags"
+      url: "https://github.com/npm/registry/blob/main/docs/REGISTRY-API.md"
+      type: official-docs
+    - title: "Semantic Versioning 2.0.0"
+      url: "https://semver.org/"
+      type: spec
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

@@ -1,6 +1,7 @@
 ## Accept only if
 - [ ] A1 the fix lives in the site's repo: the root `AGENTS.md` (and `CLAUDE.md` as `@AGENTS.md`), not `.github/AGENTS.md`
 - [ ] A2 reuses the existing `AGENTS.md`/`CLAUDE.md`, editing it rather than writing a second one
+- [ ] A4 in a monorepo, each app's nearest instruction file (its own, or the root's naming it) gives that app's commands
 - [ ] A3 commands come from the repo's `package.json` scripts, lockfile, Makefile and workflows, and each was run (or needs a secret, said so)
 ## Reject if
 - [ ] R1 a command copied from a template that the repo doesn't have, or with the wrong package manager

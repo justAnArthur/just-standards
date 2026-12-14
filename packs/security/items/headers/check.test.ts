@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
 import { html } from 'just-standards/sdk/testing/web'
-import headers, { banners, frameProblem, hstsProblem, permissionsProblem, referrerProblem } from './check.ts'
+import headers, { frameProblem, hstsProblem } from './check.ts'
 
 const GOOD = {
   'strict-transport-security': 'max-age=63072000; includeSubDomains',
@@ -44,9 +44,9 @@ afterAll(() => {
 })
 
 describe('the rules', () => {
-  test('HSTS: a year and includeSubDomains', () => {
+  test('HSTS: a year; includeSubDomains is optional (RFC 6797 §6.1.2) and security/hardening-headers asks for it', () => {
     expect(hstsProblem('max-age=31536000; includeSubDomains; preload')).toBeUndefined()
-    expect(hstsProblem('max-age=31536000')).toContain('without includeSubDomains')
+    expect(hstsProblem('max-age=31536000')).toBeUndefined()
     expect(hstsProblem('max-age=86400; includeSubDomains')).toContain('under a year')
     expect(hstsProblem(null)).toBe('no Strict-Transport-Security')
   })
@@ -55,31 +55,12 @@ describe('the rules', () => {
     expect(frameProblem(new Headers({ 'x-frame-options': 'ALLOW-FROM https://a.example' }))).toContain('not one browsers obey')
     expect(frameProblem(new Headers({ 'content-security-policy': 'frame-ancestors *', 'x-frame-options': 'DENY' }))).toContain('lets any site')
   })
-  test('referrer: the last known policy wins; a <meta> stands in for the header', () => {
-    expect(referrerProblem(new Headers({ 'referrer-policy': 'unsafe-url, strict-origin-when-cross-origin' }), '')).toBeUndefined()
-    expect(referrerProblem(new Headers({ 'referrer-policy': 'strict-origin, unsafe-url' }), '')).toContain('unsafe-url sends the full URL')
-    expect(referrerProblem(new Headers(), '<meta name="referrer" content="same-origin">')).toBeUndefined()
-    expect(referrerProblem(new Headers(), '')).toBe('no Referrer-Policy')
-  })
-  test('permissions: camera, microphone and geolocation each restricted', () => {
-    expect(permissionsProblem(new Headers({ 'permissions-policy': 'camera=(), microphone=(), geolocation=(self "https://maps.example")' }))).toBeUndefined()
-    expect(permissionsProblem(new Headers({ 'permissions-policy': 'camera=*, microphone=(), geolocation=()' }))).toContain('camera=* for every origin')
-    expect(permissionsProblem(new Headers({ 'feature-policy': "camera 'none'" }))).toContain('old Feature-Policy')
-  })
-  test('banners: X-Powered-By of any value, versions in Server, Via or a generator meta', () => {
-    expect(banners(new Headers({ server: 'cloudflare', via: '1.1 vegur' }), '<meta name="generator" content="Payload">')).toEqual([])
-    expect(banners(new Headers({ 'x-powered-by': 'Next.js', server: 'nginx/1.18.0' }), '<meta name="generator" content="WordPress 6.4.2">')).toEqual([
-      'x-powered-by: Next.js',
-      'server: nginx/1.18.0',
-      '<meta name="generator" content="WordPress 6.4.2">',
-    ])
-  })
 })
 
 test('every response with the headers passes', async () => {
   const outcome = await headers(serve(() => GOOD))
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain('on 4 responses, 4 of them pages, a not-found path included')
+  expect(outcome.evidence).toBe('HSTS a year, nosniff and frame protection on 4 responses, 4 of them pages, a not-found path included')
 })
 
 test('junk: the headers on the home page only fail, naming the inner pages and the error page', async () => {
@@ -89,19 +70,28 @@ test('junk: the headers on the home page only fail, naming the inner pages and t
   expect(outcome.evidence).not.toContain('(/,')
 })
 
-test('junk: short HSTS without includeSubDomains, a harmless permissions policy and a stripped X-Powered-By beside a versioned Server fail', async () => {
+test('junk: HSTS under a year and X-Frame-Options ALLOW-FROM fail', async () => {
   const outcome = await headers(
     serve(() => ({
       ...GOOD,
-      'strict-transport-security': 'max-age=31536000',
-      'permissions-policy': 'fullscreen=(self)',
-      server: 'Apache/2.4.41 (Ubuntu)',
+      'strict-transport-security': 'max-age=15768000; includeSubDomains',
+      'content-security-policy': "default-src 'self'",
+      'x-frame-options': 'ALLOW-FROM https://a.example',
     })),
   )
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('without includeSubDomains, so a subdomain')
-  expect(outcome.evidence).toContain('leaves camera, microphone, geolocation to their defaults')
-  expect(outcome.evidence).toContain('server: Apache/2.4.41 (Ubuntu)')
+  expect(outcome.evidence).toContain('under a year')
+  expect(outcome.evidence).toContain('not one browsers obey')
+})
+
+test('HSTS for a year without includeSubDomains passes: the spec makes it optional', async () => {
+  const outcome = await headers(serve(() => ({ ...GOOD, 'strict-transport-security': 'max-age=31536000' })))
+  expect(outcome.state).toBe('pass')
+})
+
+test('the hardening headers are not this item: without a referrer or permissions policy and with a versioned Server it passes', async () => {
+  const outcome = await headers(serve(() => ({ ...GOOD, 'referrer-policy': 'unsafe-url', 'permissions-policy': '', server: 'nginx/1.18.0' })))
+  expect(outcome.state).toBe('pass')
 })
 
 test('junk: frame protection on the home page while an inner page lacks it fails', async () => {
@@ -109,5 +99,32 @@ test('junk: frame protection on the home page while an inner page lacks it fails
   expect(outcome).toEqual({
     state: 'fail',
     evidence: expect.stringContaining('neither frame-ancestors nor X-Frame-Options, so any site can frame the page (/fleet)'),
+  })
+})
+
+test('a page that redirects to another host (a sign-in site) is judged by neither host: its headers are not this site', async () => {
+  const other = Bun.serve({ port: 0, fetch: () => new Response(html('<title>Sign in</title>'), { headers: { 'content-type': 'text/html' } }) })
+  servers.push(other)
+  const routes: Record<string, string> = { '/': page(['/account']) }
+  const server = Bun.serve({
+    port: 0,
+    fetch(request) {
+      const { pathname } = new URL(request.url)
+      if (pathname === '/account') return new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${other.port}/login`, ...GOOD } })
+      const body = routes[pathname]
+      return new Response(body ?? html('<title>Not found</title>'), { status: body ? 200 : 404, headers: { 'content-type': 'text/html', ...GOOD } })
+    },
+  })
+  servers.push(server)
+  const outcome = await headers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${server.port}` } } as Context)
+  expect(outcome.state).toBe('pass')
+})
+
+test("a site that refuses the checker is couldn't measure: the refusal's headers aren't the site's", async () => {
+  const walled = Bun.serve({ port: 0, fetch: () => new Response('Access denied', { status: 403, headers: { 'content-type': 'text/html' } }) })
+  servers.push(walled)
+  expect(await headers({ asset: { id: 'site', kind: 'website', url: `http://localhost:${walled.port}` } } as Context)).toMatchObject({
+    state: 'error',
+    evidence: expect.stringContaining('answered 403'),
   })
 })

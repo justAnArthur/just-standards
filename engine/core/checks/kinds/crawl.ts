@@ -1,4 +1,4 @@
-import { sameUrl } from '../expect.ts'
+import { refused, sameUrl } from '../expect.ts'
 import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -32,14 +32,19 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
   if (home.status >= 500) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (refused(home.status, home.headers))
+    return { state: 'error', evidence: `${home.url} answered ${home.status}: the host refused the checker, so no page was read` }
 
   const failures: string[] = []
+  // a page that refused the checker wasn't read: it leaves the sample, named in the evidence, and fails nothing
+  const refusing = pages.filter(page => refused(page.status, page.headers))
   const html = await sampled(pages)
   const listing = check.expect.some(expect => 'in_sitemap' in expect)
   const disallowed = listing ? disallowedForAll(await robotsOf(asset.url)) : []
   for (const page of pages) {
     // A broken link is `internal-links`' to report; here it would fail every crawl item.
     if (page.via === 'link' && (page.status === 0 || page.status >= 400)) continue
+    if (refusing.includes(page)) continue
     if (page.status === 0 || page.status >= 400) {
       failures.push(`${pathOf(page.url)} answered ${page.status || `nothing (${page.error})`}`)
       continue
@@ -77,7 +82,11 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   if (listing && !pages.some(page => page.listed !== undefined)) failures.unshift('the site has no sitemap')
   const linked = html.filter(page => page.via === 'link').length
   const fromSitemap = html.filter(page => page.via === 'sitemap').length
-  const sample = `${html.length} pages (the home page, ${fromSitemap} from the sitemap${linked ? `, ${linked} found by links` : ''})`
+  const named = refusing.slice(0, SHOWN).map(page => `${pathOf(page.url)} (${page.status})`)
+  const unread = refusing.length
+    ? `; ${named.join(', ')}${refusing.length > SHOWN ? ` and ${refusing.length - SHOWN} more` : ''} refused the checker, not read`
+    : ''
+  const sample = `${html.length} pages (the home page, ${fromSitemap} from the sitemap${linked ? `, ${linked} found by links` : ''}${unread})`
   if (failures.length === 0) return { state: 'pass', evidence: sample }
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
   return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${sample})` }

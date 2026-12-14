@@ -1,5 +1,5 @@
 import type { Follow, ValueAssertion } from '../workspace/index.ts'
-import { imageSize, KIND_OF, shownOn, sniff, videoInfo } from './web/index.ts'
+import { assertPublic, guarding, guardProxy, imageSize, KIND_OF, REFUSED_HEADER, shownOn, sniff, Unverifiable, videoInfo } from './web/index.ts'
 import { env } from '../env/index.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
@@ -145,10 +145,50 @@ async function paced(origin: string) {
   if (at > now) await Bun.sleep(at - now)
 }
 
-/** A firewall turning the checker away, worth asking once more later: a 403 marked as a challenge, or a 429. */
+/** The answers a host gives a client it won't serve: unauthorized, forbidden, rate limited. */
+const REFUSALS = new Set([401, 403, 429])
+
+/** What a firewall (Vercel, Cloudflare) marked its own answer as, rather than the site's: `challenge`, `deny`, …; undefined for the site's. */
+export const mitigation = (headers?: Pick<Headers, 'get'>) => headers?.get('x-vercel-mitigated') ?? headers?.get('cf-mitigated') ?? undefined
+
+/** An answer a firewall (Vercel, Cloudflare) marks as its challenge rather than the site's. */
+export const challengeMarked = (headers?: Pick<Headers, 'get'>) => [headers?.get('x-vercel-mitigated'), headers?.get('cf-mitigated')].includes('challenge')
+
+/** Which firewall marked the answer as its challenge: Vercel's or Cloudflare's; undefined for the site's own answer. */
+export function challengedBy(headers: Pick<Headers, 'get'>) {
+  if (headers.get('x-vercel-mitigated') === 'challenge') return "Vercel's firewall"
+  if (headers.get('cf-mitigated') === 'challenge') return 'Cloudflare'
+}
+
+/**
+ * The bot protection that says, in a header of its own, that it answered instead of the site: Vercel's or Cloudflare's
+ * mitigation header (a challenge or a deny), DataDome's challenge id, Sucuri's block. Undefined otherwise, the site's own
+ * 403 behind a CDN included: a CDN's server header says only what the answer was served through.
+ */
+export function firewallOf(headers: Pick<Headers, 'get'>) {
+  if (headers.get('x-vercel-mitigated')) return "Vercel's firewall"
+  if (headers.get('cf-mitigated')) return 'Cloudflare'
+  if (headers.get('x-datadome-cid')) return 'DataDome'
+  if (headers.get('x-sucuri-block')) return 'Sucuri'
+}
+
+/** Whether requests to `url` carry its site's bypass secret (CHECK_HEADER), so its firewall lets the checker through. */
+export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
+
+/**
+ * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
+ * marks as a challenge (Vercel, Cloudflare). Nothing of the page was read, so a check can't say it is met or not met.
+ */
+export function refused(status: number, headers?: Pick<Headers, 'get'>) {
+  return REFUSALS.has(status) || (status >= 400 && challengeMarked(headers))
+}
+
+/**
+ * A firewall turning the checker away for now, worth asking once more later: a 429, or a 403 marked as a challenge. A
+ * plain 401 or 403 is refused too, but it is the host's final answer (a /.git or /.env a server denies): never asked again.
+ */
 export function turnedAway(response: Pick<Response, 'status' | 'headers'>) {
-  if (response.status === 429) return true
-  return response.status === 403 && [response.headers.get('x-vercel-mitigated'), response.headers.get('cf-mitigated')].includes('challenge')
+  return response.status === 429 || (response.status === 403 && challengeMarked(response.headers))
 }
 
 /** How long to wait before asking again: the site's Retry-After (up to 30 s), else STANDARDS_RETRY_MS, jittered. */
@@ -189,7 +229,8 @@ export async function timed(url: string, init: RequestInit = {}): Promise<{ resp
       release()
     }
     if (!retryable || !turnedAway(response)) {
-      if (attempt > 0) stillTurnedAway.delete(origin)
+      // any answer that isn't a turn-away (a page, a 404, a plain 403 on /.env) clears it: a later challenge is asked again
+      if (retryable) stillTurnedAway.delete(origin)
       return { response, ms }
     }
     if (attempt > 0 || stillTurnedAway.has(origin)) {
@@ -234,8 +275,27 @@ function redirectTarget(from: string, status: number, location: string | null) {
 }
 
 /**
- * Sends the request. One that carries extra headers (CHECK_HEADER, a preview's bypass) follows its redirects itself:
- * fetch would carry them on to wherever the site redirects, a third party included, and each hop gets only its own.
+ * The guard on one hop (R7): its host is resolved again (a redirect may name a new one, or the same name may now answer
+ * with another address) and refused when private; the request then goes through the guard's proxy, which connects only
+ * to the address it checked. Off only where STANDARDS_PRIVATE_HOSTS is `*` (local tests).
+ */
+async function guardedHop(url: string) {
+  if (!guarding()) return {}
+  await assertPublic(url)
+  if (url.startsWith('data:')) return {}
+  return { proxy: await guardProxy() }
+}
+
+/** A refusal from the guard's proxy (the host answered differently on its second lookup), thrown as the error it is. */
+async function guardRefusal(response: Response) {
+  if (response.status !== 403 || !response.headers.get(REFUSED_HEADER)) return response
+  throw new Error((await response.text()).trim())
+}
+
+/**
+ * Sends the request. Redirects are followed here, hop by hop, when the guard is on (each hop is checked) or the request
+ * carries extra headers (CHECK_HEADER, a preview's bypass): fetch would carry those on to wherever the site redirects,
+ * a third party included, and each hop gets only its own.
  */
 async function send(target: string, init: RequestInit) {
   const signal = AbortSignal.timeout(20_000)
@@ -243,15 +303,19 @@ async function send(target: string, init: RequestInit) {
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
+    const guard = await guardedHop(url)
     const extra = headersFor(url)
-    const manual = follows && !!extra
-    const response = await fetch(url, {
-      redirect: 'follow',
-      ...request,
-      ...(manual ? { redirect: 'manual' as const } : {}),
-      headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
-      signal,
-    })
+    const manual = follows && (!!extra || !!guard.proxy)
+    const response = await guardRefusal(
+      await fetch(url, {
+        redirect: 'follow',
+        ...request,
+        ...(manual ? { redirect: 'manual' as const } : {}),
+        headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
+        signal,
+        ...guard,
+      }),
+    )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
     if (!next) return response
     await response.body?.cancel()
@@ -267,7 +331,8 @@ async function send(target: string, init: RequestInit) {
 
 /**
  * Whether a request to `url` with `headers` only ever reaches origins `headersFor` gives the same headers, its redirects
- * followed: the browser can then carry them along, as Playwright does with a continued request's headers.
+ * followed: the browser can then carry them along, as Playwright does with a continued request's headers. A hop the
+ * guard refuses doesn't stay.
  */
 export async function staysWith(url: string, headers: Record<string, string>) {
   const same = (at: string) => JSON.stringify(headersFor(at) ?? {}) === JSON.stringify(headersFor(url) ?? {})
@@ -276,7 +341,10 @@ export async function staysWith(url: string, headers: Record<string, string>) {
     if (!same(at)) return false
     let response: Response
     try {
-      response = await fetch(at, { redirect: 'manual', headers: { ...headers, ...headersFor(at) }, signal: AbortSignal.timeout(20_000) })
+      const guard = await guardedHop(at)
+      response = await guardRefusal(
+        await fetch(at, { redirect: 'manual', headers: { ...headers, ...headersFor(at) }, signal: AbortSignal.timeout(20_000), ...guard }),
+      )
     } catch {
       return false
     }
@@ -349,6 +417,8 @@ async function follow(url: string, expect: Follow) {
   }
   if (response.status !== expect.status) {
     await response.body?.cancel()
+    if (refused(response.status, response.headers))
+      throw new Unverifiable(`${url} answered ${response.status}: the host refused the checker, so it wasn't read`)
     return `${url} answered ${response.status}, expected ${expect.status}`
   }
   const type = response.headers.get('content-type') ?? ''

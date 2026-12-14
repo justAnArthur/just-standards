@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html as page, site } from 'just-standards/sdk/testing/web'
+import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import answers, { pagesFor as answerPages, unshownAnswers } from './check.ts'
 
-// The AI's answer is not tested here (it needs `claude`); what it reads is.
+// What the AI reads is tested here; its verdict is a stand-in judge's (fakeJudge).
 const html = (body: string) => new Response(`<html lang="en"><body>${body}</body></html>`, { headers: { 'content-type': 'text/html' } })
 const server = Bun.serve({
   port: 0,
@@ -47,4 +48,21 @@ afterAll(() => junk.server.stop(true))
 test('junk: FAQ answers only in JSON-LD and a hidden block fail before the judge is asked', async () => {
   const outcome = await answers(junk.ctx())
   expect(outcome).toEqual({ state: 'fail', evidence: "/faq: 1 FAQ answers in JSON-LD aren't on the page (How much is the deposit?)" })
+})
+
+const answered = site({
+  '/': page('', '<a href="/faq">FAQ</a><h1>Acme rental</h1><p>Cars to rent in Bratislava, at the airport and in town.</p>'),
+  '/faq': page(faq(deposit), `<h1>FAQ</h1><h2>How much is the deposit?</h2><p>${deposit}</p>`),
+})
+afterAll(() => answered.server.stop(true))
+
+test('answers written on the page that the judge finds pass', async () => {
+  const judge = await fakeJudge({ state: 'pass', evidence: 'The FAQ answers the deposit question.', quote: 'The deposit is 300 euros' })
+  try {
+    const outcome = await answers(answered.ctx('/', { dir: import.meta.dir, cost: 'model' }))
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('(read /, /faq)')
+  } finally {
+    await judge.done()
+  }
 })

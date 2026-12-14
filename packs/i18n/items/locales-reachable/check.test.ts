@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { site } from 'just-standards/sdk/testing/web'
 import { bilingual, monolingual } from '../../fixture.ts'
-import { localesOf } from '../../locales.ts'
+import { isLanguage, localesOf } from '../../locales.ts'
 import localesReachable from './check.ts'
 
 const good = bilingual(true)
@@ -26,6 +26,19 @@ describe('localesOf', () => {
       ['cs', 'https://acme.sk/cs', 'switcher'],
     ])
   })
+
+  test("a product called Mac is no Macedonian: a three-letter code whose language has a two-letter one isn't BCP 47", async () => {
+    const html = `<html lang="en-US"><head><link rel="alternate" hreflang="de-DE" href="/de/"></head>
+      <body><nav><a href="/mac/">Mac</a><a href="/ipad/">iPad</a></nav></body></html>`
+    const locales = await localesOf('https://www.apple.com/', html)
+    expect(locales.map(l => l.code)).toEqual(['en-US', 'de-DE'])
+    expect(['mac', 'ara', 'eng', 'mk', 'ach', 'fil', 'ast'].map(isLanguage)).toEqual([false, false, false, true, true, true, true])
+  })
+
+  test('individual languages of a macrolanguage are registry subtags: cmn, swh, zsm, arb stay languages', () => {
+    expect(['cmn', 'swh', 'zsm', 'arb', 'cmn-Hans-CN', 'yue-HK'].map(isLanguage)).toEqual([true, true, true, true, true, true])
+    expect(['ger', 'fre', 'slo', 'cze', 'nob'].map(isLanguage)).toEqual([false, false, false, false, false])
+  })
 })
 
 test('every declared locale answers 200 in its language', async () => {
@@ -48,4 +61,31 @@ test('junk: the Slovak home served again under lang="en" fails', async () => {
 
 test('a single-language site is not applicable', async () => {
   expect(await localesReachable(one.ctx())).toEqual({ state: 'na', evidence: 'one language (sk, from <html lang>)' })
+})
+
+test("a language's home that redirects to another of the site's homes is reported: a redirect by the visitor's country", async () => {
+  const alt = (origin: string) => `<link rel="alternate" hreflang="sk" href="${origin}/sk"><link rel="alternate" hreflang="en" href="${origin}/">`
+  const geo = site({
+    // the checker's location gets the Slovak home at /, as a site redirecting by country sends it
+    '/': () => new Response(null, { status: 302, headers: { location: '/sk' } }),
+    '/sk': origin => `<!doctype html><html lang="sk"><head>${alt(origin)}</head><body><a href="/" hreflang="en">English</a>${slovak}</body></html>`,
+  })
+  const outcome = await localesReachable(geo.ctx('/sk'))
+  geo.server.stop(true)
+  expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toContain('to improve: en (')
+  expect(outcome.evidence).toContain("redirects to sk's home from the checker's location")
+})
+
+test('a home in a language the detector has no words for (Romanian) is not read as another', async () => {
+  const romanian =
+    '<h1>Închirieri auto</h1><p>Suntem o firmă de închirieri auto în București și la aeroport. Oferim mașini pentru familii și firme, pe care le puteți ridica dimineața. Prețurile sunt fără taxe ascunse și oferim reduceri pentru închirieri mai lungi.</p>'
+  const alt = (origin: string) => `<link rel="alternate" hreflang="sk" href="${origin}/"><link rel="alternate" hreflang="ro" href="${origin}/ro">`
+  const two = site({
+    '/': origin => `<!doctype html><html lang="sk"><head>${alt(origin)}</head><body>${slovak}</body></html>`,
+    '/ro': origin => `<!doctype html><html lang="ro"><head>${alt(origin)}</head><body>${romanian}</body></html>`,
+  })
+  const outcome = await localesReachable(two.ctx())
+  two.server.stop(true)
+  expect(outcome.state).toBe('pass')
 })

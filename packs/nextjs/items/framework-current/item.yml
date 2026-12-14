@@ -10,12 +10,20 @@ severity: should
 strength: external
 scope: repo
 fix: propose
-sources:
-  - title: Next.js Support Policy
-    url: https://nextjs.org/support-policy
-  - title: Next.js docs, Upgrade Guides
-    url: https://nextjs.org/docs/app/guides/upgrading
-applies_when: { dependency: next }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js Support Policy"
+      url: "https://nextjs.org/support-policy"
+      type: official-docs
+    - title: "Next.js docs, Upgrade Guides"
+      url: "https://nextjs.org/docs/app/guides/upgrading"
+      type: official-docs
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

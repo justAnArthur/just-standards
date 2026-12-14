@@ -1,0 +1,58 @@
+id: media
+version: 3
+title: Nothing plays, blinks or reloads on its own
+label: media
+why: >-
+  on every page, audio that starts by itself drowns a screen reader, blinking or scrolling text can't be read, and a page
+  that reloads or redirects on a timer takes the page away mid-read (WCAG 1.4.2, 2.2.2, 2.2.1)
+applies_to: [website, webapp]
+group: media
+tags: [accessibility, content]
+severity: should
+strength: substance
+scope: crawl
+layer: cms-content
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.2 Audio Control"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/audio-control.html"
+      type: spec
+      section: "SC 1.4.2"
+    - title: "W3C: Understanding WCAG 2.2 SC 2.2.1 Timing Adjustable"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html"
+      type: spec
+      section: "SC 2.2.1"
+    - title: "W3C: Understanding WCAG 2.2 SC 2.2.2 Pause, Stop, Hide"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html"
+      type: spec
+      section: "SC 2.2.2"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.4.2, 9.2.2.1, 9.2.2.2"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "no-autoplay-audio, meta-refresh, blink, marquee"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - video the site hosts has captions, accurate and in sync (WCAG 1.2.2); axe only flags a video without a captions track for review, never as a violation
+  - prerecorded video has audio description or a transcript (WCAG 1.2.3, 1.2.5)
+  - video and audio in embedded players (YouTube, Vimeo), which axe doesn't enter
+  - carousels and animations that move for more than five seconds can be paused (WCAG 2.2.2)
+  - nothing flashes more than three times a second (WCAG 2.3.1)
+  - session time limits warn and can be extended (WCAG 2.2.1)
+check:
+  kind: browser
+  pages: [/]
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe:
+        impact: [minor, moderate, serious, critical]
+        rules: [no-autoplay-audio, meta-refresh, blink, marquee]

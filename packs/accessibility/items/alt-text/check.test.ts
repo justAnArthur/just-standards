@@ -1,6 +1,7 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
 import altText from './check.ts'
+import { manualOf } from '../../manual.ts'
 
 const ok = site({
   '/': html(
@@ -61,5 +62,11 @@ test('junk: one alt pasted on every image across pages fails', async () => {
   expect(await altText(pasted.ctx())).toMatchObject({
     state: 'fail',
     evidence: expect.stringContaining('the alt "car rental bratislava" is on 4 different images'),
+  })
+})
+
+describe('manual', () => {
+  test('a met result still lists what a person checks: says what the image shows', async () => {
+    expect(await manualOf(import.meta.dir)).toEqual(expect.arrayContaining([expect.stringContaining('says what the image shows')]))
   })
 })

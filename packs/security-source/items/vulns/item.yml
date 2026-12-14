@@ -1,0 +1,46 @@
+id: vulns
+version: 3
+title: No known critical or high vulnerability in the locked dependencies
+label: dependency vulns
+why: >-
+  A dependency with a published critical or high advisory (remote code execution, auth bypass, a malicious release)
+  is how most sites get compromised, and the fix is usually a patch release away. The threshold is OSV's critical and
+  high (GitHub's severity label, else the CVSS v3 base score: 7.0 and up; a malicious package is critical), fixed or
+  not, in the versions every committed lockfile pins (bun.lock, bun.lockb, package-lock.json, pnpm-lock.yaml,
+  yarn.lock; a monorepo's root one and each app's own), never package.json's ranges. Moderate advisories in production
+  dependencies are named as should-fix in the evidence; the rest are counted. A repo without npm dependencies is n/a;
+  dependencies without a committed lockfile fail.
+applies_to: [repo]
+group: deps
+tags: [security]
+severity: should
+strength: external
+scope: repo
+fix: auto
+layer: site
+aliases: [scanners/dependency-vulns, code-quality/vulns]
+basis:
+  kind: source
+  sources:
+    - title: "OWASP Top 10:2025, A03 Software Supply Chain Failures (components with known vulnerabilities)"
+      url: "https://owasp.org/Top10/2025/A03_2025-Software_Supply_Chain_Failures/"
+      type: official-docs
+    - title: "OSV API: POST /v1/querybatch"
+      url: "https://google.github.io/osv.dev/post-v1-querybatch/"
+      type: official-docs
+    - title: "OSV API: GET /v1/vulns/{id}"
+      url: "https://google.github.io/osv.dev/get-v1-vulns/"
+      type: official-docs
+    - title: "OSV schema (severity, affected ranges)"
+      url: "https://ossf.github.io/osv-schema/"
+      type: spec
+    - title: "CVSS v3.1 specification"
+      url: "https://www.first.org/cvss/v3-1/specification-document"
+      type: spec
+runs_on: source
+cost: free
+level: app
+interval: weekly
+owner_role: engineering
+check:
+  kind: script

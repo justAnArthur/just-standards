@@ -1,5 +1,5 @@
 id: hours-current
-version: 3
+version: 4
 title: Opening hours and holiday notices are current
 label: hours current
 why: a Christmas-hours banner in March or summer hours in November tells people a branch is closed when it is open, or the other way round
@@ -12,10 +12,17 @@ strength: substance
 scope: crawl
 layer: cms-content
 owner_role: content
-sources:
-  - title: 'Google Search Central: Local business structured data, opening hours'
-    url: 'https://developers.google.com/search/docs/appearance/structured-data/local-business'
-  - title: 'schema.org: specialOpeningHoursSpecification'
-    url: 'https://schema.org/specialOpeningHoursSpecification'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Local business structured data, opening hours"
+      url: "https://developers.google.com/search/docs/appearance/structured-data/local-business"
+      type: official-docs
+    - title: "schema.org: specialOpeningHoursSpecification"
+      url: "https://schema.org/specialOpeningHoursSpecification"
+      type: spec
+runs_on: anonymous
+cost: model
+interval: weekly
 check:
   kind: script

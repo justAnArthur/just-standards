@@ -1,21 +1,27 @@
 id: contact-reachable
-version: 3
+version: 5
 title: Every page offers a way to get in touch
 label: contact reachable
 why: "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone"
 applies_to: [website]
 group: page
-tags: [conversion]
-severity: must
+tags: [content, conversion]
+severity: should
 strength: substance
 scope: crawl
 owner_role: content
-sources:
-  - title: 'E-Commerce Directive 2000/31/EC, Article 5: general information to be provided (incl. e-mail address)'
-    url: 'https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217'
-  - title: 'Zákon č. 22/2004 Z. z. o elektronickom obchode, § 4 Všeobecné informačné povinnosti'
-    url: 'https://static.slov-lex.sk/static/SK/ZZ/2004/22/20250628.html#paragraf-4'
-  - title: 'RFC 3966: The tel URI for Telephone Numbers'
-    url: 'https://www.rfc-editor.org/rfc/rfc3966.html'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Quality Rater Guidelines, 2.5.3 Finding About Us, Contact Information, and Customer Service Information"
+      url: "https://static.googleusercontent.com/media/guidelines.raterhub.com/en//searchqualityevaluatorguidelines.pdf"
+      type: official-docs
+      section: "2.5.3"
+    - title: "RFC 3966: The tel URI for Telephone Numbers"
+      url: "https://www.rfc-editor.org/rfc/rfc3966.html"
+      type: spec
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

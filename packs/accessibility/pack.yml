@@ -1,20 +1,55 @@
 id: accessibility
-version: 5
+version: 10
 strict: true
 title: Accessibility
-description: 'What the European Accessibility Act (in force since 2025-06-28; booking transport and rental services online is in scope) asks of a consumer site, checked in a real browser: no serious axe-core violations, a keyboard that reaches everything with visible focus, a skip link, motion that respects the visitor''s setting, and an accessibility statement.'
+description: 'Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core''s rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).'
 kind: outcome
+area: usable
 items:
-  # page
-  - axe
+  # visual
+  - { id: contrast, since: 7 }
+  - { id: target-size, since: 7 }
+  - { id: reflow, since: 7 }
+  # names
+  - { id: control-names, since: 7 }
+  - { id: image-alternatives, since: 7 }
   - { id: alt-text, since: 2 }
+  # forms
+  - { id: form-labels, since: 7 }
+  - { id: input-purpose, since: 7 }
+  # markup
+  - { id: markup, since: 7 }
+  # media
+  - { id: media, since: 7 }
+  # page
   - { id: html-lang, since: 2 }
   - { id: viewport, since: 2 }
   # interaction
   - keyboard
+  - { id: focusable-content, since: 7 }
   - reduced-motion
   - skip-link
 changelog:
+  - version: 10
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: contrast v3, control-names v3, focusable-content v3, form-labels v4, image-alternatives v4, input-purpose v3, keyboard v5, markup v4, media v3, reduced-motion v3, reflow v4, skip-link v4, target-size v3."
+  - version: 9
+    date: 2026-12-13
+    change: [severity, fixed-false-positive, editorial]
+    notes: "Severity: image-alternatives v3, form-labels v3, keyboard v4, viewport v6 and html-lang v7 are should in v1, back to must when each has the labels: a must needs zero false 'not met' on at least 5 confirmed met and 5 confirmed not-met sites, and an independent check of the labels confirmed no met site for image-alternatives and form-labels, 2 not-met sites for viewport, 1 for html-lang, and found false 'not met' in keyboard v3. contrast (19 met, 11 not met) and control-names (8 met, 8 not met) reach it, and the check agrees with every one of them, so they stay must. Fixed false positives: keyboard v4 counts a thin ring or line as focus when a colour's lightness moves by 15 or more, and a fill over most of the control (or a bar along one side with a fill inside) when its colour moves by CIEDE2000 10 or more (GOV.UK's grey button turning yellow); a change an eye can tell that reaches neither gives manual, with its numbers, never pass or fail, and only no noticeable change fails (CIE L*; WCAG 2.4.7 sets no measure, so the floor is a practice in the item's basis: 2.4.13's 3:1 failed nhs.uk's yellow focus, a colour distance passed a yellow ring on white), the same for pixels and styles, colours composited over what is behind them and styles not trusted over a background image; a ring needs 3 sides of a band up to 24 px out, or as many as the viewport leaves room for (at least 2), each changed along as many columns or rows as the straight, visible run of the element's side (at least half of it and 4 px, so a badge is no ring), or a line across the control inside it; a style counts on the element, its parent or first child while it is in view; it stops looking after 45 s so the visit finishes, and gives error for stops it couldn't judge (still moving, never held still, or past the time); it looks for focus once the element is at rest (a page that scrolls smoothly, a carousel a script slides), on every stop the engine records, inside a web component's shadow root, and inside the control's own box (an icon that changes colour); it leaves the page at the top as it found it, so a header that folds its links away while scrolled shows them again before the engine's Tab run; it doesn't count as header controls a shortcut link parked beside the page or the other options of a roving-tabindex group; a stop the page rendered again after the check looked at it is error, not 'no visible focus' (orange.sk, telekom.sk, alza.sk, ikea.com, deque.com, ryanair.com, martinus.sk, lidl.sk). html-lang v7 judges the language a page uses most (WCAG 3.1.1) (a page in a close neighbour of its declared language, Czech declared sk, is listed as manual: the check never tells them apart), weighing the declared language against every other the detector knows (bar its close neighbours), whichever reads clearest, and counting each language's own common words alike: it passes when the declared language writes at least as many, fails when another writes twice as many, and in between is an error, never a pass (europcar.sk, which v5 failed, is now such an error); a short passage in another language is 3.1.2, a person's. markup v3 no longer runs label-content-name-mismatch: it fails names that hold the visible words in order with a separator between them, which the ACT rule for WCAG 2.5.3 it implements (2ee8b8) passes (bbc.co.uk); 2.5.3 is on markup's manual list. Editorial: a failure inside the cookie banner counts (WCAG conformance requirement 2, full pages), said in the recipes of contrast, control-names, image-alternatives and form-labels, and keyboard lists the banner's own focus as manual; form-labels lists WCAG 3.2.4, 3.3.4 and 3.3.7 as manual."
+  - version: 8
+    date: 2026-12-12
+    change: tightened
+    notes: "The engine's crawl now keeps a page found by a link whose redirect only respells its own URL (/about to /about/, adding www., http to https); it used to drop it as already seen. Production samples of the crawl items (alt-text, contrast, control-names, focusable-content, form-labels, html-lang, image-alternatives, input-purpose, markup, media, reflow, skip-link, target-size, viewport) can now hold more pages, and those pages are held to the items' expectations, so a site may fail on a page the sample left out before. Each crawl item's version is raised (those this review had raised already keep their new version), so passes saved on the smaller sample stop counting."
+  - version: 7
+    date: 2026-12-12
+    change: [added, removed, severity, fixed-false-positive, editorial]
+    notes: "The single axe item is split by WCAG 2.2 success criterion, each with its own basis, recipe and the axe rules it answers for (one page visit and one axe run per page, shared): contrast (1.4.3, 1.4.1; must), control-names (4.1.2, 2.4.4; must), image-alternatives (1.1.1; must), form-labels (4.1.2, 3.3.2; must), markup (ARIA, lists, tables, 3.1.2, 1.4.12; should), focusable-content (2.1.1, 2.4.1; should), media (1.2.2, 1.4.2, 2.2.1, 2.2.2; should), target-size (2.5.8; should), input-purpose (1.3.5; should). accessibility/axe is removed and has no alias, as no one new item measures what it did: its saved results, waivers and std: labels don't carry over, and its replacements are contrast, control-names, image-alternatives, form-labels, markup, focusable-content, media, target-size and input-purpose. Severity: axe was a must for every serious or critical violation; the rules now in markup, focusable-content, media and target-size (among them aria-required-attr, aria-hidden-body, aria-hidden-focus, bypass, scrollable-region-focusable, meta-refresh) are should until they show their precision on real sites, as a must needs zero false positives on 5 met and 5 not-met labels: on 46 sites focusable-content and media found nothing to label, and markup's label-content-name-mismatch flagged gov.uk and bbc.co.uk; target-size is WCAG 2.2, beyond EN 301 549 V3.2.1. New: reflow (1.4.10; should), a 320 px probe that also finds text cut off by any box hiding its overflow (v2). Editorial: every item lists what automation leaves to a person (manual); sources cite their success criterion and EN 301 549 clause; alt-text requires image-alternatives; html-lang is tagged accessibility; the description no longer promises an accessibility statement, which Lawful checks. Fixed false positives found on real sites: keyboard v3 judges focus it can't read from styles by pixels (a ring: the band around the element changes on at least three sides while the blurred band holds still, recorded on that element, never on another of the same name) (a ring drawn by a wrapper, a skip link that comes into view while keeping a transparent outline: webaim.org, a11yproject.com), no longer calls focus moving through a video player's frame a trap (w3.org/WAI), reports error, not fail, when a frame (a consent message) holds focus to the end, counts a target as never reached only when Tab went past it to a later one (a footer nav 90 Tabs down is not the menu: bbc.co.uk), and looks for a hidden custom checkbox's focus on its label; viewport v4 reads every crawled page as a phone gets it, and is an error, never a pass, when a page answers the crawl but not the phone (a script, no longer the crawl kind): alza.sk and bazos.sk serve phones a correct viewport and a desktop reader none; a sitemap page answering 404 (bbc.co.uk, nhs.uk) is a broken link, not a page that doesn't fit, and a firewall's 403 is an error; html-lang v5: the language detector counts the short words Slovak and Czech share (a, o, v, na, do…) for them too, so a Slovak menu no longer reads as Portuguese (slovensko.sk), while short Portuguese copy is still told."
+  - version: 6
+    date: 2026-12-12
+    change: editorial
+    notes: "The model (no check changed, no item version bumped): the pack's area is usable; every item's sources moved into basis, each typed law, regulator, spec or official-docs, and every item says where it runs (runs_on), what it costs (cost), how often it is re-checked (interval), and for repo items whether it runs per repo or per app (level)."
   - version: 5
     date: 2026-12-10
     notes: "html-lang v4 (fix): the language detector no longer counts the words Polish shares with Slovak and Czech (na, z, do, od, po, nie, to, i) as Polish, and counts one word at most 3 times, so a Slovak price list's repeated `od … €` doesn't read as Polish or Portuguese."

@@ -1,6 +1,6 @@
 import type { Context } from 'just-standards/sdk'
-import { codeOf, perPayloadApp, withoutComments } from 'just-standards/sdk/payload'
-import { callArgs, constantsIn, listedUnder } from '../../apps.ts'
+import { callArgs, codeOf, perPayloadApp, withoutComments } from 'just-standards/sdk/payload'
+import { constantsIn, listedUnder } from '../../apps.ts'
 
 /** Code that reads the redirects collection. */
 const READS = /\/api\/redirects\b|collection\s*:\s*(['"]redirects['"]|\w*REDIRECT\w*)|\bfindRedirects?\b/

@@ -1,0 +1,69 @@
+// What a site answers for a page that isn't there: shared by content/not-found (the status) and content/not-found-page (the page).
+import { get, resolve, streamed } from 'just-standards/sdk'
+import { challenged } from 'just-standards/sdk/firewall'
+
+export interface Answer {
+  /** the URL asked for */
+  url: string
+  status: number
+  /** where redirects ended, when somewhere else */
+  final?: string
+  type: string
+  html: string
+}
+
+/**
+ * Unknown URLs at each depth from one to four segments: a site's routes answer by depth (`/[slug]`, `/[section]/[slug]`,
+ * `/[a]/[b]/[c]`), and a catch-all at one depth can answer 200 where the depths either side answer 404.
+ */
+export function unknownUrls(site: string) {
+  const token = crypto.randomUUID().slice(0, 8)
+  return [
+    `/__standards-404-check-${token}`,
+    `/__standards/404-check-${token}`,
+    `/__standards/404-check/${token}`,
+    `/__standards/404-check/${token}/missing`,
+  ].map(path => resolve(path, site))
+}
+
+/**
+ * Why the home page says nothing an unknown URL's answer can be told apart from, or undefined when it answers. A host
+ * that refuses the checker answers 403 (or 401, 404) to every URL, and only some firewalls mark that refusal with a
+ * header `challenged` reads: a client error on the home page too means the site wasn't read, not that it answers 404.
+ */
+async function homeProblem(site: string): Promise<string | undefined> {
+  let response: Response
+  try {
+    response = await get(site)
+  } catch (error) {
+    return `the home page ${site} did not answer (${(error as Error).message})`
+  }
+  await response.body?.cancel()
+  const blocked = challenged(response)
+  if (blocked) return `${site}: ${blocked}`
+  if (response.status >= 400 && response.status < 500)
+    return `the home page ${site} answers ${response.status} too: the host refuses the checker on every URL, so what it answers for a page that isn't there can't be read`
+}
+
+/** The answers to the unknown URLs, or the error to report when the site didn't answer or its firewall did instead. */
+export async function askUnknown(site: string): Promise<Answer[] | { error: string }> {
+  const home = await homeProblem(site)
+  if (home) return { error: home }
+  const answers: Answer[] = []
+  for (const url of unknownUrls(site)) {
+    let response: Response
+    try {
+      response = await get(url)
+    } catch (error) {
+      return { error: `${url} did not answer (${(error as Error).message})` }
+    }
+    const blocked = challenged(response)
+    if (blocked) {
+      await response.body?.cancel()
+      return { error: `${url}: ${blocked}` }
+    }
+    const final = response.url && response.url !== url ? response.url : undefined
+    answers.push({ url, status: response.status, final, type: response.headers.get('content-type') ?? '', html: streamed(await response.text()) })
+  }
+  return answers
+}

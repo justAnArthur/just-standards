@@ -1,0 +1,43 @@
+id: lockfile
+version: 2
+title: One committed lockfile pins every package the repo installs
+label: lockfile
+why: >-
+  Without a committed lockfile every install resolves the version ranges anew, so the build that passed review is not
+  the one that ships, and a compromised release lands on the next deploy; two package managers' lockfiles side by side,
+  or a lockfile that doesn't pin what package.json asks for, mean the same. The threshold is every package.json that
+  asks for registry packages installing from a committed lockfile (bun.lock, bun.lockb, pnpm-lock.yaml, yarn.lock,
+  package-lock.json) in its folder or the nearest one above it (a monorepo app installs from the workspace root's),
+  one package manager's per folder, and that lockfile pinning a version of every dependency, devDependency and
+  optionalDependency of the package.json beside it and of the app's own. Workspace links, paths, git URLs and aliases
+  need no pin. A repo whose package.json asks for no registry package is n/a.
+applies_to: [repo]
+group: deps
+tags: [code, security]
+severity: should
+strength: substance
+scope: repo
+fix: auto
+layer: site
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "npm docs: package-lock.json"
+      url: "https://docs.npmjs.com/cli/v11/configuring-npm/package-lock-json"
+      type: official-docs
+      section: Description
+    - title: "npm docs: npm ci (installs exactly what the lockfile pins, fails when it disagrees with package.json)"
+      url: "https://docs.npmjs.com/cli/v11/commands/npm-ci"
+      type: official-docs
+      section: Description
+    - title: "pnpm docs: Working with Git (lockfiles)"
+      url: "https://pnpm.io/git"
+      type: official-docs
+      section: Lockfiles
+runs_on: source
+cost: free
+level: app
+interval: weekly
+check:
+  kind: script

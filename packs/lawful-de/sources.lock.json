@@ -1,0 +1,30 @@
+{
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02000L0031-20240217": {
+    "sha256": "597fe634e523931a886c3b71e49c82125867efb6f6a7f08d0bea8185a81d5b5f",
+    "checked_at": "2026-11-21T12:08:15.536Z",
+    "items": [
+      "lawful-de/impressum"
+    ]
+  },
+  "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32013L0011#art_13": {
+    "sha256": "0eb33f614abf9736ef64cb0bfb963c4d1e18f30da8f7c1e170492209ffe1724e",
+    "checked_at": "2026-12-06T22:26:15.657Z",
+    "items": [
+      "lawful-de/dispute-resolution"
+    ]
+  },
+  "https://www.gesetze-im-internet.de/ddg/__5.html": {
+    "sha256": "63272ee301a88b427c81850cd6678eba574fe8615324c8f30f1b128d90103316",
+    "checked_at": "2026-12-12T17:02:35.587Z",
+    "items": [
+      "lawful-de/impressum"
+    ]
+  },
+  "https://www.gesetze-im-internet.de/vsbg/__36.html": {
+    "sha256": "9ee24d677a595d69e3d316471b63ff4b520534336d515d1df612d833bf4aaba7",
+    "checked_at": "2026-12-12T17:02:35.628Z",
+    "items": [
+      "lawful-de/dispute-resolution"
+    ]
+  }
+}

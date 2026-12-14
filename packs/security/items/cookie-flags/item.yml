@@ -1,5 +1,5 @@
 id: cookie-flags
-version: 3
+version: 4
 title: Cookies carry Secure and SameSite, sessions HttpOnly
 label: cookie flags
 why: >-
@@ -13,10 +13,17 @@ severity: should
 strength: substance
 scope: crawl
 owner_role: engineering
-sources:
-  - title: 'MDN: Set-Cookie header'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie'
-  - title: 'OWASP Session Management Cheat Sheet: cookies'
-    url: 'https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies'
+basis:
+  kind: source
+  sources:
+    - title: "MDN: Set-Cookie header"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie"
+      type: official-docs
+    - title: "OWASP Session Management Cheat Sheet: cookies"
+      url: "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html#cookies"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: daily
 check:
   kind: script

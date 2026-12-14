@@ -1,20 +1,11 @@
-import { type Context, env, type Outcome, siteOf } from 'just-standards/sdk'
+import { type Context, lookup, type Outcome, siteOf } from 'just-standards/sdk'
 
 /** RFC 7208 §4.6.4: an SPF evaluation may cause at most 10 DNS lookups, or receivers fail it (permerror). */
 export const MAX_LOOKUPS = 10
 /** Terms that cost a DNS lookup. */
 const LOOKUP = /^[+~?-]?(include|a|mx|ptr|exists)(:|\/|$)|^redirect=/i
 
-/** The TXT records of `name` over DNS-over-HTTPS, each record's quoted parts joined. */
-export async function txt(name: string): Promise<string[]> {
-  const url = `${env().STANDARDS_DOH_URL}?name=${encodeURIComponent(name)}&type=TXT`
-  const response = await fetch(url, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(10_000) })
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
-  const answer = (await response.json()) as { Answer?: { type: number; data: string }[] }
-  return (answer.Answer ?? []).filter(record => record.type === 16).map(record => record.data.replace(/"\s*"/g, '').replace(/^"|"$/g, ''))
-}
-
-const spfOf = async (domain: string) => (await txt(domain)).filter(record => /^v=spf1(\s|$)/i.test(record.trim()))
+const spfOf = async (domain: string) => (await lookup(domain, 'TXT')).filter(record => /^v=spf1(\s|$)/i.test(record.trim()))
 
 export interface Spf {
   record: string
@@ -67,6 +58,8 @@ export interface Dmarc {
   name: string
   record?: string
   problems: string[]
+  /** what would help but isn't missing protection: aggregate reports */
+  notes: string[]
   enforcing: boolean
 }
 
@@ -88,7 +81,7 @@ export async function dmarc(domain: string): Promise<Dmarc> {
   for (let at = 0; at <= labels.length - 2; at++) {
     const org = labels.slice(at).join('.')
     const name = `_dmarc.${org}`
-    const records = (await txt(name)).filter(record => /^v=DMARC1\s*(;|$)/i.test(record.trim()))
+    const records = (await lookup(name, 'TXT')).filter(record => /^v=DMARC1\s*(;|$)/i.test(record.trim()))
     if (records.length === 0) continue
     const problems: string[] = []
     if (records.length > 1) problems.push(`${name} has ${records.length} DMARC records, so receivers ignore them`)
@@ -100,20 +93,26 @@ export async function dmarc(domain: string): Promise<Dmarc> {
     const tag = at > 0 && tags.has('sp') ? 'sp' : 'p'
     if (!enforcing)
       problems.push(`${name} ${tag}=${policy ?? '(none)'}${at > 0 ? ' (for this subdomain)' : ''}, so mail failing SPF and DKIM is still delivered`)
-    const sp = tags.get('sp')?.toLowerCase()
-    if (at === 0 && sp && !['quarantine', 'reject'].includes(sp)) problems.push(`${name} sp=${sp} leaves every subdomain open to spoofing`)
-    const pct = tags.get('pct')
-    if (pct !== undefined && pct !== '100') problems.push(`${name} pct=${pct}, so the policy applies to only part of the mail`)
     const rua = tags.get('rua')
-    if (!rua || !/(^|,)\s*mailto:[^,@\s]+@[^,\s]+/i.test(rua)) problems.push(`${name} has no rua=mailto:, so nobody sees who sends as the domain`)
-    return { name, record, problems, enforcing: enforcing && problems.length === 0 }
+    // reports don't protect anything (RFC 7489 §6.3: rua is optional), but without them nobody sees who sends as the domain
+    const notes = !rua || !/(^|,)\s*mailto:[^,@\s]+@[^,\s]+/i.test(rua) ? [`${name} has no rua=mailto:, so nobody sees who sends as the domain`] : []
+    // sp is optional (RFC 7489 §6.3) and judged where it applies, on a subdomain asset (above); on the domain itself a
+    // sp=none protects the domain's own mail, so it is named, not failed
+    // pct is optional too (RFC 7489 §6.3, default 100) and below 100 is a rollout step, not a fault: named, not failed
+    const pct = tags.get('pct')
+    if (pct !== undefined && pct !== '100') notes.push(`${name} pct=${pct}, so the policy applies to only part of the mail failing DMARC`)
+    const sp = tags.get('sp')?.toLowerCase()
+    if (at === 0 && sp && !['quarantine', 'reject'].includes(sp))
+      notes.push(`${name} sp=${sp} asks receivers to deliver mail failing DMARC from subdomains that publish no DMARC record of their own`)
+    return { name, record, problems, notes, enforcing: enforcing && problems.length === 0 }
   }
-  return { name: `_dmarc.${domain}`, problems: [`no DMARC record at _dmarc.${domain}`], enforcing: false }
+  return { name: `_dmarc.${domain}`, problems: [`no DMARC record at _dmarc.${domain}`], notes: [], enforcing: false }
 }
 
 /**
  * One SPF record that ends in -all, or ~all under an enforcing DMARC, in at most 10 DNS lookups (includes and redirects
- * followed); and a DMARC record with p=quarantine or reject, on all the mail (pct=100 or absent) and with a rua address.
+ * followed); and a DMARC record with p=quarantine or reject. A pct under 100, an sp=none on the domain and a missing rua are
+ * note under "to improve", not a finding: the policy protects without it.
  * A subdomain without an SPF of its own (app.acme.com, which sends no mail) is judged by its organizational domain's
  * SPF when the DMARC it inherits enforces (sp, else p): mail claiming the subdomain then fails DMARC and is rejected.
  */
@@ -146,6 +145,6 @@ export default async function emailAuth({ asset }: Context): Promise<Outcome> {
   if (problems.length > 0) return { state: 'fail', evidence: problems.join('; ') }
   return {
     state: 'pass',
-    evidence: `SPF${domain === host ? '' : ` of ${domain} (${host} has none and sends no mail)`} "${record}" (${spf.lookups} lookups, ${spf.all}all); ${policy.name} "${policy.record}"`,
+    evidence: `SPF${domain === host ? '' : ` of ${domain} (${host} has none and sends no mail)`} "${record}" (${spf.lookups} lookups, ${spf.all}all); ${policy.name} "${policy.record}"${policy.notes.length ? `. To improve: ${policy.notes.join('; ')}` : ''}`,
   }
 }

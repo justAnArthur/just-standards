@@ -1,0 +1,56 @@
+id: contrast
+version: 3
+title: Text stands out from its background
+label: contrast
+why: >-
+  on every page, text lighter than 4.5:1 against its background (3:1 when large), and links told apart from the text
+  around them only by colour, can't be read or found by visitors with low vision or colour blindness, nor by anyone on a
+  phone in sunlight (WCAG 1.4.3, 1.4.1)
+applies_to: [website, webapp]
+group: visual
+tags: [accessibility, brand]
+severity: must
+strength: substance
+scope: crawl
+layer: ui
+aliases: []
+owner_role: engineering
+basis:
+  kind: source
+  sources:
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.3 Contrast (Minimum)"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html"
+      type: spec
+      section: "SC 1.4.3"
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.1 Use of Color"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html"
+      type: spec
+      section: "SC 1.4.1"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.4.3, 9.1.4.1"
+    - title: "EU Accessibility Act (Directive 2019/882), Annex I: accessibility requirements"
+      url: "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32019L0882#anx_I"
+      type: law
+      section: "Annex I"
+    - title: "axe-core: rule descriptions and their WCAG success criteria"
+      url: "https://raw.githubusercontent.com/dequelabs/axe-core/develop/doc/rule-descriptions.md"
+      type: official-docs
+      section: "color-contrast, link-in-text-block"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - text over images, gradients and video, which axe can't measure and leaves for a person
+  - the contrast of icons, input borders and focus rings against what's next to them (WCAG 1.4.11)
+  - colour as the only way to tell something apart besides links in text (a red required field, a green status)
+  - 'states the check doesn''t open: hover and focus colours, open menus, error messages'
+check:
+  kind: browser
+  pages: [/]
+  # and four pages spread across the sitemap (five in all): the visit and its axe run are shared by every axe item
+  sample: 4
+  viewport: desktop
+  expect:
+    - axe: { impact: [serious, critical], rules: [color-contrast, link-in-text-block] }

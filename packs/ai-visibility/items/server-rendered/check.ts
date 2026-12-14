@@ -1,6 +1,10 @@
 import type { Page } from 'playwright-core'
 import { type Context, crawl, get, type Outcome, pathOf, resolve, sameForUa, sameUrl, type Visit } from 'just-standards/sdk'
+import type { DomDocument } from 'just-standards/sdk/dom'
+import { challenged } from 'just-standards/sdk/firewall'
 import { short, some } from 'just-standards/sdk/site'
+
+declare const document: DomDocument
 
 /** Words of visible text the main content needs as served: a short landing page has a few hundred, an empty app shell a handful. */
 export const MIN_WORDS = 120
@@ -36,11 +40,17 @@ const wordSet = (text: string) =>
       .filter(word => word.length > 2),
   )
 
+/**
+ * The HTML with a `<body>` element: a browser infers one around a page that leaves the tag out (HTML allows it), and
+ * HTMLRewriter doesn't, so such a page would read as empty.
+ */
+const bodied = (html: string) => (/<body[\s>]/i.test(html) ? html : `<body>${html.replace(/<head[\s>][\s\S]*?<\/head>/i, '')}</body>`)
+
 /** The visible text inside the elements matching `selector`, with `drop` removed first. */
 async function textOf(html: string, selector: string, drop: string) {
   const visible = await new HTMLRewriter()
     .on(drop, { element: element => void element.remove() })
-    .transform(new Response(html))
+    .transform(new Response(bodied(html)))
     .text()
   let text = ''
   let depth = 0
@@ -82,11 +92,13 @@ export async function served(html: string) {
 const shortProblem = (page: { words: number; where: string }) =>
   `${page.words} words of visible text in ${page.where}, under ${MIN_WORDS}: the content comes only with JavaScript`
 
-/** What a crawler that runs no JavaScript loses on a page, read from the HTML as served: no h1, too few words, or filler. */
+/**
+ * What a crawler that runs no JavaScript loses on a page, read from the HTML as served: too few words, or filler. A page
+ * without an h1 is no finding here (that is seo/one-h1's): only an h1 a browser shows and the HTML lacks is (renderedProblem).
+ */
 export async function pageProblems(html: string) {
   const page = await served(html)
   const problems: string[] = []
-  if (!page.h1) problems.push('no h1 with text in the HTML as served')
   if (page.words < MIN_WORDS) problems.push(shortProblem(page))
   const filler = page.text.match(FILLER)?.[0]
   if (filler) problems.push(`the served text is filler ("${short(filler)}"), not the content`)
@@ -94,12 +106,16 @@ export async function pageProblems(html: string) {
 }
 
 /**
- * What JavaScript adds to the page: the words of the page a browser shows (its DOM once rendered) that the HTML as
+ * What JavaScript adds to the page: an h1 the browser shows that the HTML as served lacks, or the words of the page a browser shows (its DOM once rendered) that the HTML as
  * served lacks. Both are read the same way, `<script>` contents left out, so a React Server Components payload or a
  * JSON blob never counts as text: only what the browser puts on the page does.
  */
-export async function renderedProblem(servedHtml: string, renderedHtml: string) {
-  const shown = wordSet(await textOf(renderedHtml, 'body', HIDDEN))
+export async function renderedProblem(servedHtml: string, rendered: Rendered) {
+  const heading = (await textOf(rendered.html, 'h1', HIDDEN)).trim()
+  if (heading && !(await textOf(servedHtml, 'h1', HIDDEN)).trim())
+    return `a browser shows the h1 "${short(heading)}", which the HTML as served lacks: JavaScript draws the heading`
+  // what the browser shows: its innerText, so a hidden consent panel or menu in the DOM doesn't count
+  const shown = wordSet(rendered.text)
   if (shown.size < MIN_WORDS / 2) return undefined
   const served = wordSet(await textOf(servedHtml, 'body', HIDDEN))
   let inHtml = 0
@@ -109,12 +125,19 @@ export async function renderedProblem(servedHtml: string, renderedHtml: string) 
   return `a browser shows ${shown.size} distinct words, ${Math.round(share * 100)} % of them in the HTML as served: JavaScript draws the content`
 }
 
+/** For tests: a rendered page as the probe reads it, its shown text taken from its HTML. */
+export const renderedOf = async (html: string): Promise<Rendered> => ({ html, text: await textOf(html, 'body', HIDDEN) })
+
 export interface Rendered {
   /** the visited page as the browser rendered it, after hydration and client-side rendering */
   html: string
+  /** the text the browser shows (`document.body.innerText`): what CSS hides is left out */
+  text: string
   /** on the home page's visit: the crawled pages that serve under MIN_WORDS words, as the browser renders them */
-  short?: { url: string; html: string }[]
+  short?: { url: string; html: string; text: string }[]
 }
+
+const shownText = () => document.body.innerText
 
 /**
  * The page as the browser rendered it. On the home page's visit, also the crawled pages that serve too few words: a
@@ -122,7 +145,8 @@ export interface Rendered {
  */
 export async function probe(page: Page, visit: Visit, { asset }: Context): Promise<Rendered> {
   const html = await page.content()
-  if (!asset.url || !sameUrl(visit.url, resolve('/', asset.url))) return { html }
+  const text = await page.evaluate(shownText)
+  if (!asset.url || !sameUrl(visit.url, resolve('/', asset.url))) return { html, text }
   const started = Date.now()
   const shortPages: NonNullable<Rendered['short']> = []
   for (const crawled of await crawl(asset.url, PAGES)) {
@@ -133,14 +157,14 @@ export async function probe(page: Page, visit: Visit, { asset }: Context): Promi
     try {
       await tab.goto(crawled.final, { waitUntil: 'load', timeout: RENDER_TIMEOUT_MS })
       await tab.waitForLoadState('networkidle', { timeout: RENDER_TIMEOUT_MS / 4 }).catch(() => {})
-      shortPages.push({ url: crawled.final, html: await tab.content() })
+      shortPages.push({ url: crawled.final, html: await tab.content(), text: await tab.evaluate(shownText) })
     } catch {
       // not rendered: the page is judged by its served HTML alone
     } finally {
       await tab.close().catch(() => {})
     }
   }
-  return { html, short: shortPages }
+  return { html, text, short: shortPages }
 }
 
 /** The share of the larger set's words two sets share. */
@@ -153,9 +177,9 @@ function overlap(a: Set<string>, b: Set<string>) {
 }
 
 /**
- * Every crawled page's HTML as served, before any JavaScript runs, carries an h1 and its own main content (not filler,
- * not one shell repeated on every page), the visited pages' text in a browser is mostly in that HTML already (not drawn
- * by JavaScript), and crawlers get the page a browser gets.
+ * Every crawled page's HTML as served, before any JavaScript runs, carries its own main content (not filler,
+ * not one shell repeated on every page), and the visited pages' text in a browser is mostly in that HTML already (not
+ * drawn by JavaScript). What Googlebot and GPTBot get on the home page is compared and reported.
  */
 export default async function serverRendered(visits: Visit[], { asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -164,17 +188,26 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
   if (!home || home.status !== 200) return { state: 'error', evidence: `${asset.url} answered ${home?.status || `nothing (${home?.error})`}` }
   const pages = crawled.filter(page => page.status === 200 && page.sent)
   const probes = visits.flatMap(visit => (visit.status === 200 && visit.probe ? [{ visit, rendered: visit.probe as Rendered }] : []))
-  const renderedOf = (page: { url: string; final: string }) =>
-    probes.find(({ visit }) => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))?.rendered.html ??
-    probes.flatMap(({ rendered }) => rendered.short ?? []).find(other => sameUrl(other.url, page.final))?.html
+  const renderedFor = (page: { url: string; final: string }) =>
+    probes.find(({ visit }) => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))?.rendered ??
+    probes.flatMap(({ rendered }) => rendered.short ?? []).find(other => sameUrl(other.url, page.final))
   const failures: string[] = []
+  const unrendered: string[] = []
   const texts: Set<string>[] = []
   for (const page of pages) {
     const { page: read, problems } = await pageProblems(page.sent)
     // a page short in the HTML and short in a browser too is a short page, not one JavaScript draws
-    const rendered = read.words < MIN_WORDS ? renderedOf(page) : undefined
-    const shortForAll = rendered !== undefined && (await served(rendered)).words < MIN_WORDS
-    for (const problem of problems) if (!(shortForAll && problem === shortProblem(read))) failures.push(`${pathOf(page.url)}: ${problem}`)
+    const rendered = read.words < MIN_WORDS ? renderedFor(page) : undefined
+    for (const problem of problems) {
+      if (problem !== shortProblem(read)) failures.push(`${pathOf(page.url)}: ${problem}`)
+      // short as served: a fail only when what the browser shows is mostly missing from the HTML (a short page with a
+      // header, a menu and a footer shows more words, all of them served); a page the visit had no time to render isn't judged
+      else if (rendered === undefined) unrendered.push(pathOf(page.url))
+      else if (words(rendered.text) >= MIN_WORDS) {
+        const drawn = await renderedProblem(page.sent, rendered)
+        if (drawn) failures.push(`${pathOf(page.url)}: ${problem}; ${drawn}`)
+      }
+    }
     texts.push(wordSet(read.text))
   }
   // one shell on every page: the same "main content" whatever the URL
@@ -190,18 +223,36 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
         response => response.text(),
         () => undefined,
       ))
-    const problem = servedHtml === undefined ? undefined : await renderedProblem(servedHtml, rendered.html)
+    const problem = servedHtml === undefined ? undefined : await renderedProblem(servedHtml, rendered)
     if (problem) failures.unshift(`${pathOf(visit.final)}: ${problem}`)
   }
   if (failures.length) return { state: 'fail', evidence: `${some(failures)} (${pages.length} pages)` }
-  try {
-    const difference = await sameForUa(['googlebot', 'gptbot'], home.final)
-    if (difference) return { state: 'fail', evidence: difference }
-  } catch (error) {
-    return { state: 'error', evidence: (error as Error).message }
-  }
+  // what crawlers get, asked for with their user agents from the checker's address: a firewall may refuse an impersonator,
+  // and a page may vary by request, so a difference is reported, not failed (ai-crawlers and seo/indexable judge access)
+  const note = [await crawlersNote(home.final)].filter(Boolean).join('; ')
+  // a short page the visit had no time to render may be a shell: a person opens it
+  if (unrendered.length)
+    return {
+      state: 'manual',
+      evidence: `every page read has its own content in the HTML as served (${pages.length} pages, ${visits.length} in a browser); not rendered in the time a visit has, short as served: ${some(unrendered, 3, ', ')}: open them in a browser to see whether JavaScript draws them${note ? `; to improve: ${note}` : ''}`,
+    }
   return {
     state: 'pass',
-    evidence: `every page's HTML as served has an h1 and its own content, a browser shows what the HTML already says, and crawlers get what a browser gets (${pages.length} pages, ${visits.length} in a browser)`,
+    evidence: `every page's HTML as served has its own content, and a browser shows what the HTML already says (${pages.length} pages, ${visits.length} in a browser)${note ? `; to improve: ${note}` : ''}`,
+  }
+}
+
+const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
+
+/** A difference in what Googlebot and GPTBot get on the home page, or why it can't be told. */
+async function crawlersNote(url: string) {
+  try {
+    const response = await get(url, { headers: { 'user-agent': GOOGLEBOT } })
+    await response.body?.cancel()
+    if (response.status !== 200 || challenged(response))
+      return `the home page answers ${response.status} to Googlebot's user agent from the checker's address, so what crawlers get wasn't compared`
+    return await sameForUa(['googlebot', 'gptbot'], url)
+  } catch (error) {
+    return `what crawlers get wasn't compared (${(error as Error).message})`
   }
 }

@@ -12,5 +12,16 @@ scope: home
 layer: cms-content
 aliases: [website/hero]
 owner_role: content
+basis:
+  kind: practice
+  why: "Visitors and AI summaries judge a site by its first screen, so it has to say what the site offers, to whom, and what to do next."
+  references:
+    - title: "NN/g: Top 10 Guidelines for Homepage Usability (make the site's purpose clear: explain who you are and what you do)"
+      url: "https://www.nngroup.com/articles/top-ten-guidelines-for-homepage-usability/"
+    - title: "Google Search Central: Creating helpful content (does the main heading provide a descriptive, helpful summary?)"
+      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+runs_on: anonymous
+cost: model
+interval: weekly
 check:
   kind: script

@@ -1,0 +1,28 @@
+id: measurement
+version: 4
+strict: true
+title: Measurement
+description: "Whether the owner can see what visitors do on the site: an analytics tool that sends a pageview, after consent where it needs one, and Google tags that start with Consent Mode v2 denied, so Google Ads keeps the EEA conversions it measures. One fix site, the site's tag setup. Checked in a real browser on the home page."
+kind: outcome
+area: converts
+items:
+  # measurement
+  - analytics
+  - consent-mode
+changelog:
+  - version: 4
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "analytics v6: @vercel/analytics 2 loads its script from a hashed path on the site's own host (/<16 hex>/script.js) and posts pageviews to /<16 hex>/view, with the page (o) and the script's version (sv) in the body; v5 knew only /_vercel/insights/, so just-standards.vercel.app, which loads it there, still read as not met. Both are recognised now; a hashed path without Vercel's body is no pageview. The hashed loader counts only when its script tag names the SDK (data-sdkn \"@vercel/analytics…\"), since Speed Insights loads from the same kind of path: a site with Speed Insights and no analytics stays not met."
+  - version: 3
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "analytics v5: a page that loads Vercel Web Analytics (its script answered 2xx as JavaScript, at /_vercel/insights/script.js, a basePath's /<prefix>/insights/script.js, or Vercel's script hosts) but sends no pageview the check sees is couldn't measure, not not met: the tool sends nothing to a browser that reports navigator.webdriver, as the checker's does, by design (found on just-standards.vercel.app, where it loads and counts real visits). The checker does not hide that it is automated. A catch-all page answering the script's path with HTML, or a redirect, is no loader: such a site still fails. Its pageview is read at any /insights/view, a basePath's too; the recipe says to confirm the visit in the tool's dashboard."
+  - version: 2
+    date: 2026-12-13
+    change: fixed-false-positive
+    notes: "A page that refuses the checker (401, 403, 429, or a firewall's challenge) was never read, so it is couldn't measure, never not met: a page the browser visits that answers 401, 403 or 429 was scored not met ('/ answered 403'); the first page refusing is now an error, another leaves the sample and is named in the evidence. Found in the real scans of 2026-12-13 (zalando.de, redcross.org, allegro.pl, brac.net answered the checker 403). Raised: analytics v4, consent-mode v3."
+  - version: 1
+    date: 2026-12-12
+    change: [moved, editorial]
+    notes: "First version, the first pack of Converts: can the owner see whether visitors do what the site is for. Moved, old keys kept as aliases, nothing measured changed: ops/analytics → measurement/analytics (v3, should; ops dissolves, standards-review/trustworthy.md section 4) and legal-eu/consent-mode → measurement/consent-mode (v2, should; it checks Google's EU user consent policy and Ads measurement, not the law, standards-review/lawful.md decision 1; the law's part, nothing tracks before consent, is lawful-eu/cookie-consent). Editorial: both sit in one group, measurement, as the tag setup is one fix site (consent-mode was in consent); analytics' recipe names lawful-eu/cookie-consent, the key that item has now. ops and legal-eu are retired with this move: a business adopting either keeps getting every item through the aliases (security/domain-expiry, content/no-console-errors, the lawful-eu items and these two), and standards validate says which packs to adopt instead."

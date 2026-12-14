@@ -1,0 +1,29 @@
+id: snippets
+version: 2
+title: Search engines may show and quote the pages' text
+label: snippets
+why: nosnippet (or max-snippet:0) in a robots tag or header, or data-nosnippet around the main content, leaves the page without a text snippet in search and, as Google says, keeps its text out of AI Overviews and AI Mode; it is often left from a template or an SEO plugin's setting rather than chosen
+applies_to: [website]
+group: crawl
+tags: [seo, ai]
+severity: should
+strength: substance
+scope: crawl
+owner_role: seo
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Robots meta tag, data-nosnippet, and X-Robots-Tag specifications"
+      url: "https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag"
+      type: official-docs
+      section: "nosnippet; max-snippet; data-nosnippet"
+    - title: "Google Search Central: AI features and your website"
+      url: "https://developers.google.com/search/docs/appearance/ai-features"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  # the home page and the crawled pages the sitemap lists: no nosnippet or max-snippet:0 in a robots or googlebot meta tag
+  # or the X-Robots-Tag header, and no data-nosnippet on body, main or article
+  kind: script

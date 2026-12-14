@@ -1,0 +1,37 @@
+id: env-vars
+version: 3
+title: Secrets stay server-side, the browser reads only NEXT_PUBLIC_
+label: env vars
+why: >-
+  a NEXT_PUBLIC_ variable is inlined into the JavaScript every visitor downloads, so a token or secret under that prefix
+  is published; and any other variable read in a Client Component is an empty string there
+applies_to: [repo]
+group: config
+aliases: [nextjs/env-vars]
+tags: [security]
+severity: should
+strength: substance
+scope: repo
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, Production Checklist (Environment Variables)"
+      url: "https://nextjs.org/docs/app/guides/production-checklist"
+      type: official-docs
+    - title: "Next.js docs, How to use environment variables"
+      url: "https://nextjs.org/docs/app/guides/environment-variables"
+      type: official-docs
+    - title: "Next.js docs, Server and Client Components (Preventing environment poisoning)"
+      url: "https://nextjs.org/docs/app/getting-started/server-and-client-components"
+      type: official-docs
+    - title: "Next.js docs, Data Security"
+      url: "https://nextjs.org/docs/app/guides/data-security"
+      type: official-docs
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
+owner_role: engineering
+check:
+  kind: script

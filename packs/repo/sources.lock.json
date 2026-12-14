@@ -1,0 +1,59 @@
+{
+  "https://12factor.net/config": {
+    "sha256": "ac56f9c96914746f12884175d30cccda6f6c65378f40226dcb880bbaaacdfe1a",
+    "checked_at": "2026-11-21T12:08:16.141Z",
+    "items": [
+      "repo/env-example"
+    ]
+  },
+  "https://choosealicense.com/": {
+    "sha256": "9d7bf18c4a65804db8411b87f1aa5c1ad1e7695ca68153d3763770e29fec9190",
+    "checked_at": "2026-11-21T12:08:37.492Z",
+    "items": [
+      "repo/license"
+    ]
+  },
+  "https://docs.github.com/en/code-security/getting-started/adding-a-security-policy-to-your-repository": {
+    "sha256": "70da8d478dc23e4e8f799873733b162f70a05d4367adffca7e6679449e8c2d3e",
+    "checked_at": "2026-12-12T17:37:41.344Z",
+    "items": [
+      "repo/security-policy"
+    ]
+  },
+  "https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/creating-a-default-community-health-file": {
+    "sha256": "8e224e1691f33751f1c44f94045ae9f215f8225853a4044990d528673af341df",
+    "checked_at": "2026-12-12T17:37:41.596Z",
+    "items": [
+      "repo/security-policy"
+    ]
+  },
+  "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-readmes": {
+    "sha256": "bdcc91b77f415cc58b5b32010d2ad2ae8f414b9920cec2ec9cea9e42069a86fd",
+    "checked_at": "2026-11-21T12:08:37.360Z",
+    "items": [
+      "repo/readme"
+    ]
+  },
+  "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics": {
+    "sha256": "0f65aa1ffb30fe9c5f465f3a603b43f1ac6e0ed1d0525902667e276858c45f9c",
+    "checked_at": "2026-12-12T17:37:41.993Z",
+    "items": [
+      "repo/description"
+    ]
+  },
+  "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository": {
+    "sha256": "9d0a16e9461608c17a6fdb9de54abd4a83cabcd9e0ec0fa252c14504c9291469",
+    "checked_at": "2026-11-21T12:08:37.397Z",
+    "items": [
+      "repo/license"
+    ]
+  },
+  "https://docs.github.com/en/rest/repos/repos#update-a-repository": {
+    "sha256": "72e690d250ed341b149a9d90ec2807b9e938cb780b55dc71b1215932f3a8b7c5",
+    "checked_at": "2026-12-12T17:37:41.722Z",
+    "items": [
+      "repo/description",
+      "repo/homepage"
+    ]
+  }
+}

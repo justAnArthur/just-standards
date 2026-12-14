@@ -14,16 +14,26 @@ strength: substance
 scope: repo
 fix: propose
 layer: site
-sources:
-  - title: Next.js docs, revalidateTag
-    url: https://nextjs.org/docs/app/api-reference/functions/revalidateTag
-  - title: Next.js docs, cacheTag
-    url: https://nextjs.org/docs/app/api-reference/functions/cacheTag
-  - title: Next.js docs, cacheLife
-    url: https://nextjs.org/docs/app/api-reference/functions/cacheLife
-  - title: Payload docs, Collection hooks (afterChange, afterDelete)
-    url: https://payloadcms.com/docs/hooks/collections
-applies_when: { dependency: payload }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, revalidateTag"
+      url: "https://nextjs.org/docs/app/api-reference/functions/revalidateTag"
+      type: official-docs
+    - title: "Next.js docs, cacheTag"
+      url: "https://nextjs.org/docs/app/api-reference/functions/cacheTag"
+      type: official-docs
+    - title: "Next.js docs, cacheLife"
+      url: "https://nextjs.org/docs/app/api-reference/functions/cacheLife"
+      type: official-docs
+    - title: "Payload docs, Collection hooks (afterChange, afterDelete)"
+      url: "https://payloadcms.com/docs/hooks/collections"
+      type: official-docs
+stacks: [payload]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

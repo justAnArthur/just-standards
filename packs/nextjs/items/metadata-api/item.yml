@@ -9,14 +9,23 @@ tags: [code, seo]
 severity: should
 strength: format
 scope: repo
-sources:
-  - title: Next.js docs, Metadata and OG images
-    url: https://nextjs.org/docs/app/getting-started/metadata-and-og-images
-  - title: Next.js docs, generateMetadata
-    url: https://nextjs.org/docs/app/api-reference/functions/generate-metadata
-  - title: Next.js docs, Production Checklist
-    url: https://nextjs.org/docs/app/guides/production-checklist
-applies_when: { dependency: next }
+basis:
+  kind: source
+  sources:
+    - title: "Next.js docs, Metadata and OG images"
+      url: "https://nextjs.org/docs/app/getting-started/metadata-and-og-images"
+      type: official-docs
+    - title: "Next.js docs, generateMetadata"
+      url: "https://nextjs.org/docs/app/api-reference/functions/generate-metadata"
+      type: official-docs
+    - title: "Next.js docs, Production Checklist"
+      url: "https://nextjs.org/docs/app/guides/production-checklist"
+      type: official-docs
+stacks: [next]
+runs_on: source
+cost: free
+level: app
+interval: weekly
 owner_role: engineering
 check:
   kind: script

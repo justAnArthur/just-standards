@@ -1,28 +1,36 @@
 id: viewport
-version: 2
+version: 6
 title: The page fits the phone and can be zoomed
 label: viewport
 why: without width=device-width a phone renders the desktop layout shrunk to fit; user-scalable=no or maximum-scale=1 stops people with low vision from zooming, which WCAG 1.4.4 and the European Accessibility Act require on every page
 applies_to: [website, webapp]
 group: page
 tags: [accessibility]
-severity: must
+severity: should
 strength: format
 scope: crawl
 layer: site
 aliases: [website/viewport]
 owner_role: engineering
-sources:
-  - title: 'MDN: meta name="viewport"'
-    url: 'https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport'
-  - title: 'W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text'
-    url: 'https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html'
-# the crawl sample: every page, not only the home page's layout
+basis:
+  kind: source
+  sources:
+    - title: "MDN: meta name=\"viewport\""
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta/name/viewport"
+      type: official-docs
+    - title: "W3C: Understanding WCAG 2.2 SC 1.4.4 Resize Text"
+      url: "https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html"
+      type: spec
+      section: "SC 1.4.4"
+    - title: "ETSI EN 301 549 V3.2.1: Accessibility requirements for ICT products and services"
+      url: "https://www.etsi.org/deliver/etsi_en/301500_301599/301549/03.02.01_60/en_301549v030201p.pdf"
+      type: spec
+      section: "9.1.4.4"
+runs_on: anonymous
+cost: free
+interval: weekly
+manual:
+  - 'text enlarged to 200 % with the browser''s text-only zoom stays readable, nothing cut off or overlapping (WCAG 1.4.4)'
+# the crawl's pages, each read again as a phone gets it: a site that serves phones their own HTML is judged on that
 check:
-  kind: crawl
-  expect:
-    - select: meta[name="viewport"]
-      attr: content
-      matches: 'width\s*=\s*device-width'
-      # zooming turned off, capped below 2x (WCAG asks for 200 %), or the page shown shrunk (initial-scale under 1)
-      not_matches: 'user-scalable\s*=\s*(no|0)\b|maximum-scale\s*=\s*(0*1(\.\d*)?|0*\.\d+|0)\s*($|[,;])|initial-scale\s*=\s*(0*\.\d+|0)\s*($|[,;])'
+  kind: script

@@ -13,11 +13,19 @@ strength: format
 scope: github
 layer: person
 owner_role: engineering
-sources:
-  - title: 'GitHub Docs: Licensing a repository'
-    url: 'https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository'
-  - title: 'Choose an open source license (by GitHub)'
-    url: 'https://choosealicense.com/'
+basis:
+  kind: source
+  sources:
+    - title: "GitHub Docs: Licensing a repository"
+      url: "https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository"
+      type: official-docs
+    - title: "Choose an open source license (by GitHub)"
+      url: "https://choosealicense.com/"
+      type: official-docs
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   # public: an SPDX id GitHub recognises (not NOASSERTION, NONE or OTHER); private: that, or a LICENSE, LICENSE.md,
   # LICENSE.txt or COPYING at the root that reserves all rights and names its holder ("Copyright (c) <year> <holder>")

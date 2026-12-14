@@ -1,15 +1,25 @@
 id: no-placeholder
-version: 3
+version: 6
 title: No placeholder or broken template text
 label: placeholders
 why: Lorem ipsum, a TODO, "{{name}}" or a price of "NaN €" on a live page reads as broken, and search and AI tools quote it
 applies_to: [website, webapp]
 group: page
 tags: [content]
-severity: must
+severity: should
 strength: format
 scope: crawl
 layer: cms-content
 owner_role: content
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Creating helpful, reliable, people-first content (is the content sloppy or hastily produced?)"
+      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
+      type: official-docs
+      section: "Content and quality questions"
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: script

@@ -1,5 +1,5 @@
 id: homepage
-version: 3
+version: 4
 title: Homepage that answers
 label: homepage
 why: the homepage link is the way from the repo to the live thing; a dead one costs trust. A private repo has no outside visitors, so it is held to this only once it is public
@@ -11,6 +11,16 @@ strength: format
 scope: github
 layer: person
 owner_role: engineering
+basis:
+  kind: practice
+  why: "The homepage link on a repo is how a visitor gets from the code to the running site or its docs; GitHub documents the field (a URL with more information about the repository) but asks for none, so it rests on the craft."
+  references:
+    - title: "GitHub Docs: REST API, Update a repository (homepage)"
+      url: "https://docs.github.com/en/rest/repos/repos#update-a-repository"
+runs_on: source
+cost: free
+level: repo
+interval: weekly
 check:
   kind: github
   public_only: true

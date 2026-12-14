@@ -9,8 +9,12 @@ const FILES: Record<string, string | { body: string; status?: number; type?: str
   soft404: { body: '<!doctype html><title>Acme</title>', type: 'text/html' },
   nocontact: '# security\nExpires: 2027-01-01T00:00:00Z\nCanonical: {url}\n',
   missing: { body: 'nope', status: 404 },
-  // the cheapest file that passed before: a word for a contact, an expiry decades away, no canonical
+  // a firewall refusing the checker: the file wasn't read, so nothing is known about it
+  refused: { body: 'Access denied', status: 403 },
+  // the cheapest file that passed before: a word for a contact, an expiry decades away
   junk: 'Contact: x\nExpires: 2099-01-01T00:00:00Z\n',
+  // Canonical is optional, and a phone number is a contact
+  plain: 'Contact: tel:+421 2 1234 5678\nExpires: 2027-06-01T00:00:00Z\n',
   copied: 'Contact: mailto:security@other.test\nExpires: 2027-06-01T00:00:00Z\nCanonical: https://other.test/.well-known/security.txt\n',
 }
 const servers = Object.entries(FILES).map(([, file]) =>
@@ -45,14 +49,21 @@ test('an expired file, an HTML soft 404, a missing contact and a 404 fail', asyn
   expect(await check('missing')).toEqual({ state: 'fail', evidence: `${url('missing')} answered 404` })
 })
 
-test('junk: "Contact: x" and "Expires: 2099-01-01" without a canonical fail on all three', async () => {
+test('junk: "Contact: x" and "Expires: 2099-01-01" fail on both', async () => {
   const outcome = await check('junk')
   expect(outcome.state).toBe('fail')
-  expect(outcome.evidence).toContain('Contact "x" is not a mailto: address or an https: URL')
+  expect(outcome.evidence).toContain('Contact "x" is not a mailto: address, a tel: number or an https: URL')
   expect(outcome.evidence).toContain('Expires 2099-01-01T00:00:00Z is more than a year ahead')
-  expect(outcome.evidence).toContain('no Canonical:')
+})
+
+test('a tel: contact without a Canonical passes: the RFC requires neither an e-mail nor a Canonical', async () => {
+  expect(await check('plain')).toEqual({ state: 'pass', evidence: `${url('plain')}: Contact tel:+421 2 1234 5678, Expires 2027-06-01T00:00:00Z` })
 })
 
 test("junk: another site's file copied, canonical and all, fails", async () => {
   expect((await check('copied')).evidence).toContain('Canonical https://other.test/.well-known/security.txt is not')
+})
+
+test("a refusal of the checker is couldn't measure, not a missing file", async () => {
+  expect(await check('refused')).toMatchObject({ state: 'error', evidence: expect.stringContaining('answered 403') })
 })

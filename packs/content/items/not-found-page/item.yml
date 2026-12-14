@@ -1,0 +1,28 @@
+id: not-found-page
+version: 2
+title: The 404 page says the page isn't there and links home
+label: 404 page
+why: a visitor who follows a dead link and gets a blank or bare error page leaves; a page in the site's own words that says what happened and links home keeps them
+applies_to: [website]
+group: errors
+tags: [content, ops]
+severity: should
+strength: substance
+scope: pages
+requires: [content/not-found]
+owner_role: engineering
+basis:
+  kind: practice
+  why: "An error page should say in plain words what went wrong and offer a way on; a 404 with no message or no link home is a dead end."
+  references:
+    - title: "NN/g: 10 Usability Heuristics for User Interface Design (heuristic 9: help users recognize, diagnose, and recover from errors)"
+      url: "https://www.nngroup.com/articles/ten-usability-heuristics/"
+    - title: "NN/g: Error-Message Guidelines"
+      url: "https://www.nngroup.com/articles/error-message-guidelines/"
+manual:
+  - the 404 page's wording is in the site's language and offers more than the home page (search, the main sections) where the site has them
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: script

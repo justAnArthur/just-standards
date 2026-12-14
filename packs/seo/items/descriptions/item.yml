@@ -1,5 +1,5 @@
 id: descriptions
-version: 2
+version: 4
 title: Every page has its own description
 label: descriptions
 why: search engines show the description under the title when it fits the query; a missing or shared one gets replaced by a random snippet
@@ -10,9 +10,15 @@ severity: should
 strength: format
 scope: crawl
 owner_role: seo
-sources:
-  - title: 'Google Search Central: Control your snippets in search results, meta descriptions'
-    url: 'https://developers.google.com/search/docs/appearance/snippet#meta-descriptions'
+basis:
+  kind: source
+  sources:
+    - title: "Google Search Central: Control your snippets in search results, meta descriptions"
+      url: "https://developers.google.com/search/docs/appearance/snippet#meta-descriptions"
+      type: official-docs
+runs_on: anonymous
+cost: free
+interval: weekly
 check:
   kind: crawl
   expect:
@@ -25,5 +31,5 @@ check:
       unique: true
       not_matches: 'lorem ipsum|dolor sit amet'
       differs_from:
-        - { select: head > title }
+        - { select: 'head > title, html > title' }
         - { select: 'meta[property="og:site_name"]', attr: content }

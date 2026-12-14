@@ -5,6 +5,7 @@ import { env, toolEnv } from '../../env/index.ts'
 import { get } from '../expect.ts'
 import { type Check, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
+import { AiNotDeclared } from '../budget.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
@@ -509,17 +510,39 @@ export function verdictOf(verdict: Verdict, pages: Fields[], files: string[] = [
 
 /**
  * Why the judge would have nothing to read, or undefined when it has something: a repo is read from its checkout (the
- * judge has no way to read GitHub), and a judge with neither a page nor a checkout would only guess.
+ * judge has no way to read GitHub), and a check that asks for pages but got none (no URL) and has no checkout would
+ * only guess. A check that asks for no pages hands the judge its material in the prompt (facts a script extracted).
  */
-function unreadable({ asset }: Context, pages: number) {
+function unreadable({ asset }: Context, asked: number, pages: number) {
   if (asset.path) return undefined
   if (asset.kind === 'repo')
     return `this check reads the repo and needs a local checkout: give asset ${asset.id} a path${asset.repo ? ` (github.com/${asset.repo} wasn't checked out)` : ''}`
-  if (!pages) return `this check has nothing to read: asset ${asset.id} has no checkout and no page of it was fetched`
+  if (asked && !pages) return `this check has nothing to read: asset ${asset.id} has no checkout and no page of it was fetched`
   return undefined
 }
 
+/**
+ * Asks the AI judge. It refuses an item that doesn't declare `cost: model` (AiNotDeclared), and on an anonymous scan
+ * (`ctx.ai`) holds its share of the AI budget first (AiBudgetSpent when none is left) and runs on the scan's model (O9); `runCheck` turns either
+ * into an `error`, a spent budget with the reason `budget`.
+ */
 export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
+  if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
+  // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
+  const hold = await ctx.ai?.budget.reserve()
+  // a judge that threw may have answered and been paid for, at up to its share: charged that, never nothing
+  let cost = hold?.usd ?? 0
+  try {
+    const outcome = await judge(check, ctx, hold?.usd)
+    cost = outcome.cost_usd ?? 0
+    return outcome
+  } finally {
+    await hold?.settle(cost)
+  }
+}
+
+/** The judge's call; `maxUsd`, the call's share of the budget, is the most the judge may spend (--max-budget-usd). */
+async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Outcome> {
   const { url } = ctx.asset
   const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
   const pages: { url: string; fields: Fields }[] = []
@@ -528,13 +551,24 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
     pages.push(page)
   }
 
-  const missing = unreadable(ctx, pages.length)
+  const missing = unreadable(ctx, check.pages.length, pages.length)
   if (missing) return { state: 'error', evidence: missing }
 
   const nonce = crypto.randomUUID().slice(0, 8)
   const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
   const claude = env().STANDARDS_CLAUDE_BIN
-  const args = [claude, '-p', '--model', check.model, '--output-format', 'json', '--json-schema', SCHEMA]
+  const args = [
+    claude,
+    '-p',
+    '--model',
+    ctx.ai?.model ?? check.model,
+    '--output-format',
+    'json',
+    '--json-schema',
+    SCHEMA,
+    // rounded down to whole millionths: never above the hold
+    ...(maxUsd === undefined ? [] : ['--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6)]),
+  ]
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
     // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
