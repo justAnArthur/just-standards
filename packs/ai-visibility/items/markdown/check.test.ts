@@ -34,9 +34,33 @@ const lies = site({
   '/': page('Acme', copy, '<link rel="alternate" type="text/markdown" href="/index.md">'),
   '/index.md': () => new Response(page('Acme', copy), { headers: { 'content-type': 'text/markdown' } }),
 })
+// a short page under a long menu and footer: its Markdown has all it says, and leaves the site's furniture out
+const brief = 'Roof boxes for estates and vans, rented by the week or by the weekend.'
+const menu = 'About us, careers, press, investors, contact, privacy, cookies and imprint'
+const framed = (main: string) =>
+  html(
+    `<title>Roof boxes</title>`,
+    `<a href="#main">Skip to content</a><header><nav><a href="/">Home</a> ${menu}</nav></header>${main}<footer><p>${copy}</p></footer>`,
+  )
+const shortPage = (markdown: string, main = `<main><header><h1>Roof boxes</h1></header><p>${brief}</p></main>`) =>
+  site({
+    '/': (_: string, request: Request) => (/text\/markdown/.test(request.headers.get('accept') ?? '') ? markdownResponse(markdown) : framed(main)),
+  })
+const short = shortPage(md('Roof boxes', brief))
+const voidMain = shortPage(md('Roof boxes', brief), `<img role="main" src="/a.png" alt=""><main><h1>Roof boxes</h1><p>${brief}</p></main>`)
+// the cheapest hacks on it: a heading alone, the menu's words for every page, an app's shell with a loading message,
+// and a page without <main> whose text is in an article's own header
+const shortStubs = [
+  shortPage('# Roof\n'),
+  shortPage(md('Home', menu)),
+  shortPage('# Loading\n', '<main><div id="root">Loading, please wait</div></main>'),
+  shortPage('# Loading\n', '<main></main>'),
+  shortPage('# Roof boxes rented weekly\n', `<main><main><p>${brief}</p></main><p>${copy}</p></main>`),
+  shortPage('# Roof boxes rented weekly\n', `<article><header>${copy}</header><p>${brief}</p></article>`),
+]
 const unvaried = site({ '/': negotiated('Acme', copy, 'Accept-Encoding') })
 const none = site({ '/': page('Acme', copy), '/fleet': page('Fleet', fleet) })
-afterAll(() => [good, linked, stub, lies, unvaried, none].forEach(s => s.server.stop(true)))
+afterAll(() => [good, linked, stub, lies, short, voidMain, ...shortStubs, unvaried, none].forEach(s => s.server.stop(true)))
 
 test('Markdown by content negotiation, with Vary: Accept, passes', async () => {
   const outcome = await markdown(good.ctx())
@@ -51,9 +75,18 @@ test('Markdown advertised with rel="alternate", or at the page URL with .md, pas
 })
 
 test('junk: a stub, HTML served as Markdown, and negotiation without Vary: Accept fail', async () => {
-  expect((await markdown(stub.ctx())).evidence).toContain("/'s Markdown (negotiated) has 2 distinct words against the page's")
+  expect((await markdown(stub.ctx())).evidence).toContain("/'s Markdown (negotiated) carries 1 of the page's")
   expect((await markdown(lies.ctx())).evidence).toContain("/'s Markdown (advertised, /index.md) is HTML, not Markdown")
   expect((await markdown(unvaried.ctx())).evidence).toContain('without Vary: Accept, so a cache may serve it to browsers')
+})
+
+test("a short page's Markdown is held to what the page itself says, not to its menu and footer", async () => {
+  expect((await markdown(short.ctx())).state).toBe('pass')
+  expect((await markdown(voidMain.ctx())).state).toBe('pass')
+})
+
+test("junk: a short page's stub, the menu as Markdown, and an app's shell fail", async () => {
+  for (const junk of shortStubs) expect((await markdown(junk.ctx())).evidence).toContain('a stub, not the page')
 })
 
 test('no Markdown version of the home page fails', async () => {
