@@ -52,11 +52,14 @@ beforeAll(async () => {
     total_cost_usd: 0.003,
     structured_output: { state: 'pass', evidence: 'Clear.', quote: 'Car hire in Bratislava', source: '' },
   })
-  await Bun.write(fake, `#!/bin/sh\ncat > /dev/null\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '${output}'\n`)
+  await Bun.write(
+    fake,
+    `#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.299 (Claude Code)"; exit; fi\ncat > /dev/null\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '${output}'\n`,
+  )
   await chmod(fake, 0o755)
   // a judge whose answer can't be read, after it was paid for
   const garbled = join(dir, 'claude-garbled')
-  await Bun.write(garbled, '#!/bin/sh\ncat > /dev/null\necho "not json"\n')
+  await Bun.write(garbled, '#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.299 (Claude Code)"; exit; fi\ncat > /dev/null\necho "not json"\n')
   await chmod(garbled, 0o755)
   packs = await loadPacks([join(dir, 'packs')])
 })

@@ -274,6 +274,9 @@ describe('the checkout files a quote is held to', () => {
   })
 })
 
+/** The first lines of a stand-in claude: its version, as the judge asks it first. */
+const SAYS_VERSION = `if [ "$1" = --version ]; then echo "2.1.299 (Claude Code)"; exit; fi`
+
 // The real judge is replaced by a `claude` on PATH that records its prompt and obeys the page, as a steered model would.
 describe('ai check against a page that talks to the judge', () => {
   let dir: string
@@ -281,7 +284,7 @@ describe('ai check against a page that talks to the judge', () => {
   const path = process.env.PATH
   // it records its prompt, arguments and environment, and answers what `judge` wrote
   const FAKE = () =>
-    `#!/bin/sh\ncat > "${dir}/prompt.txt"\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\n{ pwd; ls -A | wc -l | tr -d ' '; } > "${dir}/cwd.txt"\ncat "${dir}/output.json"\n`
+    `#!/bin/sh\n${SAYS_VERSION}\ncat > "${dir}/prompt.txt"\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\n{ pwd; ls -A | wc -l | tr -d ' '; } > "${dir}/cwd.txt"\ncat "${dir}/output.json"\n`
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'ai-judge-'))
     const fake = join(dir, 'claude')
@@ -460,6 +463,33 @@ describe('ai check against a page that talks to the judge', () => {
     }
   })
 
+  test('a judge that exits with an error is charged what it said it cost, and its whole share when it never said', async () => {
+    const settled: number[] = []
+    const reserve = async () => ({ usd: 0.02, settle: async (usd: number) => void settled.push(usd) })
+    const fake = join(dir, 'failing-claude')
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: fake })
+    const run = async (says: string) => {
+      await Bun.write(fake, `#!/bin/sh\n${SAYS_VERSION}\ncat > /dev/null\necho '${says}'\nexit 1\n`)
+      await chmod(fake, 0o755)
+      return ai(
+        { kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] },
+        {
+          ...ctx(),
+          ai: { model: 'haiku', budget: { reserve, check: async () => {}, spend: async () => {} } },
+        },
+      )
+    }
+    try {
+      expect(await run('{"is_error":true,"subtype":"error_max_budget_usd","total_cost_usd":0.019}')).toMatchObject({ state: 'error', cost_usd: 0.019 })
+      // refused before it did anything, as without a sign-in: it says 0
+      expect(await run('{"is_error":true,"result":"Invalid API key","total_cost_usd":0}')).not.toHaveProperty('cost_usd')
+      expect(await run('killed')).not.toHaveProperty('cost_usd')
+      expect(settled).toEqual([0.019, 0, 0.02])
+    } finally {
+      restore()
+    }
+  })
+
   test('a repo check on a site with a checkout: a quote from the README it names stands, though not on the page', async () => {
     const checkout = join(dir, 'checkout')
     await Bun.write(join(checkout, 'README.md'), '- **Content:** edit it in the admin. The seed only bootstraps a fresh\n  database.\n')
@@ -561,7 +591,10 @@ describe('ai check against a page that talks to the judge', () => {
     delete process.env.CLAUDE_CODE_OAUTH_TOKEN
     delete process.env.ANTHROPIC_API_KEY
     const fake = join(dir, 'claude')
-    await Bun.write(fake, `#!/bin/sh\ncat > /dev/null\nprintf '%s' '{"is_error":true,"result":"Invalid API key · Please run /login"}'\nexit 1\n`)
+    await Bun.write(
+      fake,
+      `#!/bin/sh\n${SAYS_VERSION}\ncat > /dev/null\nprintf '%s' '{"is_error":true,"result":"Invalid API key · Please run /login"}'\nexit 1\n`,
+    )
     try {
       const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
       expect(outcome.state).toBe('error')

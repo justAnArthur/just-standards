@@ -395,6 +395,27 @@ describe('reviewed runs', () => {
     expect(reviewerSaw).toContain('#### Rubric')
     expect(reviewerSaw).toContain('+node_modules/')
     expect(reviewerSaw).not.toContain('Context note')
+    // it reads the base checkout and nothing else: no settings that could allow more, no `@path` in the diff expanded
+    const [reviewer] = seen.flatMap(l => (l.type === 'reviewer' ? [JSON.parse(l.line)] : [])).filter(m => m.subtype === 'init')
+    expect(reviewer.argv).toContain('--restricted')
+    expect(reviewer.argv).not.toContain('--setting-sources')
+    expect(reviewer.argv).not.toContain('--add-dir')
+    expect(reviewer.leaked).toEqual(['CLAUDE_CODE_DISABLE_FILE_MENTIONS'])
+  })
+
+  test('junk: a Claude Code too old to be kept to the base checkout reviews nothing, and the fix is not accepted', async () => {
+    // the same stand-in, but for what it says of its version
+    const old = join(dir, 'claude-298')
+    await Bun.write(old, `#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.298 (Claude Code)"; exit; fi\nexec "${FAKE_CLAUDE}" "$@"\n`)
+    await chmod(old, 0o755)
+    const { seen } = await standards(['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'], {
+      ...fixing('accept', 'reviews-old'),
+      STANDARDS_CLAUDE_BIN: old,
+    }).finish()
+    const run = finished(seen)
+    expect(run.outcome).toBe('unreviewed')
+    expect(run.reviews?.[0]).toMatchObject({ verdict: 'error', error: expect.stringContaining('this one is 2.1.298') })
+    expect(seen.some(l => l.type === 'reviewer')).toBe(false)
   })
 
   test('a second reject turns the run into a proposal and its PR into a labelled draft', async () => {

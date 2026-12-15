@@ -8,6 +8,12 @@
 // (`reject,accept`; accept when unset), counting reviews in the file FAKE_REVIEW_COUNT.
 import { lines } from '../../shell/index.ts'
 
+// the reviewer's claude is asked its version first
+if (Bun.argv.includes('--version')) {
+  console.log('2.1.299 (Claude Code)')
+  process.exit(0)
+}
+
 const interactive = Bun.argv.includes('--permission-prompt-tool')
 const mode = process.env.FAKE_CLAUDE
 const session_id = 'fake-session'

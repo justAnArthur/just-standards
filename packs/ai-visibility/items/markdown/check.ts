@@ -7,7 +7,7 @@ import { visibleText } from 'just-standards/sdk/text'
 const PAGES = 4
 /** Of the Markdown's words, the share the page itself shows: under it, the Markdown says something else than the page. */
 const SAID_ON_PAGE = 0.6
-/** The Markdown carries at least this share of the page's words (or MIN_WORDS): less is a stub, not the page. */
+/** The Markdown carries at least this share of the page's own words, or MIN_WORDS of them: less is a stub, not the page. */
 const SHARE_OF_PAGE = 0.3
 const MIN_WORDS = 50
 
@@ -25,6 +25,42 @@ const markdownText = (markdown: string) =>
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
     .replace(/^```.*$/gm, ' ')
+
+/**
+ * Fewer words than this inside `<main>` are a short loading message or a lone heading, too few to hold a share of: the
+ * whole page is the measure. A page with one sentence of its own has more.
+ */
+const MIN_OWN = 8
+/** Marks where `<main>` starts and ends in the page's text. */
+const [MAIN, END] = ['zzstandardsmainzz', 'zzstandardsendzz']
+
+/**
+ * The words a Markdown version has to carry: those inside the page's `<main>` without its navigation, since the menu,
+ * header and footer around it are left out of Markdown on purpose. The whole page's where it has no `<main>`, or one with
+ * next to nothing in it (an app its scripts draw). Text a page puts beside its `<main>` isn't counted: it can't be told
+ * from a cookie notice or other furniture.
+ */
+async function ownWords(html: string, onPage: Set<string>) {
+  let depth = 0
+  const marked = new HTMLRewriter()
+    .on('nav, [role="navigation" i]', { element: element => void element.remove() })
+    .on('main, [role="main" i]', {
+      element(element) {
+        // `<img role="main">` has no end tag and no text
+        if (element.selfClosing || !element.canHaveContent) return
+        // a layout and its page may each add a <main>: the outermost holds them all
+        if (depth++ === 0) {
+          element.prepend(` ${MAIN} `)
+          element.append(` ${END} `)
+        }
+        element.onEndTag(() => void depth--)
+      },
+    })
+    .transform(html)
+  const parts = (await visibleText(marked)).split(MAIN).slice(1)
+  const own = wordsOf(parts.map(part => part.split(END)[0]).join(' '))
+  return own.size < MIN_OWN ? onPage : own
+}
 
 type Twin = { url: string; via: 'negotiated' | 'advertised' | '.md'; response: Response }
 
@@ -82,8 +118,10 @@ async function twinProblem(page: Page, twin: Twin) {
   const onPage = wordsOf(await visibleText(page.html))
   let said = 0
   for (const word of markdown) if (onPage.has(word)) said++
-  if (markdown.size < Math.min(MIN_WORDS, onPage.size * SHARE_OF_PAGE))
-    return `${shown} has ${markdown.size} distinct words against the page's ${onPage.size}: a stub, not the page`
+  const own = await ownWords(page.html, onPage)
+  const carried = [...own].filter(word => markdown.has(word)).length
+  if (carried < Math.max(1, Math.min(MIN_WORDS, own.size * SHARE_OF_PAGE)))
+    return `${shown} carries ${carried} of the page's ${own.size} distinct words: a stub, not the page`
   if (said / markdown.size < SAID_ON_PAGE) return `${shown} says something else: ${Math.round((said / markdown.size) * 100)} % of its words are on the page`
 }
 

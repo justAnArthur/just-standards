@@ -528,37 +528,45 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
   // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
   const hold = await ctx.ai?.budget.reserve()
-  // a judge that threw may have answered and been paid for, at up to its share: charged that, never nothing
+  // a judge that threw, or never said what it cost, may have been paid for at up to its share: charged that, never nothing
   let cost = hold?.usd ?? 0
   try {
-    const outcome = await judge(check, ctx, hold?.usd)
-    cost = outcome.cost_usd ?? 0
+    const { outcome, usd } = await judge(check, ctx, hold?.usd)
+    cost = usd ?? cost
     return outcome
   } finally {
     await hold?.settle(cost)
   }
 }
 
+/** An outcome and what reaching it cost; no `usd` when the judge ran and never said. */
+interface Judgement {
+  outcome: Outcome
+  usd?: number
+}
+/** What stopped a check before its judge was asked: nothing was spent. */
+const unasked = (outcome: Outcome): Judgement => ({ outcome, usd: 0 })
+
 /** The judge's call; `maxUsd`, the call's share of the budget, is the most the judge may spend (--max-budget-usd). */
-async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Outcome> {
+async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Judgement> {
   const { url } = ctx.asset
   const fetched = url ? await Promise.all(check.pages.map(path => fetchPage(resolve(path, url)))) : []
   const pages: { url: string; fields: Fields }[] = []
   for (const page of fetched) {
-    if ('error' in page) return { state: 'error', ...reasonOf(page.reason), evidence: `${page.url} ${page.error}` }
+    if ('error' in page) return unasked({ state: 'error', ...reasonOf(page.reason), evidence: `${page.url} ${page.error}` })
     pages.push(page)
   }
 
   const missing = unreadable(ctx, check.pages.length, pages.length)
-  if (missing) return { state: 'error', reason: 'prerequisite', evidence: missing }
+  if (missing) return unasked({ state: 'error', reason: 'prerequisite', evidence: missing })
 
   const allowed = await access(ctx.asset.path).catch((error: Error) => error.message)
   if (typeof allowed === 'string')
-    return {
+    return unasked({
       state: 'error',
       reason: 'prerequisite',
       evidence: `${ctx.asset.path ? `the checkout ${ctx.asset.path} can't be read` : "the judge's empty folder couldn't be made"}: ${allowed}`,
-    }
+    })
   try {
     return await asked(check, ctx, pages, allowed, maxUsd)
   } finally {
@@ -573,9 +581,8 @@ async function asked(
   pages: { url: string; fields: Fields }[],
   { cwd, root, tools }: { cwd: string; root: string; tools: string[] },
   maxUsd?: number,
-): Promise<Outcome> {
+): Promise<Judgement> {
   const nonce = crypto.randomUUID().slice(0, 8)
-  const signal = scanRun()?.signal
   const judged = await runJudge<Verdict>({
     cwd,
     root,
@@ -584,12 +591,12 @@ async function asked(
     tools,
     prompt: prompt(check, ctx, pages, nonce),
     maxUsd,
-    signal,
+    // a scan's time limit stops the judge
+    signal: scanRun()?.signal,
   })
-  // stopped when the scan's time was up: what it had spent isn't known, so it is charged its share (see `ai`)
-  if (signal?.aborted && !judged.ok) throw new Error("the scan's time ran out before the judge answered")
-  const cost = judged.cost_usd === undefined ? {} : { cost_usd: judged.cost_usd }
-  if (!judged.ok) return { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }
+  const usd = !judged.ok && judged.reason === 'prerequisite' ? 0 : judged.reported_usd
+  const cost = usd ? { cost_usd: usd } : {}
+  if (!judged.ok) return { outcome: { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }, usd }
   const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source, root) : []
   const outcome = verdictOf(
     judged.output,
@@ -597,7 +604,7 @@ async function asked(
     files,
     Boolean(ctx.asset.path),
   )
-  return { ...outcome, ...cost }
+  return { outcome: { ...outcome, ...cost }, usd }
 }
 
 const MAX_SOURCE_BYTES = 1_000_000

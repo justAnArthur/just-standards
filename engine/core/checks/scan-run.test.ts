@@ -351,7 +351,7 @@ describe('a time limit', () => {
   test('a judge stopped at the limit is ended and charged its whole share: what it spent is unknown', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'standards-judge-'))
     dirs.push(dir)
-    await Bun.write(join(dir, 'claude'), `#!/bin/sh\n[ "$1" = --version ] && echo 'fake' && exit\necho $$ > "${dir}/pid"\nexec sleep 60\n`)
+    await Bun.write(join(dir, 'claude'), `#!/bin/sh\n[ "$1" = --version ] && echo '2.1.299 (Claude Code)' && exit\necho $$ > "${dir}/pid"\nexec sleep 60\n`)
     await chmod(join(dir, 'claude'), 0o755)
     const undo = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'claude') })
     try {
