@@ -290,7 +290,7 @@ export async function reviewPullRequest(repo: string, number: number, options: R
 async function reviewed(repo: string, number: number, options: ReviewOptions, signal: AbortSignal, meter: Meter): Promise<ShortcutReview> {
   const { samples = 3, maxUsd = MAX_USD } = options
   // before any work, and strictly: the change may come from anyone
-  const refused = await cantJudge({ strict: true })
+  const refused = await cantJudge()
   if (refused) throw new RunError(refused)
   const { files, ...material } = await readMaterial(repo, number, options.checkout, signal)
   const { pr, unread } = material

@@ -1,5 +1,6 @@
 // Running Claude Code as a judge: one `claude -p` with a JSON schema, read-only tools or none, and none of the checkout's
-// own settings or MCP servers (they would run its code). The AI check kind and the PR review both judge through it.
+// own settings or MCP servers (they would run its code). The AI check kind and the PR review both judge through it;
+// the review of a fix run asks it whether the claude here may judge (cantJudge).
 import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { env, toolEnv } from '../env/index.ts'
@@ -94,14 +95,14 @@ function told(stdout: string): { overBudget: boolean; reported_usd?: number } {
 /** What each claude said of its version, asked once: by its real path, so one updated while this process runs is asked again. */
 const versions = new Map<string, Promise<string | undefined>>()
 
-/** A claude's version; undefined when it answers something else. Rejects when it doesn't answer. */
+/** A claude's version, a prerelease's suffix included; undefined when it answers something else. Rejects when it doesn't answer. */
 async function versionOf(bin: string) {
   const path = await realpath(bin)
   const known = versions.get(path)
   if (known) return known
   const asking = exec([bin, '--version'], { cwd: tmpdir(), timeoutMs: 30_000 }).then(({ stdout, timedOut }) => {
     if (timedOut) throw new Error("it didn't say its version in 30 s")
-    return stdout.match(/^(\d+\.\d+\.\d+) \(Claude Code\)/m)?.[1]
+    return stdout.match(/^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) \(Claude Code\)/m)?.[1]
   })
   versions.set(path, asking)
   // no answer isn't one to keep
@@ -111,17 +112,16 @@ async function versionOf(bin: string) {
 
 /**
  * Why the claude here may not judge, or undefined when it may: older than CLOSED_SINCE, it would expand an `@path` its
- * prompt holds. One that doesn't say its version as Claude Code does (a wrapper, a stand-in in a test) is `strict`'s to
- * refuse; otherwise `--restricted` still stops one that doesn't know the flag, and confines the rest.
+ * prompt holds. One that doesn't say its version as Claude Code does (a wrapper, a stand-in in a test) may be that old.
  */
-export async function cantJudge({ strict = false } = {}): Promise<string | undefined> {
+export async function cantJudge(): Promise<string | undefined> {
   const { STANDARDS_CLAUDE_BIN, PATH } = env()
   const bin = Bun.which(STANDARDS_CLAUDE_BIN, { PATH })
   if (!bin) return `claude (Claude Code) is not installed where this check ran: no ${STANDARDS_CLAUDE_BIN} to run`
   try {
     const version = await versionOf(bin)
-    if (version) return Bun.semver.order(version, CLOSED_SINCE) < 0 ? tooOld(`this one is ${version}`) : undefined
-    return strict ? tooOld("this one doesn't say its version") : undefined
+    if (!version) return tooOld("this one doesn't say its version")
+    return Bun.semver.order(version, CLOSED_SINCE) < 0 ? tooOld(`this one is ${version}`) : undefined
   } catch (error) {
     return `claude (Claude Code) can't be run where this check ran: ${(error as Error).message}`
   }

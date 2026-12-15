@@ -6,6 +6,7 @@ import { mkdtemp, rm, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { Cell } from '../checks/index.ts'
+import { cantJudge } from '../judge/index.ts'
 import { reviewableDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { env as settings } from '../env/index.ts'
@@ -120,6 +121,8 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
   const diff = await reviewableDiff(`${record.base_sha}...HEAD`, worktree)
   if (!diff.ok) return failed(`git diff: ${diff.stderr.trim()}`)
   if (!diff.stdout.trim()) return failed('the run changed nothing')
+  const refused = await cantJudge()
+  if (refused) return failed(refused)
 
   // outside the run's folder: the reviewer mustn't reach the worker's transcript or context note by a relative path
   const base = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'base')
@@ -144,11 +147,13 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
         mcpConfig: mcp,
         allowedTools: ['Read', 'Grep', 'Glob', toolName('review')],
         replayUserMessages: true,
-        // only these built-in tools exist for it, only this MCP server, and no settings from the profile or the repo
-        // that could allow more (a profile's `Bash` rule, a repo's `.claude/settings.json`)
-        extraArgs: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--setting-sources', 'local', '--max-budget-usd', String(worker.max_cost_usd / 2)],
+        // only these built-in tools exist for it, confined to the base checkout (symlinks followed), only this MCP
+        // server, and no settings from the profile or the repo that could allow more: the diff may hold text written to
+        // steer it
+        extraArgs: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--restricted', '--max-budget-usd', String(worker.max_cost_usd / 2)],
       }),
-      env: cleanEnv(process.env, { profile: resolve(expandHome(worker.profile)) }),
+      // an `@path` in the diff stays text
+      env: cleanEnv(process.env, { profile: resolve(expandHome(worker.profile)), extra: { CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' } }),
       cwd: base,
     })
     const stop = () => void proc.stop()

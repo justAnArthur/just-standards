@@ -19,7 +19,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **AI-judged items need Claude Code 2.1.299 or later, and read only the checked asset.** With an older one such an item
   is `error` with the reason `prerequisite`, says to update Claude Code, and costs nothing. The judge loads none of Claude
   Code's settings files, so a sign-in set only there (`apiKeyHelper`, `env`) isn't used: sign in with `claude`, or set
-  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `fakeJudge` works as it did.
+  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `fakeJudge` works as it did. A `claude` that doesn't say its version
+  as Claude Code does (`2.1.299 (Claude Code)`) is refused too: a stand-in of your own has to answer `--version`.
 
 ### Added
 

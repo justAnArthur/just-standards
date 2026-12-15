@@ -153,10 +153,18 @@ describe('running a judge', () => {
     expect(await using(linked, () => judge())).toMatchObject({ ok: false, reason: 'prerequisite' })
   })
 
-  test("one that doesn't say its version as Claude Code does is refused only where asked strictly; a date is no version", async () => {
-    const { bin } = await another('stand-in', '{"evidence":"open until 1.1.2026"}')
-    expect(await using(bin, () => judge())).toMatchObject({ ok: true })
-    expect(await using(bin, () => cantJudge({ strict: true }))).toContain("this one doesn't say its version")
-    expect(await cantJudge({ strict: true })).toBeUndefined()
+  test("one that doesn't say its version as Claude Code does never judges; a date is no version, a prerelease's is one", async () => {
+    const mute = await another('stand-in', '{"evidence":"open until 1.1.2026"}')
+    expect(await using(mute.bin, () => judge())).toMatchObject({
+      ok: false,
+      reason: 'prerequisite',
+      error: expect.stringContaining("this one doesn't say its version"),
+    })
+    expect(await mute.times('judged')).toBe(0)
+    const beta = await another('beta', '2.1.341-beta.2 (Claude Code)')
+    expect(await using(beta.bin, () => judge())).toMatchObject({ ok: true })
+    const early = await another('early', '2.1.299-beta.1 (Claude Code)')
+    expect(await using(early.bin, () => judge())).toMatchObject({ ok: false, reason: 'prerequisite' })
+    expect(await cantJudge()).toBeUndefined()
   })
 })
