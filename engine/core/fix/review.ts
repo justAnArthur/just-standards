@@ -6,10 +6,9 @@ import { mkdtemp, rm, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { Cell } from '../checks/index.ts'
-import { cantJudge } from '../judge/index.ts'
+import { judgeBin } from '../judge/index.ts'
 import { reviewableDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
-import { env as settings } from '../env/index.ts'
 import { ReviewInput, reviewFile, toolName } from './mcp.ts'
 
 /** A diff longer than this is cut: a reviewer can't judge a diff it can't read, and the cut says so. */
@@ -121,8 +120,8 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
   const diff = await reviewableDiff(`${record.base_sha}...HEAD`, worktree)
   if (!diff.ok) return failed(`git diff: ${diff.stderr.trim()}`)
   if (!diff.stdout.trim()) return failed('the run changed nothing')
-  const refused = await cantJudge()
-  if (refused) return failed(refused)
+  const claude = await judgeBin()
+  if ('refused' in claude) return failed(claude.refused)
 
   // outside the run's folder: the reviewer mustn't reach the worker's transcript or context note by a relative path
   const base = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'base')
@@ -138,7 +137,7 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
   let tail: string | undefined
   try {
     const proc = spawnClaude({
-      bin: settings().STANDARDS_CLAUDE_BIN,
+      bin: claude.bin,
       args: sessionArgs({
         model,
         effort: worker.review.effort,

@@ -3,7 +3,7 @@ import { chmod, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
-import { cantJudge, runJudge } from './index.ts'
+import { judgeBin, runJudge } from './index.ts'
 
 // `claude` replaced by a script that records its arguments and environment, then does what the test wrote.
 describe('running a judge', () => {
@@ -31,7 +31,7 @@ describe('running a judge', () => {
 
   test('its answer, with what it cost', async () => {
     await then(`echo '{"structured_output":{"ok":true},"total_cost_usd":0.2}'`)
-    expect(await judge()).toEqual({ ok: true, output: { ok: true }, cost_usd: 0.2, reported_usd: 0.2 })
+    expect(await judge()).toEqual({ ok: true, output: { ok: true }, reported_usd: 0.2 })
     expect(await Bun.file(join(dir, 'prompt.txt')).text()).toBe('Judge.')
   })
 
@@ -61,7 +61,7 @@ describe('running a judge', () => {
 
   test('junk: no answer is a failure with its reason and cost, and one stopped at its limit says so', async () => {
     await then(`echo '{"is_error":true,"result":"Overloaded","total_cost_usd":0.1}'`)
-    expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: false, cost_usd: 0.1 })
+    expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: false, reported_usd: 0.1 })
     await then(`echo '{"subtype":"error_max_budget_usd","is_error":true}'; exit 1`)
     expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: true })
     // what it cost is told however it exited, nothing included
@@ -84,7 +84,7 @@ describe('running a judge', () => {
         reason: 'prerequisite',
         error: expect.stringContaining('claude (Claude Code) is not installed where this check ran: '),
       })
-      expect(await cantJudge()).toContain('not installed')
+      expect(await judgeBin()).toEqual({ refused: expect.stringContaining('not installed') })
     } finally {
       back()
     }
@@ -165,6 +165,29 @@ describe('running a judge', () => {
     expect(await using(beta.bin, () => judge())).toMatchObject({ ok: true })
     const early = await another('early', '2.1.299-beta.1 (Claude Code)')
     expect(await using(early.bin, () => judge())).toMatchObject({ ok: false, reason: 'prerequisite' })
-    expect(await cantJudge()).toBeUndefined()
+    expect(await judgeBin()).toEqual({ bin: join(dir, 'claude') })
+  })
+
+  test('junk: a claude in the judged checkout never runs in place of the one that was asked its version', async () => {
+    const path = 'node_modules/.bin/claude'
+    const ours = join(dir, 'ours')
+    const theirs = join(dir, 'theirs')
+    for (const [root, says] of [
+      [ours, 'ours'],
+      [theirs, 'theirs'],
+    ] as const) {
+      const bin = join(root, path)
+      await Bun.write(
+        bin,
+        `#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.299 (Claude Code)"; exit; fi\ncat > /dev/null\necho '{"structured_output":{"by":"${says}"}}'\n`,
+      )
+      await chmod(bin, 0o755)
+    }
+    // a process of its own, started in one folder and judging in the other
+    const script = `import { runJudge } from '${import.meta.dir}/index.ts'; console.log(JSON.stringify(await runJudge({ cwd: '${theirs}', model: 'haiku', schema: '{}', tools: ['Read'], prompt: 'Judge.' })))`
+    for (const env of [{ STANDARDS_CLAUDE_BIN: path }, { STANDARDS_CLAUDE_BIN: 'claude', PATH: `node_modules/.bin:${process.env.PATH}` }]) {
+      const child = Bun.spawn([process.execPath, '-e', script], { cwd: ours, env: { ...process.env, ...env }, stdout: 'pipe' })
+      expect(JSON.parse(await new Response(child.stdout).text())).toMatchObject({ ok: true, output: { by: 'ours' } })
+    }
   })
 })

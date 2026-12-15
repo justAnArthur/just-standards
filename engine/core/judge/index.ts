@@ -1,8 +1,9 @@
 // Running Claude Code as a judge: one `claude -p` with a JSON schema, read-only tools or none, and none of the checkout's
 // own settings or MCP servers (they would run its code). The AI check kind and the PR review both judge through it;
-// the review of a fix run asks it whether the claude here may judge (cantJudge).
+// the review of a fix run asks it which claude here may judge (judgeBin).
 import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
 import { env, toolEnv } from '../env/index.ts'
 import { exec, supervised } from '../shell/index.ts'
 
@@ -77,9 +78,9 @@ export type Judged<T> = {
   /** what claude itself said it cost, 0 included, however it exited; absent when it said nothing, so the cost is unknown */
   reported_usd?: number
 } & (
-  | { ok: true; output: T; cost_usd?: number }
+  | { ok: true; output: T }
   /** `prerequisite`: claude isn't installed where this ran, can't be run, or is older than CLOSED_SINCE: nothing was spent; `error`: it ran and gave no answer */
-  | { ok: false; reason: 'prerequisite' | 'error'; error: string; overBudget?: boolean; cost_usd?: number }
+  | { ok: false; reason: 'prerequisite' | 'error'; error: string; overBudget?: boolean }
 )
 
 /** What claude's result says of the run, however it exited: its cost, and whether it stopped itself at --max-budget-usd. */
@@ -111,19 +112,21 @@ async function versionOf(bin: string) {
 }
 
 /**
- * Why the claude here may not judge, or undefined when it may: older than CLOSED_SINCE, it would expand an `@path` its
+ * The claude that may judge here, by its full path, or why none may: older than CLOSED_SINCE, it would expand an `@path` its
  * prompt holds. One that doesn't say its version as Claude Code does (a wrapper, a stand-in in a test) may be that old.
+ * Start this path, not the name: from the judged checkout a relative name or PATH entry would find the checkout's own.
  */
-export async function cantJudge(): Promise<string | undefined> {
+export async function judgeBin(): Promise<{ bin: string } | { refused: string }> {
   const { STANDARDS_CLAUDE_BIN, PATH } = env()
-  const bin = Bun.which(STANDARDS_CLAUDE_BIN, { PATH })
-  if (!bin) return `claude (Claude Code) is not installed where this check ran: no ${STANDARDS_CLAUDE_BIN} to run`
+  const found = Bun.which(STANDARDS_CLAUDE_BIN, { PATH })
+  if (!found) return { refused: `claude (Claude Code) is not installed where this check ran: no ${STANDARDS_CLAUDE_BIN} to run` }
+  const bin = resolve(found)
   try {
     const version = await versionOf(bin)
-    if (!version) return tooOld("this one doesn't say its version")
-    return Bun.semver.order(version, CLOSED_SINCE) < 0 ? tooOld(`this one is ${version}`) : undefined
+    if (!version) return { refused: tooOld("this one doesn't say its version") }
+    return Bun.semver.order(version, CLOSED_SINCE) < 0 ? { refused: tooOld(`this one is ${version}`) } : { bin }
   } catch (error) {
-    return `claude (Claude Code) can't be run where this check ran: ${(error as Error).message}`
+    return { refused: `claude (Claude Code) can't be run where this check ran: ${(error as Error).message}` }
   }
 }
 
@@ -132,9 +135,9 @@ export async function cantJudge(): Promise<string | undefined> {
  * exits 0 with something that isn't its JSON: what that cost is unknown, so the caller must not book it as nothing.
  */
 export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal }: JudgeOptions): Promise<Judged<T>> {
-  const refused = await cantJudge()
-  if (refused) return { ok: false, reason: 'prerequisite', error: refused }
-  const args = [env().STANDARDS_CLAUDE_BIN, '-p', '--model', model, '--output-format', 'json', '--json-schema', schema]
+  const claude = await judgeBin()
+  if ('refused' in claude) return { ok: false, reason: 'prerequisite', error: claude.refused }
+  const args = [claude.bin, '-p', '--model', model, '--output-format', 'json', '--json-schema', schema]
   if (effort) args.push('--effort', effort)
   if (maxUsd !== undefined) args.push('--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6))
   if (root !== cwd) args.push('--add-dir', root)
@@ -161,8 +164,7 @@ export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, promp
   const { overBudget, ...reported } = told(stdout)
   const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
   if (code !== 0) return TOO_OLD.test(stderr) ? { ...failed, reason: 'prerequisite' } : failed
-  const output = JSON.parse(stdout) as { is_error?: boolean; structured_output?: T; total_cost_usd?: number }
-  const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
-  if (output.is_error || !output.structured_output) return { ...failed, ...cost }
-  return { ok: true, output: output.structured_output, ...cost, ...reported }
+  const output = JSON.parse(stdout) as { is_error?: boolean; structured_output?: T }
+  if (output.is_error || !output.structured_output) return failed
+  return { ok: true, output: output.structured_output, ...reported }
 }

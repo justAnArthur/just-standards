@@ -21,6 +21,7 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   Code's settings files, so a sign-in set only there (`apiKeyHelper`, `env`) isn't used: sign in with `claude`, or set
   `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `fakeJudge` works as it did. A `claude` that doesn't say its version
   as Claude Code does (`2.1.299 (Claude Code)`) is refused too: a stand-in of your own has to answer `--version`.
+  The review of a fix run needs the same version: with an older one the run ends `unreviewed`.
 
 ### Added
 

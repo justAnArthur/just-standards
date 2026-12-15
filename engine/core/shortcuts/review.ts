@@ -11,7 +11,7 @@
 // others to agree: a single refuter can then clear a blocking finding.
 import { tmpdir } from 'node:os'
 import { remoteEnv } from '../env/index.ts'
-import { cantJudge, runJudge, type JudgeOptions } from '../judge/index.ts'
+import { judgeBin, runJudge, type JudgeOptions } from '../judge/index.ts'
 import { changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
 import { baseFiles, repoContext } from './context.ts'
 import { type DiffFile, locate, namedBy, parseDiff, quotedIn, squash, withoutGenerated } from './diff.ts'
@@ -289,9 +289,9 @@ export async function reviewPullRequest(repo: string, number: number, options: R
 
 async function reviewed(repo: string, number: number, options: ReviewOptions, signal: AbortSignal, meter: Meter): Promise<ShortcutReview> {
   const { samples = 3, maxUsd = MAX_USD } = options
-  // before any work, and strictly: the change may come from anyone
-  const refused = await cantJudge()
-  if (refused) throw new RunError(refused)
+  // before any work
+  const claude = await judgeBin()
+  if ('refused' in claude) throw new RunError(claude.refused)
   const { files, ...material } = await readMaterial(repo, number, options.checkout, signal)
   const { pr, unread } = material
 
