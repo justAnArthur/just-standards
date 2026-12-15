@@ -34,9 +34,21 @@ const lies = site({
   '/': page('Acme', copy, '<link rel="alternate" type="text/markdown" href="/index.md">'),
   '/index.md': () => new Response(page('Acme', copy), { headers: { 'content-type': 'text/markdown' } }),
 })
+// a short page under a long menu and footer: its Markdown has all it says, and leaves the site's furniture out
+const brief = 'Roof boxes for estates and vans, rented by the week.'
+const framed = (main: string) =>
+  html(`<title>Roof boxes</title>`, `<header><nav><a href="/">Home</a> ${fleet}</nav></header>${main}<footer><p>${copy}</p></footer>`)
+const shortPage = (markdown: string, main = `<main><header><h1>Roof boxes</h1></header><p>${brief}</p></main>`) =>
+  site({
+    '/': (_: string, request: Request) => (/text\/markdown/.test(request.headers.get('accept') ?? '') ? markdownResponse(markdown) : framed(main)),
+  })
+const short = shortPage(md('Roof boxes', brief))
+const shortStub = shortPage('# Roof\n')
+// nothing served outside the menu and footer (an app its scripts draw): the whole page is the measure, as before
+const shell = shortPage('# Home\n', '<main></main>')
 const unvaried = site({ '/': negotiated('Acme', copy, 'Accept-Encoding') })
 const none = site({ '/': page('Acme', copy), '/fleet': page('Fleet', fleet) })
-afterAll(() => [good, linked, stub, lies, unvaried, none].forEach(s => s.server.stop(true)))
+afterAll(() => [good, linked, stub, lies, short, shortStub, shell, unvaried, none].forEach(s => s.server.stop(true)))
 
 test('Markdown by content negotiation, with Vary: Accept, passes', async () => {
   const outcome = await markdown(good.ctx())
@@ -54,6 +66,12 @@ test('junk: a stub, HTML served as Markdown, and negotiation without Vary: Accep
   expect((await markdown(stub.ctx())).evidence).toContain("/'s Markdown (negotiated) has 2 distinct words against the page's")
   expect((await markdown(lies.ctx())).evidence).toContain("/'s Markdown (advertised, /index.md) is HTML, not Markdown")
   expect((await markdown(unvaried.ctx())).evidence).toContain('without Vary: Accept, so a cache may serve it to browsers')
+})
+
+test("a short page's Markdown is held to what the page itself says, not to its menu and footer", async () => {
+  expect((await markdown(short.ctx())).state).toBe('pass')
+  expect((await markdown(shortStub.ctx())).evidence).toContain("/'s Markdown (negotiated) has 1 distinct words against the page's 9: a stub")
+  expect((await markdown(shell.ctx())).evidence).toContain('a stub, not the page')
 })
 
 test('no Markdown version of the home page fails', async () => {

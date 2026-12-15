@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 14
+version: 15
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -15,6 +15,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 15
+    date: 2026-12-15
+    change: fixed-false-positive
+    notes: "markdown v2: a Markdown version is a stub when it has under 30 % of the page's words (or under 50), and the page's words counted its menu, header and footer, which a Markdown version leaves out; so a short page under a long footer could not pass with all of its own text (the project pages of justanarthur.vercel.app). The share is now of the words outside them; a page that serves nothing else is still measured whole. That the Markdown says what the page says (60 % of its words) is unchanged."
   - version: 14
     date: 2026-12-14
     change: editorial
