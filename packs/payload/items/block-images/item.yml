@@ -1,5 +1,5 @@
 id: block-images
-version: 2
+version: 3
 title: Every block shows a picture in the block picker
 label: Block pictures
 why: >-
@@ -25,5 +25,7 @@ cost: free
 level: app
 interval: weekly
 owner_role: engineering
+manual:
+  - "blocks made by a function that takes the slug first, hands it to another function and has no `: Block` return type (`const block = (slug, f) => makeBlock(slug, f)`), or by a constant typed as a function: the check can't tell that they are this repo's blocks, so it doesn't ask them for a picture"
 check:
   kind: script
