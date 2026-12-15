@@ -192,6 +192,10 @@ describe.skipIf(!available)('capture', () => {
       const stale = join(dir, 'desktop.jpg')
       expect(await capture(`${base}/gone`, 'desktop', stale)).toEqual({ written: false, reason: 'the page answered 404' })
       expect(await Bun.file(stale).exists()).toBe(false)
+      // stopped by its signal: says so, and writes nothing
+      const shot = await capture(`${base}/`, 'desktop', stale, AbortSignal.timeout(50))
+      expect(shot).toEqual({ written: false, reason: expect.stringMatching(/^stopped: the scan's time ran out/) })
+      expect(await Bun.file(stale).exists()).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

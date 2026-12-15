@@ -1,7 +1,7 @@
 // What the local-business items share: a page's visible text and links, its JSON-LD, phone numbers and addresses compared
 // loosely, the locations the business context lists, and one survey per site of the pages where locations are told.
 import { join } from 'node:path'
-import { type Context, decode, get, isPreview, local, refused, resolve, select, sitemapOf, sitemapPages, streamed } from '../../core/checks/index.ts'
+import { type Context, decode, get, isPreview, local, refused, resolve, runMemory, select, sitemapOf, sitemapPages, streamed } from '../../core/checks/index.ts'
 import { CONTACT, hostOf, linksOf, pathOf, pick, type Link } from './links.ts'
 
 export { pathOf } from './links.ts'
@@ -19,12 +19,13 @@ export interface Page {
   html: string
 }
 
-const pages = new Map<string, Promise<Page>>()
+const pages = runMemory<Promise<Page>>()
 
-/** One GET per URL per process: every item reads the same copy. */
+/** One GET per URL per run: every item reads the same copy. */
 export function page(url: string): Promise<Page> {
   const key = local(url)
-  let found = pages.get(key)
+  const known = pages()
+  let found = known.get(key)
   if (!found) {
     found = (async () => {
       try {
@@ -36,7 +37,7 @@ export function page(url: string): Promise<Page> {
         return { url, final: url, status: 0, headers: new Headers(), html: '' }
       }
     })()
-    pages.set(key, found)
+    known.set(key, found)
   }
   return found
 }
@@ -420,16 +421,17 @@ export interface Survey {
   invalid: string[]
 }
 
-const surveys = new Map<string, Promise<Survey | undefined>>()
+const surveys = runMemory<Promise<Survey | undefined>>()
 
-/** One survey per site per process: the pages where locations are told, and what they say. */
+/** One survey per site per run: the pages where locations are told, and what they say. */
 export function survey(ctx: Context): Promise<Survey | undefined> {
   const url = ctx.asset.url as string
   const key = `${ctx.business.id} ${ctx.wsDir ?? ''} ${local(url)}`
-  let found = surveys.get(key)
+  const known = surveys()
+  let found = known.get(key)
   if (!found) {
     found = surveyFresh(ctx, url)
-    surveys.set(key, found)
+    known.set(key, found)
   }
   return found
 }

@@ -14,6 +14,8 @@ import {
   videoInfo,
 } from './web/index.ts'
 import { env } from '../env/index.ts'
+import { from } from './answers.ts'
+import { ASKS, jittered, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
 
@@ -131,19 +133,19 @@ const isSite = (origin: string) => sites.has(origin) || previews.has(origin)
 const limitOf = (origin: string) => (isSite(origin) ? env().STANDARDS_PER_SITE : env().STANDARDS_PER_ORIGIN)
 const queues = new Map<string, { active: number; waiting: (() => void)[] }>()
 
-async function slot(origin: string) {
+/** A turn at the origin, after those already waiting for one, or `ahead` of them. */
+async function slot(origin: string, ahead = false) {
   const queue = queues.get(origin) ?? { active: 0, waiting: [] }
   queues.set(origin, queue)
-  if (queue.active >= limitOf(origin)) await new Promise<void>(resolve => queue.waiting.push(resolve))
-  queue.active++
+  // a finished request hands its turn to the next waiting one, so no newcomer takes it in between
+  if (queue.active >= limitOf(origin)) await new Promise<void>(resolve => (ahead ? queue.waiting.unshift(resolve) : queue.waiting.push(resolve)))
+  else queue.active++
   return () => {
-    queue.active--
-    queue.waiting.shift()?.()
+    const next = queue.waiting.shift()
+    if (next) next()
+    else queue.active--
   }
 }
-
-/** `ms` stretched or shrunk at random, between half and one and a half times: requests a fixed gap apart read as a bot. */
-export const jittered = (ms: number) => Math.round(ms * (0.5 + Math.random()))
 
 /** When the next request to each checked site may start. */
 const nextStart = new Map<string, number>()
@@ -155,7 +157,24 @@ async function paced(origin: string) {
   const now = Date.now()
   const at = Math.max(now, nextStart.get(origin) ?? 0)
   nextStart.set(origin, at + jittered(gap))
-  if (at > now) await Bun.sleep(at - now)
+  if (at > now) await pause(at - now, scanRun()?.signal)
+}
+
+/**
+ * In a scan, a page's turn at the site, shared with the requests: what loads at once stays at STANDARDS_PER_SITE, pages
+ * and requests together, however the lanes overlap. Ahead of waiting requests: pages are what a scan waits for. Returns
+ * what gives the turn back, once the page has loaded.
+ */
+export async function pageTurn(url: string) {
+  const { origin } = new URL(local(url))
+  const release = await slot(origin, true)
+  await scanRun()?.backoff.over()
+  await paced(origin)
+  let held = true
+  return () => {
+    if (held) release()
+    held = false
+  }
 }
 
 /** The answers a host gives a client it won't serve: unauthorized, forbidden, rate limited. */
@@ -224,18 +243,29 @@ export const wasRetried = (headers: Headers) => retriedHeaders.has(headers)
 /**
  * Fetches `url` as `get` does, and times it: `ms` runs from when the request is sent, after its turn in the origin's
  * queue and its pacing, to its response's headers (redirects included). A checked site that turns the checker away
- * (`turnedAway`) is asked once more, after a backoff; that second answer is the one returned.
+ * (`turnedAway`) is asked once more, after a backoff; that second answer is the one returned. Always a request of its
+ * own, never an answer another check got; in a scan, no page of the site loads beside it.
  */
-export async function timed(url: string, init: RequestInit = {}): Promise<{ response: Response; ms: number }> {
+export async function timed(url: string, init: RequestInit = {}) {
+  // page loads wait for the timing, so in a scan it doesn't wait behind every request of the other checks
+  const ahead = await quietly()
+  return request(url, init, ahead)
+}
+
+async function request(url: string, init: RequestInit, ahead = false): Promise<{ response: Response; ms: number }> {
   const target = local(url)
   const origin = new URL(target).origin
   const method = (init.method ?? 'GET').toUpperCase()
   const retryable = isSite(origin) && (method === 'GET' || method === 'HEAD')
+  const run = scanRun()
+  const backoff = isSite(origin) ? run?.backoff : undefined
   for (let attempt = 0; ; attempt++) {
-    const release = await slot(origin)
+    const release = await slot(origin, ahead)
     let response: Response
     let ms: number
     try {
+      await backoff?.over()
+      if (backoff?.refusal) return { response: from(new Response(null, { status: 429, headers: backoff.refusal }), { url: target, redirected: false }), ms: 0 }
       await paced(origin)
       const started = performance.now()
       response = await send(target, init)
@@ -243,6 +273,18 @@ export async function timed(url: string, init: RequestInit = {}): Promise<{ resp
     } finally {
       release()
     }
+    // a scan waits for the site in both its lanes, then asks again
+    if (backoff && response.status === 429) {
+      backoff.turnedAway(response.headers)
+      if (retryable && attempt + 1 < ASKS && !backoff.refusal) {
+        await response.body?.cancel()
+        continue
+      }
+      backoff.stillRefused(response.headers)
+      if (attempt > 0) retriedHeaders.add(response.headers)
+      return { response, ms }
+    }
+    backoff?.answered()
     if (!retryable || !turnedAway(response)) {
       // any answer that isn't a turn-away (a page, a 404, a plain 403 on /.env) clears it: a later challenge is asked again
       if (retryable) stillTurnedAway.delete(origin)
@@ -254,7 +296,7 @@ export async function timed(url: string, init: RequestInit = {}): Promise<{ resp
       return { response, ms }
     }
     await response.body?.cancel()
-    await Bun.sleep(backoffOf(response))
+    await pause(backoffOf(response), run?.signal)
   }
 }
 
@@ -323,12 +365,46 @@ export function refusedByTheGuard(error: unknown): boolean {
 /** `{ reason }` to spread into an outcome, or nothing when the reason isn't known. */
 export const reasonOf = (reason: CouldntMeasureReason | undefined) => (reason ? { reason } : {})
 
+/** What a request may set and still be the same read for every check that sends it. */
+const SHAREABLE = new Set(['method', 'headers', 'redirect'])
+
 /**
- * The response, as sent. A checked site's page that follows its redirects to Vercel's sign-in throws: the checks would
- * grade the sign-in page, not the site. A request that handles redirects itself (`redirect: 'manual'`) sees the 3xx.
+ * What names a read that checks can share: a GET's URL, headers (with their values) and redirect mode; undefined for any
+ * other request. Following redirects or not, the request sent is the same: an answer that is no redirect is also the
+ * answer to the read in the other mode (`twin`).
  */
-export async function get(url: string, init: RequestInit = {}) {
-  const { response } = await timed(url, init)
+function readOf(url: string, init: RequestInit) {
+  const set = Object.entries(init).filter(([, value]) => value !== undefined)
+  if ((init.method ?? 'GET').toUpperCase() !== 'GET' || !set.every(([name]) => SHAREABLE.has(name))) return undefined
+  const target = new URL(local(url))
+  target.hash = ''
+  const mode = init.redirect ?? 'follow'
+  const key = (redirect: string) => JSON.stringify([target.href, redirect, [...new Headers(init.headers)]])
+  const direct = ({ status, url }: Pick<Response, 'status' | 'url'>) => (status < 300 || status >= 400) && url === target.href
+  return { key: key(mode), ...(mode === 'error' ? {} : { twin: { key: key(mode === 'follow' ? 'manual' : 'follow'), holds: direct } }) }
+}
+
+/** An answer of the site's own that asking again would give again: not a refusal, a firewall's, or a server error. */
+const lasting = ({ status, headers }: Response) => status < 500 && !refused(status, headers) && !mitigation(headers)
+
+/**
+ * The response, as sent. Within one anonymous scan, an identical read (the same GET: URL and headers) is sent
+ * once and each check gets the answer as a response of its own; `cache: 'no-store'` asks for a request of its own,
+ * for a check whose measure is the answer being fresh (its cookies, its cache headers, a comparison of two answers).
+ * Outside a scan every call is a request.
+ */
+export async function get(url: string, { cache, ...init }: RequestInit = {}) {
+  const read = cache === 'no-store' ? undefined : readOf(url, init)
+  const run = scanRun()
+  return run && read ? run.answers.share(read, () => ask(url, init), lasting) : ask(url, init)
+}
+
+/**
+ * One request and its response. A checked site's page that follows its redirects to Vercel's sign-in throws: the checks
+ * would grade the sign-in page, not the site. A request that handles redirects itself (`redirect: 'manual'`) sees the 3xx.
+ */
+async function ask(url: string, init: RequestInit) {
+  const { response } = await request(url, init)
   if ((init.redirect ?? 'follow') === 'follow' && isSite(new URL(local(url)).origin) && VERCEL_LOGIN.test(response.url)) {
     await response.body?.cancel()
     throw marked(
@@ -381,11 +457,14 @@ async function guardRefusal(response: Response) {
  * a third party included, and each hop gets only its own.
  */
 async function send(target: string, init: RequestInit) {
-  const signal = AbortSignal.timeout(20_000)
+  const timeUp = scanRun()?.signal
+  const deadline = AbortSignal.timeout(20_000)
+  const signal = timeUp ? AbortSignal.any([deadline, timeUp]) : deadline
   const follows = (init.redirect ?? 'follow') === 'follow'
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
+    timeUp?.throwIfAborted()
     // a host whose name doesn't resolve has no site to answer; the guard refusing a private address is the guard's
     const guard = await guardedHop(url).catch(error => {
       throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error

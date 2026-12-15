@@ -4,6 +4,7 @@ import { type AxeViolation, hostOf, pathOf, resolve, sitemapOf, sitemapPages, sp
 import { local, refused, sameUrl } from '../expect.ts'
 import type { AxeFilter, BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
+import { runMemory } from '../scan-run.ts'
 
 type BrowserCheck = Extract<Check, { kind: 'browser' }>
 
@@ -23,22 +24,23 @@ export async function closeBrowser() {
   if (engine) await (await engine).closeBrowser()
 }
 
-const visited = new Map<string, Promise<Visit>>()
+const visited = runMemory<Promise<Visit>>()
 
 /** A visit of its own: for an item whose probe clicks, so no other item may read the page it leaves. */
 const fresh = async (url: string, options: VisitOptions) => (await browser()).visit(url, options)
 
 /**
- * One visit per page and set of options, shared by every item of the process that asks for the same (no probe): items
+ * One visit per page and set of options, shared by every item of the run that asks for the same (no probe): items
  * that split axe's rules between them read one page load and one axe run per page. Like the crawl, it lasts the
- * process, which is one check run.
+ * run.
  */
 function shared(url: string, options: Omit<VisitOptions, 'probe'>) {
   const key = JSON.stringify([url, options.viewport, !!options.reducedMotion, !!options.axe, options.tabs ?? 0])
-  let pending = visited.get(key)
+  const known = visited()
+  let pending = known.get(key)
   if (!pending) {
     pending = fresh(url, options)
-    visited.set(key, pending)
+    known.set(key, pending)
   }
   return pending
 }

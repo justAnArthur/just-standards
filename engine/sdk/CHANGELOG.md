@@ -21,8 +21,21 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   Code's settings files, so a sign-in set only there (`apiKeyHelper`, `env`) isn't used: sign in with `claude`, or set
   `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `fakeJudge` works as it did.
 
+### Changed
+
+- **In an anonymous scan (`standards scan`), `get` shares identical reads.** The same GET (URL, every header and its
+  value) is sent once, and each check gets the answer as a `Response` of its own; a refusal, a 5xx, an error or a body cut
+  short is shared with nobody, nor is a text over 5 MB or another body over 1 MB or without a `content-length`. `timed` is
+  always a request of its own. Where a check measures the answer itself (its cookies, its cache headers, two answers
+  compared), pass `cache: 'no-store'`: `get(url, { cache: 'no-store' })`. `standards check`, a preview's re-checks and
+  watches share nothing, as before.
+- **A scan waits when the site answers 429.** Every new request and page load of both lanes holds for its `Retry-After`,
+  then goes on; a check sees the 429 only when the site refuses on after that, or asks for more time than the scan has.
+
 ### Added
 
+- **`standards scan --max-seconds <n>`** and `maxSeconds` in `scan()`: what hasn't finished by then is `error` with the reason
+  `error` and says the scan's time ran out; the whole result still comes. `ScanSummary` lists those items as `unfinished`.
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
   line looks like a secret, by rule id and never the value: a credential in its issuer's format, a database URL's password,
   and with `config` a high-entropy value under a credential's name. Moved from `security-source/tracked-secrets`, which

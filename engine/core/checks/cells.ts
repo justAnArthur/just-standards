@@ -5,7 +5,7 @@ import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
 import type { AiSettings } from './context.ts'
-import { type Asset, type Business, expandHome, type LoadedItem, type Result, type Workspace } from '../workspace/index.ts'
+import { type Asset, type Business, expandHome, type LoadedItem, type Outcome, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
 const CONCURRENCY = 6
@@ -166,18 +166,25 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string, 
   // a Lawful result says what the jurisdiction was detected from
   const jurisdiction = cell.item.jurisdictions ? (await jurisdictionOf(cell.asset))?.evidence : undefined
   return {
+    // the reason it couldn't be measured (or isn't applicable) is the outcome's as held to the baseline
+    ...resultFor(business, cell, { state, evidence, reason, cost_usd: checked.cost_usd }, performance.now() - started),
+    ...(jurisdiction ? { jurisdiction } : {}),
+  }
+}
+
+/** A cell's outcome as the result to save or hand on. */
+export function resultFor(business: Business, { asset, item }: Cell, { state, evidence, reason, cost_usd }: Outcome, ms: number): Result {
+  return {
     business: business.id,
-    asset: cell.asset.id,
-    item: cell.item.key,
-    item_version: cell.item.version,
+    asset: asset.id,
+    item: item.key,
+    item_version: item.version,
     state,
     evidence,
     checked_at: new Date().toISOString(),
-    ms: Math.round(performance.now() - started),
-    ...(checked.cost_usd ? { cost_usd: checked.cost_usd } : {}),
-    // why it couldn't be measured (or isn't applicable), from the outcome as held to the baseline
+    ms: Math.round(ms),
+    ...(cost_usd ? { cost_usd } : {}),
     ...(reason ? { reason } : {}),
-    ...(jurisdiction ? { jurisdiction } : {}),
   }
 }
 

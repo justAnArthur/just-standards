@@ -1,7 +1,8 @@
-// What a site has that makes an item apply (`applies_when.feature`), read from its home page once per process. Without
+// What a site has that makes an item apply (`applies_when.feature`), read from its home page once per run. Without
 // the feature a cell is not applicable (`na`): visible in the grid, never a pass.
 import { type Asset, type Feature, Jurisdiction, type LoadedItem, type Outcome } from '../workspace/index.ts'
 import { get } from './expect.ts'
+import { runMemory } from './scan-run.ts'
 import { jsonLdNodes, localesOf, select, trackerOf, visibleText } from './web/index.ts'
 
 export interface FeatureFound {
@@ -67,13 +68,14 @@ async function fetchHome(url: string): Promise<Home | undefined> {
   }
 }
 
-const homes = new Map<string, Promise<Home | undefined>>()
+const homes = runMemory<Promise<Home | undefined>>()
 
 function homeOf(url: string) {
-  let home = homes.get(url)
+  const known = homes()
+  let home = known.get(url)
   if (!home) {
     home = fetchHome(url).catch(() => undefined)
-    homes.set(url, home)
+    known.set(url, home)
   }
   return home
 }

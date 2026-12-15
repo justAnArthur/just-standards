@@ -72,7 +72,8 @@ async function scan(host: string): Promise<Scan> {
 
 async function tests(host: string): Promise<Record<string, Test> | undefined> {
   try {
-    const response = await get(`${api()}/api/v2/analyze?host=${encodeURIComponent(host)}`)
+    // the tests of the scan just asked for, not of an earlier one
+    const response = await get(`${api()}/api/v2/analyze?host=${encodeURIComponent(host)}`, { cache: 'no-store' })
     if (!response.ok) {
       await response.body?.cancel()
       return undefined

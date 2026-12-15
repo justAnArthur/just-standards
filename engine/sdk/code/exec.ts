@@ -1,6 +1,12 @@
 // Running a local tool with a deadline, and spacing requests to a public service: for checks that run scanners.
 
-export { exec, type Ran } from '../../core/shell/index.ts'
+import { scanRun } from '../../core/checks/index.ts'
+import { exec as execTool, type Ran } from '../../core/shell/index.ts'
+
+export type { Ran }
+
+/** The shell's `exec`; in a scan with a time limit, the program is stopped when the time is up. */
+export const exec = (cmd: string[], options: Parameters<typeof execTool>[1]) => execTool(cmd, { signal: scanRun()?.signal, ...options })
 
 /** Text without terminal colors, for evidence. */
 // eslint-disable-next-line no-control-regex -- ANSI colour codes start with ESC (\x1b): matching it is the point

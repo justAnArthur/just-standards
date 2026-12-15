@@ -94,7 +94,8 @@ async function readAsset(url: string, judge: (headers: Headers) => string | unde
   const path = new URL(url).pathname
   let response: Response
   try {
-    response = await get(url, { headers: { 'accept-encoding': 'br, gzip' } })
+    // its caching is the measure: always the answer to this request
+    response = await get(url, { headers: { 'accept-encoding': 'br, gzip' }, cache: 'no-store' })
   } catch (error) {
     return { problem: `${path} did not respond (${(error as Error).message})` }
   }
@@ -115,7 +116,7 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   let page: Response
   try {
-    page = await get(asset.url, { headers: { 'accept-encoding': 'br, gzip' } })
+    page = await get(asset.url, { headers: { 'accept-encoding': 'br, gzip' }, cache: 'no-store' })
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond: ${(error as Error).message}` }
   }

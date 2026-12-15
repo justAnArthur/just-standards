@@ -110,7 +110,9 @@ const USAGE = `standards <command> [options]
   status [business…]                 the saved state of every cell
   scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
                                      --json: the v1 result contract (engine/contract/sample-result.md), --stream: results first,
-                                     --screenshot <dir>: desktop.jpg and mobile.jpg of the page above the fold
+                                     --screenshot <dir>: desktop.jpg and mobile.jpg of the page above the fold,
+                                     --max-seconds <n>: the most it takes, screenshots included; a check not finished by then
+                                     couldn't be measured, and the whole result still comes within a few seconds
                                      (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
@@ -184,6 +186,7 @@ const { values: flags, positionals } = parseArgs({
     timeout: { type: 'string' },
     stream: { type: 'boolean' },
     screenshot: { type: 'string' },
+    'max-seconds': { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -338,7 +341,12 @@ async function main() {
   }
   if (command === 'github') return github(rest[0])
   if (command === 'review-pr') process.exit(await reviewPr(rest))
-  if (command === 'scan') return scanUrl(rest[0])
+  if (command === 'scan') {
+    await scanUrl(rest[0])
+    // a check the limit stopped may still hold a socket open: the result is out, so nothing is waited for
+    if (flags['max-seconds'] !== undefined) process.exit(0)
+    return
+  }
   if (command === 'workspace' && rest[0] === 'init') {
     if (!rest[1]) throw new ConfigError('usage: standards workspace init <dir>')
     return line({ dir: await initWorkspace(rest[1]) })
@@ -611,13 +619,24 @@ async function bench(file: string | undefined, maxRunUsd: number | undefined, op
   return passed
 }
 
+/** `--max-seconds`, counted from the start of the process; undefined without one. */
+function scanLimit() {
+  const given = flags['max-seconds']
+  if (given === undefined) return undefined
+  const seconds = Number(given)
+  if (!given.trim() || !Number.isFinite(seconds) || seconds <= 0) throw new RunError(`--max-seconds needs a number of seconds over 0, not "${given}"`)
+  const left = () => Math.max(0, seconds * 1000 - performance.now())
+  return { left, signal: AbortSignal.timeout(left()) }
+}
+
 /**
  * The anonymous scan of a URL. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
  * (engine/contract/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
  * each result as it lands, then "X of Y met" and what needs a person.
  */
 async function scanUrl(url: string | undefined) {
-  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream] [--screenshot <dir>]')
+  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>]')
+  const limit = scanLimit()
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
   await scannable(url).catch(error => {
     throw new RunError((error as Error).message)
@@ -633,14 +652,16 @@ async function scanUrl(url: string | undefined) {
       if (!flags.screenshot) throw new RunError('--screenshot needs a folder')
       await mkdir(flags.screenshot, { recursive: true })
       for (const viewport of ['desktop', 'mobile'] as const) {
-        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`))
+        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`), limit?.signal)
         if (!shot.written) console.error(`no ${viewport} screenshot: ${shot.reason}`)
       }
     }
-    const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}) })
+    const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}), ...(limit ? { maxSeconds: limit.left() / 1000 } : {}) })
     if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
     const { met, of, manual, error } = summary.tally
     console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)
+    if (summary.unfinished.length)
+      console.log(paint(33, `the scan's time ran out: ${summary.unfinished.length} checks unfinished (${summary.unfinished.join(', ')})`))
     if (summary.paused.length) console.log(paint(33, `AI checks paused: ${summary.paused.length} (${summary.paused.join(', ')})`))
     for (const entry of summary.manual) console.log(`  ${GLYPH.manual} ${entry.item.padEnd(28)} ${paint(90, short(entry.look_at.join('; ')))}`)
     if (summary.jurisdiction) console.log(paint(90, `jurisdiction: ${summary.jurisdiction.evidence}`))

@@ -7,6 +7,7 @@ import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
+import { scanRun } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
@@ -574,6 +575,7 @@ async function asked(
   maxUsd?: number,
 ): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
+  const signal = scanRun()?.signal
   const judged = await runJudge<Verdict>({
     cwd,
     root,
@@ -582,7 +584,10 @@ async function asked(
     tools,
     prompt: prompt(check, ctx, pages, nonce),
     maxUsd,
+    signal,
   })
+  // stopped when the scan's time was up: what it had spent isn't known, so it is charged its share (see `ai`)
+  if (signal?.aborted && !judged.ok) throw new Error("the scan's time ran out before the judge answered")
   const cost = judged.cost_usd === undefined ? {} : { cost_usd: judged.cost_usd }
   if (!judged.ok) return { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }
   const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source, root) : []

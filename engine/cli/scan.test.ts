@@ -1,6 +1,7 @@
 // `standards scan <url> --json` outputs the frozen v1 scan result contract the website is designed from
 // (engine/contract/sample-result.md): the sample is the golden for its structure, keys and types, and the rules it states.
 import { afterAll, expect, test } from 'bun:test'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
@@ -148,3 +149,36 @@ test('standards scan --json has the sample result’s structure and keeps its ru
   expect([...order].sort((a, b) => a - b)).toEqual(order)
   for (const entry of result.not_applicable) expect(AREAS).toContain(entry.area)
 }, 300_000)
+
+test('standards scan --max-seconds prints the whole v1 result soon after the limit, for a site that never answers', async () => {
+  const hanging = loopback({ idleTimeout: 60, fetch: () => new Promise<Response>(() => {}) })
+  const dir = await mkdtemp(join(tmpdir(), 'standards-shots-'))
+  try {
+    const env = { ...process.env, STANDARDS_PRIVATE_HOSTS: '*', STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '' }
+    const started = performance.now()
+    const args = ['scan', `http://localhost:${hanging.port}/`, '--json', '--max-seconds', '6', '--screenshot', dir]
+    const proc = Bun.spawn(['bun', CLI, ...args], { stdout: 'pipe', stderr: 'pipe', env })
+    const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
+    expect(performance.now() - started).toBeLessThan(16_000)
+    expect(code).toBe(0)
+    // the screenshots count in the limit too
+    expect(stderr).toContain('no desktop screenshot')
+    const result = JSON.parse(stdout) as ScanReport
+    expect(mismatches({ ...result, findings: [] } as unknown as Json, shapeOf([(await Bun.file(SAMPLE).json()) as Json]))).toEqual([])
+    expect(result.summary).toMatchObject({ met: 0, of: 0, couldnt_measure: result.findings.length })
+    const unfinished = result.findings.filter(finding => finding.evidence === "the scan's time ran out before this check finished")
+    expect(unfinished.length).toBeGreaterThan(50)
+    for (const finding of unfinished) expect(finding.reason).toBe('error')
+  } finally {
+    hanging.stop(true)
+    await rm(dir, { recursive: true, force: true })
+  }
+}, 60_000)
+
+test('--max-seconds that is no number of seconds is refused', async () => {
+  for (const seconds of ['soon', '0', '-5', '']) {
+    const proc = Bun.spawn(['bun', CLI, 'scan', 'https://example.com', `--max-seconds=${seconds}`], { stdout: 'pipe', stderr: 'pipe' })
+    expect(await proc.exited).toBe(1)
+    expect(await new Response(proc.stderr).text()).toContain('--max-seconds needs a number of seconds over 0')
+  }
+})
