@@ -2,7 +2,7 @@
 
 Connects a machine (your laptop, a build box) to the [just-standards](https://just-standards.vercel.app) web app. Once connected, the web app shows the machine as online, which Claude Code profiles it has and which of your repos are checked out on it, and the fixes and check runs you start in the web app run there, with your Claude Code.
 
-It needs [Bun](https://bun.sh). The just-standards CLI that fix runs use comes with it (the [`just-standards`](https://www.npmjs.com/package/just-standards) package is a dependency, run with the same Bun), so there is nothing else of just-standards to install. Fix runs also need Claude Code, and `gh` signed in to GitHub: the fix opens its pull request from this machine.
+It needs [Bun](https://bun.sh). The just-standards CLI that fix runs use comes with it (the [`just-standards`](https://www.npmjs.com/package/just-standards) package is a dependency, run with the same Bun), so there is nothing else of just-standards to install. Fix runs also need Claude Code (2.1.299 or later, or the fix is left unreviewed), and `gh` signed in to GitHub: the fix opens its pull request from this machine.
 
 ## Connect
 
