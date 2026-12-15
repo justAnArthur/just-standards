@@ -17,8 +17,8 @@ items:
 changelog:
   - version: 15
     date: 2026-12-15
-    change: [fixed-false-positive, tightened]
-    notes: "markdown v2 (fixed-false-positive): a Markdown version is a stub when it carries under 30 % of the page's words (and under 50), and the page's words counted its menu, header and footer, which a Markdown version leaves out; so a short page under a long footer could not pass with all of its own text (the project pages of justanarthur.vercel.app). The share is now of the words inside the page's <main>, without its navigation; a page without a <main>, or with fewer than 8 words in it (an app its scripts draw), is measured whole. markdown v2 (tightened): only words of that text count towards the share, so a menu's or a footer's words served as every page's Markdown no longer do. That the Markdown says what the page says (60 % of its words) is unchanged."
+    change: [fixed-false-positive, tightened, loosened]
+    notes: "markdown v2 (fixed-false-positive): a Markdown version is a stub when it carries under 30 % of the page's words (and under 50), and the page's words counted its menu, header and footer, which a Markdown version leaves out; so a short page under a long footer could not pass with all of its own text (the project pages of justanarthur.vercel.app). The share is now of the words inside the page's <main>, without its navigation; a page without a <main>, or with fewer than 8 words in it (an app its scripts draw), is measured whole. markdown v2 (loosened): text a page puts beside its <main> isn't counted, so a stub of a page whose <main> is short and whose text is beside it can pass. markdown v2 (tightened): only words of that text count towards the share, so a menu's or a footer's words served as every page's Markdown no longer do. That the Markdown says what the page says (60 % of its words) is unchanged."
   - version: 14
     date: 2026-12-14
     change: editorial

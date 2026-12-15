@@ -54,6 +54,7 @@ const shortStubs = [
   shortPage(md('Home', menu)),
   shortPage('# Loading\n', '<main><div id="root">Loading, please wait</div></main>'),
   shortPage('# Loading\n', '<main></main>'),
+  shortPage('# Roof boxes rented weekly\n', `<main><main><p>${brief}</p></main><p>${copy}</p></main>`),
   shortPage('# Roof boxes rented weekly\n', `<article><header>${copy}</header><p>${brief}</p></article>`),
 ]
 const unvaried = site({ '/': negotiated('Acme', copy, 'Accept-Encoding') })

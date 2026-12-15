@@ -26,7 +26,10 @@ const markdownText = (markdown: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/^```.*$/gm, ' ')
 
-/** Fewer words than this inside `<main>` are a loading message or a lone heading, not the page: the whole page is the measure. */
+/**
+ * Fewer words than this inside `<main>` are a short loading message or a lone heading, too few to hold a share of: the
+ * whole page is the measure. A page with one sentence of its own has more.
+ */
 const MIN_OWN = 8
 /** Marks where `<main>` starts and ends in the page's text. */
 const [MAIN, END] = ['zzstandardsmainzz', 'zzstandardsendzz']
@@ -34,15 +37,21 @@ const [MAIN, END] = ['zzstandardsmainzz', 'zzstandardsendzz']
 /**
  * The words a Markdown version has to carry: those inside the page's `<main>` without its navigation, since the menu,
  * header and footer around it are left out of Markdown on purpose. The whole page's where it has no `<main>`, or one with
- * next to nothing in it (an app its scripts draw).
+ * next to nothing in it (an app its scripts draw). Text a page puts beside its `<main>` isn't counted: it can't be told
+ * from a cookie notice or other furniture.
  */
 async function ownWords(html: string, onPage: Set<string>) {
+  let depth = 0
   const marked = new HTMLRewriter()
     .on('nav, [role="navigation" i]', { element: element => void element.remove() })
     .on('main, [role="main" i]', {
       element(element) {
-        element.prepend(` ${MAIN} `)
-        element.append(` ${END} `)
+        // a layout and its page may each add a <main>: the outermost holds them all
+        if (depth++ === 0) {
+          element.prepend(` ${MAIN} `)
+          element.append(` ${END} `)
+        }
+        element.onEndTag(() => void depth--)
       },
     })
     .transform(html)
