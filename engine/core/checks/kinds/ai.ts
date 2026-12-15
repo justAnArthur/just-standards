@@ -1,7 +1,8 @@
-import { realpath, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdtemp, realpath, rm, stat } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { env, toolEnv } from '../../env/index.ts'
+import { exec } from '../../shell/index.ts'
 import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -20,6 +21,24 @@ const SCHEMA = JSON.stringify({
 })
 // No WebFetch: it hands the model a summary of the page, so quotes in the evidence were unverifiable. The engine fetches the pages instead.
 const TOOLS = ['Read', 'Grep', 'Glob']
+
+/**
+ * What the judge may read. Its prompt holds text a website's author wrote, so nothing in it may reach a file that isn't
+ * the asset's: `--restricted` confines the file tools to the working directories, symlinks followed, whatever the user's
+ * own settings allow (it loads none). A Claude Code too old to know the flag refuses to start. With no checkout there is
+ * nothing to read but the prompt: no tools, in an empty folder of its own that `done` removes.
+ */
+async function access(path: string | undefined) {
+  if (!path) {
+    const cwd = await mkdtemp(join(tmpdir(), 'standards-judge-'))
+    return { cwd, root: cwd, args: ['--restricted', '--tools', ''], done: () => rm(cwd, { recursive: true, force: true }) }
+  }
+  // resolved, as checkoutFiles does; an app folder's docs may be at the repository's root
+  const cwd = await realpath(expandHome(path))
+  const root = await repoRoot(cwd)
+  const args = ['--restricted', '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...(root === cwd ? [] : ['--add-dir', root])]
+  return { cwd, root, args, done: async () => {} }
+}
 const MAX_TEXT_CHARS = 40_000
 const MAX_LINKS = 80
 const MAX_ACTIONS = 8
@@ -108,13 +127,15 @@ export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).fil
 /**
  * The judge's environment: what a checked repo's tools get (`toolEnv`: PATH, a home, a locale) and the sign-in a sandbox
  * gives it (no one logged in there). Never the run's GitHub, registry or PageSpeed token, nor a site's bypass secret:
- * it runs in the checkout, where the repo's own `.claude` config could start a program.
+ * its prompt holds text a website's author wrote.
  */
 export function judgeEnv(e = env()): Record<string, string> {
   const { CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY } = e
   return { ...toolEnv(), ...(CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN } : {}), ...(ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY } : {}) }
 }
 
+/** What a Claude Code from before --restricted (2.1.248) says to it. */
+const TOO_OLD = /unknown option '--restricted'/
 const SIGN_IN = /log ?in|logged in|api key|oauth|authenticat|unauthori[sz]ed|\b401\b|credential|token/i
 
 /**
@@ -132,6 +153,7 @@ export function judgeFailure(code: number, stdout: string, stderr: string, e = e
   said = said.replace(/\s+/g, ' ').slice(0, 240)
   const given = e.CLAUDE_CODE_OAUTH_TOKEN ? 'CLAUDE_CODE_OAUTH_TOKEN' : e.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : undefined
   const failed = code === 0 ? 'claude gave no verdict' : `claude exited ${code}`
+  if (TOO_OLD.test(said)) return `Claude Code is too old where this check ran: update it, it can't keep the judge to the asset's files (${failed}: ${said})`
   if (!given && (!said || SIGN_IN.test(said)))
     return `claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`) or ANTHROPIC_API_KEY there (${failed}${said ? `: ${said}` : ''})`
   if (given && SIGN_IN.test(said)) return `claude refused the sign-in in ${given} (${failed}: ${said})`
@@ -567,8 +589,29 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   const missing = unreadable(ctx, check.pages.length, pages.length)
   if (missing) return { state: 'error', reason: 'prerequisite', evidence: missing }
 
+  const allowed = await access(ctx.asset.path).catch((error: Error) => error.message)
+  if (typeof allowed === 'string')
+    return {
+      state: 'error',
+      reason: 'prerequisite',
+      evidence: `${ctx.asset.path ? `the checkout ${ctx.asset.path} can't be read` : "the judge's empty folder couldn't be made"}: ${allowed}`,
+    }
+  try {
+    return await asked(check, ctx, pages, allowed, maxUsd)
+  } finally {
+    await allowed.done()
+  }
+}
+
+/** The call itself, in the folder and with the reads `access` gave it, and its answer held to what it was shown. */
+async function asked(
+  check: AiCheck,
+  ctx: Context,
+  pages: { url: string; fields: Fields }[],
+  { cwd, root, args: reads }: { cwd: string; root: string; args: string[] },
+  maxUsd?: number,
+): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
-  const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
   const claude = env().STANDARDS_CLAUDE_BIN
   const args = [
     claude,
@@ -584,11 +627,11 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   ]
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
-    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
-    const isolated = ['--setting-sources', 'user', '--strict-mcp-config']
-    proc = Bun.spawn([...args, '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...isolated, '--no-session-persistence'], {
+    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: --restricted loads no settings file.
+    proc = Bun.spawn([...args, ...reads, '--strict-mcp-config', '--no-session-persistence'], {
       cwd,
-      env: judgeEnv(),
+      // an `@path` a page holds stays text, from Claude Code 2.1.299; before it, --restricted alone keeps it to the asset's files
+      env: { ...judgeEnv(), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
       // on stdin: the pages make the prompt long
       stdin: new Blob([prompt(check, ctx, pages, nonce)]),
       stdout: 'pipe',
@@ -598,12 +641,12 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
     return { state: 'error', reason: 'prerequisite', evidence: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
   }
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
-  if (code !== 0) return { state: 'error', reason: 'error', evidence: judgeFailure(code, stdout, stderr) }
+  if (code !== 0) return { state: 'error', reason: TOO_OLD.test(stderr) ? 'prerequisite' : 'error', evidence: judgeFailure(code, stdout, stderr) }
   const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict; total_cost_usd?: number }
   // paid for whatever the verdict: a judge that gave none still cost its turns
   const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
   if (output.is_error || !output.structured_output) return { state: 'error', reason: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
-  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
+  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source, root) : []
   const outcome = verdictOf(
     output.structured_output,
     pages.map(page => page.fields),
@@ -617,16 +660,30 @@ const MAX_SOURCE_BYTES = 1_000_000
 /** The docs an AI check of a checkout points its judge to, read when the judge doesn't name the file it quoted. */
 const DOCS = ['README.md', 'AGENTS.md', 'CLAUDE.md']
 
-/** The repository a checkout folder belongs to: the nearest folder up with a `.git`, or the folder itself. */
+/**
+ * The repository a checkout folder belongs to: the nearest folder up with a `.git`, if it tracks files in this one, or
+ * the folder itself. The judge may read all of it, so never the user's home or a folder above it (a dotfiles repo).
+ */
 async function repoRoot(dir: string) {
+  // a service user's home may not exist
+  const home = await realpath(homedir()).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return homedir()
+    throw error
+  })
   for (let at = dir; ; at = dirname(at)) {
-    if (
-      await stat(join(at, '.git')).then(
-        () => true,
-        () => false,
-      )
+    const found = await stat(join(at, '.git')).then(
+      () => true,
+      () => false,
     )
-      return at
+    if (found) {
+      if (at === dir || !relative(at, home).startsWith('..')) return dir
+      // the repo's own config may name a program for fsmonitor
+      const tracked = await exec(['git', '-c', 'core.fsmonitor=false', 'ls-files', '--', `:(literal)${relative(at, dir)}`], { cwd: at, timeoutMs: 30_000 })
+      // a git that couldn't answer isn't a "no": without the root's docs the judge would fail what they say
+      if (tracked.code !== 0)
+        throw new Error(`git couldn't say whether ${at} tracks it: ${tracked.timedOut ? 'no answer in 30 s' : tracked.stderr.trim() || `exit ${tracked.code}`}`)
+      return tracked.stdout ? at : dir
+    }
     if (dirname(at) === at) return dir
   }
 }
@@ -635,14 +692,14 @@ async function repoRoot(dir: string) {
  * The files of the checkout a judge's quote may come from: the one it named in `source`, taken from the folder checked
  * (an app folder, say) or from the repository's root, and the docs at both. Only files inside the repository are read.
  */
-export async function checkoutFiles(dir: string, source: string | undefined) {
+export async function checkoutFiles(dir: string, source: string | undefined, repo?: string) {
   let base: string
   try {
     base = await realpath(dir)
   } catch {
     return []
   }
-  const root = await repoRoot(base)
+  const root = repo ?? (await repoRoot(base))
   const named = source?.trim()
   const candidates = [
     ...(named ? [resolvePath(base, named), resolvePath(root, named)] : []),

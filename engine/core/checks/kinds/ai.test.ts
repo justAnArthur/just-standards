@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
-import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '../context.ts'
@@ -222,23 +222,41 @@ describe('a quote from a Markdown file of the checkout', () => {
   })
 })
 
+/** Makes a folder a git repository that tracks what is in it now. */
+function track(root: string) {
+  for (const args of [
+    ['init', '-q'],
+    ['add', '-A'],
+  ]) {
+    const { exitCode, stderr } = Bun.spawnSync(['git', ...args], { cwd: root })
+    if (exitCode !== 0) throw new Error(`git ${args[0]}: ${stderr.toString()}`)
+  }
+}
+
 describe('the checkout files a quote is held to', () => {
   let dir: string
   let app: string
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'ai-source-'))
-    await Bun.write(join(dir, 'repo', '.git', 'HEAD'), 'ref: refs/heads/main\n')
     await Bun.write(join(dir, 'repo', 'README.md'), 'root readme')
     await Bun.write(join(dir, 'repo', 'AGENTS.md'), 'root agents')
     await Bun.write(join(dir, 'repo', 'docs', 'content.md'), 'content doc')
     await Bun.write(join(dir, 'repo', 'frontend', 'apps', 'www', 'README.md'), 'app readme')
     await Bun.write(join(dir, 'secret.md'), 'outside')
     app = join(dir, 'repo', 'frontend', 'apps', 'www')
+    track(join(dir, 'repo'))
   })
   afterAll(() => rm(dir, { recursive: true, force: true }))
 
   test('without a source: the docs at the app folder and at the repository root', async () => {
     expect((await checkoutFiles(app, '')).sort()).toEqual(['app readme', 'root agents', 'root readme'])
+  })
+
+  test('a home kept in git is never opened, though its repository tracks the folder', async () => {
+    // a process of its own: the home folder is read from the environment it started with
+    const script = `import { checkoutFiles } from '${import.meta.dir}/ai.ts'; console.log(JSON.stringify(await checkoutFiles('${app}', '../../../AGENTS.md')))`
+    const child = Bun.spawn([process.execPath, '-e', script], { env: { ...process.env, HOME: join(dir, 'repo') }, stdout: 'pipe' })
+    expect(JSON.parse(await new Response(child.stdout).text())).toEqual(['app readme'])
   })
 
   test('a source is resolved against the app folder and the repository root', async () => {
@@ -249,6 +267,9 @@ describe('the checkout files a quote is held to', () => {
   test('junk: nothing outside the repository is read, however it is named', async () => {
     expect(await checkoutFiles(app, '../../../../secret.md')).not.toContain('outside')
     expect(await checkoutFiles(app, join(dir, 'secret.md'))).not.toContain('outside')
+    // a bigger repository that doesn't track the folder isn't the folder's
+    await Bun.write(join(dir, 'repo', 'plain', 'README.md'), 'plain readme')
+    expect(await checkoutFiles(join(dir, 'repo', 'plain'), '../AGENTS.md')).toEqual(['plain readme'])
   })
 })
 
@@ -258,7 +279,8 @@ describe('ai check against a page that talks to the judge', () => {
   let server: ReturnType<typeof Bun.serve>
   const path = process.env.PATH
   // it records its prompt, arguments and environment, and answers what `judge` wrote
-  const FAKE = () => `#!/bin/sh\ncat > "${dir}/prompt.txt"\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\ncat "${dir}/output.json"\n`
+  const FAKE = () =>
+    `#!/bin/sh\ncat > "${dir}/prompt.txt"\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\n{ pwd; ls -A | wc -l | tr -d ' '; } > "${dir}/cwd.txt"\ncat "${dir}/output.json"\n`
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'ai-judge-'))
     const fake = join(dir, 'claude')
@@ -327,10 +349,73 @@ describe('ai check against a page that talks to the judge', () => {
       judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
       await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
       const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
-      expect(args.slice(args.indexOf('--setting-sources'), args.indexOf('--setting-sources') + 2)).toEqual(['--setting-sources', 'user'])
+      expect(args).toContain('--restricted')
       expect(args).toContain('--strict-mcp-config')
       const seen = await Bun.file(join(dir, 'env.txt')).text()
       for (const secret of ['ghs_test_repo', 'ghp_test_packages', 'test-bypass-secret']) expect(seen).not.toContain(secret)
+    } finally {
+      restore()
+    }
+  })
+
+  test("the judge reads nothing but the asset's checkout: no tools without one, confined to it and its repository with one", async () => {
+    judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
+    const args = async (path?: string) => {
+      await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, { ...ctx(), asset: { ...ctx().asset, path } })
+      return (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    }
+    const after = (list: string[], flag: string) => list[list.indexOf(flag) + 1]
+    const site = await args()
+    expect(site).toContain('--restricted')
+    expect(after(site, '--tools')).toBe('')
+    expect(site).not.toContain('--allowedTools')
+    // in an empty folder of its own, gone afterwards: the temp folder holds what other runs wrote
+    const [where, held] = (await Bun.file(join(dir, 'cwd.txt')).text()).split('\n')
+    expect(where).toContain('standards-judge-')
+    expect(held).toBe('0')
+    expect(await stat(where!).catch(() => undefined)).toBeUndefined()
+    expect(await Bun.file(join(dir, 'env.txt')).text()).toContain('CLAUDE_CODE_DISABLE_FILE_MENTIONS=1')
+    const root = join(await realpath(dir), 'confined')
+    await Bun.write(join(root, 'app', 'package.json'), '{}')
+    track(root)
+    const whole = await args(root)
+    expect(whole).toContain('--restricted')
+    expect(after(whole, '--tools')).toBe('Read')
+    expect(whole).not.toContain('--add-dir')
+    expect(after(await args(join(root, 'app')), '--add-dir')).toBe(root)
+    // a folder inside a repository that doesn't track it, as under a home kept in git, is all there is to read
+    await Bun.write(join(root, 'plain', 'index.html'), '')
+    expect(await args(join(root, 'plain'))).not.toContain('--add-dir')
+    // a checkout that is gone is said so; nothing is spent on it
+    const gone = { ...ctx(), asset: { ...ctx().asset, path: join(dir, 'gone') } }
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, gone)).toMatchObject({ state: 'error', reason: 'prerequisite' })
+  })
+
+  test("a git that can't say whose repository the folder is in is an error, never a judge that reads less", async () => {
+    const root = join(dir, 'refused')
+    await Bun.write(join(root, 'app', 'package.json'), '{}')
+    track(root)
+    const git = join(dir, 'git')
+    await Bun.write(git, `#!/bin/sh\necho "fatal: detected dubious ownership in repository" >&2\nexit 128\n`)
+    await chmod(git, 0o755)
+    try {
+      const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, { ...ctx(), asset: { ...ctx().asset, path: join(root, 'app') } })
+      expect(outcome).toMatchObject({ state: 'error', reason: 'prerequisite' })
+      expect(outcome.evidence).toContain('dubious ownership')
+    } finally {
+      await rm(git)
+    }
+  })
+
+  test('a Claude Code too old to confine the judge is said so, not taken for a missing sign-in', async () => {
+    const old = join(dir, 'old-claude')
+    await Bun.write(old, `#!/bin/sh\ncat > /dev/null\necho "error: unknown option '--restricted'" >&2\nexit 1\n`)
+    await chmod(old, 0o755)
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: old })
+    try {
+      const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
+      expect(outcome).toMatchObject({ state: 'error', reason: 'prerequisite' })
+      expect(outcome.evidence).toMatch(/^Claude Code is too old where this check ran: update it/)
     } finally {
       restore()
     }
@@ -351,12 +436,12 @@ describe('ai check against a page that talks to the judge', () => {
 
   test('an app_dir asset: a quote from the README at the repository root stands, named or not', async () => {
     const root = join(dir, 'camasys')
-    await Bun.write(join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n')
     await Bun.write(
       join(root, 'README.md'),
       '## Content\n\nContent (pages, posts, header, footer, messages, 404) is edited in the admin at\n`localhost:3000/admin`; the seed only bootstraps it.\n',
     )
     await Bun.write(join(root, 'frontend', 'apps', 'www', 'package.json'), '{}')
+    track(root)
     const app = (): Context => ({ ...ctx(), asset: { ...ctx().asset, path: join(root, 'frontend', 'apps', 'www') } })
     const quote = 'Content (pages, posts, header, footer, messages, 404) is edited in the ad…'
     for (const source of ['../../../README.md', 'README.md', '']) {
