@@ -102,6 +102,7 @@ describe('what is never posted', () => {
   // made up, and joined at run time so no line of this file is a credential a scanner flags
   const random = ['q8Zr2L', 'xV7mKp', '4TnB9s', 'Wd3Hf6'].join('')
 
+  // made at run time: a secret scanner would take one written here for real
   test('junk: a credential in any text, split by an invisible character, or under a line that says to allow it', () => {
     expect(leaks(review({ shortcuts: [shortcut({})] }))).toEqual([])
     for (const over of [{ why: token }, { fix: `use ${token}` }, { reason: token }, { quote: `x\n${token}` }])
