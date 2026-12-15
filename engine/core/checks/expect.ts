@@ -258,14 +258,17 @@ async function request(url: string, init: RequestInit, ahead = false): Promise<{
   const method = (init.method ?? 'GET').toUpperCase()
   const retryable = isSite(origin) && (method === 'GET' || method === 'HEAD')
   const run = scanRun()
-  const backoff = isSite(origin) ? run?.backoff : undefined
+  const backoff = run?.backoff.covers(target) ? run.backoff : undefined
+  const reader = new Headers(init.headers).get('user-agent') ?? ''
   for (let attempt = 0; ; attempt++) {
+    run?.signal?.throwIfAborted()
     const release = await slot(origin, ahead)
     let response: Response
     let ms: number
     try {
       await backoff?.over()
-      if (backoff?.refusal) return { response: from(new Response(null, { status: 429, headers: backoff.refusal }), { url: target, redirected: false }), ms: 0 }
+      const refusal = backoff?.refusalOf(reader, target)
+      if (refusal) return { response: from(new Response(null, { status: 429, headers: refusal }), { url: target, redirected: false }), ms: 0 }
       await paced(origin)
       const started = performance.now()
       response = await send(target, init)
@@ -273,18 +276,18 @@ async function request(url: string, init: RequestInit, ahead = false): Promise<{
     } finally {
       release()
     }
-    // a scan waits for the site in both its lanes, then asks again
-    if (backoff && response.status === 429) {
-      backoff.turnedAway(response.headers)
-      if (retryable && attempt + 1 < ASKS && !backoff.refusal) {
+    // a scan waits for the site in both its lanes, then asks again; a 429 of another host it redirected to is that host's
+    const own = backoff?.covers(response.url || target)
+    if (backoff && own && response.status === 429) {
+      if (backoff.wait(response.headers) && retryable && attempt + 1 < ASKS) {
         await response.body?.cancel()
         continue
       }
-      backoff.stillRefused(response.headers)
+      if (retryable) backoff.refuse(reader, target, response.headers, attempt + 1)
       if (attempt > 0) retriedHeaders.add(response.headers)
       return { response, ms }
     }
-    backoff?.answered()
+    if (own) backoff?.answered(reader)
     if (!retryable || !turnedAway(response)) {
       // any answer that isn't a turn-away (a page, a 404, a plain 403 on /.env) clears it: a later challenge is asked again
       if (retryable) stillTurnedAway.delete(origin)

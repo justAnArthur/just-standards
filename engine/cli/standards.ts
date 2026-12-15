@@ -12,6 +12,8 @@ import {
   notApplicable,
   runCheck,
   scan,
+  MAX_SECONDS,
+  within,
   scannable,
   tally,
   SelectionError,
@@ -624,9 +626,17 @@ function scanLimit() {
   const given = flags['max-seconds']
   if (given === undefined) return undefined
   const seconds = Number(given)
-  if (!given.trim() || !Number.isFinite(seconds) || seconds <= 0) throw new RunError(`--max-seconds needs a number of seconds over 0, not "${given}"`)
+  if (!given.trim() || !(seconds > 0 && seconds <= MAX_SECONDS))
+    throw new RunError(`--max-seconds needs a number of seconds over 0, at most ${MAX_SECONDS}, not "${given}"`)
   const left = () => Math.max(0, seconds * 1000 - performance.now())
-  return { left, signal: AbortSignal.timeout(left()) }
+  const controller = new AbortController()
+  const { promise: up, resolve } = Promise.withResolvers<void>()
+  // the command exits by itself once it has printed: this timer needn't be cleared
+  setTimeout(() => {
+    controller.abort()
+    resolve()
+  }, left())
+  return { left, up, signal: controller.signal }
 }
 
 /**
@@ -638,7 +648,7 @@ async function scanUrl(url: string | undefined) {
   if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>]')
   const limit = scanLimit()
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
-  await scannable(url).catch(error => {
+  await (limit ? within(limit.up, url) : scannable(url)).catch(error => {
     throw new RunError((error as Error).message)
   })
   if (!json) console.log(`\n${url}`)

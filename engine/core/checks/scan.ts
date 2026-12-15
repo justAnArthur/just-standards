@@ -7,7 +7,7 @@ import { type AiBudget, budgetFromEnv } from './budget.ts'
 import { type CellState, checkCell, resultFor, type Tally, tally } from './cells.ts'
 import { jurisdictionOf, type JurisdictionFound } from './features.ts'
 import { scannable } from '../guard/index.ts'
-import { inScan, ScanRun } from './scan-run.ts'
+import { Bill, inScan, ScanRun } from './scan-run.ts'
 import { hostOf } from './web/index.ts'
 
 /** The model AI-judged items run on in an anonymous scan (R6). */
@@ -75,56 +75,74 @@ const loadsPages = (item: LoadedItem) => item.check.kind === 'browser'
 
 const OUT_OF_TIME = "the scan's time ran out before this check finished"
 
-/** Fires `signal` and resolves `up` after `ms`, at once when it isn't more than 0; undefined without a limit. */
-function timeLimit(ms: number | undefined) {
-  if (ms === undefined) return undefined
+/** The longest time limit: a timer holds no more milliseconds, and fires at once beyond. */
+export const MAX_SECONDS = Math.floor((2 ** 31 - 1) / 1000)
+
+/** Fires `signal` after `ms`, at once when it isn't more than 0; `gone` resolves when what it stopped has had its time to wind down. */
+function timeLimit(ms: number) {
   const controller = new AbortController()
   const { promise: up, resolve } = Promise.withResolvers<undefined>()
   const end = () => {
     controller.abort(new Error(OUT_OF_TIME))
     resolve(undefined)
   }
+  const endsAt = performance.now() + ms
   const timer = ms > 0 ? setTimeout(end, ms) : undefined
   if (ms <= 0) end()
-  return { signal: controller.signal, endsAt: performance.now() + ms, up, clear: () => clearTimeout(timer) }
+  const gone = up.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)
+  return { signal: controller.signal, endsAt, up, gone, clear: () => clearTimeout(timer) }
+}
+
+/**
+ * The address to scan (`scannable`), or `url` itself when `up` comes first: a resolver that hangs doesn't hold the scan
+ * past its time, and with the time up nothing is asked of the address.
+ */
+export async function within(up: Promise<unknown>, url: string) {
+  const found = await Promise.race([scannable(url), up.then(() => undefined)])
+  return found ?? new URL(url).href
 }
 
 /** Scans `url` with every anonymous item: results handed to `onResult` as they land, the summary at the end. */
 export async function scan(url: string, options: ScanOptions = {}): Promise<ScanSummary> {
-  const started_at = new Date().toISOString()
-  const started = performance.now()
   const { maxSeconds } = options
-  if (maxSeconds !== undefined && !(Number.isFinite(maxSeconds) && maxSeconds >= 0))
-    throw new RangeError(`maxSeconds is ${maxSeconds}, not a number of seconds`)
-  const target = await scannable(url)
+  if (maxSeconds !== undefined && !(maxSeconds >= 0 && maxSeconds <= MAX_SECONDS))
+    throw new RangeError(`maxSeconds is ${maxSeconds}, not a number of seconds up to ${MAX_SECONDS}`)
+  const limit = maxSeconds === undefined ? undefined : timeLimit(maxSeconds * 1000)
+  try {
+    return await scanWithin(limit, url, options)
+  } finally {
+    limit?.clear()
+  }
+}
+
+async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: string, options: ScanOptions): Promise<ScanSummary> {
+  const started_at = new Date().toISOString()
+  const target = await (limit ? within(limit.up, url) : scannable(url))
   const packs = options.packs ?? (await loadPacks([BUNDLED_PACKS]))
   const items = scanItems(packs)
   const asset: Asset = { id: 'site', kind: 'website', url: target }
   const business: Business = { id: 'scan', name: hostOf(target), assets: [asset], packs: [...packs.keys()], waivers: [] }
   const ai = { model: SCAN_MODEL, budget: options.budget ?? budgetFromEnv() }
 
-  const limit = timeLimit(maxSeconds === undefined ? undefined : maxSeconds * 1000 - (performance.now() - started))
-  const run = new ScanRun(limit?.signal, limit?.endsAt)
+  const run = new ScanRun({ url: target, signal: limit?.signal, endsAt: limit?.endsAt })
   const results: Result[] = []
   const unfinished: string[] = []
-  const outOfTime = (item: LoadedItem, ms: number) => {
-    unfinished.push(item.key)
-    return resultFor(business, { asset, item }, { state: 'error', reason: 'error', evidence: OUT_OF_TIME }, ms)
-  }
-  /** The checks the limit stopped, until they have wound down. */
-  const stopping = new Set<Promise<unknown>>()
-  const measure = async (item: LoadedItem) => {
-    if (limit?.signal.aborted) return outOfTime(item, 0)
+  const measure = async (item: LoadedItem): Promise<Result> => {
+    const bill = new Bill()
     const began = performance.now()
-    const checking = inScan(run, () => checkCell(business, { asset, item }, undefined, { ai }))
-    if (!limit) return checking
-    const result = await Promise.race([checking, limit.up]).catch(error => {
+    const outOfTime = () => {
+      unfinished.push(item.key)
+      return { ...resultFor(business, { asset, item }, { state: 'error', reason: 'time', evidence: OUT_OF_TIME }, performance.now() - began), ...bill.costs }
+    }
+    if (limit?.signal.aborted) return outOfTime()
+    const checking = inScan(run, () => checkCell(business, { asset, item }, undefined, { ai }), bill)
+    if (!limit) return { ...(await checking), ...bill.costs }
+    // at the limit a check gets a moment to wind down: its pages closed, its judge stopped and what that cost known
+    const result = await Promise.race([checking, limit.gone]).catch(error => {
       if (!limit.signal.aborted) throw error
     })
     // a check that ends once the time is up may have been cut short on the way: what it says isn't a measure
-    if (result && !limit.signal.aborted) return result
-    stopping.add(checking.catch(() => {}))
-    return outOfTime(item, performance.now() - began)
+    return result && !limit.signal.aborted ? { ...result, ...bill.costs } : outOfTime()
   }
   const lane = async (queue: LoadedItem[]) => {
     const worker = async () => {
@@ -137,7 +155,6 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
   }
   await Promise.all([lane(items.filter(item => !loadsPages(item))), lane(items.filter(loadsPages))])
-  if (stopping.size) await Promise.race([Promise.all(stopping), Bun.sleep(WIND_DOWN_MS)])
 
   // a stricter item that is met makes the looser ones it implies not applicable
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
@@ -152,8 +169,7 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
   })
   // read from the home page the checks read; with the time up and no home page read, unknown
   const detecting = inScan(run, () => jurisdictionOf(asset))
-  const jurisdiction = await (limit ? Promise.race([detecting, limit.up.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
-  limit?.clear()
+  const jurisdiction = await (limit ? Promise.race([detecting, limit.gone.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
   return {
     url: target,
     started_at,

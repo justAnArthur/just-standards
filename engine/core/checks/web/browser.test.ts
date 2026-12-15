@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { canLaunch, capture, closeBrowser, visit } from './browser.ts'
+import { canLaunch, capture, closeBrowser, sharedBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -175,6 +175,16 @@ describe.skipIf(!available)('browser check', () => {
   test('a missing page fails', async () => {
     expect(await run({ kind: 'browser', pages: ['/gone'], expect: [{ console: {} }] })).toMatchObject({ state: 'fail', evidence: '/gone answered 404' })
   })
+})
+
+test.skipIf(!available)("a browser a script drives itself isn't closed by an earlier visit's idle wait", async () => {
+  await visit(`${base}/`, { viewport: 'desktop' })
+  const shared = await sharedBrowser()
+  const context = await shared.newContext()
+  // longer than the idle wait
+  await Bun.sleep(2500)
+  expect(shared.isConnected()).toBe(true)
+  await context.close()
 })
 
 describe.skipIf(!available)('capture', () => {

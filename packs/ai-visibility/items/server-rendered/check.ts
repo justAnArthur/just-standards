@@ -219,7 +219,7 @@ export default async function serverRendered(visits: Visit[], { asset }: Context
     const known = pages.find(page => sameUrl(page.final, visit.final) || sameUrl(page.url, visit.url))
     const servedHtml =
       known?.sent ??
-      (await get(visit.final).then(
+      (await get(visit.final, { cache: 'no-store' }).then(
         response => response.text(),
         () => undefined,
       ))
@@ -247,7 +247,7 @@ const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.co
 /** A difference in what Googlebot and GPTBot get on the home page, or why it can't be told. */
 async function crawlersNote(url: string) {
   try {
-    const response = await get(url, { headers: { 'user-agent': GOOGLEBOT } })
+    const response = await get(url, { headers: { 'user-agent': GOOGLEBOT }, cache: 'no-store' })
     await response.body?.cancel()
     if (response.status !== 200 || challenged(response))
       return `the home page answers ${response.status} to Googlebot's user agent from the checker's address, so what crawlers get wasn't compared`

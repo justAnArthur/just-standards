@@ -1,7 +1,7 @@
 // `standards scan <url> --json` outputs the frozen v1 scan result contract the website is designed from
 // (engine/contract/sample-result.md): the sample is the golden for its structure, keys and types, and the rules it states.
 import { afterAll, expect, test } from 'bun:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
@@ -168,16 +168,65 @@ test('standards scan --max-seconds prints the whole v1 result soon after the lim
     expect(result.summary).toMatchObject({ met: 0, of: 0, couldnt_measure: result.findings.length })
     const unfinished = result.findings.filter(finding => finding.evidence === "the scan's time ran out before this check finished")
     expect(unfinished.length).toBeGreaterThan(50)
-    for (const finding of unfinished) expect(finding.reason).toBe('error')
+    for (const finding of unfinished) expect(finding.reason).toBe('time')
   } finally {
     hanging.stop(true)
     await rm(dir, { recursive: true, force: true })
   }
 }, 60_000)
 
+/** Runs a limited scan of a site nothing answers for, and checks it printed the whole result and ended soon after the limit. */
+async function endsInTime(args: string[], { env, preload }: { env: Record<string, string>; preload?: string }) {
+  const started = performance.now()
+  const command = ['bun', ...(preload ? ['--preload', preload] : []), CLI, 'scan', ...args, '--json', '--max-seconds', '5']
+  const base = { ...process.env, STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '' }
+  const proc = Bun.spawn(command, { stdout: 'pipe', stderr: 'ignore', env: { ...base, ...env } })
+  const stdout = await new Response(proc.stdout).text()
+  expect(await proc.exited).toBe(0)
+  // the limit, the winding down and the browser's closing; on a busy machine, some more
+  expect(performance.now() - started).toBeLessThan(22_000)
+  const result = JSON.parse(stdout) as ScanReport
+  expect(result.findings.length).toBeGreaterThan(50)
+  return result
+}
+
+test('--max-seconds holds when the browser hangs while it starts, screenshots included, and no browser is left behind', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-hang-'))
+  const quick = loopback({ fetch: () => new Response('<!doctype html><title>Acme</title><h1>Cars</h1>', { headers: { 'content-type': 'text/html' } }) })
+  try {
+    const browser = join(dir, 'chromium')
+    await Bun.write(browser, `#!/bin/sh\necho $$ >> "${dir}/pids"\nexec sleep 120\n`)
+    await chmod(browser, 0o755)
+    const env = { STANDARDS_PRIVATE_HOSTS: '*', STANDARDS_CHROMIUM: browser }
+    const result = await endsInTime([`http://localhost:${quick.port}/`, '--screenshot', join(dir, 'shots')], { env })
+    expect(result.findings.some(finding => finding.reason === 'time')).toBe(true)
+    const pids = (await Bun.file(join(dir, 'pids')).text()).trim().split('\n').map(Number)
+    expect(pids.length).toBeGreaterThan(0)
+    for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow()
+  } finally {
+    quick.stop(true)
+    await rm(dir, { recursive: true, force: true })
+  }
+}, 120_000)
+
+test('--max-seconds holds when the name lookup hangs: nothing is asked, and every check says the time ran out', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-dns-'))
+  try {
+    // a reserved name, so a stub that failed to hang would reach no site
+    const preload = join(dir, 'hang.ts')
+    await Bun.write(preload, "require('node:dns/promises').lookup = () => new Promise(() => {})\n")
+    const result = await endsInTime(['https://hangs.test/'], { env: { STANDARDS_PRIVATE_HOSTS: '' }, preload })
+    expect(result.url).toBe('https://hangs.test/')
+    expect(new Set(result.findings.map(finding => finding.reason))).toEqual(new Set(['time']))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}, 120_000)
+
 test('--max-seconds that is no number of seconds is refused', async () => {
-  for (const seconds of ['soon', '0', '-5', '']) {
-    const proc = Bun.spawn(['bun', CLI, 'scan', 'https://example.com', `--max-seconds=${seconds}`], { stdout: 'pipe', stderr: 'pipe' })
+  // the last is more than a timer holds: it would fire at once
+  for (const seconds of ['soon', '0', '-5', '', '2147484']) {
+    const proc = Bun.spawn(['bun', CLI, 'scan', 'https://hangs.test', `--max-seconds=${seconds}`], { stdout: 'pipe', stderr: 'pipe' })
     expect(await proc.exited).toBe(1)
     expect(await new Response(proc.stderr).text()).toContain('--max-seconds needs a number of seconds over 0')
   }

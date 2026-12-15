@@ -34,7 +34,8 @@ export function unknownUrls(site: string) {
 async function homeProblem(site: string): Promise<string | undefined> {
   let response: Response
   try {
-    response = await get(site)
+    // asked now, beside the unknown URLs: an answer from earlier in a scan doesn't say whether the host refuses the checker
+    response = await get(site, { cache: 'no-store' })
   } catch (error) {
     return `the home page ${site} did not answer (${(error as Error).message})`
   }

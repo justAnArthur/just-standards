@@ -173,7 +173,7 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string, 
 }
 
 /** A cell's outcome as the result to save or hand on. */
-export function resultFor(business: Business, { asset, item }: Cell, { state, evidence, reason, cost_usd }: Outcome, ms: number): Result {
+export function resultFor(business: Business, { asset, item }: Cell, { state, evidence, reason, cost_usd, unreported_usd }: Outcome, ms: number): Result {
   return {
     business: business.id,
     asset: asset.id,
@@ -184,6 +184,7 @@ export function resultFor(business: Business, { asset, item }: Cell, { state, ev
     checked_at: new Date().toISOString(),
     ms: Math.round(ms),
     ...(cost_usd ? { cost_usd } : {}),
+    ...(unreported_usd ? { unreported_usd } : {}),
     ...(reason ? { reason } : {}),
   }
 }

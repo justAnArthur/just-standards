@@ -71,6 +71,8 @@ export interface JudgeOptions {
   maxUsd?: number
   /** stops it, and what it started, when aborted */
   signal?: AbortSignal
+  /** how long it then has to end by itself before it is killed */
+  graceMs?: number
 }
 
 /** What a judge cost is paid whatever its verdict: a judge that gave none still cost its turns. */
@@ -134,9 +136,10 @@ export async function judgeBin(): Promise<{ bin: string } | { refused: string }>
  * One judge's structured answer, or why there is none (not installed, not signed in, no answer). Throws when claude
  * exits 0 with something that isn't its JSON: what that cost is unknown, so the caller must not book it as nothing.
  */
-export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal }: JudgeOptions): Promise<Judged<T>> {
+export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal, graceMs }: JudgeOptions): Promise<Judged<T>> {
   const claude = await judgeBin()
   if ('refused' in claude) return { ok: false, reason: 'prerequisite', error: claude.refused }
+  if (signal?.aborted) return { ok: false, reason: 'error', error: 'stopped before it was asked', reported_usd: 0 }
   const args = [claude.bin, '-p', '--model', model, '--output-format', 'json', '--json-schema', schema]
   if (effort) args.push('--effort', effort)
   if (maxUsd !== undefined) args.push('--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6))
@@ -160,7 +163,7 @@ export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, promp
   } catch (error) {
     return { ok: false, reason: 'prerequisite', error: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
   }
-  const { stdout, stderr, code } = await supervised(proc, { signal })
+  const { stdout, stderr, code } = await supervised(proc, { signal, graceMs })
   const { overBudget, ...reported } = told(stdout)
   const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
   if (code !== 0) return TOO_OLD.test(stderr) ? { ...failed, reason: 'prerequisite' } : failed

@@ -23,8 +23,9 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   - `prerequisite`: something the check needs is missing on the checker's side (an asset's url, repo or checkout; a secret;
     Claude Code; a PageSpeed Insights key; an incomplete item, such as an AI-judged one without `cost: model`).
   - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over HTTPS)
-    failed, or the AI judge's answer couldn't be relied on; or the scan's time ran out (`--max-seconds`) before the check
-    finished, which the evidence says.
+    failed, or the AI judge's answer couldn't be relied on.
+  - `time`: the scan's time limit (`--max-seconds`) ran out before the check finished; the checker's limit, not the site, and
+    not a check that broke. Only a scan given a limit has it.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).

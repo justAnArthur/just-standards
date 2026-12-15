@@ -122,7 +122,8 @@ async function robotsTxt(url: string) {
 
 async function fetchAs(url: string, ua?: string) {
   try {
-    const response = await get(url, ua ? { headers: { 'user-agent': ua } } : {})
+    // each a request of its own: they are compared, and say whether the host refuses the checker now
+    const response = await get(url, { ...(ua ? { headers: { 'user-agent': ua } } : {}), cache: 'no-store' })
     await response.body?.cancel()
     return { status: response.status, challenged: challenged(response) }
   } catch (error) {

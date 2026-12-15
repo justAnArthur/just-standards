@@ -5,13 +5,14 @@ import { challenged } from './firewall.ts'
 
 /**
  * The asset's home page, answering 200; else the error to return: no url, no answer, the host's firewall, or another
- * status. The body is left unread, for the check to read as text or bytes.
+ * status. The body is left unread, for the check to read as text or bytes. `init` goes to `get`: `cache: 'no-store'` for a
+ * check that compares it with other answers.
  */
-export async function homePage({ asset }: Pick<Context, 'asset'>): Promise<Response | Outcome> {
+export async function homePage({ asset }: Pick<Context, 'asset'>, init: RequestInit = {}): Promise<Response | Outcome> {
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   let response: Response
   try {
-    response = await get(asset.url)
+    response = await get(asset.url, init)
   } catch (error) {
     return { state: 'error', ...reasonOf(whyUnanswered(error)), evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }

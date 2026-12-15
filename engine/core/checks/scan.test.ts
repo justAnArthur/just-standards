@@ -135,7 +135,7 @@ describe('scan', () => {
     try {
       const ledger = join(dir, 'garbled')
       const summary = await scan(url, { packs, budget: dailyBudget({ usd: 1, ledger, callUsd: 0.02 }) })
-      expect(byItem(summary.results)['scanned/judged']!.state).toBe('error')
+      expect(byItem(summary.results)['scanned/judged']).toMatchObject({ state: 'error', unreported_usd: 0.02 })
       const day = new Date().toISOString().slice(0, 10)
       const lines = (await Bun.file(join(ledger, `${day}.jsonl`)).text()).trim().split('\n')
       expect(lines.map(line => JSON.parse(line).usd)).toEqual([0.02])

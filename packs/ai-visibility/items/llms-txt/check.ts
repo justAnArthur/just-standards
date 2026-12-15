@@ -95,7 +95,8 @@ async function softNotFound(origin: string) {
 /** What's wrong with a link of the file: it doesn't answer 200 on the site, or answers the home page or the not-found page. */
 async function linkProblem(url: string, home: string, missing: string | undefined) {
   try {
-    const response = await get(url)
+    // its body is held to the home page's, read for this check too
+    const response = await get(url, { cache: 'no-store' })
     if (challenged(response)) {
       await response.body?.cancel()
       return undefined
@@ -137,7 +138,7 @@ export function llmsCandidates(asset: string) {
  * least half the sections the home page's navigation has.
  */
 export default async function llmsTxt(ctx: Context): Promise<Outcome> {
-  const page = await homePage(ctx)
+  const page = await homePage(ctx, { cache: 'no-store' })
   if (!(page instanceof Response)) return page
   const home = page.url || (ctx.asset.url as string)
   const homeHtml = await page.text()

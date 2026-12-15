@@ -132,7 +132,8 @@ async function probe(base: string, { path, looks }: Probe): Promise<Answer> {
 export default async function exposedFiles({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   try {
-    const control = await get(asset.url)
+    // whether the host refuses the checker now: an answer from earlier in a scan doesn't say
+    const control = await get(asset.url, { cache: 'no-store' })
     await control.body?.cancel()
     const blocked = challenged(control)
     if (blocked) return { state: 'error', evidence: blocked }

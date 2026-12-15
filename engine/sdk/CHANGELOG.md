@@ -9,12 +9,22 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **A couldn't-measure finding in the v1 scan result gains an optional `reason` key, and `Reason` widens.** The key is
   additive to v1 (no v2), but a host that validates the result strictly (unknown keys refused, a zod `strictObject`)
   rejects every scan that has a couldn't-measure finding, which is almost every real scan, until it knows the key.
-  `Reason` (`Outcome.reason`, `Result.reason`) widens from `'budget' | 'jurisdiction'` to seven members, so an exhaustive
+  `Reason` (`Outcome.reason`, `Result.reason`) widens from `'budget' | 'jurisdiction'` to eight members, `time` (below) included, so an exhaustive
   `switch` over it stops type-checking.
   Upgrade step: before you upgrade, add `reason: CouldntMeasureReason.optional()` (from `just-standards/schema`) to the
   finding schema of any strict reader of `standards scan --json`, and handle `refused`, `unavailable`, `prerequisite` and
   `error` (beside `budget` and `jurisdiction`) in any exhaustive switch over `Reason`. Then read `reason === 'budget'`
   instead of matching the evidence's wording ("AI checks paused…").
+
+- **`CouldntMeasureReason` gains `time`**: a scan given a time limit ran out of it before the check finished. It is the
+  checker's limit: not the site refusing (`refused`, `unavailable`), and not a check that broke (`error`).
+  Upgrade step: a reader whose schema lists the reasons itself rejects a limited scan's result until it knows `time`; add it
+  before you pass `--max-seconds` or `maxSeconds`, and handle it in any exhaustive switch over `Reason`. One that uses the
+  enum from `just-standards/schema` gets it with the upgrade. A scan without a limit never has it.
+- **A result may carry `unreported_usd`** beside `cost_usd` (in `scan()`'s results and the `--stream` lines, not in the v1
+  result): the most that AI judges which never said their cost may have spent, because the time limit stopped them or
+  their answer couldn't be read. Upgrade step: a host that sums what scans spent adds both, and a strict reader of results
+  adds the optional key.
 
 - **AI-judged items need Claude Code 2.1.299 or later, and read only the checked asset.** With an older one such an item
   is `error` with the reason `prerequisite`, says to update Claude Code, and costs nothing. The judge loads none of Claude
@@ -32,12 +42,15 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   compared), pass `cache: 'no-store'`: `get(url, { cache: 'no-store' })`. `standards check`, a preview's re-checks and
   watches share nothing, as before.
 - **A scan waits when the site answers 429.** Every new request and page load of both lanes holds for its `Retry-After`,
-  then goes on; a check sees the 429 only when the site refuses on after that, or asks for more time than the scan has.
+  then goes on, for a third of the scan's time limit in all (two minutes without one). A check sees the 429 when its URL is
+  refused on after that, or asks for a longer wait than is left; that URL isn't asked for again. Only when the scanned page
+  is refused so, or three pages with none answered in between, do the checks left report `refused` without asking.
+- **`homePage(ctx, init?)`** passes `init` to `get`, for a check that compares the home page with another answer.
 
 ### Added
 
 - **`standards scan --max-seconds <n>`** and `maxSeconds` in `scan()`: what hasn't finished by then is `error` with the reason
-  `error` and says the scan's time ran out; the whole result still comes. `ScanSummary` lists those items as `unfinished`.
+  `time` and says the scan's time ran out; the whole result still comes. `ScanSummary` lists those items as `unfinished`.
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
   line looks like a secret, by rule id and never the value: a credential in its issuer's format, a database URL's password,
   and with `config` a high-entropy value under a credential's name. Moved from `security-source/tracked-secrets`, which
