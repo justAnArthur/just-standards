@@ -47,6 +47,7 @@ const shortPage = (markdown: string, main = `<main><header><h1>Roof boxes</h1></
     '/': (_: string, request: Request) => (/text\/markdown/.test(request.headers.get('accept') ?? '') ? markdownResponse(markdown) : framed(main)),
   })
 const short = shortPage(md('Roof boxes', brief))
+const voidMain = shortPage(md('Roof boxes', brief), `<img role="main" src="/a.png" alt=""><main><h1>Roof boxes</h1><p>${brief}</p></main>`)
 // the cheapest hacks on it: a heading alone, the menu's words for every page, an app's shell with a loading message,
 // and a page without <main> whose text is in an article's own header
 const shortStubs = [
@@ -59,7 +60,7 @@ const shortStubs = [
 ]
 const unvaried = site({ '/': negotiated('Acme', copy, 'Accept-Encoding') })
 const none = site({ '/': page('Acme', copy), '/fleet': page('Fleet', fleet) })
-afterAll(() => [good, linked, stub, lies, short, ...shortStubs, unvaried, none].forEach(s => s.server.stop(true)))
+afterAll(() => [good, linked, stub, lies, short, voidMain, ...shortStubs, unvaried, none].forEach(s => s.server.stop(true)))
 
 test('Markdown by content negotiation, with Vary: Accept, passes', async () => {
   const outcome = await markdown(good.ctx())
@@ -81,6 +82,7 @@ test('junk: a stub, HTML served as Markdown, and negotiation without Vary: Accep
 
 test("a short page's Markdown is held to what the page itself says, not to its menu and footer", async () => {
   expect((await markdown(short.ctx())).state).toBe('pass')
+  expect((await markdown(voidMain.ctx())).state).toBe('pass')
 })
 
 test("junk: a short page's stub, the menu as Markdown, and an app's shell fail", async () => {

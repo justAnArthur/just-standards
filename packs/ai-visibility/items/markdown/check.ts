@@ -46,6 +46,8 @@ async function ownWords(html: string, onPage: Set<string>) {
     .on('nav, [role="navigation" i]', { element: element => void element.remove() })
     .on('main, [role="main" i]', {
       element(element) {
+        // `<img role="main">` has no end tag and no text
+        if (element.selfClosing || !element.canHaveContent) return
         // a layout and its page may each add a <main>: the outermost holds them all
         if (depth++ === 0) {
           element.prepend(` ${MAIN} `)
