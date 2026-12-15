@@ -31,13 +31,13 @@ const TOOLS = ['Read', 'Grep', 'Glob']
 async function access(path: string | undefined) {
   if (!path) {
     const cwd = await mkdtemp(join(tmpdir(), 'standards-judge-'))
-    return { cwd, args: ['--restricted', '--tools', ''], done: () => rm(cwd, { recursive: true, force: true }) }
+    return { cwd, root: cwd, args: ['--restricted', '--tools', ''], done: () => rm(cwd, { recursive: true, force: true }) }
   }
   // resolved, as checkoutFiles does; an app folder's docs may be at the repository's root
   const cwd = await realpath(expandHome(path))
   const root = await repoRoot(cwd)
   const args = ['--restricted', '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...(root === cwd ? [] : ['--add-dir', root])]
-  return { cwd, args, done: async () => {} }
+  return { cwd, root, args, done: async () => {} }
 }
 const MAX_TEXT_CHARS = 40_000
 const MAX_LINKS = 80
@@ -590,7 +590,12 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   if (missing) return { state: 'error', reason: 'prerequisite', evidence: missing }
 
   const allowed = await access(ctx.asset.path).catch((error: Error) => error.message)
-  if (typeof allowed === 'string') return { state: 'error', reason: 'prerequisite', evidence: `the checkout ${ctx.asset.path} can't be read: ${allowed}` }
+  if (typeof allowed === 'string')
+    return {
+      state: 'error',
+      reason: 'prerequisite',
+      evidence: `${ctx.asset.path ? `the checkout ${ctx.asset.path} can't be read` : "the judge's empty folder couldn't be made"}: ${allowed}`,
+    }
   try {
     return await asked(check, ctx, pages, allowed, maxUsd)
   } finally {
@@ -603,7 +608,7 @@ async function asked(
   check: AiCheck,
   ctx: Context,
   pages: { url: string; fields: Fields }[],
-  { cwd, args: reads }: { cwd: string; args: string[] },
+  { cwd, root, args: reads }: { cwd: string; root: string; args: string[] },
   maxUsd?: number,
 ): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
@@ -625,7 +630,7 @@ async function asked(
     // The checkout's own settings (hooks, permissions) and MCP servers would run its code: --restricted loads no settings file.
     proc = Bun.spawn([...args, ...reads, '--strict-mcp-config', '--no-session-persistence'], {
       cwd,
-      // an `@path` a page holds stays text: it is never replaced with that file
+      // an `@path` a page holds stays text, from Claude Code 2.1.299; before it, --restricted alone keeps it to the asset's files
       env: { ...judgeEnv(), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
       // on stdin: the pages make the prompt long
       stdin: new Blob([prompt(check, ctx, pages, nonce)]),
@@ -641,7 +646,7 @@ async function asked(
   // paid for whatever the verdict: a judge that gave none still cost its turns
   const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
   if (output.is_error || !output.structured_output) return { state: 'error', reason: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
-  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source) : []
+  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source, root) : []
   const outcome = verdictOf(
     output.structured_output,
     pages.map(page => page.fields),
@@ -660,7 +665,11 @@ const DOCS = ['README.md', 'AGENTS.md', 'CLAUDE.md']
  * the folder itself. The judge may read all of it, so never the user's home or a folder above it (a dotfiles repo).
  */
 async function repoRoot(dir: string) {
-  const home = await realpath(homedir())
+  // a service user's home may not exist
+  const home = await realpath(homedir()).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return homedir()
+    throw error
+  })
   for (let at = dir; ; at = dirname(at)) {
     const found = await stat(join(at, '.git')).then(
       () => true,
@@ -670,7 +679,10 @@ async function repoRoot(dir: string) {
       if (at === dir || !relative(at, home).startsWith('..')) return dir
       // the repo's own config may name a program for fsmonitor
       const tracked = await exec(['git', '-c', 'core.fsmonitor=false', 'ls-files', '--', `:(literal)${relative(at, dir)}`], { cwd: at, timeoutMs: 30_000 })
-      return tracked.code === 0 && tracked.stdout ? at : dir
+      // a git that couldn't answer isn't a "no": without the root's docs the judge would fail what they say
+      if (tracked.code !== 0)
+        throw new Error(`git couldn't say whether ${at} tracks it: ${tracked.timedOut ? 'no answer in 30 s' : tracked.stderr.trim() || `exit ${tracked.code}`}`)
+      return tracked.stdout ? at : dir
     }
     if (dirname(at) === at) return dir
   }
@@ -680,14 +692,14 @@ async function repoRoot(dir: string) {
  * The files of the checkout a judge's quote may come from: the one it named in `source`, taken from the folder checked
  * (an app folder, say) or from the repository's root, and the docs at both. Only files inside the repository are read.
  */
-export async function checkoutFiles(dir: string, source: string | undefined) {
+export async function checkoutFiles(dir: string, source: string | undefined, repo?: string) {
   let base: string
   try {
     base = await realpath(dir)
   } catch {
     return []
   }
-  const root = await repoRoot(base)
+  const root = repo ?? (await repoRoot(base))
   const named = source?.trim()
   const candidates = [
     ...(named ? [resolvePath(base, named), resolvePath(root, named)] : []),

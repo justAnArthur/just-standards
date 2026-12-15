@@ -391,6 +391,22 @@ describe('ai check against a page that talks to the judge', () => {
     expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, gone)).toMatchObject({ state: 'error', reason: 'prerequisite' })
   })
 
+  test("a git that can't say whose repository the folder is in is an error, never a judge that reads less", async () => {
+    const root = join(dir, 'refused')
+    await Bun.write(join(root, 'app', 'package.json'), '{}')
+    track(root)
+    const git = join(dir, 'git')
+    await Bun.write(git, `#!/bin/sh\necho "fatal: detected dubious ownership in repository" >&2\nexit 128\n`)
+    await chmod(git, 0o755)
+    try {
+      const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, { ...ctx(), asset: { ...ctx().asset, path: join(root, 'app') } })
+      expect(outcome).toMatchObject({ state: 'error', reason: 'prerequisite' })
+      expect(outcome.evidence).toContain('dubious ownership')
+    } finally {
+      await rm(git)
+    }
+  })
+
   test('a Claude Code too old to confine the judge is said so, not taken for a missing sign-in', async () => {
     const old = join(dir, 'old-claude')
     await Bun.write(old, `#!/bin/sh\ncat > /dev/null\necho "error: unknown option '--restricted'" >&2\nexit 1\n`)
