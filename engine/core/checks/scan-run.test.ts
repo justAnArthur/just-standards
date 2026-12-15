@@ -10,7 +10,7 @@ import { loopback } from '../../sdk/testing/loopback.ts'
 import { type Asset, BUNDLED_PACKS, type Business, loadPacks, type Result } from '../workspace/index.ts'
 import { dailyBudget, noBudget } from './budget.ts'
 import { checkCell } from './cells.ts'
-import { get, timed } from './expect.ts'
+import { checkedSite, get, timed } from './expect.ts'
 import { inScan, ScanRun } from './scan-run.ts'
 import { scan, scanItems } from './scan.ts'
 
@@ -36,6 +36,7 @@ const server = loopback({
   },
 })
 const url = `http://localhost:${server.port}`
+const refuse = (seconds: number) => new Response('slow down', { status: 429, headers: { 'retry-after': `${seconds}`, 'content-type': 'text/plain' } })
 const never = () => new Promise<Response>(() => {})
 
 const dirs: string[] = []
@@ -60,6 +61,13 @@ async function packOf(items: Record<string, { script?: string; check?: string; m
       )
   }
   return loadPacks([dir])
+}
+
+/** One bundled item, as a scan's only one. */
+const bundled = async (key: string) => {
+  const [id] = key.split('/') as [string]
+  const pack = (await loadPacks([BUNDLED_PACKS])).get(id)!
+  return new Map([[id, { ...pack, entries: pack.entries.filter(item => item.key === key) }]])
 }
 
 const free = { budget: noBudget('none') }
@@ -165,13 +173,6 @@ describe('sharing reads', () => {
 })
 
 describe('checks that ask twice, or ask for a control', () => {
-  /** One bundled item, as a scan's only one. */
-  const bundled = async (key: string) => {
-    const [id] = key.split('/') as [string]
-    const pack = (await loadPacks([BUNDLED_PACKS])).get(id)!
-    return new Map([[id, { ...pack, entries: pack.entries.filter(item => item.key === key) }]])
-  }
-
   test('security/csp meets a site whose nonce is new on every response, and not one whose nonce stays', async () => {
     let nonce = () => crypto.randomUUID().replaceAll('-', '')
     const strict = () => {
@@ -211,17 +212,19 @@ describe('lanes', () => {
   test.skipIf(!hasBrowser)(
     "a browser item runs while the others do: it doesn't wait for them, nor they for it",
     async () => {
-      // each of 8 plain items gets its answer only once a browser has asked for the home page, or gives up after 8 s
-      const { promise: visited, resolve: visit } = Promise.withResolvers<string>()
-      const opened = Promise.race([visited, Bun.sleep(8000).then(() => 'no browser came')])
+      // each of 8 plain items asks until a browser has come, or gives up after 8 s
+      let visited = false
       routes = {
         '/': request => {
-          if (/Chrome/.test(request.headers.get('user-agent') ?? '')) visit('a browser came')
+          visited ||= /Chrome/.test(request.headers.get('user-agent') ?? '')
           return page()
         },
-        '/wait': async () => new Response(await opened),
+        '/visited': () => new Response(String(visited)),
       }
-      const waiting = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`w${i}`, { script: `return pass(await (await get(at('/wait?${i}'))).text())` }]))
+      const script = `for (const until = Date.now() + 8000; Date.now() < until; await Bun.sleep(100))
+    if ((await (await get(at('/visited'), { cache: 'no-store' })).text()) === 'true') return pass('a browser came')
+  return pass('no browser came')`
+      const waiting = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`w${i}`, { script }]))
       const packs = await packOf({ ...waiting, seen: { check: '{ kind: browser, pages: [/], viewport: mobile, expect: [{ console: {} }] }' } })
       const { results } = await scan(url, { packs, ...free })
       expect(results.filter(result => result.item !== 'made/seen').map(result => result.evidence)).toEqual(Array(8).fill('a browser came'))
@@ -257,7 +260,6 @@ describe('a site that limits its visitors', () => {
   const readAll = (from: string) =>
     `for (const path of ${JSON.stringify(CRAWLED)}) if ((await get(at(path + '?${from}'))).status !== 200) throw new Error(path)\n  return pass('read')`
   const tab = (viewport: string, path: string) => ({ check: `{ kind: browser, pages: [${path}], viewport: ${viewport}, expect: [{ console: {} }] }` })
-  const refuse = (seconds: number) => new Response('slow down', { status: 429, headers: { 'retry-after': `${seconds}`, 'content-type': 'text/plain' } })
 
   test.skipIf(!hasBrowser)(
     'a 429 holds both lanes back for its Retry-After, then the scan goes on: every item is measured',
@@ -300,27 +302,72 @@ describe('a site that limits its visitors', () => {
     90_000,
   )
 
-  test('a site that refuses on after the waits is asked no more: refused, as the site said', async () => {
+  test('a site whose scanned page refuses on after the waits is asked no more: every check left is refused', async () => {
     const all = () => refuse(1)
     routes = { '/': all, ...Object.fromEntries(CRAWLED.map(path => [path, all])) }
-    const items = Object.fromEntries(CRAWLED.map((path, i) => [`r${i}`, { check: `{ kind: http, requests: [{ path: ${path}, expect: [{ select: h1 }] }] }` }]))
-    const { results } = await scan(url, { packs: await packOf(items), ...free, maxSeconds: 40 })
-    expect(new Set(results.map(result => `${result.state} ${result.reason}`))).toEqual(new Set(['error refused']))
+    const home = { script: 'return pass((await get(ctx.asset.url)).status)' }
+    const { results } = await scan(url, { packs: await packOf({ a: home, ...plain(8) }), ...free, maxSeconds: 60 })
+    for (const result of results.filter(result => result.item !== 'made/a')) expect(result).toMatchObject({ state: 'error', reason: 'refused' })
     // a few waits for the first ones, not one for every item
-    expect(asked.length).toBeLessThan(CRAWLED.length * 2)
-  }, 50_000)
+    expect(asked.length).toBeLessThan(20)
+  }, 70_000)
 
-  test("a wait longer than the scan has isn't waited, nor asked through", async () => {
-    const all = () => refuse(3600)
-    routes = { '/': all, ...Object.fromEntries(CRAWLED.map(path => [path, all])) }
-    const items = Object.fromEntries(CRAWLED.map((path, i) => [`r${i}`, { check: `{ kind: http, requests: [{ path: ${path}, expect: [{ select: h1 }] }] }` }]))
-    const started = performance.now()
-    const { results } = await scan(url, { packs: await packOf(items), ...free, maxSeconds: 20 })
-    expect(performance.now() - started).toBeLessThan(5000)
-    expect(new Set(results.map(result => result.reason))).toEqual(new Set(['refused']))
-    // three pages refused speak for the site; a fourth may be on its way by then
-    expect(asked.length).toBeLessThanOrEqual(4)
+  test("a scanned page that wants a longer wait than the scan has is asked once more, then nothing is; what isn't asked is no answer", async () => {
+    routes = { '/': () => refuse(3600) }
+    // each takes an error for something about the site, as checks do
+    const swallows = (state: string) => ({
+      script: `return get(at('/about')).then(response => pass(response.status), () => ({ state: '${state}', evidence: 'no answer' }))`,
+    })
+    const packs = await packOf({
+      a: { script: 'return pass((await get(ctx.asset.url)).status)' },
+      b: swallows('pass'),
+      c: swallows('fail'),
+      d: swallows('na'),
+      e: swallows('manual'),
+    })
+    const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
+    const [first, ...rest] = scanItems(packs)
+    const check = (item: typeof first) =>
+      inScan(run, () => checkCell(business, { asset, item: item! }, undefined, { ai: { model: 'none', budget: free.budget } }))
+    // the site's own answer, and the one more ask
+    expect(await check(first)).toMatchObject({ state: 'pass', evidence: '429' })
+    expect(times('GET /')).toBe(2)
+    for (const item of rest)
+      expect(await check(item)).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining("/about wasn't asked for again") })
+    expect(asked).toHaveLength(2)
   }, 30_000)
+
+  test("seo/robots doesn't take a robots.txt that wasn't asked for as one that isn't there", async () => {
+    routes = { '/': () => refuse(3600) }
+    const item = [...(await bundled('seo/robots')).values()].flatMap(pack => pack.entries)[0]!
+    const result = await inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), async () => {
+      checkedSite(url)
+      await get(url)
+      return checkCell(business, { asset, item })
+    })
+    expect(result).toMatchObject({ state: 'error', reason: 'refused' })
+    expect(times('GET /robots.txt')).toBe(0)
+  })
+
+  test.skipIf(!hasBrowser)(
+    'a site that refuses the browser alone is still read by plain requests, and the browser asks no more',
+    async () => {
+      routes = { '/': request => (/Chrome/.test(request.headers.get('user-agent') ?? '') ? refuse(3600) : page()) }
+      const packs = await packOf({
+        home: { check: '{ kind: http, requests: [{ path: /, expect: [{ select: h1 }] }] }' },
+        ...plain(4),
+        t1: look('/'),
+        t2: look('/', 'desktop'),
+        t3: look('/fleet'),
+      })
+      const { results } = await scan(url, { packs, ...free, maxSeconds: 40 })
+      const { t1, t2, t3, ...rest } = statesOf(results)
+      expect([t1, t2]).toEqual(['error refused', 'error refused'])
+      expect(['pass', 'error refused']).toContain(t3!)
+      expect(new Set(Object.values(rest))).toEqual(new Set(['pass']))
+    },
+    60_000,
+  )
 
   /** Items that read `/p0`… each with a plain request. */
   const plain = (count: number) =>
@@ -425,6 +472,62 @@ describe('a site that limits its visitors', () => {
   )
 })
 
+/** What reads the images, or the time they take: the rest of a scan must not notice that they are limited. */
+const READS_IMAGES = new Set([
+  'content/broken-images',
+  'content/no-console-errors',
+  'performance/image-dimensions',
+  'performance/lcp-image',
+  'performance/modern-images',
+  'performance/page-weight',
+  'performance/ttfb',
+])
+
+test.skipIf(!hasBrowser)(
+  'a full scan of a healthy site whose images are limited gives what it gives without the limit, with a Retry-After and without',
+  async () => {
+    const picture = Uint8Array.fromBase64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+    const IMAGES = Array.from({ length: 6 }, (_, i) => `/img/${i}`)
+    const PATHS = ['/', '/about', '/fleet', '/contact', '/prices']
+    const view = (path: string) =>
+      page(
+        `<nav>${PATHS.map(to => `<a href="${to}">Page ${to}</a>`).join(' ')}</nav><main><h1>Cars ${path}</h1><p>Book a car from ${path} in a minute, pick it up in town and bring it back when you are done.</p>${IMAGES.map(src => `<img src="${src}" alt="A car" width="20" height="20">`).join('')}</main>`,
+      )
+    const site = (image: () => Response) => {
+      routes = {
+        ...Object.fromEntries(PATHS.map(path => [path, () => view(path)])),
+        ...Object.fromEntries(IMAGES.map(path => [path, image])),
+        '/robots.txt': () => new Response(`User-agent: *\nAllow: /\nSitemap: ${url}/sitemap.xml`, { headers: { 'content-type': 'text/plain' } }),
+        '/sitemap.xml': () =>
+          new Response(`<urlset>${PATHS.map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`, {
+            headers: { 'content-type': 'application/xml' },
+          }),
+        '/nu': () => Response.json({ messages: [] }),
+      }
+      // the plain page answers any other path: here one that isn't there is
+      const known = routes
+      routes = new Proxy(known, { get: (_, path: string) => known[path] ?? (() => new Response('not found', { status: 404 })) })
+    }
+    const undo = setEnv({ STANDARDS_NU_URL: `${url}/nu`, STANDARDS_NU_GAP_MS: '0' })
+    const statesWith = async (image: () => Response) => {
+      site(image)
+      const { results } = await scan(url, free)
+      return Object.fromEntries(
+        results.filter(result => !READS_IMAGES.has(result.item)).map(({ item, state, reason }) => [item, reason ? `${state} ${reason}` : state]),
+      )
+    }
+    try {
+      const healthy = await statesWith(() => new Response(picture, { headers: { 'content-type': 'image/png' } }))
+      expect(Object.values(healthy).filter(state => state === 'pass').length).toBeGreaterThan(30)
+      expect(await statesWith(() => refuse(3600))).toEqual(healthy)
+      expect(await statesWith(() => new Response('slow down', { status: 429 }))).toEqual(healthy)
+    } finally {
+      undo()
+    }
+  },
+  400_000,
+)
+
 describe('a time limit', () => {
   const HANGS = { script: "return pass((await get(at('/hangs?' + ctx.item.id))).status)" }
 
@@ -481,7 +584,7 @@ describe('a time limit', () => {
       const packs = await packOf({ judged: { script: "return ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx)", model: true } })
       const summary = await scan(url, { packs, budget: dailyBudget({ usd: 1, ledger: join(dir, 'ledger'), callUsd: 0.02 }), maxSeconds: 3 })
       expect(summary.unfinished).toEqual(['made/judged'])
-      expect(summary.results[0]).toMatchObject({ reason: 'time', unreported_usd: 0.02 })
+      expect(summary.results[0]).toMatchObject({ reason: 'time', uncounted_usd: 0.02 })
       expect(summary.results[0]).not.toHaveProperty('cost_usd')
       // not paused: the budget had room
       expect(summary.paused).toEqual([])

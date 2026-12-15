@@ -21,10 +21,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   Upgrade step: a reader whose schema lists the reasons itself rejects a limited scan's result until it knows `time`; add it
   before you pass `--max-seconds` or `maxSeconds`, and handle it in any exhaustive switch over `Reason`. One that uses the
   enum from `just-standards/schema` gets it with the upgrade. A scan without a limit never has it.
-- **A result may carry `unreported_usd`** beside `cost_usd` (in `scan()`'s results and the `--stream` lines, not in the v1
-  result): the most that AI judges which never said their cost may have spent, because the time limit stopped them or
-  their answer couldn't be read. Upgrade step: a host that sums what scans spent adds both, and a strict reader of results
-  adds the optional key.
+- **A result may carry `uncounted_usd`** beside `cost_usd` (in `scan()`'s results and the `--stream` lines, not in the v1
+  result): the budget share of AI judges that never said what they cost, because the time limit stopped them or their
+  answer couldn't be read. It isn't part of `cost_usd`, unlike `unreported_usd` in a shortcut review's result, and no
+  strict ceiling: Claude Code can end over its limit by one response. Upgrade step: a host that sums what scans spent adds
+  both, and a strict reader of results adds the optional key.
 
 - **AI-judged items need Claude Code 2.1.299 or later, and read only the checked asset.** With an older one such an item
   is `error` with the reason `prerequisite`, says to update Claude Code, and costs nothing. The judge loads none of Claude
@@ -42,15 +43,17 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   compared), pass `cache: 'no-store'`: `get(url, { cache: 'no-store' })`. `standards check`, a preview's re-checks and
   watches share nothing, as before.
 - **A scan waits when the site answers 429.** Every new request and page load of both lanes holds for its `Retry-After`,
-  then goes on, for a third of the scan's time limit in all (two minutes without one). A check sees the 429 when its URL is
-  refused on after that, or asks for a longer wait than is left; that URL isn't asked for again. Only when the scanned page
-  is refused so, or three pages with none answered in between, do the checks left report `refused` without asking.
+  then goes on, for a third of the scan's time limit in all (two minutes without one). A check gets the 429 when its URL is
+  refused on after that, or asks for a longer wait than is left. That URL isn't asked for again in the scan: `get` throws,
+  and any check that wanted it ends as `error` with the reason `refused`, whatever it makes of the throw. The same holds
+  for the whole site only when its scanned page is refused, or several of its pages are, and the scanned page is refused
+  once more when asked again; a limited image or script never does that.
 - **`homePage(ctx, init?)`** passes `init` to `get`, for a check that compares the home page with another answer.
 
 ### Added
 
 - **`standards scan --max-seconds <n>`** and `maxSeconds` in `scan()`: what hasn't finished by then is `error` with the reason
-  `time` and says the scan's time ran out; the whole result still comes. `ScanSummary` lists those items as `unfinished`.
+  `time` and says the scan's time ran out; the whole result still comes, with a hanging browser too. `ScanSummary` lists those items as `unfinished`.
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
   line looks like a secret, by rule id and never the value: a credential in its issuer's format, a database URL's password,
   and with `config` a high-entropy value under a credential's name. Moved from `security-source/tracked-secrets`, which

@@ -68,17 +68,8 @@ async function fetchHome(url: string): Promise<Home | undefined> {
   }
 }
 
-const homes = runMemory<Promise<Home | undefined>>()
-
-function homeOf(url: string) {
-  const known = homes()
-  let home = known.get(url)
-  if (!home) {
-    home = fetchHome(url).catch(() => undefined)
-    known.set(url, home)
-  }
-  return home
-}
+const homes = runMemory<Home | undefined>()
+const homeOf = (url: string) => homes(url, () => fetchHome(url).catch(() => undefined))
 
 async function detect(feature: Feature, home: Home): Promise<FeatureFound> {
   switch (feature) {

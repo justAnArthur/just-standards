@@ -4,7 +4,7 @@ import { type AxeViolation, hostOf, pathOf, resolve, sitemapOf, sitemapPages, sp
 import { local, refused, sameUrl } from '../expect.ts'
 import type { AxeFilter, BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
-import { runMemory } from '../scan-run.ts'
+import { aside, runMemory } from '../scan-run.ts'
 
 type BrowserCheck = Extract<Check, { kind: 'browser' }>
 
@@ -24,7 +24,7 @@ export async function closeBrowser() {
   if (engine) await (await engine).closeBrowser()
 }
 
-const visited = runMemory<Promise<Visit>>()
+const visited = runMemory<Visit>()
 
 /** A visit of its own: for an item whose probe clicks, so no other item may read the page it leaves. */
 const fresh = async (url: string, options: VisitOptions) => (await browser()).visit(url, options)
@@ -36,13 +36,7 @@ const fresh = async (url: string, options: VisitOptions) => (await browser()).vi
  */
 function shared(url: string, options: Omit<VisitOptions, 'probe'>) {
   const key = JSON.stringify([url, options.viewport, !!options.reducedMotion, !!options.axe, options.tabs ?? 0])
-  const known = visited()
-  let pending = known.get(key)
-  if (!pending) {
-    pending = fresh(url, options)
-    known.set(key, pending)
-  }
-  return pending
+  return visited(key, () => fresh(url, options))
 }
 
 const SHOWN = 5
@@ -54,7 +48,8 @@ const kb = (bytes: number) => `${Math.round(bytes / 1024)} KB`
 export async function pagesOf(check: Pick<BrowserCheck, 'pages' | 'sample'>, base: string) {
   const urls = check.pages.map(path => resolve(path, base))
   if (!check.sample) return urls
-  const listed = (await sitemapPages(await sitemapOf(base))) ?? []
+  // only which pages to sample: one that couldn't be read leaves the pages named above
+  const listed = (await aside(async () => sitemapPages(await sitemapOf(base)))) ?? []
   const own = [...new Set(listed.map(local))].filter(
     url => hostOf(url) === hostOf(base) && !NOT_PAGES.test(new URL(url).pathname) && !urls.some(taken => sameUrl(taken, url)),
   )
@@ -158,6 +153,14 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   // the checker's own guard refused a page: nothing of the site was read, and the cause is ours, never the site's
   const guarded = answered.find(v => v.guarded)
   if (guarded) return { state: 'error', evidence: `${pathOf(guarded.url)} wasn't read: the checker's private-address guard refused its host` }
+  // a page the scan didn't ask for, because the site had refused it: no answer of the site's to judge
+  const withheld = answered.find((v, i) => v.withheld && (i === 0 || check.refusals === 'judge'))
+  if (withheld)
+    return {
+      state: 'error',
+      reason: 'refused',
+      evidence: `${pathOf(withheld.url)} wasn't asked for again: the site had answered 429, and refuses the checker for longer than the scan can wait`,
+    }
   // the refusal is what the item judges: its script reads every visit as it came back, challenge and all
   if (check.refusals === 'judge' && module.default) return module.default(answered, ctx)
 
@@ -169,7 +172,7 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
       evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
     }
   // a page that refused the checker (401, 403, 429) wasn't read: the first page refusing is an error, another leaves the sample
-  const refusing = answered.filter(v => refused(v.status))
+  const refusing = answered.filter(v => v.withheld || refused(v.status))
   const first = answered[0]
   if (first && refusing.includes(first))
     return {
@@ -192,7 +195,9 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
 
   const failures = check.expect.flatMap(expect => judge(expect, visits))
   const scripted = module.default ? await module.default(visits, ctx) : undefined
-  const unread = refusing.length ? `; ${refusing.map(v => `${pathOf(v.url)} (${v.status})`).join(', ')} refused the checker, not read` : ''
+  const unread = refusing.length
+    ? `; ${refusing.map(v => `${pathOf(v.url)} (${v.withheld ? 'not asked again' : v.status})`).join(', ')} refused the checker, not read`
+    : ''
   const checked = `(${visits.map(v => pathOf(v.final)).join(', ')}; ${check.viewport}${unread})`
   if (scripted?.state === 'error') return scripted
   // the script found the site lacks what the item is about: not applicable, whatever the declarative expectations say

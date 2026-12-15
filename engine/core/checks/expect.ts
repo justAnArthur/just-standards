@@ -14,8 +14,7 @@ import {
   videoInfo,
 } from './web/index.ts'
 import { env } from '../env/index.ts'
-import { from } from './answers.ts'
-import { ASKS, jittered, pause, quietly, scanRun } from './scan-run.ts'
+import { ASKS, jittered, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
 
@@ -249,17 +248,43 @@ export const wasRetried = (headers: Headers) => retriedHeaders.has(headers)
 export async function timed(url: string, init: RequestInit = {}) {
   // page loads wait for the timing, so in a scan it doesn't wait behind every request of the other checks
   const ahead = await quietly()
-  return request(url, init, ahead)
+  return request(url, init, { ahead })
 }
 
-async function request(url: string, init: RequestInit, ahead = false): Promise<{ response: Response; ms: number }> {
+/** A request a scan didn't send: the site had refused it, or refuses everything, for longer than the scan can wait. It is no answer. */
+export class Withheld extends Error {
+  constructor(readonly url: string) {
+    super(`${url} wasn't asked for again: the site had answered 429, and refuses the checker for longer than the scan can wait`)
+  }
+}
+
+/** Whether the scanned page is refused still, asked once more. */
+async function stillRefused(page: string) {
+  const { origin } = new URL(page)
+  const release = await slot(origin, true)
+  try {
+    await scanRun()?.backoff.over()
+    await paced(origin)
+    const response = await send(page, {})
+    await response.body?.cancel()
+    return response.status === 429
+  } finally {
+    release()
+  }
+}
+
+/** Sends a request in its turn; `page` when it reads a page of the site, whose refusal may be the site's. */
+async function request(url: string, init: RequestInit, { ahead = false, page = false } = {}): Promise<{ response: Response; ms: number }> {
   const target = local(url)
   const origin = new URL(target).origin
   const method = (init.method ?? 'GET').toUpperCase()
   const retryable = isSite(origin) && (method === 'GET' || method === 'HEAD')
   const run = scanRun()
   const backoff = run?.backoff.covers(target) ? run.backoff : undefined
-  const reader = new Headers(init.headers).get('user-agent') ?? ''
+  const asksForPage = page || !!backoff?.isScannedPage(target)
+  // asked under another name (a crawler's, a phone's), the question is what that name gets: always asked, and no word on the site
+  const own = !new Headers(init.headers).has('user-agent')
+  const read = `${method} ${target}`
   for (let attempt = 0; ; attempt++) {
     run?.signal?.throwIfAborted()
     const release = await slot(origin, ahead)
@@ -267,8 +292,10 @@ async function request(url: string, init: RequestInit, ahead = false): Promise<{
     let ms: number
     try {
       await backoff?.over()
-      const refusal = backoff?.refusalOf(reader, target)
-      if (refusal) return { response: from(new Response(null, { status: 429, headers: refusal }), { url: target, redirected: false }), ms: 0 }
+      if (own && backoff?.withholds('requests', read)) {
+        noteWithheld(target)
+        throw marked(new Withheld(target), 'refused')
+      }
       await paced(origin)
       const started = performance.now()
       response = await send(target, init)
@@ -277,17 +304,23 @@ async function request(url: string, init: RequestInit, ahead = false): Promise<{
       release()
     }
     // a scan waits for the site in both its lanes, then asks again; a 429 of another host it redirected to is that host's
-    const own = backoff?.covers(response.url || target)
-    if (backoff && own && response.status === 429) {
-      if (backoff.wait(response.headers) && retryable && attempt + 1 < ASKS) {
-        await response.body?.cancel()
-        continue
+    if (backoff?.covers(response.url || target)) {
+      const limited = response.status === 429
+      if (attempt > 0 && !asksForPage) backoff.waited(limited)
+      if (limited) {
+        if (retryable && attempt + 1 < ASKS && backoff.wait(response.headers, asksForPage)) {
+          await response.body?.cancel()
+          // it has waited for its turn already
+          ahead = true
+          continue
+        }
+        if (attempt > 0) retriedHeaders.add(response.headers)
+        const refusal = { url: target, headers: response.headers, page: asksForPage, asked: attempt + 1 }
+        if (retryable && own && backoff.refuse('requests', read, refusal)) await backoff.confirm('requests', () => stillRefused(backoff.url))
+        return { response, ms }
       }
-      if (retryable) backoff.refuse(reader, target, response.headers, attempt + 1)
-      if (attempt > 0) retriedHeaders.add(response.headers)
-      return { response, ms }
+      if (own) backoff.answered('requests')
     }
-    if (own) backoff?.answered(reader)
     if (!retryable || !turnedAway(response)) {
       // any answer that isn't a turn-away (a page, a 404, a plain 403 on /.env) clears it: a later challenge is asked again
       if (retryable) stillTurnedAway.delete(origin)
@@ -315,8 +348,9 @@ function marked<E>(error: E, reason: CouldntMeasureReason): E {
 /**
  * Why `get` or `timed` threw, as a couldn't-measure reason: `unavailable` when the site didn't answer (fetch failed: a
  * network error, a timeout; endless redirects; a name that doesn't exist), `refused` for a deployment behind Vercel's
- * sign-in; an error's `cause` is followed. Undefined for anything else the engine can't pin on the site: the guard
- * refusing a private address (by its lookup or its proxy) and our own resolver failing for a moment included.
+ * sign-in and for what a scan didn't ask the site for again (`Withheld`); an error's `cause` is followed. Undefined for
+ * anything else the engine can't pin on the site: the guard refusing a private address (by its lookup or its proxy) and
+ * our own resolver failing for a moment included.
  */
 export function whyUnanswered(error: unknown): CouldntMeasureReason | undefined {
   // an error that wraps another (`new Error(…, { cause })`) says why its cause does: followed a few levels, no further
@@ -394,20 +428,27 @@ const lasting = ({ status, headers }: Response) => status < 500 && !refused(stat
  * The response, as sent. Within one anonymous scan, an identical read (the same GET: URL and headers) is sent
  * once and each check gets the answer as a response of its own; `cache: 'no-store'` asks for a request of its own,
  * for a check whose measure is the answer being fresh (its cookies, its cache headers, a comparison of two answers).
- * Outside a scan every call is a request.
+ * Outside a scan every call is a request. In one, a URL the site refused for longer than the scan can wait isn't asked for
+ * again: `get` throws (`Withheld`, `whyUnanswered` says `refused`), and the check couldn't be measured (`heard`).
  */
-export async function get(url: string, { cache, ...init }: RequestInit = {}) {
+export const get = (url: string, init: RequestInit = {}) => reading(url, init, false)
+
+/** `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. */
+export const getPage = (url: string) => reading(url, {}, true)
+
+async function reading(url: string, { cache, ...init }: RequestInit, page: boolean) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)
   const run = scanRun()
-  return run && read ? run.answers.share(read, () => ask(url, init), lasting) : ask(url, init)
+  const send = () => ask(url, init, page)
+  return run && read ? run.answers.share(read, send, lasting) : send()
 }
 
 /**
  * One request and its response. A checked site's page that follows its redirects to Vercel's sign-in throws: the checks
  * would grade the sign-in page, not the site. A request that handles redirects itself (`redirect: 'manual'`) sees the 3xx.
  */
-async function ask(url: string, init: RequestInit) {
-  const { response } = await request(url, init)
+async function ask(url: string, init: RequestInit, page: boolean) {
+  const { response } = await request(url, init, { page })
   if ((init.redirect ?? 'follow') === 'follow' && isSite(new URL(local(url)).origin) && VERCEL_LOGIN.test(response.url)) {
     await response.body?.cancel()
     throw marked(

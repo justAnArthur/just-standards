@@ -115,6 +115,23 @@ export async function exec(
   return supervised(proc, { timeoutMs, signal, graceMs })
 }
 
+/** The process groups of the programs running now. */
+const groups = new Set<number>()
+
+/**
+ * Kills every program running in a group of its own (`exec`, a judge with a signal): the terminal's Ctrl-C, or a kill of
+ * this process, doesn't reach them, and they would run on alone. For a command that is being stopped.
+ */
+export function killGroups() {
+  for (const pid of groups) {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      // already gone, or not a group of its own
+    }
+  }
+}
+
 /** How long a stopped program has to end by itself before it is killed. */
 const KILL_AFTER_MS = 5_000
 
@@ -125,6 +142,7 @@ export async function supervised(
 ): Promise<Ran> {
   const started = performance.now()
   let timedOut = false
+  groups.add(proc.pid)
   const stop = (kill: NodeJS.Signals) => {
     try {
       process.kill(-proc.pid, kill)
@@ -149,6 +167,7 @@ export async function supervised(
     const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
     return { code, stdout, stderr, timedOut, ms: Math.round(performance.now() - started) }
   } finally {
+    groups.delete(proc.pid)
     clearTimeout(timer)
     signal?.removeEventListener('abort', end)
     // Whatever it left running in the background goes with it.

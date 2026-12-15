@@ -19,28 +19,20 @@ export interface Page {
   html: string
 }
 
-const pages = runMemory<Promise<Page>>()
+const pages = runMemory<Page>()
 
 /** One GET per URL per run: every item reads the same copy. */
-export function page(url: string): Promise<Page> {
-  const key = local(url)
-  const known = pages()
-  let found = known.get(key)
-  if (!found) {
-    found = (async () => {
-      try {
-        const response = await get(url)
-        const html = /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
-        if (!html) await response.body?.cancel()
-        return { url, final: response.url || url, status: response.status, headers: response.headers, html }
-      } catch {
-        return { url, final: url, status: 0, headers: new Headers(), html: '' }
-      }
-    })()
-    known.set(key, found)
-  }
-  return found
-}
+export const page = (url: string): Promise<Page> =>
+  pages(local(url), async () => {
+    try {
+      const response = await get(url)
+      const html = /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
+      if (!html) await response.body?.cancel()
+      return { url, final: response.url || url, status: response.status, headers: response.headers, html }
+    } catch {
+      return { url, final: url, status: 0, headers: new Headers(), html: '' }
+    }
+  })
 
 /** Whether a page may be indexed: no `noindex` in its robots meta tag or (off a preview) its `x-robots-tag` header. */
 export async function indexable(found: Page) {
@@ -421,19 +413,12 @@ export interface Survey {
   invalid: string[]
 }
 
-const surveys = runMemory<Promise<Survey | undefined>>()
+const surveys = runMemory<Survey | undefined>()
 
 /** One survey per site per run: the pages where locations are told, and what they say. */
 export function survey(ctx: Context): Promise<Survey | undefined> {
   const url = ctx.asset.url as string
-  const key = `${ctx.business.id} ${ctx.wsDir ?? ''} ${local(url)}`
-  const known = surveys()
-  let found = known.get(key)
-  if (!found) {
-    found = surveyFresh(ctx, url)
-    known.set(key, found)
-  }
-  return found
+  return surveys(`${ctx.business.id} ${ctx.wsDir ?? ''} ${local(url)}`, () => surveyFresh(ctx, url))
 }
 
 async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefined> {

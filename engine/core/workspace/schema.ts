@@ -739,10 +739,12 @@ export interface Outcome {
   /** What the model calls behind it cost (USD), as Claude Code reported it: an AI check's spend. */
   cost_usd?: number
   /**
-   * On a scan: the most that AI judges which never said their cost (stopped by the time limit, or answering nothing
-   * readable) may have spent beside `cost_usd`, which the scan's budget is charged. A host that sums spend adds it.
+   * On a scan: the share of the budget (USD) of the AI judges that never said what they cost (stopped by the time limit,
+   * or answering nothing readable), beside `cost_usd` and not in it. The scan's budget is charged it, and a host that sums
+   * spend adds it. What they really cost is unknown: usually less, and a little more at worst, since Claude Code checks
+   * its limit between responses and can end over it by one.
    */
-  unreported_usd?: number
+  uncounted_usd?: number
   /** Why, where the state alone doesn't say (see Reason). */
   reason?: Reason
   /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */

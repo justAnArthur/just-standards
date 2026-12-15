@@ -71,7 +71,7 @@ import {
   taxonomyProblems,
 } from '../core/catalog/index.ts'
 import { CLOSED_SINCE } from '../core/judge/index.ts'
-import { ghBin, lines, run, RunError } from '../core/shell/index.ts'
+import { ghBin, killGroups, lines, run, RunError } from '../core/shell/index.ts'
 import {
   leaks,
   MAX_MINUTES,
@@ -113,7 +113,7 @@ const USAGE = `standards <command> [options]
   scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
                                      --json: the v1 result contract (engine/contract/sample-result.md), --stream: results first,
                                      --screenshot <dir>: desktop.jpg and mobile.jpg of the page above the fold,
-                                     --max-seconds <n>: the most it takes, screenshots included; a check not finished by then
+                                     --max-seconds <n>: the most it takes, screenshots included (they get 15 % of it); a check not finished by then
                                      couldn't be measured, and the whole result still comes within a few seconds
                                      (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
   prompt <business> <asset> <item…>  the fix instructions for a worker
@@ -344,6 +344,16 @@ async function main() {
   if (command === 'github') return github(rest[0])
   if (command === 'review-pr') process.exit(await reviewPr(rest))
   if (command === 'scan') {
+    // a judge or a scanner in a process group of its own would outlive this command, and spend on
+    for (const [signal, number] of [
+      ['SIGINT', 2],
+      ['SIGTERM', 15],
+      ['SIGHUP', 1],
+    ] as const)
+      process.once(signal, () => {
+        killGroups()
+        process.exit(128 + number)
+      })
     await scanUrl(rest[0])
     // a check the limit stopped may still hold a socket open: the result is out, so nothing is waited for
     if (flags['max-seconds'] !== undefined) process.exit(0)
@@ -621,6 +631,9 @@ async function bench(file: string | undefined, maxRunUsd: number | undefined, op
   return passed
 }
 
+/** The share of the time limit the screenshots may take: what is left is for the checks, also when the browser hangs. */
+const SHOTS_SHARE = 0.15
+
 /** `--max-seconds`, counted from the start of the process; undefined without one. */
 function scanLimit() {
   const given = flags['max-seconds']
@@ -636,7 +649,7 @@ function scanLimit() {
     controller.abort()
     resolve()
   }, left())
-  return { left, up, signal: controller.signal }
+  return { left, up, shots: () => AbortSignal.any([controller.signal, AbortSignal.timeout(Math.min(left(), seconds * 1000 * SHOTS_SHARE))]) }
 }
 
 /**
@@ -661,8 +674,9 @@ async function scanUrl(url: string | undefined) {
     if (flags.screenshot !== undefined) {
       if (!flags.screenshot) throw new RunError('--screenshot needs a folder')
       await mkdir(flags.screenshot, { recursive: true })
+      const signal = limit?.shots()
       for (const viewport of ['desktop', 'mobile'] as const) {
-        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`), limit?.signal)
+        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`), signal)
         if (!shot.written) console.error(`no ${viewport} screenshot: ${shot.reason}`)
       }
     }

@@ -5,7 +5,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
-import { Basis, CouldntMeasureReason } from '../core/workspace/index.ts'
+import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
@@ -175,36 +175,93 @@ test('standards scan --max-seconds prints the whole v1 result soon after the lim
   }
 }, 60_000)
 
-/** Runs a limited scan of a site nothing answers for, and checks it printed the whole result and ended soon after the limit. */
-async function endsInTime(args: string[], { env, preload }: { env: Record<string, string>; preload?: string }) {
+/** Runs a limited scan, and checks it printed the whole result and ended soon after the limit. */
+async function endsInTime(args: string[], { env, preload, seconds = 5 }: { env: Record<string, string>; preload?: string; seconds?: number }) {
   const started = performance.now()
-  const command = ['bun', ...(preload ? ['--preload', preload] : []), CLI, 'scan', ...args, '--json', '--max-seconds', '5']
+  const command = ['bun', ...(preload ? ['--preload', preload] : []), CLI, 'scan', ...args, '--json', '--max-seconds', `${seconds}`]
   const base = { ...process.env, STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '' }
   const proc = Bun.spawn(command, { stdout: 'pipe', stderr: 'ignore', env: { ...base, ...env } })
   const stdout = await new Response(proc.stdout).text()
   expect(await proc.exited).toBe(0)
   // the limit, the winding down and the browser's closing; on a busy machine, some more
-  expect(performance.now() - started).toBeLessThan(22_000)
+  expect(performance.now() - started).toBeLessThan(seconds * 1000 + 17_000)
   const result = JSON.parse(stdout) as ScanReport
   expect(result.findings.length).toBeGreaterThan(50)
   return result
 }
 
-test('--max-seconds holds when the browser hangs while it starts, screenshots included, and no browser is left behind', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'standards-hang-'))
-  const quick = loopback({ fetch: () => new Response('<!doctype html><title>Acme</title><h1>Cars</h1>', { headers: { 'content-type': 'text/html' } }) })
+const quick = () => {
+  const server = loopback({
+    fetch: request =>
+      new URL(request.url).pathname === '/nu'
+        ? Response.json({ messages: [] })
+        : new Response('<!doctype html><html lang="en"><title>Acme</title><h1>Cars</h1>', { headers: { 'content-type': 'text/html' } }),
+  })
+  const url = `http://localhost:${server.port}`
+  return { url, env: { STANDARDS_PRIVATE_HOSTS: '*', STANDARDS_NU_URL: `${url}/nu`, STANDARDS_NU_GAP_MS: '0' }, stop: () => server.stop(true) }
+}
+
+for (const shots of [false, true])
+  test(`--max-seconds holds when the browser hangs while it starts${shots ? ', with screenshots' : ''}: the other checks are measured, and no browser is left behind`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'standards-hang-'))
+    const site = quick()
+    try {
+      const browser = join(dir, 'chromium')
+      await Bun.write(browser, `#!/bin/sh\necho $$ >> "${dir}/pids"\nexec sleep 120\n`)
+      await chmod(browser, 0o755)
+      const env = { ...site.env, STANDARDS_CHROMIUM: browser }
+      const result = await endsInTime([`${site.url}/`, ...(shots ? ['--screenshot', join(dir, 'shots')] : [])], { env, seconds: 20 })
+      const late = result.findings.filter(finding => finding.reason === 'time')
+      expect(late.length).toBeGreaterThan(0)
+      // only what needs the browser is missing
+      const items = [...(await loadPacks([BUNDLED_PACKS])).values()].flatMap(pack => pack.entries)
+      expect(late.filter(finding => items.find(item => item.key === finding.item)!.check.kind !== 'browser').map(finding => finding.item)).toEqual([])
+      const pids = (await Bun.file(join(dir, 'pids')).text()).trim().split('\n').map(Number)
+      expect(pids.length).toBeGreaterThan(0)
+      for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow()
+    } finally {
+      site.stop()
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
+
+const alive = (pid: number) => {
   try {
-    const browser = join(dir, 'chromium')
-    await Bun.write(browser, `#!/bin/sh\necho $$ >> "${dir}/pids"\nexec sleep 120\n`)
-    await chmod(browser, 0o755)
-    const env = { STANDARDS_PRIVATE_HOSTS: '*', STANDARDS_CHROMIUM: browser }
-    const result = await endsInTime([`http://localhost:${quick.port}/`, '--screenshot', join(dir, 'shots')], { env })
-    expect(result.findings.some(finding => finding.reason === 'time')).toBe(true)
-    const pids = (await Bun.file(join(dir, 'pids')).text()).trim().split('\n').map(Number)
-    expect(pids.length).toBeGreaterThan(0)
-    for (const pid of pids) expect(() => process.kill(pid, 0)).toThrow()
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
+
+test('Ctrl-C ends a limited scan and the judge it started', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-stop-'))
+  const site = quick()
+  try {
+    const claude = join(dir, 'claude')
+    await Bun.write(
+      claude,
+      `#!/bin/sh\n[ "$1" = --version ] && echo '2.1.299 (Claude Code)' && exit\ntrap '' TERM INT\necho $$ >> "${dir}/pids"\nwhile :; do sleep 1; done\n`,
+    )
+    await chmod(claude, 0o755)
+    const env = { ...process.env, ...site.env, STANDARDS_CLAUDE_BIN: claude, STANDARDS_AI_RUN_USD: '1' }
+    const proc = Bun.spawn(['bun', CLI, 'scan', `${site.url}/`, '--json', '--max-seconds', '90'], { stdout: 'ignore', stderr: 'ignore', env })
+    // read anew each time: a Bun.file keeps the size it first saw
+    const pids = () =>
+      Bun.file(join(dir, 'pids'))
+        .text()
+        .catch(() => '')
+    const deadline = performance.now() + 80_000
+    while (!(await pids()).includes('\n') && performance.now() < deadline) await Bun.sleep(200)
+    expect(await pids()).toContain('\n')
+    proc.kill('SIGINT')
+    expect(await proc.exited).toBe(130)
+    const running = async () => (await pids()).trim().split('\n').map(Number).filter(alive)
+    // a killed process is gone once the system has reaped it
+    for (let waited = 0; waited < 5000 && (await running()).length; waited += 100) await Bun.sleep(100)
+    expect(await running()).toEqual([])
   } finally {
-    quick.stop(true)
+    site.stop()
     await rm(dir, { recursive: true, force: true })
   }
 }, 120_000)

@@ -10,7 +10,7 @@ import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, sta
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
-import { ASKS, BROWSER, scanRun } from '../scan-run.ts'
+import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
 // The functions handed to `page.evaluate` run in the page. The project's lib has no DOM (it would clash with Bun's
@@ -157,6 +157,8 @@ export async function canLaunch() {
 }
 
 let open = 0
+/** The visits each started browser has under way: one closed early may still have some when the next has ended its own. */
+const users = new WeakMap<Promise<Browser>, number>()
 let idle: ReturnType<typeof setTimeout> | undefined
 const waiting: (() => void)[] = []
 
@@ -171,11 +173,12 @@ export async function closeBrowser() {
 
 /** Runs `fn` in a fresh incognito context (no cookies, no cache) of the shared browser, at most MAX_CONTEXTS at once. */
 async function withContext<T>(options: (browser: Browser) => Parameters<Browser['newContext']>[0], fn: (context: BrowserContext) => Promise<T>) {
-  clearTimeout(idle)
   // a closed context hands its place to the next waiting one
   if (open >= MAX_CONTEXTS) await new Promise<void>(go => waiting.push(go))
   else open++
+  clearTimeout(idle)
   const own = browser()
+  users.set(own, (users.get(own) ?? 0) + 1)
   try {
     const shared = await own
     const context = await shared.newContext(options(shared))
@@ -185,10 +188,14 @@ async function withContext<T>(options: (browser: Browser) => Parameters<Browser[
       await context.close().catch(() => {})
     }
   } finally {
+    const left = (users.get(own) as number) - 1
+    users.set(own, left)
     const next = waiting.shift()
     if (next) next()
-    // a visit that ends after its browser was closed leaves the next one alone
-    else if (--open === 0 && launched === own) {
+    else open--
+    // the browser in use now closes when its own last visit ends, whatever an earlier one still has open
+    if (left === 0 && launched === own) {
+      clearTimeout(idle)
       idle = setTimeout(() => void closeBrowser(), IDLE_MS)
       // the browser's pipes keep the process alive until it closes; the timer itself must not
       idle.unref?.()
@@ -268,6 +275,8 @@ export interface Visit {
   error?: string
   /** the bot protection that answered instead of the site: a challenge page says nothing about the site */
   challenged?: string
+  /** a scan didn't ask for the page, which the site had refused: there is no answer of the site's here */
+  withheld?: true
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
   viewport: Viewport
@@ -340,6 +349,9 @@ async function politely<T>(url: string, fn: () => Promise<T>) {
  */
 const limited = new WeakMap<Visit, { refusal?: Headers; again: boolean }>()
 
+/** Whether the browser is still refused the scanned page, asked once more. */
+const stillRefused = async (url: string) => limited.get(await politely(url, () => visitNow(url, { viewport: 'desktop' }, true)))?.refusal !== undefined
+
 /**
  * A visit; in a scan, again when the site's wait is over if it answered 429: for the page up to ASKS times in all, as a
  * request is, for a file of it once more. A refusal that outlasts that is the visit's answer.
@@ -352,8 +364,10 @@ async function visitPatiently(url: string, options: VisitOptions) {
     const seen = await ask()
     const hit = limited.get(seen)
     if (hit?.again && asked < (hit.refusal ? ASKS : 2)) continue
-    if (hit?.refusal) backoff.refuse(BROWSER, url, hit.refusal, asked)
-    else if (seen.status && backoff.covers(seen.final)) backoff.answered(BROWSER)
+    if (hit?.refusal) {
+      const refusal = { url, headers: hit.refusal, page: true, asked }
+      if (backoff.refuse('browser', url, refusal)) await backoff.confirm('browser', () => stillRefused(backoff.url))
+    } else if (seen.status && backoff.covers(seen.final)) backoff.answered('browser')
     return seen
   }
 }
@@ -401,28 +415,23 @@ export async function capture(url: string, viewport: Viewport, path: string, sig
 }
 
 /** What a visit stopped by its signal says it was. */
-const STOPPED = "stopped: the scan's time ran out"
+const STOPPED = 'stopped: its time ran out'
 
-async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
+/** One visit; `anyway` when a refused page is asked for again on purpose. */
+async function visitNow(url: string, options: VisitOptions, anyway = false): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
   const signal = options.signal ?? scanRun()?.signal
   // its turn came after the time was up: no page is opened for it
   const unread: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
   if (signal?.aborted) return { ...unread, error: STOPPED }
   const run = scanRun()
-  // in a scan, no page loads while a check times the site, and a page takes a turn at the site as a request does; waited
-  // for before the visit's own deadline starts
-  const settled = await run?.quiet.load()
-  const loaded = run && (await pageTurn(url))
-  // refused for as long as the scan can wait: not asked again
-  const refusal = run?.backoff.refusalOf(BROWSER, url)
-  if (refusal) {
-    loaded?.()
-    settled?.()
-    const refused: Visit = { ...unread, status: 429 }
-    limited.set(refused, { refusal, again: false })
-    return refused
-  }
+  // refused for longer than the scan can wait: not asked for again, and no answer of the site's
+  const skipped: Visit = { ...unread, withheld: true }
+  const withheld = () => !anyway && !!run?.backoff.withholds('browser', url)
+  if (withheld()) return skipped
+  /** Gives back what the visit holds at the site: its turn, and the quiet. */
+  let loaded: (() => void) | undefined
+  let settled: (() => void) | undefined
   return withContext(
     shared => ({ ...device, userAgent: userAgent(shared.version(), options.viewport), reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' }),
     async context => {
@@ -470,10 +479,10 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         cut = why
         void context.close().catch(() => {})
       }
-      const deadline = setTimeout(() => cutOff(`${CUT} ${VISIT_TIMEOUT_MS / 1000} s`), VISIT_TIMEOUT_MS)
       const stop = () => cutOff(STOPPED)
       signal?.addEventListener('abort', stop, { once: true })
       if (signal?.aborted) stop()
+      let deadline: ReturnType<typeof setTimeout> | undefined
       let interacted = false
       let site = siteOf(hostOf(url))
       const pending = new Set<Promise<void>>()
@@ -512,7 +521,7 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
           const isPage = response.request().isNavigationRequest() && response.frame() === page.mainFrame()
           if (response.status() !== 429) return void (isPage || run.backoff.fileAnswered(address))
           const headers = new Headers(response.headers())
-          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers) })
+          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true) })
           else if (run.backoff.fileLimited(address, headers)) limited.set(result, { again: true })
         })
       page.on('requestfailed', request => record(request, request.failure()?.errorText ?? 'failed'))
@@ -525,6 +534,16 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
       page.on('pageerror', error => result.console.push(`Uncaught ${error.name}: ${error.message}`.slice(0, 300)))
 
       try {
+        // In a scan, no page loads while a check times the site, and a page takes a turn at the site as a request does. Only
+        // now, with the browser started and the page open: what is slow or hangs there holds back no request.
+        if (run) {
+          settled = await run.quiet.load()
+          loaded = await pageTurn(url)
+          // its turn may come as the scan ends, when no page may be asked for any more
+          if (signal?.aborted) return { ...unread, error: STOPPED }
+          if (withheld()) return skipped
+        }
+        deadline = setTimeout(() => cutOff(`${CUT} ${VISIT_TIMEOUT_MS / 1000} s`), VISIT_TIMEOUT_MS)
         const response = await page.goto(url, { waitUntil: 'load', timeout: GOTO_TIMEOUT_MS })
         loaded?.()
         result.status = response?.status() ?? 0

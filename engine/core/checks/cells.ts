@@ -5,6 +5,7 @@ import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
 import type { AiSettings } from './context.ts'
+import { heard } from './scan-run.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Outcome, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -157,10 +158,12 @@ export interface Anonymous {
 export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous): Promise<Result> {
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
-  const checked =
-    (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
-    (await notApplicable(cell.item, cell.asset)) ??
-    (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) }))
+  const checked = await heard(
+    async () =>
+      (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
+      (await notApplicable(cell.item, cell.asset)) ??
+      (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) })),
+  )
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence, reason } = await ratchet(cell.item, cell.asset, checked)
   // a Lawful result says what the jurisdiction was detected from
@@ -173,7 +176,7 @@ export async function checkCell(business: Business, cell: Cell, wsDir?: string, 
 }
 
 /** A cell's outcome as the result to save or hand on. */
-export function resultFor(business: Business, { asset, item }: Cell, { state, evidence, reason, cost_usd, unreported_usd }: Outcome, ms: number): Result {
+export function resultFor(business: Business, { asset, item }: Cell, { state, evidence, reason, cost_usd, uncounted_usd }: Outcome, ms: number): Result {
   return {
     business: business.id,
     asset: asset.id,
@@ -184,7 +187,7 @@ export function resultFor(business: Business, { asset, item }: Cell, { state, ev
     checked_at: new Date().toISOString(),
     ms: Math.round(ms),
     ...(cost_usd ? { cost_usd } : {}),
-    ...(unreported_usd ? { unreported_usd } : {}),
+    ...(uncounted_usd ? { uncounted_usd } : {}),
     ...(reason ? { reason } : {}),
   }
 }
