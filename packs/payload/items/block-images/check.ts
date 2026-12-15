@@ -9,14 +9,14 @@ const PICTURE = new Set(['png', 'jpeg', 'webp', 'avif', 'gif', 'svg'])
 /** Narrower than this is an icon or a pixel, not a picture of the block. */
 const MIN_WIDTH = 160
 
-/** The `{…}` that encloses `at`, by brace depth: the object a `slug:` key is in. */
+/** The `{…}` that encloses `at`, by brace depth, and where it starts: the object a `slug:` key is in. */
 function enclosing(code: string, at: number) {
   let depth = 0
   for (let i = at; i >= 0; i--) {
     if (code[i] === '}') depth++
     else if (code[i] === '{' && depth-- === 0) {
       const end = closing(code, i)
-      return code.slice(i, end === -1 ? code.length : end + 1)
+      return { start: i, object: code.slice(i, end === -1 ? code.length : end + 1) }
     }
   }
   return undefined
@@ -32,6 +32,80 @@ function topLevel(object: string) {
     if ('}])'.includes(char)) depth--
   }
   return out
+}
+
+/** What a config is, when the code says so: a block, or a collection or global, which may have a block's slug. */
+type Kind = 'block' | 'collection' | undefined
+const kindOfType = (type: string): Kind => (/\bBlock\b/.test(type) ? 'block' : /\b(Collection|Global)Config\b/.test(type) ? 'collection' : undefined)
+const kindOfName = (name: string): Kind => (/blocks?$/i.test(name) ? 'block' : /(collection|global)s?(config)?$/i.test(name) ? 'collection' : undefined)
+/** Keys a collection or a global has and a block never does. */
+const COLLECTION_KEYS = /\b(access|auth|defaultPopulate|defaultSort|endpoints|hooks|lockDocuments|timestamps|trash|upload|versions)\s*:/
+
+/**
+ * What the object at `start` is: by its type (`const x: Block = {…}`, `{…} satisfies Block`), the list it is in
+ * (`blocks: [{…}]`, `const all: Block[] = [{…}]`), the function it is passed to (`defineCollection({…})`), or its keys.
+ */
+function kindOf(text: string, start: number, object: string): Kind {
+  const after = text.slice(start + object.length, start + object.length + 200).match(/^[\s)\]]*(?:satisfies|as)\s+([^=;{}()\n]+)/)?.[1]
+  let kind = after ? kindOfType(after) : undefined
+  for (let at = start; !kind && at > 0;) {
+    const before = text.slice(Math.max(0, at - 300), at).trimEnd()
+    const type = before.match(/:\s*([^:=;{}()]+)=$/)?.[1]
+    const name = before.match(/([\w$]+)\s*(?::|(?:<[^()]*>)?\()$/)?.[1]
+    kind = (type && kindOfType(type)) || (name && kindOfName(name)) || undefined
+    // out to the list or the call it is in, never past an object: that is another config
+    for (let depth = 0; --at >= 0;) {
+      if ('}])'.includes(text[at]!)) depth++
+      else if ('{[('.includes(text[at]!) && depth-- === 0) break
+    }
+    if (text[at] === '{' || /[;=]\s*$/.test(before)) break
+  }
+  if (kind) return kind
+  const admin = valueOf(object, 'admin')
+  return COLLECTION_KEYS.test(topLevel(object)) || (admin && /\b(useAsTitle|defaultColumns)\s*:/.test(topLevel(admin))) ? 'collection' : undefined
+}
+
+/**
+ * A function's return type and body, from the `)` closing its parameters: a `{…}` body, or an arrow's expression.
+ * A `{` in the type (`: { slug: string } {`, `: Block & { … } =>`) is the type's. Undefined when no function follows.
+ */
+function bodyOf(text: string, params: number) {
+  if (!/^\s*(:|=>|\{)/.test(text.slice(params + 1, params + 200))) return undefined
+  let body = -1
+  let angles = 0
+  for (let i = params + 1; i < text.length && body < 0; i++) {
+    const char = text[i]!
+    if (char === '=' && text[i + 1] === '>') {
+      if (angles === 0) body = i + 2
+      i++
+    } else if (char === '<') angles++
+    else if (char === '>') angles--
+    else if ('{(['.includes(char)) {
+      const type = text.slice(params + 1, i).trimEnd()
+      if (char === '{' && angles === 0 && !/[:|&]$/.test(type)) body = i
+      else if ((i = closing(text, i)) < 0) return undefined
+    } else if (angles === 0 && char === ';') return undefined
+  }
+  if (body < 0) return undefined
+  const type = text.slice(params + 1, body).replace(/=>$/, '')
+  const start = body + text.slice(body).search(/\S|$/)
+  if (text[start] === '{') {
+    const end = closing(text, start)
+    return end < 0 ? undefined : { type, start, end: end + 1 }
+  }
+  // an expression: to the `;`, the `,`, the closing bracket or the line that ends it
+  let end = start
+  for (; end < text.length; end++) {
+    const char = text[end]!
+    if (';,)]}'.includes(char)) break
+    if (char === '\n' && !/(=>|[?:&|+])\s*$/.test(text.slice(start, end)) && !/^\s*[.?:&|+]/.test(text.slice(end))) break
+    if ('{(['.includes(char)) {
+      const close = closing(text, end)
+      if (close < 0) return undefined
+      end = close
+    }
+  }
+  return { type, start, end }
 }
 
 /** The value of `key:` among an object's own keys: an object, a call or a word, whole. */
@@ -98,8 +172,8 @@ interface Source {
  * before it, deprecated) on the Block, pointing at a picture of
  * it the site serves, one per block. Block slugs are read from the generated payload-types.ts (each `blockType`); a
  * block is this repo's own when its config is here: `slug: 'x'` in an object with `fields`, else a block factory's call
- * (`block('x', …)`, a function whose first parameter is `slug` and whose result has `fields`). A toolkit's blocks carry
- * the toolkit's pictures.
+ * (`block('x', …)`, a function whose first parameter is `slug` and which returns a `Block` or something with
+ * `fields`). A toolkit's blocks carry the toolkit's pictures.
  */
 export default (ctx: Context) =>
   perPayloadApp(ctx, async (app, co) => {
@@ -113,35 +187,40 @@ export default (ctx: Context) =>
     const slugs = [...new Set([...((await co.read(types)) ?? '').matchAll(/\bblockType\s*:\s*'([^']+)'/g)].map(match => match[1]!))]
 
     // functions in the code, `function blockAdmin(…) { … }` or `const blockAdmin = (…) => …`: by their text, the helpers
-    // that may build a block's `admin`; and the block factories among them, whose first parameter is `slug` and whose
-    // result has `fields`, as a block does (a route or a query that takes a collection's slug first makes no block)
+    // that may build a block's `admin`; and the block factories among them, whose first parameter is `slug` and which
+    // return a `Block` or something with `fields` (a route or a query that takes a collection's slug makes no block)
     const helpers = new Map<string, string>()
     const factories = new Set<string>()
     for (const { text } of code)
       for (const m of text.matchAll(/(?:function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(|const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:<[^>]*>)?\s*\()/g)) {
-        // the body opens after the parameters, which may have their own `{…}` types
         const params = closing(text, m.index + m[0].length - 1)
-        const open = params < 0 ? -1 : text.indexOf('{', params)
-        const end = open < 0 ? -1 : closing(text, open)
-        if (end < 0) continue
+        const body = params < 0 ? undefined : bodyOf(text, params)
+        if (!body) continue
         const name = (m[1] ?? m[2])!
-        helpers.set(name, text.slice(m.index, end + 1))
-        if (/^\s*slug\b/.test(text.slice(m.index + m[0].length, params)) && /\bfields\b\s*[:,}\n]/.test(text.slice(params + 1, end + 1))) factories.add(name)
+        helpers.set(name, text.slice(m.index, body.end))
+        if (!/^\s*slug\b/.test(text.slice(m.index + m[0].length, params))) continue
+        const fields = /\bfields\b\s*[:,}\n]/.test(text.slice(body.start, body.end))
+        if (/^\s*:\s*(\w+\.)?Block\s*(&|$)/.test(body.type) || (fields && (kindOfType(body.type) ?? kindOfName(name)) !== 'collection')) factories.add(name)
       }
+    const pictured = ({ object }: { object: string }) => thumbnailOf(object, helpers) !== undefined || /\bimageURL\s*:/.test(topLevel(object))
     /**
-     * Where a block's config is: the object holding its slug and fields, anywhere in the code, else the factory call that
-     * makes it. A slug written as a block config wins over a call that merely passes the same slug (a collection route).
+     * Where a block's config is: the object holding its slug and fields, or the factory call that makes it. A collection
+     * of the same slug is never it. Of objects the code says are blocks, one without a picture is judged first; of those
+     * it says nothing about, one with a picture is the block (a collection has none), then a factory's call.
      */
-    const configOf = (slug: string) => {
-      for (const source of code)
-        for (const match of source.text.matchAll(new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`, 'g'))) {
-          const object = enclosing(source.text, match.index)
-          if (object && /\bfields\s*:/.test(object)) return { source, object }
-        }
-      for (const source of code)
-        for (const factory of factories)
-          if (new RegExp(`\\b${escape(factory)}\\s*\\(\\s*(['"\`])${escape(slug)}\\1`).test(source.text)) return { source, object: undefined }
-      return undefined
+    const configOf = (slug: string): { source: Source; object?: string } | undefined => {
+      const found = code.flatMap(source =>
+        [...source.text.matchAll(new RegExp(`\\bslug\\s*:\\s*(['"\`])${escape(slug)}\\1`, 'g'))].flatMap(match => {
+          const at = enclosing(source.text, match.index)
+          return at && /\bfields\s*:/.test(at.object) ? [{ source, object: at.object, kind: kindOf(source.text, at.start, at.object) }] : []
+        }),
+      )
+      const blocks = found.filter(({ kind }) => kind === 'block')
+      if (blocks.length) return blocks.find(block => !pictured(block)) ?? blocks[0]
+      const unsaid = found.filter(({ kind }) => !kind)
+      const made = [...factories].map(name => new RegExp(`\\b${escape(name)}\\s*\\(\\s*(['"\`])${escape(slug)}\\1`))
+      const source = code.find(({ text }) => made.some(call => call.test(text)))
+      return unsaid.find(pictured) ?? (source ? { source } : unsaid[0])
     }
     const own = slugs.flatMap(slug => {
       const config = configOf(slug)

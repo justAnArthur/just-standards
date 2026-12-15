@@ -1,5 +1,5 @@
 id: payload
-version: 12
+version: 13
 title: Payload CMS
 description: 'What any site on Payload CMS needs to be safe to deploy and edit: uploads in object storage, schema changes as committed migrations, redirects editors control, a live preview that updates as editors type, block pictures in the block picker, and caches that a published change clears. Every item reads the asset''s local checkout and applies only where it depends on payload. Give the code asset `path` as the Next app''s folder (`apps/www` in a monorepo).'
 kind: implementation
@@ -14,6 +14,10 @@ items:
   - block-images
   - cache-on-publish
 changelog:
+  - version: 13
+    date: 2026-12-15
+    change: [fixed-false-positive, loosened, tightened]
+    notes: "block-images v3. Fixed false positives: a call to any function whose first parameter is `slug`, such as a collection route (createCollectionRoute('projects', '/projects')), or a collection of the same slug stood in for a block when its file sorted first, and the block read as having no picture; a block's own config now wins, and an object typed, listed, wrapped or keyed as a collection or a global is never a block. Loosened: a block factory must return a `Block` or something with `fields`, so the blocks of a slug-first function that only hands the slug on, with no `: Block` return type, are no longer asked for a picture (listed under the item's manual). Tightened: of two Block configs of one slug, the one without a picture fails, and a helper's thumbnail is read from its own body only, not from code after it."
   - version: 12
     date: 2026-12-12
     change: severity
