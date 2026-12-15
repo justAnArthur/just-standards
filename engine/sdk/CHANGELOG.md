@@ -18,6 +18,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Added
 
+- **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
+  line looks like a secret, by rule id and never the value: a credential in its issuer's format, a database URL's password,
+  and with `config` a high-entropy value under a credential's name. Moved from `security-source/tracked-secrets`, which
+  now reads them there; what it finds is unchanged. The engine's shortcut review refuses to post what it finds.
+- **`run(cmd, cwd, signal?)` takes an `AbortSignal`** (additive) that stops the program.
 - **A couldn't-measure result says why.** `CouldntMeasureReason`, a zod enum in `just-standards/schema` (its type in
   `just-standards/sdk`): `budget` (AI checks paused), `refused` (the host turned the checker away), `unavailable` (the
   site didn't serve the page), `prerequisite` (something the check needs is missing on our side) and `error` (the check

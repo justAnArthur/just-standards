@@ -1,26 +1,13 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
 import { listed } from 'just-standards/sdk/exec'
-import { literal, madeUpPassword, placeholder, realPassword, reservedHost, urlPasswords } from 'just-standards/sdk/secrets'
+import { credentialsIn, entropy, madeUpPassword, passwordUrls, reservedHost } from 'just-standards/sdk/secrets'
+
+export { entropy }
 
 const SHOWN = 8
 /** Read through GitHub's API one file at a time, a remote checkout is scanned in its config files only, up to this many. */
 const REMOTE_MAX = 200
-
-/** Credentials by their issuer's format: a match is a secret wherever it is. */
-export const RULES: { id: string; pattern: RegExp }[] = [
-  { id: 'aws-access-key', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/ },
-  { id: 'github-token', pattern: /\bgh[pousr]_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{60,}\b/ },
-  { id: 'stripe-live-key', pattern: /\b(?:sk|rk)_live_[0-9A-Za-z]{20,}\b/ },
-  { id: 'slack-token', pattern: /\bxox[abprs]-[0-9A-Za-z-]{10,}\b/ },
-  { id: 'slack-webhook', pattern: /hooks\.slack\.com\/services\/T[0-9A-Z]+\/B[0-9A-Z]+\/[0-9A-Za-z]{20,}/ },
-  { id: 'google-api-key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/ },
-  { id: 'private-key', pattern: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/ },
-  { id: 'anthropic-key', pattern: /\bsk-ant-[A-Za-z0-9_-]{32,}\b/ },
-  { id: 'openai-key', pattern: /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{40,}\b/ },
-  { id: 'npm-token', pattern: /\bnpm_[A-Za-z0-9]{36}\b/ },
-  { id: 'sendgrid-key', pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/ },
-]
 
 /** Files of settings, where `NAME=value` pairs are read for high-entropy secrets: env files of any name, JSON, YAML, TOML, INI. */
 export const CONFIG = /(^|\/)(\.env[^/]*|\.envrc|[^/]*\.(json|jsonc|ya?ml|toml|ini|properties|conf))$/
@@ -46,49 +33,13 @@ export function credentialNames(text: string) {
 }
 const SKIP =
   /(^|\/)(node_modules|vendor)\/|(^|\/)(package-lock\.json|bun\.lockb?|pnpm-lock\.yaml|yarn\.lock|composer\.lock|Cargo\.lock)$|\.min\.[cm]?js$|\.(png|jpe?g|gif|webp|avif|ico|pdf|woff2?|ttf|mp4|webm|zip|gz)$/i
-/** Names that hold a credential. */
-const SECRET_NAME = /(secret|token|passw(or)?d|api[_-]?key|private[_-]?key|access[_-]?key|auth[_-]?key|client[_-]?secret|signing[_-]?key|webhook)/i
-/**
- * A value that names a variable (`CROWDIN_PERSONAL_TOKEN`): upper-case words joined by `_`, no run of digits.
- * A base32 seed (`JBSWY3DP…`), an all-caps key or hyphenated words (a passphrase) are not names.
- */
-const variableName = (value: string) => /^[A-Z]+(_[A-Z][A-Z0-9]*)+$/.test(value) && !/\d{2}/.test(value)
 const ALLOWED = /gitleaks:allow|standards:allow-secret/
-/** Names of settings that hold where something is, not a credential: `TOKEN_URL`, `SECRET_NAME`, `API_KEY_PATH`. */
-const LOCATION_NAME = /(name|url|uri|path|endpoint|file|dir)$/i
-/** Values that are a URL or a file path (`https://…`, `./keys/dev.pem`, `/run/secrets/token`), not a credential. */
-const LOCATION_VALUE = /^([a-z][\w+.-]*:\/\/|\.{0,2}\/|~\/)|^[\w.-]+(\/[\w.-]+)+\.\w{1,5}$/i
 /** Test fixtures and tests: generated keys and made-up config values live there by design. */
 export const FIXTURE = /(^|\/)(fixtures?|__fixtures__|testdata)\/|\.(test|spec)\.[cm]?[jt]sx?$/
 /** A word of a note that says a key is made up (`fake`, `dummy-key`, `test_only`): read only in text that can't be base64. */
 const MADE_UP_WORD = /^(fake|dummy|example|test|testing|placeholder|sample)([-_.][\w.-]*)?$/i
-/** Shannon entropy in bits per character. */
-export function entropy(value: string) {
-  const counts = new Map<string, number>()
-  for (const char of value) counts.set(char, (counts.get(char) ?? 0) + 1)
-  return [...counts.values()].reduce((sum, n) => sum - (n / value.length) * Math.log2(n / value.length), 0)
-}
-
-/** The database URLs on a line whose password may be real: not a placeholder, not local, not an obvious fake on reserved hosts. */
-export const passwordUrls = (line: string) => urlPasswords(line).filter(realPassword)
-
-/** What on one line looks like a secret, by rule id; never the value. */
-export function secretsIn(line: string, config: boolean): string[] {
-  if (ALLOWED.test(line)) return []
-  const found = RULES.filter(rule => rule.pattern.test(line)).map(rule => rule.id)
-  if (passwordUrls(line).length) found.push('database-url-password')
-  if (config && found.length === 0) {
-    // NAME=value, NAME: value, "name": "value"; commented out too: a value in the repo is published either way
-    const pair = line.match(/^\s*(?:#\s*)?(?:export\s+)?["']?([\w.-]+)["']?\s*[:=]\s*["']?([^"'\s,#]+)["']?\s*,?\s*(?:#.*)?$/)
-    const [, name = '', written = ''] = pair ?? []
-    // a shell default (`${API_TOKEN:-…}`) is read as the value it is
-    const value = literal(written)
-    const secretValue =
-      pair && SECRET_NAME.test(name) && !LOCATION_NAME.test(name) && !LOCATION_VALUE.test(value) && !placeholder(value) && !variableName(value)
-    if (secretValue && value.length >= 20 && entropy(value) >= 3.5) found.push('high-entropy-value')
-  }
-  return found
-}
+/** What on one line looks like a secret, by rule id; never the value. A line may say its value isn't one (`standards:allow-secret`). */
+export const secretsIn = (line: string, config: boolean) => (ALLOWED.test(line) ? [] : credentialsIn(line, config))
 
 /**
  * A Firebase web config's `apiKey`: public by design (it names the project to the browser; access is held by
