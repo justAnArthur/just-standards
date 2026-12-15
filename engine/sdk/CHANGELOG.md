@@ -16,6 +16,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   `error` (beside `budget` and `jurisdiction`) in any exhaustive switch over `Reason`. Then read `reason === 'budget'`
   instead of matching the evidence's wording ("AI checks paused…").
 
+- **AI-judged items need Claude Code 2.1.299 or later, and read only the checked asset.** With an older one such an item
+  is `error` with the reason `prerequisite`, says to update Claude Code, and costs nothing. The judge loads none of Claude
+  Code's settings files, so a sign-in set only there (`apiKeyHelper`, `env`) isn't used: sign in with `claude`, or set
+  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `fakeJudge` works as it did.
+
 ### Added
 
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a

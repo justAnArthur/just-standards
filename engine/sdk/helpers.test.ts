@@ -22,6 +22,8 @@ describe('fakeJudge', () => {
       const outcome = await ai(judged, page.ctx('/', { key: 'content/hero', cost: 'model' }))
       expect(outcome).toMatchObject({ state: 'pass', cost_usd: 0.002 })
       expect(await judge.prompt()).toContain('Judge the heading.')
+      // it says a version the engine lets judge, as a real claude does
+      expect(Bun.spawnSync([process.env.STANDARDS_CLAUDE_BIN!, '--version']).stdout.toString()).toMatch(/^\d+\.\d+\.\d+ \(Claude Code\)\n$/)
       expect((await ai({ ...judged, prompt: 'Judge the footer.' }, page.ctx('/', { cost: 'model' }))).state).toBe('fail')
     } finally {
       await judge.done()

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, rm, symlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
-import { cantClose, runJudge } from './index.ts'
+import { cantJudge, runJudge } from './index.ts'
 
 // `claude` replaced by a script that records its arguments and environment, then does what the test wrote.
 describe('running a judge', () => {
@@ -12,7 +12,10 @@ describe('running a judge', () => {
   beforeAll(async () => {
     dir = await mkdtemp(join(tmpdir(), 'judge-'))
     const claude = join(dir, 'claude')
-    await Bun.write(claude, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\ncat > "${dir}/prompt.txt"\n. "${dir}/then.sh"\n`)
+    await Bun.write(
+      claude,
+      `#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.299 (Claude Code)"; exit; fi\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\ncat > "${dir}/prompt.txt"\n. "${dir}/then.sh"\n`,
+    )
     await chmod(claude, 0o755)
     restore = setEnv({ STANDARDS_CLAUDE_BIN: claude })
   })
@@ -81,7 +84,7 @@ describe('running a judge', () => {
         reason: 'prerequisite',
         error: expect.stringContaining('claude (Claude Code) is not installed where this check ran: '),
       })
-      expect(await cantClose()).toContain('not installed')
+      expect(await cantJudge()).toContain('not installed')
     } finally {
       back()
     }
@@ -100,12 +103,60 @@ describe('running a judge', () => {
     expect(() => process.kill(child, 0)).toThrow()
   })
 
-  test('only a claude that can be told to leave @mentions alone may judge without tools', async () => {
-    await then('echo "2.1.299 (Claude Code)"')
-    expect(await cantClose()).toBeUndefined()
-    await then('echo "2.1.298 (Claude Code)"')
-    expect(await cantClose()).toContain('2.1.299 or later')
-    await then('echo hello')
-    expect(await cantClose()).toContain('of no known version')
+  /** A claude of its own file that says `version`, counts how often it is asked, and answers as a judge. */
+  const another = async (name: string, version: string) => {
+    const bin = join(dir, name)
+    await Bun.write(
+      bin,
+      `#!/bin/sh\nif [ "$1" = --version ]; then echo x >> "${bin}.asked"; echo '${version}'; exit; fi\ncat > /dev/null\necho x >> "${bin}.judged"\necho '{"structured_output":{"ok":true}}'\n`,
+    )
+    await chmod(bin, 0o755)
+    const times = async (what: 'asked' | 'judged') => {
+      const log = Bun.file(`${bin}.${what}`)
+      return (await log.exists()) ? (await log.text()).trim().split('\n').length : 0
+    }
+    return { bin, times }
+  }
+  const using = async <T>(bin: string, work: () => Promise<T>) => {
+    const back = setEnv({ STANDARDS_CLAUDE_BIN: bin })
+    try {
+      return await work()
+    } finally {
+      back()
+    }
+  }
+
+  test('junk: a claude older than the first that leaves @mentions alone never judges, with tools or without', async () => {
+    const old = await another('old', '2.1.298 (Claude Code)')
+    for (const tools of [['Read'], []]) {
+      const judged = await using(old.bin, () => judge({ tools }))
+      expect(judged).toEqual({
+        ok: false,
+        reason: 'prerequisite',
+        error: expect.stringMatching(/^Claude Code is too old where this check ran: update it to 2\.1\.299 or later.*this one is 2\.1\.298/),
+      })
+    }
+    expect(await old.times('judged')).toBe(0)
+  })
+
+  test('its version is asked once for each claude, however many judge at once, and again when it was updated', async () => {
+    const first = await another('first', '2.1.299 (Claude Code)')
+    const linked = join(dir, 'linked')
+    await symlink(first.bin, linked)
+    await using(linked, () => Promise.all([judge(), judge(), judge()]))
+    await using(first.bin, () => judge())
+    expect([await first.times('asked'), await first.times('judged')]).toEqual([1, 4])
+    // an update points the same name at another file
+    const second = await another('second', '2.1.1 (Claude Code)')
+    await rm(linked)
+    await symlink(second.bin, linked)
+    expect(await using(linked, () => judge())).toMatchObject({ ok: false, reason: 'prerequisite' })
+  })
+
+  test("one that doesn't say its version as Claude Code does is refused only where asked strictly; a date is no version", async () => {
+    const { bin } = await another('stand-in', '{"evidence":"open until 1.1.2026"}')
+    expect(await using(bin, () => judge())).toMatchObject({ ok: true })
+    expect(await using(bin, () => cantJudge({ strict: true }))).toContain("this one doesn't say its version")
+    expect(await cantJudge({ strict: true })).toBeUndefined()
   })
 })

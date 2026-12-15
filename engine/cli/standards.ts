@@ -68,6 +68,7 @@ import {
   strictProblems,
   taxonomyProblems,
 } from '../core/catalog/index.ts'
+import { CLOSED_SINCE } from '../core/judge/index.ts'
 import { ghBin, lines, run, RunError } from '../core/shell/index.ts'
 import {
   leaks,
@@ -90,7 +91,8 @@ const USAGE = `standards <command> [options]
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
-                                     disprove each. The change is never checked out, and the judges get no tools
+                                     disprove each. The change is never checked out, and the judges get no tools.
+                                     Needs Claude Code ${CLOSED_SINCE} or later; a sign-in set only in its settings.json isn't used
         --path <checkout>            a local checkout of the repo (default: the current folder)
         --samples <n>                finder samples (default 3); with 1, the refuter alone can clear a blocking
                                      finding that more finders would have kept  --post (comment the review on the PR)  --json

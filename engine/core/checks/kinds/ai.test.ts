@@ -363,6 +363,25 @@ describe('ai check against a page that talks to the judge', () => {
     }
   })
 
+  test('a claude too old to judge is never asked, and costs the budget nothing', async () => {
+    const old = join(dir, 'claude-298')
+    await Bun.write(old, `#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.298 (Claude Code)"; exit; fi\ntouch "${dir}/judged-anyway"\necho "not json"\n`)
+    await chmod(old, 0o755)
+    const settled: number[] = []
+    const reserve = async () => ({ usd: 0.02, settle: async (usd: number) => void settled.push(usd) })
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: old })
+    try {
+      const held = { ...ctx(), ai: { model: 'haiku', budget: { reserve, check: async () => {}, spend: async () => {} } } }
+      const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, held)
+      expect(outcome).toMatchObject({ state: 'error', reason: 'prerequisite' })
+      expect(outcome.evidence).toContain('update it to 2.1.299 or later')
+      expect(settled).toEqual([0])
+      expect(await Bun.file(join(dir, 'judged-anyway')).exists()).toBe(false)
+    } finally {
+      restore()
+    }
+  })
+
   test("the judge in a checkout loads none of its settings or MCP servers, and sees none of the run's secrets", async () => {
     const restore = setEnv({ GH_TOKEN: 'ghs_test_repo', NODE_AUTH_TOKEN: 'ghp_test_packages', STANDARDS_SECRET_CHECK_BYPASS: 'test-bypass-secret' })
     try {

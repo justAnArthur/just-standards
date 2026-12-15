@@ -462,9 +462,9 @@ else cat "${dir}/others.json"; fi
 
   test('junk: a claude too old to be kept from @file mentions is refused', async () => {
     await answer({ findings: [] })
-    for (const version of ['2.1.298 (Claude Code)', 'nonsense']) {
+    for (const version of ['2.1.298 (Claude Code)', 'nonsense', '9.9.9']) {
       await Bun.write(join(dir, 'version'), version)
-      expect(review()).toMatchObject({ code: 2, stderr: expect.stringContaining('needs Claude Code 2.1.299 or later') })
+      expect(review()).toMatchObject({ code: 2, stderr: expect.stringContaining('update it to 2.1.299 or later') })
     }
   })
 

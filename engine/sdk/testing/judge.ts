@@ -4,6 +4,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../../core/env/index.ts'
+import { CLOSED_SINCE } from '../../core/judge/index.ts'
 
 export interface FakeVerdict {
   state: 'pass' | 'fail' | "couldn't check"
@@ -33,7 +34,10 @@ export async function fakeJudge(...answers: FakeVerdict[]) {
     (answer, i) =>
       `  ${i === answers.length - 1 || !answer.when ? '*' : `*"${answer.when.replace(/["\\$`]/g, '\\$&')}"*`}) cat <<'JSON'\n${json(answer)}\nJSON\n  ;;`,
   )
-  await Bun.write(bin, `#!/bin/sh\nprompt=$(cat)\nprintf '%s' "$prompt" > "${dir}/prompt.txt"\ncase "$prompt" in\n${cases.join('\n')}\nesac\n`)
+  await Bun.write(
+    bin,
+    `#!/bin/sh\nif [ "$1" = --version ]; then echo '${CLOSED_SINCE} (Claude Code)'; exit; fi\nprompt=$(cat)\nprintf '%s' "$prompt" > "${dir}/prompt.txt"\ncase "$prompt" in\n${cases.join('\n')}\nesac\n`,
+  )
   await chmod(bin, 0o755)
   const restore = setEnv({ STANDARDS_CLAUDE_BIN: bin })
   return {
