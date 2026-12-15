@@ -36,10 +36,13 @@ describe('running a judge', () => {
     await then(`echo '{"structured_output":{"ok":true}}'`)
     await judge({ maxUsd: 0.0123456789, effort: 'high' })
     const given = await args()
-    expect(given.slice(given.indexOf('--tools'), given.indexOf('--setting-sources'))).toEqual(['--tools', 'Read', 'Grep', '--allowedTools', 'Read', 'Grep'])
+    expect(given.slice(given.indexOf('--tools'), given.indexOf('--restricted'))).toEqual(['--tools', 'Read', 'Grep', '--allowedTools', 'Read', 'Grep'])
     expect(given[given.indexOf('--max-budget-usd') + 1]).toBe('0.012345')
     expect(given).not.toContain('--safe-mode')
-    expect(await Bun.file(join(dir, 'env.txt')).text()).not.toContain('DISABLE_FILE_MENTIONS')
+    expect(given).not.toContain('--add-dir')
+    expect(await Bun.file(join(dir, 'env.txt')).text()).toContain('CLAUDE_CODE_DISABLE_FILE_MENTIONS=1')
+    await judge({ root: '/repo' })
+    expect((await args()).slice(0, 12)).toContain('--add-dir')
   })
 
   test("junk: a judge without tools has no way to the user's files: no tool, no @mention, no config of the user's", async () => {
@@ -48,6 +51,7 @@ describe('running a judge', () => {
     const given = await args()
     expect(given.slice(given.indexOf('--tools'), given.indexOf('--tools') + 5)).toEqual(['--tools', '', '--disallowedTools', 'mcp__*', '--safe-mode'])
     expect(given).not.toContain('--allowedTools')
+    expect(given).toContain('--restricted')
     expect(given).toContain('--strict-mcp-config')
     expect(await Bun.file(join(dir, 'env.txt')).text()).toContain('CLAUDE_CODE_DISABLE_FILE_MENTIONS=1')
   })

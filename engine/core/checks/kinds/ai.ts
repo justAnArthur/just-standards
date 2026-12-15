@@ -1,7 +1,8 @@
-import { realpath, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdtemp, realpath, rm, stat } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { runJudge } from '../../judge/index.ts'
+import { exec } from '../../shell/index.ts'
 import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -20,6 +21,22 @@ const SCHEMA = JSON.stringify({
 })
 // No WebFetch: it hands the model a summary of the page, so quotes in the evidence were unverifiable. The engine fetches the pages instead.
 const TOOLS = ['Read', 'Grep', 'Glob']
+
+/**
+ * What the judge may read. Its prompt holds text a website's author wrote, so nothing in it may reach a file that isn't
+ * the asset's: `runJudge` confines the file tools to the folder and root given here. With no checkout there is nothing to
+ * read but the prompt: no tools, in an empty folder of its own that `done` removes.
+ */
+async function access(path: string | undefined) {
+  if (!path) {
+    const cwd = await mkdtemp(join(tmpdir(), 'standards-judge-'))
+    return { cwd, root: cwd, tools: [], done: () => rm(cwd, { recursive: true, force: true }) }
+  }
+  // resolved, as checkoutFiles does; an app folder's docs may be at the repository's root
+  const cwd = await realpath(expandHome(path))
+  const root = await repoRoot(cwd)
+  return { cwd, root, tools: TOOLS, done: async () => {} }
+}
 const MAX_TEXT_CHARS = 40_000
 const MAX_LINKS = 80
 const MAX_ACTIONS = 8
@@ -534,19 +551,41 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   const missing = unreadable(ctx, check.pages.length, pages.length)
   if (missing) return { state: 'error', reason: 'prerequisite', evidence: missing }
 
+  const allowed = await access(ctx.asset.path).catch((error: Error) => error.message)
+  if (typeof allowed === 'string')
+    return {
+      state: 'error',
+      reason: 'prerequisite',
+      evidence: `${ctx.asset.path ? `the checkout ${ctx.asset.path} can't be read` : "the judge's empty folder couldn't be made"}: ${allowed}`,
+    }
+  try {
+    return await asked(check, ctx, pages, allowed, maxUsd)
+  } finally {
+    await allowed.done()
+  }
+}
+
+/** The call itself, in the folder and with the reads `access` gave it, and its answer held to what it was shown. */
+async function asked(
+  check: AiCheck,
+  ctx: Context,
+  pages: { url: string; fields: Fields }[],
+  { cwd, root, tools }: { cwd: string; root: string; tools: string[] },
+  maxUsd?: number,
+): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
-  const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
   const judged = await runJudge<Verdict>({
     cwd,
+    root,
     model: ctx.ai?.model ?? check.model,
     schema: SCHEMA,
-    tools: TOOLS,
+    tools,
     prompt: prompt(check, ctx, pages, nonce),
     maxUsd,
   })
   const cost = judged.cost_usd === undefined ? {} : { cost_usd: judged.cost_usd }
   if (!judged.ok) return { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }
-  const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source) : []
+  const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source, root) : []
   const outcome = verdictOf(
     judged.output,
     pages.map(page => page.fields),
@@ -560,16 +599,30 @@ const MAX_SOURCE_BYTES = 1_000_000
 /** The docs an AI check of a checkout points its judge to, read when the judge doesn't name the file it quoted. */
 const DOCS = ['README.md', 'AGENTS.md', 'CLAUDE.md']
 
-/** The repository a checkout folder belongs to: the nearest folder up with a `.git`, or the folder itself. */
+/**
+ * The repository a checkout folder belongs to: the nearest folder up with a `.git`, if it tracks files in this one, or
+ * the folder itself. The judge may read all of it, so never the user's home or a folder above it (a dotfiles repo).
+ */
 async function repoRoot(dir: string) {
+  // a service user's home may not exist
+  const home = await realpath(homedir()).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return homedir()
+    throw error
+  })
   for (let at = dir; ; at = dirname(at)) {
-    if (
-      await stat(join(at, '.git')).then(
-        () => true,
-        () => false,
-      )
+    const found = await stat(join(at, '.git')).then(
+      () => true,
+      () => false,
     )
-      return at
+    if (found) {
+      if (at === dir || !relative(at, home).startsWith('..')) return dir
+      // the repo's own config may name a program for fsmonitor
+      const tracked = await exec(['git', '-c', 'core.fsmonitor=false', 'ls-files', '--', `:(literal)${relative(at, dir)}`], { cwd: at, timeoutMs: 30_000 })
+      // a git that couldn't answer isn't a "no": without the root's docs the judge would fail what they say
+      if (tracked.code !== 0)
+        throw new Error(`git couldn't say whether ${at} tracks it: ${tracked.timedOut ? 'no answer in 30 s' : tracked.stderr.trim() || `exit ${tracked.code}`}`)
+      return tracked.stdout ? at : dir
+    }
     if (dirname(at) === at) return dir
   }
 }
@@ -578,14 +631,14 @@ async function repoRoot(dir: string) {
  * The files of the checkout a judge's quote may come from: the one it named in `source`, taken from the folder checked
  * (an app folder, say) or from the repository's root, and the docs at both. Only files inside the repository are read.
  */
-export async function checkoutFiles(dir: string, source: string | undefined) {
+export async function checkoutFiles(dir: string, source: string | undefined, repo?: string) {
   let base: string
   try {
     base = await realpath(dir)
   } catch {
     return []
   }
-  const root = await repoRoot(base)
+  const root = repo ?? (await repoRoot(base))
   const named = source?.trim()
   const candidates = [
     ...(named ? [resolvePath(base, named), resolvePath(root, named)] : []),

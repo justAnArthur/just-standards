@@ -6,13 +6,15 @@ import { exec, supervised } from '../shell/index.ts'
 /**
  * The judge's environment: what a checked repo's tools get (`toolEnv`: PATH, a home, a locale) and the sign-in a sandbox
  * gives it (no one logged in there). Never the run's GitHub, registry or PageSpeed token, nor a site's bypass secret:
- * it runs in the checkout, where the repo's own `.claude` config could start a program.
+ * its prompt holds text a website's or a pull request's author wrote.
  */
 export function judgeEnv(e = env()): Record<string, string> {
   const { CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY } = e
   return { ...toolEnv(), ...(CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN } : {}), ...(ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY } : {}) }
 }
 
+/** What a Claude Code from before --restricted (2.1.248) says to it. */
+const TOO_OLD = /unknown option '--restricted'/
 const SIGN_IN = /log ?in|logged in|api key|oauth|authenticat|unauthori[sz]ed|\b401\b|credential|token/i
 
 /**
@@ -30,6 +32,7 @@ export function judgeFailure(code: number, stdout: string, stderr: string, e = e
   said = said.replace(/\s+/g, ' ').slice(0, 240)
   const given = e.CLAUDE_CODE_OAUTH_TOKEN ? 'CLAUDE_CODE_OAUTH_TOKEN' : e.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : undefined
   const failed = code === 0 ? 'claude gave no verdict' : `claude exited ${code}`
+  if (TOO_OLD.test(said)) return `Claude Code is too old where this check ran: update it, it can't keep the judge to the asset's files (${failed}: ${said})`
   if (!given && (!said || SIGN_IN.test(said)))
     return `claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`) or ANTHROPIC_API_KEY there (${failed}${said ? `: ${said}` : ''})`
   if (given && SIGN_IN.test(said)) return `claude refused the sign-in in ${given} (${failed}: ${said})`
@@ -37,16 +40,17 @@ export function judgeFailure(code: number, stdout: string, stderr: string, e = e
 }
 
 export interface JudgeOptions {
-  /** where the judge reads: a checkout, never one whose settings should apply */
+  /** where the judge reads: its file tools reach this folder and `root`, nothing else */
   cwd: string
+  /** a second folder it may read: the repository `cwd` is an app of */
+  root?: string
   model: string
   /** the JSON schema of its answer, as a string */
   schema: string
   /**
-   * The read-only built-in tools it may use. None for a judge of text its author may have written to steer it:
-   * `--allowedTools Read` also allows paths outside `cwd`, so a judge that has it can be asked for any file of the user's.
-   * With none, the prompt is all it sees: no file, no `@path` mention expanded, and no CLAUDE.md, hook or skill of the
-   * user's (`--safe-mode`).
+   * The read-only built-in tools it may use. The prompt holds text its author may have written to steer the judge, so
+   * `--restricted` confines them to `cwd` and `root`, symlinks followed, whatever the user's own settings allow (it loads
+   * none). With none, the prompt is all it sees: no file, and no CLAUDE.md, hook or skill of the user's (`--safe-mode`).
    */
   tools: string[]
   /** on stdin: prompts with pages or diffs are long */
@@ -64,7 +68,7 @@ export type Judged<T> = {
   reported_usd?: number
 } & (
   | { ok: true; output: T; cost_usd?: number }
-  /** `prerequisite`: claude isn't installed where this ran; `error`: it ran and gave no answer */
+  /** `prerequisite`: claude isn't installed where this ran, or is too old to confine; `error`: it ran and gave no answer */
   | { ok: false; reason: 'prerequisite' | 'error'; error: string; overBudget?: boolean; cost_usd?: number }
 )
 
@@ -94,19 +98,21 @@ export async function cantClose(signal?: AbortSignal): Promise<string | undefine
  * One judge's structured answer, or why there is none (not installed, not signed in, no answer). Throws when claude
  * exits 0 with something that isn't its JSON: what that cost is unknown, so the caller must not book it as nothing.
  */
-export async function runJudge<T>({ cwd, model, schema, tools, prompt, effort, maxUsd, signal }: JudgeOptions): Promise<Judged<T>> {
+export async function runJudge<T>({ cwd, root = cwd, model, schema, tools, prompt, effort, maxUsd, signal }: JudgeOptions): Promise<Judged<T>> {
   const args = [env().STANDARDS_CLAUDE_BIN, '-p', '--model', model, '--output-format', 'json', '--json-schema', schema]
   if (effort) args.push('--effort', effort)
   if (maxUsd !== undefined) args.push('--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6))
+  if (root !== cwd) args.push('--add-dir', root)
   if (tools.length) args.push('--tools', ...tools, '--allowedTools', ...tools)
   else args.push('--tools', '', '--disallowedTools', 'mcp__*', '--safe-mode')
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
-    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
-    const isolated = ['--setting-sources', 'user', '--strict-mcp-config']
-    proc = Bun.spawn([...args, ...isolated, '--no-session-persistence'], {
+    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: --restricted loads no settings file.
+    proc = Bun.spawn([...args, '--restricted', '--strict-mcp-config', '--no-session-persistence'], {
       cwd,
-      env: { ...judgeEnv(), ...(tools.length ? {} : { CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' }) },
+      // an `@path` in the prompt stays text, from Claude Code 2.1.299; before it, --restricted alone keeps it to the folders above
+      env: { ...judgeEnv(), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
+      // on stdin: prompts are long
       stdin: new Blob([prompt]),
       stdout: 'pipe',
       stderr: 'pipe',
@@ -118,7 +124,8 @@ export async function runJudge<T>({ cwd, model, schema, tools, prompt, effort, m
   }
   const { stdout, stderr, code } = await supervised(proc, { signal })
   const { overBudget, ...reported } = told(stdout)
-  const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
+  const reason = TOO_OLD.test(stderr) ? 'prerequisite' : 'error'
+  const failed = { ok: false, reason, error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
   if (code !== 0) return failed
   const output = JSON.parse(stdout) as { is_error?: boolean; structured_output?: T; total_cost_usd?: number }
   const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
