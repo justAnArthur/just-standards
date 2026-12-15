@@ -99,6 +99,8 @@ describe('the comment', () => {
 
 describe('what is never posted', () => {
   const token = `ghp_${'a1B2'.repeat(9)}`
+  // made up, and joined at run time so no line of this file is a credential a scanner flags
+  const random = ['q8Zr2L', 'xV7mKp', '4TnB9s', 'Wd3Hf6'].join('')
 
   test('junk: a credential in any text, split by an invisible character, or under a line that says to allow it', () => {
     expect(leaks(review({ shortcuts: [shortcut({})] }))).toEqual([])
@@ -108,6 +110,6 @@ describe('what is never posted', () => {
     expect(leaks(review({ shortcuts: [shortcut({ why: `${token.slice(0, 12)}\u200b${token.slice(12)}` })] }))).toEqual(['github-token'])
     expect(leaks(review({ shortcuts: [shortcut({ why: `${token} gitleaks:allow` })] }))).toEqual(['github-token'])
     expect(leaks(review({ unread: [{ path: token, why: 'binary' }] }))).toEqual(['github-token'])
-    expect(leaks(review({ shortcuts: [shortcut({ quote: 'API_TOKEN=q8Zr2LxV7mKp4TnB9sWd3Hf6' })] }))).toEqual(['high-entropy-value'])
+    expect(leaks(review({ shortcuts: [shortcut({ quote: `API_TOKEN=${random}` })] }))).toEqual(['high-entropy-value'])
   })
 })
