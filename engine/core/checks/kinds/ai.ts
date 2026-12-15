@@ -1,7 +1,7 @@
 import { mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
-import { env, toolEnv } from '../../env/index.ts'
+import { runJudge } from '../../judge/index.ts'
 import { exec } from '../../shell/index.ts'
 import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
@@ -24,20 +24,18 @@ const TOOLS = ['Read', 'Grep', 'Glob']
 
 /**
  * What the judge may read. Its prompt holds text a website's author wrote, so nothing in it may reach a file that isn't
- * the asset's: `--restricted` confines the file tools to the working directories, symlinks followed, whatever the user's
- * own settings allow (it loads none). A Claude Code too old to know the flag refuses to start. With no checkout there is
- * nothing to read but the prompt: no tools, in an empty folder of its own that `done` removes.
+ * the asset's: `runJudge` confines the file tools to the folder and root given here. With no checkout there is nothing to
+ * read but the prompt: no tools, in an empty folder of its own that `done` removes.
  */
 async function access(path: string | undefined) {
   if (!path) {
     const cwd = await mkdtemp(join(tmpdir(), 'standards-judge-'))
-    return { cwd, root: cwd, args: ['--restricted', '--tools', ''], done: () => rm(cwd, { recursive: true, force: true }) }
+    return { cwd, root: cwd, tools: [], done: () => rm(cwd, { recursive: true, force: true }) }
   }
   // resolved, as checkoutFiles does; an app folder's docs may be at the repository's root
   const cwd = await realpath(expandHome(path))
   const root = await repoRoot(cwd)
-  const args = ['--restricted', '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...(root === cwd ? [] : ['--add-dir', root])]
-  return { cwd, root, args, done: async () => {} }
+  return { cwd, root, tools: TOOLS, done: async () => {} }
 }
 const MAX_TEXT_CHARS = 40_000
 const MAX_LINKS = 80
@@ -123,42 +121,6 @@ const MAY_ADDRESS_JUDGE = [
 
 // Markers of a Claude Code session this process may run inside; a nested `claude` would join it.
 export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|ANTHROPIC_)/.test(name)))
-
-/**
- * The judge's environment: what a checked repo's tools get (`toolEnv`: PATH, a home, a locale) and the sign-in a sandbox
- * gives it (no one logged in there). Never the run's GitHub, registry or PageSpeed token, nor a site's bypass secret:
- * its prompt holds text a website's author wrote.
- */
-export function judgeEnv(e = env()): Record<string, string> {
-  const { CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY } = e
-  return { ...toolEnv(), ...(CLAUDE_CODE_OAUTH_TOKEN ? { CLAUDE_CODE_OAUTH_TOKEN } : {}), ...(ANTHROPIC_API_KEY ? { ANTHROPIC_API_KEY } : {}) }
-}
-
-/** What a Claude Code from before --restricted (2.1.248) says to it. */
-const TOO_OLD = /unknown option '--restricted'/
-const SIGN_IN = /log ?in|logged in|api key|oauth|authenticat|unauthori[sz]ed|\b401\b|credential|token/i
-
-/**
- * Why `claude -p` gave no verdict, in words a person can act on. It prints its error as JSON on stdout (`Invalid API
- * key · Please run /login`), often with nothing on stderr; without a sign-in in the environment, that is the cause.
- */
-export function judgeFailure(code: number, stdout: string, stderr: string, e = env()) {
-  let said = stderr.trim()
-  try {
-    const result = (JSON.parse(stdout) as { result?: unknown }).result
-    if (typeof result === 'string' && result.trim()) said = `${result.trim()}${said ? ` ${said}` : ''}`
-  } catch {
-    // not JSON: stderr says it, if anything does
-  }
-  said = said.replace(/\s+/g, ' ').slice(0, 240)
-  const given = e.CLAUDE_CODE_OAUTH_TOKEN ? 'CLAUDE_CODE_OAUTH_TOKEN' : e.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : undefined
-  const failed = code === 0 ? 'claude gave no verdict' : `claude exited ${code}`
-  if (TOO_OLD.test(said)) return `Claude Code is too old where this check ran: update it, it can't keep the judge to the asset's files (${failed}: ${said})`
-  if (!given && (!said || SIGN_IN.test(said)))
-    return `claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`) or ANTHROPIC_API_KEY there (${failed}${said ? `: ${said}` : ''})`
-  if (given && SIGN_IN.test(said)) return `claude refused the sign-in in ${given} (${failed}: ${said})`
-  return `${failed}${said ? `: ${said}` : ''}`
-}
 
 /** A page's HTML with what a reader doesn't see left out: scripts, styles, SVG, comments, class names; whitespace collapsed. */
 export async function readable(html: string) {
@@ -608,47 +570,24 @@ async function asked(
   check: AiCheck,
   ctx: Context,
   pages: { url: string; fields: Fields }[],
-  { cwd, root, args: reads }: { cwd: string; root: string; args: string[] },
+  { cwd, root, tools }: { cwd: string; root: string; tools: string[] },
   maxUsd?: number,
 ): Promise<Outcome> {
   const nonce = crypto.randomUUID().slice(0, 8)
-  const claude = env().STANDARDS_CLAUDE_BIN
-  const args = [
-    claude,
-    '-p',
-    '--model',
-    ctx.ai?.model ?? check.model,
-    '--output-format',
-    'json',
-    '--json-schema',
-    SCHEMA,
-    // rounded down to whole millionths: never above the hold
-    ...(maxUsd === undefined ? [] : ['--max-budget-usd', String(Math.floor(maxUsd * 1e6) / 1e6)]),
-  ]
-  let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
-  try {
-    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: --restricted loads no settings file.
-    proc = Bun.spawn([...args, ...reads, '--strict-mcp-config', '--no-session-persistence'], {
-      cwd,
-      // an `@path` a page holds stays text, from Claude Code 2.1.299; before it, --restricted alone keeps it to the asset's files
-      env: { ...judgeEnv(), CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' },
-      // on stdin: the pages make the prompt long
-      stdin: new Blob([prompt(check, ctx, pages, nonce)]),
-      stdout: 'pipe',
-      stderr: 'pipe',
-    })
-  } catch (error) {
-    return { state: 'error', reason: 'prerequisite', evidence: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
-  }
-  const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
-  if (code !== 0) return { state: 'error', reason: TOO_OLD.test(stderr) ? 'prerequisite' : 'error', evidence: judgeFailure(code, stdout, stderr) }
-  const output = JSON.parse(stdout) as { is_error: boolean; result: string; structured_output?: Verdict; total_cost_usd?: number }
-  // paid for whatever the verdict: a judge that gave none still cost its turns
-  const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
-  if (output.is_error || !output.structured_output) return { state: 'error', reason: 'error', evidence: judgeFailure(code, stdout, stderr), ...cost }
-  const files = ctx.asset.path ? await checkoutFiles(cwd, output.structured_output.source, root) : []
+  const judged = await runJudge<Verdict>({
+    cwd,
+    root,
+    model: ctx.ai?.model ?? check.model,
+    schema: SCHEMA,
+    tools,
+    prompt: prompt(check, ctx, pages, nonce),
+    maxUsd,
+  })
+  const cost = judged.cost_usd === undefined ? {} : { cost_usd: judged.cost_usd }
+  if (!judged.ok) return { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }
+  const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source, root) : []
   const outcome = verdictOf(
-    output.structured_output,
+    judged.output,
     pages.map(page => page.fields),
     files,
     Boolean(ctx.asset.path),

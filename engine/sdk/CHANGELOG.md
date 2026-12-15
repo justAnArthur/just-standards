@@ -16,8 +16,18 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   `error` (beside `budget` and `jurisdiction`) in any exhaustive switch over `Reason`. Then read `reason === 'budget'`
   instead of matching the evidence's wording ("AI checks paused…").
 
+- **AI-judged items need Claude Code 2.1.299 or later, and read only the checked asset.** With an older one such an item
+  is `error` with the reason `prerequisite`, says to update Claude Code, and costs nothing. The judge loads none of Claude
+  Code's settings files, so a sign-in set only there (`apiKeyHelper`, `env`) isn't used: sign in with `claude`, or set
+  `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`. `fakeJudge` works as it did.
+
 ### Added
 
+- **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
+  line looks like a secret, by rule id and never the value: a credential in its issuer's format, a database URL's password,
+  and with `config` a high-entropy value under a credential's name. Moved from `security-source/tracked-secrets`, which
+  now reads them there; what it finds is unchanged. The engine's shortcut review refuses to post what it finds.
+- **`run(cmd, cwd, signal?)` takes an `AbortSignal`** (additive) that stops the program.
 - **A couldn't-measure result says why.** `CouldntMeasureReason`, a zod enum in `just-standards/schema` (its type in
   `just-standards/sdk`): `budget` (AI checks paused), `refused` (the host turned the checker away), `unavailable` (the
   site didn't serve the page), `prerequisite` (something the check needs is missing on our side) and `error` (the check

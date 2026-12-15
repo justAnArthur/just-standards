@@ -3,15 +3,75 @@ import { env, hostEnv, toolEnv } from '../env/index.ts'
 
 /**
  * Runs a host tool the engine trusts (git, gh) and returns what it printed. It gets `hostEnv()`: gh keeps GH_TOKEN, but
- * no registry or API token and no site's bypass secret reaches it. A checked repo's own code goes through `exec`.
+ * no registry or API token and no site's bypass secret reaches it. `signal` stops it. A checked repo's own code goes through `exec`.
  */
-export async function run(cmd: string[], cwd?: string) {
-  const proc = Bun.spawn(cmd, { cwd, env: hostEnv(), stdout: 'pipe', stderr: 'pipe' })
+export async function run(cmd: string[], cwd?: string, signal?: AbortSignal) {
+  const proc = Bun.spawn(cmd, { cwd, env: hostEnv(), signal, stdout: 'pipe', stderr: 'pipe' })
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   return { ok: code === 0, stdout, stderr: stderr.trim() }
 }
 
 export class RunError extends Error {}
+
+/** Files left out of a diff a reviewer reads: long, generated, and saying little. */
+export const LOCKFILES = ['bun.lock', 'bun.lockb', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'Cargo.lock', 'poetry.lock', 'composer.lock']
+
+const withoutLockfiles = ['.', ...LOCKFILES.map(file => `:(exclude,glob)**/${file}`)]
+
+/**
+ * git for commits nobody has vouched for: no hooks, no file-system monitor, no background maintenance, no submodules, no
+ * password prompt, and the environment a checked repo's tools get (`toolEnv`), never the host's tokens. `env` adds what one
+ * command needs. The objects are only ever read: a checkout would run the repo's filters (LFS, a smudge command).
+ */
+export async function untrustedGit(args: string[], { cwd, env, signal, timeoutMs = GIT_TIMEOUT_MS }: GitOptions) {
+  const isolated = [
+    'core.hooksPath=/dev/null',
+    'core.fsmonitor=false',
+    'core.quotePath=false',
+    'gc.auto=0',
+    'maintenance.auto=false',
+    'submodule.recurse=false',
+  ]
+  const cmd = ['git', ...isolated.flatMap(setting => ['-c', setting]), ...args]
+  const ran = await exec(cmd, { cwd, timeoutMs, signal, env: { GIT_TERMINAL_PROMPT: '0', ...env } })
+  return { ok: ran.code === 0 && !ran.timedOut, stdout: ran.stdout, stderr: ran.timedOut ? `no answer in ${timeoutMs / 1000} s` : ran.stderr.trim() }
+}
+const GIT_TIMEOUT_MS = 10 * 60_000
+interface GitOptions {
+  cwd: string
+  env?: Record<string, string>
+  signal?: AbortSignal
+  timeoutMs?: number
+}
+
+/** A diff as git defines it, whatever the user's config says: no external diff, text conversion, colour or other prefixes. */
+const PLAIN_DIFF = [
+  '--no-ext-diff',
+  '--no-textconv',
+  '--no-color',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--submodule=short',
+  '--ignore-submodules=none',
+  '--no-relative',
+]
+
+/** `git diff <range>` of a folder without its lockfiles, so a size cut never hides the code behind them. */
+export const reviewableDiff = (range: string, cwd: string, signal?: AbortSignal) =>
+  untrustedGit(['diff', ...PLAIN_DIFF, range, '--', ...withoutLockfiles], { cwd, signal })
+
+/** What `git diff <range>` changes, by path as git stores it: every file `reviewableDiff` covers, and the lockfiles it leaves out. */
+export async function changedPaths(range: string, cwd: string, signal?: AbortSignal) {
+  const names = async (...args: string[]) => {
+    const listed = await untrustedGit(['diff', ...PLAIN_DIFF, '--name-only', '-z', ...args], { cwd, signal })
+    if (!listed.ok) throw new RunError(`git diff --name-only: ${listed.stderr}`)
+    return listed.stdout.split('\0').filter(Boolean)
+  }
+  return {
+    covered: await names(range, '--', ...withoutLockfiles),
+    lockfiles: await names('--no-renames', range, '--', ...LOCKFILES.map(file => `:(glob)**/${file}`)),
+  }
+}
 
 export const ghBin = () => env().STANDARDS_GH_BIN
 
@@ -46,14 +106,22 @@ export async function exec(
   cmd: string[],
   { cwd, timeoutMs, env, signal }: { cwd?: string; timeoutMs: number; env?: Record<string, string>; signal?: AbortSignal },
 ): Promise<Ran> {
-  const started = performance.now()
-  let timedOut = false
-  let proc: ReturnType<typeof Bun.spawn>
+  let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>
   try {
     proc = Bun.spawn(cmd, { cwd, env: toolEnv(env), stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', detached: true })
   } catch (error) {
     return { code: 127, stdout: '', stderr: (error as Error).message, timedOut: false, ms: 0 }
   }
+  return supervised(proc, { timeoutMs, signal })
+}
+
+/** A process started `detached`, read to its end: at `timeoutMs` or when `signal` aborts, its whole group is stopped. */
+export async function supervised(
+  proc: Bun.Subprocess<'ignore' | Blob, 'pipe', 'pipe'>,
+  { timeoutMs, signal }: { timeoutMs?: number; signal?: AbortSignal },
+): Promise<Ran> {
+  const started = performance.now()
+  let timedOut = false
   const stop = (kill: NodeJS.Signals) => {
     try {
       process.kill(-proc.pid, kill)
@@ -65,18 +133,17 @@ export async function exec(
     stop('SIGTERM')
     setTimeout(() => stop('SIGKILL'), 5_000).unref()
   }
-  const timer = setTimeout(() => {
-    timedOut = true
-    end()
-  }, timeoutMs)
+  const timer =
+    timeoutMs === undefined
+      ? undefined
+      : setTimeout(() => {
+          timedOut = true
+          end()
+        }, timeoutMs)
   if (signal?.aborted) end()
   signal?.addEventListener('abort', end, { once: true })
   try {
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(proc.stdout as ReadableStream).text(),
-      new Response(proc.stderr as ReadableStream).text(),
-      proc.exited,
-    ])
+    const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
     return { code, stdout, stderr, timedOut, ms: Math.round(performance.now() - started) }
   } finally {
     clearTimeout(timer)

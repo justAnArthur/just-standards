@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env, setEnv } from '../../env/index.ts'
-import { ai, checkoutFiles, fieldsOf, judgeEnv, judgeFailure, verdictOf } from './ai.ts'
+import { ai, checkoutFiles, fieldsOf, verdictOf } from './ai.ts'
+import { judgeEnv, judgeFailure } from '../../judge/index.ts'
 
 const page = (body: string, head = '') => `<!doctype html><html><head><title>Acme</title>${head}</head><body>${body}</body></html>`
 
@@ -341,6 +342,44 @@ describe('ai check against a page that talks to the judge', () => {
     // a judge that reports no cost leaves none
     judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
     expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())).not.toHaveProperty('cost_usd')
+  })
+
+  test('junk: a judge whose answer is not JSON is charged all it held, never nothing; one not installed is told as before', async () => {
+    const settled: number[] = []
+    const reserve = async () => ({ usd: 0.02, settle: async (usd: number) => void settled.push(usd) })
+    const held = (): Context => ({ ...ctx(), ai: { model: 'haiku', budget: { reserve, check: async () => {}, spend: async () => {} } } })
+    const check = { kind: 'ai' as const, model: 'haiku', prompt: 'Judge.', pages: ['/'] }
+    writeFileSync(join(dir, 'output.json'), 'Segmentation fault')
+    expect(ai(check, held())).rejects.toThrow()
+    await ai(check, held()).catch(() => {})
+    expect(settled).toEqual([0.02, 0.02])
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'nowhere') })
+    try {
+      const { state, reason, evidence } = await ai(check, held())
+      expect([state, reason]).toEqual(['error', 'prerequisite'])
+      expect(evidence).toStartWith('claude (Claude Code) is not installed where this check ran: ')
+    } finally {
+      restore()
+    }
+  })
+
+  test('a claude too old to judge is never asked, and costs the budget nothing', async () => {
+    const old = join(dir, 'claude-298')
+    await Bun.write(old, `#!/bin/sh\nif [ "$1" = --version ]; then echo "2.1.298 (Claude Code)"; exit; fi\ntouch "${dir}/judged-anyway"\necho "not json"\n`)
+    await chmod(old, 0o755)
+    const settled: number[] = []
+    const reserve = async () => ({ usd: 0.02, settle: async (usd: number) => void settled.push(usd) })
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: old })
+    try {
+      const held = { ...ctx(), ai: { model: 'haiku', budget: { reserve, check: async () => {}, spend: async () => {} } } }
+      const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, held)
+      expect(outcome).toMatchObject({ state: 'error', reason: 'prerequisite' })
+      expect(outcome.evidence).toContain('update it to 2.1.299 or later')
+      expect(settled).toEqual([0])
+      expect(await Bun.file(join(dir, 'judged-anyway')).exists()).toBe(false)
+    } finally {
+      restore()
+    }
   })
 
   test("the judge in a checkout loads none of its settings or MCP servers, and sees none of the run's secrets", async () => {
