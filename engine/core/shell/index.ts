@@ -104,7 +104,7 @@ export interface Ran {
  */
 export async function exec(
   cmd: string[],
-  { cwd, timeoutMs, env, signal }: { cwd?: string; timeoutMs: number; env?: Record<string, string>; signal?: AbortSignal },
+  { cwd, timeoutMs, env, signal, graceMs }: { cwd?: string; timeoutMs: number; env?: Record<string, string>; signal?: AbortSignal; graceMs?: number },
 ): Promise<Ran> {
   let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>
   try {
@@ -112,16 +112,37 @@ export async function exec(
   } catch (error) {
     return { code: 127, stdout: '', stderr: (error as Error).message, timedOut: false, ms: 0 }
   }
-  return supervised(proc, { timeoutMs, signal })
+  return supervised(proc, { timeoutMs, signal, graceMs })
 }
 
-/** A process started `detached`, read to its end: at `timeoutMs` or when `signal` aborts, its whole group is stopped. */
+/** The process groups of the programs running now. */
+const groups = new Set<number>()
+
+/**
+ * Kills every program running in a group of its own (`exec`, a judge with a signal): the terminal's Ctrl-C, or a kill of
+ * this process, doesn't reach them, and they would run on alone. For a command that is being stopped.
+ */
+export function killGroups() {
+  for (const pid of groups) {
+    try {
+      process.kill(-pid, 'SIGKILL')
+    } catch {
+      // already gone, or not a group of its own
+    }
+  }
+}
+
+/** How long a stopped program has to end by itself before it is killed. */
+const KILL_AFTER_MS = 5_000
+
+/** A process started `detached`, read to its end: at `timeoutMs` or when `signal` aborts, its whole group is stopped, and killed `graceMs` later. */
 export async function supervised(
   proc: Bun.Subprocess<'ignore' | Blob, 'pipe', 'pipe'>,
-  { timeoutMs, signal }: { timeoutMs?: number; signal?: AbortSignal },
+  { timeoutMs, signal, graceMs = KILL_AFTER_MS }: { timeoutMs?: number; signal?: AbortSignal; graceMs?: number },
 ): Promise<Ran> {
   const started = performance.now()
   let timedOut = false
+  groups.add(proc.pid)
   const stop = (kill: NodeJS.Signals) => {
     try {
       process.kill(-proc.pid, kill)
@@ -131,7 +152,7 @@ export async function supervised(
   }
   const end = () => {
     stop('SIGTERM')
-    setTimeout(() => stop('SIGKILL'), 5_000).unref()
+    setTimeout(() => stop('SIGKILL'), graceMs).unref()
   }
   const timer =
     timeoutMs === undefined
@@ -146,6 +167,7 @@ export async function supervised(
     const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
     return { code, stdout, stderr, timedOut, ms: Math.round(performance.now() - started) }
   } finally {
+    groups.delete(proc.pid)
     clearTimeout(timer)
     signal?.removeEventListener('abort', end)
     // Whatever it left running in the background goes with it.

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { canLaunch, capture, closeBrowser, visit } from './browser.ts'
+import { canLaunch, capture, closeBrowser, sharedBrowser, visit } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -177,6 +177,32 @@ describe.skipIf(!available)('browser check', () => {
   })
 })
 
+test.skipIf(!available)("a browser a script drives itself isn't closed by an earlier visit's idle wait", async () => {
+  await visit(`${base}/`, { viewport: 'desktop' })
+  const shared = await sharedBrowser()
+  const context = await shared.newContext()
+  // longer than the idle wait
+  await Bun.sleep(2500)
+  expect(shared.isConnected()).toBe(true)
+  await context.close()
+})
+
+test.skipIf(!available)('a browser started while an earlier one still had a visit open closes when its own visits end', async () => {
+  const visitFor = (ms: number) => visit(`${base}/`, { viewport: 'desktop', probe: () => Bun.sleep(ms) })
+  const { promise: probing, resolve } = Promise.withResolvers<void>()
+  const outlasting = visit(`${base}/`, { viewport: 'desktop', probe: async () => (resolve(), Bun.sleep(8000)) })
+  await probing
+  await closeBrowser()
+  const next = visitFor(500)
+  const second = await sharedBrowser()
+  await next
+  expect(second.isConnected()).toBe(true)
+  // longer than the idle wait
+  await Bun.sleep(4000)
+  expect(second.isConnected()).toBe(false)
+  await outlasting
+})
+
 describe.skipIf(!available)('capture', () => {
   test('writes a JPEG of the page in each viewport, and nothing for a page that answers an error', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'capture-'))
@@ -191,6 +217,10 @@ describe.skipIf(!available)('capture', () => {
       // a picture left from an earlier run is not kept for a page that now answers an error
       const stale = join(dir, 'desktop.jpg')
       expect(await capture(`${base}/gone`, 'desktop', stale)).toEqual({ written: false, reason: 'the page answered 404' })
+      expect(await Bun.file(stale).exists()).toBe(false)
+      // stopped by its signal: says so, and writes nothing
+      const shot = await capture(`${base}/`, 'desktop', stale, AbortSignal.timeout(50))
+      expect(shot).toEqual({ written: false, reason: expect.stringMatching(/^stopped: its time ran out/) })
       expect(await Bun.file(stale).exists()).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })

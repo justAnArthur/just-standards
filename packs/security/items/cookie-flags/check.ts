@@ -80,7 +80,8 @@ async function hops(url: string) {
   for (let hop = 0; hop < HOPS; hop++) {
     let response: Response
     try {
-      response = await get(at, { redirect: 'manual' })
+      // each hop asked for anew: the cookies the site sets now are the measure, not those of an answer another check got
+      response = await get(at, { redirect: 'manual', cache: 'no-store' })
     } catch {
       break
     }

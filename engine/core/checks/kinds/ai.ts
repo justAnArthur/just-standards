@@ -7,6 +7,7 @@ import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
+import { scanBill, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
@@ -527,14 +528,16 @@ export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
   // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
   const hold = await ctx.ai?.budget.reserve()
+  const billed = hold && scanBill()?.hold(hold.usd)
   // a judge that threw, or never said what it cost, may have been paid for at up to its share: charged that, never nothing
-  let cost = hold?.usd ?? 0
+  let cost: number | undefined
   try {
     const { outcome, usd } = await judge(check, ctx, hold?.usd)
-    cost = usd ?? cost
+    cost = usd
     return outcome
   } finally {
-    await hold?.settle(cost)
+    billed?.(cost)
+    await hold?.settle(cost ?? hold.usd)
   }
 }
 
@@ -590,6 +593,9 @@ async function asked(
     tools,
     prompt: prompt(check, ctx, pages, nonce),
     maxUsd,
+    // a scan's time limit stops the judge
+    signal: scanRun()?.signal,
+    graceMs: STOP_GRACE_MS,
   })
   const usd = !judged.ok && judged.reason === 'prerequisite' ? 0 : judged.reported_usd
   const cost = usd ? { cost_usd: usd } : {}

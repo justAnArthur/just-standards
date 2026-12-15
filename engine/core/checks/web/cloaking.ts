@@ -45,7 +45,8 @@ interface Snapshot {
 async function snapshot(url: string, userAgent: string): Promise<Snapshot | string> {
   let response: Response
   try {
-    response = await get(url, { headers: { 'user-agent': userAgent } })
+    // a request of its own: the two answers are compared, so neither may be one a check got minutes ago
+    response = await get(url, { headers: { 'user-agent': userAgent }, cache: 'no-store' })
   } catch (error) {
     return `did not respond (${(error as Error).message})`
   }

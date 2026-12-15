@@ -9,12 +9,23 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **A couldn't-measure finding in the v1 scan result gains an optional `reason` key, and `Reason` widens.** The key is
   additive to v1 (no v2), but a host that validates the result strictly (unknown keys refused, a zod `strictObject`)
   rejects every scan that has a couldn't-measure finding, which is almost every real scan, until it knows the key.
-  `Reason` (`Outcome.reason`, `Result.reason`) widens from `'budget' | 'jurisdiction'` to seven members, so an exhaustive
+  `Reason` (`Outcome.reason`, `Result.reason`) widens from `'budget' | 'jurisdiction'` to eight members, `time` (below) included, so an exhaustive
   `switch` over it stops type-checking.
   Upgrade step: before you upgrade, add `reason: CouldntMeasureReason.optional()` (from `just-standards/schema`) to the
   finding schema of any strict reader of `standards scan --json`, and handle `refused`, `unavailable`, `prerequisite` and
   `error` (beside `budget` and `jurisdiction`) in any exhaustive switch over `Reason`. Then read `reason === 'budget'`
   instead of matching the evidence's wording ("AI checks paused…").
+
+- **`CouldntMeasureReason` gains `time`**: a scan given a time limit ran out of it before the check finished. It is the
+  checker's limit: not the site refusing (`refused`, `unavailable`), and not a check that broke (`error`).
+  Upgrade step: a reader whose schema lists the reasons itself rejects a limited scan's result until it knows `time`; add it
+  before you pass `--max-seconds` or `maxSeconds`, and handle it in any exhaustive switch over `Reason`. One that uses the
+  enum from `just-standards/schema` gets it with the upgrade. A scan without a limit never has it.
+- **A result may carry `uncounted_usd`** beside `cost_usd` (in `scan()`'s results and the `--stream` lines, not in the v1
+  result): the budget share of AI judges that never said what they cost, because the time limit stopped them or their
+  answer couldn't be read. It isn't part of `cost_usd`, unlike `unreported_usd` in a shortcut review's result, and no
+  strict ceiling: Claude Code can end over its limit by one response. Upgrade step: a host that sums what scans spent adds
+  both, and a strict reader of results adds the optional key.
 
 - **AI-judged items need Claude Code 2.1.299 or later, and read only the checked asset.** With an older one such an item
   is `error` with the reason `prerequisite`, says to update Claude Code, and costs nothing. The judge loads none of Claude
@@ -23,8 +34,26 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   as Claude Code does (`2.1.299 (Claude Code)`) is refused too: a stand-in of your own has to answer `--version`.
   The review of a fix run needs the same version: with an older one the run ends `unreviewed`.
 
+### Changed
+
+- **In an anonymous scan (`standards scan`), `get` shares identical reads.** The same GET (URL, every header and its
+  value) is sent once, and each check gets the answer as a `Response` of its own; a refusal, a 5xx, an error or a body cut
+  short is shared with nobody, nor is a text over 5 MB or another body over 1 MB or without a `content-length`. `timed` is
+  always a request of its own. Where a check measures the answer itself (its cookies, its cache headers, two answers
+  compared), pass `cache: 'no-store'`: `get(url, { cache: 'no-store' })`. `standards check`, a preview's re-checks and
+  watches share nothing, as before.
+- **A scan waits when the site answers 429.** Every new request and page load of both lanes holds for its `Retry-After`,
+  then goes on, for a third of the scan's time limit in all (two minutes without one). A check gets the 429 when its URL is
+  refused on after that, or asks for a longer wait than is left. That URL isn't asked for again in the scan: `get` throws,
+  and any check that wanted it ends as `error` with the reason `refused`, whatever it makes of the throw. The same holds
+  for the whole site only when its scanned page is refused, or several of its pages are, and the scanned page is refused
+  once more when asked again; a limited image or script never does that.
+- **`homePage(ctx, init?)`** passes `init` to `get`, for a check that compares the home page with another answer.
+
 ### Added
 
+- **`standards scan --max-seconds <n>`** and `maxSeconds` in `scan()`: what hasn't finished by then is `error` with the reason
+  `time` and says the scan's time ran out; the whole result still comes, with a hanging browser too. `ScanSummary` lists those items as `unfinished`.
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
   line looks like a secret, by rule id and never the value: a credential in its issuer's format, a database URL's password,
   and with `config` a high-entropy value under a credential's name. Moved from `security-source/tracked-secrets`, which

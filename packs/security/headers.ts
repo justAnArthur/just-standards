@@ -60,12 +60,13 @@ export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = fal
   return answered
 }
 
-/** The home page as served (after redirects), or the outcome to return when it can't be read. */
+/** The home page asked for anew and as served (after redirects), or the outcome to return when it can't be read. */
 export async function home({ asset }: Pick<Context, 'asset'>): Promise<Served | Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   let response: Response
   try {
-    response = await get(asset.url)
+    // never an answer another check got: `csp` compares it with the crawl's, whose nonce a new response must not carry
+    response = await get(asset.url, { cache: 'no-store' })
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }

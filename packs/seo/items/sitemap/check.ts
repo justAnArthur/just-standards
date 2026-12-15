@@ -73,7 +73,7 @@ function hygiene(listed: string[]) {
   return problems
 }
 
-/** robots.txt as the site serves it now; empty when there is none. */
+/** robots.txt as the site serves it; empty when there is none. */
 async function robotsOf(base: string) {
   try {
     const response = await get(resolve('/robots.txt', base))
@@ -85,7 +85,8 @@ async function robotsOf(base: string) {
 
 /**
  * Every URL the sitemaps list: each `Sitemap:` line of robots.txt (else `/sitemap.xml`), an index followed into its
- * children; undefined when there is none. Read fresh, not from the crawl's copy: the sitemap is what this item judges.
+ * children; undefined when there is none. Read here rather than taken from the crawl, whose `listed` doesn't say what the
+ * sitemap holds; in a scan, each file is still asked for once.
  */
 async function listedOf(base: string, robots: Robots) {
   const roots = robots.sitemaps.length ? robots.sitemaps : [await sitemapOf(base)]

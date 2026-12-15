@@ -1,0 +1,630 @@
+// What a scan has to itself: identical reads shared between its checks, a browser lane beside the others, quiet for its
+// timings and a time limit. `standards check` has none of it.
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setEnv } from '../env/index.ts'
+import { browserAvailable, checkItem } from '../../sdk/testing/browser.ts'
+import { loopback } from '../../sdk/testing/loopback.ts'
+import { type Asset, BUNDLED_PACKS, type Business, loadPacks, type Result } from '../workspace/index.ts'
+import { dailyBudget, noBudget } from './budget.ts'
+import { checkCell } from './cells.ts'
+import { checkedSite, get, timed } from './expect.ts'
+import { inScan, ScanRun } from './scan-run.ts'
+import { scan, scanItems } from './scan.ts'
+
+const SDK = join(import.meta.dir, '../../sdk/index.ts')
+const hasBrowser = await browserAvailable('scan lanes')
+
+/** What the site was asked, in order: `GET /path`. */
+let asked: string[] = []
+const times = (request: string) => asked.filter(entry => entry === request).length
+/** Answers by path, for one test; anything else is the plain page. */
+let routes: Record<string, (request: Request, nth: number) => Response | Promise<Response>> = {}
+const HTML = { headers: { 'content-type': 'text/html; charset=utf-8' } }
+const page = (body = '<h1>Car hire in Bratislava</h1>') =>
+  new Response(`<!doctype html><html lang="sk"><head><title>Acme</title></head><body>${body}</body></html>`, HTML)
+
+const server = loopback({
+  idleTimeout: 60,
+  fetch(request) {
+    const { pathname, search } = new URL(request.url)
+    asked.push(`${request.method} ${pathname}${search}`)
+    const nth = times(`${request.method} ${pathname}${search}`)
+    return routes[pathname]?.(request, nth) ?? page()
+  },
+})
+const url = `http://localhost:${server.port}`
+const refuse = (seconds: number) => new Response('slow down', { status: 429, headers: { 'retry-after': `${seconds}`, 'content-type': 'text/plain' } })
+const never = () => new Promise<Response>(() => {})
+
+const dirs: string[] = []
+const business: Business = { id: 'acme', name: 'Acme', assets: [], packs: ['made'], waivers: [] }
+const asset: Asset = { id: 'site', kind: 'website', url }
+
+/** A pack of anonymous items: each a check.ts body (`ctx.asset.url` is the site) or a whole `check:`. */
+async function packOf(items: Record<string, { script?: string; check?: string; model?: boolean }>) {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-scan-run-'))
+  dirs.push(dir)
+  await Bun.write(join(dir, 'made/pack.yml'), `id: made\nversion: 1\ntitle: Made\nitems: [${Object.keys(items).join(', ')}]\n`)
+  for (const [id, { script, check = '{ kind: script }', model }] of Object.entries(items)) {
+    const folder = join(dir, 'made/items', id)
+    await Bun.write(
+      join(folder, 'item.yml'),
+      `id: ${id}\nversion: 1\ntitle: Item ${id}\nwhy: For the scan.\napplies_to: [website]\ntags: [content]\nruns_on: anonymous\ncost: ${model ? 'model' : 'free'}\ncheck: ${check}\n`,
+    )
+    if (script)
+      await Bun.write(
+        join(folder, 'check.ts'),
+        `import { ai, get, sitemapOf, sitemapPages, timed } from '${SDK}'\nexport default async (ctx) => {\n  const at = path => new URL(path, ctx.asset.url).href\n  const pass = evidence => ({ state: 'pass', evidence: String(evidence) })\n  ${script}\n}\n`,
+      )
+  }
+  return loadPacks([dir])
+}
+
+/** One bundled item, as a scan's only one. */
+const bundled = async (key: string) => {
+  const [id] = key.split('/') as [string]
+  const pack = (await loadPacks([BUNDLED_PACKS])).get(id)!
+  return new Map([[id, { ...pack, entries: pack.entries.filter(item => item.key === key) }]])
+}
+
+const free = { budget: noBudget('none') }
+const byItem = (results: Result[]) => Object.fromEntries(results.map(result => [result.item.replace('made/', ''), result]))
+
+let restore = () => {}
+beforeAll(() => {
+  restore = setEnv({ STANDARDS_SITE_GAP_MS: '0', STANDARDS_RETRY_MS: '10' })
+})
+afterEach(() => {
+  asked = []
+  routes = {}
+})
+afterAll(async () => {
+  restore()
+  server.stop(true)
+  await Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true })))
+})
+
+const READ = { script: "const response = await get(at('/page'))\n  return pass(await response.text())" }
+
+describe('sharing reads', () => {
+  test('an identical read is sent once in a scan, and every check reads it', async () => {
+    const packs = await packOf({ a: READ, b: READ, c: READ })
+    const { results } = await scan(url, { packs, ...free })
+    expect(results.map(result => result.evidence.includes('Car hire'))).toEqual([true, true, true])
+    expect(times('GET /page')).toBe(1)
+  })
+
+  test('a read with other headers or another method, a timing and a fresh one each have their own request', async () => {
+    const READS = [
+      "get(at('/page'), { headers: { 'user-agent': 'one' } })",
+      "get(at('/page'), { headers: { 'user-agent': 'two' } })",
+      "get(at('/page'), { method: 'POST', body: 'x' })",
+      "get(at('/page'), { cache: 'no-store' })",
+      "timed(at('/page'))",
+    ]
+    const script = `for (const ask of [${READS.map(read => `() => ${read}`).join(', ')}]) await ask()\n  return pass('asked')`
+    await scan(url, { packs: await packOf({ a: { script }, b: { script } }), ...free })
+    // shared between the two: each user agent; each its own: the fresh read and the timing
+    expect(times('GET /page')).toBe(2 + 2 * 2)
+    expect(times('POST /page')).toBe(2)
+  })
+
+  test('a page read with and without following redirects is one request; a redirect is its own answer to each', async () => {
+    routes = { '/old': () => Response.redirect(`${url}/new`, 301) }
+    const script = `const said = []
+  for (const path of ['/new', '/old']) for (const redirect of ['follow', 'manual']) {
+    const response = await get(at(path), { redirect })
+    said.push(response.status + ' ' + new URL(response.url).pathname)
+  }
+  return pass(said)`
+    const { results } = await scan(url, { packs: await packOf({ a: { script } }), ...free })
+    expect(results[0]!.evidence).toBe('200 /new,200 /new,200 /new,301 /old')
+    // /new once for its own reads, and as where the followed /old led
+    expect([times('GET /new'), times('GET /old')]).toEqual([2, 2])
+  })
+
+  test('a server error or a refusal is never the answer of the next check', async () => {
+    routes = {
+      '/busy': (_, nth) => (nth === 1 ? new Response('busy', { status: 503 }) : page()),
+      '/shut': () => new Response('no', { status: 403, ...HTML }),
+      // a firewall that turns the first ask away: asked again, as anywhere, and that answer is everybody's
+      '/limited': (_, nth) => (nth === 1 ? new Response('slow down', { status: 429 }) : page()),
+    }
+    const script =
+      "const statuses = []\n  for (const path of ['/busy', '/shut', '/limited']) statuses.push((await get(at(path))).status)\n  return pass(statuses)"
+    const { results } = await scan(url, { packs: await packOf({ a: { script }, b: { script } }), ...free })
+    expect(results.map(result => result.evidence).sort()).toEqual(['200,403,200', '503,403,200'])
+    expect([times('GET /busy'), times('GET /shut'), times('GET /limited')]).toEqual([2, 2, 2])
+  })
+
+  test('a sitemap too long to share as an answer is still read once, and the crawl of it too', async () => {
+    const listed = `${url}/listed`
+    routes = {
+      '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`, { headers: { 'content-type': 'text/plain' } }),
+      '/sitemap.xml': () =>
+        new Response(`<urlset><url><loc>${listed}</loc></url><!--${'x'.repeat(5_100_000)}--></urlset>`, { headers: { 'content-type': 'application/xml' } }),
+    }
+    const script = 'return pass(await sitemapPages(await sitemapOf(ctx.asset.url)))'
+    const { results } = await scan(url, { packs: await packOf({ a: { script }, b: { script }, c: { script } }), ...free })
+    expect(results.map(result => result.evidence)).toEqual([listed, listed, listed])
+    expect(times('GET /sitemap.xml')).toBe(1)
+  })
+
+  test('the next scan of the site in the same process reads it anew', async () => {
+    const packs = await packOf({ a: READ, b: { script: "return pass('crawled')", check: '{ kind: crawl, pages: 1, expect: [{ select: h1 }] }' } })
+    const first = await scan(url, { packs, ...free })
+    expect(byItem(first.results).b!.state).toBe('pass')
+    routes = { '/': () => page('<p>No heading any more</p>') }
+    const second = await scan(url, { packs, ...free })
+    expect(byItem(second.results).b!.state).toBe('fail')
+    expect(times('GET /page')).toBe(2)
+  })
+
+  test("outside a scan (standards check, a preview's re-check) every read is a request, as before", async () => {
+    routes = { '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`), '/sitemap.xml': () => new Response('<urlset></urlset>') }
+    const script = `${READ.script.replace('return pass(await response.text())', 'await response.text()')}\n  await sitemapPages(await sitemapOf(ctx.asset.url))\n  return pass('read')`
+    const items = scanItems(await packOf({ a: { script }, b: { script } }))
+    for (const item of items) expect((await checkCell(business, { asset, item })).state).toBe('pass')
+    expect(asked).toEqual([...Array(2)].flatMap(() => ['GET /page', 'GET /robots.txt', 'GET /sitemap.xml']))
+  })
+})
+
+describe('checks that ask twice, or ask for a control', () => {
+  test('security/csp meets a site whose nonce is new on every response, and not one whose nonce stays', async () => {
+    let nonce = () => crypto.randomUUID().replaceAll('-', '')
+    const strict = () => {
+      const value = nonce()
+      const body = `<!doctype html><html lang="en"><head><title>Acme</title></head><body><h1>Cars</h1><script nonce="${value}">1</script></body></html>`
+      return new Response(body, {
+        headers: { ...HTML.headers, 'content-security-policy': `script-src 'nonce-${value}' 'strict-dynamic'; object-src 'none'; base-uri 'none'` },
+      })
+    }
+    routes = { '/': strict }
+    const packs = await bundled('security/csp')
+    const fresh = await scan(url, { packs, ...free })
+    expect(fresh.results[0]).toMatchObject({ state: 'pass', evidence: expect.stringContaining('with a fresh nonce per response') })
+    nonce = () => 'c2FtZQ'
+    expect((await scan(url, { packs, ...free })).results[0]).toMatchObject({ state: 'fail', evidence: expect.stringContaining('same on a second request') })
+  })
+
+  const REFUSAL = new Response('no', { status: 403 })
+  const BLOCK = new Response('no', { status: 403, headers: { 'cf-mitigated': 'block' } })
+  test.each([
+    ['content/not-found', REFUSAL, 'the host refuses the checker on every URL'],
+    ['ai-visibility/ai-crawlers', REFUSAL, 'answered 403 to a plain request'],
+    ['security/exposed-files', BLOCK, "the host's firewall answered 403"],
+  ])('%s asks whether the host refuses the checker now, whatever it answered earlier in the scan', async (key, refusal, said) => {
+    let open = true
+    routes = new Proxy({}, { get: () => () => (open ? page() : refusal.clone()) })
+    const outcome = await inScan(new ScanRun({ url }), async () => {
+      await (await get(url)).text()
+      open = false
+      return checkItem(key, url)
+    })
+    expect(outcome).toMatchObject({ state: 'error', evidence: expect.stringContaining(said) })
+  })
+})
+
+describe('lanes', () => {
+  test.skipIf(!hasBrowser)(
+    "a browser item runs while the others do: it doesn't wait for them, nor they for it",
+    async () => {
+      // each of 8 plain items asks until a browser has come, or gives up after 8 s
+      let visited = false
+      routes = {
+        '/': request => {
+          visited ||= /Chrome/.test(request.headers.get('user-agent') ?? '')
+          return page()
+        },
+        '/visited': () => new Response(String(visited)),
+      }
+      const script = `for (const until = Date.now() + 8000; Date.now() < until; await Bun.sleep(100))
+    if ((await (await get(at('/visited'), { cache: 'no-store' })).text()) === 'true') return pass('a browser came')
+  return pass('no browser came')`
+      const waiting = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`w${i}`, { script }]))
+      const packs = await packOf({ ...waiting, seen: { check: '{ kind: browser, pages: [/], viewport: mobile, expect: [{ console: {} }] }' } })
+      const { results } = await scan(url, { packs, ...free })
+      expect(results.filter(result => result.item !== 'made/seen').map(result => result.evidence)).toEqual(Array(8).fill('a browser came'))
+      expect(byItem(results).seen!.state).toBe('pass')
+    },
+    60_000,
+  )
+
+  test('a timing waits for the pages that are loading, and holds the next ones back until its check ends', async () => {
+    const run = new ScanRun({ url })
+    const log: string[] = []
+    routes = { '/timed': () => (log.push('timed'), page()) }
+    const load = async (name: string) => {
+      const loaded = await run.quiet.load()
+      log.push(`${name} loads`)
+      await Bun.sleep(100)
+      log.push(`${name} loaded`)
+      loaded()
+    }
+    const first = load('first')
+    const timing = inScan(run, async () => {
+      for (let i = 0; i < 2; i++) await (await timed(`${url}/timed`)).response.body?.cancel()
+      log.push('check ends')
+    })
+    await Bun.sleep(20)
+    await Promise.all([first, timing, load('second')])
+    expect(log).toEqual(['first loads', 'first loaded', 'timed', 'timed', 'check ends', 'second loads', 'second loaded'])
+  })
+})
+
+describe('a site that limits its visitors', () => {
+  const CRAWLED = Array.from({ length: 10 }, (_, i) => `/p${i}`)
+  const readAll = (from: string) =>
+    `for (const path of ${JSON.stringify(CRAWLED)}) if ((await get(at(path + '?${from}'))).status !== 200) throw new Error(path)\n  return pass('read')`
+  const tab = (viewport: string, path: string) => ({ check: `{ kind: browser, pages: [${path}], viewport: ${viewport}, expect: [{ console: {} }] }` })
+
+  test.skipIf(!hasBrowser)(
+    'a 429 holds both lanes back for its Retry-After, then the scan goes on: every item is measured',
+    async () => {
+      const MOST = 14
+      const WAIT_MS = 1000
+      let seen = 0
+      let shutUntil = 0
+      /** when each request came, and when the site shut */
+      const came: number[] = []
+      const shut: number[] = []
+      const limited = (answer: () => Response) => () => {
+        const now = performance.now()
+        came.push(now)
+        if (now < shutUntil) return refuse(1)
+        if (++seen <= MOST) return answer()
+        seen = 0
+        shutUntil = now + WAIT_MS - 50
+        shut.push(now)
+        return refuse(1)
+      }
+      const withFiles = limited(() => page('<h1>Cars</h1><link rel="stylesheet" href="/a.css"><link rel="stylesheet" href="/b.css">'))
+      const css = limited(() => new Response('h1 { color: black }', { headers: { 'content-type': 'text/css', 'cache-control': 'no-store' } }))
+      routes = { ...Object.fromEntries(CRAWLED.map(path => [path, limited(page)])), '/': withFiles, '/fleet': withFiles, '/a.css': css, '/b.css': css }
+      const packs = await packOf({
+        a: { script: readAll('a') },
+        b: { script: readAll('b') },
+        t1: tab('mobile', '/'),
+        t2: tab('desktop', '/'),
+        t3: tab('mobile', '/fleet'),
+        t4: tab('desktop', '/fleet'),
+      })
+      const { results } = await scan(url, { packs, ...free, maxSeconds: 60 })
+      expect(results.map(({ item, state, evidence }) => [item, state, evidence]).filter(([, state]) => state !== 'pass')).toEqual([])
+      expect(results).toHaveLength(6)
+      expect(shut.length).toBeGreaterThan(0)
+      // once the site shut, only what was already on its way still came
+      for (const at of shut) expect(came.filter(time => time > at + 300 && time < at + WAIT_MS - 50)).toEqual([])
+    },
+    90_000,
+  )
+
+  test('a site whose scanned page refuses on after the waits is asked no more: every check left is refused', async () => {
+    const all = () => refuse(1)
+    routes = { '/': all, ...Object.fromEntries(CRAWLED.map(path => [path, all])) }
+    const home = { script: 'return pass((await get(ctx.asset.url)).status)' }
+    const { results } = await scan(url, { packs: await packOf({ a: home, ...plain(8) }), ...free, maxSeconds: 60 })
+    for (const result of results.filter(result => result.item !== 'made/a')) expect(result).toMatchObject({ state: 'error', reason: 'refused' })
+    // a few waits for the first ones, not one for every item
+    expect(asked.length).toBeLessThan(20)
+  }, 70_000)
+
+  test("a scanned page that wants a longer wait than the scan has is asked once more, then nothing is; what isn't asked is no answer", async () => {
+    routes = { '/': () => refuse(3600) }
+    // each takes an error for something about the site, as checks do
+    const swallows = (state: string) => ({
+      script: `return get(at('/about')).then(response => pass(response.status), () => ({ state: '${state}', evidence: 'no answer' }))`,
+    })
+    const packs = await packOf({
+      a: { script: 'return pass((await get(ctx.asset.url)).status)' },
+      b: swallows('pass'),
+      c: swallows('fail'),
+      d: swallows('na'),
+      e: swallows('manual'),
+    })
+    const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
+    const [first, ...rest] = scanItems(packs)
+    const check = (item: typeof first) =>
+      inScan(run, () => checkCell(business, { asset, item: item! }, undefined, { ai: { model: 'none', budget: free.budget } }))
+    // the site's own answer, and the one more ask
+    expect(await check(first)).toMatchObject({ state: 'pass', evidence: '429' })
+    expect(times('GET /')).toBe(2)
+    for (const item of rest)
+      expect(await check(item)).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining("/about wasn't asked for again") })
+    expect(asked).toHaveLength(2)
+  }, 30_000)
+
+  test("seo/robots doesn't take a robots.txt that wasn't asked for as one that isn't there", async () => {
+    routes = { '/': () => refuse(3600) }
+    const item = [...(await bundled('seo/robots')).values()].flatMap(pack => pack.entries)[0]!
+    const result = await inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), async () => {
+      checkedSite(url)
+      await get(url)
+      return checkCell(business, { asset, item })
+    })
+    expect(result).toMatchObject({ state: 'error', reason: 'refused' })
+    expect(times('GET /robots.txt')).toBe(0)
+  })
+
+  test.skipIf(!hasBrowser)(
+    'a site that refuses the browser alone is still read by plain requests, and the browser asks no more',
+    async () => {
+      routes = { '/': request => (/Chrome/.test(request.headers.get('user-agent') ?? '') ? refuse(3600) : page()) }
+      const packs = await packOf({
+        home: { check: '{ kind: http, requests: [{ path: /, expect: [{ select: h1 }] }] }' },
+        ...plain(4),
+        t1: look('/'),
+        t2: look('/', 'desktop'),
+        t3: look('/fleet'),
+      })
+      const { results } = await scan(url, { packs, ...free, maxSeconds: 40 })
+      const { t1, t2, t3, ...rest } = statesOf(results)
+      expect([t1, t2]).toEqual(['error refused', 'error refused'])
+      expect(['pass', 'error refused']).toContain(t3!)
+      expect(new Set(Object.values(rest))).toEqual(new Set(['pass']))
+    },
+    60_000,
+  )
+
+  /** Items that read `/p0`… each with a plain request. */
+  const plain = (count: number) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`r${i}`, { check: `{ kind: http, requests: [{ path: /p${i}, expect: [{ select: h1 }] }] }` }]))
+  /** A browser item that doesn't mind a file that failed to load. */
+  const look = (path: string, viewport = 'mobile') => ({
+    check: `{ kind: browser, pages: [${path}], viewport: ${viewport}, expect: [{ axe: { rules: [image-alt] } }] }`,
+  })
+  const statesOf = (results: Result[]) =>
+    Object.fromEntries(results.map(({ item, state, reason }) => [item.replace('made/', ''), reason ? `${state} ${reason}` : state]))
+
+  test.skipIf(!hasBrowser)(
+    'one file that asks for an hour is left alone: the rest of the site is read',
+    async () => {
+      const withScript = () => page('<h1>Cars</h1><script src="/limited.js"></script>')
+      routes = { '/': withScript, '/fleet': withScript, '/limited.js': () => refuse(3600) }
+      const { results } = await scan(url, { packs: await packOf({ ...plain(5), t1: look('/'), t2: look('/fleet') }), ...free, maxSeconds: 60 })
+      expect(new Set(Object.values(statesOf(results)))).toEqual(new Set(['pass']))
+      // nor is a page loaded again for it
+      expect([times('GET /fleet'), times('GET /limited.js')]).toEqual([1, 2])
+    },
+    70_000,
+  )
+
+  test.skipIf(!hasBrowser)(
+    'a file that answers 429 again after its wait has no more pages loaded again for it',
+    async () => {
+      const PAGES = ['/one', '/two', '/three', '/four', '/five']
+      const withScript = () => page('<h1>Cars</h1><script src="/limited.js"></script>')
+      routes = { ...Object.fromEntries(PAGES.map(path => [path, withScript])), '/limited.js': () => refuse(1) }
+      const { results } = await scan(url, { packs: await packOf(Object.fromEntries(PAGES.map((path, i) => [`t${i}`, look(path)]))), ...free, maxSeconds: 90 })
+      expect(new Set(Object.values(statesOf(results)))).toEqual(new Set(['pass']))
+      // two pages may load at once when the first 429 comes: each once more, and no other
+      expect(PAGES.reduce((sum, path) => sum + times(`GET ${path}`), 0)).toBeLessThanOrEqual(PAGES.length + 2)
+    },
+    100_000,
+  )
+
+  test("a 429 of another host the site redirects to is that host's", async () => {
+    const other = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => refuse(3600) })
+    try {
+      routes = { '/p0': () => Response.redirect(`http://127.0.0.1:${other.port}/`, 302) }
+      const { results } = await scan(url, { packs: await packOf(plain(8)), ...free, maxSeconds: 5 })
+      const { r0, ...rest } = statesOf(results)
+      expect(r0).not.toBe('pass')
+      expect(new Set(Object.values(rest))).toEqual(new Set(['pass']))
+    } finally {
+      other.stop(true)
+    }
+  }, 30_000)
+
+  test('one page that refuses for an hour is refused alone; a crawler shut out by name shuts out nobody else', async () => {
+    const byName = (request: Request) => (request.headers.get('user-agent') === 'GPTBot' ? refuse(3600) : page())
+    routes = { '/p0': () => refuse(3600), '/': byName }
+    const bot = { script: "return pass((await get(at('/'), { headers: { 'user-agent': 'GPTBot' } })).status)" }
+    const home = { check: '{ kind: http, requests: [{ path: /, expect: [{ select: h1 }] }] }' }
+    const { results } = await scan(url, { packs: await packOf({ bot, home, ...plain(6) }), ...free, maxSeconds: 30 })
+    const { r0, ...rest } = statesOf(results)
+    expect(r0).toBe('error refused')
+    expect(new Set(Object.values(rest))).toEqual(new Set(['pass']))
+    expect(byItem(results).bot!.evidence).toBe('429')
+  }, 40_000)
+
+  test("a site that answers 200 and 429 in turn can't hold the scan: its waits have an allowance", async () => {
+    let n = 0
+    routes = { '/turn': () => (++n % 2 ? page() : refuse(1)) }
+    // one read after another, so every second one is turned away: 40 s of waits if each were waited for
+    const script = `const said = []
+  for (let i = 0; i < 40; i++) said.push((await get(at('/turn?' + i))).status)
+  return pass(said.filter(status => status === 200).length + ' read')`
+    const summary = await scan(url, { packs: await packOf({ a: { script } }), ...free, maxSeconds: 15 })
+    expect(summary.unfinished).toEqual([])
+    // the first ones after their waits, then every second one
+    expect(parseInt(summary.results[0]!.evidence)).toBeGreaterThan(20)
+  }, 40_000)
+
+  test.skipIf(!hasBrowser)(
+    'pages loading and requests share the site: never more than two at once, both lanes together',
+    async () => {
+      let open = 0
+      let most = 0
+      const slow = async () => {
+        most = Math.max(most, ++open)
+        await Bun.sleep(150)
+        open--
+        return page()
+      }
+      routes = { '/': slow, '/fleet': slow, ...Object.fromEntries(CRAWLED.map(path => [path, slow])) }
+      await scan(url, {
+        packs: await packOf({
+          a: { script: readAll('a') },
+          b: { script: readAll('b') },
+          c: { script: readAll('c') },
+          t1: tab('mobile', '/'),
+          t2: tab('desktop', '/fleet'),
+        }),
+        ...free,
+      })
+      expect(most).toBe(2)
+    },
+    60_000,
+  )
+})
+
+/** What reads the images, or the time they take: the rest of a scan must not notice that they are limited. */
+const READS_IMAGES = new Set([
+  'content/broken-images',
+  'content/no-console-errors',
+  'performance/image-dimensions',
+  'performance/lcp-image',
+  'performance/modern-images',
+  'performance/page-weight',
+  'performance/ttfb',
+])
+
+test.skipIf(!hasBrowser)(
+  'a full scan of a healthy site whose images are limited gives what it gives without the limit, with a Retry-After and without',
+  async () => {
+    const picture = Uint8Array.fromBase64('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')
+    const IMAGES = Array.from({ length: 6 }, (_, i) => `/img/${i}`)
+    const PATHS = ['/', '/about', '/fleet', '/contact', '/prices']
+    const view = (path: string) =>
+      page(
+        `<nav>${PATHS.map(to => `<a href="${to}">Page ${to}</a>`).join(' ')}</nav><main><h1>Cars ${path}</h1><p>Book a car from ${path} in a minute, pick it up in town and bring it back when you are done.</p>${IMAGES.map(src => `<img src="${src}" alt="A car" width="20" height="20">`).join('')}</main>`,
+      )
+    const site = (image: () => Response) => {
+      routes = {
+        ...Object.fromEntries(PATHS.map(path => [path, () => view(path)])),
+        ...Object.fromEntries(IMAGES.map(path => [path, image])),
+        '/robots.txt': () => new Response(`User-agent: *\nAllow: /\nSitemap: ${url}/sitemap.xml`, { headers: { 'content-type': 'text/plain' } }),
+        '/sitemap.xml': () =>
+          new Response(`<urlset>${PATHS.map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`, {
+            headers: { 'content-type': 'application/xml' },
+          }),
+        '/nu': () => Response.json({ messages: [] }),
+      }
+      // the plain page answers any other path: here one that isn't there is
+      const known = routes
+      routes = new Proxy(known, { get: (_, path: string) => known[path] ?? (() => new Response('not found', { status: 404 })) })
+    }
+    const undo = setEnv({ STANDARDS_NU_URL: `${url}/nu`, STANDARDS_NU_GAP_MS: '0' })
+    const statesWith = async (image: () => Response) => {
+      site(image)
+      const { results } = await scan(url, free)
+      return Object.fromEntries(
+        results.filter(result => !READS_IMAGES.has(result.item)).map(({ item, state, reason }) => [item, reason ? `${state} ${reason}` : state]),
+      )
+    }
+    try {
+      const healthy = await statesWith(() => new Response(picture, { headers: { 'content-type': 'image/png' } }))
+      expect(Object.values(healthy).filter(state => state === 'pass').length).toBeGreaterThan(30)
+      expect(await statesWith(() => refuse(3600))).toEqual(healthy)
+      expect(await statesWith(() => new Response('slow down', { status: 429 }))).toEqual(healthy)
+    } finally {
+      undo()
+    }
+  },
+  400_000,
+)
+
+describe('a time limit', () => {
+  const HANGS = { script: "return pass((await get(at('/hangs?' + ctx.item.id))).status)" }
+
+  test("what hasn't finished couldn't be measured, nothing new starts, and the whole result comes", async () => {
+    routes = { '/hangs': never }
+    const hanging = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`h${i}`, HANGS]))
+    const packs = await packOf({
+      // asks for nothing, so no slow machine keeps it from ending in time
+      done: { script: "return pass('done')" },
+      ...hanging,
+      ...(hasBrowser ? { tab: { check: '{ kind: browser, pages: [/hangs], viewport: mobile, expect: [{ console: {} }] }' } } : {}),
+    })
+    const landed: Result[] = []
+    const started = performance.now()
+    const summary = await scan(url, { packs, ...free, maxSeconds: 3, onResult: result => landed.push(result) })
+    // well under the 20 s a request hangs, however busy the machine
+    expect(performance.now() - started).toBeLessThan(15_000)
+
+    const { done, ...rest } = byItem(summary.results)
+    expect(done!.state).toBe('pass')
+    for (const result of Object.values(rest))
+      expect(result).toMatchObject({ state: 'error', reason: 'time', evidence: "the scan's time ran out before this check finished" })
+    expect(landed).toEqual(summary.results)
+    expect(summary.results).toHaveLength(scanItems(packs).length)
+    expect(summary.unfinished.sort()).toEqual(
+      Object.keys(rest)
+        .map(id => `made/${id}`)
+        .sort(),
+    )
+    expect(summary.tally).toMatchObject({ met: 1, of: 1, error: Object.keys(rest).length })
+    const before = asked.length
+    await Bun.sleep(500)
+    expect(asked).toHaveLength(before)
+  }, 30_000)
+
+  test('a check that ignores the limit holds nothing up', async () => {
+    const packs = await packOf({ deaf: { script: 'await new Promise(() => {})' } })
+    const started = performance.now()
+    const summary = await scan(url, { packs, ...free, maxSeconds: 0.3 })
+    expect(performance.now() - started).toBeLessThan(15_000)
+    expect(summary.unfinished).toEqual(['made/deaf'])
+  }, 20_000)
+
+  test('a judge stopped at the limit is killed if it must be, and its whole share is charged and said: what it spent is unknown', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'standards-judge-'))
+    dirs.push(dir)
+    await Bun.write(
+      join(dir, 'claude'),
+      `#!/bin/sh\n[ "$1" = --version ] && echo '2.1.299 (Claude Code)' && exit\ntrap '' TERM\necho $$ > "${dir}/pid"\nwhile :; do sleep 1; done\n`,
+    )
+    await chmod(join(dir, 'claude'), 0o755)
+    const undo = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'claude') })
+    try {
+      const packs = await packOf({ judged: { script: "return ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx)", model: true } })
+      const summary = await scan(url, { packs, budget: dailyBudget({ usd: 1, ledger: join(dir, 'ledger'), callUsd: 0.02 }), maxSeconds: 3 })
+      expect(summary.unfinished).toEqual(['made/judged'])
+      expect(summary.results[0]).toMatchObject({ reason: 'time', uncounted_usd: 0.02 })
+      expect(summary.results[0]).not.toHaveProperty('cost_usd')
+      // not paused: the budget had room
+      expect(summary.paused).toEqual([])
+      const day = new Date().toISOString().slice(0, 10)
+      expect(JSON.parse(await Bun.file(join(dir, 'ledger', `${day}.jsonl`)).text()).usd).toBe(0.02)
+      const pid = Number(await Bun.file(join(dir, 'pid')).text())
+      expect(() => process.kill(pid, 0)).toThrow()
+    } finally {
+      undo()
+    }
+  }, 30_000)
+
+  test('a scan that ends in time is the same with a limit, and one that is no number is refused', async () => {
+    const packs = await packOf({ a: READ })
+    const summary = await scan(url, { packs, ...free, maxSeconds: 30 })
+    expect(summary).toMatchObject({ unfinished: [], tally: { met: 1, of: 1 } })
+    expect(summary.jurisdiction?.seen.host).toBe('localhost')
+    await expect(scan(url, { packs, maxSeconds: Number.NaN })).rejects.toThrow(RangeError)
+    // beyond what a timer holds it would fire at once
+    await expect(scan(url, { packs, maxSeconds: 2 ** 31 / 1000 })).rejects.toThrow(RangeError)
+  })
+
+  test('a scan that fails leaves no timer behind to hold its process', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'standards-timer-'))
+    dirs.push(dir)
+    const fails = `import { scan } from '${join(import.meta.dir, 'index.ts')}'
+import { loadPacks } from '${join(import.meta.dir, '../workspace/index.ts')}'
+const onResult = () => { throw new Error('stop') }
+await scan('${url}', { packs: await loadPacks([process.argv[2]]), maxSeconds: 40, onResult }).catch(error => console.log(error.message))
+`
+    await Bun.write(join(dir, 'fails.ts'), fails)
+    await packOf({ a: { script: "return pass('done')" } })
+    const started = performance.now()
+    const proc = Bun.spawn(['bun', join(dir, 'fails.ts'), dirs.at(-1)!], {
+      stdout: 'pipe',
+      stderr: 'inherit',
+      env: { ...process.env, STANDARDS_PRIVATE_HOSTS: '*' },
+    })
+    expect(await new Response(proc.stdout).text()).toContain('stop')
+    await proc.exited
+    expect(performance.now() - started).toBeLessThan(25_000)
+  }, 60_000)
+})

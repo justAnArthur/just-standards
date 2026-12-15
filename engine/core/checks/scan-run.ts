@@ -1,0 +1,333 @@
+// What one anonymous scan has to itself while it runs: its time limit, the answers its checks share, what it remembers of
+// the site, and the quiet its timings need. `standards check`, a preview's re-checks and a watch run outside a scan, where
+// there is none of it: every read is asked for again.
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { Outcome } from '../workspace/index.ts'
+import { env } from '../env/index.ts'
+import { SharedAnswers } from './answers.ts'
+
+export class ScanRun {
+  readonly answers = new SharedAnswers()
+  readonly quiet = new Quiet()
+  readonly backoff: Backoff
+  /** Fires when the scan's time is up; none when it has no limit. */
+  readonly signal?: AbortSignal
+  /** `url` is the page scanned; `endsAt` (`performance.now()`) is when `signal` fires. */
+  constructor({ url, signal, endsAt }: { url: string; signal?: AbortSignal; endsAt?: number }) {
+    this.signal = signal
+    this.backoff = new Backoff(url, signal, endsAt)
+  }
+}
+
+/** How often, at most, a scan asks for what the site answers 429 for, each time after the wait the site asks for. */
+export const ASKS = 3
+/** The share of a scan's time it may spend waiting for a site that limits it, all waits together. */
+const WAITING_SHARE = 1 / 3
+/** The same for a scan without a time limit. */
+const WAITING_MS = 120_000
+/** This many pages refused, with nothing answered in between, and the site may be refusing the checker: the scanned page is asked. */
+const REFUSED_PAGES = 3
+/** After this many waits that changed nothing, a file or an endpoint that answers 429 is no longer waited for. */
+const WAITS_IN_VAIN = 2
+/** How long a program a check started (an AI judge, a scanner) has to end once the scan's time is up, before it is killed. */
+export const STOP_GRACE_MS = 1000
+/** Who reads the site: the checker's own requests, or its browser. A site may limit one and serve the other. */
+export type Reader = 'requests' | 'browser'
+
+/** How long a Retry-After header asks to wait, in seconds or until a date; undefined without one. */
+export function retryAfterMs(header: string | null) {
+  if (!header?.trim()) return undefined
+  const ms = Number.isFinite(Number(header)) ? Number(header) * 1000 : Date.parse(header) - Date.now()
+  return ms > 0 ? ms : undefined
+}
+
+const withoutHash = (url: string) => url.replace(/#.*$/, '')
+const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
+
+/**
+ * The scanned site's rate limit. A 429 from it holds back every new request, in both lanes, for as long as it asks; then
+ * the scan goes on. What it refuses after the waits, or for longer than the scan has to give, isn't asked for again: that
+ * URL alone. Only when pages are refused (the scanned one, or several with nothing answered in between) and the scanned
+ * page, asked once more, is refused too, is the rest of the site left unasked. What isn't asked reaches its check as an
+ * error (`expect.ts`), never as an answer.
+ */
+class Backoff {
+  #until = 0
+  /** the most the scan may spend waiting, and what is left of it */
+  readonly #most: number
+  #allowance: number
+  #refused = new Set<string>()
+  #pages = new Map<Reader, Set<string>>()
+  #closed = new Set<Reader>()
+  #confirming = new Map<Reader, Promise<void>>()
+  /** waits in a row after which a file or an endpoint still answered 429 */
+  #inVain = 0
+  /** files of pages waited for once, until when; and those that answered 429 again after it */
+  #waitedFor = new Map<string, number>()
+  #limitedFiles = new Set<string>()
+
+  constructor(
+    readonly url: string,
+    readonly signal?: AbortSignal,
+    endsAt?: number,
+  ) {
+    this.#most = endsAt === undefined ? WAITING_MS : Math.max(0, endsAt - performance.now()) * WAITING_SHARE
+    this.#allowance = this.#most
+  }
+
+  /** Whether an answer from `url` is the scanned site's: a redirect may have ended on another host, whose limit isn't its. */
+  covers(url: string) {
+    return /^https?:/.test(url) && hostOf(url) === hostOf(this.url)
+  }
+
+  isScannedPage(url: string) {
+    return withoutHash(url) === withoutHash(this.url)
+  }
+
+  /**
+   * Holds back new requests for as long as the answer asks; false when that is more than the scan has left for waiting, or
+   * when waiting for what isn't a `page` has changed nothing so far.
+   */
+  wait(headers: Headers, page: boolean) {
+    if (!page && this.#inVain >= WAITS_IN_VAIN) return false
+    const now = performance.now()
+    const until = now + (retryAfterMs(headers.get('retry-after')) ?? jittered(env().STANDARDS_RETRY_MS))
+    // only what this adds to the wait under way
+    const more = until - Math.max(this.#until, now)
+    if (more <= 0) return true
+    if (more > this.#allowance) return false
+    this.#allowance -= more
+    this.#until = until
+    return true
+  }
+
+  /** What a file or an endpoint answered when asked again after a wait: 429 still, or not. */
+  waited(stillLimited: boolean) {
+    this.#inVain = stillLimited ? this.#inVain + 1 : 0
+  }
+
+  /** Resolves when the site may be asked again. */
+  async over() {
+    for (let left = this.#until - performance.now(); left > 0 && !this.signal?.aborted; left = this.#until - performance.now()) await pause(left, this.signal)
+  }
+
+  /**
+   * `request` (its method and URL) was refused to `reader` for good, after being asked `asked` times: it isn't asked for
+   * again. True when the site itself may be refusing, for `confirm` to tell: several pages were, or the scanned page was
+   * after a wait, or for longer than any the scan could give. A refused image says nothing about the site.
+   */
+  refuse(reader: Reader, request: string, { url, headers, page, asked }: { url: string; headers: Headers; page: boolean; asked: number }) {
+    this.#refused.add(`${reader} ${withoutHash(request)}`)
+    if (!page) return false
+    const pages = (this.#pages.get(reader) ?? new Set()).add(withoutHash(url))
+    this.#pages.set(reader, pages)
+    const final = asked > 1 || (retryAfterMs(headers.get('retry-after')) ?? 0) > this.#most
+    return (final && this.isScannedPage(url)) || pages.size >= REFUSED_PAGES
+  }
+
+  /** Asks for the scanned page once more (`stillRefused`), once at a time, and leaves the site unasked from then on if it is refused. */
+  async confirm(reader: Reader, stillRefused: () => Promise<boolean>) {
+    if (this.#closed.has(reader)) return
+    const confirming =
+      this.#confirming.get(reader) ??
+      stillRefused()
+        .then(refused => void (refused ? this.#closed.add(reader) : this.#pages.delete(reader)))
+        .finally(() => this.#confirming.delete(reader))
+    this.#confirming.set(reader, confirming)
+    await confirming
+  }
+
+  /** Whether `request`, or the whole site, was refused to `reader`, so it isn't asked for. */
+  withholds(reader: Reader, request: string) {
+    return this.#closed.has(reader) || this.#refused.has(`${reader} ${withoutHash(request)}`)
+  }
+
+  answered(reader: Reader) {
+    this.#pages.delete(reader)
+  }
+
+  /** A file of a page answered 429: whether the page is worth loading again after the wait. Not for one that did so after its wait. */
+  fileLimited(url: string, headers: Headers) {
+    if (this.#limitedFiles.has(url)) return false
+    const waited = this.#waitedFor.get(url)
+    const again = waited !== undefined && performance.now() >= waited
+    if (again) this.waited(true)
+    if (again || !this.wait(headers, false)) {
+      this.#limitedFiles.add(url)
+      return false
+    }
+    this.#waitedFor.set(url, this.#until)
+    return true
+  }
+
+  fileAnswered(url: string) {
+    if (this.#waitedFor.delete(url)) this.waited(false)
+    this.#limitedFiles.delete(url)
+  }
+}
+
+/** `ms` stretched or shrunk at random, between half and one and a half times: requests a fixed gap apart read as a bot. */
+export const jittered = (ms: number) => Math.round(ms * (0.5 + Math.random()))
+
+/** Waits `ms`, or until `signal` fires. */
+export async function pause(ms: number, signal?: AbortSignal) {
+  if (!signal) return Bun.sleep(ms)
+  const { promise, resolve } = Promise.withResolvers<void>()
+  const stop = () => resolve()
+  const timer = setTimeout(stop, ms)
+  signal.addEventListener('abort', stop, { once: true })
+  if (signal.aborted) stop()
+  await promise
+  clearTimeout(timer)
+  signal.removeEventListener('abort', stop)
+}
+
+/**
+ * Page loads and timings of the scanned site, kept apart: a browser loading a page beside a timed request would be
+ * measured with it. A timing waits for the loads under way and holds back the next ones until its check has ended.
+ */
+class Quiet {
+  #loading = new Set<symbol>()
+  #timing: Promise<void> | undefined
+  #whenIdle = () => {}
+
+  /** Resolves once no check is timing the site, with what says the page has loaded (more than once is once). */
+  async load() {
+    while (this.#timing) await this.#timing
+    const page = Symbol('page')
+    this.#loading.add(page)
+    return () => {
+      if (this.#loading.delete(page) && !this.#loading.size) this.#whenIdle()
+    }
+  }
+
+  /** Resolves once no page is loading, with what lets them load again. */
+  async hold() {
+    while (this.#timing) await this.#timing
+    const { promise, resolve } = Promise.withResolvers<void>()
+    this.#timing = promise
+    if (this.#loading.size) await new Promise<void>(idle => (this.#whenIdle = idle))
+    return () => {
+      this.#timing = undefined
+      resolve()
+    }
+  }
+}
+
+interface Checking {
+  run: ScanRun
+  /** the quiet this check's timings hold, from its first one to its end */
+  held?: Promise<() => void>
+  /** what its AI judges cost */
+  readonly bill: Bill
+}
+
+/** What one check's AI judges cost, kept apart from its outcome: a check the limit stopped, or one that threw, has none. */
+export class Bill {
+  #reported = 0
+  #uncounted = 0
+  #running = 0
+
+  /** A judge starts, holding `usd`; returns what records how it ended: its cost, or undefined when it never said. */
+  hold(usd: number) {
+    this.#running += usd
+    return (cost: number | undefined) => {
+      this.#running -= usd
+      if (cost === undefined) this.#uncounted += usd
+      else this.#reported += cost
+    }
+  }
+
+  /** For the result: what was reported, and the shares of judges that never said, or still run. */
+  get costs() {
+    const uncounted = this.#uncounted + this.#running
+    return { ...(this.#reported ? { cost_usd: this.#reported } : {}), ...(uncounted ? { uncounted_usd: uncounted } : {}) }
+  }
+}
+
+const checking = new AsyncLocalStorage<Checking>()
+
+/** The scan this code runs in; undefined anywhere else. */
+export const scanRun = () => checking.getStore()?.run
+
+/** The bill of the check this code runs in; undefined outside a scan. */
+export const scanBill = () => checking.getStore()?.bill
+
+/** Runs one check (or a read of the site) as part of `run`; `bill` gets what its AI judges cost. */
+export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new Bill()): Promise<T> {
+  const check: Checking = { run, bill }
+  try {
+    return await checking.run(check, fn)
+  } finally {
+    // not waited for: a check the limit stopped may still be waiting for its quiet
+    void check.held?.then(release => release())
+  }
+}
+
+/** In a scan, waits until no page of the site is loading, and keeps it so until the check ends: true then. Elsewhere there is nothing to keep, and it is false. */
+export async function quietly() {
+  const check = checking.getStore()
+  if (!check) return false
+  await (check.held ??= check.run.quiet.hold())
+  return true
+}
+
+/** What a check was kept from asking: a URL the site had refused. Its own, or that of a read it shares. */
+interface Note {
+  withheld?: string
+}
+const notes = new AsyncLocalStorage<Note>()
+
+/** Notes that the check this code runs in wanted `url`, which wasn't asked for. */
+export function noteWithheld(url: string) {
+  const note = notes.getStore()
+  if (note) note.withheld ??= url
+}
+
+/** Runs `fn`, whose answers the check can do without (which pages to sample): what it was kept from asking isn't the check's. */
+export const aside = <T>(fn: () => Promise<T>): Promise<T> => (notes.getStore() ? notes.run({}, fn) : fn())
+
+/**
+ * `measure`'s outcome, held to what it could read: a check that was kept from asking the site for something measured
+ * nothing, whatever it made of the error, which many take for a page that doesn't answer.
+ */
+export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
+  if (!scanRun()) return measure()
+  const note: Note = {}
+  const outcome = await notes.run(note, measure)
+  if (!note.withheld || outcome.reason === 'jurisdiction') return outcome
+  if (outcome.state === 'error') return { ...outcome, reason: 'refused' }
+  const evidence = `${note.withheld} wasn't asked for again: the site had answered 429, and refuses the checker for longer than the scan can wait`
+  return { state: 'error', reason: 'refused', evidence, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
+}
+
+interface Kept<V> {
+  value: Promise<V>
+  note: Note
+}
+
+/**
+ * What a run remembers of a site, by key: a scan's own, else the process's, which is one check run (nothing, with
+ * `scanOnly`). Two scans in one process never read each other's pages, nor a read the other's limit cut short. Every check
+ * that reads what is remembered learns what its maker was kept from asking. `keeps` says which values are worth keeping.
+ */
+export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnly?: boolean; keeps?: (value: V) => boolean } = {}) {
+  const ofProcess = new Map<string, Kept<V>>()
+  const ofScans = new WeakMap<ScanRun, Map<string, Kept<V>>>()
+  return async (key: string, make: () => Promise<V>): Promise<V> => {
+    const run = scanRun()
+    if (!run && scanOnly) return make()
+    const memory = run ? (ofScans.get(run) ?? new Map<string, Kept<V>>()) : ofProcess
+    if (run) ofScans.set(run, memory)
+    let kept = memory.get(key)
+    if (!kept) {
+      const note: Note = {}
+      kept = { value: notes.run(note, make), note }
+      memory.set(key, kept)
+    }
+    const value = await kept.value
+    if (kept.note.withheld) noteWithheld(kept.note.withheld)
+    if (!keeps(value) && memory.get(key) === kept) memory.delete(key)
+    return value
+  }
+}

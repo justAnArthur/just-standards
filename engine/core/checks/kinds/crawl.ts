@@ -1,5 +1,5 @@
 import { reasonOf, refused, sameUrl } from '../expect.ts'
-import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, Unverifiable } from '../web/index.ts'
+import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, sitemapUrls, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { expectOne } from './http.ts'
@@ -42,6 +42,8 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   const html = await sampled(pages)
   const listing = check.expect.some(expect => 'in_sitemap' in expect)
   const disallowed = listing ? disallowedForAll(await robotsOf(asset.url)) : []
+  // the crawl's copy says which pages are listed; read here too, so a sitemap that wasn't asked for isn't a site without one
+  if (listing) await sitemapUrls(asset.url)
   for (const page of pages) {
     // A broken link is `internal-links`' to report; here it would fail every crawl item.
     if (page.via === 'link' && (page.status === 0 || page.status >= 400)) continue

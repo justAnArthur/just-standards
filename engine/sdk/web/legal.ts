@@ -18,7 +18,8 @@ export async function baselineOf(url: string) {
 
 async function textOf(url: string) {
   try {
-    const response = await get(url)
+    // compared word for word with the legal pages: all of them read for the check, none from earlier in a scan
+    const response = await get(url, { cache: 'no-store' })
     if (!/html/.test(response.headers.get('content-type') ?? '')) {
       await response.body?.cancel()
       return undefined
@@ -36,7 +37,7 @@ async function textOf(url: string) {
 export async function readLegalPage(url: string, baseline: string[]): Promise<LegalPage> {
   let response: Response
   try {
-    response = await get(url)
+    response = await get(url, { cache: 'no-store' })
   } catch (error) {
     return { url, problem: `did not respond (${(error as Error).message})` }
   }

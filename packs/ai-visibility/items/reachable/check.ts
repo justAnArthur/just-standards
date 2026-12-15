@@ -109,7 +109,8 @@ export default async function reachable(visits: Visit[], { asset }: Context): Pr
   if (home.guarded) return { state: 'error', evidence: `${pathOf(home.url)} wasn't read: the checker's private-address guard refused its host` }
   let plain: Answer
   try {
-    const response = await get(asset.url)
+    // asked now, beside the browser's visit it is compared with
+    const response = await get(asset.url, { cache: 'no-store' })
     await response.body?.cancel()
     plain = plainAnswer(response)
   } catch (error) {

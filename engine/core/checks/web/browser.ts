@@ -6,10 +6,11 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
 import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
-import { CHECK_HEADER, challengedBy, headersFor, local, rewriting, staysWith } from '../expect.ts'
+import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
+import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
 // The functions handed to `page.evaluate` run in the page. The project's lib has no DOM (it would clash with Bun's
@@ -136,8 +137,14 @@ function browser() {
   return launched
 }
 
-/** The process's Chromium, started the way `browser` items start it: for scripts that drive it themselves. */
-export const sharedBrowser = () => browser()
+/**
+ * The process's Chromium, started the way `browser` items start it: for scripts that drive it themselves, and close it
+ * themselves (`closeBrowser`): the idle wait an earlier visit started doesn't close it under them.
+ */
+export const sharedBrowser = () => {
+  clearTimeout(idle)
+  return browser()
+}
 
 /** Whether a Chromium can be launched here; tests skip without one. */
 export async function canLaunch() {
@@ -150,6 +157,8 @@ export async function canLaunch() {
 }
 
 let open = 0
+/** The visits each started browser has under way: one closed early may still have some when the next has ended its own. */
+const users = new WeakMap<Promise<Browser>, number>()
 let idle: ReturnType<typeof setTimeout> | undefined
 const waiting: (() => void)[] = []
 
@@ -158,19 +167,20 @@ export async function closeBrowser() {
   clearTimeout(idle)
   const closing = launched
   launched = undefined
-  const browser = await closing?.catch(() => undefined)
-  // a browser that doesn't close in time is killed by playwright-core's exit handler
-  if (browser) await Promise.race([browser.close().catch(() => {}), Bun.sleep(CLOSE_TIMEOUT_MS)])
+  // one that doesn't close in time, or hangs while it starts, is killed by playwright-core's exit handler
+  if (closing) await Promise.race([closing.then(browser => browser.close()).catch(() => {}), Bun.sleep(CLOSE_TIMEOUT_MS)])
 }
 
 /** Runs `fn` in a fresh incognito context (no cookies, no cache) of the shared browser, at most MAX_CONTEXTS at once. */
 async function withContext<T>(options: (browser: Browser) => Parameters<Browser['newContext']>[0], fn: (context: BrowserContext) => Promise<T>) {
-  clearTimeout(idle)
   // a closed context hands its place to the next waiting one
   if (open >= MAX_CONTEXTS) await new Promise<void>(go => waiting.push(go))
   else open++
+  clearTimeout(idle)
+  const own = browser()
+  users.set(own, (users.get(own) ?? 0) + 1)
   try {
-    const shared = await browser()
+    const shared = await own
     const context = await shared.newContext(options(shared))
     try {
       return await fn(context)
@@ -178,9 +188,14 @@ async function withContext<T>(options: (browser: Browser) => Parameters<Browser[
       await context.close().catch(() => {})
     }
   } finally {
+    const left = (users.get(own) as number) - 1
+    users.set(own, left)
     const next = waiting.shift()
     if (next) next()
-    else if (--open === 0) {
+    else open--
+    // the browser in use now closes when its own last visit ends, whatever an earlier one still has open
+    if (left === 0 && launched === own) {
+      clearTimeout(idle)
       idle = setTimeout(() => void closeBrowser(), IDLE_MS)
       // the browser's pipes keep the process alive until it closes; the timer itself must not
       idle.unref?.()
@@ -260,6 +275,8 @@ export interface Visit {
   error?: string
   /** the bot protection that answered instead of the site: a challenge page says nothing about the site */
   challenged?: string
+  /** a scan didn't ask for the page, which the site had refused: there is no answer of the site's here */
+  withheld?: true
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
   viewport: Viewport
@@ -285,6 +302,8 @@ export interface VisitOptions {
   tabs?: number
   /** Runs once the page has settled, after cookies are read and axe ran, before the keyboard; may click. */
   probe?: (page: Page, visit: Visit) => Promise<unknown>
+  /** Stops the visit when it fires; the scan's time limit when the visit is one of a scan's. */
+  signal?: AbortSignal
 }
 
 const userAgent = (version: string, viewport: Viewport) => {
@@ -324,15 +343,51 @@ async function politely<T>(url: string, fn: () => Promise<T>) {
   }
 }
 
+/**
+ * Visits of a scan the site answered 429 in, so what they read is incomplete: `refusal` when it was the page itself, and
+ * whether it is worth asking `again` once the scan has waited.
+ */
+const limited = new WeakMap<Visit, { refusal?: Headers; again: boolean }>()
+
+/** Whether the browser is still refused the scanned page, asked once more. */
+const stillRefused = async (url: string) => limited.get(await politely(url, () => visitNow(url, { viewport: 'desktop' }, true)))?.refusal !== undefined
+
+/**
+ * A visit; in a scan, again when the site's wait is over if it answered 429: for the page up to ASKS times in all, as a
+ * request is, for a file of it once more. A refusal that outlasts that is the visit's answer.
+ */
+async function visitPatiently(url: string, options: VisitOptions) {
+  const ask = () => politely(url, () => visitNow(url, options))
+  const backoff = scanRun()?.backoff
+  if (!backoff) return ask()
+  for (let asked = 1; ; asked++) {
+    const seen = await ask()
+    const hit = limited.get(seen)
+    if (hit?.again && asked < (hit.refusal ? ASKS : 2)) continue
+    if (hit?.refusal) {
+      const refusal = { url, headers: hit.refusal, page: true, asked }
+      if (backoff.refuse('browser', url, refusal)) await backoff.confirm('browser', () => stillRefused(backoff.url))
+    } else if (seen.status && backoff.covers(seen.final)) backoff.answered('browser')
+    return seen
+  }
+}
+
 /** Loads `url` in a fresh context and collects what `options` asks for. Never throws: a page that fails to load has `error`. */
 export async function visit(url: string, options: VisitOptions): Promise<Visit> {
-  const first = await politely(url, () => visitNow(url, options))
+  const first = await visitPatiently(url, options)
   if (!first.error?.startsWith(CUT)) return first
   // A visit cut off by the deadline is tried once more: a page or a shared browser busy for a moment says nothing about
   // the page. A second cut stands, and says it was the second.
   const again = await politely(url, () => visitNow(url, options))
   return again.error?.startsWith(CUT) ? { ...again, error: `${again.error}, twice` } : again
 }
+
+/** Resolves when `signal` fires. */
+const fired = (signal: AbortSignal) =>
+  new Promise<undefined>(resolve => {
+    if (signal.aborted) resolve(undefined)
+    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+  })
 
 /** A screenshot taken, or why there is none. */
 export type Capture = { written: true; path: string } | { written: false; reason: string }
@@ -341,12 +396,15 @@ export type Capture = { written: true; path: string } | { written: false; reason
  * What the page looks like above the fold in `viewport`: a JPEG of the viewport, written to `path`. Nothing is written
  * when the page couldn't be loaded, answered an error status or a firewall's challenge: a picture of an error or a
  * challenge page is not the site, so the reason comes back instead. Never throws for the page; a file that can't be
- * written throws.
+ * written throws. `signal` stops it.
  */
-export async function capture(url: string, viewport: Viewport, path: string): Promise<Capture> {
+export async function capture(url: string, viewport: Viewport, path: string, signal?: AbortSignal): Promise<Capture> {
   // an earlier picture at `path` would pass for this one when nothing is written
   await rm(path, { force: true })
-  const seen = await visit(url, { viewport, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  const visiting = visit(url, { viewport, signal, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  // a browser that hangs while it starts has no page to close: the visit isn't waited for then
+  const seen = await (signal ? Promise.race([visiting, fired(signal)]) : visiting)
+  if (!seen) return { written: false, reason: STOPPED }
   if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
   if (seen.error) return { written: false, reason: seen.error }
   if (seen.status === 0) return { written: false, reason: 'the page did not respond' }
@@ -356,8 +414,24 @@ export async function capture(url: string, viewport: Viewport, path: string): Pr
   return { written: true, path }
 }
 
-async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
+/** What a visit stopped by its signal says it was. */
+const STOPPED = 'stopped: its time ran out'
+
+/** One visit; `anyway` when a refused page is asked for again on purpose. */
+async function visitNow(url: string, options: VisitOptions, anyway = false): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
+  const signal = options.signal ?? scanRun()?.signal
+  // its turn came after the time was up: no page is opened for it
+  const unread: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
+  if (signal?.aborted) return { ...unread, error: STOPPED }
+  const run = scanRun()
+  // refused for longer than the scan can wait: not asked for again, and no answer of the site's
+  const skipped: Visit = { ...unread, withheld: true }
+  const withheld = () => !anyway && !!run?.backoff.withholds('browser', url)
+  if (withheld()) return skipped
+  /** Gives back what the visit holds at the site: its turn, and the quiet. */
+  let loaded: (() => void) | undefined
+  let settled: (() => void) | undefined
   return withContext(
     shared => ({ ...device, userAgent: userAgent(shared.version(), options.viewport), reducedMotion: options.reducedMotion ? 'reduce' : 'no-preference' }),
     async context => {
@@ -398,13 +472,17 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         })
       }
       const page = await context.newPage()
-      let cut = false
+      let cut: string | undefined
       /** What the visit was doing, for a visit the deadline cuts off. */
       let phase = 'loading the page'
-      const deadline = setTimeout(() => {
-        cut = true
+      const cutOff = (why: string) => {
+        cut = why
         void context.close().catch(() => {})
-      }, VISIT_TIMEOUT_MS)
+      }
+      const stop = () => cutOff(STOPPED)
+      signal?.addEventListener('abort', stop, { once: true })
+      if (signal?.aborted) stop()
+      let deadline: ReturnType<typeof setTimeout> | undefined
       let interacted = false
       let site = siteOf(hostOf(url))
       const pending = new Set<Promise<void>>()
@@ -435,6 +513,17 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         void done.finally(() => pending.delete(done))
       }
       page.on('requestfinished', request => record(request))
+      // the page's files count in the site's limit: one turned away holds the whole scan back, as a page does
+      if (run)
+        page.on('response', response => {
+          const address = response.url()
+          if (!run.backoff.covers(address)) return
+          const isPage = response.request().isNavigationRequest() && response.frame() === page.mainFrame()
+          if (response.status() !== 429) return void (isPage || run.backoff.fileAnswered(address))
+          const headers = new Headers(response.headers())
+          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true) })
+          else if (run.backoff.fileLimited(address, headers)) limited.set(result, { again: true })
+        })
       page.on('requestfailed', request => record(request, request.failure()?.errorText ?? 'failed'))
       page.on('console', message => {
         if (message.type() !== 'error' || PREVIEW_ONLY.test(message.location().url)) return
@@ -445,7 +534,18 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
       page.on('pageerror', error => result.console.push(`Uncaught ${error.name}: ${error.message}`.slice(0, 300)))
 
       try {
+        // In a scan, no page loads while a check times the site, and a page takes a turn at the site as a request does. Only
+        // now, with the browser started and the page open: what is slow or hangs there holds back no request.
+        if (run) {
+          settled = await run.quiet.load()
+          loaded = await pageTurn(url)
+          // its turn may come as the scan ends, when no page may be asked for any more
+          if (signal?.aborted) return { ...unread, error: STOPPED }
+          if (withheld()) return skipped
+        }
+        deadline = setTimeout(() => cutOff(`${CUT} ${VISIT_TIMEOUT_MS / 1000} s`), VISIT_TIMEOUT_MS)
         const response = await page.goto(url, { waitUntil: 'load', timeout: GOTO_TIMEOUT_MS })
+        loaded?.()
         result.status = response?.status() ?? 0
         result.final = page.url()
         const headers = response?.headers() ?? {}
@@ -458,10 +558,13 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
           result.challenged = challenger
           return result
         }
+        // in a scan the page is asked for again after a wait (`visitPatiently`): the refusal itself has nothing to read
+        if (limited.get(result)?.refusal) return result
         site = siteOf(hostOf(result.final))
         phase = 'waiting for the page to settle'
         await page.waitForLoadState('networkidle', { timeout: IDLE_TIMEOUT_MS }).catch(() => {})
         await page.waitForTimeout(SETTLE_MS)
+        settled?.()
         await Promise.all(pending)
         // Third party is judged against where the page ended up (a redirect to www. is still the site).
         for (const request of result.requests) request.thirdParty = siteOf(hostOf(request.url)) !== site
@@ -478,15 +581,19 @@ async function visitNow(url: string, options: VisitOptions): Promise<Visit> {
         if (options.tabs) result.keyboard = await tabThrough(page, options.tabs)
         await Promise.all(pending)
       } catch (error) {
-        result.error = cut ? `${CUT} ${VISIT_TIMEOUT_MS / 1000} s ${phase}` : (error as Error).message.split('\n')[0]
+        result.error = cut ? `${cut} ${phase}` : (error as Error).message.split('\n')[0]
         // a page that never loaded because the guard's proxy refused its tunnel is the guard's, not the site's
         if (!result.status && refusedByGuard(url)) result.guarded = true
       } finally {
         clearTimeout(deadline)
+        signal?.removeEventListener('abort', stop)
       }
       return result
     },
-  )
+  ).finally(() => {
+    loaded?.()
+    settled?.()
+  })
 }
 
 // --- axe ----------------------------------------------------------------------------------------------------------

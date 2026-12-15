@@ -712,8 +712,9 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
  *   item is incomplete (a browser check without expect or script, an AI-judged item without `cost: model`).
  * - `error`: the check itself failed while measuring: it threw, a service it asks (GitHub, PageSpeed Insights, DNS over
  *   HTTPS) failed, or the AI judge's answer can't be relied on.
+ * - `time`: the scan's time limit (`maxSeconds`) ran out before the check finished; our limit, neither the site nor the check.
  */
-export const CouldntMeasureReason = z.enum(['budget', 'refused', 'unavailable', 'prerequisite', 'error'])
+export const CouldntMeasureReason = z.enum(['budget', 'refused', 'unavailable', 'prerequisite', 'error', 'time'])
 export type CouldntMeasureReason = z.infer<typeof CouldntMeasureReason>
 
 /**
@@ -737,6 +738,13 @@ export interface Outcome {
   findings?: Finding[]
   /** What the model calls behind it cost (USD), as Claude Code reported it: an AI check's spend. */
   cost_usd?: number
+  /**
+   * On a scan: the share of the budget (USD) of the AI judges that never said what they cost (stopped by the time limit,
+   * or answering nothing readable), beside `cost_usd` and not in it. The scan's budget is charged it, and a host that sums
+   * spend adds it. What they really cost is unknown: usually less, and a little more at worst, since Claude Code checks
+   * its limit between responses and can end over it by one.
+   */
+  uncounted_usd?: number
   /** Why, where the state alone doesn't say (see Reason). */
   reason?: Reason
   /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */

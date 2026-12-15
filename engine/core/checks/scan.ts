@@ -1,16 +1,21 @@
 // The anonymous scan (W1): every `runs_on: anonymous` item of the bundled packs on one URL, with no workspace, fastest
-// first, each result handed on as it lands. AI-judged items (`cost: model`) run on Haiku 5.5 within the daily AI budget;
+// first, each result handed on as it lands. Items that load pages in a browser run beside the others, each lane fastest
+// first and held to its own limit at the site. With a time limit, what hasn't finished by then couldn't be measured. AI-judged items (`cost: model`) run on Haiku 5.5 within the daily AI budget;
 // once it is spent they return `error` with the reason `budget`, and the rest still runs.
 import { type Asset, BUNDLED_PACKS, type Business, type LoadedItem, type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
 import { type AiBudget, budgetFromEnv } from './budget.ts'
-import { type CellState, checkCell, type Tally, tally } from './cells.ts'
+import { type CellState, checkCell, resultFor, type Tally, tally } from './cells.ts'
 import { jurisdictionOf, type JurisdictionFound } from './features.ts'
 import { scannable } from '../guard/index.ts'
+import { Bill, inScan, ScanRun } from './scan-run.ts'
 import { hostOf } from './web/index.ts'
 
 /** The model AI-judged items run on in an anonymous scan (R6). */
 export const SCAN_MODEL = 'claude-haiku-5-5'
+/** Items at once in each lane. The site sees fewer: two requests and two page loads at a time (STANDARDS_PER_SITE). */
 const CONCURRENCY = 6
+/** After the time limit, how long the checks it stopped get to close their pages and settle what a judge cost. */
+const WIND_DOWN_MS = 2000
 
 /**
  * How fast a check kind usually is, fastest first: one DNS answer or request, a script (a few requests), a crawl, a
@@ -40,6 +45,11 @@ export interface ScanOptions {
   budget?: AiBudget
   /** the bundled packs when not given */
   packs?: Map<string, LoadedPack>
+  /**
+   * The most seconds the scan takes; no limit when not given. At the limit no item starts, the running ones are stopped,
+   * and each one that hasn't finished is a result that couldn't be measured. The summary follows within a few seconds.
+   */
+  maxSeconds?: number
 }
 
 export interface ScanSummary {
@@ -54,30 +64,97 @@ export interface ScanSummary {
   manual: { item: string; title: string; look_at: string[] }[]
   /** AI-judged items paused because the daily AI budget is spent */
   paused: string[]
+  /** items that hadn't finished when the scan's time ran out */
+  unfinished: string[]
   jurisdiction?: JurisdictionFound
   results: Result[]
 }
 
+/** Whether an item loads pages in the browser: the slow lane. */
+const loadsPages = (item: LoadedItem) => item.check.kind === 'browser'
+
+const OUT_OF_TIME = "the scan's time ran out before this check finished"
+
+/** The longest time limit: a timer holds no more milliseconds, and fires at once beyond. */
+export const MAX_SECONDS = Math.floor((2 ** 31 - 1) / 1000)
+
+/** Fires `signal` after `ms`, at once when it isn't more than 0; `gone` resolves when what it stopped has had its time to wind down. */
+function timeLimit(ms: number) {
+  const controller = new AbortController()
+  const { promise: up, resolve } = Promise.withResolvers<undefined>()
+  const end = () => {
+    controller.abort(new Error(OUT_OF_TIME))
+    resolve(undefined)
+  }
+  const endsAt = performance.now() + ms
+  const timer = ms > 0 ? setTimeout(end, ms) : undefined
+  if (ms <= 0) end()
+  const gone = up.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)
+  return { signal: controller.signal, endsAt, up, gone, clear: () => clearTimeout(timer) }
+}
+
+/**
+ * The address to scan (`scannable`), or `url` itself when `up` comes first: a resolver that hangs doesn't hold the scan
+ * past its time, and with the time up nothing is asked of the address.
+ */
+export async function within(up: Promise<unknown>, url: string) {
+  const found = await Promise.race([scannable(url), up.then(() => undefined)])
+  return found ?? new URL(url).href
+}
+
 /** Scans `url` with every anonymous item: results handed to `onResult` as they land, the summary at the end. */
 export async function scan(url: string, options: ScanOptions = {}): Promise<ScanSummary> {
+  const { maxSeconds } = options
+  if (maxSeconds !== undefined && !(maxSeconds >= 0 && maxSeconds <= MAX_SECONDS))
+    throw new RangeError(`maxSeconds is ${maxSeconds}, not a number of seconds up to ${MAX_SECONDS}`)
+  const limit = maxSeconds === undefined ? undefined : timeLimit(maxSeconds * 1000)
+  try {
+    return await scanWithin(limit, url, options)
+  } finally {
+    limit?.clear()
+  }
+}
+
+async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: string, options: ScanOptions): Promise<ScanSummary> {
   const started_at = new Date().toISOString()
-  const target = await scannable(url)
+  const target = await (limit ? within(limit.up, url) : scannable(url))
   const packs = options.packs ?? (await loadPacks([BUNDLED_PACKS]))
   const items = scanItems(packs)
   const asset: Asset = { id: 'site', kind: 'website', url: target }
   const business: Business = { id: 'scan', name: hostOf(target), assets: [asset], packs: [...packs.keys()], waivers: [] }
   const ai = { model: SCAN_MODEL, budget: options.budget ?? budgetFromEnv() }
 
-  const queue = [...items]
+  const run = new ScanRun({ url: target, signal: limit?.signal, endsAt: limit?.endsAt })
   const results: Result[] = []
-  const worker = async () => {
-    for (let item = queue.shift(); item; item = queue.shift()) {
-      const result = await checkCell(business, { asset, item }, undefined, { ai })
-      results.push(result)
-      options.onResult?.(result)
+  const unfinished: string[] = []
+  const measure = async (item: LoadedItem): Promise<Result> => {
+    const bill = new Bill()
+    const began = performance.now()
+    const outOfTime = () => {
+      unfinished.push(item.key)
+      return { ...resultFor(business, { asset, item }, { state: 'error', reason: 'time', evidence: OUT_OF_TIME }, performance.now() - began), ...bill.costs }
     }
+    if (limit?.signal.aborted) return outOfTime()
+    const checking = inScan(run, () => checkCell(business, { asset, item }, undefined, { ai }), bill)
+    if (!limit) return { ...(await checking), ...bill.costs }
+    // at the limit a check gets a moment to wind down: its pages closed, its judge stopped and what that cost known
+    const result = await Promise.race([checking, limit.gone]).catch(error => {
+      if (!limit.signal.aborted) throw error
+    })
+    // a check that ends once the time is up may have been cut short on the way: what it says isn't a measure
+    return result && !limit.signal.aborted ? { ...result, ...bill.costs } : outOfTime()
   }
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker))
+  const lane = async (queue: LoadedItem[]) => {
+    const worker = async () => {
+      for (let item = queue.shift(); item; item = queue.shift()) {
+        const result = await measure(item)
+        results.push(result)
+        options.onResult?.(result)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
+  }
+  await Promise.all([lane(items.filter(item => !loadsPages(item))), lane(items.filter(loadsPages))])
 
   // a stricter item that is met makes the looser ones it implies not applicable
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
@@ -90,7 +167,9 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
     if (result.state === 'pass' && item.manual) return [{ item: item.key, title: item.title, look_at: item.manual }]
     return []
   })
-  const jurisdiction = await jurisdictionOf(asset)
+  // read from the home page the checks read; with the time up and no home page read, unknown
+  const detecting = inScan(run, () => jurisdictionOf(asset))
+  const jurisdiction = await (limit ? Promise.race([detecting, limit.gone.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
   return {
     url: target,
     started_at,
@@ -98,6 +177,7 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
     tally: tally(states),
     manual,
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
+    unfinished,
     ...(jurisdiction ? { jurisdiction } : {}),
     results,
   }
