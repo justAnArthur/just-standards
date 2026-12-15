@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { writeFileSync } from 'node:fs'
-import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '../context.ts'
@@ -327,13 +327,41 @@ describe('ai check against a page that talks to the judge', () => {
       judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
       await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())
       const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
-      expect(args.slice(args.indexOf('--setting-sources'), args.indexOf('--setting-sources') + 2)).toEqual(['--setting-sources', 'user'])
+      expect(args).toContain('--restricted')
       expect(args).toContain('--strict-mcp-config')
       const seen = await Bun.file(join(dir, 'env.txt')).text()
       for (const secret of ['ghs_test_repo', 'ghp_test_packages', 'test-bypass-secret']) expect(seen).not.toContain(secret)
     } finally {
       restore()
     }
+  })
+
+  test("the judge reads nothing but the asset's checkout: no tools without one, confined to it and its repository with one", async () => {
+    judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
+    const args = async (path?: string) => {
+      await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, { ...ctx(), asset: { ...ctx().asset, path } })
+      return (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    }
+    const after = (list: string[], flag: string) => list[list.indexOf(flag) + 1]
+    const site = await args()
+    expect(site).toContain('--restricted')
+    expect(after(site, '--tools')).toBe('')
+    expect(site).not.toContain('--allowedTools')
+    const root = join(await realpath(dir), 'confined')
+    await Bun.write(join(root, '.git', 'HEAD'), 'ref: refs/heads/main\n')
+    await Bun.write(join(root, 'app', 'package.json'), '{}')
+    const whole = await args(root)
+    expect(whole).toContain('--restricted')
+    expect(after(whole, '--tools')).toBe('Read')
+    expect(whole).not.toContain('--add-dir')
+    expect(after(await args(join(root, 'app')), '--add-dir')).toBe(root)
+    // a checkout that is gone is said so; nothing is spent on it
+    const gone = { ...ctx(), asset: { ...ctx().asset, path: join(dir, 'gone') } }
+    expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, gone)).toMatchObject({ state: 'error', reason: 'prerequisite' })
+  })
+
+  test('a Claude Code too old to confine the judge is said so, not taken for a missing sign-in', () => {
+    expect(judgeFailure(1, '', "error: unknown option '--restricted'")).toMatch(/^Claude Code is too old where this check ran: update it/)
   })
 
   test('a repo check on a site with a checkout: a quote from the README it names stands, though not on the page', async () => {

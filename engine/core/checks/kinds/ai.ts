@@ -20,6 +20,20 @@ const SCHEMA = JSON.stringify({
 })
 // No WebFetch: it hands the model a summary of the page, so quotes in the evidence were unverifiable. The engine fetches the pages instead.
 const TOOLS = ['Read', 'Grep', 'Glob']
+
+/**
+ * What the judge may read. Its prompt holds text a website's author wrote, so nothing in it may reach a file that isn't
+ * the asset's: `--restricted` confines the file tools and `@path` mentions to the working directories, symlinks followed,
+ * whatever the user's own settings allow (it loads none). A Claude Code too old to know the flag refuses to start. With
+ * no checkout there is nothing to read but the prompt, so it gets no tools.
+ */
+async function access(path: string | undefined) {
+  if (!path) return { cwd: tmpdir(), args: ['--restricted', '--tools', ''] }
+  // resolved, as checkoutFiles does; an app folder's docs may be at the repository's root
+  const cwd = await realpath(expandHome(path))
+  const root = await repoRoot(cwd)
+  return { cwd, args: ['--restricted', '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...(root === cwd ? [] : ['--add-dir', root])] }
+}
 const MAX_TEXT_CHARS = 40_000
 const MAX_LINKS = 80
 const MAX_ACTIONS = 8
@@ -132,6 +146,8 @@ export function judgeFailure(code: number, stdout: string, stderr: string, e = e
   said = said.replace(/\s+/g, ' ').slice(0, 240)
   const given = e.CLAUDE_CODE_OAUTH_TOKEN ? 'CLAUDE_CODE_OAUTH_TOKEN' : e.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : undefined
   const failed = code === 0 ? 'claude gave no verdict' : `claude exited ${code}`
+  if (/unknown option '--restricted'/.test(said))
+    return `Claude Code is too old where this check ran: update it, it can't keep the judge to the asset's files (${failed}: ${said})`
   if (!given && (!said || SIGN_IN.test(said)))
     return `claude is not signed in where this check ran: set CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`) or ANTHROPIC_API_KEY there (${failed}${said ? `: ${said}` : ''})`
   if (given && SIGN_IN.test(said)) return `claude refused the sign-in in ${given} (${failed}: ${said})`
@@ -568,7 +584,9 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   if (missing) return { state: 'error', reason: 'prerequisite', evidence: missing }
 
   const nonce = crypto.randomUUID().slice(0, 8)
-  const cwd = ctx.asset.path ? expandHome(ctx.asset.path) : tmpdir()
+  const allowed = await access(ctx.asset.path).catch((error: Error) => error.message)
+  if (typeof allowed === 'string') return { state: 'error', reason: 'prerequisite', evidence: `the checkout ${ctx.asset.path} can't be read: ${allowed}` }
+  const { cwd, args: reads } = allowed
   const claude = env().STANDARDS_CLAUDE_BIN
   const args = [
     claude,
@@ -584,9 +602,8 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Out
   ]
   let proc: Bun.Subprocess<Blob, 'pipe', 'pipe'>
   try {
-    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: only the user's apply.
-    const isolated = ['--setting-sources', 'user', '--strict-mcp-config']
-    proc = Bun.spawn([...args, '--tools', ...TOOLS, '--allowedTools', ...TOOLS, ...isolated, '--no-session-persistence'], {
+    // The checkout's own settings (hooks, permissions) and MCP servers would run its code: --restricted loads no settings file.
+    proc = Bun.spawn([...args, ...reads, '--strict-mcp-config', '--no-session-persistence'], {
       cwd,
       env: judgeEnv(),
       // on stdin: the pages make the prompt long
