@@ -13,6 +13,12 @@ export async function run(cmd: string[], cwd?: string) {
 
 export class RunError extends Error {}
 
+/** Files left out of a diff a reviewer reads: long, generated, and saying little. */
+export const LOCKFILES = ['bun.lock', 'bun.lockb', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'Cargo.lock', 'poetry.lock', 'composer.lock']
+
+/** `git diff <range>` of a folder without its lockfiles, so a size cut never hides the code behind them. */
+export const reviewableDiff = (range: string, cwd: string) => run(['git', 'diff', range, '--', '.', ...LOCKFILES.map(file => `:(exclude,glob)**/${file}`)], cwd)
+
 export const ghBin = () => env().STANDARDS_GH_BIN
 
 /** A byte stream as its lines, without the newlines. */
