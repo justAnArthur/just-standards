@@ -322,6 +322,25 @@ describe('ai check against a page that talks to the judge', () => {
     expect(await ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, ctx())).not.toHaveProperty('cost_usd')
   })
 
+  test('junk: a judge whose answer is not JSON is charged all it held, never nothing; one not installed is told as before', async () => {
+    const settled: number[] = []
+    const reserve = async () => ({ usd: 0.02, settle: async (usd: number) => void settled.push(usd) })
+    const held = (): Context => ({ ...ctx(), ai: { model: 'haiku', budget: { reserve, check: async () => {}, spend: async () => {} } } })
+    const check = { kind: 'ai' as const, model: 'haiku', prompt: 'Judge.', pages: ['/'] }
+    writeFileSync(join(dir, 'output.json'), 'Segmentation fault')
+    expect(ai(check, held())).rejects.toThrow()
+    await ai(check, held()).catch(() => {})
+    expect(settled).toEqual([0.02, 0.02])
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'nowhere') })
+    try {
+      const { state, reason, evidence } = await ai(check, held())
+      expect([state, reason]).toEqual(['error', 'prerequisite'])
+      expect(evidence).toStartWith('claude (Claude Code) is not installed where this check ran: ')
+    } finally {
+      restore()
+    }
+  })
+
   test("the judge in a checkout loads none of its settings or MCP servers, and sees none of the run's secrets", async () => {
     const restore = setEnv({ GH_TOKEN: 'ghs_test_repo', NODE_AUTH_TOKEN: 'ghp_test_packages', STANDARDS_SECRET_CHECK_BYPASS: 'test-bypass-secret' })
     try {

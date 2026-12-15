@@ -171,6 +171,14 @@ export function hostEnv(): Record<string, string> {
   return Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value === undefined || ENGINE_ONLY.test(name) ? [] : [[name, value]])))
 }
 
+/** What git needs to reach a remote over ssh or https, through gh's credential helper or a proxy. */
+const REMOTE_VARS =
+  /^(SSH_AUTH_SOCK|GIT_SSH_COMMAND|GIT_SSL_CAINFO|GIT_CONFIG_GLOBAL|XDG_CONFIG_HOME|GH_CONFIG_DIR|GH_TOKEN|GITHUB_TOKEN|https?_proxy|all_proxy|no_proxy)$/i
+
+/** The variables a `git fetch` gets beside `toolEnv`'s: only a command that runs nothing it fetched may have them. */
+export const remoteEnv = (): Record<string, string> =>
+  Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value !== undefined && REMOTE_VARS.test(name) ? [[name, value]] : [])))
+
 /** For tests: sets `vars` in process.env; the returned function puts each one back as it was, unset ones removed. */
 export function setEnv(vars: Record<string, string>) {
   const before = Object.fromEntries(Object.keys(vars).map(name => [name, process.env[name]]))

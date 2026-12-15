@@ -42,8 +42,9 @@ engine/core/guard/      the private-address guard: which URLs and addresses a ch
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/      running programs: run, gh, reading process output
-engine/core/judge/      running claude -p as a judge: a schema, read-only tools, the checkout's settings shut out
-engine/core/shortcuts/  the shortcut review of a pull request: taxonomy, diff grounding, finder and refuter, report, and the bench that scores it against known shortcuts
+engine/core/judge/      running claude -p as a judge: a schema, read-only tools or none, the checkout's settings shut out
+engine/core/secrets/    what is a secret: a credential by its issuer's format, a URL's password, a blank to fill (just-standards/sdk/secrets)
+engine/core/shortcuts/  the shortcut review of a pull request: taxonomy, diff grounding, what the judges are shown (git objects, never a checkout; they get no tools), finder and refuter, report, and the bench that scores it against known shortcuts
 engine/contract/        the frozen v1 result of `standards scan --json` (sample-result.json, its rules in .md), exported as just-standards/contract/*
 engine/sdk/             the public API packs import as just-standards/sdk: web/ (pages, links, text, images), code/ (checkouts, Next.js, Payload, npm); testing/ holds fixtures for pack tests; package.json exports each by its subpath
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}

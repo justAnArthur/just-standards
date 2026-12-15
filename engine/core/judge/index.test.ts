@@ -1,0 +1,102 @@
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setEnv } from '../env/index.ts'
+import { cantClose, runJudge } from './index.ts'
+
+// `claude` replaced by a script that records its arguments and environment, then does what the test wrote.
+describe('running a judge', () => {
+  let dir = ''
+  let restore = () => {}
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'judge-'))
+    const claude = join(dir, 'claude')
+    await Bun.write(claude, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\ncat > "${dir}/prompt.txt"\n. "${dir}/then.sh"\n`)
+    await chmod(claude, 0o755)
+    restore = setEnv({ STANDARDS_CLAUDE_BIN: claude })
+  })
+  afterAll(async () => {
+    restore()
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const then = (script: string) => Bun.write(join(dir, 'then.sh'), `${script}\n`)
+  const judge = (over: Partial<Parameters<typeof runJudge>[0]> = {}) =>
+    runJudge<{ ok: boolean }>({ cwd: dir, model: 'haiku', schema: '{}', tools: ['Read', 'Grep'], prompt: 'Judge.', ...over })
+  const args = async () => (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+
+  test('its answer, with what it cost', async () => {
+    await then(`echo '{"structured_output":{"ok":true},"total_cost_usd":0.2}'`)
+    expect(await judge()).toEqual({ ok: true, output: { ok: true }, cost_usd: 0.2 })
+    expect(await Bun.file(join(dir, 'prompt.txt')).text()).toBe('Judge.')
+  })
+
+  test('a judge with tools gets those alone; its limit is rounded down, never above what its caller holds', async () => {
+    await then(`echo '{"structured_output":{"ok":true}}'`)
+    await judge({ maxUsd: 0.0123456789, effort: 'high' })
+    const given = await args()
+    expect(given.slice(given.indexOf('--tools'), given.indexOf('--setting-sources'))).toEqual(['--tools', 'Read', 'Grep', '--allowedTools', 'Read', 'Grep'])
+    expect(given[given.indexOf('--max-budget-usd') + 1]).toBe('0.012345')
+    expect(given).not.toContain('--safe-mode')
+    expect(await Bun.file(join(dir, 'env.txt')).text()).not.toContain('DISABLE_FILE_MENTIONS')
+  })
+
+  test("junk: a judge without tools has no way to the user's files: no tool, no @mention, no config of the user's", async () => {
+    await then(`echo '{"structured_output":{"ok":true}}'`)
+    await judge({ tools: [] })
+    const given = await args()
+    expect(given.slice(given.indexOf('--tools'), given.indexOf('--tools') + 5)).toEqual(['--tools', '', '--disallowedTools', 'mcp__*', '--safe-mode'])
+    expect(given).not.toContain('--allowedTools')
+    expect(given).toContain('--strict-mcp-config')
+    expect(await Bun.file(join(dir, 'env.txt')).text()).toContain('CLAUDE_CODE_DISABLE_FILE_MENTIONS=1')
+  })
+
+  test('junk: no answer is a failure with its reason and cost, and one stopped at its limit says so', async () => {
+    await then(`echo '{"is_error":true,"result":"Overloaded","total_cost_usd":0.1}'`)
+    expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: false, cost_usd: 0.1 })
+    await then(`echo '{"subtype":"error_max_budget_usd","is_error":true}'; exit 1`)
+    expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: true })
+  })
+
+  test('junk: output that is not JSON at exit 0 throws: its cost is unknown, never nothing', async () => {
+    await then('echo Segmentation fault')
+    expect(judge()).rejects.toThrow()
+  })
+
+  test('a claude that is not there is a prerequisite', async () => {
+    const back = setEnv({ STANDARDS_CLAUDE_BIN: join(dir, 'nowhere') })
+    try {
+      expect(await judge()).toMatchObject({
+        ok: false,
+        reason: 'prerequisite',
+        error: expect.stringContaining('claude (Claude Code) is not installed where this check ran: '),
+      })
+      expect(await cantClose()).toContain('not installed')
+    } finally {
+      back()
+    }
+  })
+
+  test('an aborted judge is stopped with what it started', async () => {
+    await then(`sleep 30 & echo $! > "${dir}/child"; wait`)
+    const stopping = new AbortController()
+    const running = judge({ signal: stopping.signal })
+    while (!(await Bun.file(join(dir, 'child')).exists())) await Bun.sleep(50)
+    await Bun.sleep(50)
+    stopping.abort()
+    expect(await running).toMatchObject({ ok: false })
+    const child = Number(await Bun.file(join(dir, 'child')).text())
+    await Bun.sleep(100)
+    expect(() => process.kill(child, 0)).toThrow()
+  })
+
+  test('only a claude that can be told to leave @mentions alone may judge without tools', async () => {
+    await then('echo "2.1.299 (Claude Code)"')
+    expect(await cantClose()).toBeUndefined()
+    await then('echo "2.1.298 (Claude Code)"')
+    expect(await cantClose()).toContain('2.1.299 or later')
+    await then('echo hello')
+    expect(await cantClose()).toContain('of no known version')
+  })
+})

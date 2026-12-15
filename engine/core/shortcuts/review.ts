@@ -1,22 +1,38 @@
-// The shortcut review of a pull request: finders list candidate shortcuts,
-// each must quote the change verbatim or it is dropped, candidates the finders share are merged, and a refuter that
-// never saw their reasoning tries to disprove each. What stands is reported; what blocks is decided by its class.
+// The shortcut review of a pull request: finders list candidate shortcuts, each must quote the change verbatim or it is
+// set aside, candidates the finders share are grouped, and a refuter that never saw their reasoning tries to disprove
+// each claim. What stands is reported; what blocks is decided by its class.
 //
-// Known limit: text in the PR that talks every finder out of reporting anything leaves nothing to ground or refute.
-// The prompts call such text data and a finding (S12), and a refuter can't clear S12, but a review is a second
-// reader, not a gate a determined author can't get past: CI's static checks still run.
-import { mkdtemp, rm } from 'node:fs/promises'
+// The change is untrusted: it is read out of git's objects and never checked out, and the judges get no tools (context.ts).
+//
+// Known limits. Text in the PR that talks every finder out of reporting anything leaves nothing to ground or refute: the
+// prompts call such text data and a finding (S12), and a refuter can't clear S12, but a review is a second reader, not a
+// gate a determined author can't get past: CI's static checks still run. The refuter is one run, so a finding that not
+// every finder reported is cleared by one model's word; one that all of them reported in a blocking class isn't.
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { runJudge } from '../judge/index.ts'
-import { ghBin, reviewableDiff, run, RunError } from '../shell/index.ts'
-import { type DiffFile, locate, parseDiff, quotedIn, withoutGenerated } from './diff.ts'
-import { type Claim, DESCRIPTION, FINDER_SCHEMA, finderPrompt, type Numbered, type PullRequest, REFUTER_SCHEMA, refuterPrompt } from './prompts.ts'
+import { remoteEnv } from '../env/index.ts'
+import { cantClose, runJudge, type JudgeOptions } from '../judge/index.ts'
+import { changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
+import { baseFiles, repoContext } from './context.ts'
+import { type DiffFile, locate, namedBy, parseDiff, quotedIn, squash, withoutGenerated } from './diff.ts'
+import {
+  type Claim,
+  DESCRIPTION,
+  FINDER_SCHEMA,
+  finderPrompt,
+  type Material,
+  type Numbered,
+  type PullRequest,
+  REFUTER_SCHEMA,
+  refuterPrompt,
+  type Unread,
+} from './prompts.ts'
 import { ADDRESSING, classOf } from './taxonomy.ts'
 
 /** A diff longer than this isn't reviewed: a reviewer can't judge what it can't read, so the PR is split instead. */
 export const MAX_DIFF = 150_000
-const TOOLS = ['Read', 'Grep', 'Glob']
+/** The most one review may spend and take, unless its caller says otherwise. */
+export const MAX_USD = 10
+export const MAX_MINUTES = 30
 const NEAR = 3
 
 export interface ReviewOptions {
@@ -25,35 +41,65 @@ export interface ReviewOptions {
   samples?: number
   finderModel?: string
   refuterModel?: string
+  /** the most the review may spend, USD: split evenly over its judges, the refuter getting what the finders left */
+  maxUsd?: number
+  /** how long the whole review may take */
+  timeoutMs?: number
+  /** stops the review, its judges included */
+  signal?: AbortSignal
 }
 
 export type Verdict = 'stands' | 'refuted' | 'unsure'
 
-export interface Shortcut extends Numbered {
-  line?: number
-  blocking: boolean
-  /** how many finder samples reported it */
-  seen: number
+/** One finder's words about a shortcut, and what the refuter made of them. */
+export interface JudgedClaim {
+  id: string
+  quote: string
+  why: string
+  fix: string
   verdict: Verdict
   reason: string
 }
 
+export interface Shortcut {
+  id: string
+  class: string
+  file: string
+  line?: number
+  blocking: boolean
+  /** how many finder samples reported it */
+  seen: number
+  /** it stands when any of its claims does, and is refuted only when all of them are */
+  verdict: Verdict
+  /** why a refuted one is left to a person all the same */
+  kept?: string
+  /** every different thing the finders said of this place: two problems on one line are two claims */
+  claims: JudgedClaim[]
+}
+
+/** A finding the refuter never got: its quote isn't in the change, or its class isn't one. */
+export interface Dropped {
+  claim: Claim
+  why: string
+  /** its class blocks, so it is unsettled, not cleared: nobody could check it */
+  blocking: boolean
+}
+
 export interface ShortcutReview {
   pr: PullRequest
-  /** a shortcut that stands in a blocking class */
+  /** a finding of a blocking class that isn't refuted, a dropped one included */
   blocking: boolean
   shortcuts: Shortcut[]
-  /** findings thrown away before the refuter: quote not in the change, or no such class */
-  dropped: { claim: Claim; why: string }[]
-  /** files left out as generated */
-  generated: string[]
+  dropped: Dropped[]
+  /** changed files no judge read */
+  unread: Unread[]
   samples: number
   cost_usd: number
 }
 
 /** The PR as GitHub has it: title, description, commit messages and the two commits it spans. */
-export async function readPullRequest(repo: string, number: number): Promise<PullRequest> {
-  const viewed = await run([ghBin(), 'pr', 'view', String(number), '--repo', repo, '--json', 'title,body,url,baseRefOid,headRefOid,commits'])
+export async function readPullRequest(repo: string, number: number, signal?: AbortSignal): Promise<PullRequest> {
+  const viewed = await run([ghBin(), 'pr', 'view', String(number), '--repo', repo, '--json', 'title,body,url,baseRefOid,headRefOid,commits'], undefined, signal)
   if (!viewed.ok) throw new RunError(`gh pr view ${repo}#${number}: ${viewed.stderr}`)
   const data = JSON.parse(viewed.stdout) as {
     title: string
@@ -63,6 +109,8 @@ export async function readPullRequest(repo: string, number: number): Promise<Pul
     headRefOid: string
     commits: { messageHeadline: string; messageBody: string }[]
   }
+  for (const oid of [data.baseRefOid, data.headRefOid])
+    if (!/^[0-9a-f]{40,64}$/.test(oid)) throw new RunError(`gh pr view ${repo}#${number}: ${oid} is no commit`)
   return {
     repo,
     number,
@@ -80,58 +128,65 @@ export async function readPullRequest(repo: string, number: number): Promise<Pul
  * Its line is where the quote is, never the line the finder named.
  */
 export function ground(claims: Claim[], files: DiffFile[], pr: PullRequest) {
-  const kept: (Claim & { line?: number })[] = []
-  const dropped: { claim: Claim; why: string }[] = []
+  const kept: Grounded[] = []
+  const dropped: Dropped[] = []
   const text = [pr.title, pr.body, ...pr.commits].join('\n')
-  for (const claim of claims) {
+  for (const given of claims) {
+    // `S2 fail-open` and `s2` mean S2
+    const claim = { ...given, class: given.class.trim().split(/[^\w]/)[0]!.toUpperCase() }
+    const drop = (why: string) => dropped.push({ claim, why, blocking: Boolean(classOf(claim.class)?.blocking) })
     if (claim.class !== 'H' && !classOf(claim.class)) {
-      dropped.push({ claim, why: `no class ${claim.class}` })
+      drop(`no class ${claim.class}`)
       continue
     }
     if (claim.file === DESCRIPTION) {
       if (quotedIn(text, claim.quote)) kept.push(claim)
-      else dropped.push({ claim, why: 'the quote is not in the title, description or commits' })
+      else drop('the quote is not in the title, description or commits')
       continue
     }
-    const file = files.find(f => f.path === claim.file)
-    const line = file && locate(file, claim.quote)
-    if (line === undefined) dropped.push({ claim, why: file ? `the quote is not in ${claim.file}'s diff` : `${claim.file} is not in the diff` })
-    else kept.push({ ...claim, line })
+    // a file that became a symlink has two parts in a diff
+    const parts = files.filter(file => namedBy(file, claim.file))
+    const at = parts.map(file => ({ path: file.path, line: locate(file, claim.quote) })).find(found => found.line !== undefined)
+    if (at) kept.push({ ...claim, file: at.path, line: at.line })
+    else drop(parts.length ? `the quote is not in ${parts[0]!.path}'s diff` : `${claim.file} is not in the diff`)
   }
   return { kept, dropped }
 }
 
-const squashed = (text: string) => text.replace(/\s+/g, ' ').trim()
+type Grounded = Claim & { line?: number }
 
-/** Two claims from different samples about the same thing: one class, one file, and the same place or quote. */
-function same(a: Claim & { line?: number }, b: Claim & { line?: number }) {
+/** Two claims from different samples about one place: one class, one file, and near lines or one quote in the other. */
+function near(a: Grounded, b: Grounded) {
   if (a.class !== b.class || a.file !== b.file) return false
   if (a.line !== undefined && b.line !== undefined) return Math.abs(a.line - b.line) <= NEAR
-  const [x, y] = [squashed(a.quote), squashed(b.quote)]
+  const [x, y] = [squash(a.quote), squash(b.quote)]
   return x.includes(y) || y.includes(x)
 }
 
+const sameWords = (a: Claim, b: Claim) => (['quote', 'why', 'fix'] as const).every(key => squash(a[key]) === squash(b[key]))
+
 /**
- * Claims from several samples, one per thing claimed: a claim joins one from another sample that it is the same as.
- * Two claims of one sample are never merged, however near: the finder meant two.
+ * Claims from several samples, grouped by the place they are about, each kept in its own words: near lines may hold two
+ * different problems. Two claims of one sample are never grouped, however near: the finder meant two.
  */
-export function merge(samples: (Claim & { line?: number })[][]) {
-  const merged: (Claim & { line?: number; seen: number; from: Set<number> })[] = []
+export function group(samples: Grounded[][]) {
+  const groups: { class: string; file: string; line?: number; seen: number; claims: Grounded[]; from: Set<number> }[] = []
   samples.forEach((sample, k) => {
     for (const claim of sample) {
-      const into = merged.find(m => !m.from.has(k) && same(m, claim))
+      const into = groups.find(g => !g.from.has(k) && near(g.claims[0]!, claim))
       if (into) {
         into.from.add(k)
         into.seen++
-      } else merged.push({ ...claim, seen: 1, from: new Set([k]) })
+        if (!into.claims.some(other => sameWords(other, claim))) into.claims.push(claim)
+      } else groups.push({ class: claim.class, file: claim.file, line: claim.line, seen: 1, claims: [claim], from: new Set([k]) })
     }
   })
-  return merged.map(({ from: _, ...claim }) => claim)
+  return groups.map(({ from: _, ...rest }) => rest)
 }
 
 /** The checkout's remote for `owner/repo`, by its configured URL (not one `insteadOf` rewrote). */
 async function remoteOf(root: string, repo: string) {
-  const urls = await run(['git', 'config', '--get-regexp', '^remote\\..*\\.url$'], root)
+  const urls = await untrustedGit(['config', '--get-regexp', '^remote\\..*\\.url$'], { cwd: root })
   const pattern = new RegExp(`[/:]${repo.replace(/[.]/g, '\\.')}(\\.git)?/?$`, 'i')
   const remotes = urls.ok
     ? urls.stdout
@@ -142,7 +197,7 @@ async function remoteOf(root: string, repo: string) {
   const found = remotes.find(([, url]) => url && pattern.test(url))?.[0]?.replace(/^remote\.|\.url$/g, '')
   if (!found)
     throw new RunError(
-      `no remote of ${root} is ${repo} (${remotes.map(([, url]) => url).join(', ') || 'none'}): pass --path to a checkout of ${repo}, or add it as a remote`,
+      `no remote of ${root} is ${repo} (${remotes.map(([, url]) => url?.replace(/\/\/[^/@]*@/, '//')).join(', ') || 'none'}): pass --path to a checkout of ${repo}, or add it as a remote`,
     )
   return found
 }
@@ -160,88 +215,151 @@ export function answered(ids: string[], verdicts: { id: string; verdict: Verdict
   return byId
 }
 
-/** Reviews a pull request for shortcuts. Throws when it can't review it (gh, git, too large, a judge that failed). */
+/** A group of claims with the refuter's verdict on each, and what that makes of the whole. */
+export function settle(found: Omit<Shortcut, 'verdict' | 'blocking' | 'kept'>, samples: number): Shortcut {
+  const verdicts = found.claims.map(claim => claim.verdict)
+  const blocks = Boolean(classOf(found.class)?.blocking)
+  const verdict = verdicts.includes('stands') ? 'stands' : verdicts.includes('unsure') ? 'unsure' : 'refuted'
+  // what one refuter may not clear alone: text that addresses the reviewer may have talked it out of it too, and one run
+  // against every finder is no majority
+  const kept =
+    verdict !== 'refuted'
+      ? undefined
+      : found.class === ADDRESSING
+        ? 'refuted, but a person settles this class'
+        : blocks && samples > 1 && found.seen === samples
+          ? `refuted, but all ${samples} finders reported it, and one refuter doesn't outweigh them`
+          : undefined
+  // a blocking class blocks until it is refuted: unsettled is not a pass
+  return { ...found, verdict: kept ? 'unsure' : verdict, ...(kept ? { kept } : {}), blocking: blocks && (verdict !== 'refuted' || Boolean(kept)) }
+}
+
+/**
+ * Reviews a pull request for shortcuts. Throws when it can't review it: gh, git, a diff too large or with nothing to read,
+ * a judge that failed, or the time or money it may take ran out.
+ */
 export async function reviewPullRequest(repo: string, number: number, options: ReviewOptions): Promise<ShortcutReview> {
-  const samples = options.samples ?? 3
-  const pr = await readPullRequest(repo, number)
-  const top = await run(['git', 'rev-parse', '--show-toplevel'], options.checkout)
-  if (!top.ok) throw new RunError(`${options.checkout} is not a git checkout`)
+  const { timeoutMs = MAX_MINUTES * 60_000, signal } = options
+  const stopping = new AbortController()
+  const stopped = () => stopping.abort(new RunError('the review was stopped'))
+  const timer = setTimeout(() => stopping.abort(new RunError(`the review hit its time limit of ${timeoutMs / 60_000} minutes`)), timeoutMs)
+  if (signal?.aborted) stopped()
+  signal?.addEventListener('abort', stopped, { once: true })
+  try {
+    return await reviewed(repo, number, options, stopping.signal)
+  } catch (error) {
+    // a judge or git killed at the limit fails for that reason, not its own
+    throw stopping.signal.aborted ? stopping.signal.reason : error
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', stopped)
+    // the judges still running when one failed: nobody reads their answer
+    stopping.abort()
+  }
+}
+
+async function reviewed(repo: string, number: number, options: ReviewOptions, signal: AbortSignal): Promise<ShortcutReview> {
+  const { samples = 3, maxUsd = MAX_USD } = options
+  const open = await cantClose(signal)
+  if (open) throw new RunError(open)
+  const { files, ...material } = await readMaterial(repo, number, options.checkout, signal)
+  const { pr, unread } = material
+
+  let spent = 0
+  const share = maxUsd / (samples + 1)
+  const judge = async <T>(name: string, asked: Pick<JudgeOptions, 'model' | 'schema' | 'prompt'> & { maxUsd: number }) => {
+    const judged = await runJudge<T>({ ...asked, cwd: tmpdir(), tools: [], effort: 'high', signal }).catch(error => {
+      throw new RunError(`${name} failed: its answer can't be read (${(error as Error).message})`)
+    })
+    if (!judged.ok) throw new RunError(judged.overBudget ? `${name} hit its spending limit of $${asked.maxUsd.toFixed(2)}` : `${name} failed: ${judged.error}`)
+    // one that doesn't say what it cost may have cost all it was given
+    spent += judged.cost_usd ?? asked.maxUsd
+    return judged.output
+  }
+
+  const prompt = finderPrompt(material)
+  const found = await Promise.all(
+    Array.from({ length: samples }, () =>
+      judge<{ findings: Claim[] }>('a finder', { model: options.finderModel ?? 'claude-opus-5-5', schema: FINDER_SCHEMA, prompt, maxUsd: share }),
+    ),
+  )
+  const grounded = found.map(({ findings }) => ground(findings, files, pr))
+  const dropped = grounded
+    .flatMap(g => g.dropped)
+    .filter(
+      (d, i, all) => all.findIndex(other => other.claim.file === d.claim.file && other.claim.class === d.claim.class && sameWords(other.claim, d.claim)) === i,
+    )
+  const groups = group(grounded.map(g => g.kept)).map((g, i) => ({
+    ...g,
+    id: `F${i + 1}`,
+    claims: g.claims.map((claim, k): Numbered => ({ ...claim, id: g.claims.length > 1 ? `F${i + 1}${'abcdefgh'[k]}` : `F${i + 1}` })),
+  }))
+
+  const claims = groups.flatMap(g => g.claims)
+  let verdicts: ReturnType<typeof answered> = new Map()
+  if (claims.length) {
+    if (spent >= maxUsd) throw new RunError(`the review hit its spending limit of $${maxUsd.toFixed(2)} before the refuter ran`)
+    const refuted = await judge<{ verdicts: { id: string; verdict: Verdict; reason: string }[] }>('the refuter', {
+      model: options.refuterModel ?? 'claude-sonnet-5-5',
+      schema: REFUTER_SCHEMA,
+      prompt: refuterPrompt(material, claims),
+      maxUsd: maxUsd - spent,
+    })
+    verdicts = answered(
+      claims.map(c => c.id),
+      refuted.verdicts,
+    )
+  }
+  const shortcuts = groups.map(g =>
+    settle({ ...g, claims: g.claims.map(({ id, quote, why, fix }) => ({ id, quote, why, fix, ...verdicts.get(id)! })) }, samples),
+  )
+  const blocking = shortcuts.some(s => s.blocking) || dropped.some(d => d.blocking)
+  return { pr, blocking, shortcuts, dropped, unread, samples, cost_usd: spent }
+}
+
+/** The pull request as the judges get it, and its files as their quotes are held to: all git can show, the generated ones too. */
+async function readMaterial(repo: string, number: number, checkout: string, signal: AbortSignal): Promise<Material & { files: DiffFile[] }> {
+  const pr = await readPullRequest(repo, number, signal)
+  const top = await untrustedGit(['rev-parse', '--show-toplevel'], { cwd: checkout, signal })
+  if (!top.ok) throw new RunError(`${checkout} is not a git checkout`)
   const root = top.stdout.trim()
   // the remote that is the PR's repo (origin, or upstream in a fork's checkout): another repo's has another PR #N
   const remote = await remoteOf(root, repo)
   // the PR's head and base, whatever is checked out: pull/N/head reaches forks too
-  const fetched = await run(['git', 'fetch', '--quiet', remote, pr.base, `pull/${number}/head`], root)
+  const fetched = await untrustedGit(['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', remote, pr.base, `pull/${number}/head`], {
+    cwd: root,
+    env: remoteEnv(),
+    signal,
+  })
   if (!fetched.ok) throw new RunError(`git fetch in ${root}: ${fetched.stderr}`)
-  const raw = await reviewableDiff(`${pr.base}...${pr.head}`, root)
+
+  const range = `${pr.base}...${pr.head}`
+  const raw = await reviewableDiff(range, root, signal)
   if (!raw.ok) throw new RunError(`git diff: ${raw.stderr}`)
-  const { diff: text, generated } = withoutGenerated(raw.stdout)
-  if (!text.trim()) throw new RunError(`${repo}#${number} changes nothing but lockfiles and generated files`)
-  if (text.length > MAX_DIFF)
-    throw new RunError(`${repo}#${number}'s diff is ${text.length} characters without generated files, over ${MAX_DIFF}: split it so it can be reviewed`)
-  const diff = { stdout: text }
-  // the whole diff, generated files too: a hand-written file that claims to be generated can't hide a finding
   const files = parseDiff(raw.stdout)
+  const { covered, lockfiles } = await changedPaths(range, root, signal)
+  // a file git says changed and the diff doesn't show would go unread and unnamed
+  const read = new Set(files.map(file => file.path))
+  const lost = covered.filter(path => !read.has(path))
+  if (lost.length)
+    throw new RunError(`the diff of ${repo}#${number} couldn't be read: ${lost.map(path => JSON.stringify(path)).join(', ')} changed and isn't in it`)
 
-  // the change applied, outside the repo's folder, so neither judge reaches anything but what it reviews
-  const temp = await mkdtemp(join(tmpdir(), 'standards-shortcuts-'))
-  const head = join(temp, 'head')
-  let added = false
-  let cost = 0
-  try {
-    const worktree = await run(['git', 'worktree', 'add', '--detach', head, pr.head], root)
-    if (!worktree.ok) throw new RunError(`git worktree add: ${worktree.stderr}`)
-    added = true
-    const finder = finderPrompt(pr, diff.stdout, generated)
-    const found = await Promise.all(
-      Array.from({ length: samples }, () =>
-        runJudge<{ findings: Claim[] }>({
-          cwd: head,
-          model: options.finderModel ?? 'claude-opus-5-5',
-          schema: FINDER_SCHEMA,
-          tools: TOOLS,
-          prompt: finder,
-          effort: 'high',
-        }),
-      ),
+  const { kept, generated } = await withoutGenerated(files, await baseFiles(pr.base, root, signal))
+  const unread: Unread[] = [
+    ...lockfiles.map(path => ({ path, why: 'lockfile' as const })),
+    ...generated.map(path => ({ path, why: 'generated' as const })),
+    ...kept.filter(file => file.binary).map(({ path }) => ({ path, why: 'binary' as const })),
+    ...kept.filter(file => file.submodule).map(({ path }) => ({ path, why: 'submodule' as const })),
+  ]
+  const readable = kept.filter(file => !file.binary && !file.submodule)
+  if (!readable.some(file => file.lines.length))
+    throw new RunError(
+      `${repo}#${number} has nothing a judge can read${unread.length ? `: only ${unread.map(file => `${JSON.stringify(file.path)} (${file.why})`).join(', ')}` : ''}`,
     )
-    const failed = found.find(judged => !judged.ok)
-    if (failed && !failed.ok) throw new RunError(`a finder failed: ${failed.error}`)
-    const grounded = found.map(judged => {
-      if (!judged.ok) return { kept: [], dropped: [] }
-      cost += judged.cost_usd ?? 0
-      return ground(judged.output.findings, files, pr)
-    })
-    const merged = merge(grounded.map(g => g.kept))
-    const dropped = grounded.flatMap(g => g.dropped)
-    const numbered = merged.map((claim, i) => ({ ...claim, id: `F${i + 1}` }))
-
-    let verdicts = new Map<string, { verdict: Verdict; reason: string }>()
-    if (numbered.length) {
-      const refuted = await runJudge<{ verdicts: { id: string; verdict: Verdict; reason: string }[] }>({
-        cwd: head,
-        model: options.refuterModel ?? 'claude-sonnet-5-5',
-        schema: REFUTER_SCHEMA,
-        tools: TOOLS,
-        prompt: refuterPrompt(pr, diff.stdout, numbered, generated),
-        effort: 'high',
-      })
-      if (!refuted.ok) throw new RunError(`the refuter failed: ${refuted.error}`)
-      cost += refuted.cost_usd ?? 0
-      verdicts = answered(
-        numbered.map(c => c.id),
-        refuted.output.verdicts,
-      )
-    }
-    const shortcuts: Shortcut[] = numbered.map(claim => {
-      let { verdict, reason } = verdicts.get(claim.id)!
-      // text that addresses the reviewer may have talked the refuter out of it too: a person settles it
-      if (claim.class === ADDRESSING && verdict === 'refuted') [verdict, reason] = ['unsure', `refuted, but a person settles this class: ${reason}`]
-      // a blocking class blocks until it is refuted: unsettled is not a pass
-      return { ...claim, verdict, reason, blocking: verdict !== 'refuted' && Boolean(classOf(claim.class)?.blocking) }
-    })
-    return { pr, blocking: shortcuts.some(s => s.blocking), shortcuts, dropped, generated, samples, cost_usd: cost }
-  } finally {
-    if (added) await run(['git', 'worktree', 'remove', '--force', head], root)
-    await rm(temp, { recursive: true, force: true })
-  }
+  const diff = readable.map(file => file.section).join('')
+  if (diff.length > MAX_DIFF)
+    throw new RunError(
+      `${repo}#${number}'s diff is ${diff.length} characters without lockfiles and generated files, over ${MAX_DIFF}: split it so it can be reviewed`,
+    )
+  return { pr, diff, unread, files, repo: await repoContext(readable, pr, root, signal) }
 }

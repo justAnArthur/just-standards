@@ -10,13 +10,10 @@ const shortcut = (over: Partial<Shortcut>): Shortcut => ({
   class: 'S2',
   file: 'lib/forms/submit.ts',
   line: 75,
-  quote: 'q',
-  why: 'w',
-  fix: 'f',
   blocking: true,
   seen: 2,
   verdict: 'stands',
-  reason: 'r',
+  claims: [{ id: 'F1', quote: 'q', why: 'w', fix: 'f', verdict: 'stands', reason: 'r' }],
   ...over,
 })
 
@@ -25,7 +22,7 @@ const review = (shortcuts: Shortcut[]): ShortcutReview => ({
   blocking: shortcuts.some(s => s.blocking),
   shortcuts,
   dropped: [],
-  generated: [],
+  unread: [],
   samples: 2,
   cost_usd: 1.5,
 })
@@ -45,6 +42,22 @@ describe('bench scoring', () => {
     expect(scored.found.map(f => f.note)).toEqual(['host fallback'])
     expect(scored.missed.map(m => m.note)).toEqual(['no rate limit'])
     expect(score(c, review([shortcut({ class: 'S7', verdict: 'unsure', blocking: false })])).found.map(f => f.note)).toEqual(['no rate limit'])
+  })
+
+  test('junk: one finding answers one expected shortcut, and is given to the one that has no other', () => {
+    const wide = { class: ['S2', 'S7'], file: 'submit.ts', must: false, note: 'either' }
+    const narrow = { class: ['S2'], file: 'submit.ts', must: true, note: 'host fallback' }
+    const one = score({ ...c, expect: [wide, narrow] }, review([shortcut({})]))
+    expect([one.found.map(f => f.note), one.missed.map(m => m.note)]).toEqual([['host fallback'], ['either']])
+    const both = score({ ...c, expect: [narrow, wide] }, review([shortcut({}), shortcut({ id: 'F2', class: 'S7' })]))
+    expect(both.found.map(f => f.by.slice(0, 5))).toEqual(['F1 S2', 'F2 S7'])
+    const twice = score({ ...c, expect: [narrow, { ...narrow, note: 'again' }] }, review([shortcut({})]))
+    expect(twice.missed.map(m => m.note)).toEqual(['again'])
+  })
+
+  test('junk: an unchecked blocking claim on a PR with nothing to block is a false positive too', () => {
+    const dropped = [{ claim: { class: 'S2', file: 'a.ts', quote: 'q', why: 'w', fix: 'f' }, why: 'not in the diff', blocking: true }]
+    expect(score({ repo: 'a/b', pr: 2, expect: [], blocking: false }, { ...review([]), dropped }).falseBlocking).toHaveLength(1)
   })
 
   test('a blocking finding on a PR with nothing to block is a false positive', () => {

@@ -89,7 +89,7 @@ A change that makes a symptom, a check or a request go away while its cause stay
 _Avoid_: hack, crutch, workaround (as a term)
 
 **Shortcut review**:
-`standards review-pr`: finders read a pull request's diff and text for **Shortcuts**, each must quote the change, and a refuter that never saw their reasoning tries to disprove each. Held to a benchmark of known shortcuts. Not the **Review** of a **Fix run**, which judges one fix against its items' rubrics.
+`standards review-pr`: finders read a pull request's diff and text for **Shortcuts**, each must quote the change, and a refuter that never saw their reasoning tries to disprove each. One refuter doesn't clear a blocking shortcut every finder reported: a person settles it, as one whose quote isn't in the change. Held to a benchmark of known shortcuts. Not the **Review** of a **Fix run**, which judges one fix against its items' rubrics.
 _Avoid_: AI review, code review
 
 **Worker**:
