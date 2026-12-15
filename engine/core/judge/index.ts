@@ -59,17 +59,22 @@ export interface JudgeOptions {
 }
 
 /** What a judge cost is paid whatever its verdict: a judge that gave none still cost its turns. */
-export type Judged<T> =
+export type Judged<T> = {
+  /** what claude itself said it cost, 0 included, however it exited; absent when it said nothing, so the cost is unknown */
+  reported_usd?: number
+} & (
   | { ok: true; output: T; cost_usd?: number }
   /** `prerequisite`: claude isn't installed where this ran; `error`: it ran and gave no answer */
   | { ok: false; reason: 'prerequisite' | 'error'; error: string; overBudget?: boolean; cost_usd?: number }
+)
 
-/** Whether claude stopped itself at --max-budget-usd, as its result says (`subtype`), however it exited. */
-function stoppedAtBudget(stdout: string) {
+/** What claude's result says of the run, however it exited: its cost, and whether it stopped itself at --max-budget-usd. */
+function told(stdout: string): { overBudget: boolean; reported_usd?: number } {
   try {
-    return (JSON.parse(stdout) as { subtype?: unknown }).subtype === 'error_max_budget_usd'
+    const { subtype, total_cost_usd: usd } = JSON.parse(stdout) as { subtype?: unknown; total_cost_usd?: unknown }
+    return { overBudget: subtype === 'error_max_budget_usd', ...(typeof usd === 'number' && usd >= 0 ? { reported_usd: usd } : {}) }
   } catch {
-    return false
+    return { overBudget: false }
   }
 }
 
@@ -112,10 +117,11 @@ export async function runJudge<T>({ cwd, model, schema, tools, prompt, effort, m
     return { ok: false, reason: 'prerequisite', error: `claude (Claude Code) is not installed where this check ran: ${(error as Error).message}` }
   }
   const { stdout, stderr, code } = await supervised(proc, { signal })
-  const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget: stoppedAtBudget(stdout) } as const
+  const { overBudget, ...reported } = told(stdout)
+  const failed = { ok: false, reason: 'error', error: judgeFailure(code, stdout, stderr), overBudget, ...reported } as const
   if (code !== 0) return failed
   const output = JSON.parse(stdout) as { is_error?: boolean; structured_output?: T; total_cost_usd?: number }
   const cost = typeof output.total_cost_usd === 'number' && output.total_cost_usd > 0 ? { cost_usd: output.total_cost_usd } : {}
   if (output.is_error || !output.structured_output) return { ...failed, ...cost }
-  return { ok: true, output: output.structured_output, ...cost }
+  return { ok: true, output: output.structured_output, ...cost, ...reported }
 }

@@ -2,7 +2,7 @@
 // issue number, HTML or markdown in it into anything, and `leaks` refuses to post what looks like a credential.
 import { credentialsIn } from '../secrets/index.ts'
 import { fenced, type Unread } from './prompts.ts'
-import type { Dropped, Shortcut, ShortcutReview } from './review.ts'
+import { blocksUnread, type Dropped, type Shortcut, type ShortcutReview } from './review.ts'
 import { classOf } from './taxonomy.ts'
 
 /** The longest of one text a comment shows: GitHub takes 65,536 characters in all. */
@@ -61,6 +61,7 @@ const KINDS: Record<Unread['why'], [string, string]> = {
   lockfile: ['lockfile', 'lockfiles'],
   generated: ['generated file', 'generated files'],
   binary: ['binary file', 'binary files'],
+  unreadable: ['unreadable file that may be code', 'unreadable files that may be code'],
   submodule: ['submodule', 'submodules'],
 }
 
@@ -68,7 +69,7 @@ const KINDS: Record<Unread['why'], [string, string]> = {
 function headline(review: ShortcutReview) {
   const of = (verdict: Shortcut['verdict']) => review.shortcuts.filter(s => s.verdict === verdict).length
   const unchecked = review.dropped.filter(d => d.blocking).length
-  const forPerson = of('unsure') + unchecked
+  const forPerson = of('unsure') + unchecked + review.unread.filter(blocksUnread).length
   const other = review.dropped.length - unchecked
   const found = [
     of('stands') || !forPerson
@@ -93,7 +94,7 @@ const section = (title: string, items: string[]) => (items.length ? [`### ${titl
 const folded = (title: string, items: string[]) =>
   items.length ? [`<details><summary>${title} (${items.length})</summary>`, '', ...items, '', '</details>', ''] : []
 
-/** The review as a PR comment: what stands, what nobody could settle, what was thrown out, and what nobody read. */
+/** The review as a PR comment: what stands, what nobody could settle, what was thrown out, what nobody read, and what was read in part. */
 export function renderReview(review: ShortcutReview) {
   const { pr } = review
   const items = (verdict: Shortcut['verdict']) =>
@@ -105,7 +106,11 @@ export function renderReview(review: ShortcutReview) {
     ...section('For a person to settle', [...items('unsure'), ...review.dropped.filter(d => d.blocking).map(droppedItem)]),
     ...section(
       'Not reviewed',
-      review.unread.map(file => `- ${KINDS[file.why][0]}: ${inline(file.path)}`),
+      review.unread.map(file => `- ${KINDS[file.why][0]}: ${inline(file.path)}${blocksUnread(file) ? ' · blocks the merge until a person settles it' : ''}`),
+    ),
+    ...section(
+      'Read in the diff only',
+      review.diffOnly.map(path => `- too long to show in full: ${inline(path)}`),
     ),
     ...folded('Refuted', items('refuted')),
     ...folded('Dropped before review', review.dropped.filter(d => !d.blocking).map(droppedItem)),
@@ -122,6 +127,7 @@ export function leaks(review: ShortcutReview) {
     ...review.shortcuts.flatMap(s => [s.file, ...s.claims.flatMap(c => [c.quote, c.why, c.fix, c.reason])]),
     ...review.dropped.flatMap(d => [d.claim.class, d.claim.file, d.claim.quote, d.claim.why, d.claim.fix, d.why]),
     ...review.unread.map(file => file.path),
+    ...review.diffOnly,
     renderReview(review),
   ]
   return [...new Set(texts.flatMap(text => text.split(/\r\n?|\n/)).flatMap(line => credentialsIn(line, true)))]

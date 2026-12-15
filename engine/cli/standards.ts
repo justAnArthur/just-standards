@@ -69,7 +69,18 @@ import {
   taxonomyProblems,
 } from '../core/catalog/index.ts'
 import { ghBin, lines, run, RunError } from '../core/shell/index.ts'
-import { leaks, MAX_MINUTES, MAX_USD, readCases, renderReview, reviewPullRequest, runBench, visible } from '../core/shortcuts/index.ts'
+import {
+  leaks,
+  MAX_MINUTES,
+  MAX_USD,
+  readCases,
+  renderReview,
+  ReviewFailed,
+  reviewPullRequest,
+  runBench,
+  type Scored,
+  visible,
+} from '../core/shortcuts/index.ts'
 import { env } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
@@ -81,12 +92,19 @@ const USAGE = `standards <command> [options]
   review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
                                      disprove each. The change is never checked out, and the judges get no tools
         --path <checkout>            a local checkout of the repo (default: the current folder)
-        --samples <n>                finder samples (default 3)  --post (comment the review on the PR)  --json
+        --samples <n>                finder samples (default 3); with 1, the refuter alone can clear a blocking
+                                     finding that more finders would have kept  --post (comment the review on the PR)  --json
         --max-usd <usd>              the most it may spend (default ${MAX_USD})  --timeout <minutes> (default ${MAX_MINUTES})
                                      exits 0 when nothing blocks the merge, 1 when a finding blocks it, 2 when it couldn't
                                      review or post: not an answer, so never read it as a pass
-  review-pr bench <cases.yml>        run the review's benchmark of known shortcuts, --max-usd and --timeout for each pull
-                                     request; exits 1 below its bar, 2 when it couldn't run
+  review-pr bench <cases.yml>        run the review's benchmark of known shortcuts, --samples, --max-usd and --timeout for
+                                     each pull request; --json: every review in full, a line as each ends.
+                                     exits 1 below its bar or with a case not run, 2 when it couldn't run or was stopped
+        --max-run-usd <usd>          required: the most the whole run may spend. A case starts only when what is spent,
+                                     and --max-usd for it and for each review still running, fit in it. Claude Code checks
+                                     a limit after each response, by its own estimate, not the bill: at worst the run ends
+                                     over this by about one response of each judge then running (two reviews' judges), and
+                                     of each judge stopped before it said its cost, which counts at its own limit
   status [business…]                 the saved state of every cell
   scan <url>                         every anonymous item on a URL, no workspace: results as they land, then a summary;
                                      --json: the v1 result contract (engine/contract/sample-result.md), --stream: results first,
@@ -160,6 +178,7 @@ const { values: flags, positionals } = parseArgs({
     samples: { type: 'string' },
     post: { type: 'boolean' },
     'max-usd': { type: 'string' },
+    'max-run-usd': { type: 'string' },
     timeout: { type: 'string' },
     stream: { type: 'boolean' },
     screenshot: { type: 'string' },
@@ -496,8 +515,8 @@ async function reviewPr([first, second]: string[]): Promise<0 | 1 | 2> {
   const stopping = new AbortController()
   const stop = () => stopping.abort()
   // the judges run in process groups of their own: stopping this one has to stop them
-  process.once('SIGINT', stop)
-  process.once('SIGTERM', stop)
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
+  for (const signal of signals) process.once(signal, stop)
   try {
     const options = {
       samples: numberFlag('samples', n => Number.isInteger(n) && n >= 1 && n <= 4, 'is 1 to 4'),
@@ -505,16 +524,22 @@ async function reviewPr([first, second]: string[]): Promise<0 | 1 | 2> {
       timeoutMs: numberFlag('timeout', n => n > 0 && n <= 24 * 60, 'is minutes, over 0 and up to a day', 60_000),
       signal: stopping.signal,
     }
-    const passed = first === 'bench' ? await bench(second, options) : await reviewOne(first, second, options)
+    const maxRunUsd = numberFlag('max-run-usd', n => n > 0, 'is an amount over 0')
+    if (first !== 'bench' && maxRunUsd !== undefined) throw new RunError('--max-run-usd is for review-pr bench: one review has --max-usd')
+    const passed = first === 'bench' ? await bench(second, maxRunUsd, options) : await reviewOne(first, second, options)
     return passed ? 0 : 1
   } catch (error) {
     console.error(error instanceof RunError ? error.message : error)
+    if (error instanceof ReviewFailed && error.cost_usd) console.error(`spent ${spentOf(error)}`)
     return 2
   } finally {
-    process.off('SIGINT', stop)
-    process.off('SIGTERM', stop)
+    for (const signal of signals) process.off(signal, stop)
   }
 }
+
+/** A cost, and how much of it is only the most it could be. */
+const spentOf = ({ cost_usd, unreported_usd }: { cost_usd: number; unreported_usd: number }) =>
+  `$${cost_usd.toFixed(2)}${unreported_usd ? `, of which up to $${unreported_usd.toFixed(2)} by judges that never said` : ''}`
 
 type ReviewFlags = Omit<Parameters<typeof reviewPullRequest>[2], 'checkout'>
 
@@ -545,7 +570,7 @@ async function reviewOne(repo: string | undefined, number: string | undefined, o
 }
 
 /** A number given as a flag, times `unit`; undefined when it isn't given. */
-function numberFlag(name: 'samples' | 'max-usd' | 'timeout', valid: (n: number) => boolean, rule: string, unit = 1) {
+function numberFlag(name: 'samples' | 'max-usd' | 'max-run-usd' | 'timeout', valid: (n: number) => boolean, rule: string, unit = 1) {
   const given = flags[name]
   if (given === undefined) return undefined
   const n = given.trim() === '' ? NaN : Number(given)
@@ -553,29 +578,34 @@ function numberFlag(name: 'samples' | 'max-usd' | 'timeout', valid: (n: number) 
   return n * unit
 }
 
-async function bench(file: string | undefined, options: ReviewFlags) {
-  if (!file) throw new RunError('usage: standards review-pr bench <cases.yml> [--samples <n>] [--max-usd <usd>] [--timeout <minutes>] [--json]')
+async function bench(file: string | undefined, maxRunUsd: number | undefined, options: ReviewFlags) {
+  if (!file || maxRunUsd === undefined)
+    throw new RunError('usage: standards review-pr bench <cases.yml> --max-run-usd <usd> [--samples <n>] [--max-usd <usd>] [--timeout <minutes>] [--json]')
   const cases = await readCases(expandHome(file))
-  const result = await runBench(cases, options, s =>
+  const onScored = (s: Scored) =>
     json
       ? line({ type: 'case', ...s })
       : console.log(
           visible(
             [
-              `${s.case.repo}#${s.case.pr}  $${s.cost_usd.toFixed(2)}${s.error ? `  couldn't review: ${s.error}` : ''}`,
+              `${s.case.repo}#${s.case.pr}  ${spentOf(s)}${s.error ? `  ${s.notRun ? '' : "couldn't review: "}${s.error}` : ''}`,
               ...s.found.map(f => `  ✓ ${f.must ? 'must ' : ''}${f.note} (${f.by})`),
-              ...s.missed.map(m => `  ✗ ${m.must ? 'must ' : ''}${m.note}${m.refuted ? ` (refuted ${m.refuted})` : ''}`),
+              ...s.missed.flatMap(m => [
+                `  ✗ ${m.must ? 'must ' : ''}${m.note}${m.refuted ? ` (refuted ${m.refuted})` : ''}`,
+                ...(m.unchecked ? [`    ? claimed but unchecked, so not found: ${m.unchecked}`] : []),
+              ]),
               ...s.falseBlocking.map(f => `  ! blocks a clean PR: ${f}`),
             ].join('\n'),
           ),
-        ),
-  )
-  const { must, found, falseBlocking, cost_usd, passed } = result
-  if (json) line({ type: 'summary', must, found, falseBlocking, cost_usd, passed })
+        )
+  const { scored: _, ...summary } = await runBench(cases, { ...options, maxRunUsd, onScored })
+  const { must, found, falseBlocking, errors, notRun, passed } = summary
+  if (json) line({ type: 'summary', ...summary })
   else
     console.log(
-      `\nmust found ${must.found}/${must.of}, all found ${found.found}/${found.of}, false blocking ${falseBlocking}, $${cost_usd.toFixed(2)}: ${passed ? 'passed' : 'below the bar'}`,
+      `\nmust found ${must.found}/${must.of}, all found ${found.found}/${found.of}, false blocking ${falseBlocking}, couldn't review ${errors}, not run ${notRun}, ${spentOf(summary)}: ${passed ? 'passed' : 'not passed'}`,
     )
+  if (summary.stopped) throw new RunError('the benchmark was stopped')
   return passed
 }
 

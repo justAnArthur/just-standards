@@ -7,7 +7,8 @@
 // Known limits. Text in the PR that talks every finder out of reporting anything leaves nothing to ground or refute: the
 // prompts call such text data and a finding (S12), and a refuter can't clear S12, but a review is a second reader, not a
 // gate a determined author can't get past: CI's static checks still run. The refuter is one run, so a finding that not
-// every finder reported is cleared by one model's word; one that all of them reported in a blocking class isn't.
+// every finder reported is cleared by one model's word; one that all of them reported in a blocking class isn't. With one sample there are no
+// others to agree: a single refuter can then clear a blocking finding.
 import { tmpdir } from 'node:os'
 import { remoteEnv } from '../env/index.ts'
 import { cantClose, runJudge, type JudgeOptions } from '../judge/index.ts'
@@ -81,21 +82,46 @@ export interface Shortcut {
 export interface Dropped {
   claim: Claim
   why: string
-  /** its class blocks, so it is unsettled, not cleared: nobody could check it */
+  /** its class blocks or is none we know, so it is unsettled, not cleared: nobody could check it */
   blocking: boolean
 }
 
 export interface ShortcutReview {
   pr: PullRequest
-  /** a finding of a blocking class that isn't refuted, a dropped one included */
+  /** a finding of a blocking class that isn't refuted, a dropped one included, or a file that may be code and can't be read */
   blocking: boolean
   shortcuts: Shortcut[]
   dropped: Dropped[]
   /** changed files no judge read */
   unread: Unread[]
+  /** edited files the judges saw in the diff only, not in full */
+  diffOnly: string[]
   samples: number
   cost_usd: number
+  /** the part of `cost_usd` claude never reported: a judge that didn't say counts at all it was given */
+  unreported_usd: number
 }
+
+/** A review that came to no answer, with what it cost up to then: its judges are paid all the same. */
+export class ReviewFailed extends RunError {
+  constructor(
+    message: string,
+    readonly cost_usd: number,
+    /** the part of `cost_usd` claude never reported: judges stopped or garbled, each at all it was given */
+    readonly unreported_usd: number,
+    options?: ErrorOptions,
+  ) {
+    super(message, options)
+  }
+}
+
+/** What a review's judges cost: what they reported, and for each that runs or never said, the most it was given. */
+interface Meter {
+  reported: number
+  /** one entry for each judge that runs or never said: its limit */
+  unsaid: Set<{ usd: number }>
+}
+const unreportedOf = (meter: Meter) => [...meter.unsaid].reduce((sum, { usd }) => sum + usd, 0)
 
 /** The PR as GitHub has it: title, description, commit messages and the two commits it spans. */
 export async function readPullRequest(repo: string, number: number, signal?: AbortSignal): Promise<PullRequest> {
@@ -134,7 +160,8 @@ export function ground(claims: Claim[], files: DiffFile[], pr: PullRequest) {
   for (const given of claims) {
     // `S2 fail-open` and `s2` mean S2
     const claim = { ...given, class: given.class.trim().split(/[^\w]/)[0]!.toUpperCase() }
-    const drop = (why: string) => dropped.push({ claim, why, blocking: Boolean(classOf(claim.class)?.blocking) })
+    // a class that isn't one may have been meant as one that blocks
+    const drop = (why: string) => dropped.push({ claim, why, blocking: classOf(claim.class)?.blocking ?? claim.class !== 'H' })
     if (claim.class !== 'H' && !classOf(claim.class)) {
       drop(`no class ${claim.class}`)
       continue
@@ -236,20 +263,22 @@ export function settle(found: Omit<Shortcut, 'verdict' | 'blocking' | 'kept'>, s
 
 /**
  * Reviews a pull request for shortcuts. Throws when it can't review it: gh, git, a diff too large or with nothing to read,
- * a judge that failed, or the time or money it may take ran out.
+ * a judge that failed, or the time or money it may take ran out. What it throws says what was spent.
  */
 export async function reviewPullRequest(repo: string, number: number, options: ReviewOptions): Promise<ShortcutReview> {
   const { timeoutMs = MAX_MINUTES * 60_000, signal } = options
   const stopping = new AbortController()
+  const meter: Meter = { reported: 0, unsaid: new Set() }
   const stopped = () => stopping.abort(new RunError('the review was stopped'))
   const timer = setTimeout(() => stopping.abort(new RunError(`the review hit its time limit of ${timeoutMs / 60_000} minutes`)), timeoutMs)
   if (signal?.aborted) stopped()
   signal?.addEventListener('abort', stopped, { once: true })
   try {
-    return await reviewed(repo, number, options, stopping.signal)
+    return await reviewed(repo, number, options, stopping.signal, meter)
   } catch (error) {
     // a judge or git killed at the limit fails for that reason, not its own
-    throw stopping.signal.aborted ? stopping.signal.reason : error
+    const why = stopping.signal.aborted ? stopping.signal.reason : error
+    throw new ReviewFailed(why instanceof Error ? why.message : String(why), meter.reported + unreportedOf(meter), unreportedOf(meter), { cause: error })
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', stopped)
@@ -258,22 +287,27 @@ export async function reviewPullRequest(repo: string, number: number, options: R
   }
 }
 
-async function reviewed(repo: string, number: number, options: ReviewOptions, signal: AbortSignal): Promise<ShortcutReview> {
+async function reviewed(repo: string, number: number, options: ReviewOptions, signal: AbortSignal, meter: Meter): Promise<ShortcutReview> {
   const { samples = 3, maxUsd = MAX_USD } = options
   const open = await cantClose(signal)
   if (open) throw new RunError(open)
   const { files, ...material } = await readMaterial(repo, number, options.checkout, signal)
   const { pr, unread } = material
 
-  let spent = 0
   const share = maxUsd / (samples + 1)
   const judge = async <T>(name: string, asked: Pick<JudgeOptions, 'model' | 'schema' | 'prompt'> & { maxUsd: number }) => {
+    // held at its limit while it runs: one that is stopped, or whose answer can't be read, never says what it cost
+    const held = { usd: asked.maxUsd }
+    meter.unsaid.add(held)
     const judged = await runJudge<T>({ ...asked, cwd: tmpdir(), tools: [], effort: 'high', signal }).catch(error => {
       throw new RunError(`${name} failed: its answer can't be read (${(error as Error).message})`)
     })
+    const cost = !judged.ok && judged.reason === 'prerequisite' ? 0 : judged.reported_usd
+    if (cost !== undefined) {
+      meter.unsaid.delete(held)
+      meter.reported += cost
+    }
     if (!judged.ok) throw new RunError(judged.overBudget ? `${name} hit its spending limit of $${asked.maxUsd.toFixed(2)}` : `${name} failed: ${judged.error}`)
-    // one that doesn't say what it cost may have cost all it was given
-    spent += judged.cost_usd ?? asked.maxUsd
     return judged.output
   }
 
@@ -298,6 +332,7 @@ async function reviewed(repo: string, number: number, options: ReviewOptions, si
   const claims = groups.flatMap(g => g.claims)
   let verdicts: ReturnType<typeof answered> = new Map()
   if (claims.length) {
+    const spent = meter.reported + unreportedOf(meter)
     if (spent >= maxUsd) throw new RunError(`the review hit its spending limit of $${maxUsd.toFixed(2)} before the refuter ran`)
     const refuted = await judge<{ verdicts: { id: string; verdict: Verdict; reason: string }[] }>('the refuter', {
       model: options.refuterModel ?? 'claude-sonnet-5-5',
@@ -313,9 +348,28 @@ async function reviewed(repo: string, number: number, options: ReviewOptions, si
   const shortcuts = groups.map(g =>
     settle({ ...g, claims: g.claims.map(({ id, quote, why, fix }) => ({ id, quote, why, fix, ...verdicts.get(id)! })) }, samples),
   )
-  const blocking = shortcuts.some(s => s.blocking) || dropped.some(d => d.blocking)
-  return { pr, blocking, shortcuts, dropped, unread, samples, cost_usd: spent }
+  const blocking = shortcuts.some(s => s.blocking) || dropped.some(d => d.blocking) || unread.some(blocksUnread)
+  return {
+    pr,
+    blocking,
+    shortcuts,
+    dropped,
+    unread,
+    diffOnly: material.repo.diffOnly,
+    samples,
+    cost_usd: meter.reported + unreportedOf(meter),
+    unreported_usd: unreportedOf(meter),
+  }
 }
+
+/**
+ * What a binary file is by its name when there is nothing in it to review: pictures, fonts, sound, film, documents and
+ * archives. One NUL byte makes git call any file binary, so any other name, a source file's or none we know, blocks until
+ * a person has looked.
+ */
+const INERT =
+  /\.(png|jpe?g|gif|webp|avif|heic|ico|icns|bmp|tiff?|psd|woff2?|ttf|otf|eot|mp[34]|m4[av]|mov|webm|og[gv]|wav|flac|pdf|docx?|xlsx?|pptx?|zip|gz|tgz|br|7z)$/i
+export const blocksUnread = (file: Unread) => file.why === 'unreadable'
 
 /** The pull request as the judges get it, and its files as their quotes are held to: all git can show, the generated ones too. */
 async function readMaterial(repo: string, number: number, checkout: string, signal: AbortSignal): Promise<Material & { files: DiffFile[] }> {
@@ -348,7 +402,7 @@ async function readMaterial(repo: string, number: number, checkout: string, sign
   const unread: Unread[] = [
     ...lockfiles.map(path => ({ path, why: 'lockfile' as const })),
     ...generated.map(path => ({ path, why: 'generated' as const })),
-    ...kept.filter(file => file.binary).map(({ path }) => ({ path, why: 'binary' as const })),
+    ...kept.filter(file => file.binary).map(({ path }) => ({ path, why: INERT.test(path) ? ('binary' as const) : ('unreadable' as const) })),
     ...kept.filter(file => file.submodule).map(({ path }) => ({ path, why: 'submodule' as const })),
   ]
   const readable = kept.filter(file => !file.binary && !file.submodule)

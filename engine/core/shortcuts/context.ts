@@ -21,9 +21,11 @@ export interface RepoContext {
   rules: Shown[]
   /** changed files in full, as the change leaves them */
   files: Shown[]
-  /** rules and changed files too long to show: of a changed one, the diff is all there is */
-  partial: string[]
-  /** every path in the repo with the change applied, as many as fit */
+  /** of those, the ones too long to show */
+  longRules: string[]
+  /** edited files not shown in full: the diff is all the judges see of them */
+  diffOnly: string[]
+  /** the repo's paths with the change applied, nearest the changed files first, as many as fit */
   paths: string[]
   /** how many paths didn't fit */
   morePaths: number
@@ -73,6 +75,30 @@ async function shown(wanted: Entry[], commit: string, cwd: string, signal?: Abor
   return { files, left }
 }
 
+/** A path's folders, its own first and the root (``) last. */
+function folders(path: string) {
+  const parts = path.split('/').slice(0, -1)
+  return Array.from({ length: parts.length + 1 }, (_, up) => parts.slice(0, parts.length - up).join('/'))
+}
+
+/**
+ * Paths by how near they are to a changed file: those in its folder, those in the folders above it, then the rest by the
+ * steps between the folders. In a large repo the list is cut, and a helper or a test is most often beside what changed.
+ */
+export function nearestFirst(paths: string[], changed: string[]) {
+  const above = new Map<string, number>()
+  for (const path of changed) for (const [up, folder] of folders(path).entries()) above.set(folder, Math.min(up, above.get(folder) ?? Infinity))
+  const distance = (path: string) => {
+    const [own = Infinity, ...higher] = folders(path).map((folder, down) => (above.get(folder) ?? Infinity) + down)
+    // in a changed file's folder or one above it: before any other, however near
+    return own < Infinity ? { aside: 0, steps: own } : { aside: 1, steps: Math.min(...higher) }
+  }
+  return paths
+    .map(path => ({ path, ...distance(path) }))
+    .sort((a, b) => a.aside - b.aside || a.steps - b.steps)
+    .map(({ path }) => path)
+}
+
 export async function repoContext(changed: DiffFile[], commits: { base: string; head: string }, cwd: string, signal?: AbortSignal): Promise<RepoContext> {
   const after = await tree(commits.head, cwd, signal)
   // a new file is in the diff whole
@@ -84,9 +110,13 @@ export async function repoContext(changed: DiffFile[], commits: { base: string; 
     cwd,
     signal,
   )
+  const inFull = new Set(files.files.map(file => file.path))
   const paths: string[] = []
   let room = MAX_PATHS
-  for (const { path } of after) {
+  for (const path of nearestFirst(
+    after.map(entry => entry.path),
+    changed.map(file => file.path),
+  )) {
     room -= path.length + 1
     if (room < 0) break
     paths.push(path)
@@ -95,7 +125,8 @@ export async function repoContext(changed: DiffFile[], commits: { base: string; 
   return {
     rules: held.files,
     files: files.files,
-    partial: [...held.left, ...files.left],
+    longRules: held.left,
+    diffOnly: [...edited].filter(path => !inFull.has(path)),
     paths,
     morePaths: after.length - paths.length,
   }

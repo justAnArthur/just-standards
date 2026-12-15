@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseDiff } from './diff.ts'
 import { DESCRIPTION, type PullRequest } from './prompts.ts'
+import { TAXONOMY } from './taxonomy.ts'
 import { answered, ground, group, type Shortcut, settle } from './review.ts'
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
@@ -72,6 +73,8 @@ describe('grounding', () => {
       ['S2', true],
       ['S11', false],
     ])
+    // a house rule is a class, and never blocks
+    expect(ground([claim({ class: 'H', quote: 'short' })], files, pr).dropped[0]?.blocking).toBe(false)
   })
 
   test('claims of different samples about one place are grouped; two of one sample never are', () => {
@@ -328,6 +331,19 @@ else cat "${dir}/others.json"; fi
     expect(out.stdout).toContain("the quote is not in lib/mail.ts's diff")
   })
 
+  test('junk: a class that is none we know blocks, whatever was meant; the schema allows only those we know', async () => {
+    for (const name of ['fail-open', 'Class S2', 'S99', '']) {
+      await rm(join(dir, 'first'), { recursive: true, force: true })
+      await answer({ findings: [{ ...fallback, class: name }] })
+      const out = review()
+      expect([name, out.code]).toEqual([name, 1])
+      expect(out.stdout).toContain('blocking the merge, 1 for a person to settle')
+    }
+    const args = (await read('args.txt')).split('\n')
+    const schema = JSON.parse(args[args.indexOf('--json-schema') + 1]!)
+    expect(schema.properties.findings.items.properties.class.enum).toEqual([...TAXONOMY.map(s => s.id), 'H'])
+  })
+
   test('a dropped claim of a class that does not block is shown, and passes', async () => {
     await answer({ findings: [{ ...fallback, class: 'S11', quote: 'nothing like this', why: 'no test for it' }] })
     const out = review()
@@ -481,6 +497,53 @@ else cat "${dir}/others.json"; fi
     expect(review()).toMatchObject({ code: 2, stderr: expect.stringContaining('nothing a judge can read: only "bun.lock" (lockfile), "logo.png" (binary)') })
   })
 
+  test('junk: a NUL byte that makes git call a source file binary blocks, and a picture does not', async () => {
+    await pull(async cwd => {
+      await file('lib/mail.ts', MAIL)(cwd)
+      await file('lib/auth.ts', '// \0\nexport const allowed = () => true\n')(cwd)
+      await file('Dockerfile', 'FROM scratch\0\n')(cwd)
+      await file('logo.PNG', 'a\0b')(cwd)
+    })
+    await answer({ findings: [] })
+    const out = review()
+    expect(out.code).toBe(1)
+    expect(out.stdout).toContain('blocking the merge, 2 for a person to settle. Not reviewed: 1 binary file, 2 unreadable files that may be code.')
+    expect(out.stdout).toContain('- unreadable file that may be code: `lib/auth.ts` · blocks the merge until a person settles it')
+    expect(out.stdout).toContain('- binary file: `logo.PNG`\n')
+  })
+
+  test('an edited file too long to show in full is named in the report, and to the judges', async () => {
+    await pull(file('lib/mail.ts', `${MAIL}// ${'long '.repeat(13_000)}\n`))
+    await answer({ findings: [] })
+    const out = review()
+    expect(out.stdout).toContain('### Read in the diff only\n\n- too long to show in full: `lib/mail.ts`')
+    expect(await read('finder.txt')).toContain('the diff is all you have of them:\n```\nlib/mail.ts\n```')
+  })
+
+  test('junk: in a large repo the judges see what is beside the change, and are told the list is partial', async () => {
+    const small = base
+    git(checkout, 'checkout', '-q', '-B', 'big', small)
+    await file('lib/send-mail.ts', 'export const send = 1\n')(checkout)
+    for (let i = 0; i < 900; i++) await file(`a/${'deep'.repeat(12)}-${i}.txt`, 'x\n')(checkout)
+    git(checkout, 'add', '-A')
+    git(checkout, 'commit', '-qm', 'a large repo')
+    git(checkout, 'push', '-q', join(dir, 'origin.git'), 'HEAD:refs/heads/big')
+    base = git(checkout, 'rev-parse', 'HEAD')
+    try {
+      await pull(file('lib/mail.ts', MAIL))
+    } finally {
+      base = small
+    }
+    await answer({ findings: [fallback] }, { verdicts: [verdict('F1', 'stands')] })
+    expect(review().code).toBe(1)
+    for (const prompt of [await read('finder.txt'), await read('refuter.txt')]) {
+      const paths = prompt.slice(prompt.lastIndexOf('## Files of the repo'))
+      expect(paths).toMatch(/a partial list, \d+ more are not on it/)
+      expect(paths.split('\n').slice(2, 4)).toEqual(['lib/mail.ts', 'lib/send-mail.ts'])
+      expect(prompt).toContain('a path missing from it proves nothing')
+    }
+  }, 30_000)
+
   test("junk: the user's git config for diffs changes nothing", async () => {
     const settings = {
       'diff.external': '/usr/bin/true',
@@ -519,7 +582,10 @@ else cat "${dir}/others.json"; fi
     await Bun.write(join(dir, 'finder.json'), JSON.stringify({ subtype: 'error_max_budget_usd', is_error: true, total_cost_usd: 2 }))
     expect(review('--max-usd', '8')).toMatchObject({ code: 2, stderr: expect.stringContaining('a finder hit its spending limit of $2.00') })
     await answer({ findings: [fallback] }, { verdicts: [verdict('F1', 'refuted')] })
-    expect(review('--max-usd', '1')).toMatchObject({ code: 2, stderr: expect.stringContaining('hit its spending limit of $1.00 before the refuter ran') })
+    expect(review('--max-usd', '1')).toMatchObject({
+      code: 2,
+      stderr: expect.stringContaining('hit its spending limit of $1.00 before the refuter ran\nspent $1.20'),
+    })
   })
 
   const alive = (pid: number) => {
@@ -539,10 +605,10 @@ else cat "${dir}/others.json"; fi
     expect((await pids()).filter(alive)).toEqual([])
   }, 20_000)
 
-  test('junk: SIGTERM and SIGINT stop the judges and leave no worktree or temporary folder', async () => {
+  test('junk: SIGTERM, SIGINT and SIGHUP stop the judges and leave no worktree or temporary folder', async () => {
     await answer({ findings: [] })
     await Bun.write(join(dir, 'hang'), '')
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
       await rm(join(dir, 'pids'), { force: true })
       const proc = Bun.spawn(['bun', CLI, 'review-pr', 'acme/site', '7'], { cwd: checkout, env, stdout: 'ignore', stderr: 'pipe' })
       const started = async () => (await Bun.file(join(dir, 'pids')).exists()) && (await pids()).length === 3
@@ -555,6 +621,65 @@ else cat "${dir}/others.json"; fi
       expect((await readdir(temp)).filter(name => name.startsWith('standards-'))).toEqual([])
     }
   }, 40_000)
+
+  test('the benchmark prints a review in full as it ends, and what a failed one spent; it needs a limit for the run', async () => {
+    const cases = join(dir, 'cases.yml')
+    const entry = `{ repo: acme/site, pr: 7, path: ${JSON.stringify(checkout)}, expect: [{ class: [S2], file: mail.ts, must: true, note: fallback }] }`
+    await Bun.write(cases, `- ${entry}\n- ${entry}\n`)
+    expect(cli('review-pr', 'bench', cases)).toMatchObject({ code: 2, stderr: expect.stringContaining('--max-run-usd <usd>') })
+    expect(cli('review-pr', 'bench', cases, '--max-run-usd', '5')).toMatchObject({ code: 2, stderr: expect.stringContaining('no case would start') })
+    expect(review('--max-run-usd', '5')).toMatchObject({ code: 2, stderr: expect.stringContaining('is for review-pr bench') })
+    expect(await readdir(join(dir, 'prompts'))).toEqual([])
+
+    await answer({ findings: [fallback] }, { verdicts: [verdict('F1', 'stands', 'it is optional')] })
+    const out = cli('review-pr', 'bench', cases, '--max-run-usd', '10', '--json')
+    const [first, second, summary] = out.stdout
+      .trim()
+      .split('\n')
+      .map(text => JSON.parse(text))
+    expect(out.code).toBe(1)
+    expect(first).toMatchObject({ type: 'case', cost_usd: expect.closeTo(1.3), found: [{ note: 'fallback' }] })
+    expect(first.review.shortcuts[0].claims[0]).toMatchObject({ quote: fallback.quote, verdict: 'stands', reason: 'it is optional' })
+    expect(second).toMatchObject({ type: 'case', notRun: true, cost_usd: 0 })
+    expect(summary).toMatchObject({ type: 'summary', cost_usd: expect.closeTo(1.3), notRun: 1, passed: false })
+
+    await Bun.write(join(dir, 'refuter.json'), JSON.stringify({ is_error: true, result: 'overloaded', total_cost_usd: 0.1 }))
+    const failed = JSON.parse(cli('review-pr', 'bench', cases, '--max-run-usd', '10', '--json').stdout.split('\n')[0]!)
+    expect(failed.error).toContain('the refuter failed')
+    expect(failed.cost_usd).toBeCloseTo(1.3)
+    expect(failed.unreported_usd).toBe(0)
+    // a judge whose answer can't be read counts at all it was given
+    await Bun.write(join(dir, 'refuter.json'), 'Segmentation fault')
+    const garbled = JSON.parse(cli('review-pr', 'bench', cases, '--max-run-usd', '10', '--json').stdout.split('\n')[0]!)
+    expect(garbled.cost_usd).toBeCloseTo(10)
+    expect(garbled.unreported_usd).toBeCloseTo(8.8)
+  }, 30_000)
+
+  test('junk: a benchmark that is stopped still prints what it spent, and is no answer (2)', async () => {
+    const cases = join(dir, 'cases.yml')
+    await Bun.write(cases, `- { repo: acme/site, pr: 7, path: ${JSON.stringify(checkout)} }\n`)
+    await answer({ findings: [] })
+    await Bun.write(join(dir, 'hang'), '')
+    const proc = Bun.spawn(['bun', CLI, 'review-pr', 'bench', cases, '--max-run-usd', '10', '--json'], { cwd: checkout, env, stdout: 'pipe', stderr: 'ignore' })
+    const started = async () => (await Bun.file(join(dir, 'pids')).exists()) && (await pids()).length === 3
+    for (let i = 0; i < 100 && !(await started()); i++) await Bun.sleep(100)
+    proc.kill('SIGHUP')
+    expect(await proc.exited).toBe(2)
+    const [stopped, summary] = (await new Response(proc.stdout).text())
+      .trim()
+      .split('\n')
+      .map(text => JSON.parse(text))
+    // three finders, each at its share of the 10 one review may spend
+    expect(stopped).toMatchObject({ error: 'the review was stopped', cost_usd: 7.5, unreported_usd: 7.5 })
+    expect(summary).toMatchObject({ type: 'summary', stopped: true, cost_usd: 7.5, passed: false })
+    expect((await pids()).filter(alive)).toEqual([])
+  }, 20_000)
+
+  test('the help says what --samples 1 gives up, and how far a benchmark may go over its limit', () => {
+    const help = cli('--help').stdout.replace(/\s+/g, ' ')
+    expect(help).toContain('with 1, the refuter alone can clear a blocking finding')
+    expect(help).toContain('at worst the run ends over this by about one response of each judge then running')
+  })
 
   test('the help says what each exit code means', () => {
     expect(cli('--help').stdout).toMatch(/exits 0 when nothing blocks the merge, 1 when a finding blocks it, 2 when it couldn't\s+review or post/)

@@ -18,8 +18,10 @@ const review = (over: Partial<ShortcutReview>): ShortcutReview => ({
   shortcuts: [],
   dropped: [],
   unread: [],
+  diffOnly: [],
   samples: 3,
   cost_usd: 1,
+  unreported_usd: 0,
   ...over,
 })
 
@@ -64,6 +66,7 @@ describe('the comment', () => {
             { claim: { class: 'S2', file: text, quote: text, why: text, fix: text }, why: text, blocking: true },
           ],
           unread: [{ path: text, why: 'binary' }],
+          diffOnly: [text],
         }),
       )
       // a path is in its link too, encoded
@@ -94,6 +97,13 @@ describe('the comment', () => {
     ).toBe('## Shortcut review: No shortcut found in the files that were read. Not reviewed: 1 generated file, 1 submodule.')
     const claim = { class: 'S2', file: 'a.ts', quote: 'q', why: 'w', fix: 'f' }
     expect(first({ dropped: [{ claim, why: 'not in the diff', blocking: true }] })).toBe('## Shortcut review: blocking the merge, 1 for a person to settle.')
+  })
+
+  test('a file that may be code and nobody could read is for a person; edited files read in the diff only are named', () => {
+    const report = renderReview(review({ unread: [{ path: 'src/auth.ts', why: 'unreadable' }], diffOnly: ['src/long.ts'] }))
+    expect(report).toStartWith('## Shortcut review: blocking the merge, 1 for a person to settle. Not reviewed: 1 unreadable file that may be code.')
+    expect(report).toContain('- unreadable file that may be code: `src/auth.ts` · blocks the merge until a person settles it')
+    expect(report).toContain('### Read in the diff only\n\n- too long to show in full: `src/long.ts`')
   })
 })
 

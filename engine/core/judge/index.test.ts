@@ -28,7 +28,7 @@ describe('running a judge', () => {
 
   test('its answer, with what it cost', async () => {
     await then(`echo '{"structured_output":{"ok":true},"total_cost_usd":0.2}'`)
-    expect(await judge()).toEqual({ ok: true, output: { ok: true }, cost_usd: 0.2 })
+    expect(await judge()).toEqual({ ok: true, output: { ok: true }, cost_usd: 0.2, reported_usd: 0.2 })
     expect(await Bun.file(join(dir, 'prompt.txt')).text()).toBe('Judge.')
   })
 
@@ -57,6 +57,11 @@ describe('running a judge', () => {
     expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: false, cost_usd: 0.1 })
     await then(`echo '{"subtype":"error_max_budget_usd","is_error":true}'; exit 1`)
     expect(await judge()).toMatchObject({ ok: false, reason: 'error', overBudget: true })
+    // what it cost is told however it exited, nothing included
+    await then(`echo '{"is_error":true,"total_cost_usd":0.3}'; exit 1`)
+    expect(await judge()).toMatchObject({ ok: false, reported_usd: 0.3 })
+    await then(`echo '{"is_error":true,"total_cost_usd":0}'; exit 1`)
+    expect(await judge()).toMatchObject({ ok: false, reported_usd: 0 })
   })
 
   test('junk: output that is not JSON at exit 0 throws: its cost is unknown, never nothing', async () => {
