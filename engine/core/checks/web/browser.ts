@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
-import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
+import { type Browser, type BrowserContext, chromium, type Frame, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
@@ -111,8 +111,15 @@ async function guardOptions(): Promise<LaunchOptions> {
   return { proxy: { server: await guardProxy() }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] }
 }
 
+/**
+ * A page's frames of other sites stay in its process, as in the headless shell: in a full Chromium they would be targets of
+ * their own, whose requests `carryBypass` couldn't see. Every context here is fresh and holds no one's session.
+ */
+const ONE_PROCESS = '--disable-site-isolation-trials'
+
 async function launch() {
-  const guard = await guardOptions()
+  const guarded = await guardOptions()
+  const guard = { ...guarded, args: [...(guarded.args ?? []), ONE_PROCESS] }
   // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
   if (working) return chromium.launch({ ...working, ...guard, env: hostEnv(), headless: true })
   const tried: string[] = []
@@ -471,45 +478,76 @@ const SHOWS_BYPASS = "the page shows its visitors their request headers, the sca
 
 const HIDES_BYPASS = "a part of the page couldn't be read, so whether it shows the scan's check-bypass secret isn't known, and nothing of it was kept"
 
-/** In the page: what it holds that its HTML doesn't say, open shadow roots and the values of its fields, and its text as it reads, whatever markup it is in. */
+/**
+ * In the page: what it holds that its HTML doesn't say, open shadow roots, the values of its fields and the documents of its
+ * own frames, and its text as it reads, whatever markup it is in.
+ */
 function unserialized() {
+  type Root = Pick<DomDocument, 'querySelectorAll'> & { innerHTML?: string; textContent?: string | null }
+  type Inner = Root & { body?: { innerHTML?: string; innerText?: string; textContent?: string | null } | null }
   const markup: string[] = []
   const texts: string[] = [document.body?.innerText ?? '', document.body?.textContent ?? '']
-  const walk = (root: Pick<DomDocument, 'querySelectorAll'>) => {
+  const walk = (root: Root) => {
     for (const element of root.querySelectorAll('*')) {
-      const { value } = element as HTMLInputElement
-      if (typeof value === 'string') texts.push(value)
-      const shadow = element.shadowRoot as (Pick<DomDocument, 'querySelectorAll'> & { innerHTML?: string; textContent?: string | null }) | null | undefined
-      if (!shadow) continue
-      markup.push(shadow.innerHTML ?? '')
-      texts.push(shadow.textContent ?? '')
-      walk(shadow)
+      // a custom element may throw on any of these, or answer with something else
+      try {
+        const { value } = element as HTMLInputElement
+        if (typeof value === 'string') texts.push(value)
+      } catch {
+        // no value to read: its HTML has been
+      }
+      try {
+        const shadow = element.shadowRoot as Root | null | undefined
+        const inner = (element as { contentDocument?: Inner | null }).contentDocument
+        for (const part of [shadow, inner]) {
+          if (!part) continue
+          const { innerHTML, textContent } = part === inner ? (inner.body ?? {}) : part
+          markup.push(innerHTML ?? '')
+          texts.push(textContent ?? '')
+          walk(part)
+        }
+      } catch {
+        // not a root of its own
+      }
     }
   }
   walk(document)
   return { markup, texts }
 }
 
+/** How long a frame has to say what it shows, and how often it is asked: one that is navigating loses the question. */
+const FRAME_MS = 5000
+const FRAME_ASKS = 3
+
+/** Whether one frame shows the secret (`shows`), as a reason; undefined when it doesn't. */
+async function frameShows(frame: Frame, shows: (text: string) => boolean): Promise<string | undefined> {
+  // not loaded yet, a lazy one further down the page: it never answers, and the page it is in has read what it holds
+  if (frame.url() === '') return undefined
+  for (let ask = 1; !frame.isDetached(); ask++) {
+    const reading = Promise.all([frame.content(), frame.evaluate(unserialized)]).catch(() => undefined)
+    const read = await Promise.race([reading, Bun.sleep(FRAME_MS).then(() => 'late' as const)])
+    if (read === 'late') return frame.isDetached() ? undefined : HIDES_BYPASS
+    if (read) {
+      const [html, { markup, texts }] = read
+      return [frame.url(), html, ...markup, ...texts, ...texts.map(unsplit)].some(shows) ? SHOWS_BYPASS : undefined
+    }
+    if (ask === FRAME_ASKS) return frame.isDetached() ? undefined : HIDES_BYPASS
+    await Bun.sleep(300)
+  }
+  // a frame taken out of the page meanwhile shows nothing any more
+  return undefined
+}
+
 /**
  * Why a page's contents can't be kept on a scan with a bypass secret: it shows the secret to its visitors, in any frame or in
  * its address (a site that prints its request headers), or a frame of it couldn't be read to tell. Undefined when they can.
- * What a page draws on a canvas or in a closed shadow root can't be seen.
+ * What a page draws without text (a canvas, an image, a stylesheet's `content`) or in a closed shadow root can't be seen.
  */
 export async function showsBypass(page: Pick<Page, 'frames' | 'url'>): Promise<string | undefined> {
   if (!bypassNow()) return undefined
   const shows = detector()
   if (shows(page.url())) return SHOWS_BYPASS
-  const read = await Promise.all(
-    page.frames().map(async frame => {
-      try {
-        const [html, { markup, texts }] = await Promise.all([frame.content(), frame.evaluate(unserialized)])
-        return [frame.url(), html, ...markup, ...texts, ...texts.map(unsplit)].some(shows) ? SHOWS_BYPASS : undefined
-      } catch {
-        // a frame taken out of the page meanwhile shows nothing any more
-        return frame.isDetached() ? undefined : HIDES_BYPASS
-      }
-    }),
-  )
+  const read = await Promise.all(page.frames().map(frame => frameShows(frame, shows)))
   return read.find(why => why === SHOWS_BYPASS) ?? read.find(Boolean)
 }
 

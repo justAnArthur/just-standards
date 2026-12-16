@@ -48,26 +48,24 @@ let echoes = false
 const HOSTS = ['shop.test', 'www.shop.test', 'other.test', 'cdn.test', 'inner.test']
 const at = (host: string, path = '/') => `https://${host}:${secure.port}${path}`
 
-function answer(request: Request, scheme: string) {
+async function answer(request: Request, scheme: string) {
   const url = new URL(request.url)
   const host = (request.headers.get('host') ?? '').split(':')[0]!
   const given = request.headers.get('x-standards-check')
-  const everything = `${url.href} ${JSON.stringify([...request.headers])}`
-  const entry: Asked = {
+  const everything = `${url.href} ${JSON.stringify([...request.headers])} ${await request.text()}`
+  asked.push({
     scheme,
     host,
     path: url.pathname,
     secret: everything.includes(SECRET),
     browser: /Chrome.*just-standards/.test(request.headers.get('user-agent') ?? ''),
     referer: request.headers.get('referer'),
-  }
-  asked.push(entry)
+  })
   const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } })
   const html = (body: string, head = '') =>
     new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cars</title>${head}</head><body>${body}</body></html>`, {
       headers: { 'content-type': 'text/html; charset=utf-8' },
     })
-  if (!/(^|\.)shop\.test$/.test(host) && request.method === 'POST') void request.text().then(body => (entry.secret ||= body.includes(SECRET)))
   if (!/(^|\.)shop\.test$/.test(host))
     return url.pathname.endsWith('.js') ? new Response('1', { headers: { 'content-type': 'text/javascript' } }) : html('<h1>Elsewhere</h1>')
   // the firewall: plain HTTP is sent to HTTPS, and nobody without the secret gets further
@@ -128,6 +126,13 @@ function answer(request: Request, scheme: string) {
     case '/post':
       return html(
         `<h1>Post</h1><script>fetch('${at('other.test', '/post')}', { method: 'POST', mode: 'no-cors', body: atob('${btoa(given)}') }).catch(() => {})</script>`,
+      )
+    // nothing wrong with them: a frame further down that hasn't loaded, and an element that throws when asked for its value
+    case '/lazy':
+      return html(`<h1>Lazy</h1><div style="height:20000px"></div><iframe loading="lazy" src="${at('other.test', '/map')}" title="Map"></iframe>`)
+    case '/odd':
+      return html(
+        `<odd-one>Odd</odd-one><script>customElements.define('odd-one', class extends HTMLElement { get value() { throw new Error('no') } })</script>`,
       )
     case '/pixel':
       return html(`<h1>Pixel</h1><img src="${at('cdn.test', `/pixel?by=${given}`)}" alt="">`)
@@ -321,6 +326,28 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
       for (const text of [stdout, stderr, given]) expect(text).not.toContain(SECRET.slice(0, 12))
       expect(await Bun.file(join(shots, 'desktop.jpg')).exists()).toBe(false)
       expect(told()).toEqual(['https shop.test'])
+    },
+    60_000,
+  )
+
+  test("a healthy page is read and pictured in its time, whatever its frames haven't loaded and its elements throw", async () => {
+    const shots = join(dir, 'lazy')
+    const started = performance.now()
+    const { stderr, report } = await scanned(['--check-bypass', '--screenshot', shots, '--item', 'accessibility/contrast'], '/lazy')
+    expect(stderr).toBe('')
+    expect(report.findings.map(finding => `${finding.state}: ${finding.evidence}`)).toEqual([expect.stringMatching(/^met: /)])
+    expect(await Bun.file(join(shots, 'desktop.jpg')).exists()).toBe(true)
+    expect(performance.now() - started).toBeLessThan(45_000)
+    await scanned(['--check-bypass', '--screenshot', join(dir, 'odd'), '--item', 'seo/one-h1'], '/odd')
+    expect(await Bun.file(join(dir, 'odd', 'desktop.jpg')).exists()).toBe(true)
+  }, 100_000)
+
+  test.each(['/split', '/lines'])(
+    'a secret split over markup (%s) is put together for no judge and no result',
+    async path => {
+      const { stdout, given } = await scanned(['--check-bypass', '--item', 'content/hero', '--item', 'content/facts', '--item', 'seo/one-h1'], path)
+      expect(given).not.toContain('judged')
+      for (const text of [stdout, given]) expect(text.replace(/[^\w.~-]/g, '')).not.toContain(SECRET)
     },
     60_000,
   )

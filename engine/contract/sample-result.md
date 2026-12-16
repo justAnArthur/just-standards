@@ -47,8 +47,8 @@ A partial scan has the same shape, with the findings of the items that ran; its 
 
 `joinResults(results)` makes one valid v1 result of several, of different dates, full or partial: each item's newest. The standard is the
 newest result's: an item it no longer has is dropped; one nobody checked yet, or whose check has changed since, is in
-`coverage.not_checked`. A full scan's result without `coverage` doesn't say which version of each check ran: its findings are kept, and
-have no `version` in `coverage.items`. A host that will join a full scan asks for it with `--coverage`. Then
+`coverage.not_checked`. A full scan's result without `coverage` doesn't say which version of each check ran: its findings are kept
+until checked again, have no `version` in `coverage.items`, and it can only be the oldest of those joined. A host that will join a full scan asks for it with `--coverage`. Then
 
 - `checked_at` is the oldest date in the result, so nothing in it is older than it says. Each finding has its own `checked_at`, and
   `coverage.items` has every item's, the not applicable ones included.
@@ -61,8 +61,8 @@ Scans that overlap an upgrade of the engine: a result of an older version of a c
 ended last, and the standard is that of the newest result no other has a newer version of a check than. Only an upgrade that adds or
 removes items and changes no check can't be told this way: then the result that ended last decides.
 
-`joinResults` throws `JoinError` for results it can't join: none, of different sites, of another contract or standard, or with a date
-that can't be read. A date more than five minutes ahead of now (its second argument, the present when left out) is refused too: it would
+`joinResults` throws `JoinError` for results it can't join: none, of different sites, of another contract or standard, that aren't of this shape, a full scan's without
+`coverage` newer than one that has it, or with a date that can't be read. A date more than five minutes ahead of now (its second argument, the present when left out) is refused too: it would
 win over every later scan until then.
 
 Upgrade step for a strict reader: add `coverage: Coverage.optional()` (from `just-standards/report`) before you ask for a partial scan or

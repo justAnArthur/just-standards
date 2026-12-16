@@ -2,7 +2,7 @@
 // several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
 // (`just-standards/report`), with or without Bun.
 import { z } from 'zod'
-import { Area, type Basis, type CouldntMeasureReason, Interval, Severity } from 'just-standards/schema'
+import { Area, Basis, type CouldntMeasureReason, Interval, Severity } from 'just-standards/schema'
 
 /** The standard a result is checked against: fixed at v1 until releases. */
 const STANDARD = 'v1'
@@ -217,43 +217,88 @@ const older = (a: { version?: number }, b: { version?: number }) => a.version !=
 /** Clocks of the machines that scan and join may differ by this much. */
 const CLOCK_SKEW_MS = 5 * 60_000
 
-/** Refuses a result `joinResults` can't read rightly: not this contract or standard, or a date that is none or still to come. */
+/** What `joinResults` reads of a result. Keys it doesn't know are left alone. */
+const Readable = z.looseObject({
+  contract: z.literal(CONTRACT, { error: "it isn't of this contract" }),
+  standard: z.looseObject({ version: z.literal(STANDARD, { error: `only results of the standard ${STANDARD} are joined here` }) }),
+  url: z.string().min(1),
+  checked_at: z.string(),
+  jurisdiction: z.looseObject({ detected_from: z.array(z.looseObject({ value: z.string().nullable() })) }),
+  findings: z.array(
+    z.looseObject({
+      item: z.string().min(1),
+      title: z.string(),
+      area: Area,
+      severity: Severity,
+      state: z.enum(['met', 'not_met', 'manual', 'couldnt_measure']),
+      evidence: z.string(),
+      basis: Basis,
+      checked_at: z.string(),
+    }),
+  ),
+  not_applicable: z.array(z.looseObject({ item: z.string().min(1), title: z.string(), area: Area, reason: z.string() })),
+  coverage: Coverage.optional(),
+})
+const When = z.iso.datetime({ offset: true })
+
+/** Refuses a result `joinResults` can't read rightly: another contract or standard, a date that is none or still to come, an item twice. */
 function readable(result: ScanReport, now: Date) {
-  if (result.contract !== CONTRACT) throw new JoinError(`a result isn't of this contract: "${result.contract}"`)
-  if (result.standard?.version !== STANDARD)
-    throw new JoinError(`a result is of the standard ${result.standard?.version}, and only ones of ${STANDARD} are joined here`)
-  const dates = [
-    result.checked_at,
-    ...result.findings.map(finding => finding.checked_at),
-    ...Object.values(result.coverage?.items ?? {}).map(item => item.checked_at),
-  ]
+  const parsed = Readable.safeParse(result)
+  if (!parsed.success) throw new JoinError(`a result can't be read: ${z.prettifyError(parsed.error)}`)
+  const { findings, not_applicable, coverage, checked_at } = result
+  const dates = [checked_at, ...findings.map(finding => finding.checked_at), ...Object.values(coverage?.items ?? {}).map(item => item.checked_at)]
   for (const date of dates) {
-    const at = /^\d{4}-\d\d-\d\dT/.test(date) ? Date.parse(date) : NaN
-    if (Number.isNaN(at)) throw new JoinError(`a result has a date that can't be read: "${date}"`)
-    if (at > now.getTime() + CLOCK_SKEW_MS) throw new JoinError(`a result is dated ${date}, which is still to come: it would stay the newest until then`)
+    if (!When.safeParse(date).success) throw new JoinError(`a result has a date that can't be read: "${date}"`)
+    if (Date.parse(date) > now.getTime() + CLOCK_SKEW_MS)
+      throw new JoinError(`a result is dated ${date}, which is still to come: it would stay the newest until then`)
   }
+  const items = [...findings, ...not_applicable, ...(coverage?.not_checked ?? [])].map(entry => entry.item)
+  const twice = items.find((item, i) => items.indexOf(item) !== i)
+  if (twice) throw new JoinError(`a result has ${twice} twice`)
+  if (!coverage) return
+  const covered = Object.keys(coverage.items)
+  const odd =
+    covered.length !== findings.length + not_applicable.length
+      ? 'other items than it has results of'
+      : findings.find(finding => coverage.items[finding.item]?.checked_at !== finding.checked_at)?.item
+  if (odd) throw new JoinError(`a result's coverage doesn't fit its findings: ${odd}`)
 }
+
+/** Whether a result says which version of each check ran: a full scan's without `--coverage` doesn't, nor one joined of only those. */
+const saysVersions = ({ coverage }: ScanReport) =>
+  !!coverage && (coverage.not_checked.length > 0 || Object.values(coverage.items).some(({ version }) => version !== undefined))
 
 /**
  * The results of several scans of one site, partial or full, as one valid v1 result: each item's newest, with its own
  * date, and never an older version of its check over a newer one. The standard is that of the newest result no other one has a
  * newer version of a check than: an item it no longer has is dropped; one no result has, or whose check has
  * changed since it was last checked, is in `coverage.not_checked` and in no count. A full scan's result says which version
- * of each check ran only with `coverage` (`--coverage`): without it its results are kept, and have no version in
+ * of each check ran only with `coverage` (`--coverage`): without it, it can only be the oldest, its results are kept until
+ * checked again, and they have no version in
  * `coverage.items`. A joined result can be joined again, so a host may keep one result per site and join each new scan into it.
  *
  * What the whole-result fields then mean: `checked_at` is the oldest date in it, so nothing here is older than it says;
  * the label names both days when they differ, and says "partly checked" while something isn't checked yet; `summary` and
  * `areas` count the findings in it, whatever their dates.
  *
- * Throws JoinError for results that can't be joined: none, of different sites, of another contract or standard, or with a
- * date that can't be read or is later than `now` by more than five minutes, which would win over every result until then.
+ * Throws JoinError for results that can't be joined: none, of different sites, not of this contract or standard,
+ * a full scan's without `coverage` newer than one with it, or with a date that can't be read or is later than `now` by more than five minutes, which would win over every result until then.
  */
 export function joinResults(results: ScanReport[], now = new Date()): ScanReport {
-  if (!results.length) throw new JoinError('no result to join')
+  if (!Array.isArray(results) || !results.length) throw new JoinError('no result to join')
+  if (Number.isNaN(now.getTime())) throw new JoinError('now is no date')
   for (const result of results) readable(result, now)
   const urls = [...new Set(results.map(result => result.url))]
   if (urls.length > 1) throw new JoinError(`these are results of different sites: ${urls.join(', ')}`)
+
+  // without versions a result can be the start of the others, never news to them: it may be of an older engine
+  const versioned = results.filter(saysVersions)
+  const start = Math.min(...versioned.map(result => Date.parse(result.checked_at)))
+  const late = results.find(result => !saysVersions(result) && Date.parse(result.checked_at) > start)
+  if (late)
+    throw new JoinError(
+      `the full scan of ${late.checked_at} doesn't say which version of each check ran, so it can't be joined with older results that do: scan with --coverage`,
+    )
 
   const read = results
     .map(result => ({ result, entries: entriesOf(result) }))
@@ -267,17 +312,14 @@ export function joinResults(results: ScanReport[], now = new Date()): ScanReport
     ...(coverage?.not_checked ?? []),
   ])
   for (const { item, version } of versions.flat()) if (version !== undefined) latest.set(item, Math.max(version, latest.get(item) ?? 0))
-  const current = read.findLast((_, i) => !versions[i]!.some(one => older(one, { version: latest.get(one.item) })))
-  const newest = current ?? read.at(-1)!
+  const current = read.findLast(
+    ({ result }, i) => (!versioned.length || saysVersions(result)) && !versions[i]!.some(one => older(one, { version: latest.get(one.item) })),
+  )
+  const newest = current ?? read.findLast(({ result }) => !versioned.length || saysVersions(result))!
 
   // the standard as the newest result knows it: what it checked and what it says it didn't
   const unchecked = new Map<string, NotChecked>((newest.result.coverage?.not_checked ?? []).map(entry => [entry.item, entry]))
   const standard = new Set([...newest.entries.keys(), ...unchecked.keys()])
-  // a full scan says nothing of the items that need the owner's agreement: those stay as the last partial one had them
-  const said = newest.result.coverage ? undefined : read.findLast(({ result }) => result.coverage)?.result.coverage
-  for (const [item, { needs_owner }] of Object.entries(said?.items ?? {})) if (needs_owner) standard.add(item)
-  for (const entry of said?.not_checked ?? []) if (entry.needs_owner && !standard.has(entry.item)) unchecked.set(entry.item, entry)
-  for (const item of unchecked.keys()) standard.add(item)
   // each as the result with its newest version lists it
   for (const { result } of read)
     for (const entry of result.coverage?.not_checked ?? []) {
@@ -294,19 +336,25 @@ export function joinResults(results: ScanReport[], now = new Date()): ScanReport
       if (!standard.has(item)) continue
       if (older(entry.covered, { version: latest.get(item) })) {
         outdated.add(item)
-        // nor does what was found before it, whatever version that was
-        if (other && time(entry) >= time(other) && other.covered.version === undefined) kept.delete(item)
         continue
       }
-      if (!other || time(entry) >= time(other)) kept.set(item, entry)
+      // one that doesn't say its version started before the others
+      const said = entry.covered.version !== undefined
+      if (other && said !== (other.covered.version !== undefined) ? said : !other || time(entry) >= time(other)) kept.set(item, entry)
     }
+
+  // what doesn't say its version started before the one that no longer counts: it counts no more than that
+  for (const item of outdated) if (kept.get(item)?.covered.version === undefined) kept.delete(item)
 
   // a stricter item and the looser ones it covers when met are one answer: two scans at once may each have the newest of one
   const coveredOnce = new Map([...standard].map(item => [coveredBy(item), item]))
   for (const { entries } of read)
     for (const [item, { notApplicable }] of entries) {
-      const strict = notApplicable && coveredOnce.get(notApplicable.reason)
-      const together = strict && kept.has(item) && kept.get(strict)?.among.get(item)
+      const strict = notApplicable && kept.get(coveredOnce.get(notApplicable.reason) ?? '')
+      const mine = kept.get(item)
+      // they agree: covered by one that is met, or not covered by one that isn't
+      if (!strict || !mine || (strict.finding?.state === 'met') === (mine.notApplicable?.reason === notApplicable.reason)) continue
+      const together = strict.among.get(item)
       if (together && !older(together.covered, { version: latest.get(item) })) kept.set(item, together)
     }
 

@@ -99,7 +99,17 @@ export function detector() {
 export const unsplit = (text: string) => text.replace(/[^\w.~-]/g, '')
 
 /** A result with the secret blanked in every string it holds. */
-export const blankedAll = <T>(value: T): T => (bypasses.getStore()?.secret ? (JSON.parse(blanked(JSON.stringify(value))) as T) : value)
+export function blankedAll<T>(value: T): T {
+  if (!bypasses.getStore()?.secret) return value
+  const shows = detector()
+  const clean = (_: string, held: unknown) => {
+    if (typeof held !== 'string') return held
+    const text = blanked(held)
+    // split by the markup it was read from: there is no one place to blank
+    return shows(unsplit(text)) ? 'left out: it shows the secret the checker was let in with' : text
+  }
+  return JSON.parse(JSON.stringify(value), clean) as T
+}
 
 /** `body` as it streams by with `secret` blanked, also where two chunks share it: the last bytes wait for the next chunk. */
 function blankedBody(body: ReadableStream<Uint8Array>, secret: string) {

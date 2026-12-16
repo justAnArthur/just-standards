@@ -132,13 +132,25 @@ describe('joinResults', () => {
     expect(unchecked(one)).toEqual({ b: 'changed', e: 'never' })
   })
 
-  test("items that need the owner stay through a full scan, which doesn't know them, and are no gap", () => {
-    const probe = scanned({ at: '2026-12-10', checked: { probe: 'not_met' }, rest: { a: 1, b: 1, c: 1, d: 1, psi: 1 }, owners: ['probe', 'psi'] })
-    const later = scanned({ at: '2026-12-16', checked: { a: 'met', b: 'met' } })
-    const joined = joinResults([full, probe, later])
+  test('items that need the owner are no gap while nobody checked them', () => {
+    const probe = scanned({ at: '2026-12-10', checked: { probe: 'not_met' }, rest: { a: 1, b: 1, psi: 1 }, owners: ['probe', 'psi'] })
+    const later = scanned({ at: '2026-12-16', checked: { a: 'met', b: 'met' }, rest: { probe: 1, psi: 1 }, owners: ['probe', 'psi'] })
+    const joined = joinResults([probe, later])
     expect(statesOf(joined)).toEqual({ a: 'met 2026-12-16', b: 'met 2026-12-16', probe: 'not_met 2026-12-10' })
     expect(unchecked(joined)).toEqual({ psi: 'never' })
     expect(joined.standard.label).toBe('checked against just-standards v1 between 2026-12-10 and 2026-12-16')
+  })
+
+  test("a full scan that doesn't say its versions can only be the start: newer than results that do, it is refused", () => {
+    const later = scanned({ at: '2026-12-17', checked: { a: 'met', gone: 'not_met' } })
+    expect(() => joinResults([daily, later])).toThrow('scan with --coverage')
+    expect(() => joinResults([joinResults([full, daily]), later])).toThrow(JoinError)
+    // several of them alone are in the order of their dates, as ever
+    expect(statesOf(joinResults([later, full]))).toEqual({ a: 'met 2026-12-17', gone: 'not_met 2026-12-17' })
+    // nor is what it found kept where a newer result of that item no longer counts
+    const changed = scanned({ at: '2026-12-18', checked: { b: 'met' }, rest: { a: 2, c: 1, d: 1 } })
+    expect(unchecked(joinResults([full, daily, changed]))).toEqual({ a: 'changed' })
+    expect(joinResults([joinResults([full, daily]), changed])).toEqual(joinResults([full, daily, changed]))
   })
 
   test('an item a met one covered is unchecked once that one no longer counts', () => {
@@ -193,15 +205,41 @@ describe('joinResults', () => {
     }
     expect(with_(() => {})).not.toThrow()
     expect(with_(report => (report.contract = 'another'))).toThrow(JoinError)
-    expect(with_(report => (report.standard.version = 'v2'))).toThrow('of the standard v2')
+    expect(with_(report => (report.standard.version = 'v2'))).toThrow('only results of the standard v1')
     for (const bad of ['', 'yesterday', '2026', '2026-13-45T08:00:00.000Z']) {
       expect(with_(report => (report.checked_at = bad))).toThrow("can't be read")
       expect(with_(report => (report.findings[0]!.checked_at = bad))).toThrow(JoinError)
       expect(with_(report => (report.coverage!.items.a!.checked_at = bad))).toThrow(JoinError)
     }
+    // the date of a finding is in two places, and says the same in both
+    const dated = (at: string) => (report: ScanReport) => void (report.findings[0]!.checked_at = report.coverage!.items.a!.checked_at = at)
     // two machines' clocks may differ a little
-    expect(with_(report => (report.coverage!.items.a!.checked_at = '2026-12-16T09:04:00.000Z'))).not.toThrow()
-    expect(with_(report => (report.coverage!.items.a!.checked_at = '2026-12-16T09:06:00.000Z'))).toThrow('still to come')
+    expect(with_(dated('2026-12-16T09:04:00.000Z'))).not.toThrow()
+    expect(with_(dated('2026-12-16T09:06:00.000Z'))).toThrow('still to come')
+  })
+
+  test('input of any other shape is a JoinError too, never another error or a wrong count', () => {
+    const without = (...keys: string[]) => keys.map(key => Object.fromEntries(Object.entries(daily).filter(([name]) => name !== key)) as unknown as ScanReport)
+    const changed = (change: Record<string, unknown>) => ({ ...daily, ...change }) as unknown as ScanReport
+    const [finding] = daily.findings
+    const bad = [
+      null as unknown as ScanReport,
+      ...without('url', 'findings', 'not_applicable', 'jurisdiction', 'checked_at', 'standard', 'contract'),
+      changed({ findings: [null] }),
+      changed({ findings: [finding, finding] }),
+      changed({ findings: [{ ...finding, state: 'passed' }] }),
+      changed({ findings: [{ ...finding, severity: 'huge' }] }),
+      changed({ coverage: null }),
+      changed({ coverage: {} }),
+      changed({ coverage: { items: { a: null }, not_checked: [] } }),
+      changed({ coverage: { items: { a: { ...daily.coverage!.items.a, version: '1' } }, not_checked: [] } }),
+      changed({ coverage: { items: {}, not_checked: [] } }),
+      changed({ checked_at: '2026-02-30T08:00:00.000Z' }),
+      changed({ checked_at: '2026-12-16T08:00:00' }),
+    ]
+    for (const one of bad) expect(() => joinResults([one])).toThrow(JoinError)
+    expect(() => joinAt(null as unknown as ScanReport[])).toThrow(JoinError)
+    expect(() => joinAt([daily], new Date('never'))).toThrow(JoinError)
   })
 
   test('refuses nothing to join, and results of different sites', () => {
