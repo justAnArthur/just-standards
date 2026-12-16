@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { type Context, expandHome, installDeps, managerOf, type Outcome, run } from 'just-standards/sdk'
-import { listed } from 'just-standards/sdk/exec'
+import { exec, listed } from 'just-standards/sdk/exec'
 import { firstErrors } from './errors.ts'
 import { lintRules } from './lint-rules.ts'
 import { lint } from './linters.ts'
@@ -46,6 +46,14 @@ export async function missingWorkspaceModules(output: string, root: string) {
   return [...new Set([...wanted].map(packageOf).filter(name => names.has(name)))]
 }
 
+/**
+ * git for making the worktree, without the programs a checkout's config may name: its hooks (husky sets core.hooksPath to a
+ * tracked folder) and file-system monitor. A filter (LFS) must run for the files to be whole; like every program here it
+ * gets `toolEnv`, not the host's tokens.
+ */
+const quietGit = (args: string[], cwd: string) =>
+  exec(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], { cwd, timeoutMs: 10 * 60_000, env: { GIT_TERMINAL_PROMPT: '0' } })
+
 async function fresh(dir: string): Promise<RepoRun> {
   const all = (outcome: Outcome) => ({ lint: outcome, typecheck: outcome, rules: outcome })
   const top = await run(['git', 'rev-parse', '--show-toplevel', '--show-prefix', 'HEAD'], dir)
@@ -61,9 +69,8 @@ async function fresh(dir: string): Promise<RepoRun> {
   try {
     if (!inPlace) {
       await mkdir(holder, { recursive: true })
-      // the checkout's own hooks (husky sets core.hooksPath to a tracked folder) are the repo's programs
-      const added = await run(['git', '-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', '--quiet', worktree, sha], root)
-      if (!added.ok) return all({ state: 'error', evidence: `couldn't make a worktree of ${root}: ${added.stderr.split('\n').at(-1)}` })
+      const added = await quietGit(['worktree', 'add', '--detach', '--quiet', worktree, sha], root)
+      if (added.code !== 0) return all({ state: 'error', evidence: `couldn't make a worktree of ${root}: ${added.stderr.split('\n').at(-1)}` })
     }
     const where = `${inPlace ? 'in the run’s worktree' : 'in a fresh worktree'} ${at}`
     if (!(await Bun.file(join(work, 'package.json')).exists()))
@@ -102,7 +109,7 @@ async function fresh(dir: string): Promise<RepoRun> {
     return { lint: linted.outcome, typecheck: typed.outcome, rules }
   } finally {
     if (!inPlace) {
-      await run(['git', 'worktree', 'remove', '--force', worktree], root)
+      await quietGit(['worktree', 'remove', '--force', worktree], root)
       await rm(worktree, { recursive: true, force: true })
       await run(['git', 'worktree', 'prune'], root)
       // leave the repo as it was: no empty .worktrees/ of ours

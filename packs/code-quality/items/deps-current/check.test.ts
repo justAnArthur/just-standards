@@ -1,15 +1,23 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { alias, contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
-import depsCurrent, { behind, nodeMajor, unpinned } from './check.ts'
+import depsCurrent, { behind, floorOf, nodeMajor, unpinned } from './check.ts'
 
 // A fake registry: each package's latest version (names unique to this file, as npmLatest remembers them per process).
-const LATEST: Record<string, string> = { 'dc-next': '16.2.0', 'dc-react': '19.1.0', 'dc-old': '5.0.0', 'dc-zero': '0.9.0', '@types/node': '25.0.0' }
+const LATEST: Record<string, string> = {
+  'dc-next': '16.2.0',
+  'dc-react': '19.1.0',
+  'dc-old': '5.0.0',
+  'dc-zero': '0.9.0',
+  'dc-odd': 'v9.0.0',
+  'dc-empty': '',
+  '@types/node': '25.0.0',
+}
 const registry = Bun.serve({
   port: 0,
   fetch(request) {
     const name = decodeURIComponent(new URL(request.url).pathname.slice(1).replace(/\/latest$/, ''))
-    return LATEST[name] ? Response.json({ name, version: LATEST[name] }) : new Response('not found', { status: 404 })
+    return name in LATEST ? Response.json({ name, version: LATEST[name] }) : new Response('not found', { status: 404 })
   },
 })
 const restore = setEnv({ STANDARDS_NPM_REGISTRY: registry.url.origin })
@@ -57,13 +65,63 @@ test('within one major passes; 0.x counts minors; a workspace package and a git 
     'ui/package.json': JSON.stringify({ name: '@acme/ui' }),
     'package-lock.json': lockOf({ 'dc-next': '15.3.0', 'dc-zero': '0.8.1' }),
   })
-  expect(outcome).toEqual({ state: 'pass', evidence: 'all 2 direct dependencies are within 1 major of npm latest, as locked' })
+  expect(outcome).toEqual({
+    state: 'pass',
+    evidence: 'all 2 direct dependencies are within 1 major of npm latest, as locked; from git or a URL, so not held to npm latest: from-git',
+  })
 })
 
 test('without a lockfile the range is read and said so; no dependencies is n/a', async () => {
   const outcome = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-old': '^2.0.0' } }) })
   expect(outcome.evidence).toContain('dc-old 2.0.0 → 5.0.0 (package.json, from its range: no lockfile pins it)')
   expect((await check({ 'package.json': '{}' })).state).toBe('na')
+})
+
+const lockedFor = (dependencies: Record<string, string>, locked: Record<string, string>, more: Record<string, string> = {}) =>
+  check({ 'package.json': JSON.stringify({ dependencies }), 'package-lock.json': lockOf(locked), ...more })
+
+test("junk: another copy that is current, locked for something else, doesn't stand in for the one asked for", async () => {
+  // a transitive copy, where the lockfile holds none the range allows
+  expect((await lockedFor({ 'dc-next': '^12.0.0' }, { 'dc-next': '16.0.0' })).state).toBe('error')
+  // another app's lockfile
+  const apps = await check({
+    'a/package.json': JSON.stringify({ dependencies: { 'dc-next': '>=12' } }),
+    'a/package-lock.json': lockOf({ 'dc-next': '12.0.0' }),
+    'b/package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0' } }),
+    'b/package-lock.json': lockOf({ 'dc-next': '16.0.0' }),
+  })
+  expect(apps.state).toBe('fail')
+  expect(apps.evidence).toContain('dc-next 12.0.0 → 16.2.0 (a/package.json)')
+  // two copies its range allows, one of them behind
+  const both = { lockfileVersion: 3, packages: { 'node_modules/dc-next': { version: '12.0.0' }, 'node_modules/x/node_modules/dc-next': { version: '16.0.0' } } }
+  expect((await lockedFor({ 'dc-next': '>=12' }, {}, { 'package-lock.json': JSON.stringify(both) })).state).toBe('error')
+})
+
+test('a catalog range is read from the catalog; a catalog name is no version', async () => {
+  const pnpm = (yaml: string, range: string) => check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': range } }), 'pnpm-workspace.yaml': yaml })
+  expect((await pnpm('catalog:\n  dc-next: ^16.0.0\n', 'catalog:')).state).toBe('pass')
+  expect((await pnpm('catalogs:\n  next16:\n    dc-next: ^12.0.0\n', 'catalog:next16')).state).toBe('fail')
+  expect((await pnpm('catalog: {}\n', 'catalog:next16')).state).toBe('error')
+  const bun = await check({
+    'package.json': JSON.stringify({ workspaces: { packages: [], catalog: { 'dc-next': '^12.0.0' } }, dependencies: { 'dc-next': 'catalog:' } }),
+  })
+  expect(bun.state).toBe('fail')
+})
+
+test('junk: a registry answer that is no version, or a package.json that is no JSON, is said, never passed over', async () => {
+  for (const name of ['dc-empty', 'dc-odd']) {
+    const outcome = await lockedFor({ 'dc-next': '^16.0.0', [name]: '^1.0.0' }, {})
+    expect(outcome.state).toBe('error')
+    expect(outcome.evidence).toContain(`${name} (the npm registry could not be asked)`)
+  }
+  const broken = { 'app/package.json': '{ "dependencies": { "dc-next": "^12.0.0" }, }' }
+  expect((await lockedFor({ 'dc-next': '^16.0.0' }, {}, broken)).evidence).toContain('what app/package.json asks for (not readable as JSON)')
+  expect((await check(broken)).state).toBe('error')
+})
+
+test('the lowest version a range allows', () => {
+  expect(['^14.2.0', '~1.2', '>=14 <17', '^18 || ^16.1', '1.2 - 3', 'v2.1.0'].map(floorOf)).toEqual(['14.2.0', '1.2.0', '14.0.0', '16.1.0', '1.2.0', '2.1.0'])
+  expect(['<17', 'catalog:next16', '^18 || <3', ''].map(floorOf)).toEqual([undefined, undefined, undefined, undefined])
 })
 
 test('the release-line distance and unpinned ranges', () => {
@@ -103,7 +161,7 @@ test('what is behind or pins nothing fails whatever else could not be compared',
 test('junk: a dependency whose installed version nothing says is not counted as current', async () => {
   const outcome = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', 'dc-react': 'catalog:' } }) })
   expect(outcome.state).toBe('error')
-  expect(outcome.evidence).toContain('dc-react (neither a lockfile nor its range says which version is installed)')
+  expect(outcome.evidence).toContain("dc-react (which version is installed can't be told from the lockfile and its range)")
 })
 
 test('@types/node follows the Node the app runs on, not npm latest', async () => {

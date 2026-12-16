@@ -41,9 +41,9 @@ const CALL_USD = 0.02
  * most generous: it costs a twentieth of Sonnet, and the same share also fits the older, dearer Haiku.
  */
 const SHARES: [RegExp, number][] = [
-  [/haiku/i, 1],
-  [/sonnet/i, 5],
   [/opus/i, 10],
+  [/sonnet/i, 5],
+  [/haiku/i, 1],
 ]
 /** Fable's and Mythos's, and any name not known here: the dearest. */
 const DEAREST = 20
@@ -139,8 +139,8 @@ export function runBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: 
 /**
  * A budget of `usd` for one command that runs each item on its own model (`standards check`). A call holds all it may
  * need, `callUsd` times its model's share, or doesn't start: never on a rest too small for it, as Claude Code checks
- * its limit only after each response. So what is spent and held together never passes `usd`; only a judge that ends over
- * its own share, by the response it was on, can.
+ * its limit only after each response. So what is spent and held together never passes `usd`. What
+ * still can: a judge running then that ends over its own share, by the response it was on.
  */
 export function commandBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: number }): AiBudget {
   let spent = 0
@@ -153,7 +153,7 @@ export function commandBudget({ usd, callUsd = CALL_USD }: { usd: number; callUs
     // nothing is awaited between reading what is left and holding it
     async reserve(model) {
       const share = callUsd * shareOf(model)
-      if (share > left() + ROUNDING)
+      if (left() <= ROUNDING || share > left() + ROUNDING)
         throw new AiBudgetSpent(
           `AI checks paused: $${left().toFixed(4)} of this run's AI budget ($${usd.toFixed(2)}) is free, and a call${model ? ` on ${model}` : ''} may need $${share.toFixed(2)}`,
         )

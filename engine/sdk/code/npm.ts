@@ -7,13 +7,19 @@ import { run } from '../../core/shell/index.ts'
 
 const latest = new Map<string, Promise<string>>()
 
+/** A registry's answer as the version it must be: anything else compares to nothing, so it is a lookup that failed. */
+function versionIn(answer: unknown, registry: string, name: string): string {
+  if (typeof answer === 'string' && /^\d+\.\d+\.\d+/.test(answer)) return answer
+  throw new Error(`${registry} names no latest version of ${name}`)
+}
+
 /** The version `name`'s `latest` dist-tag points at, read once per process; rejects when the registry can't say. */
 export function npmLatest(name: string): Promise<string> {
   let version = latest.get(name)
   if (!version) {
     version = get(`${env().STANDARDS_NPM_REGISTRY}/${name}/latest`).then(async response => {
       if (!response.ok) throw new Error(`the npm registry answered ${response.status} for ${name}/latest`)
-      return ((await response.json()) as { version: string }).version
+      return versionIn(((await response.json()) as { version?: unknown } | null)?.version, 'the npm registry', name)
     })
     // a failure is not remembered: the next check asks again
     version.catch(() => latest.delete(name))
@@ -36,7 +42,7 @@ function isGithubPackages(registry: URL) {
 /** The registry each scope is mapped to by an `.npmrc` (`@utegsk:registry=https://npm.pkg.github.com/`), without a trailing slash. */
 export function scopeRegistries(npmrc: string): Map<string, string> {
   const scopes = new Map<string, string>()
-  for (const [, scope = '', url = ''] of npmrc.matchAll(/^[ \t]*(@[\w.-]+):registry[ \t]*=[ \t]*(\S+)[ \t]*$/gm))
+  for (const [, scope = '', url = ''] of npmrc.matchAll(/^[ \t]*(@[\w.-]+):registry[ \t]*=[ \t]*["']?([^\s"']+)["']?[ \t]*$/gm))
     scopes.set(scope.toLowerCase(), url.replace(/\/+$/, ''))
   return scopes
 }
@@ -96,9 +102,7 @@ function askScoped(name: string, registry: string, token: string | undefined): P
         )
       }
       if (!response.ok) throw new Error(`${registry} answered ${response.status} for ${name}`)
-      const latest = ((await response.json()) as { 'dist-tags'?: { latest?: string } })['dist-tags']?.latest
-      if (!latest) throw new Error(`${registry} names no latest version of ${name}`)
-      return latest
+      return versionIn(((await response.json()) as { 'dist-tags'?: { latest?: unknown } } | null)?.['dist-tags']?.latest, at.host, name)
     })
     version.catch(() => scoped.delete(key))
     scoped.set(key, version)

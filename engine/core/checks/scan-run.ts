@@ -249,15 +249,25 @@ export class Bill {
   #reported = 0
   #uncounted = 0
   #running = 0
+  readonly #open = new Set<Promise<void>>()
 
   /** A judge starts, holding `usd`; returns what records how it ended: its cost, or undefined when it never said. */
   hold(usd: number) {
     this.#running += usd
+    const { promise, resolve } = Promise.withResolvers<void>()
+    this.#open.add(promise)
     return (cost: number | undefined) => {
       this.#running -= usd
+      this.#open.delete(promise)
+      resolve()
       if (cost === undefined) this.#uncounted += usd
       else this.#reported += cost
     }
+  }
+
+  /** Once no judge runs: a check that asked several may end at the first that failed, while the others still spend. */
+  async closed() {
+    while (this.#open.size) await Promise.all(this.#open)
   }
 
   /** For the result: what was reported, and the shares of judges that never said, or still run. */

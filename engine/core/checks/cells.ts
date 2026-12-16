@@ -205,7 +205,11 @@ export async function checkBusiness(ws: Workspace, business: Business, cells: Ce
     for (let cell = queue.shift(); cell; cell = queue.shift()) {
       const bill = new Bill()
       const checking = () => checkCell(business, cell, ws.dir, undefined, budget)
-      const result = budget ? { ...(await billed(bill, checking)), ...bill.costs } : await checking()
+      let result = await billed(bill, checking)
+      if (budget) {
+        await bill.closed()
+        result = { ...result, ...bill.costs }
+      }
       results[cellKey(result.asset, result.item)] = result
       onResult(result)
     }

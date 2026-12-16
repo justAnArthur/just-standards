@@ -14,11 +14,13 @@ export const exec = (cmd: string[], options: Parameters<typeof execTool>[1]) => 
 
 /**
  * The command that runs a tool the engine brings itself, at the version its package.json pins: never the checked repo's
- * own, which may be any program under that name. Throws when the tool isn't installed beside the engine.
+ * own, which may be any program under that name. Throws when the tool isn't installed beside the engine at that version.
  */
 export async function ownTool(name: 'jscpd'): Promise<string[]> {
   const manifest = Bun.resolveSync(`${name}/package.json`, import.meta.dir)
-  const { bin } = (await Bun.file(manifest).json()) as { bin: Record<string, string> }
+  const { bin, version } = (await Bun.file(manifest).json()) as { bin: Record<string, string>; version: string }
+  const { dependencies } = (await Bun.file(join(import.meta.dir, '../../../package.json')).json()) as { dependencies: Record<string, string> }
+  if (version !== dependencies[name]) throw new Error(`found ${name} ${version}, not the ${dependencies[name]} just-standards pins`)
   return [process.execPath, join(dirname(manifest), bin[name] as string)]
 }
 

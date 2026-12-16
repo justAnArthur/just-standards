@@ -30,9 +30,10 @@ const REGISTRY = `https://${GITHUB_PACKAGES}`
 
 test('an .npmrc maps scopes to registries; comments and auth lines are not scopes', () => {
   const npmrc =
-    '# @utegsk/* from GitHub Packages\n@utegsk:registry=https://npm.pkg.github.com/\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n@Other:registry = https://r.example/npm\n'
+    '# @utegsk/* from GitHub Packages\n@quoted:registry="https://q.example/"\n@utegsk:registry=https://npm.pkg.github.com/\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n@Other:registry = https://r.example/npm\n'
   expect(scopeRegistries(npmrc)).toEqual(
     new Map([
+      ['@quoted', 'https://q.example'],
       ['@utegsk', 'https://npm.pkg.github.com'],
       ['@other', 'https://r.example/npm'],
     ]),
@@ -95,10 +96,13 @@ test('junk: GitHub Packages redirecting elsewhere takes the token nowhere', asyn
   const redirecting = Bun.serve({ port: 0, fetch: () => Response.redirect(`${origin}/moved`, 302) })
   unalias()
   const undo = alias(REGISTRY, redirecting.url.origin)
+  // with the guard on, as outside tests: redirects are then followed by the engine, not by fetch
+  const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
   try {
     expect(await scopedLatest('@evil/moved', REGISTRY, 'ghs_packages')).toBe('9.9.9')
     expect(heard).toEqual([null])
   } finally {
+    restore()
     undo()
     unalias = alias(REGISTRY, server.url.origin)
     redirecting.stop(true)

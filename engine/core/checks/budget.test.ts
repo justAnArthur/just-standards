@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { AiBudgetSpent, commandBudget, commandBudgetFromEnv } from './budget.ts'
+import { Bill } from './scan-run.ts'
 import { setEnv } from '../env/index.ts'
 
 describe('commandBudget', () => {
@@ -39,6 +40,10 @@ describe('commandBudget', () => {
     await expect(budget.check()).rejects.toBeInstanceOf(AiBudgetSpent)
   })
 
+  test('junk: a budget of 0 lets nothing through, however little a call is said to need', async () => {
+    for (const callUsd of [1e-9, 1e-12, 0.02]) expect(await held(commandBudget({ usd: 0, callUsd }), 'haiku', 3)).toEqual([])
+  })
+
   test('comes from STANDARDS_AI_RUN_USD alone: the daily budget is the scan’s; a value that is no amount fails', () => {
     const restore = setEnv({ STANDARDS_AI_RUN_USD: '1', STANDARDS_AI_DAILY_USD: '1', STANDARDS_AI_LEDGER: '/nowhere' })
     try {
@@ -53,4 +58,16 @@ describe('commandBudget', () => {
       restore()
     }
   })
+})
+
+test('the bill of a check that ended early is read once its other judges have: what they cost is on it', async () => {
+  const bill = new Bill()
+  const [failed, slow] = [bill.hold(0.02), bill.hold(0.02)]
+  failed(0.01)
+  setTimeout(() => slow(0.05), 20)
+  expect(bill.costs.uncounted_usd).toBeCloseTo(0.02)
+  await bill.closed()
+  expect(bill.costs.cost_usd).toBeCloseTo(0.06)
+  expect(bill.costs.uncounted_usd ?? 0).toBeCloseTo(0)
+  await bill.closed()
 })

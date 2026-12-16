@@ -23,7 +23,7 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   item it has no money for is `error` with the reason `budget`; `0` asks no judge. Each item keeps its own model, and a call starts only
   when all it may need is free: `STANDARDS_AI_CALL_USD` ($0.02) on Haiku, 5 times that on Sonnet, 10 on Opus, 20 on any other. So a budget
   under $0.02 judges nothing. With it set, results also carry `uncounted_usd`, as a scan's do. Claude Code checks its limit after each
-  response, so one judge can still end over its own share. Unset, nothing changes. From code: `commandBudget` and the last argument of
+  response, so every judge running at that moment can still end over its own share by one. Unset, nothing changes. From code: `commandBudget` and the last argument of
   `checkBusiness`.
 - **The GitHub token goes to `https://npm.pkg.github.com` alone.** Upgrade step: none for GitHub Packages. A scope an `.npmrc` maps to any other
   registry is asked there without a token, and `npm-latest.ts` no longer reads it ahead.
@@ -35,7 +35,6 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - In a scan of a site that limits its visitors: a check's own `reason` is kept when it was also kept from asking; a `Retry-After` that
   proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
   crawl's evidence says how many pages weren't asked for.
-
 - **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
 - **`get`** drops a request's `authorization`, `cookie` and `proxy-authorization` at a redirect to another origin, as a browser's fetch does.
 - `ctx.ai.model` is optional: without it, each check's own model judges.

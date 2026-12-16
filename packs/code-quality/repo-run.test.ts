@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contextOf } from 'just-standards/sdk/testing/repo'
+import { contextOf, setEnv } from 'just-standards/sdk/testing/repo'
 import { firstErrors } from './errors.ts'
 import typecheck from './items/typecheck/check.ts'
 import { cleanUp, git, toolTest, project } from './project.ts'
@@ -50,13 +50,27 @@ toolTest(
 toolTest(
   "junk: a git hook the checkout tracks (husky's) isn't run by making the worktree",
   async () => {
-    const dir = await project({ '.husky/post-checkout': '#!/bin/sh\ntouch "$(git rev-parse --git-common-dir)/hook-ran"\n' })
+    const dir = await project({
+      '.gitattributes': 'src/* filter=seen\n',
+      '.husky/post-checkout': '#!/bin/sh\ntouch "$(git rev-parse --git-common-dir)/hook-ran"\n',
+    })
     await chmod(join(dir, '.husky/post-checkout'), 0o755)
     git(dir, 'add', '-A')
     git(dir, 'commit', '-q', '-m', 'hook')
     git(dir, 'config', 'core.hooksPath', '.husky')
-    await repoRun({ asset: { id: 'repo', kind: 'repo', path: dir } } as unknown as Parameters<typeof repoRun>[0])
+    // a filter runs, as LFS's must, but sees no token of the host's
+    await Bun.write(join(dir, '.git', 'smudge.sh'), '#!/bin/sh\nenv > "$(git rev-parse --git-common-dir)/filter-env"\ncat\n')
+    git(dir, 'config', 'filter.seen.smudge', `sh ${join(dir, '.git', 'smudge.sh')}`)
+    const restore = setEnv({ GH_TOKEN: 'ghs_test_hook' })
+    try {
+      await repoRun(contextOf({ path: dir }))
+    } finally {
+      restore()
+    }
     expect(await Bun.file(join(dir, '.git', 'hook-ran')).exists()).toBe(false)
+    const seen = await Bun.file(join(dir, '.git', 'filter-env')).text()
+    expect(seen).toContain('PATH=')
+    expect(seen).not.toContain('ghs_test_hook')
   },
   120_000,
 )
