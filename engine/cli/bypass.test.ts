@@ -52,6 +52,8 @@ let streams: Http2SecureServer
 const streamed: string[] = []
 /** Prints its visitors' request headers on the home page. */
 let echoes = false
+/** Serves its home page to everybody over plain HTTP. */
+let open = false
 
 const HOSTS = ['shop.test', 'www.shop.test', 'other.test', 'cdn.test', 'inner.test']
 const portOfBoth = () => (both.address() as AddressInfo).port
@@ -78,6 +80,8 @@ async function answer(request: Request, scheme: string) {
   if (!/(^|\.)shop\.test$/.test(host))
     return url.pathname.endsWith('.js') ? new Response('1', { headers: { 'content-type': 'text/javascript' } }) : html('<h1>Elsewhere</h1>')
   // the firewall: plain HTTP is sent to HTTPS, and nobody without the secret gets further
+  // but for one page it serves to everybody, with a frame that isn't
+  if (scheme === 'http' && open && url.pathname === '/') return html(`<h1>Open</h1><iframe src="${at('shop.test', '/fleet')}" title="Fleet"></iframe>`)
   if (scheme === 'http') return redirect(at(host, url.pathname))
   if (given !== SECRET || request.headers.get('x-vercel-protection-bypass') !== SECRET)
     return new Response('who are you?', { status: 403, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' } })
@@ -422,6 +426,17 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
       ])
     } finally {
       throughBoth = false
+    }
+  }, 60_000)
+
+  test('a frame let in with the secret says nothing of the page it is in, which needed none', async () => {
+    throughBoth = open = true
+    try {
+      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable'], '/', 'http')
+      expect(asked.some(one => one.path === '/fleet' && one.browser && one.secret)).toBe(true)
+      expect(report.findings.map(finding => `${finding.item} ${finding.state}`)).toEqual(['ai-visibility/reachable met'])
+    } finally {
+      throughBoth = open = false
     }
   }, 60_000)
 

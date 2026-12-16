@@ -140,7 +140,7 @@ describe('npmLatest', () => {
     expect(await npmLatest('sdk-test-pkg')).toBe('2.1.0')
     expect(await npmLatest('sdk-test-pkg')).toBe('2.1.0')
     expect(answers).toBe(1)
-    await expect(npmLatest('sdk-test-missing')).rejects.toThrow('the npm registry answered 404 for sdk-test-missing/latest')
+    await expect(npmLatest('sdk-test-missing')).rejects.toThrow("npm's registry has no such package")
     await expect(npmLatest('sdk-test-missing')).rejects.toThrow()
     expect(answers).toBe(3)
   })

@@ -206,10 +206,15 @@ export function markDev(packages: Locked[], roots: string[]): Locked[] {
   return packages.map(pkg => ({ ...pkg, dev: !prod.has(pkg.name) }))
 }
 
-/** The version a manifest's own dependency is locked at: `folder` is the manifest's, from the lockfile's (`''` beside it). */
+/** What a lockfile says of a dependency that is a package of the repo itself: a workspace, linked. */
+export const LINKED = 'linked'
+
+/** The version a manifest's own dependency is locked at, or LINKED: `folder` is the manifest's, from the lockfile's (`''` beside it). */
 export type DirectVersion = (folder: string, name: string, ranges: string[]) => string | undefined
 
-const versionAt = (text: unknown) => (typeof text === 'string' ? text.replace(/\(.*$/, '').match(/(?:^|@|\/)(\d+\.\d+\.\d+[^_/@]*)(?:_.*)?$/)?.[1] : undefined)
+const LINK = /^link:|@workspace:|^0\.0\.0-use\.local$/
+const versionAt = (text: unknown) =>
+  typeof text === 'string' ? (LINK.test(text) ? LINKED : text.replace(/\(.*$/, '').match(/(?:^|@|\/)(\d+\.\d+\.\d+[^_/@]*)(?:_.*)?$/)?.[1]) : undefined
 
 /**
  * Which of a lockfile's versions each manifest itself gets, as the lockfile says: npm by where it is installed, pnpm by
@@ -219,13 +224,13 @@ const versionAt = (text: unknown) => (typeof text === 'string' ? text.replace(/\
 export function directVersions(file: string, text: string): DirectVersion {
   const base = file.split('/').at(-1)
   if (base === 'package-lock.json' || base === 'npm-shrinkwrap.json') {
-    const lock = JSON.parse(text) as { packages?: Record<string, { version?: string }>; dependencies?: Record<string, { version?: string }> }
+    const lock = JSON.parse(text) as { packages?: Record<string, { version?: string; link?: boolean }>; dependencies?: Record<string, { version?: string }> }
     return (folder, name) => {
       if (!lock.packages) return versionAt(lock.dependencies?.[name]?.version)
       const parts = folder.split('/').filter(Boolean)
       for (let depth = parts.length; depth >= 0; depth--) {
         const entry = lock.packages[[...parts.slice(0, depth), 'node_modules', name].join('/')]
-        if (entry) return versionAt(entry.version)
+        if (entry) return entry.link ? LINKED : versionAt(entry.version)
       }
       return undefined
     }
@@ -269,6 +274,8 @@ export function directVersions(file: string, text: string): DirectVersion {
 export const NESTED_SKIP = /(^|\/)(node_modules|fixtures?|__fixtures__|test|tests|examples?|vendor)\//
 
 export interface Manifest {
+  version?: string
+  workspaces?: unknown
   path: string
   name?: string
   dependencies?: Record<string, string>

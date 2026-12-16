@@ -29,7 +29,7 @@ changelog:
   - version: 13
     date: 2026-12-16
     change: [fixed-false-positive, tightened]
-    notes: "internal-links v6: a link the checker wasn't let ask for, in a scan of a site that limits its visitors, no longer hides the links found broken: those fail, as anywhere. Without a broken one, any link that stays rate-limited (429), or the request for a page that doesn't exist, makes it couldn't measure (refused): it used to pass, saying how many weren't judged. So do links behind a login or a firewall (401, 403), one of them too, and an answer other than 404 or 410 for the page that doesn't exist."
+    notes: "internal-links v6: a link the checker wasn't let ask for, in a scan of a site that limits its visitors, no longer hides the links found broken: those fail, as anywhere. Without a broken one, any link that stays rate-limited (429), or the request for a page that doesn't exist, makes it couldn't measure (refused): it used to pass, saying how many weren't judged. So does an answer other than 404 or 410 for the page that doesn't exist, and links most of which a login or a firewall answers (401, 403); a few such links are named for a person to check (manual), where they used to pass."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive

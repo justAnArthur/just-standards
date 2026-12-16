@@ -399,7 +399,7 @@ describe('a site that limits its visitors', () => {
     // no pass rests on the pages that were read
     expect([result.state, result.reason]).toEqual(['error', 'refused'])
     expect(result.evidence).toBe(
-      "not every page could be read: 2 pages (the home page, 1 from the sitemap); 2 pages weren't asked for: the site had answered 429",
+      "too few pages could be read to tell: 2 pages (the home page, 1 from the sitemap); 2 pages weren't asked for: the site had answered 429",
     )
   })
 
@@ -431,6 +431,48 @@ describe('a site that limits its visitors', () => {
     const untitled = () =>
       new Response('<!doctype html><html lang="en"><head></head><body><h1>Cars</h1></body></html>', { headers: { 'content-type': 'text/html' } })
     expect((await checked(['/p0'], { '/p1': untitled })).state).toBe('fail')
+
+    // pages the sitemap lists are for everybody: one that stays shut or broken is missing from the measure
+    const answers = (status: number) => () => new Response('no', { status, headers: { 'content-type': 'text/html' } })
+    for (const [status, reason] of [
+      [403, 'refused'],
+      [500, 'unavailable'],
+    ] as const) {
+      const unread = await checked([], { '/p1': answers(status) })
+      expect([unread.state, unread.reason]).toEqual(['error', reason])
+      expect(unread.evidence).toContain(`not read: /p1 (${status})`)
+    }
+    // a login found by a link is no page of the site's content: named, unless most of the crawl is like it
+    const linking =
+      (...paths: string[]) =>
+      () =>
+        new Response(
+          `<!doctype html><html lang="en"><head><title>Car hire in Bratislava from Acme</title></head><body><h1>Cars</h1>${paths.map(path => `<a href="${path}">x</a>`).join('')}</body></html>`,
+          { headers: { 'content-type': 'text/html' } },
+        )
+    const login = await checked([], { '/': linking('/account'), '/account': answers(401) })
+    expect(login.state).toBe('pass')
+    expect(login.evidence).toContain('not read: /account (401)')
+    const shut = Array.from({ length: 5 }, (_, i) => `/shut${i}`)
+    const most = await checked([], { '/': linking(...shut), ...Object.fromEntries(shut.map(path => [path, answers(403)])) })
+    expect([most.state, most.reason]).toEqual(['error', 'refused'])
+  }, 60_000)
+
+  test("what a check finds nothing of on the pages it could read isn't n/a while others weren't read", async () => {
+    const paths = Array.from({ length: 11 }, (_, i) => `/p${i}`)
+    routes = {
+      '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`),
+      '/sitemap.xml': () => new Response(`<urlset>${paths.map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`),
+      '/': () => page('<h1>Cars</h1>'),
+      ...Object.fromEntries(paths.map(path => [path, () => refuse(0)])),
+    }
+    const item = [...(await bundled('seo/internal-links')).values()].flatMap(pack => pack.entries)[0]!
+    const result = await inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), () => {
+      checkedSite(url)
+      return checkCell(business, { asset, item })
+    })
+    expect([result.state, result.reason]).toEqual(['error', 'refused'])
+    expect(result.evidence).toContain('no internal links on 1 pages')
   }, 30_000)
 
   describe('seo/internal-links', () => {

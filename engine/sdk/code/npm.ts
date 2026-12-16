@@ -13,11 +13,16 @@ function versionIn(answer: unknown, registry: string, name: string): string {
   throw new Error(`${registry} names no latest version of ${name}`)
 }
 
+/** A package a registry wouldn't show with the token at hand, with why: nobody's fault but the setup's, unlike a lookup that failed. */
+export class Unreadable extends Error {}
+
 /** The version `name`'s `latest` dist-tag points at, read once per process; rejects when the registry can't say. */
 export function npmLatest(name: string): Promise<string> {
   let version = latest.get(name)
   if (!version) {
     version = get(`${env().STANDARDS_NPM_REGISTRY}/${name}/latest`).then(async response => {
+      if (response.status === 404)
+        throw new Unreadable("npm's registry has no such package: it is unpublished, or private with no .npmrc that says where it is")
       if (!response.ok) throw new Error(`the npm registry answered ${response.status} for ${name}/latest`)
       return versionIn(((await response.json()) as { version?: unknown } | null)?.version, 'the npm registry', name)
     })
@@ -46,9 +51,6 @@ export function scopeRegistries(npmrc: string): Map<string, string> {
     scopes.set(scope.toLowerCase(), url.replace(/\/+$/, ''))
   return scopes
 }
-
-/** A package a registry wouldn't show with the token at hand, with why: nobody's fault but the setup's, unlike a lookup that failed. */
-export class Unreadable extends Error {}
 
 const scoped = new Map<string, Promise<string>>()
 

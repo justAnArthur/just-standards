@@ -146,6 +146,8 @@ describe("an asset's bypass secret", () => {
       expect((await get(address)).status).toBe(200)
       expect(bypassed(address)).toBe(true)
       expect(bypassed(`${address}other`)).toBe(false)
+      await (await get(`${address}shop/`)).body?.cancel()
+      expect(bypassed(`${address}shop`)).toBe(true)
     } finally {
       restore()
       locked.stop(true)

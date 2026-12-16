@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { get, getPage, local, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
+import { get, getPage, local, refused, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
 import { aside, runMemory } from '../scan-run.ts'
 import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
@@ -280,18 +280,28 @@ interface LeftOut {
   unasked: number
   /** the crawled pages, the home page aside, whose request the site's limit or firewall answered instead, by path */
   limited: Set<string>
+  /** the crawled pages the sitemap lists, so the site wants them read, that answered 401, 403 or a server error, or nothing: path and answer */
+  listed: Map<string, string>
+  /** such pages found by a link alone: a login, or a page `internal-links` reports as broken */
+  linked: Map<string, string>
+  /** whether one of `listed` or `linked` refused the checker, rather than failing */
+  refused: boolean
+  /** how many pages the crawl has, the home page aside */
+  pages: number
 }
 /** While a check runs: what its sample of pages lacks. */
 const leftOut = new AsyncLocalStorage<LeftOut>()
 
 /**
  * Runs a check, then says in its evidence what its sample of crawled pages lacks: those that redirect to another host, and
- * those the site didn't let the checker read (answered 429 or a firewall's challenge, or not asked for after that). A page
- * dropped without a word would read as one the check judged. Those unread may be the ones that don't meet the standard: no
- * pass rests on the others, so it becomes couldn't measure; what fails without them fails.
+ * those the site didn't let the checker read (answered 429 or a firewall's challenge, or not asked for after that, or a
+ * 401, a 403, a server error or no answer). A page dropped without a word would read as one the check judged. Those unread
+ * may be the ones that don't meet the standard, or that it applies to: neither `pass` nor `na` rests on the others, and
+ * becomes couldn't measure; what fails without them fails. Pages found by a link alone that don't open (a login, a broken
+ * link) are only named, unless they are most of the crawl: they may be no pages for the public.
  */
 export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome> {
-  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0, limited: new Set() }
+  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0, limited: new Set(), listed: new Map(), linked: new Map(), refused: false, pages: 0 }
   let outcome = await leftOut.run(lacks, run)
   if (lacks.unasked) {
     const pages = lacks.unasked === 1 ? "1 page wasn't asked for" : `${lacks.unasked} pages weren't asked for`
@@ -302,8 +312,20 @@ export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome>
     const pages = more.length ? `${first} and ${more.length} more pages` : first
     outcome = { ...outcome, evidence: `${outcome.evidence}; the site turned the checker away from ${pages} (429 or a challenge), not read` }
   }
-  if (outcome.state === 'pass' && (lacks.unasked || lacks.limited.size))
-    outcome = { ...outcome, state: 'error', reason: 'refused', evidence: `not every page could be read: ${outcome.evidence}` }
+  const shut = [...lacks.listed, ...lacks.linked]
+  if (shut.length) {
+    const named = shut.slice(0, 3).map(([path, said]) => `${path} (${said})`)
+    const more = shut.length > named.length ? ` and ${shut.length - named.length} more` : ''
+    outcome = { ...outcome, evidence: `${outcome.evidence}; not read: ${named.join(', ')}${more}` }
+  }
+  const limited = lacks.unasked > 0 || lacks.limited.size > 0
+  if ((outcome.state === 'pass' || outcome.state === 'na') && (limited || lacks.listed.size || lacks.linked.size * 2 > lacks.pages))
+    outcome = {
+      ...outcome,
+      state: 'error',
+      reason: limited || lacks.refused ? 'refused' : 'unavailable',
+      evidence: `too few pages could be read to tell: ${outcome.evidence}`,
+    }
   const left = lacks.elsewhere
   if (!left.size) return outcome
   const which = [...left]
@@ -371,7 +393,15 @@ export async function crawl(base: string, count = 20) {
   const lacks = leftOut.getStore()
   if (lacks) {
     lacks.unasked = Math.max(lacks.unasked, unasked.get(pages) ?? 0)
-    for (const page of pages.slice(1)) if (turnedAway(page)) lacks.limited.add(pathOf(page.url))
+    lacks.pages = Math.max(lacks.pages, pages.length - 1)
+    for (const page of pages.slice(1)) {
+      if (turnedAway(page)) lacks.limited.add(pathOf(page.url))
+      else if (refused(page.status, page.headers) || page.status === 0 || page.status >= 500) {
+        const shut = page.via === 'sitemap' || page.listed ? lacks.listed : lacks.linked
+        shut.set(pathOf(page.url), `${page.status || 'no answer'}`)
+        lacks.refused ||= refused(page.status, page.headers)
+      }
+    }
   }
   return pages
 }

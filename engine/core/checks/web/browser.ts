@@ -457,11 +457,12 @@ async function carryBypass(context: BrowserContext, carries: () => void) {
   context.newPage = async () => {
     const page = await open()
     const chromium = await context.newCDPSession(page)
-    chromium.on('Fetch.requestPaused', ({ requestId, request, resourceType }) => {
+    const main = (await chromium.send('Page.getFrameTree')).frameTree.frame.id
+    chromium.on('Fetch.requestPaused', ({ requestId, request, resourceType, frameId }) => {
       const own = headersOf.get(new URL(request.url).origin)
       const body = own ? '' : bodyOf(request)
       const told = shows(request.url) || (!own && (body === undefined || shows(`${JSON.stringify(request.headers)} ${body}`)))
-      if (own && !told && resourceType === 'Document') carries()
+      if (own && !told && resourceType === 'Document' && frameId === main) carries()
       const answered = told
         ? chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
         : chromium.send('Fetch.continueRequest', { requestId, ...(own ? { headers: [...sentAlong(request.headers), ...own] } : {}) })
@@ -603,7 +604,8 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           }
           const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
-          if (extra?.[CHECK_HEADER]) carries()
+          // the page itself: a frame of another site let in with that one's secret says nothing of this one
+          if (extra?.[CHECK_HEADER] && request.isNavigationRequest() && !request.frame().parentFrame()) carries()
           const headers = { ...request.headers(), ...extra }
           const sameScheme = target === request.url() || new URL(target).protocol === new URL(request.url()).protocol
           // Playwright carries a continued request's headers on to its redirects, wherever they lead: a page with

@@ -4,7 +4,7 @@ import { above, type Checkout, checkout, isOutcome } from 'just-standards/sdk/ch
 import { listed } from 'just-standards/sdk/exec'
 import { npmLatest, scopedLatest, scopeRegistries, Unreadable } from 'just-standards/sdk/npm'
 import { pool } from 'just-standards/sdk/site'
-import { type DirectVersion, LOCKFILES, lockfilesOf, manifestsOf, NESTED_SKIP, readDirect, readLockfile } from 'just-standards/sdk/lockfiles'
+import { type DirectVersion, LINKED, LOCKFILES, lockfilesOf, manifestsOf, NESTED_SKIP, readDirect, readLockfile } from 'just-standards/sdk/lockfiles'
 
 const SHOWN = 6
 /** Release lines behind npm latest that still pass: one. */
@@ -116,7 +116,10 @@ async function catalogsOf(co: Checkout) {
   }
 }
 
-/** The package.json files that aren't a JSON object or are too large to read: what they ask for isn't known. A template's isn't one. */
+/** A folder whose files are filled in when they are copied: a package.json there with blanks in it asks for nothing here. */
+const TEMPLATES = /(^|\/)[^/]*(templat|generator|scaffold|skeleton|boilerplate|blueprint|\{\{)[^/]*\//i
+
+/** The package.json files that aren't a JSON object or are too large to read: what they ask for isn't known. `templates` are those of one, with blanks. */
 async function unreadableManifests(co: Checkout) {
   const paths = co.files.filter(file => /(^|\/)package\.json$/.test(file) && !NESTED_SKIP.test(file))
   const broken = await Promise.all(
@@ -127,11 +130,12 @@ async function unreadableManifests(co: Checkout) {
         const parsed = JSON.parse(text) as unknown
         return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? [] : [path]
       } catch {
-        return /\{\{|<%/.test(text) ? [] : [path]
+        return [path]
       }
     }),
   )
-  return broken.flat()
+  const blanks = await Promise.all(broken.flat().map(async path => TEMPLATES.test(path) && /\{\{|<%/.test((await co.read(path)) ?? '')))
+  return { broken: broken.flat().filter((_, i) => !blanks[i]), templates: broken.flat().filter((_, i) => blanks[i]) }
 }
 
 /** Of `files`, the one nearest to a manifest: in its folder or the closest above it, the first listed where several are as near. */
@@ -164,29 +168,27 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   const co = await checkout(ctx)
   if (isOutcome(co)) return co
   const manifests = await manifestsOf(co)
-  const own = new Set(manifests.map(m => m.name).filter(Boolean))
   const nvmrc = co.files.includes('.nvmrc') ? await co.read('.nvmrc') : co.files.includes('.node-version') ? await co.read('.node-version') : undefined
-  const broken = await unreadableManifests(co)
+  const { broken, templates } = await unreadableManifests(co)
   const catalogued = await catalogsOf(co)
   const elsewhere = new Set<string>()
-  const direct: Direct[] = manifests.flatMap(m =>
+  const asks: Direct[] = manifests.flatMap(m =>
     Object.entries({ ...m.dependencies, ...m.devDependencies, ...m.optionalDependencies }).flatMap(([name, asked]) => {
       // a number is no range npm takes, but it says one
       const declared = { name, range: String(asked) }
       const real = askedOf(name, catalogued(m.path, name, declared.range))
       if (ELSEWHERE.test(real.range)) elsewhere.add(real.name)
-      if (own.has(real.name) || ELSEWHERE.test(real.range) || INSIDE.test(real.range)) return []
+      if (ELSEWHERE.test(real.range) || INSIDE.test(real.range)) return []
       return [{ ...real, declared, manifest: m.path, node: nodeMajor(m.engines?.node, nvmrc) }]
     }),
   )
+  const blanks = templates.length ? `; not read, a template's: ${listed(templates, SHOWN, ', ')}` : ''
   const others = elsewhere.size ? `; not from npm's registry, so not held to its latest: ${listed([...elsewhere], SHOWN, ', ')}` : ''
-  if (direct.length === 0 && !broken.length)
-    return { state: 'na', evidence: `${co.where} declares no npm dependencies${elsewhere.size ? ' from the registry' : ''}${others}` }
 
   // each manifest's own: an app folder with a lockfile in one subfolder still installs the rest from the one above it
   const byPick = (a: string, b: string) => LOCKFILES.findIndex(name => name === basename(a)) - LOCKFILES.findIndex(name => name === basename(b))
   const every = [...lockfilesOf(co.files), ...(await above(co, LOCKFILES))].sort(byPick)
-  const lockfileOf = new Map(direct.map(dep => [dep.manifest, nearestTo(dep.manifest, every)]))
+  const lockfileOf = new Map(asks.map(dep => [dep.manifest, nearestTo(dep.manifest, every)]))
   const lockfiles = [...new Set(lockfileOf.values())].filter(file => file !== undefined)
   const directs = new Map<string, DirectVersion>()
   const locked = new Map<string, Map<string, string[]>>()
@@ -199,6 +201,27 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
     const versions = new Map<string, string[]>()
     for (const pkg of read) if (VERSION.test(pkg.version)) versions.set(pkg.name, [...(versions.get(pkg.name) ?? []), pkg.version])
     locked.set(file, versions)
+  }
+
+  /** What the lockfile says a manifest gets of a dependency: a version, LINKED for a package of the repo, or nothing. */
+  const saidOf = (dep: Direct) => {
+    const lockfile = lockfileOf.get(dep.manifest)
+    if (!lockfile) return undefined
+    const folder = relative(dirname(join(co.where, lockfile)), dirname(join(co.where, dep.manifest)))
+    return directs.get(lockfile)?.(folder, dep.declared.name, [dep.declared.range, dep.range])
+  }
+  const workspaces = manifests.some(m => m.workspaces) || co.files.includes('pnpm-workspace.yaml')
+  /** A package of the repo itself, linked: as the lockfile says, or, where it doesn't, one of its workspaces at a version the range allows. */
+  const linked = (dep: Direct) => {
+    const said = saidOf(dep)
+    if (said) return said === LINKED
+    if (locked.get(lockfileOf.get(dep.manifest) ?? '')?.has(dep.name) || !workspaces) return false
+    return manifests.some(m => m.name === dep.name && m.path !== dep.manifest && Bun.semver.satisfies(m.version ?? '0.0.0', dep.range))
+  }
+  const direct = asks.filter(dep => !linked(dep))
+  if (direct.length === 0 && !broken.length) {
+    const none = `${co.where} declares no npm dependencies${elsewhere.size ? ' from the registry' : ''}${others}`
+    return templates.length ? { state: 'error', evidence: `${none}${blanks}` } : { state: 'na', evidence: none }
   }
 
   const loose = direct.filter(dep => unpinned(dep.range) && !dep.range.startsWith('catalog'))
@@ -239,8 +262,7 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
     if (!newest) continue
     const lockfile = lockfileOf.get(dep.manifest)
     const pins = lockfile ? locked.get(lockfile) : undefined
-    const folder = lockfile ? relative(dirname(join(co.where, lockfile)), dirname(join(co.where, dep.manifest))) : ''
-    const said = lockfile ? directs.get(lockfile)?.(folder, dep.declared.name, [dep.declared.range, dep.range]) : undefined
+    const said = saidOf(dep)
     const versions = said ? [said] : (pins?.get(dep.name) ?? []).sort(Bun.semver.order)
     const matching = versions.filter(v => Bun.semver.satisfies(v, dep.range))
     // locked, but at no version the range allows (a lockfile left behind): it may be either
@@ -269,7 +291,7 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
     ...(unread.size ? [`${listed([...unread], SHOWN, ', ')} (which version is installed can't be told from the lockfile and its range)`] : []),
     ...(broken.length ? [`what ${listed(broken, SHOWN, ', ')} asks for (too large, or not a JSON object)`] : []),
   ]
-  const notes = `${uncompared.length ? `; not compared: ${uncompared.join('; ')}` : ''}${nodeTypes ? `; ${nodeTypes}` : ''}${others}`
+  const notes = `${uncompared.length ? `; not compared: ${uncompared.join('; ')}` : ''}${nodeTypes ? `; ${nodeTypes}` : ''}${others}${blanks}`
   const total = unique(direct.map(dep => dep.name)).length
   if (problems.length)
     return {

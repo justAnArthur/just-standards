@@ -17,6 +17,7 @@ const registry = Bun.serve({
   port: 0,
   fetch(request) {
     const name = decodeURIComponent(new URL(request.url).pathname.slice(1).replace(/\/latest$/, ''))
+    if (name.startsWith('dc-gone')) return new Response('down', { status: 500 })
     return name in LATEST ? Response.json({ name, version: LATEST[name] }) : new Response('not found', { status: 404 })
   },
 })
@@ -141,6 +142,43 @@ for (const [file, lock] of Object.entries(LOCKS))
     expect((await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0' } }), [file]: '{}' })).state).toBe('error')
   })
 
+test("junk: a package.json of the repo with a dependency's name doesn't hide it: only one the lockfile links does", async () => {
+  const demo = { 'demo/package.json': JSON.stringify({ name: 'dc-next', version: '12.0.0' }) }
+  const old = await lockedFor({ 'dc-next': '^12.0.0' }, { 'dc-next': '12.0.0' }, demo)
+  expect(old.state).toBe('fail')
+  expect(old.evidence).toContain('dc-next 12.0.0 → 16.2.0')
+  // no lockfile, and no workspaces to link it
+  expect((await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^12.0.0' } }), ...demo })).state).toBe('fail')
+})
+
+const LINKS: Record<string, string> = {
+  'package-lock.json': JSON.stringify({
+    lockfileVersion: 3,
+    packages: { 'node_modules/dc-ui': { resolved: 'ui', link: true }, 'node_modules/dc-react': { version: '19.0.0' } },
+  }),
+  'pnpm-lock.yaml':
+    "lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      dc-ui:\n        specifier: '*'\n        version: link:ui\n      dc-react:\n        specifier: ^19.0.0\n        version: 19.0.0\npackages:\n  dc-react@19.0.0: {}\n",
+  'bun.lock':
+    '{ "lockfileVersion": 1, "workspaces": { "": { "name": "app" } }, "packages": { "dc-ui": ["dc-ui@workspace:ui"], "dc-react": ["dc-react@19.0.0", "", {}, ""], } }',
+  'yarn.lock':
+    '"dc-ui@*, dc-ui@workspace:ui":\n  version: 0.0.0-use.local\n  resolution: "dc-ui@workspace:ui"\n\n"dc-react@npm:^19.0.0":\n  version: 19.0.0\n  resolution: "dc-react@npm:19.0.0"\n',
+}
+for (const [file, lock] of Object.entries(LINKS))
+  test(`a workspace ${file} links is the repo's own, whatever range asks for it`, async () => {
+    const outcome = await check({
+      'package.json': JSON.stringify({ name: 'app', workspaces: ['ui'], dependencies: { 'dc-ui': '*', 'dc-react': '^19.0.0' } }),
+      'ui/package.json': JSON.stringify({ name: 'dc-ui' }),
+      [file]: lock,
+    })
+    expect(outcome).toEqual({ state: 'pass', evidence: 'all 1 direct dependencies are within 1 major of npm latest, as locked' })
+  })
+
+test("a package npm's registry doesn't have is said to be unpublished or private, not the registry to be down", async () => {
+  const outcome = await lockedFor({ 'dc-next': '^16.0.0', 'dc-ours': '^1.0.0' }, { 'dc-next': '16.0.0', 'dc-ours': '1.0.0' })
+  expect([outcome.state, outcome.reason]).toEqual(['error', 'prerequisite'])
+  expect(outcome.evidence).toContain("dc-ours (npm's registry has no such package: it is unpublished, or private")
+})
+
 test('an override counts as what it installs', async () => {
   expect((await lockedFor({ 'dc-next': '^16.0.0' }, { 'dc-next': '12.0.0' })).state).toBe('fail')
 })
@@ -171,6 +209,12 @@ test('what each way of writing a range asks npm for', async () => {
 test("a template's package.json is no manifest", async () => {
   const outcome = await lockedFor({ 'dc-next': '^16.0.0' }, { 'dc-next': '16.0.0' }, { 'templates/a/package.json': '{ "name": {{name}} }' })
   expect(outcome.state).toBe('pass')
+  expect(outcome.evidence).toEndWith("; not read, a template's: templates/a/package.json")
+  // blanks make no template of a package.json anywhere else, nor does a template alone make nothing to judge
+  const app = await lockedFor({ 'dc-next': '^16.0.0' }, { 'dc-next': '16.0.0' }, { 'app/package.json': '{ "name": "{{name}}", }' })
+  expect(app.state).toBe('error')
+  expect(app.evidence).toContain('what app/package.json asks for')
+  expect((await check({ 'templates/a/package.json': '{ "name": {{name}} }' })).state).toBe('error')
 })
 
 test('the lowest version a range allows', () => {

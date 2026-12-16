@@ -130,19 +130,21 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
     .filter(({ status, hops }) => hops.length > MAX_HOPS && hops.length < LOOP && status < 400)
     .map(({ url, hops }) => `${shown(url)} → ${hops.map(shown).join(' → ')} (on ${from.get(url)})`)
   if (soft.problem) problems.unshift(soft.problem)
-  const notes = [
-    chains.length && `${chains.length} links through a chain of redirects: ${some(chains, 2, '; ')}`,
-    gated.length &&
-      `${gated.length} answered ${[...new Set(gated.map(p => p.status))].join(' or ')} to the checker (a login or a firewall), not judged: ${some(
-        gated.map(p => shown(p.url)),
-        2,
-        ', ',
-      )}`,
-  ].filter(Boolean)
+  const notes = [chains.length && `${chains.length} links through a chain of redirects: ${some(chains, 2, '; ')}`].filter(Boolean)
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
+  const behind = gated.length
+    ? `${gated.length} of ${checked.length} links answered ${[...new Set(gated.map(p => p.status))].join(' or ')}, a login or a firewall: ${some(
+        gated.map(p => `${shown(p.url)} (on ${from.get(p.url)})`),
+        5,
+        ', ',
+      )}`
+    : ''
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
   const blind = soft.unread ? `the request for a page that doesn't exist: ${soft.unread.said}, not 404, so whether it has soft 404s isn't known` : ''
-  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${blind && `; ${blind}`}${also}` }
+  if (problems.length > 0)
+    return { state: 'fail', evidence: `${some(problems)} (${sample})${blind && `; ${blind}`}${behind && `; not judged: ${behind}`}${also}` }
+  // most links gated is a site that shuts the checker out; a few are its login
+  const shut = gated.length * 2 > checked.length
   // a link the site didn't let the checker follow may be a broken one: no pass rests on the others
   const unread = [
     limited.length &&
@@ -151,12 +153,22 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
         3,
         ', ',
       )}`,
-    gated.length && `behind a login or a firewall: ${gated.length} of ${checked.length}`,
+    shut && behind,
     blind,
   ]
     .filter(Boolean)
     .join('; ')
-  const reason = limited.length || gated.length ? 'refused' : soft.unread?.reason
-  if (unread) return { state: 'error', ...(reason ? { reason } : {}), evidence: `the links aren't all known to lead somewhere: ${unread} (${sample})${also}` }
+  const reason = limited.length || shut ? 'refused' : soft.unread?.reason
+  if (unread)
+    return {
+      state: 'error',
+      ...(reason ? { reason } : {}),
+      evidence: `the links aren't all known to lead somewhere: ${unread} (${sample})${!shut && behind && `; ${behind}`}${also}`,
+    }
+  if (behind)
+    return {
+      state: 'manual',
+      evidence: `sign in and check where these lead: ${behind}; no other link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}`,
+    }
   return { state: 'pass', evidence: `no link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}` }
 }

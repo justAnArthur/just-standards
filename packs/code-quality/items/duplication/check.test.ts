@@ -23,9 +23,33 @@ describe('junk: the cheapest hacks fail', () => {
     const outcome = await check({ 'apps/a/src/math.ts': fn('sum'), 'apps/b/src/math.ts': fn('sum'), 'apps/a/src/page.ts': 'export const page = 1\n' })
     expect(outcome.state).toBe('fail')
     expect(outcome.evidence).toMatch(
-      /^\d+ of \d+ lines \([\d.]+%\) in 1 clones across 3 source files are duplicated, over 5%; the largest: apps\/a\/src\/math.ts:1-\d+ ≈ apps\/b\/src\/math.ts:1-\d+ \(\d+ lines\)$/,
+      /^\d+ of \d+ lines \([\d.]+%\) in 1 clones across 2 of 3 source files \(jscpd reads none too short to hold a clone\) are duplicated, over 5%; the largest: apps\/a\/src\/math.ts:1-\d+ ≈ apps\/b\/src\/math.ts:1-\d+ \(\d+ lines\)$/,
     )
   }, 120_000)
+})
+
+describe('junk: what jscpd did not read is no pass', () => {
+  const twice = (text: string) => check({ 'src/a.ts': text, 'src/b.ts': text })
+  test('two copies over 1 MB, which it skips by default, are read', async () => {
+    const outcome = await twice(fn('big', 16_000))
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain('across 2 source files are duplicated')
+  }, 120_000)
+  test('copies inside its ignore comments: too little is left to tell, and it says what was ignored', async () => {
+    const outcome = await twice(`// jscpd:ignore-start\n${fn('sum')}// jscpd:ignore-end\n`)
+    expect(outcome.state).toBe('error')
+    expect(outcome.evidence).toContain("60 of 60 lines are left out by the repo's own jscpd:ignore comments, in src/a.ts, src/b.ts")
+  }, 120_000)
+  test('a little ignored is said, and the rest judged; what is found in the rest fails all the same', async () => {
+    const ignored = `// jscpd:ignore-start\nexport const table = 1\n// jscpd:ignore-end\n`
+    const fine = await check({ 'src/a.ts': fn('one', 60) + ignored, 'src/b.ts': 'export const b = 2\n' })
+    expect(fine.state).toBe('pass')
+    expect(fine.evidence).toContain('; 3 of 68 lines are left out by')
+    expect((await twice(fn('sum') + ignored)).state).toBe('fail')
+  }, 120_000)
+  test('files too short for a clone are nothing to judge, not a pass', async () => {
+    expect((await twice('export const a = 1\n')).state).toBe('na')
+  })
 })
 
 test('distinct code passes; build output and fixtures are never read', async () => {
@@ -36,7 +60,7 @@ test('distinct code passes; build output and fixtures are never read', async () 
     'src/fixtures/a.ts': fn('one', 30),
   })
   expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain('in 0 clones across 2 source files are duplicated, within 5%')
+  expect(outcome.evidence).toContain('in 0 clones across 1 of 2 source files (jscpd reads none too short to hold a clone) are duplicated, within 5%')
 }, 120_000)
 
 test('no source is n/a; no checkout is an error', async () => {
