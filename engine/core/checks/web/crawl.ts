@@ -173,8 +173,10 @@ async function pageLinks(page: Page, base: string) {
 
 /** Second asks of a crawl that got no page either: after these, the site is shut or down, and the rest isn't asked again. */
 const IN_VAIN = 3
-/** The longest a crawl waits before it asks again. A site that names a longer time isn't asked sooner than it said. */
-const LONGEST_WAIT_MS = 30_000
+/** The share of the time a scan has left that a crawl may give its second asks, their waits and their answers together. */
+const AGAIN_SHARE = 1 / 6
+/** The same where there is no time limit. */
+const AGAIN_MS = 45_000
 /** Pages that kept their request waiting until it was given up: asking again would cost as much again. */
 const hung = new WeakSet<Page>()
 
@@ -185,41 +187,64 @@ const hung = new WeakSet<Page>()
 const momentary = ({ status, headers, unanswered }: Page) =>
   (status === 403 && !turnedAway({ status, headers }) && refused(status, headers)) || status >= 500 || (status === 0 && unanswered === 'unavailable')
 
+/** What a crawl has left for asking again: how often that got no page, and the time for it. */
+interface Again {
+  vain: number
+  ms: number
+}
+
 /**
  * Asks once more, after a pause and then one at a time, for the pages that gave such an answer: their second one counts. The
- * pause is the longest a page's Retry-After asks for; a page that asks for more than there is time for keeps its first answer.
+ * pause is the longest a page's Retry-After asks for. A page whose first answer, or wait, took more than there is time left for
+ * (`took`) keeps the first, and so does one whose second answer doesn't come in that time.
  */
-async function askAgain(pages: Map<string, Page | undefined>, via: Page['via'], vain: { asks: number }) {
+async function askAgain(pages: Map<string, Page | undefined>, took: Map<string, number>, via: Page['via'], again: Again) {
   const signal = scanRun()?.signal
-  if (vain.asks >= IN_VAIN) return
+  if (again.vain >= IN_VAIN) return
   const waits = [...pages].flatMap(([url, page]) => {
     if (!page || !momentary(page) || hung.has(page)) return []
     const ms = retryAfterMs(page.headers.get('retry-after')) ?? 0
-    return ms <= LONGEST_WAIT_MS && (scanRun()?.backoff.affords(ms) ?? true) ? [{ url, ms }] : []
+    return ms + (took.get(url) ?? 0) <= again.ms ? [{ url, ms }] : []
   })
   if (!waits.length) return
-  const longest = Math.max(...waits.map(({ ms }) => ms))
-  if (longest) scanRun()?.backoff.spend(longest)
-  await pause(longest || jittered(env().STANDARDS_RETRY_MS), signal)
-  for (const { url } of waits) {
-    if (vain.asks >= IN_VAIN || signal?.aborted) return
-    const second = await fetchPage(url, via)
-    // not asked for, as the site refuses everything by now: the first answer is the one there is
-    if (second) pages.set(url, second)
-    if (!second || second.status === 0 || second.status >= 400) vain.asks++
-    // the site takes no more requests, or lets them hang
-    if (second && (hung.has(second) || turnedAway(second))) vain.asks = IN_VAIN
+  const until = performance.now() + again.ms
+  const left = () => until - performance.now()
+  try {
+    await pause(Math.min(Math.max(...waits.map(({ ms }) => ms)) || jittered(env().STANDARDS_RETRY_MS), again.ms), signal)
+    for (const { url } of waits) {
+      if (again.vain >= IN_VAIN || signal?.aborted) return
+      if ((took.get(url) ?? 0) > left()) continue
+      const late = Symbol('late')
+      const answered = new AbortController()
+      const ended = signal ? AbortSignal.any([signal, answered.signal]) : answered.signal
+      const second = await Promise.race([fetchPage(url, via), pause(left(), ended).then(() => late)])
+      // no timer of it outlives the answer: it would keep the command from ending
+      answered.abort()
+      if (typeof second === 'symbol') return
+      // not asked for, as the site refuses everything by now: the first answer is the one there is
+      if (second) pages.set(url, second)
+      if (!second || second.status === 0 || second.status >= 400) again.vain++
+      // the site takes no more requests, or lets them hang
+      if (second && (hung.has(second) || turnedAway(second))) again.vain = IN_VAIN
+    }
+  } finally {
+    again.ms = Math.max(0, left())
   }
 }
 
-async function fetchAll(urls: string[], via: Page['via'], vain: { asks: number }) {
+async function fetchAll(urls: string[], via: Page['via'], again: Again) {
   const pages = new Map<string, Page | undefined>()
+  const took = new Map<string, number>()
   const queue = [...urls]
   const worker = async () => {
-    for (let url = queue.shift(); url; url = queue.shift()) pages.set(url, await fetchPage(url, via))
+    for (let url = queue.shift(); url; url = queue.shift()) {
+      const started = performance.now()
+      pages.set(url, await fetchPage(url, via))
+      took.set(url, performance.now() - started)
+    }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
-  await askAgain(pages, via, vain)
+  await askAgain(pages, took, via, again)
   return { read: urls.flatMap(url => pages.get(url) ?? []), unasked: [...pages.values()].filter(page => !page).length }
 }
 
@@ -235,8 +260,9 @@ async function crawlFresh(base: string, count: number) {
   // On a preview, the sitemap lists production URLs: they are read from the preview.
   const own = [...new Set((sitemap ?? []).map(local).filter(url => hostOf(url) === host))].filter(url => !sameUrl(url, home) && !sameUrl(url, base))
   const seen = new Set([keyOf(home)])
-  const vain = { asks: 0 }
-  const homePage = (await fetchAll([home], 'home', vain)).read[0] as Page
+  const limit = scanRun()?.endsAt
+  const again: Again = { vain: 0, ms: limit === undefined ? AGAIN_MS : Math.max(0, limit - performance.now()) * AGAIN_SHARE }
+  const homePage = (await fetchAll([home], 'home', again)).read[0] as Page
   const pages: Page[] = [homePage]
   let left = 0
   seen.add(keyOf(homePage.final))
@@ -260,7 +286,7 @@ async function crawlFresh(base: string, count: number) {
   const budget = count - 1
   const fromSitemap = spread(own, Math.min(own.length, budget - Math.floor(budget / 2)))
   for (const url of fromSitemap) seen.add(keyOf(url))
-  add(await fetchAll(fromSitemap, 'sitemap', vain))
+  add(await fetchAll(fromSitemap, 'sitemap', again))
 
   let frontier = [homePage]
   for (let depth = 0; depth < DEPTH && pages.length < count && frontier.length; depth++) {
@@ -272,12 +298,12 @@ async function crawlFresh(base: string, count: number) {
         found.push(link)
       }
     }
-    frontier = add(await fetchAll(found, 'link', vain))
+    frontier = add(await fetchAll(found, 'link', again))
   }
   // Too few links: more of the sitemap.
   if (pages.length < count) {
     const rest = own.filter(url => !seen.has(keyOf(url)))
-    add(await fetchAll(spread(rest, count - pages.length), 'sitemap', vain))
+    add(await fetchAll(spread(rest, count - pages.length), 'sitemap', again))
   }
   if (sitemap) {
     const listed = new Set(sitemap.map(keyOf))
