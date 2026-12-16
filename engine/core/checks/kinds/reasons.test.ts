@@ -59,9 +59,14 @@ describe('http', () => {
 describe('crawl', () => {
   test('a home page that is down or not answering is unavailable', async () => {
     const crawl = { kind: 'crawl', pages: 1, expect: [{ select: 'h1' }] }
-    expect(await run(crawl, asset(`http://localhost:${down.port}`))).toMatchObject({ state: 'error', reason: 'unavailable' })
-    expect(await run(crawl, asset(deadUrl))).toMatchObject({ state: 'error', reason: 'unavailable' })
-    expect(await run(crawl, asset())).toMatchObject({ state: 'error', reason: 'prerequisite' })
+    const restore = quick()
+    try {
+      expect(await run(crawl, asset(`http://localhost:${down.port}`))).toMatchObject({ state: 'error', reason: 'unavailable' })
+      expect(await run(crawl, asset(deadUrl))).toMatchObject({ state: 'error', reason: 'unavailable' })
+      expect(await run(crawl, asset())).toMatchObject({ state: 'error', reason: 'prerequisite' })
+    } finally {
+      restore()
+    }
   })
 })
 

@@ -151,6 +151,22 @@ test("junk: a package.json of the repo with a dependency's name doesn't hide it:
   expect((await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^12.0.0' } }), ...demo })).state).toBe('fail')
 })
 
+test('without the lockfile’s word, only a manifest in a declared workspace is the repo’s own package', async () => {
+  const root = (more: object) => JSON.stringify({ name: 'app', dependencies: { 'dc-next': '^12.0.0' }, ...more })
+  const named = JSON.stringify({ name: 'dc-next', version: '12.0.0' })
+  const lock = JSON.stringify({ lockfileVersion: 3, packages: { '': { name: 'app' }, 'node_modules/dc-react': { version: '19.0.0' } } })
+  const of = (files: Record<string, string>) => check({ 'package-lock.json': lock, ...files })
+  const outside = { 'docs/package.json': named, 'packages/ui/package.json': '{"name":"ui"}' }
+  for (const more of [{ workspaces: ['packages/*'] }, { workspaces: { packages: ['./packages/**'] } }, { workspaces: ['*/**', '!docs'] }])
+    expect([more, (await of({ 'package.json': root(more), ...outside })).state]).toEqual([more, 'fail'])
+  const pnpm = { 'pnpm-workspace.yaml': 'packages:\n  - packages/*\n' }
+  expect((await check({ 'package.json': root({}), ...pnpm, ...outside })).state).toBe('fail')
+  // inside one, it is
+  const inside = { 'packages/next/package.json': named }
+  expect((await of({ 'package.json': root({ workspaces: ['packages/*'] }), ...inside })).state).toBe('na')
+  expect((await check({ 'package.json': root({}), ...pnpm, ...inside })).state).toBe('na')
+})
+
 const LINKS: Record<string, string> = {
   'package-lock.json': JSON.stringify({
     lockfileVersion: 3,

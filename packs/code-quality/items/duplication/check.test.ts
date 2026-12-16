@@ -47,6 +47,22 @@ describe('junk: what jscpd did not read is no pass', () => {
     expect(fine.evidence).toContain('; 3 of 68 lines are left out by')
     expect((await twice(fn('sum') + ignored)).state).toBe('fail')
   }, 120_000)
+  test('what jscpd counts as one token is one: texts in strings and JSX, a pattern', async () => {
+    const prose = 'book a car online in under two minutes, with no deposit and free cancellation'
+    const texts = (of: string) => `export const ${of} = {\n${Array.from({ length: 12 }, (_, i) => `  k${i}: '${of} ${prose}',`).join('\n')}\n}\n`
+    // too short for it, so there is nothing to judge
+    expect((await check({ 'src/en.ts': texts('en'), 'src/sk.ts': texts('sk') })).state).toBe('na')
+    const others = {
+      'src/a.tsx': `export const T = () => (\n  <p>\n${Array.from({ length: 40 }, () => prose).join('\n')}\n  </p>\n)\n`,
+      'src/b.ts': `${Array.from({ length: 12 }, (_, i) => `export const r${i} = /(foo|bar|baz)[a-z]+(\\d{2,3})\\s*(one|two|three)/g`).join('\n')}\n`,
+      'src/c.ts': `export const t = \`\n${Array.from({ length: 40 }, () => prose).join('\n')}\n\`\n`,
+    }
+    expect((await check(others)).state).toBe('na')
+    // beside code that is read, they don't count as unread
+    const outcome = await check({ ...others, 'src/d.ts': fn('one', 30) })
+    expect(outcome.state).toBe('pass')
+    expect(outcome.evidence).toContain('across 1 of 4 source files')
+  })
   test('files too short for a clone are nothing to judge, not a pass', async () => {
     expect((await twice('export const a = 1\n')).state).toBe('na')
   })

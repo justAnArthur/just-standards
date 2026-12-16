@@ -25,7 +25,7 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   under $0.02 judges nothing. With it set, results also carry `uncounted_usd`, as a scan's do. Claude Code checks its limit after each
   response, so every judge running at that moment can still end over its own share by one. Unset, nothing changes. From code: `commandBudget` and the last argument of
   `checkBusiness`.
-- **The GitHub token goes to `https://npm.pkg.github.com` alone.** Upgrade step: none for GitHub Packages. A scope an `.npmrc` maps to any other
+- **When looking up a package's latest version, the engine sends the GitHub token to `https://npm.pkg.github.com` alone.** Upgrade step: none for GitHub Packages. A scope an `.npmrc` maps to any other
   registry is asked there without a token, and `npm-latest.ts` no longer reads it ahead.
 - **jscpd 5.4.3 is a dependency of the package**, for `code-quality/duplication`. Upgrade step: install the optional dependencies (its binary is
   one per platform); a jscpd of your own on PATH is no longer used, and can go.
@@ -35,10 +35,10 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - In a scan of a site that limits its visitors: a check's own `reason` is kept when it was also kept from asking; a `Retry-After` that
   proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
   crawl's evidence says how many pages weren't asked for.
-- **A check that read a crawl neither passes nor is `na` when too few of its pages could be read**: the site turned the checker away from some (a
+- **A check that read a crawl neither passes nor is `na` when not every page could be read**: the site turned the checker away from some (a
   429 or a firewall's challenge, or pages not asked for after one), a page its sitemap lists answered 401, 403, a server error or nothing, or most
   pages found by links did. It is `error` (`refused`, or `unavailable` when nothing refused the checker) and names them, in `standards check` too.
-  A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
+  A page that answers 403, a server error or nothing is asked for once more first. A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
 - **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
   to. Ask it after the check's requests.
 - **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.

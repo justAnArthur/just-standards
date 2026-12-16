@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { get, getPage, local, refused, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
-import { aside, runMemory } from '../scan-run.ts'
+import { env } from '../../env/index.ts'
+import { aside, jittered, pause, runMemory, scanRun } from '../scan-run.ts'
 import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
@@ -168,13 +169,39 @@ async function pageLinks(page: Page, base: string) {
   return links
 }
 
-async function fetchAll(urls: string[], via: Page['via']) {
+/** Second asks of a crawl that were answered no better: after these, the site is shut or down, and the rest isn't asked again. */
+const IN_VAIN = 3
+
+/**
+ * Whether a page's answer may be a moment's: a 403, a server error or none at all. A 401 is a login; a 429 and a challenge
+ * were asked again already, and what the checker's own guard refused stays refused.
+ */
+const momentary = ({ status, headers, unanswered }: Page) =>
+  (status === 403 && !turnedAway({ status, headers }) && refused(status, headers)) || status >= 500 || (status === 0 && unanswered === 'unavailable')
+
+/** Asks once more, after a pause and then one at a time, for the pages that gave such an answer: their second one counts. */
+async function askAgain(pages: Map<string, Page | undefined>, via: Page['via'], vain: { asks: number }) {
+  const signal = scanRun()?.signal
+  const unread = [...pages].flatMap(([url, page]) => (page && momentary(page) ? [url] : []))
+  if (!unread.length || vain.asks >= IN_VAIN) return
+  await pause(jittered(env().STANDARDS_RETRY_MS), signal)
+  for (const url of unread) {
+    if (vain.asks >= IN_VAIN || signal?.aborted) return
+    const second = await fetchPage(url, via)
+    // not asked for, as the site refuses everything by now: the first answer is the one there is
+    if (second) pages.set(url, second)
+    if (!second || momentary(second)) vain.asks++
+  }
+}
+
+async function fetchAll(urls: string[], via: Page['via'], vain: { asks: number }) {
   const pages = new Map<string, Page | undefined>()
   const queue = [...urls]
   const worker = async () => {
     for (let url = queue.shift(); url; url = queue.shift()) pages.set(url, await fetchPage(url, via))
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
+  await askAgain(pages, via, vain)
   return { read: urls.flatMap(url => pages.get(url) ?? []), unasked: [...pages.values()].filter(page => !page).length }
 }
 
@@ -190,7 +217,8 @@ async function crawlFresh(base: string, count: number) {
   // On a preview, the sitemap lists production URLs: they are read from the preview.
   const own = [...new Set((sitemap ?? []).map(local).filter(url => hostOf(url) === host))].filter(url => !sameUrl(url, home) && !sameUrl(url, base))
   const seen = new Set([keyOf(home)])
-  const homePage = (await fetchAll([home], 'home')).read[0] as Page
+  const vain = { asks: 0 }
+  const homePage = (await fetchAll([home], 'home', vain)).read[0] as Page
   const pages: Page[] = [homePage]
   let left = 0
   seen.add(keyOf(homePage.final))
@@ -214,7 +242,7 @@ async function crawlFresh(base: string, count: number) {
   const budget = count - 1
   const fromSitemap = spread(own, Math.min(own.length, budget - Math.floor(budget / 2)))
   for (const url of fromSitemap) seen.add(keyOf(url))
-  add(await fetchAll(fromSitemap, 'sitemap'))
+  add(await fetchAll(fromSitemap, 'sitemap', vain))
 
   let frontier = [homePage]
   for (let depth = 0; depth < DEPTH && pages.length < count && frontier.length; depth++) {
@@ -226,12 +254,12 @@ async function crawlFresh(base: string, count: number) {
         found.push(link)
       }
     }
-    frontier = add(await fetchAll(found, 'link'))
+    frontier = add(await fetchAll(found, 'link', vain))
   }
   // Too few links: more of the sitemap.
   if (pages.length < count) {
     const rest = own.filter(url => !seen.has(keyOf(url)))
-    add(await fetchAll(spread(rest, count - pages.length), 'sitemap'))
+    add(await fetchAll(spread(rest, count - pages.length), 'sitemap', vain))
   }
   if (sitemap) {
     const listed = new Set(sitemap.map(keyOf))
@@ -324,7 +352,7 @@ export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome>
       ...outcome,
       state: 'error',
       reason: limited || lacks.refused ? 'refused' : 'unavailable',
-      evidence: `too few pages could be read to tell: ${outcome.evidence}`,
+      evidence: `not every page could be read: ${outcome.evidence}`,
     }
   const left = lacks.elsewhere
   if (!left.size) return outcome

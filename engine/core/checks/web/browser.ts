@@ -5,7 +5,16 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
-import { type Browser, type BrowserContext, chromium, type Frame, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  type Frame,
+  type LaunchOptions,
+  type Page,
+  type Request as PlaywrightRequest,
+  type Route,
+} from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
@@ -564,6 +573,16 @@ export async function showsBypass(page: Pick<Page, 'frames' | 'url'>): Promise<s
   return read.find(why => why === SHOWS_BYPASS) ?? read.find(Boolean)
 }
 
+/** Whether a request is for the page in `page` itself: not for a frame in it, nor for a window it opens, whose first request has no frame yet. */
+function loadsIn(request: PlaywrightRequest, page: Page) {
+  if (!request.isNavigationRequest()) return false
+  try {
+    return request.frame() === page.mainFrame()
+  } catch {
+    return false
+  }
+}
+
 /** One visit; `asked` is how often the scan asked for the page before, `anyway` when a refused page is asked for again on purpose. */
 async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway = false } = {}): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
@@ -588,7 +607,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
       // a bypass secret, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
       const carries = carrier(url)
       if (rewriting()) {
-        await context.route('**/*', async route => {
+        const answer = async (route: Route) => {
           const request = route.request()
           const target = local(request.url())
           // a preview's stand-in is fetched here, not by Chromium: checked here too
@@ -604,8 +623,8 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           }
           const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
-          // the page itself: a frame of another site let in with that one's secret says nothing of this one
-          if (extra?.[CHECK_HEADER] && request.isNavigationRequest() && !request.frame().parentFrame()) carries()
+          // the page itself: a frame or a pop-up of another site let in with that one's secret says nothing of this one
+          if (extra?.[CHECK_HEADER] && loadsIn(request, page)) carries()
           const headers = { ...request.headers(), ...extra }
           const sameScheme = target === request.url() || new URL(target).protocol === new URL(request.url()).protocol
           // Playwright carries a continued request's headers on to its redirects, wherever they lead: a page with
@@ -620,7 +639,9 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           } catch {
             await route.abort().catch(() => {})
           }
-        })
+        }
+        // what goes wrong with one request is that request's: thrown out of here, it would end the whole command
+        await context.route('**/*', route => answer(route).catch(() => route.abort().catch(() => {})))
       }
       await carryBypass(context, carries)
       const page = await context.newPage()
@@ -670,7 +691,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         page.on('response', response => {
           const address = response.url()
           if (!run.backoff.covers(address)) return
-          const isPage = response.request().isNavigationRequest() && response.frame() === page.mainFrame()
+          const isPage = loadsIn(response.request(), page)
           if (response.status() !== 429) return void (isPage || run.backoff.fileAnswered(address))
           const headers = new Headers(response.headers())
           if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true, asked) !== undefined })

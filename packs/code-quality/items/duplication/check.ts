@@ -34,12 +34,16 @@ export const describe = (clone: Clone) =>
 const IGNORED = /jscpd:ignore-start[\s\S]*?jscpd:ignore-end/g
 const linesOf = (text: string) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 
+/** What jscpd counts as one token, however long: a string, a template, a pattern, the text between two JSX tags; a comment is none. */
+const WHOLE =
+  /\/\*[\s\S]*?\*\/|\/\/.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|(?<=[=(,:[!&|?{;]\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/|(?<=>)[^<>{}]+(?=<)/g
+
 /** What a file holds for jscpd: its lines, those its ignore comments leave out, and whether the rest is surely long enough to be read. */
 export function measured(text: string) {
   const ignored = (text.match(IGNORED) ?? []).reduce((sum, part) => sum + linesOf(part), 0)
   const rest = text.replace(IGNORED, '')
-  // counted roughly, without comments: twice what jscpd asks of a file leaves no doubt
-  const tokens = rest.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').match(/\w+|[^\s\w]/g)?.length ?? 0
+  // counted roughly: twice what jscpd asks of a file leaves no doubt
+  const tokens = rest.replace(WHOLE, whole => (/^\/[*/]/.test(whole) ? ' ' : ' x ')).match(/\w+|[^\s\w]/g)?.length ?? 0
   return { lines: linesOf(text), ignored, read: linesOf(rest), long: linesOf(rest) >= MIN_LINES && tokens >= 2 * MIN_TOKENS }
 }
 
@@ -130,6 +134,11 @@ export default async function duplication(ctx: Context): Promise<Outcome> {
     // what wasn't read may be all copies
     if (ignored > MAX_UNREAD * lines) return { state: 'error', evidence: `too little was read to tell: ${what} are duplicated${silenced}` }
     const long = held.filter(file => file.long)
+    if (!total.sources && !long.length)
+      return {
+        state: 'na',
+        evidence: `none of the ${files.length} source files of ${co.where} is long enough to hold a clone (${MIN_LINES} lines and ${MIN_TOKENS} tokens)${silenced}`,
+      }
     if (!total.sources || total.sources < long.length * (1 - MAX_UNREAD) || total.lines < sum(file => file.read, long) * (1 - MAX_UNREAD))
       return {
         state: 'error',

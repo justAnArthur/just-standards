@@ -138,6 +138,32 @@ async function unreadableManifests(co: Checkout) {
   return { broken: broken.flat().filter((_, i) => !blanks[i]), templates: broken.flat().filter((_, i) => blanks[i]) }
 }
 
+/** Whether a package.json is in one of the repo's workspaces, as its package.json files (npm, Yarn, Bun) and pnpm-workspace.yaml declare them. */
+async function workspacesOf(co: Checkout, manifests: { path: string; workspaces?: unknown }[]) {
+  const declared = manifests.map(({ path, workspaces }) => ({
+    at: dirname(path),
+    globs: Array.isArray(workspaces) ? workspaces : (workspaces as { packages?: unknown } | undefined)?.packages,
+  }))
+  for (const path of co.files.filter(file => basename(file) === 'pnpm-workspace.yaml' && !NESTED_SKIP.test(file))) {
+    try {
+      declared.push({ at: dirname(path), globs: (Bun.YAML.parse((await co.read(path)) ?? '') as { packages?: unknown } | null)?.packages })
+    } catch {
+      // it declares nothing that can be read, so nothing is left out for it
+    }
+  }
+  const groups = declared.flatMap(({ at, globs }) => {
+    const named = (Array.isArray(globs) ? globs : []).filter(glob => typeof glob === 'string').map(glob => glob.trim())
+    const match = (glob: string) => new Bun.Glob(join(at, glob).replace(/\/+$/, ''))
+    return named.length
+      ? [{ take: named.filter(glob => !glob.startsWith('!')).map(match), leave: named.filter(glob => glob.startsWith('!')).map(glob => match(glob.slice(1))) }]
+      : []
+  })
+  return (manifest: string) => {
+    const folder = dirname(manifest)
+    return groups.some(({ take, leave }) => take.some(glob => glob.match(folder)) && !leave.some(glob => glob.match(folder)))
+  }
+}
+
 /** Of `files`, the one nearest to a manifest: in its folder or the closest above it, the first listed where several are as near. */
 const nearestTo = (manifest: string, files: string[]) =>
   files
@@ -210,13 +236,13 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
     const folder = relative(dirname(join(co.where, lockfile)), dirname(join(co.where, dep.manifest)))
     return directs.get(lockfile)?.(folder, dep.declared.name, [dep.declared.range, dep.range])
   }
-  const workspaces = manifests.some(m => m.workspaces) || co.files.includes('pnpm-workspace.yaml')
+  const inWorkspace = await workspacesOf(co, manifests)
   /** A package of the repo itself, linked: as the lockfile says, or, where it doesn't, one of its workspaces at a version the range allows. */
   const linked = (dep: Direct) => {
     const said = saidOf(dep)
     if (said) return said === LINKED
-    if (locked.get(lockfileOf.get(dep.manifest) ?? '')?.has(dep.name) || !workspaces) return false
-    return manifests.some(m => m.name === dep.name && m.path !== dep.manifest && Bun.semver.satisfies(m.version ?? '0.0.0', dep.range))
+    if (locked.get(lockfileOf.get(dep.manifest) ?? '')?.has(dep.name)) return false
+    return manifests.some(m => m.name === dep.name && m.path !== dep.manifest && inWorkspace(m.path) && Bun.semver.satisfies(m.version ?? '0.0.0', dep.range))
   }
   const direct = asks.filter(dep => !linked(dep))
   if (direct.length === 0 && !broken.length) {

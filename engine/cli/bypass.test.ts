@@ -160,6 +160,9 @@ Document.prototype.querySelectorAll = () => { throw new Error('no') }</script>`,
 writer.write(new TextEncoder().encode(atob('${btoa(given)}'))); writer.close()
 fetch('https://other.test:${(streams.address() as AddressInfo).port}/stream', { method: 'POST', body: sent.readable, duplex: 'half' }).catch(() => {})</script>`,
       )
+    // opens a window of its own as it loads
+    case '/popup':
+      return html(`<h1>Popup</h1><script>addEventListener('load', () => open('${at('shop.test', '/opened')}', '_blank', 'width=300,height=300'))</script>`)
     case '/pixel':
       return html(`<h1>Pixel</h1><img src="${at('cdn.test', `/pixel?by=${given}`)}" alt="">`)
     case '/robots.txt':
@@ -438,6 +441,12 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
     } finally {
       throughBoth = open = false
     }
+  }, 60_000)
+
+  test("a window the page opens by itself ends no scan, and isn't the page", async () => {
+    const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable', '--item', 'accessibility/contrast'], '/popup')
+    expect(asked.some(one => one.path === '/opened' && one.browser)).toBe(true)
+    expect(report.findings.map(finding => `${finding.item} ${finding.state}`).sort()).toEqual(['accessibility/contrast met', 'ai-visibility/reachable manual'])
   }, 60_000)
 
   test('without the flag the secret in the environment is not used: the firewall answers', async () => {
