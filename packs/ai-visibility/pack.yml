@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 15
+version: 16
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -15,6 +15,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 16
+    date: 2026-12-16
+    change: tightened
+    notes: "ai-crawlers v5 (tightened): a site the checker passes with its bypass secret (check_bypass) is left to a person (manual), never a pass. Every request under a crawler's user agent carries the secret too, so the site's firewall let them all in and a \"block AI bots\" rule could not be seen; the evidence says to check the firewall's settings, and a crawler refused despite the secret points at the app's own rules or the bypass rule. What the check can still prove stays not met: a robots.txt that shuts a crawler out or answers 5xx, and another page to a crawler than to a browser (cloaking). Sites without a bypass secret are measured as before."
   - version: 15
     date: 2026-12-15
     change: [fixed-false-positive, tightened, loosened]
