@@ -1,5 +1,5 @@
 id: seo
-version: 12
+version: 13
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -26,6 +26,10 @@ items:
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 13
+    date: 2026-12-16
+    change: [fixed-false-positive, tightened]
+    notes: "internal-links v6: in a scan of a site that limits its visitors, a link the checker wasn't let ask for counts as rate-limited and not judged, as one answering 429 does; it used to make the whole item couldn't measure, hiding the links found broken. With every link rate-limited none was judged: couldn't measure, where it was met."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive
