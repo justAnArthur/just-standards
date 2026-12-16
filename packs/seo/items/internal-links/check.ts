@@ -1,4 +1,4 @@
-import { type Context, get, hostOf, type Outcome, pathOf, resolve, spread } from 'just-standards/sdk'
+import { aside, type Context, get, hostOf, type Outcome, pathOf, resolve, spread, whyUnanswered } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 import { anchorsOf } from 'just-standards/sdk/site'
 
@@ -11,26 +11,33 @@ const LOOP = 10
 /** Answers to a page behind a login, or a firewall's to the checker: the page may well be there for its visitors. */
 const GATED = [401, 403]
 
+/** What a scan didn't ask the site for, which had answered 429 and wanted a longer wait than the scan has. */
+const LIMITED = 429
+
 interface Probe {
   url: string
+  /** 0 without an answer; LIMITED also for a link the checker wasn't let ask for */
   status: number
   hops: string[]
 }
 
-/** HEAD, and GET when HEAD answers an error: some servers don't implement HEAD, or answer it differently. */
-async function request(url: string) {
+/**
+ * HEAD, and GET when HEAD answers an error: some servers don't implement HEAD, or answer it differently. A link that wasn't
+ * asked for is one of many: it is counted as rate-limited, and the others are judged (`aside`).
+ */
+async function request(url: string): Promise<{ status: number; location: string | null }> {
   try {
-    const head = await get(url, { method: 'HEAD', redirect: 'manual' })
-    if (head.status < 400) return head
+    const head = await aside(() => get(url, { method: 'HEAD', redirect: 'manual' }))
+    if (head.status < 400) return { status: head.status, location: head.headers.get('location') }
   } catch {
     // HEAD failed or isn't allowed: try GET below
   }
   try {
-    const response = await get(url, { redirect: 'manual' })
+    const response = await aside(() => get(url, { redirect: 'manual' }))
     await response.body?.cancel()
-    return response
-  } catch {
-    return undefined
+    return { status: response.status, location: response.headers.get('location') }
+  } catch (error) {
+    return { status: whyUnanswered(error) === 'refused' ? LIMITED : 0, location: null }
   }
 }
 
@@ -43,13 +50,11 @@ async function probe(url: string): Promise<Probe> {
   const host = hostOf(url)
   let current = url
   for (;;) {
-    const response = await request(current)
-    if (!response) return { url, status: 0, hops }
-    const location = response.headers.get('location')
-    if (response.status < 300 || response.status >= 400 || !location || hops.length >= LOOP) return { url, status: response.status, hops }
+    const { status, location } = await request(current)
+    if (status < 300 || status >= 400 || !location || hops.length >= LOOP) return { url, status, hops }
     current = new URL(location, current).href
     hops.push(current)
-    if (hostOf(current) !== host) return { url, status: response.status, hops }
+    if (hostOf(current) !== host) return { url, status, hops }
   }
 }
 
@@ -73,12 +78,24 @@ async function ownLinks(html: string, base: string, host: string) {
 /** A path no site has: it must answer 404 (or 410), or a broken link looks alive. */
 export const MISSING = 'standards-check-missing-page-7f3a'
 
-/** A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. */
-async function softNotFound(base: string) {
+/** What a page that isn't there answers where a broken link shows. */
+const GONE = [404, 410]
+
+/**
+ * A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. `unread` when it says
+ * neither that nor that the page is missing (a limit, a refusal, an error, no answer): whether a link that works is one
+ * isn't known then.
+ */
+async function softNotFound(base: string): Promise<{ problem?: string; unread?: { said: string; reason?: 'refused' | 'unavailable' } }> {
   const url = resolve(MISSING, base)
   const { status, hops } = await probe(url)
-  if (status === 200)
-    return `${pathOf(url)} answers 200${hops.length ? ` after ${hops.length} redirects` : ''}: a page that doesn't exist looks alive, so a broken link can't be told from a working one`
+  if (GONE.includes(status)) return {}
+  if (status !== 200) {
+    const reason = status === LIMITED || GATED.includes(status) ? 'refused' : status >= 500 ? 'unavailable' : undefined
+    return { unread: { said: status === LIMITED ? 'rate-limited (429)' : `${status || "didn't answer"}`, ...(reason ? { reason } : {}) } }
+  }
+  const after = hops.length ? ` after ${hops.length} redirects` : ''
+  return { problem: `${pathOf(url)} answers 200${after}: a page that doesn't exist looks alive, so a broken link can't be told from a working one` }
 }
 
 export default async function internalLinks(ctx: Context): Promise<Outcome> {
@@ -95,7 +112,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
 
   const checked = spread([...from.keys()], CHECKED)
   const probes = await pool(checked, CONCURRENCY, probe)
-  const limited = probes.filter(p => p.status === 429)
+  const limited = probes.filter(p => p.status === LIMITED)
   // a path on the asset's own origin, else the whole URL: http:// and the other host are part of the story
   const origin = new URL(ctx.asset.url as string).origin
   const shown = (url: string) => (new URL(url).origin === origin ? pathOf(url) : url)
@@ -104,7 +121,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const problems = probes.flatMap(({ url, status, hops }) => {
     const source = `(on ${from.get(url)})`
     if (status === 0) return [`${shown(url)} didn't answer ${source}`]
-    if (status >= 400 && status !== 429 && !GATED.includes(status))
+    if (status >= 400 && status !== LIMITED && !GATED.includes(status))
       return [`${shown(url)} → ${status}${hops.length ? ` after ${hops.length} redirects` : ''} ${source}`]
     if (hops.length >= LOOP) return [`${shown(url)} redirects ${LOOP} times or in a loop ${source}`]
     return []
@@ -112,7 +129,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const chains = probes
     .filter(({ status, hops }) => hops.length > MAX_HOPS && hops.length < LOOP && status < 400)
     .map(({ url, hops }) => `${shown(url)} → ${hops.map(shown).join(' → ')} (on ${from.get(url)})`)
-  if (soft) problems.unshift(soft)
+  if (soft.problem) problems.unshift(soft.problem)
   const notes = [
     chains.length && `${chains.length} links through a chain of redirects: ${some(chains, 2, '; ')}`,
     gated.length &&
@@ -124,6 +141,22 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   ].filter(Boolean)
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
-  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
+  const blind = soft.unread ? `the request for a page that doesn't exist: ${soft.unread.said}, not 404, so whether it has soft 404s isn't known` : ''
+  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${blind && `; ${blind}`}${also}` }
+  // a link the site didn't let the checker follow may be a broken one: no pass rests on the others
+  const unread = [
+    limited.length &&
+      `rate-limited (429): ${some(
+        limited.map(p => shown(p.url)),
+        3,
+        ', ',
+      )}`,
+    gated.length && `behind a login or a firewall: ${gated.length} of ${checked.length}`,
+    blind,
+  ]
+    .filter(Boolean)
+    .join('; ')
+  const reason = limited.length || gated.length ? 'refused' : soft.unread?.reason
+  if (unread) return { state: 'error', ...(reason ? { reason } : {}), evidence: `the links aren't all known to lead somewhere: ${unread} (${sample})${also}` }
   return { state: 'pass', evidence: `no link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}` }
 }

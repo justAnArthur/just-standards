@@ -7,6 +7,7 @@ import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
+import { splitDetector } from '../bypass.ts'
 import { scanBill, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
@@ -546,6 +547,10 @@ interface Judgement {
   outcome: Outcome
   usd?: number
 }
+/** Every string a value holds, as it is: JSON would write a line break in one as two characters more. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : []
+
 /** What stopped a check before its judge was asked: nothing was spent. */
 const unasked = (outcome: Outcome): Judgement => ({ outcome, usd: 0 })
 
@@ -558,6 +563,16 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Jud
     if ('error' in page) return unasked({ state: 'error', ...reasonOf(page.reason), evidence: `${page.url} ${page.error}` })
     pages.push(page)
   }
+
+  // blanked where the page says it in one piece (`get`); split over its markup, it is whole again in the text taken from it
+  const shows = splitDetector()
+  const telling = pages.find(page => [page.fields, ...Object.values(page.fields)].some(part => shows(textsIn(part).join(' '))))
+  if (telling)
+    return unasked({
+      state: 'error',
+      reason: 'error',
+      evidence: `${telling.url} shows its visitors their request headers, the checker's bypass secret among them, so the judge wasn't asked`,
+    })
 
   const missing = unreadable(ctx, check.pages.length, pages.length)
   if (missing) return unasked({ state: 'error', reason: 'prerequisite', evidence: missing })

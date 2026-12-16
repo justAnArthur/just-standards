@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { assertValue, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried } from './expect.ts'
+import { assertValue, bypassed, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried } from './expect.ts'
 import { setEnv } from '../env/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -102,6 +102,25 @@ describe("an asset's bypass secret", () => {
       'other/landing=',
       'other/api=',
     ])
+  })
+
+  test('a site without a secret that redirects to one with it was let in with that one: it counts for both addresses', async () => {
+    const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
+    const locked = loopback({ fetch: request => new Response('', { status: request.headers.has(CHECK_HEADER) ? 200 : 403 }) })
+    const outer = loopback({ fetch: () => Response.redirect(`http://localhost:${locked.port}/`, 302) })
+    try {
+      checkedSite(`http://localhost:${locked.port}/`, 'locked-site-secret')
+      checkedSite(`http://localhost:${outer.port}/`)
+      const address = `http://localhost:${outer.port}/`
+      expect(bypassed(address)).toBe(false)
+      expect((await get(address)).status).toBe(200)
+      expect(bypassed(address)).toBe(true)
+      expect(bypassed(`${address}other`)).toBe(false)
+    } finally {
+      restore()
+      locked.stop(true)
+      outer.stop(true)
+    }
   })
 
   test("each site gets its own asset's secret, never another site's; a site without one gets none", async () => {

@@ -14,7 +14,8 @@ import {
   videoInfo,
 } from './web/index.ts'
 import { env } from '../env/index.ts'
-import { ASKS, jittered, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
+import { blanked, blankedResponse, bypassFor, bypassNow, carrier, hasCarried, inBypass, twin } from './bypass.ts'
+import { ASKS, jittered, noteLimited, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
 
@@ -23,13 +24,6 @@ const extraHeaders = new Map<string, Record<string, string>>()
 /** Headers `get` sends with every request to `origin`, such as a preview deployment's protection bypass. */
 export function authorize(origin: string, headers: Record<string, string>) {
   extraHeaders.set(new URL(origin).origin, headers)
-}
-
-/** An origin's twin: `www.` added, or taken off. */
-const twin = (origin: string) => {
-  const url = new URL(origin)
-  url.hostname = url.hostname.startsWith('www.') ? url.hostname.slice(4) : `www.${url.hostname}`
-  return url.origin
 }
 
 /** The header a site owner's firewall rule bypasses its challenge for: its value is the asset's own `check_bypass` secret. */
@@ -65,7 +59,7 @@ export function checkedSite(url: string, secret?: string) {
 /**
  * The extra headers a request to `url` carries: what `authorize` set for its origin and, on a checked site with a
  * bypass secret, CHECK_HEADER (unless `token` is false: the browser's subresources, whose redirects it can't see before
- * they are followed).
+ * they are followed). In a scan the secret is the scan's own (`withBypass`), never one the process knows from a workspace.
  */
 export function headersFor(url: string, { token = true } = {}) {
   let origin: string
@@ -74,7 +68,7 @@ export function headersFor(url: string, { token = true } = {}) {
   } catch {
     return undefined
   }
-  const value = token ? sites.get(origin) : undefined
+  const value = !token ? undefined : inBypass() ? bypassFor(origin) : sites.get(origin)
   const extra = extraHeaders.get(origin)
   if (!value) return extra
   return { [CHECK_HEADER]: value, [VERCEL_BYPASS_HEADER]: value, ...extra }
@@ -99,8 +93,11 @@ export function alias(production: string, preview: string) {
   }
 }
 
-/** Whether any request is redirected to a preview or carries extra headers: the browser then routes every request through `local` and `headersFor`. */
-export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || [...sites.values()].some(Boolean)
+/**
+ * Whether any request is redirected to a preview or carries extra headers: the browser then routes every request through
+ * `local` and `headersFor`. A scan's own secret isn't counted: the browser adds it another way (`carryBypass`).
+ */
+export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || (!inBypass() && [...sites.values()].some(Boolean))
 
 /** Whether `url` is on a preview being checked: previews send `x-robots-tag: noindex` of their own. */
 export const isPreview = (url: string) => {
@@ -203,8 +200,12 @@ export function firewallOf(headers: Pick<Headers, 'get'>) {
   if (headers.get('x-sucuri-block')) return 'Sucuri'
 }
 
-/** Whether requests to `url` carry its site's bypass secret (CHECK_HEADER), so its firewall lets the checker through. */
-export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
+/**
+ * Whether a firewall may have let the checker in at `url` for a site's bypass secret (CHECK_HEADER): requests there carry it, or
+ * one asked for there carried it on a hop it was redirected to (`http://` to the site's `https://`, one site to another). The
+ * second is known only once it was asked for, so a check asks this after its requests.
+ */
+export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER] || hasCarried(url) || hasCarried(local(url))
 
 /**
  * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
@@ -285,6 +286,8 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
   // asked under another name (a crawler's, a phone's), the question is what that name gets: always asked, and no word on the site
   const own = !new Headers(init.headers).has('user-agent')
   const read = `${method} ${target}`
+  /** the scan's wait this request was sent again after */
+  let waited: ReturnType<NonNullable<typeof backoff>['wait']>
   for (let attempt = 0; ; attempt++) {
     run?.signal?.throwIfAborted()
     const release = await slot(origin, ahead)
@@ -306,15 +309,17 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
     // a scan waits for the site in both its lanes, then asks again; a 429 of another host it redirected to is that host's
     if (backoff?.covers(response.url || target)) {
       const limited = response.status === 429
-      if (attempt > 0 && !asksForPage) backoff.waited(limited)
+      if (waited && !asksForPage) backoff.waited(waited, limited)
       if (limited) {
-        if (retryable && attempt + 1 < ASKS && backoff.wait(response.headers, asksForPage)) {
+        waited = retryable && attempt + 1 < ASKS ? backoff.wait(response.headers, asksForPage, attempt) : undefined
+        if (waited) {
           await response.body?.cancel()
           // it has waited for its turn already
           ahead = true
           continue
         }
         if (attempt > 0) retriedHeaders.add(response.headers)
+        noteLimited()
         const refusal = { url: target, headers: response.headers, page: asksForPage, asked: attempt + 1 }
         if (retryable && own && backoff.refuse('requests', read, refusal)) await backoff.confirm('requests', () => stillRefused(backoff.url))
         return { response, ms }
@@ -498,13 +503,15 @@ async function guardRefusal(response: Response) {
 /**
  * Sends the request. Redirects are followed here, hop by hop, when the guard is on (each hop is checked) or the request
  * carries extra headers (CHECK_HEADER, a preview's bypass): fetch would carry those on to wherever the site redirects,
- * a third party included, and each hop gets only its own.
+ * a third party included, and each hop gets only its own. With a scan's secret every redirect is followed here: a later hop
+ * may be the one that gets it.
  */
 async function send(target: string, init: RequestInit) {
   const timeUp = scanRun()?.signal
   const deadline = AbortSignal.timeout(20_000)
   const signal = timeUp ? AbortSignal.any([deadline, timeUp]) : deadline
   const follows = (init.redirect ?? 'follow') === 'follow'
+  const carries = carrier(target)
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
@@ -514,7 +521,8 @@ async function send(target: string, init: RequestInit) {
       throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error
     })
     const extra = headersFor(url)
-    const manual = follows && (!!extra || !!guard.proxy)
+    if (extra?.[CHECK_HEADER]) carries()
+    const manual = follows && (!!extra || !!guard.proxy || !!bypassNow())
     const response = await guardRefusal(
       await fetch(url, {
         redirect: 'follow',
@@ -528,7 +536,7 @@ async function send(target: string, init: RequestInit) {
       }),
     )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
-    if (!next) return response
+    if (!next) return blankedResponse(response)
     await response.body?.cancel()
     if (hop >= MAX_REDIRECTS) throw marked(new Error(`${target} redirects more than ${MAX_REDIRECTS} times`), 'unavailable')
     // as fetch does: a 303, and a 301 or 302 of a POST, is followed with a GET
@@ -536,7 +544,7 @@ async function send(target: string, init: RequestInit) {
     if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
       request = { ...request, method: 'GET', body: undefined }
     }
-    url = next
+    url = blanked(next)
   }
 }
 

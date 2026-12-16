@@ -65,6 +65,7 @@
     "./contract/*": "./engine/contract/*",
     "./env": "./engine/core/env/index.ts",
     "./guard": "./engine/core/guard/index.ts",
+    "./report": "./engine/core/report/index.ts",
     "./schema": "./engine/core/workspace/schema.ts",
     "./sdk": "./engine/sdk/index.ts",
     "./sdk/checkout": "./engine/sdk/code/checkout.ts",

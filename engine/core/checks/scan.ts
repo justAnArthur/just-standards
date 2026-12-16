@@ -2,11 +2,18 @@
 // first, each result handed on as it lands. Items that load pages in a browser run beside the others, each lane fastest
 // first and held to its own limit at the site. With a time limit, what hasn't finished by then couldn't be measured. AI-judged items (`cost: model`) run on Haiku 5.5 within the daily AI budget;
 // once it is spent they return `error` with the reason `budget`, and the rest still runs.
-import { type Asset, BUNDLED_PACKS, type Business, type LoadedItem, type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
+//
+// A partial scan runs only the items it is asked for, by name or by interval, with what decides their results: the items
+// one implies or is implied by run with it, and the check of whether the site can be reached runs when the site refused
+// any. What a check reads (the crawl, the home page's features and jurisdiction, a visit) is read when the first check
+// asks for it and shared from then on (`runMemory`), so an item alone reads what it would read beside all the others.
+import { type Asset, BUNDLED_PACKS, type Business, type Interval, type LoadedItem, type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
 import { type AiBudget, budgetFromEnv } from './budget.ts'
-import { type CellState, checkCell, resultFor, type Tally, tally } from './cells.ts'
+import { type CellState, checkCell, resultFor, SelectionError, type Tally, tally } from './cells.ts'
+import { checkedSite } from './expect.ts'
 import { jurisdictionOf, type JurisdictionFound } from './features.ts'
 import { scannable } from '../guard/index.ts'
+import { blankedAll, withBypass } from './bypass.ts'
 import { Bill, inScan, ScanRun } from './scan-run.ts'
 import { hostOf } from './web/index.ts'
 
@@ -25,20 +32,86 @@ const WIND_DOWN_MS = 2000
 const KIND_RANK: Record<LoadedItem['check']['kind'], number> = { dns: 0, http: 1, script: 2, crawl: 3, repo: 3, github: 3, browser: 4, psi: 5, ai: 6 }
 const rankOf = (item: LoadedItem) => KIND_RANK[item.check.kind] + (item.cost === 'model' ? 10 : 0)
 
-/** The items an anonymous scan runs, fastest first: anonymous, for websites, never an intrusive probe; each once. */
-export function scanItems(packs: Map<string, LoadedPack>): LoadedItem[] {
+/** Whether the site's owner has to agree first: an intrusive probe, or an item for saved sites only. */
+export const needsOwner = (item: LoadedItem) => item.runs_on === 'site' || item.intrusive
+
+/** Every item that can be checked with a site's URL alone, fastest first, each once; some only when its owner agreed (`needsOwner`). */
+export function urlItems(packs: Map<string, LoadedPack>): LoadedItem[] {
   const seen = new Set<string>()
   return [...packs.values()]
     .flatMap(pack => pack.entries)
     .filter(item => {
-      if (seen.has(item.key) || item.runs_on !== 'anonymous' || !item.applies_to.includes('website') || item.intrusive) return false
+      if (seen.has(item.key) || (item.runs_on !== 'anonymous' && item.runs_on !== 'site') || !item.applies_to.includes('website')) return false
       seen.add(item.key)
       return true
     })
     .sort((a, b) => rankOf(a) - rankOf(b) || a.key.localeCompare(b.key))
 }
 
-export interface ScanOptions {
+/** The items an anonymous scan runs, fastest first: anonymous, for websites, never an intrusive probe; each once. */
+export const scanItems = (packs: Map<string, LoadedPack>) => urlItems(packs).filter(item => !needsOwner(item))
+
+/** Which items a partial scan runs: the named ones and those of the intervals, together. With neither, the scan is a full one. */
+export interface ScanSelection {
+  /** item keys, an item's old ones included */
+  items?: string[]
+  /** every item the full scan runs that is re-checked this often */
+  intervals?: Interval[]
+  /** The site's owner agreed to the named items that need it: an intrusive probe, or an item for saved sites only. */
+  ownerAgreed?: boolean
+}
+
+/** Whether the selection asks for a partial scan. */
+const isPartial = ({ items, intervals }: ScanSelection) => items !== undefined || intervals !== undefined
+
+/** Why a scan can't run the item named `key`, which isn't one of `urlItems`. */
+function unfit(packs: Map<string, LoadedPack>, key: string) {
+  const item = [...packs.values()].flatMap(pack => pack.entries).find(entry => entry.key === key || entry.aliases.includes(key))
+  if (!item) return `there is no item ${key}`
+  if (!item.applies_to.includes('website')) return `${key} isn't for websites`
+  return item.runs_on === 'source' ? `${key} reads the site's repo, and a scan has only its URL` : `${key} doesn't say it runs on a scan (runs_on)`
+}
+
+/**
+ * The items with every one an `implies` ties to them, both ways: met, a stricter item makes the looser one not applicable,
+ * so neither has its full-scan result without the other.
+ */
+function withImplied(chosen: LoadedItem[], all: LoadedItem[]) {
+  const kept = new Set(chosen)
+  // a Set is walked to its end, what is added on the way included
+  for (const item of kept) for (const other of all) if (item.implies.includes(other.key) || other.implies.includes(item.key)) kept.add(other)
+  return all.filter(item => kept.has(item))
+}
+
+/**
+ * The items a scan with this selection runs. A name that can't be run is an error, never left out: a host would take the
+ * item for checked.
+ */
+export function selectItems(packs: Map<string, LoadedPack>, selection: ScanSelection = {}): LoadedItem[] {
+  if (!isPartial(selection)) return scanItems(packs)
+  const { items: names = [], intervals = [], ownerAgreed } = selection
+  const all = urlItems(packs)
+  const problems: string[] = []
+  const named = names.flatMap(name => {
+    const item = all.find(entry => entry.key === name) ?? all.find(entry => entry.aliases.includes(name))
+    if (!item) problems.push(unfit(packs, name))
+    else if (needsOwner(item) && !ownerAgreed) problems.push(`${name} needs the agreement of the site's owner (--owner-agreed, ownerAgreed)`)
+    return item ?? []
+  })
+  if (problems.length) throw new SelectionError(`the scan can't run every item asked for: ${problems.join('; ')}`)
+  const due = all.filter(item => !needsOwner(item) && item.interval && intervals.includes(item.interval))
+  const chosen = [...new Set([...named, ...due])]
+  if (!chosen.length) throw new SelectionError('the scan is asked for no item: name one, or an interval that has some')
+  return withImplied(
+    chosen,
+    all.filter(item => !needsOwner(item) || chosen.includes(item)),
+  )
+}
+
+/** The item that says whether the site lets the checker in: what a refused result is read with. */
+const REACHABLE = 'ai-visibility/reachable'
+
+export interface ScanOptions extends ScanSelection {
   /** each result, as it lands */
   onResult?: (result: Result) => void
   /** the daily AI budget: STANDARDS_AI_DAILY_USD and STANDARDS_AI_LEDGER when not given */
@@ -50,6 +123,13 @@ export interface ScanOptions {
    * and each one that hasn't finished is a result that couldn't be measured. The summary follows within a few seconds.
    */
   maxSeconds?: number
+  /** Say in the v1 result what it covers (`coverage`) for a full scan too: for a host that joins its result with others. */
+  coverage?: boolean
+  /**
+   * The secret the site's firewall lets the checker through for, sent as `x-standards-check` and
+   * `x-vercel-protection-bypass` to the site's own origin over HTTPS and nowhere else, and blanked in all the scan returns.
+   */
+  bypass?: string
 }
 
 export interface ScanSummary {
@@ -67,6 +147,8 @@ export interface ScanSummary {
   /** items that hadn't finished when the scan's time ran out */
   unfinished: string[]
   jurisdiction?: JurisdictionFound
+  /** the v1 result says what it covers: a partial scan, or one asked to */
+  coverage?: true
   results: Result[]
 }
 
@@ -102,7 +184,7 @@ export async function within(up: Promise<unknown>, url: string) {
   return found ?? new URL(url).href
 }
 
-/** Scans `url` with every anonymous item: results handed to `onResult` as they land, the summary at the end. */
+/** Scans `url` with every anonymous item, or those asked for: results handed to `onResult` as they land, the summary at the end. */
 export async function scan(url: string, options: ScanOptions = {}): Promise<ScanSummary> {
   const { maxSeconds } = options
   if (maxSeconds !== undefined && !(maxSeconds >= 0 && maxSeconds <= MAX_SECONDS))
@@ -117,9 +199,23 @@ export async function scan(url: string, options: ScanOptions = {}): Promise<Scan
 
 async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: string, options: ScanOptions): Promise<ScanSummary> {
   const started_at = new Date().toISOString()
-  const target = await (limit ? within(limit.up, url) : scannable(url))
   const packs = options.packs ?? (await loadPacks([BUNDLED_PACKS]))
-  const items = scanItems(packs)
+  const items = selectItems(packs, options)
+  const target = await (limit ? within(limit.up, url) : scannable(url))
+  return withBypass(target, options.bypass, () => scanItemsOf(target, { partial: isPartial(options) || undefined, limit, packs, items, started_at }, options))
+}
+
+interface Scanning {
+  partial?: true
+  limit?: ReturnType<typeof timeLimit>
+  packs: Map<string, LoadedPack>
+  items: LoadedItem[]
+  started_at: string
+}
+
+async function scanItemsOf(target: string, { partial, limit, packs, items, started_at }: Scanning, options: ScanOptions): Promise<ScanSummary> {
+  // before the first read of it: its pacing, its retries and its secret are then the same whichever item reads first
+  checkedSite(target)
   const asset: Asset = { id: 'site', kind: 'website', url: target }
   const business: Business = { id: 'scan', name: hostOf(target), assets: [asset], packs: [...packs.keys()], waivers: [] }
   const ai = { model: SCAN_MODEL, budget: options.budget ?? budgetFromEnv() }
@@ -147,29 +243,37 @@ async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: 
   const lane = async (queue: LoadedItem[]) => {
     const worker = async () => {
       for (let item = queue.shift(); item; item = queue.shift()) {
-        const result = await measure(item)
+        const result = blankedAll(await measure(item))
         results.push(result)
         options.onResult?.(result)
       }
     }
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker))
   }
-  await Promise.all([lane(items.filter(item => !loadsPages(item))), lane(items.filter(loadsPages))])
+  const lanes = (queue: LoadedItem[]) => Promise.all([lane(queue.filter(item => !loadsPages(item))), lane(queue.filter(loadsPages))])
+  await lanes(items.filter(item => !item.intrusive))
+  // read from the home page the checks read; with the time up and no home page read, unknown
+  const detecting = inScan(run, () => jurisdictionOf(asset))
+  const detected = await (limit ? Promise.race([detecting, limit.gone.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
+  const jurisdiction = detected && blankedAll(detected)
+  // what the site refused is read with what it answers the checker at its door, which a full scan always has; so is a
+  // measure that failed without saying why where the home page couldn't be read either
+  const turnedAway = ({ state, reason }: Result) => state === 'error' && (reason === 'refused' || (!reason && !detected))
+  if (partial && results.some(turnedAway)) await lanes(scanItems(packs).filter(item => item.key === REACHABLE && !items.includes(item)))
+  // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
+  await lanes(items.filter(item => item.intrusive))
 
   // a stricter item that is met makes the looser ones it implies not applicable
   const met = new Set(results.filter(result => result.state === 'pass').map(result => result.item))
   const implied_by = Object.fromEntries(items.filter(item => met.has(item.key)).flatMap(item => item.implies.map(key => [key, item.key])))
   const states = results.map((result): CellState => (implied_by[result.item] ? 'na' : result.state))
-  const byKey = new Map(items.map(item => [item.key, item]))
+  const byKey = new Map(urlItems(packs).map(item => [item.key, item]))
   const manual = results.flatMap(result => {
     const item = byKey.get(result.item)!
     if (result.state === 'manual') return [{ item: item.key, title: item.title, look_at: [result.evidence, ...(item.manual ?? [])] }]
     if (result.state === 'pass' && item.manual) return [{ item: item.key, title: item.title, look_at: item.manual }]
     return []
   })
-  // read from the home page the checks read; with the time up and no home page read, unknown
-  const detecting = inScan(run, () => jurisdictionOf(asset))
-  const jurisdiction = await (limit ? Promise.race([detecting, limit.gone.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
   return {
     url: target,
     started_at,
@@ -179,6 +283,7 @@ async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: 
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
     unfinished,
     ...(jurisdiction ? { jurisdiction } : {}),
+    ...(partial || options.coverage ? { coverage: true as const } : {}),
     results,
   }
 }

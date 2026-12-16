@@ -29,7 +29,44 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
+- `coverage` (additive to v1, optional): only on a result that isn't one full scan: a partial scan's (`--item`, `--interval`), a full one's asked
+  to say it (`--coverage`), and one joined from several (`joinResults` in `just-standards/report`). A plain full scan's result never has it. `Coverage` in `just-standards/report`
+  is its zod schema:
+  - `items`: every item with a result here, the not applicable ones included, by key: `checked_at`, the item's `version` then (absent
+    for one from a full scan's result, which doesn't say) and `needs_owner` for one that ran because the site's owner agreed to it.
+  - `not_checked`: the rest of the standard, in no count and no list: `item`, `title`, `area`, `severity`, `version`, `interval` (how
+    often it is re-checked), `needs_owner` (it runs only when named, with the owner's agreement), and in a joined result `changed`:
+    it was checked, but its check has changed since, so that result no longer counts.
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
+
+## A result that isn't one full scan
+
+A partial scan has the same shape, with the findings of the items that ran; its label says "partly checked against just-standards v1 on
+{date}". An item that decides another's result runs with it and is in the result too.
+
+`joinResults(results)` makes one valid v1 result of several, of different dates, full or partial: each item's newest. The standard is the
+newest result's: an item it no longer has is dropped; one nobody checked yet, or whose check has changed since, is in
+`coverage.not_checked`. A full scan's result without `coverage` doesn't say which version of each check ran: its findings are kept
+until checked again, have no `version` in `coverage.items`, and it can only be the oldest of those joined. A host that will join a full scan asks for it with `--coverage`. Then
+
+- `checked_at` is the oldest date in the result, so nothing in it is older than it says. Each finding has its own `checked_at`, and
+  `coverage.items` has every item's, the not applicable ones included.
+- `standard.label` names both days when they differ ("checked against just-standards v1 between {date} and {date}"), and starts with
+  "partly checked" while something isn't checked yet. Items that need the owner's agreement are no gap.
+- `summary` and `areas` count the findings in the result, whatever their dates. What isn't checked yet is in no count.
+- `jurisdiction` is the newest scan's that could read the home page.
+
+Scans that overlap an upgrade of the engine: a result of an older version of a check never replaces one of a newer version, whichever
+ended last, and the standard is that of the newest result no other has a newer version of a check than. Only an upgrade that adds or
+removes items and changes no check can't be told this way: then the result that ended last decides.
+
+`joinResults` throws `JoinError` for results it can't join: none, of different sites, of another contract or standard, that aren't of this shape, a full scan's without
+`coverage` newer than one that has it, or with a date that can't be read. A date more than five minutes ahead of now (its second argument, the present when left out) is refused too: it would
+win over every later scan until then.
+
+Upgrade step for a strict reader: add `coverage: Coverage.optional()` (from `just-standards/report`) before you ask for a partial scan or
+`--coverage`, or join results. Until then nothing changes: no plain full scan has the key. A reader that ignores unknown keys shows a joined result rightly, with
+fewer items and the older date; it doesn't say which items are missing.
 
 This scan happens to have no `manual` or `couldnt_measure` finding; designs must still show both states.

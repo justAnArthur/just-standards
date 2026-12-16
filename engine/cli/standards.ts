@@ -11,7 +11,11 @@ import {
   closeBrowser,
   notApplicable,
   runCheck,
+  BypassError,
   scan,
+  type ScanSelection,
+  selectItems,
+  withBypass,
   MAX_SECONDS,
   within,
   scannable,
@@ -26,6 +30,7 @@ import {
   ConfigError,
   expandHome,
   initWorkspace,
+  Interval,
   BUNDLED_PACKS,
   loadPacks,
   loadWorkspace,
@@ -84,7 +89,7 @@ import {
   type Scored,
   visible,
 } from '../core/shortcuts/index.ts'
-import { env } from '../core/env/index.ts'
+import { env, secretFromEnv, secretVar } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
 
@@ -116,6 +121,15 @@ const USAGE = `standards <command> [options]
                                      --max-seconds <n>: the most it takes, screenshots included (they get 15 % of it); a check not finished by then
                                      couldn't be measured, and the whole result still comes within a few seconds
                                      (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
+        --item <pack/item>…          only these items, with what decides their results; one that can't run is refused
+        --interval daily|weekly|monthly…
+                                     only the items re-checked this often; with --item, both. The result says what it
+                                     covers ("coverage"), and joinResults (just-standards/report) joins several into one
+        --coverage                   say what the result covers for a full scan too: needed to join it with later ones
+        --owner-agreed               the site's owner agreed to the named items that need it: an intrusive probe
+                                     (security/exposed-files), or an item for saved sites only
+        --check-bypass               send the site's own firewall secret, read from STANDARDS_SECRET_CHECK_BYPASS, to the site
+                                     (its host, with and without www., over HTTPS only) and to nobody else
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
   sources                            read every source the items cite and compare with their pack's sources.lock.json
@@ -189,9 +203,16 @@ const { values: flags, positionals } = parseArgs({
     stream: { type: 'boolean' },
     screenshot: { type: 'string' },
     'max-seconds': { type: 'string' },
+    interval: { type: 'string', multiple: true },
+    coverage: { type: 'boolean' },
+    'owner-agreed': { type: 'boolean' },
+    'check-bypass': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
   },
 })
+
+/** Options of `scan` that no other command reads. */
+const SCAN_ONLY = ['interval', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot'] as const
 
 const json = flags.json || !process.stdout.isTTY
 const tty = process.stdout.isTTY
@@ -327,6 +348,10 @@ async function main() {
   const [command, ...rest] = positionals
   if (flags.help || !command) return console.log(USAGE)
   const dir = flags.workspace ?? env().STANDARDS_WORKSPACE ?? process.cwd()
+
+  // an option that does nothing here would leave its caller thinking it did
+  const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
+  if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {
@@ -652,20 +677,48 @@ function scanLimit() {
   return { left, up, shots: () => AbortSignal.any([controller.signal, AbortSignal.timeout(Math.min(left(), seconds * 1000 * SHOTS_SHARE))]) }
 }
 
+/** `--item`, `--interval` and `--owner-agreed`. */
+function scanSelection(): ScanSelection {
+  const intervals = flags.interval?.map(given => {
+    const interval = Interval.safeParse(given)
+    if (!interval.success) throw new RunError(`--interval is ${Interval.options.join(', ')}, not "${given}"`)
+    return interval.data
+  })
+  return { ...(flags.item ? { items: flags.item } : {}), ...(intervals ? { intervals } : {}), ownerAgreed: flags['owner-agreed'] }
+}
+
+/** The name of the secret `--check-bypass` sends, as an asset's `check_bypass` would name it. */
+const BYPASS = 'check-bypass'
+
+/** The site's firewall secret, from the environment only: an argument is there for every user of the machine to read. */
+function scanBypass() {
+  if (!flags['check-bypass']) return undefined
+  const secret = secretFromEnv(BYPASS)
+  if (!secret) throw new RunError(`--check-bypass reads the site's secret from ${secretVar(BYPASS)}, which isn't set`)
+  return secret
+}
+
 /**
- * The anonymous scan of a URL. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
+ * The anonymous scan of a URL, or of some of its items. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
  * (engine/contract/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
  * each result as it lands, then "X of Y met" and what needs a person.
  */
 async function scanUrl(url: string | undefined) {
-  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>]')
+  if (!url)
+    throw new RunError(
+      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--owner-agreed] [--check-bypass]',
+    )
+  const selection = scanSelection()
+  const bypass = scanBypass()
+  const packs = await loadPacks([BUNDLED_PACKS])
+  // said before anything is asked of the site or of its name
+  selectItems(packs, selection)
   const limit = scanLimit()
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
   await (limit ? within(limit.up, url) : scannable(url)).catch(error => {
     throw new RunError((error as Error).message)
   })
   if (!json) console.log(`\n${url}`)
-  const packs = await loadPacks([BUNDLED_PACKS])
   const onResult = json ? (flags.stream ? (result: Result) => line({ type: 'result', ...result }) : undefined) : printResult
   try {
     // the screenshots first, in two page loads of their own (the scan's checks load the page again). One that can't be
@@ -676,11 +729,19 @@ async function scanUrl(url: string | undefined) {
       await mkdir(flags.screenshot, { recursive: true })
       const signal = limit?.shots()
       for (const viewport of ['desktop', 'mobile'] as const) {
-        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`), signal)
+        const path = join(flags.screenshot, `${viewport}.jpg`)
+        const shot = await withBypass(url, bypass, () => capture(url, viewport, path, signal))
         if (!shot.written) console.error(`no ${viewport} screenshot: ${shot.reason}`)
       }
     }
-    const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}), ...(limit ? { maxSeconds: limit.left() / 1000 } : {}) })
+    const summary = await scan(url, {
+      packs,
+      ...selection,
+      bypass,
+      coverage: flags.coverage,
+      ...(onResult ? { onResult } : {}),
+      ...(limit ? { maxSeconds: limit.left() / 1000 } : {}),
+    })
     if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
     const { met, of, manual, error } = summary.tally
     console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)
@@ -723,7 +784,8 @@ main().catch(error => {
     error instanceof SourceError ||
     error instanceof PromptError ||
     error instanceof RunError ||
-    error instanceof SelectionError
+    error instanceof SelectionError ||
+    error instanceof BypassError
   ))
     throw error
   console.error(error.message)
