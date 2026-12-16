@@ -63,6 +63,45 @@ test('junk: a catch-all route answering 200 for every path fails', async () => {
   expect(outcome.evidence).toContain(`/${MISSING} answers 200: a page that doesn't exist looks alive`)
 })
 
+test('junk: links behind a login or a firewall are no pass, though the others work', async () => {
+  const many = Array.from({ length: 29 }, (_, i) => `/shut-${i}`)
+  for (const [status, shut] of [
+    [403, many],
+    [401, ['/shut-0']],
+  ] as const) {
+    const gated = site(
+      { '/': html('', links('/a', ...shut)), '/a': html('', ''), ...Object.fromEntries(shut.map(path => [path, () => new Response('no', { status })])) },
+      ['/'],
+    )
+    try {
+      const outcome = await internalLinks(gated.ctx())
+      expect([outcome.state, outcome.reason]).toEqual(['error', 'refused'])
+      expect(outcome.evidence).toContain(`behind a login or a firewall: ${shut.length} of ${shut.length + 1}`)
+    } finally {
+      gated.server.stop(true)
+    }
+  }
+})
+
+test("junk: a page that doesn't exist must answer 404 or 410 for links to pass: an error, a refusal or no answer tells nothing", async () => {
+  const answers: [() => Response, string, string | undefined][] = [
+    [() => new Response('gone', { status: 410 }), 'pass', undefined],
+    [() => new Response('boom', { status: 500 }), 'error', 'unavailable'],
+    [() => new Response('no', { status: 403 }), 'error', 'refused'],
+    [() => new Response('no', { status: 400 }), 'error', undefined],
+    [() => new Response(null, { status: 302, headers: { location: 'https://elsewhere.test/' } }), 'error', undefined],
+  ]
+  for (const [answer, state, reason] of answers) {
+    const odd = site({ '/': html('', links('/a')), '/a': html('', ''), [`/${MISSING}`]: answer }, ['/'])
+    try {
+      const outcome = await internalLinks(odd.ctx())
+      expect([outcome.state, outcome.reason]).toEqual([state, reason] as [typeof outcome.state, typeof outcome.reason])
+    } finally {
+      odd.server.stop(true)
+    }
+  }
+})
+
 test('a page without internal links is not applicable, not a pass', async () => {
   expect(await internalLinks(lonely.ctx())).toEqual({ state: 'na', evidence: 'no internal links on 1 pages' })
 })

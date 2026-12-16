@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { get, getPage, local, sameUrl, Withheld, whyUnanswered } from '../expect.ts'
+import { get, getPage, local, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
 import { aside, runMemory } from '../scan-run.ts'
-import type { CouldntMeasureReason } from '../../workspace/index.ts'
+import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
 const CHILD_SITEMAPS = 5
@@ -278,21 +278,32 @@ interface LeftOut {
   elsewhere: Map<string, string>
   /** how many pages of its crawl a scan didn't ask for */
   unasked: number
+  /** the crawled pages, the home page aside, whose request the site's limit or firewall answered instead, by path */
+  limited: Set<string>
 }
 /** While a check runs: what its sample of pages lacks. */
 const leftOut = new AsyncLocalStorage<LeftOut>()
 
 /**
  * Runs a check, then says in its evidence what its sample of crawled pages lacks: those that redirect to another host, and
- * how many weren't asked for. A page dropped without a word would read as one the check judged.
+ * those the site didn't let the checker read (answered 429 or a firewall's challenge, or not asked for after that). A page
+ * dropped without a word would read as one the check judged. Those unread may be the ones that don't meet the standard: no
+ * pass rests on the others, so it becomes couldn't measure; what fails without them fails.
  */
-export async function noteLeftOut<T extends { evidence: string }>(run: () => Promise<T>): Promise<T> {
-  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0 }
+export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome> {
+  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0, limited: new Set() }
   let outcome = await leftOut.run(lacks, run)
   if (lacks.unasked) {
     const pages = lacks.unasked === 1 ? "1 page wasn't asked for" : `${lacks.unasked} pages weren't asked for`
     outcome = { ...outcome, evidence: `${outcome.evidence}; ${pages}: the site had answered 429` }
   }
+  if (lacks.limited.size) {
+    const [first, ...more] = lacks.limited
+    const pages = more.length ? `${first} and ${more.length} more pages` : first
+    outcome = { ...outcome, evidence: `${outcome.evidence}; the site turned the checker away from ${pages} (429 or a challenge), not read` }
+  }
+  if (outcome.state === 'pass' && (lacks.unasked || lacks.limited.size))
+    outcome = { ...outcome, state: 'error', reason: 'refused', evidence: `not every page could be read: ${outcome.evidence}` }
   const left = lacks.elsewhere
   if (!left.size) return outcome
   const which = [...left]
@@ -358,7 +369,10 @@ const crawls = runMemory<Page[]>()
 export async function crawl(base: string, count = 20) {
   const pages = await crawls(`${base} ${count}`, () => crawlFresh(base, count))
   const lacks = leftOut.getStore()
-  if (lacks) lacks.unasked = Math.max(lacks.unasked, unasked.get(pages) ?? 0)
+  if (lacks) {
+    lacks.unasked = Math.max(lacks.unasked, unasked.get(pages) ?? 0)
+    for (const page of pages.slice(1)) if (turnedAway(page)) lacks.limited.add(pathOf(page.url))
+  }
   return pages
 }
 

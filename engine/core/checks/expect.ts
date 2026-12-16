@@ -14,7 +14,7 @@ import {
   videoInfo,
 } from './web/index.ts'
 import { env } from '../env/index.ts'
-import { blanked, blankedResponse, bypassFor, bypassNow, inBypass, twin } from './bypass.ts'
+import { blanked, blankedResponse, bypassFor, bypassNow, carrier, hasCarried, inBypass, twin } from './bypass.ts'
 import { ASKS, jittered, noteLimited, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
@@ -200,8 +200,12 @@ export function firewallOf(headers: Pick<Headers, 'get'>) {
   if (headers.get('x-sucuri-block')) return 'Sucuri'
 }
 
-/** Whether requests to `url` carry its site's bypass secret (CHECK_HEADER), so its firewall lets the checker through. */
-export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
+/**
+ * Whether a firewall may have let the checker in at `url` for a site's bypass secret (CHECK_HEADER): requests there carry it, or
+ * one asked for there carried it on a hop it was redirected to (`http://` to the site's `https://`, one site to another). The
+ * second is known only once it was asked for, so a check asks this after its requests.
+ */
+export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER] || hasCarried(url) || hasCarried(local(url))
 
 /**
  * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
@@ -512,6 +516,7 @@ async function send(target: string, init: RequestInit) {
   const deadline = AbortSignal.timeout(20_000)
   const signal = timeUp ? AbortSignal.any([deadline, timeUp]) : deadline
   const follows = (init.redirect ?? 'follow') === 'follow'
+  const carries = carrier(target)
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
@@ -521,6 +526,7 @@ async function send(target: string, init: RequestInit) {
       throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error
     })
     const extra = headersFor(url)
+    if (extra?.[CHECK_HEADER]) carries()
     const manual = follows && (!!extra || !!guard.proxy || !!bypassNow() || hasCredentials(request.headers))
     const response = await guardRefusal(
       await fetch(url, {

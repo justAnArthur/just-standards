@@ -286,7 +286,15 @@ test('--max-seconds holds when the name lookup hangs: nothing is asked, and ever
 }, 120_000)
 
 test('an option of scan alone is refused by every other command, not ignored', async () => {
-  for (const option of [['--interval', 'daily'], ['--coverage'], ['--owner-agreed'], ['--check-bypass']]) {
+  for (const option of [
+    ['--interval', 'daily'],
+    ['--coverage'],
+    ['--owner-agreed'],
+    ['--check-bypass'],
+    ['--max-seconds', '5'],
+    ['--stream'],
+    ['--screenshot', 'shots'],
+  ]) {
     const proc = Bun.spawn(['bun', CLI, 'check', ...option, '--workspace', tmpdir()], { stdout: 'pipe', stderr: 'pipe' })
     expect(await proc.exited).toBe(1)
     expect(await new Response(proc.stderr).text()).toBe(`${option[0]} is for standards scan, not standards check\n`)

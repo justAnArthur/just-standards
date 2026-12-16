@@ -214,7 +214,7 @@ const { values: flags, positionals } = parseArgs({
 })
 
 /** Options of `scan` that no other command reads. */
-const SCAN_ONLY = ['interval', 'coverage', 'owner-agreed', 'check-bypass'] as const
+const SCAN_ONLY = ['interval', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot'] as const
 
 const json = flags.json || !process.stdout.isTTY
 const tty = process.stdout.isTTY

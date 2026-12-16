@@ -396,9 +396,42 @@ describe('a site that limits its visitors', () => {
       for (const path of ['/p0', '/p1']) await (await get(url + path)).body?.cancel()
       return checkCell(business, { asset, item: item! })
     })
-    expect(result.state).toBe('pass')
-    expect(result.evidence).toBe("2 pages (the home page, 1 from the sitemap); 2 pages weren't asked for: the site had answered 429")
+    // no pass rests on the pages that were read
+    expect([result.state, result.reason]).toEqual(['error', 'refused'])
+    expect(result.evidence).toBe(
+      "not every page could be read: 2 pages (the home page, 1 from the sitemap); 2 pages weren't asked for: the site had answered 429",
+    )
   })
+
+  test('a check of the crawl passes on no part of it: pages answered 429 are named, and what fails without them fails', async () => {
+    const titled = (title: string) => () =>
+      new Response(`<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1></body></html>`, {
+        headers: { 'content-type': 'text/html' },
+      })
+    const checked = async (limited: string[], others: typeof routes = {}) => {
+      routes = {
+        '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`),
+        '/sitemap.xml': () => new Response(`<urlset>${['/p0', '/p1', '/p2'].map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`),
+        '/': titled('Car hire in Bratislava from Acme'),
+        ...Object.fromEntries(['/p0', '/p1', '/p2'].map((path, i) => [path, titled(`Car number ${i + 1} for hire in Bratislava`)])),
+        ...others,
+        ...Object.fromEntries(limited.map(path => [path, () => refuse(0)])),
+      }
+      const item = [...(await bundled('seo/titles')).values()].flatMap(pack => pack.entries)[0]!
+      // a run of its own: a crawl is read once a run
+      return inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), () => {
+        checkedSite(url)
+        return checkCell(business, { asset, item })
+      })
+    }
+    expect((await checked([])).state).toBe('pass')
+    const limited = await checked(['/p0', '/p2'])
+    expect([limited.state, limited.reason]).toEqual(['error', 'refused'])
+    expect(limited.evidence).toContain('turned the checker away from /p0 and 1 more pages (429 or a challenge)')
+    const untitled = () =>
+      new Response('<!doctype html><html lang="en"><head></head><body><h1>Cars</h1></body></html>', { headers: { 'content-type': 'text/html' } })
+    expect((await checked(['/p0'], { '/p1': untitled })).state).toBe('fail')
+  }, 30_000)
 
   describe('seo/internal-links', () => {
     const links = async (hrefs: string[], limited: string[], others: typeof routes = {}) => {

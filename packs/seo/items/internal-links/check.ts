@@ -78,15 +78,22 @@ async function ownLinks(html: string, base: string, host: string) {
 /** A path no site has: it must answer 404 (or 410), or a broken link looks alive. */
 export const MISSING = 'standards-check-missing-page-7f3a'
 
+/** What a page that isn't there answers where a broken link shows. */
+const GONE = [404, 410]
+
 /**
- * A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. `unread` when the site
- * limited the checker instead of answering: whether a working link is one isn't known then.
+ * A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. `unread` when it says
+ * neither that nor that the page is missing (a limit, a refusal, an error, no answer): whether a link that works is one
+ * isn't known then.
  */
-async function softNotFound(base: string): Promise<{ problem?: string; unread?: true }> {
+async function softNotFound(base: string): Promise<{ problem?: string; unread?: { said: string; reason?: 'refused' | 'unavailable' } }> {
   const url = resolve(MISSING, base)
   const { status, hops } = await probe(url)
-  if (status === LIMITED) return { unread: true }
-  if (status !== 200) return {}
+  if (GONE.includes(status)) return {}
+  if (status !== 200) {
+    const reason = status === LIMITED || GATED.includes(status) ? 'refused' : status >= 500 ? 'unavailable' : undefined
+    return { unread: { said: status === LIMITED ? 'rate-limited (429)' : `${status || "didn't answer"}`, ...(reason ? { reason } : {}) } }
+  }
   const after = hops.length ? ` after ${hops.length} redirects` : ''
   return { problem: `${pathOf(url)} answers 200${after}: a page that doesn't exist looks alive, so a broken link can't be told from a working one` }
 }
@@ -134,9 +141,9 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   ].filter(Boolean)
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
-  const blind = soft.unread ? `the site rate-limited (429) the request for a page that doesn't exist, so whether it has soft 404s isn't known` : ''
+  const blind = soft.unread ? `the request for a page that doesn't exist: ${soft.unread.said}, not 404, so whether it has soft 404s isn't known` : ''
   if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${blind && `; ${blind}`}${also}` }
-  // a link the site didn't answer for may be a broken one: no pass rests on the others
+  // a link the site didn't let the checker follow may be a broken one: no pass rests on the others
   const unread = [
     limited.length &&
       `rate-limited (429): ${some(
@@ -144,12 +151,12 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
         3,
         ', ',
       )}`,
+    gated.length && `behind a login or a firewall: ${gated.length} of ${checked.length}`,
     blind,
   ]
     .filter(Boolean)
     .join('; ')
-  if (unread) return { state: 'error', reason: 'refused', evidence: `the links aren't all known to lead somewhere: ${unread} (${sample})${also}` }
-  // all behind a login or a firewall: none was judged
-  if (gated.length === checked.length) return { state: 'error', reason: 'refused', evidence: `no internal link could be followed (${sample})${also}` }
+  const reason = limited.length || gated.length ? 'refused' : soft.unread?.reason
+  if (unread) return { state: 'error', ...(reason ? { reason } : {}), evidence: `the links aren't all known to lead somewhere: ${unread} (${sample})${also}` }
   return { state: 'pass', evidence: `no link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}` }
 }

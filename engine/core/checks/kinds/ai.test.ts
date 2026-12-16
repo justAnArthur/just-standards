@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs'
 import { chmod, mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { withBypass } from '../bypass.ts'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env, setEnv } from '../../env/index.ts'
@@ -515,6 +516,24 @@ describe('ai check against a page that talks to the judge', () => {
       })
     } finally {
       restore()
+    }
+  })
+
+  test('a page that shows the bypass secret split by a line break, written as one or as an escape, reaches no judge', async () => {
+    const secret = '5ecre7ForTheFirewall0123456789ab'
+    const [start, end] = [secret.slice(0, 11), secret.slice(11, 22)]
+    for (const body of [`<h1>Cars</h1><pre>${start}\n${end}</pre>`, `<h1>Cars</h1><script type="application/ld+json">{"name":"${start}\\n${end}"}</script>`]) {
+      const shown = Bun.serve({ port: 0, fetch: () => new Response(page(body), { headers: { 'content-type': 'text/html' } }) })
+      await rm(join(dir, 'prompt.txt'), { force: true })
+      try {
+        const asked = { ...ctx(), asset: { ...ctx().asset, url: shown.url.href } }
+        const outcome = await withBypass(shown.url.href, secret, () => ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, asked))
+        expect(outcome.state).toBe('error')
+        expect(outcome.evidence).toContain("so the judge wasn't asked")
+        expect(await Bun.file(join(dir, 'prompt.txt')).exists()).toBe(false)
+      } finally {
+        shown.stop(true)
+      }
     }
   })
 

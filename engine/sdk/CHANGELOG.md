@@ -35,6 +35,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - In a scan of a site that limits its visitors: a check's own `reason` is kept when it was also kept from asking; a `Retry-After` that
   proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
   crawl's evidence says how many pages weren't asked for.
+- **A check that read a crawl doesn't pass when the site turned the checker away from some of its pages** (a 429 or a firewall's challenge, or
+  pages not asked for after one): it is `error` with the reason `refused` and names them, in `standards check` too. What fails without them
+  still fails.
+- **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
+  to. Ask it after the check's requests.
 - **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
 - **`get`** drops a request's `authorization`, `cookie` and `proxy-authorization` at a redirect to another origin, as a browser's fetch does.
 - `ctx.ai.model` is optional: without it, each check's own model judges.

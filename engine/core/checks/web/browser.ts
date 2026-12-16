@@ -10,7 +10,7 @@ import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, sta
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
-import { blanker, bypassNow, detector, unsplit } from '../bypass.ts'
+import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -431,10 +431,10 @@ const STOPPED = 'stopped: its time ran out'
  * Chromium and sent with it. Not by Playwright's routing, which carries a request's headers on to wherever it is redirected:
  * by Chromium's Fetch domain, whose headers are of one request and no hop after it. Every request is paused, for what a site
  * that echoes its request headers may do with the secret: one with it in its address isn't sent, the site's own included (an
- * address is a Referer next), nor one to another host with it in its headers or its body. A page a check opens itself
+ * address is a Referer next), nor one to another host with it in its headers or its body, or with a body that can't be read. A page a check opens itself
  * (`context.newPage`) is covered too; one the site opens carries nothing, and is at worst turned away.
  */
-async function carryBypass(context: BrowserContext) {
+async function carryBypass(context: BrowserContext, carries: () => void) {
   const bypass = bypassNow()
   if (!bypass) return
   const { origins } = bypass
@@ -457,9 +457,11 @@ async function carryBypass(context: BrowserContext) {
   context.newPage = async () => {
     const page = await open()
     const chromium = await context.newCDPSession(page)
-    chromium.on('Fetch.requestPaused', ({ requestId, request }) => {
+    chromium.on('Fetch.requestPaused', ({ requestId, request, resourceType }) => {
       const own = headersOf.get(new URL(request.url).origin)
-      const told = shows(request.url) || (!own && shows(`${JSON.stringify(request.headers)} ${request.postData ?? ''}`))
+      const body = own ? '' : bodyOf(request)
+      const told = shows(request.url) || (!own && (body === undefined || shows(`${JSON.stringify(request.headers)} ${body}`)))
+      if (own && !told && resourceType === 'Document') carries()
       const answered = told
         ? chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
         : chromium.send('Fetch.continueRequest', { requestId, ...(own ? { headers: [...sentAlong(request.headers), ...own] } : {}) })
@@ -469,6 +471,15 @@ async function carryBypass(context: BrowserContext) {
     await chromium.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
     return page
   }
+}
+
+/** What a paused request sends in its body; undefined when Chromium doesn't hand all of it over (a file, a long one). */
+export function bodyOf(request: { hasPostData?: boolean; postData?: string; postDataEntries?: { bytes?: string }[] }) {
+  if (!request.hasPostData) return request.postData ?? ''
+  const entries = request.postDataEntries
+  if (!entries?.length) return request.postData
+  const parts = entries.map(({ bytes }) => bytes)
+  return parts.every(part => part !== undefined) ? Buffer.concat(parts.map(part => Buffer.from(part, 'base64'))).toString('latin1') : undefined
 }
 
 /** A paused request's own headers, without its Referer: Chromium keeps that one itself, and cuts it down when a redirect leaves the site. */
@@ -519,8 +530,8 @@ function unserialized() {
 const FRAME_MS = 5000
 const FRAME_ASKS = 3
 
-/** Whether one frame shows the secret (`shows`), as a reason; undefined when it doesn't. */
-async function frameShows(frame: Frame, shows: (text: string) => boolean): Promise<string | undefined> {
+/** Whether one frame shows the secret, in its markup or split over its text, as a reason; undefined when it doesn't. */
+async function frameShows(frame: Frame, shows: (text: string) => boolean, showsSplit: (text: string) => boolean): Promise<string | undefined> {
   // not loaded yet, a lazy one further down the page: it never answers, and the page it is in has read what it holds
   if (frame.url() === '') return undefined
   for (let ask = 1; !frame.isDetached(); ask++) {
@@ -529,7 +540,7 @@ async function frameShows(frame: Frame, shows: (text: string) => boolean): Promi
     if (read === 'late') return frame.isDetached() ? undefined : HIDES_BYPASS
     if (read) {
       const [html, { markup, texts }] = read
-      return [frame.url(), html, ...markup, ...texts, ...texts.map(unsplit)].some(shows) ? SHOWS_BYPASS : undefined
+      return [frame.url(), html, ...markup].some(shows) || texts.some(showsSplit) ? SHOWS_BYPASS : undefined
     }
     if (ask === FRAME_ASKS) return frame.isDetached() ? undefined : HIDES_BYPASS
     await Bun.sleep(300)
@@ -546,8 +557,9 @@ async function frameShows(frame: Frame, shows: (text: string) => boolean): Promi
 export async function showsBypass(page: Pick<Page, 'frames' | 'url'>): Promise<string | undefined> {
   if (!bypassNow()) return undefined
   const shows = detector()
+  const showsSplit = splitDetector()
   if (shows(page.url())) return SHOWS_BYPASS
-  const read = await Promise.all(page.frames().map(frame => frameShows(frame, shows)))
+  const read = await Promise.all(page.frames().map(frame => frameShows(frame, shows, showsSplit)))
   return read.find(why => why === SHOWS_BYPASS) ?? read.find(Boolean)
 }
 
@@ -573,6 +585,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
       const result: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
       // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
       // a bypass secret, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
+      const carries = carrier(url)
       if (rewriting()) {
         await context.route('**/*', async route => {
           const request = route.request()
@@ -590,6 +603,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           }
           const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
+          if (extra?.[CHECK_HEADER]) carries()
           const headers = { ...request.headers(), ...extra }
           const sameScheme = target === request.url() || new URL(target).protocol === new URL(request.url()).protocol
           // Playwright carries a continued request's headers on to its redirects, wherever they lead: a page with
@@ -606,7 +620,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           }
         })
       }
-      await carryBypass(context)
+      await carryBypass(context, carries)
       const page = await context.newPage()
       let cut: string | undefined
       /** What the visit was doing, for a visit the deadline cuts off. */
