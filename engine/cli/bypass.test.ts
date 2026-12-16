@@ -413,10 +413,13 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
   test("an http:// address is let in with the secret on the way: what the firewall gives others isn't known", async () => {
     throughBoth = true
     try {
-      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable'], '/', 'http')
+      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable', '--item', 'ai-visibility/ai-crawlers'], '/', 'http')
       expect(asked.some(one => one.scheme === 'http')).toBe(true)
       expect(told()).toEqual(['https shop.test'])
-      expect(report.findings.map(finding => `${finding.item} ${finding.state}`)).toEqual(['ai-visibility/reachable manual'])
+      expect(report.findings.map(finding => `${finding.item} ${finding.state}`).sort()).toEqual([
+        'ai-visibility/ai-crawlers manual',
+        'ai-visibility/reachable manual',
+      ])
     } finally {
       throughBoth = false
     }
