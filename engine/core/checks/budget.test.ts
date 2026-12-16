@@ -62,12 +62,13 @@ describe('commandBudget', () => {
 
 test('the bill of a check that ended early is read once its other judges have: what they cost is on it', async () => {
   const bill = new Bill()
-  const [failed, slow] = [bill.hold(0.02), bill.hold(0.02)]
+  const [failed, slow, other] = [bill.hold(0.1), bill.hold(0.1), bill.hold(0.1)]
+  other(0)
   failed(0.01)
   setTimeout(() => slow(0.05), 20)
-  expect(bill.costs.uncounted_usd).toBeCloseTo(0.02)
+  expect(bill.costs.uncounted_usd).toBeCloseTo(0.1)
   await bill.closed()
   expect(bill.costs.cost_usd).toBeCloseTo(0.06)
-  expect(bill.costs.uncounted_usd ?? 0).toBeCloseTo(0)
+  expect(bill.costs).not.toHaveProperty('uncounted_usd')
   await bill.closed()
 })

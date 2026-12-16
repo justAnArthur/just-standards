@@ -259,13 +259,15 @@ export class Bill {
     return (cost: number | undefined) => {
       this.#running -= usd
       this.#open.delete(promise)
+      // shares added and taken away again leave a hair that isn't money
+      if (!this.#open.size) this.#running = 0
       resolve()
       if (cost === undefined) this.#uncounted += usd
       else this.#reported += cost
     }
   }
 
-  /** Once no judge runs: a check that asked several may end at the first that failed, while the others still spend. */
+  /** Once none of the judges started so far runs: a check that asked several may end at the first that failed, while the others still spend. */
   async closed() {
     while (this.#open.size) await Promise.all(this.#open)
   }

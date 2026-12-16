@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readdir, rm, rmdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { type Context, expandHome, installDeps, managerOf, type Outcome, run } from 'just-standards/sdk'
+import { type Context, expandHome, hostEnv, installDeps, managerOf, type Outcome, run } from 'just-standards/sdk'
 import { exec, listed } from 'just-standards/sdk/exec'
 import { firstErrors } from './errors.ts'
 import { lintRules } from './lint-rules.ts'
@@ -49,10 +49,15 @@ export async function missingWorkspaceModules(output: string, root: string) {
 /**
  * git for making the worktree, without the programs a checkout's config may name: its hooks (husky sets core.hooksPath to a
  * tracked folder) and file-system monitor. A filter (LFS) must run for the files to be whole; like every program here it
- * gets `toolEnv`, not the host's tokens.
+ * gets `toolEnv`, not the host's tokens, with what git needs to find its settings and reach a remote.
  */
+const GIT_VARS = /^(SSH_AUTH_SOCK|GIT_SSH_COMMAND|GIT_SSL_CAINFO|GIT_CONFIG_GLOBAL|XDG_CONFIG_HOME|https?_proxy|all_proxy|no_proxy)$/i
 const quietGit = (args: string[], cwd: string) =>
-  exec(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], { cwd, timeoutMs: 10 * 60_000, env: { GIT_TERMINAL_PROMPT: '0' } })
+  exec(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], {
+    cwd,
+    timeoutMs: 10 * 60_000,
+    env: { ...Object.fromEntries(Object.entries(hostEnv()).filter(([name]) => GIT_VARS.test(name))), GIT_TERMINAL_PROMPT: '0' },
+  })
 
 async function fresh(dir: string): Promise<RepoRun> {
   const all = (outcome: Outcome) => ({ lint: outcome, typecheck: outcome, rules: outcome })
@@ -70,7 +75,11 @@ async function fresh(dir: string): Promise<RepoRun> {
     if (!inPlace) {
       await mkdir(holder, { recursive: true })
       const added = await quietGit(['worktree', 'add', '--detach', '--quiet', worktree, sha], root)
-      if (added.code !== 0) return all({ state: 'error', evidence: `couldn't make a worktree of ${root}: ${added.stderr.split('\n').at(-1)}` })
+      if (added.code !== 0)
+        return all({
+          state: 'error',
+          evidence: `couldn't make a worktree of ${root}: ${added.timedOut ? 'git took over 10 minutes' : added.stderr.trim().split('\n').at(-1)}`,
+        })
     }
     const where = `${inPlace ? 'in the run’s worktree' : 'in a fresh worktree'} ${at}`
     if (!(await Bun.file(join(work, 'package.json')).exists()))

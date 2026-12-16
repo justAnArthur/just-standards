@@ -41,6 +41,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Added
 
+- **`directVersions(file, text)`** and **`readDirect(co, file)`** from `just-standards/sdk/lockfiles`: which locked version a manifest itself gets, not a
+  copy something else brought in.
 - **`ownTool('jscpd')`** from `just-standards/sdk/exec`: the command of a tool the engine brings, never the checked repo's.
 - **`alias(from, to)`** from `just-standards/sdk/testing/repo`: serves one origin from a local server in a test.
 - **`aside(fn)`** from `just-standards/sdk`: runs reads a check can do without, such as one link of many. In a scan, one the site had

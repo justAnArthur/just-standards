@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
 import { alias, contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
-import depsCurrent, { behind, floorOf, nodeMajor, unpinned } from './check.ts'
+import depsCurrent, { askedOf, behind, floorOf, nodeMajor, unpinned } from './check.ts'
 
 // A fake registry: each package's latest version (names unique to this file, as npmLatest remembers them per process).
 const LATEST: Record<string, string> = {
@@ -67,7 +67,7 @@ test('within one major passes; 0.x counts minors; a workspace package and a git 
   })
   expect(outcome).toEqual({
     state: 'pass',
-    evidence: 'all 2 direct dependencies are within 1 major of npm latest, as locked; from git or a URL, so not held to npm latest: from-git',
+    evidence: "all 2 direct dependencies are within 1 major of npm latest, as locked; not from npm's registry, so not held to its latest: from-git",
   })
 })
 
@@ -82,7 +82,8 @@ const lockedFor = (dependencies: Record<string, string>, locked: Record<string, 
 
 test("junk: another copy that is current, locked for something else, doesn't stand in for the one asked for", async () => {
   // a transitive copy, where the lockfile holds none the range allows
-  expect((await lockedFor({ 'dc-next': '^12.0.0' }, { 'dc-next': '16.0.0' })).state).toBe('error')
+  const left = { lockfileVersion: 3, packages: { 'node_modules/x/node_modules/dc-next': { version: '16.0.0' } } }
+  expect((await lockedFor({ 'dc-next': '^12.0.0' }, {}, { 'package-lock.json': JSON.stringify(left) })).state).toBe('error')
   // another app's lockfile
   const apps = await check({
     'a/package.json': JSON.stringify({ dependencies: { 'dc-next': '>=12' } }),
@@ -94,7 +95,7 @@ test("junk: another copy that is current, locked for something else, doesn't sta
   expect(apps.evidence).toContain('dc-next 12.0.0 → 16.2.0 (a/package.json)')
   // two copies its range allows, one of them behind
   const both = { lockfileVersion: 3, packages: { 'node_modules/dc-next': { version: '12.0.0' }, 'node_modules/x/node_modules/dc-next': { version: '16.0.0' } } }
-  expect((await lockedFor({ 'dc-next': '>=12' }, {}, { 'package-lock.json': JSON.stringify(both) })).state).toBe('error')
+  expect((await lockedFor({ 'dc-next': '>=12' }, {}, { 'package-lock.json': JSON.stringify(both) })).state).toBe('fail')
 })
 
 test('a catalog range is read from the catalog; a catalog name is no version', async () => {
@@ -115,8 +116,61 @@ test('junk: a registry answer that is no version, or a package.json that is no J
     expect(outcome.evidence).toContain(`${name} (the npm registry could not be asked)`)
   }
   const broken = { 'app/package.json': '{ "dependencies": { "dc-next": "^12.0.0" }, }' }
-  expect((await lockedFor({ 'dc-next': '^16.0.0' }, {}, broken)).evidence).toContain('what app/package.json asks for (not readable as JSON)')
+  expect((await lockedFor({ 'dc-next': '^16.0.0' }, {}, broken)).evidence).toContain('what app/package.json asks for (too large, or not a JSON object)')
   expect((await check(broken)).state).toBe('error')
+})
+
+/** A lockfile of each manager where the app asks for an old dc-next and something else brought a new one, or the reverse. */
+const LOCKS: Record<string, (own: string, other: string) => string> = {
+  'package-lock.json': (own, other) =>
+    JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/dc-next': { version: own }, 'node_modules/x/node_modules/dc-next': { version: other } } }),
+  'pnpm-lock.yaml': (own, other) =>
+    `lockfileVersion: '9.0'\nimporters:\n  .:\n    dependencies:\n      dc-next:\n        specifier: '>=12'\n        version: ${own}(dc-react@19.0.0)\npackages:\n  dc-next@${own}: {}\n  dc-next@${other}: {}\n`,
+  'bun.lock': (own, other) =>
+    `{ "lockfileVersion": 1, "workspaces": { "": { "name": "app" } }, "packages": { "dc-next": ["dc-next@${own}", "", {}, ""], "x/dc-next": ["dc-next@${other}", "", {}, ""], } }`,
+  'yarn.lock': (own, other) => `dc-next@>=12:\n  version "${own}"\n\ndc-next@>=1:\n  version "${other}"\n`,
+}
+for (const [file, lock] of Object.entries(LOCKS))
+  test(`${file} says which version is the app's own, whatever copy something else brought in`, async () => {
+    const asks = { 'package.json': JSON.stringify({ name: 'app', dependencies: { 'dc-next': '>=12' } }) }
+    const old = await check({ ...asks, [file]: lock('12.0.0', '16.0.0') })
+    expect(old.state).toBe('fail')
+    expect(old.evidence).toContain('dc-next 12.0.0 → 16.2.0 (package.json)')
+    expect((await check({ ...asks, [file]: lock('16.0.0', '12.0.0') })).state).toBe('pass')
+    // a lockfile that pins nothing is no proof of anything
+    expect((await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0' } }), [file]: '{}' })).state).toBe('error')
+  })
+
+test('an override counts as what it installs', async () => {
+  expect((await lockedFor({ 'dc-next': '^16.0.0' }, { 'dc-next': '12.0.0' })).state).toBe('fail')
+})
+
+test("an app's lockfile above its folder is read, though a subfolder has its own", async () => {
+  const dir = await gitRepo({
+    'app/package.json': JSON.stringify({ dependencies: { 'dc-next': '>=15' } }),
+    'app/tools/package.json': JSON.stringify({ dependencies: { 'dc-react': '^19.0.0' } }),
+    'app/tools/package-lock.json': lockOf({ 'dc-react': '19.0.0' }),
+    'pnpm-lock.yaml':
+      "lockfileVersion: '9.0'\nimporters:\n  app:\n    dependencies:\n      dc-next:\n        specifier: '>=15'\n        version: 12.0.0\npackages:\n  dc-next@12.0.0: {}\n",
+  })
+  dirs.push(dir)
+  const outcome = await depsCurrent(contextOf({ path: `${dir}/app` }))
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('dc-next 12.0.0 → 16.2.0 (package.json)')
+})
+
+test('what each way of writing a range asks npm for', async () => {
+  expect(askedOf('next', 'npm:^16.0.0')).toEqual({ name: 'next', range: '^16.0.0' })
+  expect(askedOf('old', 'npm:@acme/next@^12')).toEqual({ name: '@acme/next', range: '^12' })
+  expect(askedOf('next', 'patch:next@npm%3A12.0.0#~/.yarn/patches/next.patch')).toEqual({ name: 'next', range: '12.0.0' })
+  const elsewhere = await check({ 'package.json': JSON.stringify({ dependencies: { a: 'jsr:^1.0.0', b: 'ssh://git@h.test/x.git', 'dc-next': 16 } }) })
+  expect(elsewhere.state).toBe('pass')
+  expect(elsewhere.evidence).toEndWith("not from npm's registry, so not held to its latest: a, b")
+})
+
+test("a template's package.json is no manifest", async () => {
+  const outcome = await lockedFor({ 'dc-next': '^16.0.0' }, { 'dc-next': '16.0.0' }, { 'templates/a/package.json': '{ "name": {{name}} }' })
+  expect(outcome.state).toBe('pass')
 })
 
 test('the lowest version a range allows', () => {
@@ -142,7 +196,10 @@ test('junk: ">=0" and "x.x.x" pin nothing either', async () => {
 })
 
 test('junk: one failed lookup is an error that names it, not a pass over what was left', async () => {
-  const files = { 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', 'dc-gone': '^1.0.0' } }), 'package-lock.json': lockOf({}) }
+  const files = {
+    'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', 'dc-gone': '^1.0.0' } }),
+    'package-lock.json': lockOf({ 'dc-next': '16.0.0' }),
+  }
   expect(await check(files)).toEqual({
     state: 'error',
     evidence: "couldn't compare 1 of 2 direct dependencies: dc-gone (the npm registry could not be asked); nothing is behind among the 1 compared",
