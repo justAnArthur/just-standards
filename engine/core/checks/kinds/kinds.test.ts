@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCheck } from './index.ts'
+import { inScan, ScanRun } from '../scan-run.ts'
 import { forgetPsi } from './psi.ts'
 import { setEnv } from '../../env/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -163,6 +164,26 @@ describe('psi', () => {
       state: 'manual',
       evidence: `http://localhost:${server.port}/: no Chrome UX Report field data for the page or its origin (CrUX takes only publicly discoverable, sufficiently popular pages), so Core Web Vitals cannot be assessed from real visits; for reference, the lab run (not a field measure): LCP 1.8 s, CLS 0.02; Lighthouse performance 95`,
     })
+  })
+})
+
+describe('psi in a scan', () => {
+  test("each scan asks anew, its items share one answer, and one that failed isn't kept", async () => {
+    const check = { kind: 'psi', lab: { performance: 0.9 } }
+    const scored = (score: number) => ({ lighthouseResult: { categories: { performance: { score } } } })
+    const scanned = () => {
+      const within = new ScanRun({ url: `http://localhost:${server.port}/` })
+      return () => inScan(within, () => run(check))
+    }
+    const first = scanned()
+    const restore = setEnv({ STANDARDS_PSI_URL: 'http://127.0.0.1:9/' })
+    expect((await first()).state).toBe('error')
+    restore()
+    psiAnswer = scored(0.95)
+    expect((await first()).state).toBe('pass')
+    psiAnswer = scored(0.5)
+    expect((await first()).state).toBe('pass')
+    expect((await scanned()()).state).toBe('fail')
   })
 })
 

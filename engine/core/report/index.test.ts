@@ -1,0 +1,158 @@
+// Results of several scans joined into one valid v1 result: each item's newest, with its own date.
+import { describe, expect, test } from 'bun:test'
+import { assemble, Coverage, coveredBy, type Finding, type FindingState, JoinError, joinResults, type ScanReport } from './index.ts'
+
+type State = FindingState | { na: string }
+interface Scan {
+  at: string
+  /** what it checked: its state, and the version it was checked at (1 when only a state is given) */
+  checked: Record<string, State | [State, number]>
+  /** the rest of the standard, by version; undefined for a full scan, which says nothing of versions */
+  rest?: Record<string, number>
+  owners?: string[]
+  url?: string
+}
+
+const base = { area: 'found' as const, basis: { kind: 'practice' as const, why: 'for the test' } }
+const iso = (at: string) => (at.includes('T') ? at : `${at}T08:00:00.000Z`)
+const jurisdiction: ScanReport['jurisdiction'] = {
+  applied: ['eu'],
+  confidence: 'unclear',
+  detected_from: [{ signal: 'domain', value: 'acme.test', reading: 'a generic domain' }],
+  note: '',
+}
+
+/** A scan's result, as `scanReport` makes one. */
+function scanned({ at, checked, rest, owners = [], url = 'https://acme.test/' }: Scan): ScanReport {
+  const checked_at = iso(at)
+  const entries = Object.entries(checked).map(([item, given]) => {
+    const [state, version] = Array.isArray(given) ? given : [given, 1]
+    return { item, state, version }
+  })
+  const owner = (item: string) => (owners.includes(item) ? { needs_owner: true as const } : {})
+  return assemble({
+    url,
+    checked_at,
+    jurisdiction,
+    findings: entries.flatMap(({ item, state }): Finding[] =>
+      typeof state === 'string' ? [{ ...base, item, title: item, severity: 'must', state, evidence: `${item} on ${at}`, checked_at }] : [],
+    ),
+    not_applicable: entries.flatMap(({ item, state }) => (typeof state === 'string' ? [] : [{ item, title: item, area: base.area, reason: state.na }])),
+    ...(rest
+      ? {
+          coverage: {
+            items: Object.fromEntries(entries.map(({ item, version }) => [item, { checked_at, version, ...owner(item) }])),
+            not_checked: Object.entries(rest).map(([item, version]) => ({
+              item,
+              title: item,
+              area: base.area,
+              severity: 'must' as const,
+              version,
+              ...owner(item),
+            })),
+          },
+        }
+      : {}),
+  })
+}
+
+const statesOf = (report: ScanReport) =>
+  Object.fromEntries(report.findings.map(finding => [finding.item, `${finding.state} ${finding.checked_at.slice(0, 10)}`]))
+const unchecked = (report: ScanReport) => Object.fromEntries(report.coverage!.not_checked.map(entry => [entry.item, entry.changed ? 'changed' : 'never']))
+
+const full = scanned({ at: '2026-12-01', checked: { a: 'met', b: 'not_met', c: 'manual', d: { na: 'one language' } } })
+const daily = scanned({ at: '2026-12-16', checked: { a: 'not_met' }, rest: { b: 1, c: 1, d: 1 } })
+
+describe('joinResults', () => {
+  test("keeps each item's newest result with its own date, whatever the order given", () => {
+    for (const order of [
+      [full, daily],
+      [daily, full],
+    ]) {
+      const joined = joinResults(order)
+      expect(statesOf(joined)).toEqual({ a: 'not_met 2026-12-16', b: 'not_met 2026-12-01', c: 'manual 2026-12-01' })
+      expect(joined.not_applicable.map(entry => entry.item)).toEqual(['d'])
+      expect(joined.summary).toEqual({ met: 0, of: 2, must_not_met: 2, manual: 1, couldnt_measure: 0 })
+      expect(joined.areas).toEqual([{ id: 'found', name: 'Found', ...joined.summary }])
+      expect(joined.coverage!.items.d).toEqual({ checked_at: iso('2026-12-01') })
+      expect(unchecked(joined)).toEqual({})
+    }
+  })
+
+  test('claims no more than its oldest result: checked_at is that date, and the label names both days', () => {
+    const joined = joinResults([full, daily])
+    expect(joined.checked_at).toBe(iso('2026-12-01'))
+    expect(joined.standard.label).toBe('checked against just-standards v1 between 2026-12-01 and 2026-12-16')
+    expect(joinResults([full]).standard.label).toBe('checked against just-standards v1 on 2026-12-01')
+    // a partial scan's own label says so, and so does a joined one with a gap
+    expect(daily.standard.label).toBe('partly checked against just-standards v1 on 2026-12-16')
+    expect(joinResults([daily]).standard.label).toBe('partly checked against just-standards v1 on 2026-12-16')
+  })
+
+  test('is the v1 shape with one key more, which a strict reader can add', () => {
+    const joined = joinResults([full, daily])
+    const { coverage, ...rest } = joined
+    expect(Object.keys(rest)).toEqual(Object.keys(full))
+    expect(Coverage.parse(coverage)).toEqual(coverage!)
+    expect(full).not.toHaveProperty('coverage')
+    // the findings are the scans' own, untouched
+    expect(joined.findings.find(finding => finding.item === 'b')).toEqual(full.findings.find(finding => finding.item === 'b')!)
+  })
+
+  test('drops what left the standard, and says what is new in it, or has another check now, as not checked', () => {
+    const before = scanned({ at: '2026-12-02', checked: { a: 'met', b: 'met', gone: 'not_met' }, rest: {} })
+    const after = scanned({ at: '2026-12-16', checked: { a: 'met' }, rest: { b: 2, new: 1 } })
+    const joined = joinResults([before, after])
+    expect(statesOf(joined)).toEqual({ a: 'met 2026-12-16' })
+    expect(unchecked(joined)).toEqual({ b: 'changed', new: 'never' })
+    expect(joined.summary).toMatchObject({ met: 1, of: 1, must_not_met: 0 })
+    expect(Object.keys(joined.coverage!.items)).toEqual(['a'])
+    // checked again, they count again
+    const later = joinResults([joined, scanned({ at: '2026-12-17', checked: { b: ['met', 2], new: 'not_met' }, rest: { a: 1 } })])
+    expect(statesOf(later)).toEqual({ a: 'met 2026-12-16', b: 'met 2026-12-17', new: 'not_met 2026-12-17' })
+    expect(unchecked(later)).toEqual({})
+  })
+
+  test('joining each new scan into the joined result is the same as joining them all', () => {
+    const scans = [
+      full,
+      daily,
+      scanned({ at: '2026-12-17', checked: { b: ['met', 2], d: { na: 'one language' } }, rest: { a: 1, c: 2, e: 1 } }),
+      scanned({ at: '2026-12-18', checked: { a: 'met' }, rest: { b: 2, c: 2, d: 1, e: 1 } }),
+      scanned({ at: '2026-12-19', checked: { a: 'couldnt_measure' }, rest: { b: 3, c: 2, d: 1, e: 1 } }),
+      scanned({ at: '2026-12-20', checked: { a: 'met' }, rest: { b: 3, c: 2, d: 1, e: 1 } }),
+    ]
+    const one = scans.reduce((kept, scan) => joinResults([kept, scan]))
+    expect(one).toEqual(joinResults(scans))
+    // c's only result is the full scan's, which said no version: kept, as nothing says its check changed
+    expect(statesOf(one)).toEqual({ a: 'met 2026-12-20', c: 'manual 2026-12-01' })
+    expect(unchecked(one)).toEqual({ b: 'changed', e: 'never' })
+  })
+
+  test("items that need the owner stay through a full scan, which doesn't know them, and are no gap", () => {
+    const probe = scanned({ at: '2026-12-10', checked: { probe: 'not_met' }, rest: { a: 1, b: 1, c: 1, d: 1, psi: 1 }, owners: ['probe', 'psi'] })
+    const later = scanned({ at: '2026-12-16', checked: { a: 'met', b: 'met' } })
+    const joined = joinResults([full, probe, later])
+    expect(statesOf(joined)).toEqual({ a: 'met 2026-12-16', b: 'met 2026-12-16', probe: 'not_met 2026-12-10' })
+    expect(unchecked(joined)).toEqual({ psi: 'never' })
+    expect(joined.standard.label).toBe('checked against just-standards v1 between 2026-12-10 and 2026-12-16')
+  })
+
+  test('an item a met one covered is unchecked once that one no longer counts', () => {
+    const before = scanned({ at: '2026-12-02', checked: { strict: 'met', loose: { na: coveredBy('strict') } }, rest: { a: 1 } })
+    const after = scanned({ at: '2026-12-16', checked: { a: 'met' }, rest: { strict: 2, loose: 1 } })
+    expect(unchecked(joinResults([before, after]))).toEqual({ strict: 'changed', loose: 'changed' })
+  })
+
+  test('refuses nothing to join, and results of different sites', () => {
+    expect(() => joinResults([])).toThrow(JoinError)
+    expect(() => joinResults([full, scanned({ at: '2026-12-16', checked: {}, url: 'https://other.test/' })])).toThrow('different sites')
+  })
+})
+
+test('a host without Bun can import it', async () => {
+  const built = await Bun.build({ entrypoints: [`${import.meta.dir}/index.ts`], target: 'node' })
+  expect(built.success).toBe(true)
+  const code = await built.outputs[0]!.text()
+  expect(code).not.toMatch(/\bBun\.|node:fs|node:child_process/)
+})

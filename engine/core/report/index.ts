@@ -1,0 +1,284 @@
+// The v1 scan result as data: its shape, its order and its counts (engine/contract/sample-result.md), and results of
+// several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
+// (`just-standards/report`), with or without Bun.
+import { z } from 'zod'
+import { Area, type Basis, type CouldntMeasureReason, Interval, Severity } from 'just-standards/schema'
+
+/** The standard a result is checked against: fixed at v1 until releases. */
+const STANDARD = 'v1'
+
+export const CONTRACT = 'just-standards scan result, v1 (frozen 2026-12-12 for the design variants; `standards scan --json` outputs this shape)'
+
+const AREAS: { id: Area; name: string }[] = [
+  { id: 'lawful', name: 'Lawful' },
+  { id: 'found', name: 'Found' },
+  { id: 'fast', name: 'Fast' },
+  { id: 'safe', name: 'Safe' },
+  { id: 'usable', name: 'Usable' },
+  { id: 'trustworthy', name: 'Trustworthy' },
+  { id: 'converts', name: 'Converts' },
+  { id: 'built-well', name: 'Built well' },
+]
+
+export type FindingState = 'met' | 'not_met' | 'manual' | 'couldnt_measure'
+
+/** The words to show for each state: never "compliant", "certified" or "guaranteed". */
+export const STATES: Record<FindingState, string> = {
+  met: 'met',
+  not_met: 'not met',
+  manual: 'needs a manual review',
+  couldnt_measure: "couldn't measure",
+}
+
+const FINDING_ORDER: FindingState[] = ['not_met', 'couldnt_measure', 'manual', 'met']
+const SEVERITY_ORDER: Severity[] = ['must', 'should', 'nice']
+
+export interface Finding {
+  item: string
+  title: string
+  area: Area
+  severity: Severity
+  state: FindingState
+  evidence: string
+  /**
+   * Couldn't measure only, and only where the engine knows why (CouldntMeasureReason): `budget`, `refused`,
+   * `unavailable`, `prerequisite`, `error` or `time`. Additive to v1: absent on every other finding and when the cause is unknown.
+   */
+  reason?: CouldntMeasureReason
+  basis: Basis
+  checked_at: string
+  /** when not met: the brief to paste into a coding agent */
+  fix_prompt?: string
+}
+
+export interface NotApplicable {
+  item: string
+  title: string
+  area: Area
+  reason: string
+}
+
+interface Counts {
+  met: number
+  of: number
+  must_not_met: number
+  manual: number
+  couldnt_measure: number
+}
+
+/**
+ * What a result covers, on a result that isn't one full scan: a partial scan's, and one joined from several. A strict
+ * reader of the v1 result adds `coverage: Coverage.optional()` before it asks for either; a full scan's result never has it.
+ */
+export const Coverage = z.object({
+  /** Every item with a result here, met or not, the not applicable ones included: when it was checked, and which version of it. */
+  items: z.record(
+    z.string(),
+    z.object({
+      checked_at: z.string(),
+      /** absent for an item from a result that didn't say (a full scan's) */
+      version: z.number().int().positive().optional(),
+      /** checked because the site's owner agreed to it */
+      needs_owner: z.literal(true).optional(),
+    }),
+  ),
+  /** The rest of the standard: no result of these is in `findings`, `not_applicable` or any count. */
+  not_checked: z.array(
+    z.object({
+      item: z.string(),
+      title: z.string(),
+      area: Area,
+      severity: Severity,
+      version: z.number().int().positive(),
+      /** how often it is re-checked */
+      interval: Interval.optional(),
+      /** it runs only when asked for by name, with the agreement of the site's owner */
+      needs_owner: z.literal(true).optional(),
+      /** it was checked, but its check has changed since: that result no longer counts */
+      changed: z.literal(true).optional(),
+    }),
+  ),
+})
+export type Coverage = z.infer<typeof Coverage>
+type NotChecked = Coverage['not_checked'][number]
+
+export interface ScanReport {
+  contract: string
+  url: string
+  checked_at: string
+  standard: { version: string; label: string }
+  jurisdiction: {
+    applied: string[]
+    confidence: 'confident' | 'unclear'
+    detected_from: { signal: 'domain' | 'language' | 'currency' | 'imprint'; value: string | null; reading: string }[]
+    note: string
+  }
+  summary: Counts
+  areas: ({ id: Area; name: string } & Counts)[]
+  findings: Finding[]
+  not_applicable: NotApplicable[]
+  states: Record<FindingState, string>
+  coverage?: Coverage
+}
+
+/** Why a looser item doesn't apply: a stricter one, met, covers it. */
+export const coveredBy = (item: string) => `${item} is met, which covers it`
+
+const emptyCounts = (): Counts => ({ met: 0, of: 0, must_not_met: 0, manual: 0, couldnt_measure: 0 })
+
+function countsOf(findings: Finding[]) {
+  const counts = emptyCounts()
+  for (const finding of findings) {
+    if (finding.state === 'met') counts.met++
+    if (finding.state === 'met' || finding.state === 'not_met') counts.of++
+    if (finding.state === 'not_met' && finding.severity === 'must') counts.must_not_met++
+    if (finding.state === 'manual') counts.manual++
+    if (finding.state === 'couldnt_measure') counts.couldnt_measure++
+  }
+  return counts
+}
+
+const areaRank = (area: Area) => AREAS.findIndex(a => a.id === area)
+const day = (date: string) => date.slice(0, 10)
+
+/** "checked against just-standards v1 on 2026-12-16", or what is true of a result with several days or with items left out. */
+function labelOf(from: string, to: string, partly: boolean) {
+  const when = day(from) === day(to) ? `on ${day(from)}` : `between ${day(from)} and ${day(to)}`
+  return `${partly ? 'partly checked' : 'checked'} against just-standards ${STANDARD} ${when}`
+}
+
+export interface Parts {
+  url: string
+  /** when the oldest result in it was checked; a scan's start */
+  checked_at: string
+  /** the newest one's, when that is another day */
+  until?: string
+  jurisdiction: ScanReport['jurisdiction']
+  findings: Finding[]
+  not_applicable: NotApplicable[]
+  coverage?: Coverage
+}
+
+/** The v1 result of these findings: sorted, counted and labelled as the contract says. */
+export function assemble({ url, checked_at, until = checked_at, jurisdiction, coverage, ...parts }: Parts): ScanReport {
+  const findings = parts.findings.toSorted(
+    (a, b) =>
+      areaRank(a.area) - areaRank(b.area) ||
+      FINDING_ORDER.indexOf(a.state) - FINDING_ORDER.indexOf(b.state) ||
+      SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity) ||
+      a.item.localeCompare(b.item),
+  )
+  const not_applicable = parts.not_applicable.toSorted((a, b) => areaRank(a.area) - areaRank(b.area) || a.item.localeCompare(b.item))
+  // the areas the result has items in, in their order
+  const present = new Set([...findings, ...not_applicable].map(entry => entry.area))
+  // what only runs when the owner agreed is no gap in a check without it
+  const partly = !!coverage?.not_checked.some(entry => !entry.needs_owner)
+  return {
+    contract: CONTRACT,
+    url,
+    checked_at,
+    standard: { version: STANDARD, label: labelOf(checked_at, until, partly) },
+    jurisdiction,
+    summary: countsOf(findings),
+    areas: AREAS.filter(area => present.has(area.id)).map(area => ({ ...area, ...countsOf(findings.filter(f => f.area === area.id)) })),
+    findings,
+    not_applicable,
+    states: STATES,
+    ...(coverage ? { coverage } : {}),
+  }
+}
+
+/** Results that can't be joined into one. */
+export class JoinError extends Error {}
+
+/** One item's result in one of the joined results, with when it was checked and against which version. */
+interface Entry {
+  finding?: Finding
+  notApplicable?: NotApplicable
+  covered: Coverage['items'][string]
+}
+
+/** A result's entries by item. One without a coverage (a full scan's) says no version, and its start is when it found an item not applicable. */
+function entriesOf({ findings, not_applicable, checked_at, coverage }: ScanReport) {
+  const covered = (item: string, at: string) => coverage?.items[item] ?? { checked_at: at }
+  return new Map<string, Entry>([
+    ...findings.map((finding): [string, Entry] => [finding.item, { finding, covered: covered(finding.item, finding.checked_at) }]),
+    ...not_applicable.map((entry): [string, Entry] => [entry.item, { notApplicable: entry, covered: covered(entry.item, checked_at) }]),
+  ])
+}
+
+const time = ({ covered }: Entry) => Date.parse(covered.checked_at)
+
+/**
+ * The results of several scans of one site, partial or full, as one valid v1 result: each item's newest, with its own
+ * date. The standard is the newest result's: an item it no longer has is dropped; one no result has, or whose check has
+ * changed since it was last checked, is in `coverage.not_checked` and in no count. A joined result can be joined again,
+ * so a host may keep one result per site and join each new scan into it.
+ *
+ * What the whole-result fields then mean: `checked_at` is the oldest date in it, so nothing here is older than it says;
+ * the label names both days when they differ, and says "partly checked" while something isn't checked yet; `summary` and
+ * `areas` count the findings in it, whatever their dates.
+ */
+export function joinResults(results: ScanReport[]): ScanReport {
+  if (!results.length) throw new JoinError('no result to join')
+  const urls = [...new Set(results.map(result => result.url))]
+  if (urls.length > 1) throw new JoinError(`these are results of different sites: ${urls.join(', ')}`)
+
+  const read = results
+    .map(result => ({ result, entries: entriesOf(result) }))
+    .map(one => ({ ...one, newest: Math.max(Date.parse(one.result.checked_at), ...[...one.entries.values()].map(time)) }))
+    // the sort is stable: of two at the same time, the one given later counts as newer
+    .sort((a, b) => a.newest - b.newest)
+  const newest = read.at(-1)!
+
+  // the standard as the newest result knows it: what it checked and what it says it didn't
+  const unchecked = new Map<string, NotChecked>((newest.result.coverage?.not_checked ?? []).map(entry => [entry.item, entry]))
+  const standard = new Set([...newest.entries.keys(), ...unchecked.keys()])
+  // a full scan says nothing of the items that need the owner's agreement: those stay as the last partial one had them
+  const said = newest.result.coverage ? undefined : read.findLast(({ result }) => result.coverage)?.result.coverage
+  for (const [item, { needs_owner }] of Object.entries(said?.items ?? {})) if (needs_owner) standard.add(item)
+  for (const entry of said?.not_checked ?? []) if (entry.needs_owner && !standard.has(entry.item)) unchecked.set(entry.item, entry)
+  for (const item of unchecked.keys()) standard.add(item)
+
+  const kept = new Map<string, Entry>()
+  for (const { entries } of read)
+    for (const [item, entry] of entries) {
+      const other = kept.get(item)
+      if (standard.has(item) && (!other || time(entry) >= time(other))) kept.set(item, entry)
+    }
+
+  const not_checked: NotChecked[] = []
+  const leaveOut = (entry: NotChecked, changed: boolean) => {
+    kept.delete(entry.item)
+    not_checked.push({ ...entry, ...(changed ? { changed } : {}) })
+  }
+  const flagged = new Set(results.flatMap(({ coverage }) => coverage?.not_checked.filter(entry => entry.changed).map(entry => entry.item) ?? []))
+  for (const entry of unchecked.values()) {
+    const version = kept.get(entry.item)?.covered.version
+    if (!kept.has(entry.item)) leaveOut(entry, flagged.has(entry.item))
+    else if (version !== undefined && version !== entry.version) leaveOut(entry, true)
+  }
+  // not applicable because a stricter item was met: only for as long as that result counts
+  const met = new Set([...kept.values()].flatMap(({ finding }) => (finding?.state === 'met' ? [coveredBy(finding.item)] : [])))
+  const coveredOnce = new Set([...standard].map(coveredBy))
+  for (const [item, { notApplicable }] of kept) {
+    const entry = unchecked.get(item)
+    if (entry && notApplicable && coveredOnce.has(notApplicable.reason) && !met.has(notApplicable.reason)) leaveOut(entry, true)
+  }
+
+  const entries = [...kept.values()].sort((a, b) => time(a) - time(b))
+  // where the site's business is, as the newest scan that could read its home page saw it
+  const detected = read.findLast(({ result }) => result.jurisdiction.detected_from.some(signal => signal.value !== null)) ?? newest
+  return assemble({
+    url: newest.result.url,
+    checked_at: entries[0]?.covered.checked_at ?? newest.result.checked_at,
+    until: entries.at(-1)?.covered.checked_at,
+    jurisdiction: detected.result.jurisdiction,
+    findings: entries.flatMap(({ finding }) => finding ?? []),
+    not_applicable: entries.flatMap(({ notApplicable }) => notApplicable ?? []),
+    coverage: {
+      items: Object.fromEntries([...kept].map(([item, { covered }]) => [item, covered])),
+      not_checked: not_checked.sort((a, b) => areaRank(a.area) - areaRank(b.area) || a.item.localeCompare(b.item)),
+    },
+  })
+}

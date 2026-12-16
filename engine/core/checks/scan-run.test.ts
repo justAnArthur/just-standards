@@ -337,6 +337,99 @@ describe('a site that limits its visitors', () => {
     expect(asked).toHaveLength(2)
   }, 30_000)
 
+  test('a check kept from asking keeps the reason it gave itself', async () => {
+    routes = { '/p0': () => refuse(3600) }
+    const gives = (reason: string) => ({ script: `await get(at('/p0')).catch(() => {})\n  return { state: 'error', evidence: 'none'${reason} }` })
+    const packs = await packOf({ a: gives(", reason: 'budget'"), b: gives('') })
+    const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
+    const states = await inScan(run, async () => {
+      await (await get(`${url}/p0`)).body?.cancel()
+      return Promise.all(scanItems(packs).map(item => checkCell(business, { asset, item })))
+    })
+    expect(states.map(({ reason }) => reason)).toEqual(['budget', 'refused'])
+  })
+
+  test('a wait is in vain once, however many requests waited for it; after two such waits a file is no longer waited for', async () => {
+    const { backoff } = new ScanRun({ url, endsAt: performance.now() + 600_000 })
+    const asks = new Headers({ 'retry-after': '0.02' })
+    const round = async () => {
+      const waits = Array.from({ length: 4 }, () => backoff.wait(asks, false))
+      await backoff.over()
+      for (const wait of waits) if (wait) backoff.waited(wait, true)
+      return waits.filter(Boolean).length
+    }
+    expect([await round(), await round(), await round()]).toEqual([4, 4, 0])
+    // a page is waited for still, and one answer after a wait clears it for files
+    const wait = backoff.wait(asks, true)!
+    backoff.waited(wait, false)
+    expect(backoff.wait(asks, false)).toBeDefined()
+  })
+
+  test('a Retry-After that proves too short is doubled, as far as the time for waiting goes', async () => {
+    const started = performance.now()
+    routes = { '/p0': () => (performance.now() - started < 2300 ? refuse(1) : page()) }
+    const { results } = await scan(url, { packs: await packOf(plain(1)), ...free, maxSeconds: 60 })
+    expect(statesOf(results)).toEqual({ r0: 'pass' })
+    expect(times('GET /p0')).toBe(3)
+
+    // 3 s for waiting in all: the third ask comes as late as they allow, not never
+    const { backoff } = new ScanRun({ url, endsAt: performance.now() + 9_000 })
+    const asks = new Headers({ 'retry-after': '2' })
+    const left = performance.now() + 3000
+    const wait = backoff.wait(asks, true, 1)!
+    expect(Math.abs(wait.until - left)).toBeLessThan(100)
+    expect(backoff.wait(new Headers({ 'retry-after': '5' }), true)).toBeUndefined()
+  }, 30_000)
+
+  test("a crawl says how many pages weren't asked for", async () => {
+    routes = {
+      '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`),
+      '/sitemap.xml': () => new Response(`<urlset>${['/p0', '/p1', '/p2'].map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`),
+      '/p0': () => refuse(3600),
+      '/p1': () => refuse(3600),
+    }
+    const [item] = scanItems(await packOf({ crawled: { check: '{ kind: crawl, pages: 10, expect: [{ select: h1 }] }' } }))
+    const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
+    const result = await inScan(run, async () => {
+      for (const path of ['/p0', '/p1']) await (await get(url + path)).body?.cancel()
+      return checkCell(business, { asset, item: item! })
+    })
+    expect(result.state).toBe('pass')
+    expect(result.evidence).toBe("2 pages (the home page, 1 from the sitemap); 2 pages weren't asked for: the site had answered 429")
+  })
+
+  describe('seo/internal-links', () => {
+    const links = async (hrefs: string[], limited: string[]) => {
+      routes = {
+        '/': () => page(hrefs.map(href => `<a href="${href}">Cars ${href}</a>`).join(' ')),
+        '/missing': () => new Response('not found', { status: 404 }),
+        '/standards-check-missing-page-7f3a': () => new Response('not found', { status: 404 }),
+        ...Object.fromEntries(limited.map(path => [path, () => refuse(3600)])),
+      }
+      return inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), async () => {
+        // refused before the check comes to it, so it isn't asked for again
+        for (const path of limited) for (const method of ['HEAD', 'GET']) await (await get(url + path, { method })).body?.cancel()
+        const before = asked.length
+        const item = [...(await bundled('seo/internal-links')).values()].flatMap(pack => pack.entries)[0]!
+        const result = await checkCell(business, { asset, item })
+        for (const path of limited) expect(asked.slice(before)).not.toContain(`GET ${path}`)
+        return result
+      })
+    }
+
+    test("a link the site didn't let it ask for is rate-limited, and hides no broken one", async () => {
+      const broken = await links(['/p0', '/p1', '/missing'], ['/p0'])
+      expect(broken.state).toBe('fail')
+      expect(broken.evidence).toContain('/missing → 404 (on /)')
+      expect(broken.evidence).toContain('1 rate-limited (429) and not judged')
+      expect(await links(['/p0', '/p1'], ['/p0'])).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 rate-limited (429) and not judged') })
+    })
+
+    test('with every link rate-limited none was judged', async () => {
+      expect(await links(['/p0'], ['/p0'])).toMatchObject({ state: 'error', reason: 'refused' })
+    })
+  })
+
   test("seo/robots doesn't take a robots.txt that wasn't asked for as one that isn't there", async () => {
     routes = { '/': () => refuse(3600) }
     const item = [...(await bundled('seo/robots')).values()].flatMap(pack => pack.entries)[0]!

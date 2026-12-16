@@ -10,6 +10,7 @@ import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, sta
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
+import { blanker, bypassOrigins, shows } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -350,18 +351,19 @@ async function politely<T>(url: string, fn: () => Promise<T>) {
 const limited = new WeakMap<Visit, { refusal?: Headers; again: boolean }>()
 
 /** Whether the browser is still refused the scanned page, asked once more. */
-const stillRefused = async (url: string) => limited.get(await politely(url, () => visitNow(url, { viewport: 'desktop' }, true)))?.refusal !== undefined
+const stillRefused = async (url: string) =>
+  limited.get(await politely(url, () => visitNow(url, { viewport: 'desktop' }, { anyway: true })))?.refusal !== undefined
 
 /**
  * A visit; in a scan, again when the site's wait is over if it answered 429: for the page up to ASKS times in all, as a
  * request is, for a file of it once more. A refusal that outlasts that is the visit's answer.
  */
 async function visitPatiently(url: string, options: VisitOptions) {
-  const ask = () => politely(url, () => visitNow(url, options))
+  const ask = (asked = 0) => politely(url, () => visitNow(url, options, { asked }))
   const backoff = scanRun()?.backoff
   if (!backoff) return ask()
   for (let asked = 1; ; asked++) {
-    const seen = await ask()
+    const seen = await ask(asked - 1)
     const hit = limited.get(seen)
     if (hit?.again && asked < (hit.refusal ? ASKS : 2)) continue
     if (hit?.refusal) {
@@ -417,14 +419,49 @@ export async function capture(url: string, viewport: Viewport, path: string, sig
 /** What a visit stopped by its signal says it was. */
 const STOPPED = 'stopped: its time ran out'
 
-/** One visit; `anyway` when a refused page is asked for again on purpose. */
-async function visitNow(url: string, options: VisitOptions, anyway = false): Promise<Visit> {
+/**
+ * Has the pages of `context` carry a scan's bypass secret to the site's own origins: each request there is paused by Chromium and
+ * sent with it. Not by Playwright's routing, which carries a request's headers on to wherever it is redirected: by
+ * Chromium's Fetch domain, whose headers are of one request and no hop after it. A page a check opens itself
+ * (`context.newPage`) carries it too; one the site opens doesn't, and is at worst turned away.
+ */
+async function carryBypass(context: BrowserContext) {
+  const origins = bypassOrigins()
+  if (!origins.length) return
+  const headersOf = new Map(origins.map(origin => [origin, Object.entries(headersFor(origin) ?? {}).map(([name, value]) => ({ name, value }))]))
+  const open = context.newPage.bind(context)
+  context.newPage = async () => {
+    const page = await open()
+    const chromium = await context.newCDPSession(page)
+    chromium.on('Fetch.requestPaused', ({ requestId, request }) => {
+      const own = Object.entries(request.headers).map(([name, value]) => ({ name, value }))
+      const headers = [...own, ...(headersOf.get(new URL(request.url).origin) ?? [])]
+      // a request gone with its page has nothing to continue
+      chromium.send('Fetch.continueRequest', { requestId, headers }).catch(() => {})
+    })
+    await chromium.send('Fetch.enable', { patterns: origins.map(origin => ({ urlPattern: `${origin}/*` })) })
+    return page
+  }
+}
+
+const SHOWS_BYPASS = "the page shows its visitors their request headers, the scan's check-bypass secret among them, so it wasn't read"
+
+/** Whether a page shows its visitors the scan's bypass secret, in any frame: a site that prints its request headers. */
+async function showsBypass(page: Page) {
+  if (!bypassOrigins().length) return false
+  const contents = await Promise.all(page.frames().map(frame => frame.content().catch(() => '')))
+  return contents.some(shows)
+}
+
+/** One visit; `asked` is how often the scan asked for the page before, `anyway` when a refused page is asked for again on purpose. */
+async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway = false } = {}): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
   const signal = options.signal ?? scanRun()?.signal
   // its turn came after the time was up: no page is opened for it
   const unread: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
   if (signal?.aborted) return { ...unread, error: STOPPED }
   const run = scanRun()
+  const clean = blanker()
   // refused for longer than the scan can wait: not asked for again, and no answer of the site's
   const skipped: Visit = { ...unread, withheld: true }
   const withheld = () => !anyway && !!run?.backoff.withholds('browser', url)
@@ -471,6 +508,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           }
         })
       }
+      await carryBypass(context)
       const page = await context.newPage()
       let cut: string | undefined
       /** What the visit was doing, for a visit the deadline cuts off. */
@@ -497,7 +535,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           const sizes = await request.sizes().catch(() => undefined)
           const body = request.method() === 'GET' ? null : request.postData()
           result.requests.push({
-            url: address,
+            url: clean(address),
             type: request.resourceType(),
             status: response?.status() ?? 0,
             bytes: sizes ? Math.max(0, sizes.responseBodySize) + Math.max(0, sizes.responseHeadersSize) : 0,
@@ -506,7 +544,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
             ...(trackerOf(address) ? { tracker: trackerOf(address) } : {}),
             interacted: late.has(request),
             ...(failure ? { failure } : {}),
-            ...(body ? { body: body.slice(0, MAX_BODY_CHARS) } : {}),
+            ...(body ? { body: clean(body).slice(0, MAX_BODY_CHARS) } : {}),
           })
         })()
         pending.add(done)
@@ -521,7 +559,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           const isPage = response.request().isNavigationRequest() && response.frame() === page.mainFrame()
           if (response.status() !== 429) return void (isPage || run.backoff.fileAnswered(address))
           const headers = new Headers(response.headers())
-          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true) })
+          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true, asked) !== undefined })
           else if (run.backoff.fileLimited(address, headers)) limited.set(result, { again: true })
         })
       page.on('requestfailed', request => record(request, request.failure()?.errorText ?? 'failed'))
@@ -529,9 +567,9 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         if (message.type() !== 'error' || PREVIEW_ONLY.test(message.location().url)) return
         // Chromium's own line for a failed load doesn't say what failed
         const where = /^Failed to load resource/.test(message.text()) ? ` (${message.location().url})` : ''
-        result.console.push(`${message.text()}${where}`.slice(0, 300))
+        result.console.push(clean(`${message.text()}${where}`).slice(0, 300))
       })
-      page.on('pageerror', error => result.console.push(`Uncaught ${error.name}: ${error.message}`.slice(0, 300)))
+      page.on('pageerror', error => result.console.push(clean(`Uncaught ${error.name}: ${error.message}`).slice(0, 300)))
 
       try {
         // In a scan, no page loads while a check times the site, and a page takes a turn at the site as a request does. Only
@@ -547,7 +585,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         const response = await page.goto(url, { waitUntil: 'load', timeout: GOTO_TIMEOUT_MS })
         loaded?.()
         result.status = response?.status() ?? 0
-        result.final = page.url()
+        result.final = clean(page.url())
         const headers = response?.headers() ?? {}
         if (headers[REFUSED_HEADER]) {
           result.guarded = true
@@ -566,6 +604,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         await page.waitForTimeout(SETTLE_MS)
         settled?.()
         await Promise.all(pending)
+        if (await showsBypass(page)) return { ...result, error: SHOWS_BYPASS }
         // Third party is judged against where the page ended up (a redirect to www. is still the site).
         for (const request of result.requests) request.thirdParty = siteOf(hostOf(request.url)) !== site
         result.cookies = (await context.cookies()).map(({ name, domain }) => {
@@ -577,11 +616,13 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         if (options.axe) result.axe = await runAxe(page)
         phase = 'reading the page'
         if (options.probe) result.probe = await options.probe(page, result)
+        // what a probe saw, a screenshot included, may have been drawn after the page had settled
+        if (await showsBypass(page)) return { ...result, probe: undefined, error: SHOWS_BYPASS }
         phase = 'tabbing through the page'
         if (options.tabs) result.keyboard = await tabThrough(page, options.tabs)
         await Promise.all(pending)
       } catch (error) {
-        result.error = cut ? `${cut} ${phase}` : (error as Error).message.split('\n')[0]
+        result.error = cut ? `${cut} ${phase}` : clean((error as Error).message).split('\n')[0]
         // a page that never loaded because the guard's proxy refused its tunnel is the guard's, not the site's
         if (!result.status && refusedByGuard(url)) result.guarded = true
       } finally {

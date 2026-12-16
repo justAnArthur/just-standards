@@ -13,6 +13,7 @@ engine/cli/            the `standards` CLI
 engine/core/workspace/ the model: schema, loading a workspace, its packs and pack sources (`packs.yml`), writing config
 engine/core/checks/    running checks: context, expectations, cells and status; kinds/ (http, crawl, dns, psi, browser, repo, github, script, ai), web/ (browser, crawl, HTML, consent, trackers)
 engine/core/catalog/   validating and watching packs: recipes, self-contained imports, cited sources
+engine/core/report/    the v1 scan result as data, and several results joined into one
 engine/core/fix/       fix runs: prompts, the Claude Code process, runs, PR labels, preview checks, the MCP finish tool
 engine/core/shell/     running programs
 engine/contract/       the frozen v1 scan result: sample-result.json and its rules
@@ -52,7 +53,7 @@ bun add -g just-standards     # then: standards <command>
 bunx just-standards --help    # or without installing (bunx runs its `standards` bin)
 ```
 
-A host that runs the engine (a web app, a runner) can also import `just-standards/schema` (the model's zod schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…, without the loader), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
+A host that runs the engine (a web app, a runner) can also import `just-standards/schema` (the model's zod schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…, without the loader), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`), `just-standards/report` (the v1 result's types and `joinResults`: the results of several scans as one, without Bun) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
 
 From a checkout of this repo, the commands below run it from source:
 

@@ -2,6 +2,35 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
+## After 0.12.0
+
+### For hosts
+
+- **A partial scan: `standards scan <url> --item <pack/item>…` and `--interval daily|weekly|monthly…`**, and `items` and `intervals` in
+  `scan()`. Only those items run, with what decides their results: the items an `implies` ties to them, and `ai-visibility/reachable`
+  when the site refused any. Each result is the one a full scan gives. A name a scan can't run is refused before anything is asked.
+  Without either, a scan is what it was. Before, `scan` took `--item` and ignored it.
+- **`coverage` on the v1 result of a partial scan and of joined results** (additive, never on a full scan's): when each item was checked
+  and at which version, and the items of the standard that weren't. Upgrade step: a strict reader adds `coverage: Coverage.optional()`
+  (from `just-standards/report`) before it asks for a partial scan (engine/contract/sample-result.md).
+- **`just-standards/report`**: the v1 result's types, `Coverage`, and `joinResults(results)`, one valid result of several scans of a site.
+  It needs no Bun.
+- **`--owner-agreed`** (`ownerAgreed`): the named items that need the site owner's agreement run, after everything else. Never without it,
+  and never by an interval.
+- **`--check-bypass`** (`bypass` in `scan()`): the site's firewall secret, from `STANDARDS_SECRET_CHECK_BYPASS` (packs/README.md).
+- Stopping `standards scan` (TERM, HUP) without `--max-seconds` stops its AI judges too.
+
+### Changed
+
+- In a scan of a site that limits its visitors: a check's own `reason` is kept when it was also kept from asking; a `Retry-After` that
+  proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
+  crawl's evidence says how many pages weren't asked for.
+
+### Added
+
+- **`aside(fn)`** from `just-standards/sdk`: runs reads a check can do without, such as one link of many. In a scan, one the site had
+  refused throws (`whyUnanswered` says `refused`) without making the whole check `refused`. `seo/internal-links` reads its links so.
+
 ## Next minor
 
 ### Breaking for hosts and code that reads results

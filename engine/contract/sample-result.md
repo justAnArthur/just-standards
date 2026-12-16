@@ -29,7 +29,34 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
+- `coverage` (additive to v1, optional): only on a result that isn't one full scan: a partial scan's (`--item`, `--interval`), and one
+  joined from several (`joinResults` in `just-standards/report`). A full scan's result never has it. `Coverage` in `just-standards/report`
+  is its zod schema:
+  - `items`: every item with a result here, the not applicable ones included, by key: `checked_at`, the item's `version` then (absent
+    for one from a full scan's result, which doesn't say) and `needs_owner` for one that ran because the site's owner agreed to it.
+  - `not_checked`: the rest of the standard, in no count and no list: `item`, `title`, `area`, `severity`, `version`, `interval` (how
+    often it is re-checked), `needs_owner` (it runs only when named, with the owner's agreement), and in a joined result `changed`:
+    it was checked, but its check has changed since, so that result no longer counts.
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
+
+## A result that isn't one full scan
+
+A partial scan has the same shape, with the findings of the items that ran; its label says "partly checked against just-standards v1 on
+{date}". An item that decides another's result runs with it and is in the result too.
+
+`joinResults(results)` makes one valid v1 result of several, of different dates, full or partial: each item's newest. The standard is the
+newest result's: an item it no longer has is dropped, one nobody checked yet is in `coverage.not_checked`. Then
+
+- `checked_at` is the oldest date in the result, so nothing in it is older than it says. Each finding has its own `checked_at`, and
+  `coverage.items` has every item's, the not applicable ones included.
+- `standard.label` names both days when they differ ("checked against just-standards v1 between {date} and {date}"), and starts with
+  "partly checked" while something isn't checked yet. Items that need the owner's agreement are no gap.
+- `summary` and `areas` count the findings in the result, whatever their dates. What isn't checked yet is in no count.
+- `jurisdiction` is the newest scan's that could read the home page.
+
+Upgrade step for a strict reader: add `coverage: Coverage.optional()` (from `just-standards/report`) before you ask for a partial scan or
+join results. Until then nothing changes: no full scan has the key. A reader that ignores unknown keys shows a joined result rightly, with
+fewer items and the older date; it doesn't say which items are missing.
 
 This scan happens to have no `manual` or `couldnt_measure` finding; designs must still show both states.

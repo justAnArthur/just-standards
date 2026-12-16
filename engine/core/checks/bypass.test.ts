@@ -1,0 +1,97 @@
+// A scan's own bypass secret for the site it scans: whom it goes to, and that it is read back from nowhere. The whole command, with
+// every request recorded, is engine/cli/bypass.test.ts.
+import { afterAll, describe, expect, test } from 'bun:test'
+import { loopback } from '../../sdk/testing/loopback.ts'
+import { noBudget } from './budget.ts'
+import { bypassed, CHECK_HEADER, checkedSite, get, headersFor, VERCEL_BYPASS_HEADER } from './expect.ts'
+import { blankedResponse, BypassError, withBypass } from './bypass.ts'
+import { scan } from './scan.ts'
+
+const SECRET = 'a'.repeat(8) + '0123456789abcdef'
+
+describe('whom it goes to', () => {
+  test("the site's own origin, with and without www., over HTTPS only", () => {
+    const carries = (url: string) => headersFor(url)?.[CHECK_HEADER] === SECRET && headersFor(url)?.[VERCEL_BYPASS_HEADER] === SECRET
+    for (const site of ['https://shop.test/sk', 'http://shop.test/', 'https://www.shop.test'])
+      withBypass(site, SECRET, () => {
+        expect(['https://shop.test/x', 'https://www.shop.test/'].map(carries)).toEqual([true, true])
+        const others = [
+          'http://shop.test/',
+          'https://shop.test:8443/',
+          'https://api.shop.test/',
+          'https://shop.test.evil.test/',
+          'https://evilshop.test/',
+          'data:,x',
+        ]
+        expect(others.filter(url => headersFor(url))).toEqual([])
+      })
+    expect(headersFor('https://shop.test/')).toBeUndefined()
+  })
+
+  test("two scans at once never carry each other's, nor one a workspace set", async () => {
+    checkedSite('https://known.test', 'the-workspace-secret')
+    expect(bypassed('https://known.test/')).toBe(true)
+    const seen = (secret: string | undefined) =>
+      withBypass('https://known.test', secret, async () => {
+        await Bun.sleep(5)
+        return headersFor('https://known.test/')?.[CHECK_HEADER]
+      })
+    expect(await Promise.all([seen(SECRET), seen('b'.repeat(20)), seen(undefined)])).toEqual([SECRET, 'b'.repeat(20), undefined])
+    expect(bypassed('https://known.test/')).toBe(true)
+  })
+
+  test("a secret that can't be one is refused before anything is asked, and isn't said", async () => {
+    for (const bad of ['short', `${SECRET}\r\nx: y`, `${SECRET} `, 'é'.repeat(20)]) {
+      const error = await scan('http://127.0.0.1:9/', { bypass: bad, budget: noBudget('none') }).catch((error: Error) => error)
+      expect(error).toBeInstanceOf(BypassError)
+      expect((error as Error).message).not.toContain(bad.trim())
+    }
+  })
+})
+
+describe('reading it back', () => {
+  const server = loopback({
+    fetch(request) {
+      const { pathname, searchParams } = new URL(request.url)
+      if (pathname === '/away') return new Response(null, { status: 302, headers: { location: `/?said=${SECRET}` } })
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          // cut inside the secret, at every place it can be
+          for (const part of [
+            `<p>${SECRET.slice(0, 9)}`,
+            SECRET.slice(9, 10),
+            `${SECRET.slice(10)}</p>`,
+            'é',
+            ` ${searchParams.get('said') ?? 'nothing'} end`,
+          ]) {
+            controller.enqueue(new TextEncoder().encode(part))
+            await Bun.sleep(2)
+          }
+          controller.close()
+        },
+      })
+      return new Response(body, { headers: { 'content-type': 'text/html', 'x-echo': `you sent ${SECRET}`, 'set-cookie': `seen=${SECRET}` } })
+    },
+  })
+  const url = `http://localhost:${server.port}`
+  afterAll(() => server.stop(true))
+  const stars = '*'.repeat(SECRET.length)
+
+  test('a page that shows its request headers is read with the secret blanked, in its body, its headers and its address', async () => {
+    await withBypass(url, SECRET, async () => {
+      const response = await get(`${url}/`)
+      expect(await response.text()).toBe(`<p>${stars}</p>é nothing end`)
+      expect([response.headers.get('x-echo'), ...response.headers.getSetCookie()]).toEqual([`you sent ${stars}`, `seen=${stars}`])
+      const away = await get(`${url}/away`)
+      expect(away.url).toBe(`${url}/?said=${stars}`)
+      // nor is it sent on in the address the site wrote it into
+      expect(await away.text()).toContain(` ${stars} end`)
+    })
+  })
+
+  test('without a secret an answer is handed on as it is', () => {
+    const response = new Response(SECRET)
+    expect(withBypass(url, undefined, () => blankedResponse(response))).toBe(response)
+    expect(blankedResponse(response)).toBe(response)
+  })
+})

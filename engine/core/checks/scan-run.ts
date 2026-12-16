@@ -10,10 +10,13 @@ export class ScanRun {
   readonly answers = new SharedAnswers()
   readonly quiet = new Quiet()
   readonly backoff: Backoff
-  /** Fires when the scan's time is up; none when it has no limit. */
-  readonly signal?: AbortSignal
+  /**
+   * Fires when the scan's time is up; never when it has no limit. Always there, so a program a check starts runs in a group
+   * of its own (`supervised`), which `killGroups` reaches when the scan's command is stopped.
+   */
+  readonly signal: AbortSignal
   /** `url` is the page scanned; `endsAt` (`performance.now()`) is when `signal` fires. */
-  constructor({ url, signal, endsAt }: { url: string; signal?: AbortSignal; endsAt?: number }) {
+  constructor({ url, signal = new AbortController().signal, endsAt }: { url: string; signal?: AbortSignal; endsAt?: number }) {
     this.signal = signal
     this.backoff = new Backoff(url, signal, endsAt)
   }
@@ -41,6 +44,14 @@ export function retryAfterMs(header: string | null) {
   return ms > 0 ? ms : undefined
 }
 
+/** One wait of a scan: every request the site turned away before it ends waits for the same one. */
+interface Wait {
+  /** when it ends (`performance.now()`); a later refusal may ask for longer */
+  until: number
+  /** a file or an endpoint answered 429 again after it */
+  vain?: true
+}
+
 const withoutHash = (url: string) => url.replace(/#.*$/, '')
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 
@@ -52,7 +63,7 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
  * error (`expect.ts`), never as an answer.
  */
 class Backoff {
-  #until = 0
+  #wait: Wait = { until: 0 }
   /** the most the scan may spend waiting, and what is left of it */
   readonly #most: number
   #allowance: number
@@ -62,8 +73,8 @@ class Backoff {
   #confirming = new Map<Reader, Promise<void>>()
   /** waits in a row after which a file or an endpoint still answered 429 */
   #inVain = 0
-  /** files of pages waited for once, until when; and those that answered 429 again after it */
-  #waitedFor = new Map<string, number>()
+  /** files of pages waited for once, with the wait; and those that answered 429 again after it */
+  #waitedFor = new Map<string, Wait>()
   #limitedFiles = new Set<string>()
 
   constructor(
@@ -85,30 +96,40 @@ class Backoff {
   }
 
   /**
-   * Holds back new requests for as long as the answer asks; false when that is more than the scan has left for waiting, or
-   * when waiting for what isn't a `page` has changed nothing so far.
+   * Holds back new requests for as long as the answer asks, and returns that wait; undefined when it is more than the scan
+   * has left for waiting, or when waiting for what isn't a `page` has changed nothing so far. `asked` is how often this was
+   * asked before: a Retry-After that proved too short is doubled each time, as far as what is left for waiting goes.
    */
-  wait(headers: Headers, page: boolean) {
-    if (!page && this.#inVain >= WAITS_IN_VAIN) return false
+  wait(headers: Headers, page: boolean, asked = 0): Wait | undefined {
+    if (!page && this.#inVain >= WAITS_IN_VAIN) return undefined
     const now = performance.now()
-    const until = now + (retryAfterMs(headers.get('retry-after')) ?? jittered(env().STANDARDS_RETRY_MS))
+    const from = Math.max(this.#wait.until, now)
+    const ms = retryAfterMs(headers.get('retry-after')) ?? jittered(env().STANDARDS_RETRY_MS)
+    const latest = from + this.#allowance
+    if (now + ms > latest) return undefined
+    const until = Math.min(now + ms * 2 ** asked, latest)
+    if (this.#wait.until <= now) this.#wait = { until: now }
     // only what this adds to the wait under way
-    const more = until - Math.max(this.#until, now)
-    if (more <= 0) return true
-    if (more > this.#allowance) return false
-    this.#allowance -= more
-    this.#until = until
-    return true
+    if (until > from) {
+      this.#allowance -= until - from
+      this.#wait.until = until
+    }
+    return this.#wait
   }
 
-  /** What a file or an endpoint answered when asked again after a wait: 429 still, or not. */
-  waited(stillLimited: boolean) {
-    this.#inVain = stillLimited ? this.#inVain + 1 : 0
+  /** What a file or an endpoint answered when asked again after `wait`: 429 still, or not. However many did, it is one wait in vain. */
+  waited(wait: Wait, stillLimited: boolean) {
+    if (!stillLimited) this.#inVain = 0
+    else if (!wait.vain) {
+      wait.vain = true
+      this.#inVain++
+    }
   }
 
   /** Resolves when the site may be asked again. */
   async over() {
-    for (let left = this.#until - performance.now(); left > 0 && !this.signal?.aborted; left = this.#until - performance.now()) await pause(left, this.signal)
+    const left = () => this.#wait.until - performance.now()
+    while (left() > 0 && !this.signal?.aborted) await pause(left(), this.signal)
   }
 
   /**
@@ -150,18 +171,21 @@ class Backoff {
   fileLimited(url: string, headers: Headers) {
     if (this.#limitedFiles.has(url)) return false
     const waited = this.#waitedFor.get(url)
-    const again = waited !== undefined && performance.now() >= waited
-    if (again) this.waited(true)
-    if (again || !this.wait(headers, false)) {
+    const again = waited !== undefined && performance.now() >= waited.until
+    if (again) this.waited(waited, true)
+    const wait = again ? undefined : this.wait(headers, false)
+    if (!wait) {
       this.#limitedFiles.add(url)
       return false
     }
-    this.#waitedFor.set(url, this.#until)
+    this.#waitedFor.set(url, wait)
     return true
   }
 
   fileAnswered(url: string) {
-    if (this.#waitedFor.delete(url)) this.waited(false)
+    const waited = this.#waitedFor.get(url)
+    if (waited) this.waited(waited, false)
+    this.#waitedFor.delete(url)
     this.#limitedFiles.delete(url)
   }
 }
@@ -284,19 +308,23 @@ export function noteWithheld(url: string) {
   if (note) note.withheld ??= url
 }
 
-/** Runs `fn`, whose answers the check can do without (which pages to sample): what it was kept from asking isn't the check's. */
+/**
+ * Runs `fn`, whose answers the check can do without (which pages to sample, one link of many): what it was kept from asking
+ * isn't the check's. A check that reads this way says in its evidence what it didn't read.
+ */
 export const aside = <T>(fn: () => Promise<T>): Promise<T> => (notes.getStore() ? notes.run({}, fn) : fn())
 
 /**
  * `measure`'s outcome, held to what it could read: a check that was kept from asking the site for something measured
- * nothing, whatever it made of the error, which many take for a page that doesn't answer.
+ * nothing, whatever it made of the error, which many take for a page that doesn't answer. A reason it gave itself is kept
+ * (an AI judge paused for its budget).
  */
 export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
   if (!scanRun()) return measure()
   const note: Note = {}
   const outcome = await notes.run(note, measure)
   if (!note.withheld || outcome.reason === 'jurisdiction') return outcome
-  if (outcome.state === 'error') return { ...outcome, reason: 'refused' }
+  if (outcome.state === 'error') return { ...outcome, reason: outcome.reason ?? 'refused' }
   const evidence = `${note.withheld} wasn't asked for again: the site had answered 429, and refuses the checker for longer than the scan can wait`
   return { state: 'error', reason: 'refused', evidence, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
 }
