@@ -104,6 +104,36 @@ describe("an asset's bypass secret", () => {
     ])
   })
 
+  test("a caller's credentials stop at a redirect to another origin, and don't come back on the way home", async () => {
+    const got: string[] = []
+    const hears = (who: string, to?: () => string) =>
+      loopback({
+        fetch(request) {
+          const sent = ['authorization', 'cookie', 'x-plain'].filter(name => request.headers.has(name))
+          got.push(`${who}${new URL(request.url).pathname}: ${sent.join(' ')}`)
+          return new URL(request.url).pathname === '/end' || !to ? new Response('end') : Response.redirect(to(), 302)
+        },
+      })
+    const first: ReturnType<typeof loopback> = hears('first', () => `http://localhost:${middle.port}/`)
+    const middle: ReturnType<typeof loopback> = hears('middle', () => `http://localhost:${first.port}/end`)
+    const headers = { authorization: 'Bearer test', cookie: 'a=b', 'x-plain': '1' }
+    try {
+      for (const hosts of ['*', 'localhost']) {
+        const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: hosts })
+        try {
+          got.length = 0
+          expect(await (await get(`http://localhost:${first.port}/`, { headers })).text()).toBe('end')
+          expect(got).toEqual(['first/: authorization cookie x-plain', 'middle/: x-plain', 'first/end: x-plain'])
+        } finally {
+          restore()
+        }
+      }
+    } finally {
+      first.stop(true)
+      middle.stop(true)
+    }
+  })
+
   test('a site without a secret that redirects to one with it was let in with that one: it counts for both addresses', async () => {
     const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
     const locked = loopback({ fetch: request => new Response('', { status: request.headers.has(CHECK_HEADER) ? 200 : 403 }) })
@@ -116,6 +146,8 @@ describe("an asset's bypass secret", () => {
       expect((await get(address)).status).toBe(200)
       expect(bypassed(address)).toBe(true)
       expect(bypassed(`${address}other`)).toBe(false)
+      await (await get(`${address}shop/`)).body?.cancel()
+      expect(bypassed(`${address}shop`)).toBe(true)
     } finally {
       restore()
       locked.stop(true)

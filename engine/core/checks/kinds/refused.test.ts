@@ -80,11 +80,11 @@ describe('crawl', () => {
     }
   })
 
-  test('a refused sampled page leaves the sample and is named, without failing the item', async () => {
+  test('a page the sitemap lists that refuses the checker is named and fails nothing, and the rest alone is no pass', async () => {
     const restore = quick()
     try {
       const outcome = await run({ kind: 'crawl', pages: 3, expect: [{ select: 'h1' }] }, asset(partly))
-      expect(outcome.state).toBe('pass')
+      expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
       expect(outcome.evidence).toContain('/b (403) refused the checker, not read')
     } finally {
       restore()

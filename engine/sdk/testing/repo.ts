@@ -8,6 +8,8 @@ import type { Asset, Business, LoadedItem } from '../../core/workspace/index.ts'
 import { env } from '../../core/env/index.ts'
 
 export { setEnv } from '../../core/env/index.ts'
+/** Serves one origin from another, a local server: `alias('https://npm.pkg.github.com', local)`; the returned function undoes it. */
+export { alias } from '../../core/checks/index.ts'
 
 /**
  * `test` for a test that runs `tools` (eslint, tsc, gitleaks): where one is missing it is skipped locally, with bun's

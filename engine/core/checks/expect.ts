@@ -500,10 +500,15 @@ async function guardRefusal(response: Response) {
   throw guarded(new Error((await response.text()).trim()))
 }
 
+const CREDENTIALS = ['authorization', 'cookie', 'proxy-authorization']
+const hasCredentials = (headers: RequestInit['headers']) => CREDENTIALS.some(name => new Headers(headers).has(name))
+const withoutCredentials = (headers: RequestInit['headers']) => Object.fromEntries([...new Headers(headers)].filter(([name]) => !CREDENTIALS.includes(name)))
+
 /**
  * Sends the request. Redirects are followed here, hop by hop, when the guard is on (each hop is checked) or the request
- * carries extra headers (CHECK_HEADER, a preview's bypass): fetch would carry those on to wherever the site redirects,
- * a third party included, and each hop gets only its own. With a scan's secret every redirect is followed here: a later hop
+ * carries credentials or extra headers (CHECK_HEADER, a preview's bypass): fetch would carry the extra ones on to
+ * wherever the site redirects, a third party included, and each hop gets only its own. The caller's credentials stop at
+ * the first redirect to another origin (another scheme or port too), as a browser's fetch has it. With a scan's secret every redirect is followed here: a later hop
  * may be the one that gets it.
  */
 async function send(target: string, init: RequestInit) {
@@ -522,7 +527,7 @@ async function send(target: string, init: RequestInit) {
     })
     const extra = headersFor(url)
     if (extra?.[CHECK_HEADER]) carries()
-    const manual = follows && (!!extra || !!guard.proxy || !!bypassNow())
+    const manual = follows && (!!extra || !!guard.proxy || !!bypassNow() || hasCredentials(request.headers))
     const response = await guardRefusal(
       await fetch(url, {
         redirect: 'follow',
@@ -544,6 +549,7 @@ async function send(target: string, init: RequestInit) {
     if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
       request = { ...request, method: 'GET', body: undefined }
     }
+    if (new URL(next).origin !== new URL(url).origin) request = { ...request, headers: withoutCredentials(request.headers) }
     url = blanked(next)
   }
 }

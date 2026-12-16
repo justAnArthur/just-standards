@@ -152,6 +152,20 @@ describe.if(available)('on a site', () => {
       await rm(wsDir, { recursive: true, force: true })
     }
   })
+  test("a site that only shows another one's page in a frame is judged by its own", async () => {
+    const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))
+    const embedding = serve({
+      '/': () => new Response(html('', `<h1>Hi</h1><iframe src="${bypassing.url('/')}" title="Other"></iframe>`), { headers: { 'content-type': 'text/html' } }),
+    })
+    try {
+      await writeFile(join(wsDir, 'secrets.yml'), 'acme-bypass: acme-secret\n')
+      await checkItem('ai-visibility/reachable', bypassing.url('/'), { asset: { check_bypass: 'acme-bypass' }, wsDir })
+      expect(await checkItem('ai-visibility/reachable', embedding.url('/'), { wsDir })).toMatchObject({ state: 'pass' })
+    } finally {
+      embedding.stop()
+      await rm(wsDir, { recursive: true, force: true })
+    }
+  })
   test('a site the checker passes with its bypass secret is for a person to check from outside it', async () => {
     const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))
     try {

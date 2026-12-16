@@ -52,9 +52,11 @@ export function bypassFor(origin: string) {
 /** As `Bypass.carried`, for requests outside a scan, whose sites have a workspace's secrets. */
 const carried = new Set<string>()
 
+/** One spelling of an address: a browser check asks for `/shop/` where the site was given as `/shop`. */
 const addressOf = (url: string) => {
   const address = new URL(url)
   address.hash = ''
+  address.pathname = address.pathname.replace(/\/+$/, '')
   return address.href
 }
 

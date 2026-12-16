@@ -42,11 +42,15 @@ export const Env = z.object({
   STANDARDS_AI_DAILY_USD: z.coerce.number().nonnegative().optional(),
   STANDARDS_AI_LEDGER: z.string().optional(),
   /**
-   * A budget (USD) for this run alone, with no day: the share of the day's budget a web scan reserved for its engine.
-   * Set, it is used instead of the daily budget.
+   * A budget (USD) for this run alone, with no day: the share of the day's budget a web scan reserved for its engine,
+   * used instead of the daily budget when set. `standards check` keeps to it too, one budget for the whole command; 0 (or
+   * an empty value) asks no judge. Unset, `standards check` has no limit. No other command reads it.
    */
   STANDARDS_AI_RUN_USD: z.coerce.number().nonnegative().optional(),
-  /** What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. */
+  /**
+   * What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. It
+   * is a Haiku call's: in `standards check`, where each item keeps its model, Sonnet holds 5 times it, Opus 10, any other 20.
+   */
   STANDARDS_AI_CALL_USD: z.coerce.number().positive().default(0.02),
 
   /** Tuning. */

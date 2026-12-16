@@ -19,20 +19,39 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   and never by an interval.
 - **`--check-bypass`** (`bypass` in `scan()`): the site's firewall secret, from `STANDARDS_SECRET_CHECK_BYPASS` (packs/README.md).
 - Stopping `standards scan` (TERM, HUP) without `--max-seconds` stops its AI judges too.
+- **`standards check` keeps to `STANDARDS_AI_RUN_USD`**: one budget for the whole command, whatever businesses and items it checks. An
+  item it has no money for is `error` with the reason `budget`; `0` asks no judge. Each item keeps its own model, and a call starts only
+  when all it may need is free: `STANDARDS_AI_CALL_USD` ($0.02) on Haiku, 5 times that on Sonnet, 10 on Opus, 20 on any other. So a budget
+  under $0.02 judges nothing. With it set, results also carry `uncounted_usd`, as a scan's do. Claude Code checks its limit after each
+  response, so every judge running at that moment can still end over its own share by one. Unset, nothing changes. From code: `commandBudget` and the last argument of
+  `checkBusiness`.
+- **When looking up a package's latest version, the engine sends the GitHub token to `https://npm.pkg.github.com` alone.** Upgrade step: none for GitHub Packages. A scope an `.npmrc` maps to any other
+  registry is asked there without a token, and `npm-latest.ts` no longer reads it ahead.
+- **jscpd 5.4.3 is a dependency of the package**, for `code-quality/duplication`. Upgrade step: install the optional dependencies (its binary is
+  one per platform); a jscpd of your own on PATH is no longer used, and can go.
 
 ### Changed
 
 - In a scan of a site that limits its visitors: a check's own `reason` is kept when it was also kept from asking; a `Retry-After` that
   proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
   crawl's evidence says how many pages weren't asked for.
-- **A check that read a crawl doesn't pass when the site turned the checker away from some of its pages** (a 429 or a firewall's challenge, or
-  pages not asked for after one): it is `error` with the reason `refused` and names them, in `standards check` too. What fails without them
-  still fails.
+- **A check that read a crawl neither passes nor is `na` when not every page could be read**: the site turned the checker away from some (a
+  429 or a firewall's challenge, or pages not asked for after one), a page its sitemap lists answered 401, 403, a server error or nothing, or most
+  pages found by links did. It is `error` (`refused`, or `unavailable` when nothing refused the checker) and names them, in `standards check` too.
+  A page that answers 403, a server error or nothing is asked for once more first. A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
 - **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
   to. Ask it after the check's requests.
+- **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
+- **`get`** drops a request's `authorization`, `cookie` and `proxy-authorization` at a redirect to another origin, as a browser's fetch does.
+- `ctx.ai.model` is optional: without it, each check's own model judges.
 
 ### Added
 
+- **`directVersions(file, text)`** and **`readDirect(co, file)`** from `just-standards/sdk/lockfiles`: which locked version a manifest itself gets, not a
+  copy something else brought in; `LINKED` for a workspace of the repo.
+- `npmLatest` rejects with `Unreadable` for a package npm's registry doesn't have (404).
+- **`ownTool('jscpd')`** from `just-standards/sdk/exec`: the command of a tool the engine brings, never the checked repo's.
+- **`alias(from, to)`** from `just-standards/sdk/testing/repo`: serves one origin from a local server in a test.
 - **`aside(fn)`** from `just-standards/sdk`: runs reads a check can do without, such as one link of many. In a scan, one the site had
   refused throws (`whyUnanswered` says `refused`) without making the whole check `refused`. `seo/internal-links` reads its links so.
 

@@ -157,7 +157,7 @@ basis:
 | Field | Values | Says |
 |---|---|---|
 | `runs_on` | `anonymous`, `site`, `source` | `anonymous`: on a scan of any URL; `site`: only on a saved site (a quota such as PageSpeed's, a rate limit such as the Observatory's, or probes the owner must allow, as `intrusive` items are); `source`: only with the site's repo |
-| `cost` | `free`, `model` | `model`: its check asks a model (an `ai` check, or a script that imports `ai` from `just-standards/sdk`), so it runs within the AI budget |
+| `cost` | `free`, `model` | `model`: its check asks a model (an `ai` check, or a script that imports `ai` from `just-standards/sdk`), so it runs within the AI budget (a scan's, or `STANDARDS_AI_RUN_USD` in `standards check`) |
 | `level` | `repo`, `app` | only on items that read the repo: `repo` runs once per repo and shows on every site of it; `app` runs on each site's app folder (`perApp`, `above`), so three apps in one monorepo get three results |
 | `interval` | `daily`, `weekly`, `monthly` | how long a result stays fresh before the watch re-checks it; an owner can override it per site |
 
@@ -264,7 +264,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `perPayloadAppOrNa` (`na` when no app applies), `PayloadApp`, `codeOf`, `callArgs` (the `{…}` argument of each call to a function) |
 | `just-standards/sdk/secrets` | Config and example values: `placeholder` (a blank to fill by its whole shape, never by a word inside a random run), `literal` (a shell default read as its value), `urlPasswords` and `realPassword` (a URL's password and whether it may be real), `reservedHost`, `placeholderHost`, `madeUpPassword`; `credentialsIn` (what on a line looks like a secret, by rule id, never the value), `passwordUrls`, `entropy` |
-| `just-standards/sdk/lockfiles` | The versions a lockfile pins, without installing: `parseLockfile`, `readLockfile`, `lockfilesFor`, `lockfilesOf`, `LOCKFILES`, `markDev`; the package.json files asking for them: `manifestsOf`, `productionRoots` |
+| `just-standards/sdk/lockfiles` | The versions a lockfile pins, without installing: `parseLockfile`, `readLockfile`, `directVersions`, `readDirect` (the version a manifest itself gets), `lockfilesFor`, `lockfilesOf`, `LOCKFILES`, `markDev`; the package.json files asking for them: `manifestsOf`, `productionRoots` |
 | `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `srcsetUrls` (every URL a `srcset` names, parsed as the HTML standard does), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
 | `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
 | `just-standards/sdk/legal` | A site's legal pages, for any jurisdiction's pack: `readLegalPage`, `baselineOf` (a real page, not a soft 404), `matchIn` and `reads` (patterns per language), `legalNames`, `operatorNames`, `companyIds`, `validId`, `validVat`, `vatCandidate`, `emailsOf` (an e-mail address as written, in brackets against harvesters or behind Cloudflare's protection) and `cfDecode` (a Cloudflare-protected address), `readLanguage` (a page's language, its declared one unless the text plainly reads as the one its link expects), `rendersInBrowser` (an app shell or bot challenge, not a page to read)… |
@@ -272,7 +272,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
 | `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
 | `just-standards/sdk/probe` | For a browser `probe`: `closeBanner(page)` (the cookie banner out of the way), `scrollThrough(page)` (lazy content loaded) |
-| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`); `scopeRegistries(npmrc)`, `scopedLatest(name, registry, token)` and `Unreadable`: a scope's private registry (GitHub Packages with `GH_TOKEN`) |
+| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`); `scopeRegistries(npmrc)`, `scopedLatest(name, registry, token)` and `Unreadable`: a scope's private registry (the token goes to GitHub Packages alone; any other is asked without one) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
 | `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |

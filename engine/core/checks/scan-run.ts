@@ -242,8 +242,6 @@ interface Checking {
   run: ScanRun
   /** the quiet this check's timings hold, from its first one to its end */
   held?: Promise<() => void>
-  /** what its AI judges cost */
-  readonly bill: Bill
 }
 
 /** What one check's AI judges cost, kept apart from its outcome: a check the limit stopped, or one that threw, has none. */
@@ -251,15 +249,27 @@ export class Bill {
   #reported = 0
   #uncounted = 0
   #running = 0
+  readonly #open = new Set<Promise<void>>()
 
   /** A judge starts, holding `usd`; returns what records how it ended: its cost, or undefined when it never said. */
   hold(usd: number) {
     this.#running += usd
+    const { promise, resolve } = Promise.withResolvers<void>()
+    this.#open.add(promise)
     return (cost: number | undefined) => {
       this.#running -= usd
+      this.#open.delete(promise)
+      // shares added and taken away again leave a hair that isn't money
+      if (!this.#open.size) this.#running = 0
+      resolve()
       if (cost === undefined) this.#uncounted += usd
       else this.#reported += cost
     }
+  }
+
+  /** Once none of the judges started so far runs: a check that asked several may end at the first that failed, while the others still spend. */
+  async closed() {
+    while (this.#open.size) await Promise.all(this.#open)
   }
 
   /** For the result: what was reported, and the shares of judges that never said, or still run. */
@@ -274,14 +284,19 @@ const checking = new AsyncLocalStorage<Checking>()
 /** The scan this code runs in; undefined anywhere else. */
 export const scanRun = () => checking.getStore()?.run
 
-/** The bill of the check this code runs in; undefined outside a scan. */
-export const scanBill = () => checking.getStore()?.bill
+const bills = new AsyncLocalStorage<Bill>()
+
+/** The bill of the check this code runs in; undefined where nobody keeps one. */
+export const billOf = () => bills.getStore()
+
+/** Runs one check with `bill`, which gets what its AI judges cost. */
+export const billed = <T>(bill: Bill, fn: () => Promise<T>): Promise<T> => bills.run(bill, fn)
 
 /** Runs one check (or a read of the site) as part of `run`; `bill` gets what its AI judges cost. */
 export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new Bill()): Promise<T> {
-  const check: Checking = { run, bill }
+  const check: Checking = { run }
   try {
-    return await checking.run(check, fn)
+    return await checking.run(check, () => billed(bill, fn))
   } finally {
     // not waited for: a check the limit stopped may still be waiting for its quiet
     void check.held?.then(release => release())

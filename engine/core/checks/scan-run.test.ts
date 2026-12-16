@@ -431,6 +431,118 @@ describe('a site that limits its visitors', () => {
     const untitled = () =>
       new Response('<!doctype html><html lang="en"><head></head><body><h1>Cars</h1></body></html>', { headers: { 'content-type': 'text/html' } })
     expect((await checked(['/p0'], { '/p1': untitled })).state).toBe('fail')
+
+    // pages the sitemap lists are for everybody: one that stays shut or broken is missing from the measure
+    const answers = (status: number) => () => new Response('no', { status, headers: { 'content-type': 'text/html' } })
+    for (const [status, reason] of [
+      [403, 'refused'],
+      [500, 'unavailable'],
+    ] as const) {
+      const unread = await checked([], { '/p1': answers(status) })
+      expect([unread.state, unread.reason]).toEqual(['error', reason])
+      expect(unread.evidence).toContain(`not read: /p1 (${status})`)
+    }
+    // a login found by a link is no page of the site's content: named, unless most of the crawl is like it
+    const linking =
+      (...paths: string[]) =>
+      () =>
+        new Response(
+          `<!doctype html><html lang="en"><head><title>Car hire in Bratislava from Acme</title></head><body><h1>Cars</h1>${paths.map(path => `<a href="${path}">x</a>`).join('')}</body></html>`,
+          { headers: { 'content-type': 'text/html' } },
+        )
+    const login = await checked([], { '/': linking('/account'), '/account': answers(401) })
+    expect(login.state).toBe('pass')
+    expect(login.evidence).toContain('not read: /account (401)')
+    const shut = Array.from({ length: 5 }, (_, i) => `/shut${i}`)
+    const most = await checked([], { '/': linking(...shut), ...Object.fromEntries(shut.map(path => [path, answers(403)])) })
+    expect([most.state, most.reason]).toEqual(['error', 'refused'])
+  }, 60_000)
+
+  describe('a page that answers 500 or 403, or nothing, is asked for once more before it counts as unread', () => {
+    const titles = async (others: typeof routes, run = new ScanRun({ url, endsAt: performance.now() + 20_000 })) => {
+      const titled = (title: string) => () =>
+        new Response(`<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1></body></html>`, HTML)
+      const paths = Array.from({ length: 6 }, (_, i) => `/p${i}`)
+      routes = {
+        '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`),
+        '/sitemap.xml': () => new Response(`<urlset>${paths.map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`),
+        '/': titled('Car hire in Bratislava from Acme'),
+        ...Object.fromEntries(paths.map((path, i) => [path, titled(`Car number ${i + 1} for hire in Bratislava`)])),
+      }
+      const good = { ...routes }
+      for (const [path, answer] of Object.entries(others)) routes[path] = async (request, nth) => (await answer(request, nth)) ?? good[path]!(request, nth)
+      asked = []
+      const restore = setEnv({ STANDARDS_RETRY_MS: '10' })
+      const item = [...(await bundled('seo/titles')).values()].flatMap(pack => pack.entries)[0]!
+      try {
+        return await inScan(run, () => {
+          checkedSite(url)
+          return checkCell(business, { asset, item })
+        })
+      } finally {
+        restore()
+      }
+    }
+    const once = (status: number) => (_: Request, nth: number) => (nth === 1 ? new Response('no', { status }) : undefined) as Response
+    const always = (status: number) => () => new Response('no', { status })
+
+    test('once is no reason: the second answer counts, the home page’s too', async () => {
+      for (const status of [500, 403]) expect([status, (await titles({ '/p1': once(status) })).state]).toEqual([status, 'pass'])
+      expect(times('GET /p1')).toBe(2)
+      expect((await titles({ '/': once(503) })).state).toBe('pass')
+    })
+
+    test('twice is: the page is named, and the evidence claims no more than that', async () => {
+      const result = await titles({ '/p1': always(500) })
+      expect([result.state, result.reason]).toEqual(['error', 'unavailable'])
+      expect(result.evidence).toStartWith('not every page could be read: ')
+      expect(result.evidence).toContain('not read: /p1 (500)')
+      expect(times('GET /p1')).toBe(2)
+    })
+
+    test('a login, a missing page and a limit are answers already: none of them is asked for again for this', async () => {
+      await titles({ '/p1': always(401), '/p2': always(404) })
+      expect([times('GET /p1'), times('GET /p2')]).toEqual([1, 1])
+    })
+
+    test("a site that refuses every page isn't asked for all of them twice", async () => {
+      await titles(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`/p${i}`, always(403)])))
+      const pages = asked.filter(entry => /^GET \/p\d$/.test(entry)).length
+      expect(pages).toBeGreaterThan(6)
+      expect(pages).toBeLessThanOrEqual(9)
+    })
+
+    test("a scan out of time doesn't ask again", async () => {
+      const time = new AbortController()
+      const run = new ScanRun({ url, endsAt: performance.now() + 20_000, signal: time.signal } as ConstructorParameters<typeof ScanRun>[0])
+      await titles(
+        {
+          '/p1': () => {
+            time.abort()
+            return new Response('no', { status: 500 })
+          },
+        },
+        run,
+      ).catch(() => undefined)
+      expect(times('GET /p1')).toBe(1)
+    })
+  })
+
+  test("what a check finds nothing of on the pages it could read isn't n/a while others weren't read", async () => {
+    const paths = Array.from({ length: 11 }, (_, i) => `/p${i}`)
+    routes = {
+      '/robots.txt': () => new Response(`Sitemap: ${url}/sitemap.xml`),
+      '/sitemap.xml': () => new Response(`<urlset>${paths.map(path => `<url><loc>${url}${path}</loc></url>`).join('')}</urlset>`),
+      '/': () => page('<h1>Cars</h1>'),
+      ...Object.fromEntries(paths.map(path => [path, () => refuse(0)])),
+    }
+    const item = [...(await bundled('seo/internal-links')).values()].flatMap(pack => pack.entries)[0]!
+    const result = await inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), () => {
+      checkedSite(url)
+      return checkCell(business, { asset, item })
+    })
+    expect([result.state, result.reason]).toEqual(['error', 'refused'])
+    expect(result.evidence).toContain('no internal links on 1 pages')
   }, 30_000)
 
   describe('seo/internal-links', () => {

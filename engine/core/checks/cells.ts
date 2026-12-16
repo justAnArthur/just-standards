@@ -4,8 +4,9 @@ import { runCheck } from './kinds/index.ts'
 import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
+import type { AiBudget } from './budget.ts'
 import type { AiSettings } from './context.ts'
-import { heard } from './scan-run.ts'
+import { Bill, billed, heard } from './scan-run.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Outcome, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -154,15 +155,16 @@ export interface Anonymous {
   ai: AiSettings
 }
 
-/** Checks one cell; `anonymous` when it is the anonymous scan's. */
-export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous): Promise<Result> {
+/** Checks one cell; `anonymous` when it is the anonymous scan's. `budget` is a command's: its AI judges keep to it, each on its check's own model. */
+export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous, budget?: AiBudget): Promise<Result> {
+  const ai = anonymous?.ai ?? (budget && { budget })
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
   const checked = await heard(
     async () =>
       (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
       (await notApplicable(cell.item, cell.asset)) ??
-      (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) })),
+      (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(ai ? { ai } : {}) })),
   )
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence, reason } = await ratchet(cell.item, cell.asset, checked)
@@ -192,13 +194,22 @@ export function resultFor(business: Business, { asset, item }: Cell, { state, ev
   }
 }
 
-/** Checks the cells (waived ones skipped), reports each result as it lands, and saves them. */
-export async function checkBusiness(ws: Workspace, business: Business, cells: Cell[], onResult: (result: Result) => void) {
+/**
+ * Checks the cells (waived ones skipped), reports each result as it lands, and saves them. With `budget`, AI-judged
+ * items keep to it, and a result says what its judges cost even when the check then threw.
+ */
+export async function checkBusiness(ws: Workspace, business: Business, cells: Cell[], onResult: (result: Result) => void, budget?: AiBudget) {
   const queue = cells.filter(cell => !waiverOf(business, cell))
   const results = await readResults(ws, business.id)
   const worker = async () => {
     for (let cell = queue.shift(); cell; cell = queue.shift()) {
-      const result = await checkCell(business, cell, ws.dir)
+      const bill = new Bill()
+      const checking = () => checkCell(business, cell, ws.dir, undefined, budget)
+      let result = await billed(bill, checking)
+      if (budget) {
+        await bill.closed()
+        result = { ...result, ...bill.costs }
+      }
       results[cellKey(result.asset, result.item)] = result
       onResult(result)
     }

@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview, and every link from one page of the site to another answers: no 404s, no 5xx, no loop or chain past the 10 hops Google's crawlers follow; and a page that doesn't exist answers 404, so a broken link can be seen as one. A chain of two or more redirects on the site, and a link answering 401 or 403 to the checker (a login, a firewall), are reported under "to improve": link the final URL directly.
+The check passes on the PR's preview, and every link from one page of the site to another answers: no 404s, no 5xx, no loop or chain past the 10 hops Google's crawlers follow; and a page that doesn't exist answers 404, so a broken link can be seen as one. A chain of two or more redirects on the site is reported under "to improve": link the final URL directly. A few links answering 401 or 403 (a login) leave the check `manual`, which is done too: a person signs in and checks where they lead.
 
 ## Make what is missing
 - **Find each link's source:** a hard-coded `href` in a component, a menu or footer entry in the CMS, or a link inside rich text (blog posts and news often carry old URLs: `.html` pages, `/sk/` prefixes, the bare domain or `http://`).

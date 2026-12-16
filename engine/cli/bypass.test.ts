@@ -52,6 +52,8 @@ let streams: Http2SecureServer
 const streamed: string[] = []
 /** Prints its visitors' request headers on the home page. */
 let echoes = false
+/** Serves its home page to everybody over plain HTTP. */
+let open = false
 
 const HOSTS = ['shop.test', 'www.shop.test', 'other.test', 'cdn.test', 'inner.test']
 const portOfBoth = () => (both.address() as AddressInfo).port
@@ -78,6 +80,8 @@ async function answer(request: Request, scheme: string) {
   if (!/(^|\.)shop\.test$/.test(host))
     return url.pathname.endsWith('.js') ? new Response('1', { headers: { 'content-type': 'text/javascript' } }) : html('<h1>Elsewhere</h1>')
   // the firewall: plain HTTP is sent to HTTPS, and nobody without the secret gets further
+  // but for one page it serves to everybody, with a frame that isn't
+  if (scheme === 'http' && open && url.pathname === '/') return html(`<h1>Open</h1><iframe src="${at('shop.test', '/fleet')}" title="Fleet"></iframe>`)
   if (scheme === 'http') return redirect(at(host, url.pathname))
   if (given !== SECRET || request.headers.get('x-vercel-protection-bypass') !== SECRET)
     return new Response('who are you?', { status: 403, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' } })
@@ -156,6 +160,9 @@ Document.prototype.querySelectorAll = () => { throw new Error('no') }</script>`,
 writer.write(new TextEncoder().encode(atob('${btoa(given)}'))); writer.close()
 fetch('https://other.test:${(streams.address() as AddressInfo).port}/stream', { method: 'POST', body: sent.readable, duplex: 'half' }).catch(() => {})</script>`,
       )
+    // opens a window of its own as it loads
+    case '/popup':
+      return html(`<h1>Popup</h1><script>addEventListener('load', () => open('${at('shop.test', '/opened')}', '_blank', 'width=300,height=300'))</script>`)
     case '/pixel':
       return html(`<h1>Pixel</h1><img src="${at('cdn.test', `/pixel?by=${given}`)}" alt="">`)
     case '/robots.txt':
@@ -413,13 +420,33 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
   test("an http:// address is let in with the secret on the way: what the firewall gives others isn't known", async () => {
     throughBoth = true
     try {
-      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable'], '/', 'http')
+      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable', '--item', 'ai-visibility/ai-crawlers'], '/', 'http')
       expect(asked.some(one => one.scheme === 'http')).toBe(true)
       expect(told()).toEqual(['https shop.test'])
-      expect(report.findings.map(finding => `${finding.item} ${finding.state}`)).toEqual(['ai-visibility/reachable manual'])
+      expect(report.findings.map(finding => `${finding.item} ${finding.state}`).sort()).toEqual([
+        'ai-visibility/ai-crawlers manual',
+        'ai-visibility/reachable manual',
+      ])
     } finally {
       throughBoth = false
     }
+  }, 60_000)
+
+  test('a frame let in with the secret says nothing of the page it is in, which needed none', async () => {
+    throughBoth = open = true
+    try {
+      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable'], '/', 'http')
+      expect(asked.some(one => one.path === '/fleet' && one.browser && one.secret)).toBe(true)
+      expect(report.findings.map(finding => `${finding.item} ${finding.state}`)).toEqual(['ai-visibility/reachable met'])
+    } finally {
+      throughBoth = open = false
+    }
+  }, 60_000)
+
+  test("a window the page opens by itself ends no scan, and isn't the page", async () => {
+    const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable', '--item', 'accessibility/contrast'], '/popup')
+    expect(asked.some(one => one.path === '/opened' && one.browser)).toBe(true)
+    expect(report.findings.map(finding => `${finding.item} ${finding.state}`).sort()).toEqual(['accessibility/contrast met', 'ai-visibility/reachable manual'])
   }, 60_000)
 
   test('without the flag the secret in the environment is not used: the firewall answers', async () => {
