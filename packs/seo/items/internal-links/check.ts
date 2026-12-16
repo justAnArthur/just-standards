@@ -78,12 +78,17 @@ async function ownLinks(html: string, base: string, host: string) {
 /** A path no site has: it must answer 404 (or 410), or a broken link looks alive. */
 export const MISSING = 'standards-check-missing-page-7f3a'
 
-/** A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. */
-async function softNotFound(base: string) {
+/**
+ * A problem when the site answers 200 for a page that doesn't exist: a catch-all route, a soft 404. `unread` when the site
+ * limited the checker instead of answering: whether a working link is one isn't known then.
+ */
+async function softNotFound(base: string): Promise<{ problem?: string; unread?: true }> {
   const url = resolve(MISSING, base)
   const { status, hops } = await probe(url)
-  if (status === 200)
-    return `${pathOf(url)} answers 200${hops.length ? ` after ${hops.length} redirects` : ''}: a page that doesn't exist looks alive, so a broken link can't be told from a working one`
+  if (status === LIMITED) return { unread: true }
+  if (status !== 200) return {}
+  const after = hops.length ? ` after ${hops.length} redirects` : ''
+  return { problem: `${pathOf(url)} answers 200${after}: a page that doesn't exist looks alive, so a broken link can't be told from a working one` }
 }
 
 export default async function internalLinks(ctx: Context): Promise<Outcome> {
@@ -117,7 +122,7 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const chains = probes
     .filter(({ status, hops }) => hops.length > MAX_HOPS && hops.length < LOOP && status < 400)
     .map(({ url, hops }) => `${shown(url)} → ${hops.map(shown).join(' → ')} (on ${from.get(url)})`)
-  if (soft) problems.unshift(soft)
+  if (soft.problem) problems.unshift(soft.problem)
   const notes = [
     chains.length && `${chains.length} links through a chain of redirects: ${some(chains, 2, '; ')}`,
     gated.length &&
@@ -129,8 +134,11 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   ].filter(Boolean)
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
-  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${also}` }
+  const blind = soft.unread ? `the site rate-limited (429) the request for a page that doesn't exist, so whether it has soft 404s isn't known` : ''
+  if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${blind && `; ${blind}`}${also}` }
   // every link turned away: none was judged, so none can be said to lead somewhere
-  if (limited.length === checked.length) return { state: 'error', reason: 'refused', evidence: `no internal link could be followed (${sample})` }
+  if (limited.length + gated.length === checked.length)
+    return { state: 'error', reason: 'refused', evidence: `no internal link could be followed (${sample})${also}` }
+  if (blind) return { state: 'error', reason: 'refused', evidence: `${blind} (${sample})${also}` }
   return { state: 'pass', evidence: `no link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}` }
 }

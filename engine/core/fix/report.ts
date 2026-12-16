@@ -139,10 +139,10 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
     jurisdiction: jurisdictionOf(summary.jurisdiction),
     findings,
     not_applicable,
-    ...(summary.partial ? { coverage: coverageOf() } : {}),
+    ...(summary.coverage ? { coverage: coverageOf() } : {}),
   })
 
-  /** What a partial scan checked, at which version, and the rest of the standard it didn't. */
+  /** What the scan checked, at which version, and the rest of the standard it didn't. */
   function coverageOf(): Coverage {
     const owners = (item: LoadedItem) => (needsOwner(item) ? { needs_owner: true as const } : {})
     const checked = new Map(summary.results.map(result => [result.item, result]))

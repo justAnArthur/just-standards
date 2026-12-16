@@ -125,6 +125,7 @@ const USAGE = `standards <command> [options]
         --interval daily|weekly|monthly…
                                      only the items re-checked this often; with --item, both. The result says what it
                                      covers ("coverage"), and joinResults (just-standards/report) joins several into one
+        --coverage                   say what the result covers for a full scan too: needed to join it with later ones
         --owner-agreed               the site's owner agreed to the named items that need it: an intrusive probe
                                      (security/exposed-files), or an item for saved sites only
         --check-bypass               send the site's own firewall secret, read from STANDARDS_SECRET_CHECK_BYPASS, to the site
@@ -203,6 +204,7 @@ const { values: flags, positionals } = parseArgs({
     screenshot: { type: 'string' },
     'max-seconds': { type: 'string' },
     interval: { type: 'string', multiple: true },
+    coverage: { type: 'boolean' },
     'owner-agreed': { type: 'boolean' },
     'check-bypass': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
@@ -725,7 +727,14 @@ async function scanUrl(url: string | undefined) {
         if (!shot.written) console.error(`no ${viewport} screenshot: ${shot.reason}`)
       }
     }
-    const summary = await scan(url, { packs, ...selection, bypass, ...(onResult ? { onResult } : {}), ...(limit ? { maxSeconds: limit.left() / 1000 } : {}) })
+    const summary = await scan(url, {
+      packs,
+      ...selection,
+      bypass,
+      coverage: flags.coverage,
+      ...(onResult ? { onResult } : {}),
+      ...(limit ? { maxSeconds: limit.left() / 1000 } : {}),
+    })
     if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
     const { met, of, manual, error } = summary.tally
     console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)

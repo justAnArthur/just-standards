@@ -47,51 +47,89 @@ export function bypassFor(origin: string) {
   return bypass?.origins.has(origin) ? bypass.secret : undefined
 }
 
-/** The origins the bypass secret goes to; none without a secret. */
-export function bypassOrigins() {
+/** The bypass secret and the origins it goes to; undefined without one. */
+export function bypassNow() {
   const bypass = bypasses.getStore()
-  return bypass?.secret ? [...bypass.origins] : []
+  return bypass?.secret ? { secret: bypass.secret, origins: [...bypass.origins] } : undefined
 }
 
-/** The same length, so a blanked body keeps its size. */
-const blank = (secret: string) => '*'.repeat(secret.length)
+/** This many characters of the secret in a row count as it: a page may show its headers cut short, or split over two lines. */
+const PART = 12
+
+/** Every stretch of PART characters of the secret: together they cover any longer piece of it. */
+const partsOf = (secret: string) => Array.from({ length: secret.length - PART + 1 }, (_, i) => secret.slice(i, i + PART))
+
+/** Where `text` shows a part of the secret. */
+function placesOf(text: { indexOf(part: string, from?: number): number }, secret: string) {
+  const places: number[] = []
+  for (const part of partsOf(secret)) for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) places.push(at)
+  return places.sort((a, b) => a - b)
+}
+
+/** `text` with what it shows of the secret as stars, so a blanked body keeps its size. */
+function starred(text: string, secret: string) {
+  let out = ''
+  let done = 0
+  for (const at of placesOf(text, secret)) {
+    if (at > done) out += text.slice(done, at)
+    const end = at + PART
+    out += '*'.repeat(end - Math.max(at, done))
+    done = end
+  }
+  return out + text.slice(done)
+}
 
 /** Blanks the bypass secret this code runs in, also where it is called outside it: from an event of the browser's. */
 export function blanker() {
   const secret = bypasses.getStore()?.secret
-  return (text: string) => (secret ? text.replaceAll(secret, blank(secret)) : text)
+  return (text: string) => (secret ? starred(text, secret) : text)
 }
 
 /** `text` with the bypass secret blanked. */
 export const blanked = (text: string) => blanker()(text)
 
-/** Whether `text` shows the bypass secret. */
+/** Whether `text` shows the bypass secret, or a part of it. */
 export function shows(text: string) {
   const secret = bypasses.getStore()?.secret
-  return !!secret && text.includes(secret)
+  return !!secret && partsOf(secret).some(part => text.includes(part))
 }
 
 /** A result with the secret blanked in every string it holds. */
-export const blankedAll = <T>(value: T): T => {
-  const secret = bypasses.getStore()?.secret
-  return secret ? (JSON.parse(blanked(JSON.stringify(value))) as T) : value
-}
+export const blankedAll = <T>(value: T): T => (bypasses.getStore()?.secret ? (JSON.parse(blanked(JSON.stringify(value))) as T) : value)
 
-/** Blanks `secret` in a body as it streams by, also where two chunks share it: the last bytes wait for the next chunk. */
-function blanking(secret: string) {
-  const size = secret.length
+/** `body` as it streams by with `secret` blanked, also where two chunks share it: the last bytes wait for the next chunk. */
+function blankedBody(body: ReadableStream<Uint8Array>, secret: string) {
+  const reader = body.getReader()
   let held = Buffer.alloc(0)
-  return new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      const bytes = Buffer.concat([held, chunk])
-      for (let at = bytes.indexOf(secret); at >= 0; at = bytes.indexOf(secret, at + size)) bytes.fill('*', at, at + size)
-      const ready = Math.max(0, bytes.length - size + 1)
-      held = Buffer.from(bytes.subarray(ready))
-      if (ready) controller.enqueue(new Uint8Array(bytes.subarray(0, ready)))
+  /** how many of the held bytes belong to a part found already */
+  let found = 0
+  const take = (bytes: Buffer, ready: number) => {
+    const out = new Uint8Array(bytes.subarray(0, ready))
+    let until = found
+    out.fill(0x2a, 0, until)
+    for (const at of placesOf(bytes, secret)) {
+      if (at >= ready) break
+      out.fill(0x2a, at, at + PART)
+      until = at + PART
+    }
+    held = Buffer.from(bytes.subarray(ready))
+    found = Math.max(0, until - ready)
+    return out
+  }
+  return new ReadableStream<Uint8Array>({
+    // not a TransformStream: Bun reads a Response over one as empty when its first chunk is all held back
+    async pull(controller) {
+      for (;;) {
+        const { done, value } = await reader.read()
+        const bytes = value ? Buffer.concat([held, value]) : held
+        const ready = done ? bytes.length : Math.max(0, bytes.length - PART + 1)
+        if (ready) controller.enqueue(take(bytes, ready))
+        else held = bytes
+        if (done) return controller.close()
+        if (ready) return
+      }
     },
-    flush(controller) {
-      if (held.length) controller.enqueue(new Uint8Array(held))
-    },
+    cancel: reason => reader.cancel(reason),
   })
 }
 
@@ -102,6 +140,10 @@ export function blankedResponse(response: Response): Response {
   const headers = new Headers()
   for (const [name, value] of response.headers) headers.append(name, blanked(value))
   const { status, statusText, url, redirected } = response
-  const body = response.body?.pipeThrough(blanking(secret)) ?? null
-  return from(new Response(body, { status, statusText: blanked(statusText), headers }), { url: blanked(url), redirected })
+  const body = response.body ? blankedBody(response.body, secret) : null
+  // some hosts answer a bot 999, which `fetch` hands on and no Response can be made with
+  const valid = status >= 200 && status <= 599
+  const read = new Response(body, { status: valid ? status : 200, statusText: blanked(statusText), headers })
+  if (!valid) Object.defineProperties(read, { status: { value: status }, ok: { value: false } })
+  return from(read, { url: blanked(url), redirected })
 }

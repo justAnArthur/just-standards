@@ -14,7 +14,7 @@ import {
   videoInfo,
 } from './web/index.ts'
 import { env } from '../env/index.ts'
-import { blanked, blankedResponse, inBypass, bypassFor, bypassOrigins, twin } from './bypass.ts'
+import { blanked, blankedResponse, bypassFor, bypassNow, inBypass, twin } from './bypass.ts'
 import { ASKS, jittered, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
@@ -515,7 +515,7 @@ async function send(target: string, init: RequestInit) {
       throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error
     })
     const extra = headersFor(url)
-    const manual = follows && (!!extra || !!guard.proxy || bypassOrigins().length > 0)
+    const manual = follows && (!!extra || !!guard.proxy || !!bypassNow())
     const response = await guardRefusal(
       await fetch(url, {
         redirect: 'follow',

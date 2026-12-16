@@ -10,7 +10,7 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   `scan()`. Only those items run, with what decides their results: the items an `implies` ties to them, and `ai-visibility/reachable`
   when the site refused any. Each result is the one a full scan gives. A name a scan can't run is refused before anything is asked.
   Without either, a scan is what it was. Before, `scan` took `--item` and ignored it.
-- **`coverage` on the v1 result of a partial scan and of joined results** (additive, never on a full scan's): when each item was checked
+- **`coverage` on the v1 result of a partial scan and of joined results** (additive, on a full scan's only with `--coverage`): when each item was checked
   and at which version, and the items of the standard that weren't. Upgrade step: a strict reader adds `coverage: Coverage.optional()`
   (from `just-standards/report`) before it asks for a partial scan (engine/contract/sample-result.md).
 - **`just-standards/report`**: the v1 result's types, `Coverage`, and `joinResults(results)`, one valid result of several scans of a site.

@@ -123,6 +123,8 @@ export interface ScanOptions extends ScanSelection {
    * and each one that hasn't finished is a result that couldn't be measured. The summary follows within a few seconds.
    */
   maxSeconds?: number
+  /** Say in the v1 result what it covers (`coverage`) for a full scan too: for a host that joins its result with others. */
+  coverage?: boolean
   /**
    * The secret the site's firewall lets the checker through for, sent as `x-standards-check` and
    * `x-vercel-protection-bypass` to the site's own origin over HTTPS and nowhere else, and blanked in all the scan returns.
@@ -145,8 +147,8 @@ export interface ScanSummary {
   /** items that hadn't finished when the scan's time ran out */
   unfinished: string[]
   jurisdiction?: JurisdictionFound
-  /** only the items asked for ran, with what decides their results */
-  partial?: true
+  /** the v1 result says what it covers: a partial scan, or one asked to */
+  coverage?: true
   results: Result[]
 }
 
@@ -281,7 +283,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
     unfinished,
     ...(jurisdiction ? { jurisdiction } : {}),
-    ...(partial ? { partial } : {}),
+    ...(partial || options.coverage ? { coverage: true as const } : {}),
     results,
   }
 }

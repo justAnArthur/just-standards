@@ -36,6 +36,7 @@ interface Asked {
   secret: boolean
   /** by a browser rather than by the checker's own requests */
   browser: boolean
+  referer: string | null
 }
 let asked: Asked[] = []
 let dir = ''
@@ -52,7 +53,14 @@ function answer(request: Request, scheme: string) {
   const host = (request.headers.get('host') ?? '').split(':')[0]!
   const given = request.headers.get('x-standards-check')
   const everything = `${url.href} ${JSON.stringify([...request.headers])}`
-  asked.push({ scheme, host, path: url.pathname, secret: everything.includes(SECRET), browser: /Chrome/.test(request.headers.get('user-agent') ?? '') })
+  asked.push({
+    scheme,
+    host,
+    path: url.pathname,
+    secret: everything.includes(SECRET),
+    browser: /Chrome.*just-standards/.test(request.headers.get('user-agent') ?? ''),
+    referer: request.headers.get('referer'),
+  })
   const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } })
   const html = (body: string, head = '') =>
     new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cars</title>${head}</head><body>${body}</body></html>`, {
@@ -65,15 +73,39 @@ function answer(request: Request, scheme: string) {
   if (given !== SECRET || request.headers.get('x-vercel-protection-bypass') !== SECRET)
     return new Response('who are you?', { status: 403, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' } })
   const times = asked.filter(one => one.path === url.pathname && one.host === host).length
-  switch (url.pathname) {
+  // an item's `/` is under the scanned path
+  switch (url.pathname.replace(/(.)\/$/, '$1')) {
     case '/':
       return html(
         `<h1>Car hire ${echoes ? `for ${given}` : 'in Bratislava'}</h1><p>Book a car in a minute.</p>
 <a href="/fleet">Fleet</a> <a href="/away">Away</a> <a href="/turns">Turns</a> <a href="/inner">Inner</a> <a href="/plain">Plain</a> <a href="${at('www.shop.test', '/fleet')}">www</a>
 <img src="/away.png" alt="Elsewhere"><img src="${at('cdn.test', '/car.png')}" alt="A car"><iframe src="/away" title="Away"></iframe><iframe src="${at('other.test', '/frame')}" title="Other"></iframe>
 <script src="/away.js"></script><script src="${at('cdn.test', '/lib.js')}"></script><script src="/own.js"></script>
-<img src="${at('inner.test', '/private.png')}" alt="Private"><iframe src="/turns" title="Turns"></iframe>`,
+<img src="${at('inner.test', '/private.png')}" alt="Private"><iframe src="/turns" title="Turns"></iframe><iframe src="/told" title="Told"></iframe><a href="/told">Told</a> <a href="/pixel">Pixel</a>`,
       )
+    // a page with nothing wrong, and a service worker
+    case '/quiet':
+      return html(
+        "<h1>Quiet</h1><script src=/quiet.js></script><script>navigator.serviceWorker.register('/sw.js').then(found => found.scope)</script>",
+        '<link rel="icon" href="data:,">',
+      )
+    case '/quiet.js':
+    case '/sw.js':
+      return new Response('1', { headers: { 'content-type': 'text/javascript' } })
+    // what a page's HTML doesn't say
+    case '/shadow':
+      return html(
+        `<div></div><script>document.querySelector('div').attachShadow({ mode: 'open' }).innerHTML = '<p>' + atob('${btoa(given)}') + '</p>'</script>`,
+      )
+    case '/field':
+      return html(`<input><script>document.querySelector('input').value = atob('${btoa(given)}')</script>`)
+    case '/cut':
+      return html(`<h1>${given.slice(0, 20)}…</h1>`)
+    // the site writes the secret into another host's address
+    case '/told':
+      return redirect(at('other.test', `/told?by=${given}`))
+    case '/pixel':
+      return html(`<h1>Pixel</h1><img src="${at('cdn.test', `/pixel?by=${given}`)}" alt="">`)
     case '/robots.txt':
       return new Response(`User-agent: *\nAllow: /\nSitemap: ${at('shop.test', '/sitemap.xml')}`, { headers: { 'content-type': 'text/plain' } })
     case '/sitemap.xml':
@@ -160,10 +192,10 @@ afterAll(async () => {
   await rm(dir, { recursive: true, force: true })
 })
 
-async function scanned(args: string[], secret: string | undefined = SECRET) {
+async function scanned(args: string[], path = '/') {
   asked = []
   await rm(join(dir, 'given'), { force: true })
-  const proc = Bun.spawn(['bun', '--preload', join(dir, 'names.ts'), CLI, 'scan', at('shop.test'), '--json', '--stream', ...args], {
+  const proc = Bun.spawn(['bun', '--preload', join(dir, 'names.ts'), CLI, 'scan', at('shop.test', path), '--json', '--stream', ...args], {
     stdout: 'pipe',
     stderr: 'pipe',
     env: {
@@ -176,7 +208,7 @@ async function scanned(args: string[], secret: string | undefined = SECRET) {
       STANDARDS_AI_RUN_USD: '1',
       STANDARDS_SITE_GAP_MS: '0',
       STANDARDS_RETRY_MS: '10',
-      ...(secret ? { STANDARDS_SECRET_CHECK_BYPASS: secret } : {}),
+      STANDARDS_SECRET_CHECK_BYPASS: SECRET,
     },
   })
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
@@ -216,6 +248,12 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
     ] as const)
       expect([host, path, reached(host, path, true)]).toEqual([host, path, true])
     expect(asked.some(one => one.scheme === 'http')).toBe(true)
+    // written into another host's address: walked into by the browser, whose request `told` would name, and by requests, which blank it
+    expect(asked.some(one => one.path === '/told' && one.host === 'shop.test' && one.browser)).toBe(true)
+    expect(reached('other.test', /^\/told$/, false)).toBe(true)
+    // another host learns as much of where a visitor came from as from any browser: the origin
+    for (const { referer } of asked.filter(one => one.host === 'other.test' && one.browser)) expect([null, at('shop.test')]).toContain(referer)
+    expect(asked.some(one => one.path === '/own.js' && one.referer === at('shop.test'))).toBe(true)
     // the guard covers every request, this way too
     expect(asked.filter(one => one.host === 'inner.test')).toEqual([])
 
@@ -239,6 +277,27 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
       echoes = false
     }
   }, 300_000)
+
+  test('a service worker, whose script is asked for outside the page, makes no error of its own', async () => {
+    const { report } = await scanned(['--check-bypass', '--item', 'content/no-console-errors'], '/quiet')
+    expect(asked.some(one => one.path === '/quiet.js' && one.secret)).toBe(true)
+    expect(report.findings.map(finding => `${finding.item} ${finding.state} ${finding.evidence}`)).toEqual([expect.stringContaining('no-console-errors met')])
+  }, 60_000)
+
+  test.each(['/shadow', '/field', '/cut', '/pixel'])(
+    'a page that shows or tells the secret another way (%s) is not pictured, and tells nobody',
+    async path => {
+      const shots = join(dir, `shots${path}`)
+      const { stdout, stderr, given } = await scanned(
+        ['--check-bypass', '--screenshot', shots, '--item', 'seo/one-h1', '--item', 'accessibility/contrast'],
+        path,
+      )
+      for (const text of [stdout, stderr, given]) expect(text).not.toContain(SECRET.slice(0, 12))
+      expect(await Bun.file(join(shots, 'desktop.jpg')).exists()).toBe(false)
+      expect(told()).toEqual(['https shop.test'])
+    },
+    60_000,
+  )
 
   test('without the flag the secret in the environment is not used: the firewall answers', async () => {
     const { report } = await scanned(['--item', 'security/headers'])

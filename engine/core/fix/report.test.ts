@@ -46,6 +46,12 @@ test("a couldn't-measure finding carries the engine's reason; met, manual and an
   expect(byItem['ai-visibility/markdown']).not.toHaveProperty('reason')
   // `jurisdiction` is an `na` reason, never a finding's
   expect(report.not_applicable.map(entry => entry.item)).toEqual(['ai-visibility/ai-crawlers'])
+  // a full scan says what it covers only when asked to: a strict v1 reader doesn't know the key
+  expect(report).not.toHaveProperty('coverage')
+  const { coverage } = await scanReport({ ...summary, coverage: true }, packs)
+  expect(coverage!.items['ai-visibility/llms-txt']).toEqual({ checked_at: '2026-12-14T00:00:00.000Z', version: 1 })
+  expect(Object.keys(coverage!.items)).toHaveLength(6)
+  expect(coverage!.not_checked.find(entry => entry.item === 'security/exposed-files')).toMatchObject({ interval: 'daily', needs_owner: true })
   // it sits after the evidence; the other keys keep their order
   expect(Object.keys(byItem['ai-visibility/reachable']!)).toEqual(['item', 'title', 'area', 'severity', 'state', 'evidence', 'reason', 'basis', 'checked_at'])
 })

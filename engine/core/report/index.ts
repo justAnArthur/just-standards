@@ -76,7 +76,7 @@ export const Coverage = z.object({
     z.string(),
     z.object({
       checked_at: z.string(),
-      /** absent for an item from a result that didn't say (a full scan's) */
+      /** absent for an item from a result that didn't say, a full scan's without `--coverage`: whether its check has changed since isn't known */
       version: z.number().int().positive().optional(),
       /** checked because the site's owner agreed to it */
       needs_owner: z.literal(true).optional(),
@@ -195,16 +195,18 @@ export class JoinError extends Error {}
 interface Entry {
   finding?: Finding
   notApplicable?: NotApplicable
+  /** the items of the result it is from */
+  among: Map<string, Entry>
   covered: Coverage['items'][string]
 }
 
 /** A result's entries by item. One without a coverage (a full scan's) says no version, and its start is when it found an item not applicable. */
 function entriesOf({ findings, not_applicable, checked_at, coverage }: ScanReport) {
   const covered = (item: string, at: string) => coverage?.items[item] ?? { checked_at: at }
-  return new Map<string, Entry>([
-    ...findings.map((finding): [string, Entry] => [finding.item, { finding, covered: covered(finding.item, finding.checked_at) }]),
-    ...not_applicable.map((entry): [string, Entry] => [entry.item, { notApplicable: entry, covered: covered(entry.item, checked_at) }]),
-  ])
+  const among = new Map<string, Entry>()
+  for (const finding of findings) among.set(finding.item, { finding, among, covered: covered(finding.item, finding.checked_at) })
+  for (const entry of not_applicable) among.set(entry.item, { notApplicable: entry, among, covered: covered(entry.item, checked_at) })
+  return among
 }
 
 const time = ({ covered }: Entry) => Date.parse(covered.checked_at)
@@ -212,8 +214,9 @@ const time = ({ covered }: Entry) => Date.parse(covered.checked_at)
 /**
  * The results of several scans of one site, partial or full, as one valid v1 result: each item's newest, with its own
  * date. The standard is the newest result's: an item it no longer has is dropped; one no result has, or whose check has
- * changed since it was last checked, is in `coverage.not_checked` and in no count. A joined result can be joined again,
- * so a host may keep one result per site and join each new scan into it.
+ * changed since it was last checked, is in `coverage.not_checked` and in no count. A full scan's result says which version
+ * of each check ran only with `coverage` (`--coverage`): without it its results are kept, and have no version in
+ * `coverage.items`. A joined result can be joined again, so a host may keep one result per site and join each new scan into it.
  *
  * What the whole-result fields then mean: `checked_at` is the oldest date in it, so nothing here is older than it says;
  * the label names both days when they differ, and says "partly checked" while something isn't checked yet; `summary` and
@@ -247,6 +250,15 @@ export function joinResults(results: ScanReport[]): ScanReport {
       if (standard.has(item) && (!other || time(entry) >= time(other))) kept.set(item, entry)
     }
 
+  // a stricter item and the looser ones it covers when met are one answer: two scans at once may each have the newest of one
+  const coveredOnce = new Map([...standard].map(item => [coveredBy(item), item]))
+  for (const { entries } of read)
+    for (const [item, { notApplicable }] of entries) {
+      const strict = notApplicable && coveredOnce.get(notApplicable.reason)
+      const together = strict && kept.has(item) && kept.get(strict)?.among.get(item)
+      if (together) kept.set(item, together)
+    }
+
   const not_checked: NotChecked[] = []
   const leaveOut = (entry: NotChecked, changed: boolean) => {
     kept.delete(entry.item)
@@ -256,11 +268,10 @@ export function joinResults(results: ScanReport[]): ScanReport {
   for (const entry of unchecked.values()) {
     const version = kept.get(entry.item)?.covered.version
     if (!kept.has(entry.item)) leaveOut(entry, flagged.has(entry.item))
-    else if (version !== undefined && version !== entry.version) leaveOut(entry, true)
+    else if (version !== undefined && version < entry.version) leaveOut(entry, true)
   }
   // not applicable because a stricter item was met: only for as long as that result counts
   const met = new Set([...kept.values()].flatMap(({ finding }) => (finding?.state === 'met' ? [coveredBy(finding.item)] : [])))
-  const coveredOnce = new Set([...standard].map(coveredBy))
   for (const [item, { notApplicable }] of kept) {
     const entry = unchecked.get(item)
     if (entry && notApplicable && coveredOnce.has(notApplicable.reason) && !met.has(notApplicable.reason)) leaveOut(entry, true)

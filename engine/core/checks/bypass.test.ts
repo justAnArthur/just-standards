@@ -4,7 +4,7 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { loopback } from '../../sdk/testing/loopback.ts'
 import { noBudget } from './budget.ts'
 import { bypassed, CHECK_HEADER, checkedSite, get, headersFor, VERCEL_BYPASS_HEADER } from './expect.ts'
-import { blankedResponse, BypassError, withBypass } from './bypass.ts'
+import { blanked, blankedResponse, BypassError, withBypass } from './bypass.ts'
 import { scan } from './scan.ts'
 
 const SECRET = 'a'.repeat(8) + '0123456789abcdef'
@@ -87,6 +87,30 @@ describe('reading it back', () => {
       // nor is it sent on in the address the site wrote it into
       expect(await away.text()).toContain(` ${stars} end`)
     })
+  })
+
+  test('a part of it is blanked too, cut short or split over chunks, and as much as it shows is kept of the rest', async () => {
+    await withBypass(url, SECRET, async () => {
+      const shown = `before ${SECRET.slice(0, 15)}… and ${SECRET.slice(-13)} or ${SECRET.slice(0, 11)} after`
+      const hidden = `before ${'*'.repeat(15)}… and ${'*'.repeat(13)} or ${SECRET.slice(0, 11)} after`
+      expect(blanked(shown)).toBe(hidden)
+      for (const size of [1, 2, 7, 11, 12, 13, 30, 500]) {
+        const bytes = new TextEncoder().encode(shown)
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (let at = 0; at < bytes.length; at += size) controller.enqueue(bytes.slice(at, at + size))
+            controller.close()
+          },
+        })
+        expect(await blankedResponse(new Response(body)).text()).toBe(hidden)
+      }
+    })
+  })
+
+  test("a status no Response can be made with, some hosts' answer to a bot, is still the answer", () => {
+    const odd = Object.defineProperty(new Response('no'), 'status', { value: 999 })
+    const read = withBypass(url, SECRET, () => blankedResponse(odd))
+    expect([read.status, read.ok]).toEqual([999, false])
   })
 
   test('without a secret an answer is handed on as it is', () => {

@@ -10,7 +10,7 @@ import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, sta
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
-import { blanker, bypassOrigins, shows } from '../bypass.ts'
+import { blanker, bypassNow, shows } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -420,36 +420,74 @@ export async function capture(url: string, viewport: Viewport, path: string, sig
 const STOPPED = 'stopped: its time ran out'
 
 /**
- * Has the pages of `context` carry a scan's bypass secret to the site's own origins: each request there is paused by Chromium and
- * sent with it. Not by Playwright's routing, which carries a request's headers on to wherever it is redirected: by
- * Chromium's Fetch domain, whose headers are of one request and no hop after it. A page a check opens itself
- * (`context.newPage`) carries it too; one the site opens doesn't, and is at worst turned away.
+ * Has the pages of `context` carry a scan's bypass secret to the site's own origins: each request there is paused by
+ * Chromium and sent with it. Not by Playwright's routing, which carries a request's headers on to wherever it is redirected:
+ * by Chromium's Fetch domain, whose headers are of one request and no hop after it. A request to any other host with the
+ * secret in its address, which a site that echoes its request headers may write there, isn't sent. A page a check opens
+ * itself (`context.newPage`) is covered too; one the site opens carries nothing, and is at worst turned away.
  */
 async function carryBypass(context: BrowserContext) {
-  const origins = bypassOrigins()
-  if (!origins.length) return
+  const bypass = bypassNow()
+  if (!bypass) return
+  const { secret, origins } = bypass
   const headersOf = new Map(origins.map(origin => [origin, Object.entries(headersFor(origin) ?? {}).map(([name, value]) => ({ name, value }))]))
+  // Chromium asks for a service worker's script outside the page, so without the secret, and the firewall's refusal would
+  // read as the site's own error. In a fresh context a worker serves nothing of the first load: here it stays on its way.
+  await context.addInitScript(() => {
+    const workers = (globalThis as { ServiceWorkerContainer?: { prototype: { register: () => Promise<never> } } }).ServiceWorkerContainer
+    if (workers) workers.prototype.register = () => new Promise<never>(() => {})
+  })
   const open = context.newPage.bind(context)
   context.newPage = async () => {
     const page = await open()
     const chromium = await context.newCDPSession(page)
     chromium.on('Fetch.requestPaused', ({ requestId, request }) => {
-      const own = Object.entries(request.headers).map(([name, value]) => ({ name, value }))
-      const headers = [...own, ...(headersOf.get(new URL(request.url).origin) ?? [])]
+      const own = headersOf.get(new URL(request.url).origin)
       // a request gone with its page has nothing to continue
-      chromium.send('Fetch.continueRequest', { requestId, headers }).catch(() => {})
+      const answered = own
+        ? chromium.send('Fetch.continueRequest', { requestId, headers: [...sentAlong(request.headers), ...own] })
+        : chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
+      answered.catch(() => {})
     })
-    await chromium.send('Fetch.enable', { patterns: origins.map(origin => ({ urlPattern: `${origin}/*` })) })
+    await chromium.send('Fetch.enable', { patterns: [...origins.map(origin => `${origin}/*`), `*${secret}*`].map(urlPattern => ({ urlPattern })) })
     return page
   }
 }
 
+/** A paused request's own headers, without its Referer: Chromium keeps that one itself, and cuts it down when a redirect leaves the site. */
+const sentAlong = (headers: Record<string, string>) => Object.entries(headers).flatMap(([name, value]) => (/^referer$/i.test(name) ? [] : [{ name, value }]))
+
 const SHOWS_BYPASS = "the page shows its visitors their request headers, the scan's check-bypass secret among them, so it wasn't read"
 
-/** Whether a page shows its visitors the scan's bypass secret, in any frame: a site that prints its request headers. */
+/** In the page: what it holds that its HTML doesn't say, the text of open shadow roots and the values of its fields. */
+function unserialized() {
+  const found: string[] = []
+  const walk = (root: Pick<DomDocument, 'querySelectorAll'>) => {
+    for (const element of root.querySelectorAll('*')) {
+      const { value } = element as HTMLInputElement
+      if (typeof value === 'string') found.push(value)
+      const shadow = element.shadowRoot as (Pick<DomDocument, 'querySelectorAll'> & { innerHTML?: string }) | null | undefined
+      if (!shadow) continue
+      found.push(shadow.innerHTML ?? '')
+      walk(shadow)
+    }
+  }
+  walk(document)
+  return found.join('\n')
+}
+
+/**
+ * Whether a page shows its visitors the scan's bypass secret, in any frame: a site that prints its request headers. What it
+ * draws on a canvas or in a closed shadow root can't be seen.
+ */
 async function showsBypass(page: Page) {
-  if (!bypassOrigins().length) return false
-  const contents = await Promise.all(page.frames().map(frame => frame.content().catch(() => '')))
+  if (!bypassNow()) return false
+  const contents = await Promise.all(
+    page
+      .frames()
+      .flatMap(frame => [frame.content(), frame.evaluate(unserialized)])
+      .map(read => read.catch(() => '')),
+  )
   return contents.some(shows)
 }
 

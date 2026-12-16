@@ -29,8 +29,8 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
-- `coverage` (additive to v1, optional): only on a result that isn't one full scan: a partial scan's (`--item`, `--interval`), and one
-  joined from several (`joinResults` in `just-standards/report`). A full scan's result never has it. `Coverage` in `just-standards/report`
+- `coverage` (additive to v1, optional): only on a result that isn't one full scan: a partial scan's (`--item`, `--interval`), a full one's asked
+  to say it (`--coverage`), and one joined from several (`joinResults` in `just-standards/report`). A plain full scan's result never has it. `Coverage` in `just-standards/report`
   is its zod schema:
   - `items`: every item with a result here, the not applicable ones included, by key: `checked_at`, the item's `version` then (absent
     for one from a full scan's result, which doesn't say) and `needs_owner` for one that ran because the site's owner agreed to it.
@@ -46,7 +46,9 @@ A partial scan has the same shape, with the findings of the items that ran; its 
 {date}". An item that decides another's result runs with it and is in the result too.
 
 `joinResults(results)` makes one valid v1 result of several, of different dates, full or partial: each item's newest. The standard is the
-newest result's: an item it no longer has is dropped, one nobody checked yet is in `coverage.not_checked`. Then
+newest result's: an item it no longer has is dropped; one nobody checked yet, or whose check has changed since, is in
+`coverage.not_checked`. A full scan's result without `coverage` doesn't say which version of each check ran: its findings are kept, and
+have no `version` in `coverage.items`. A host that will join a full scan asks for it with `--coverage`. Then
 
 - `checked_at` is the oldest date in the result, so nothing in it is older than it says. Each finding has its own `checked_at`, and
   `coverage.items` has every item's, the not applicable ones included.
@@ -56,7 +58,7 @@ newest result's: an item it no longer has is dropped, one nobody checked yet is 
 - `jurisdiction` is the newest scan's that could read the home page.
 
 Upgrade step for a strict reader: add `coverage: Coverage.optional()` (from `just-standards/report`) before you ask for a partial scan or
-join results. Until then nothing changes: no full scan has the key. A reader that ignores unknown keys shows a joined result rightly, with
+`--coverage`, or join results. Until then nothing changes: no plain full scan has the key. A reader that ignores unknown keys shows a joined result rightly, with
 fewer items and the older date; it doesn't say which items are missing.
 
 This scan happens to have no `manual` or `couldnt_measure` finding; designs must still show both states.

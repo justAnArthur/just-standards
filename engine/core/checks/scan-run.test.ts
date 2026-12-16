@@ -343,6 +343,7 @@ describe('a site that limits its visitors', () => {
     const packs = await packOf({ a: gives(", reason: 'budget'"), b: gives('') })
     const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
     const states = await inScan(run, async () => {
+      checkedSite(url)
       await (await get(`${url}/p0`)).body?.cancel()
       return Promise.all(scanItems(packs).map(item => checkCell(business, { asset, item })))
     })
@@ -391,6 +392,7 @@ describe('a site that limits its visitors', () => {
     const [item] = scanItems(await packOf({ crawled: { check: '{ kind: crawl, pages: 10, expect: [{ select: h1 }] }' } }))
     const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
     const result = await inScan(run, async () => {
+      checkedSite(url)
       for (const path of ['/p0', '/p1']) await (await get(url + path)).body?.cancel()
       return checkCell(business, { asset, item: item! })
     })
@@ -399,14 +401,17 @@ describe('a site that limits its visitors', () => {
   })
 
   describe('seo/internal-links', () => {
-    const links = async (hrefs: string[], limited: string[]) => {
+    const links = async (hrefs: string[], limited: string[], others: typeof routes = {}) => {
       routes = {
+        '/shut': () => new Response('sign in', { status: 401 }),
         '/': () => page(hrefs.map(href => `<a href="${href}">Cars ${href}</a>`).join(' ')),
         '/missing': () => new Response('not found', { status: 404 }),
         '/standards-check-missing-page-7f3a': () => new Response('not found', { status: 404 }),
         ...Object.fromEntries(limited.map(path => [path, () => refuse(3600)])),
+        ...others,
       }
       return inScan(new ScanRun({ url, endsAt: performance.now() + 20_000 }), async () => {
+        checkedSite(url)
         // refused before the check comes to it, so it isn't asked for again
         for (const path of limited) for (const method of ['HEAD', 'GET']) await (await get(url + path, { method })).body?.cancel()
         const before = asked.length
@@ -425,8 +430,22 @@ describe('a site that limits its visitors', () => {
       expect(await links(['/p0', '/p1'], ['/p0'])).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 rate-limited (429) and not judged') })
     })
 
-    test('with every link rate-limited none was judged', async () => {
+    test('with every link rate-limited or gated none was judged', async () => {
       expect(await links(['/p0'], ['/p0'])).toMatchObject({ state: 'error', reason: 'refused' })
+      expect(await links(['/p0', '/shut'], ['/p0'])).toMatchObject({ state: 'error', reason: 'refused' })
+    })
+
+    test("without an answer for a page that doesn't exist a soft 404 can't be told from a link that works", async () => {
+      const missing = '/standards-check-missing-page-7f3a'
+      const unread = await links(['/p1'], [missing])
+      expect([unread.state, unread.reason]).toEqual(['error', 'refused'])
+      expect(unread.evidence).toContain("the request for a page that doesn't exist")
+      // sent, and answered 429
+      expect(await links(['/p1'], [], { [missing]: () => refuse(3600) })).toMatchObject({ state: 'error', reason: 'refused' })
+      // a broken link is broken all the same
+      const broken = await links(['/p1', '/missing'], [missing])
+      expect(broken.state).toBe('fail')
+      expect(broken.evidence).toContain("soft 404s isn't known")
     })
   })
 

@@ -144,6 +144,26 @@ describe('joinResults', () => {
     expect(unchecked(joinResults([before, after]))).toEqual({ strict: 'changed', loose: 'changed' })
   })
 
+  test('a stricter item and what it covers stay one answer, whichever of two scans at once had the newest of each', () => {
+    const early = scanned({ at: '2026-12-16T08:00:00.000Z', checked: { strict: 'met', loose: { na: coveredBy('strict') } }, rest: {} })
+    const late = scanned({ at: '2026-12-16T08:01:00.000Z', checked: { strict: 'not_met', loose: 'met' }, rest: {} })
+    // the early scan's last item ended after the late one's
+    early.coverage!.items.loose!.checked_at = '2026-12-16T08:02:00.000Z'
+    const joined = joinResults([early, late])
+    expect(joined.findings.map(({ item, state }) => `${item} ${state}`).sort()).toEqual(['loose met', 'strict not_met'])
+    // and the other way round: the strict item's newest is the met one
+    const [met, failed] = [structuredClone(early), structuredClone(late)]
+    met.findings[0]!.checked_at = met.coverage!.items.strict!.checked_at = '2026-12-16T08:03:00.000Z'
+    met.coverage!.items.loose!.checked_at = '2026-12-16T08:00:00.000Z'
+    expect(joinResults([met, failed])).toMatchObject({ summary: { met: 1, of: 1 }, not_applicable: [{ item: 'loose' }] })
+  })
+
+  test("an older engine that ends last doesn't take a newer check's result away", () => {
+    const newer = scanned({ at: '2026-12-16', checked: { a: ['not_met', 2] }, rest: { b: 1 } })
+    const older = scanned({ at: '2026-12-17', checked: { b: 'met' }, rest: { a: 1 } })
+    expect(statesOf(joinResults([newer, older]))).toEqual({ a: 'not_met 2026-12-16', b: 'met 2026-12-17' })
+  })
+
   test('refuses nothing to join, and results of different sites', () => {
     expect(() => joinResults([])).toThrow(JoinError)
     expect(() => joinResults([full, scanned({ at: '2026-12-16', checked: {}, url: 'https://other.test/' })])).toThrow('different sites')

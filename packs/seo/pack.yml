@@ -29,7 +29,7 @@ changelog:
   - version: 13
     date: 2026-12-16
     change: [fixed-false-positive, tightened]
-    notes: "internal-links v6: in a scan of a site that limits its visitors, a link the checker wasn't let ask for counts as rate-limited and not judged, as one answering 429 does; it used to make the whole item couldn't measure, hiding the links found broken. With every link rate-limited none was judged: couldn't measure, where it was met."
+    notes: "internal-links v6: in a scan of a site that limits its visitors, a link the checker wasn't let ask for counts as rate-limited and not judged, as one answering 429 does; it used to make the whole item couldn't measure, hiding the links found broken. With every link rate-limited or gated (401, 403) none was judged, and with the request for a page that doesn't exist rate-limited a soft 404 can't be told: couldn't measure, where it was met."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive
