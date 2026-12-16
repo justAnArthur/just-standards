@@ -252,14 +252,14 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
   }
   const lanes = (queue: LoadedItem[]) => Promise.all([lane(queue.filter(item => !loadsPages(item))), lane(queue.filter(loadsPages))])
   await lanes(items.filter(item => !item.intrusive))
-  // a result the site refused, or may have (a check that doesn't say why it couldn't measure), is read with what it answers
-  // the checker at its door, which a full scan always has
-  if (partial && results.some(({ state, reason }) => state === 'error' && (!reason || reason === 'refused')))
-    await lanes(scanItems(packs).filter(item => item.key === REACHABLE && !items.includes(item)))
   // read from the home page the checks read; with the time up and no home page read, unknown
   const detecting = inScan(run, () => jurisdictionOf(asset))
   const detected = await (limit ? Promise.race([detecting, limit.gone.then(() => Bun.sleep(WIND_DOWN_MS)).then(() => undefined)]) : detecting)
   const jurisdiction = detected && blankedAll(detected)
+  // what the site refused is read with what it answers the checker at its door, which a full scan always has; so is a
+  // measure that failed without saying why where the home page couldn't be read either
+  const turnedAway = ({ state, reason }: Result) => state === 'error' && (reason === 'refused' || (!reason && !detected))
+  if (partial && results.some(turnedAway)) await lanes(scanItems(packs).filter(item => item.key === REACHABLE && !items.includes(item)))
   // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
   await lanes(items.filter(item => item.intrusive))
 
