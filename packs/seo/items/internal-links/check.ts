@@ -136,9 +136,20 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const sample = `${checked.length} of ${from.size} internal links on ${pages.length} pages checked${limited.length ? `, ${limited.length} rate-limited (429) and not judged` : ''}`
   const blind = soft.unread ? `the site rate-limited (429) the request for a page that doesn't exist, so whether it has soft 404s isn't known` : ''
   if (problems.length > 0) return { state: 'fail', evidence: `${some(problems)} (${sample})${blind && `; ${blind}`}${also}` }
-  // every link turned away: none was judged, so none can be said to lead somewhere
-  if (limited.length + gated.length === checked.length)
-    return { state: 'error', reason: 'refused', evidence: `no internal link could be followed (${sample})${also}` }
-  if (blind) return { state: 'error', reason: 'refused', evidence: `${blind} (${sample})${also}` }
+  // a link the site didn't answer for may be a broken one: no pass rests on the others
+  const unread = [
+    limited.length &&
+      `rate-limited (429): ${some(
+        limited.map(p => shown(p.url)),
+        3,
+        ', ',
+      )}`,
+    blind,
+  ]
+    .filter(Boolean)
+    .join('; ')
+  if (unread) return { state: 'error', reason: 'refused', evidence: `the links aren't all known to lead somewhere: ${unread} (${sample})${also}` }
+  // all behind a login or a firewall: none was judged
+  if (gated.length === checked.length) return { state: 'error', reason: 'refused', evidence: `no internal link could be followed (${sample})${also}` }
   return { state: 'pass', evidence: `no link answers 4xx or 5xx or redirects past ${LOOP} hops (${sample})${also}` }
 }

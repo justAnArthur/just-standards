@@ -57,6 +57,14 @@ have no `version` in `coverage.items`. A host that will join a full scan asks fo
 - `summary` and `areas` count the findings in the result, whatever their dates. What isn't checked yet is in no count.
 - `jurisdiction` is the newest scan's that could read the home page.
 
+Scans that overlap an upgrade of the engine: a result of an older version of a check never replaces one of a newer version, whichever
+ended last, and the standard is that of the newest result no other has a newer version of a check than. Only an upgrade that adds or
+removes items and changes no check can't be told this way: then the result that ended last decides.
+
+`joinResults` throws `JoinError` for results it can't join: none, of different sites, of another contract or standard, or with a date
+that can't be read. A date more than five minutes ahead of now (its second argument, the present when left out) is refused too: it would
+win over every later scan until then.
+
 Upgrade step for a strict reader: add `coverage: Coverage.optional()` (from `just-standards/report`) before you ask for a partial scan or
 `--coverage`, or join results. Until then nothing changes: no plain full scan has the key. A reader that ignores unknown keys shows a joined result rightly, with
 fewer items and the older date; it doesn't say which items are missing.

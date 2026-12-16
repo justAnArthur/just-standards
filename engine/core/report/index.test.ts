@@ -1,6 +1,9 @@
 // Results of several scans joined into one valid v1 result: each item's newest, with its own date.
 import { describe, expect, test } from 'bun:test'
-import { assemble, Coverage, coveredBy, type Finding, type FindingState, JoinError, joinResults, type ScanReport } from './index.ts'
+import { assemble, Coverage, coveredBy, type Finding, type FindingState, JoinError, joinResults as joinAt, type ScanReport } from './index.ts'
+
+/** Every scan of these tests is past. */
+const joinResults = (results: ScanReport[]) => joinAt(results, new Date('2027-01-01'))
 
 type State = FindingState | { na: string }
 interface Scan {
@@ -162,6 +165,43 @@ describe('joinResults', () => {
     const newer = scanned({ at: '2026-12-16', checked: { a: ['not_met', 2] }, rest: { b: 1 } })
     const older = scanned({ at: '2026-12-17', checked: { b: 'met' }, rest: { a: 1 } })
     expect(statesOf(joinResults([newer, older]))).toEqual({ a: 'not_met 2026-12-16', b: 'met 2026-12-17' })
+  })
+
+  test('scans that overlap an upgrade: an older version never replaces a newer one, and the older engine decides no standard', () => {
+    const upgraded = scanned({ at: '2026-12-16T08:00:00.000Z', checked: { a: ['not_met', 2], new: 'met' }, rest: { b: 1 } })
+    // started before the upgrade, ended after it
+    const late = scanned({ at: '2026-12-16T09:00:00.000Z', checked: { a: ['met', 1], b: 'met', gone: 'not_met' }, rest: {} })
+    const joined = joinResults([upgraded, late])
+    expect(joined.findings.map(({ item, state }) => `${item} ${state}`).sort()).toEqual(['a not_met', 'b met', 'new met'])
+    expect(joined.coverage!.items.a!.version).toBe(2)
+    // known only from what the upgraded engine didn't check: the old result doesn't count
+    const notYet = scanned({ at: '2026-12-16T08:00:00.000Z', checked: { new: 'met' }, rest: { a: 2, b: 1 } })
+    for (const order of [
+      [notYet, late],
+      [late, notYet],
+    ]) {
+      expect(Object.keys(statesOf(joinResults(order))).sort()).toEqual(['b', 'new'])
+      expect(unchecked(joinResults(order))).toEqual({ a: 'changed' })
+    }
+  })
+
+  test("refuses what it can't read: another contract or standard, a date that is none, or one to come", () => {
+    const with_ = (change: (report: ScanReport) => void) => {
+      const report = structuredClone(daily)
+      change(report)
+      return () => joinAt([full, report], new Date('2026-12-16T09:00:00.000Z'))
+    }
+    expect(with_(() => {})).not.toThrow()
+    expect(with_(report => (report.contract = 'another'))).toThrow(JoinError)
+    expect(with_(report => (report.standard.version = 'v2'))).toThrow('of the standard v2')
+    for (const bad of ['', 'yesterday', '2026', '2026-13-45T08:00:00.000Z']) {
+      expect(with_(report => (report.checked_at = bad))).toThrow("can't be read")
+      expect(with_(report => (report.findings[0]!.checked_at = bad))).toThrow(JoinError)
+      expect(with_(report => (report.coverage!.items.a!.checked_at = bad))).toThrow(JoinError)
+    }
+    // two machines' clocks may differ a little
+    expect(with_(report => (report.coverage!.items.a!.checked_at = '2026-12-16T09:04:00.000Z'))).not.toThrow()
+    expect(with_(report => (report.coverage!.items.a!.checked_at = '2026-12-16T09:06:00.000Z'))).toThrow('still to come')
   })
 
   test('refuses nothing to join, and results of different sites', () => {

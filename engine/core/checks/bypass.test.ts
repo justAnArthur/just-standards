@@ -6,6 +6,7 @@ import { noBudget } from './budget.ts'
 import { bypassed, CHECK_HEADER, checkedSite, get, headersFor, VERCEL_BYPASS_HEADER } from './expect.ts'
 import { blanked, blankedResponse, BypassError, withBypass } from './bypass.ts'
 import { scan } from './scan.ts'
+import { showsBypass } from './web/browser.ts'
 
 const SECRET = 'a'.repeat(8) + '0123456789abcdef'
 
@@ -111,6 +112,26 @@ describe('reading it back', () => {
     const odd = Object.defineProperty(new Response('no'), 'status', { value: 999 })
     const read = withBypass(url, SECRET, () => blankedResponse(odd))
     expect([read.status, read.ok]).toEqual([999, false])
+  })
+
+  test("a page that can't be read counts as showing it: nothing of it is kept", async () => {
+    type Seen = Parameters<typeof showsBypass>[0]
+    const frame = (read: () => Promise<unknown>, detached = false) => ({
+      url: () => 'https://shop.test/',
+      content: async () => '<p>Cars</p>',
+      evaluate: read,
+      isDetached: () => detached,
+    })
+    const fine = frame(async () => ({ markup: [], texts: ['Cars'] }))
+    const broken = async () => Promise.reject(new Error('gone'))
+    const why = (...frames: object[]) => withBypass(url, SECRET, () => showsBypass({ url: () => url, frames: () => frames } as unknown as Seen))
+    expect(await why(fine)).toBeUndefined()
+    expect(await why(frame(broken))).toContain("couldn't be read")
+    expect(await why(fine, frame(broken))).toContain("couldn't be read")
+    // a frame the page has taken out shows nothing any more
+    expect(await why(fine, frame(broken, true))).toBeUndefined()
+    expect(await why(frame(async () => ({ markup: [], texts: [[...SECRET].join('\n')] })))).toContain('shows its visitors')
+    expect(await showsBypass({ url: () => url, frames: () => [frame(broken)] } as unknown as Seen)).toBeUndefined()
   })
 
   test('without a secret an answer is handed on as it is', () => {

@@ -427,7 +427,15 @@ describe('a site that limits its visitors', () => {
       expect(broken.state).toBe('fail')
       expect(broken.evidence).toContain('/missing → 404 (on /)')
       expect(broken.evidence).toContain('1 rate-limited (429) and not judged')
-      expect(await links(['/p0', '/p1'], ['/p0'])).toMatchObject({ state: 'pass', evidence: expect.stringContaining('1 rate-limited (429) and not judged') })
+    })
+
+    test('one link that stays rate-limited, or all but one, is no pass: it may be the broken one', async () => {
+      for (const limited of [['/p0'], Array.from({ length: 29 }, (_, i) => `/p${i}`)]) {
+        const result = await links([...limited, '/p29'], limited)
+        expect([result.state, result.reason]).toEqual(['error', 'refused'])
+        expect(result.evidence).toContain(`${limited.length} rate-limited (429) and not judged`)
+      }
+      expect((await links(['/p0', '/p1'], [])).state).toBe('pass')
     })
 
     test('with every link rate-limited or gated none was judged', async () => {

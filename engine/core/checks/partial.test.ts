@@ -70,6 +70,9 @@ const shop: Site = (path, _, origin) => {
 /** A site whose firewall turns the checker away everywhere. */
 const walled: Site = () => new Response('no', { status: 403, headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' } })
 
+/** A site that limits its visitors for an hour, whatever they ask for. */
+const limited: Site = () => new Response('slow down', { status: 429, headers: { 'retry-after': '3600' } })
+
 let answer: Site = shop
 let asked = 0
 const server = loopback({
@@ -115,7 +118,7 @@ describe.skipIf(!hasBrowser)('a partial scan against the full one', () => {
   test('each interval, and each item alone, says what the full scan says', async () => {
     answer = shop
     const full = await measured()
-    expect(full.summary).not.toHaveProperty('partial')
+    expect(full.summary).not.toHaveProperty('coverage')
     // a site with something to say: every state, and every feature
     expect(new Set(Object.values(full.states).map(state => state.split(' ')[0]))).toEqual(new Set(['pass', 'fail', 'error', 'manual', 'na']))
     const said = [`full: ${full.summary.results.length} items, ${full.requests} requests, ${full.seconds} s`]
@@ -152,6 +155,16 @@ describe.skipIf(!hasBrowser)('a partial scan against the full one', () => {
     }
   }, 300_000)
 })
+
+test('a site that answers 429 is given as the reason, whichever check meets the 429 first', async () => {
+  answer = limited
+  const ASKED = ['performance/static-cache', 'lawful-eu/privacy', 'security/cors', 'ai-visibility/ai-crawlers', 'seo/titles', 'security/headers']
+  const [...lines] = await Promise.all([ASKED, [...ASKED].reverse()].map(items => measured({ items })))
+  for (const item of ASKED) {
+    const alone = await measured({ items: [item] })
+    expect([item, alone.states[item], ...lines.map(({ states }) => states[item])]).toEqual([item, ...Array(3).fill('error refused')])
+  }
+}, 120_000)
 
 /** A pack of made-up items that ask for nothing: each passes or fails as told. */
 const made = (items: Record<string, Partial<LoadedItem>>) => {

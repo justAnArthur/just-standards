@@ -296,9 +296,12 @@ export async function quietly() {
   return true
 }
 
-/** What a check was kept from asking: a URL the site had refused. Its own, or that of a read it shares. */
+/** What the site kept from a check: its own reads, and those it shares. */
 interface Note {
+  /** a URL it had refused, which wasn't asked for again */
   withheld?: string
+  /** an answer of 429, after the waits */
+  limited?: true
 }
 const notes = new AsyncLocalStorage<Note>()
 
@@ -306,6 +309,12 @@ const notes = new AsyncLocalStorage<Note>()
 export function noteWithheld(url: string) {
   const note = notes.getStore()
   if (note) note.withheld ??= url
+}
+
+/** Notes that the site answered the check this code runs in 429 still, after the waits. */
+export function noteLimited() {
+  const note = notes.getStore()
+  if (note) note.limited = true
 }
 
 /**
@@ -317,12 +326,14 @@ export const aside = <T>(fn: () => Promise<T>): Promise<T> => (notes.getStore() 
 /**
  * `measure`'s outcome, held to what it could read: a check that was kept from asking the site for something measured
  * nothing, whatever it made of the error, which many take for a page that doesn't answer. A reason it gave itself is kept
- * (an AI judge paused for its budget).
+ * (an AI judge paused for its budget). One that says none, and was answered 429, couldn't measure for that: which check meets
+ * the 429 itself, and which is only kept from asking after it, is a matter of their order.
  */
 export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
   if (!scanRun()) return measure()
   const note: Note = {}
   const outcome = await notes.run(note, measure)
+  if (note.limited && outcome.state === 'error' && !outcome.reason) return { ...outcome, reason: 'refused' }
   if (!note.withheld || outcome.reason === 'jurisdiction') return outcome
   if (outcome.state === 'error') return { ...outcome, reason: outcome.reason ?? 'refused' }
   const evidence = `${note.withheld} wasn't asked for again: the site had answered 429, and refuses the checker for longer than the scan can wait`
@@ -355,6 +366,7 @@ export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnl
     }
     const value = await kept.value
     if (kept.note.withheld) noteWithheld(kept.note.withheld)
+    if (kept.note.limited) noteLimited()
     if (!keeps(value) && memory.get(key) === kept) memory.delete(key)
     return value
   }

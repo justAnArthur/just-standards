@@ -211,9 +211,33 @@ function entriesOf({ findings, not_applicable, checked_at, coverage }: ScanRepor
 
 const time = ({ covered }: Entry) => Date.parse(covered.checked_at)
 
+/** Whether `a` is of an older version of its item's check than `b`; false when either doesn't say. */
+const older = (a: { version?: number }, b: { version?: number }) => a.version !== undefined && b.version !== undefined && a.version < b.version
+
+/** Clocks of the machines that scan and join may differ by this much. */
+const CLOCK_SKEW_MS = 5 * 60_000
+
+/** Refuses a result `joinResults` can't read rightly: not this contract or standard, or a date that is none or still to come. */
+function readable(result: ScanReport, now: Date) {
+  if (result.contract !== CONTRACT) throw new JoinError(`a result isn't of this contract: "${result.contract}"`)
+  if (result.standard?.version !== STANDARD)
+    throw new JoinError(`a result is of the standard ${result.standard?.version}, and only ones of ${STANDARD} are joined here`)
+  const dates = [
+    result.checked_at,
+    ...result.findings.map(finding => finding.checked_at),
+    ...Object.values(result.coverage?.items ?? {}).map(item => item.checked_at),
+  ]
+  for (const date of dates) {
+    const at = /^\d{4}-\d\d-\d\dT/.test(date) ? Date.parse(date) : NaN
+    if (Number.isNaN(at)) throw new JoinError(`a result has a date that can't be read: "${date}"`)
+    if (at > now.getTime() + CLOCK_SKEW_MS) throw new JoinError(`a result is dated ${date}, which is still to come: it would stay the newest until then`)
+  }
+}
+
 /**
  * The results of several scans of one site, partial or full, as one valid v1 result: each item's newest, with its own
- * date. The standard is the newest result's: an item it no longer has is dropped; one no result has, or whose check has
+ * date, and never an older version of its check over a newer one. The standard is that of the newest result no other one has a
+ * newer version of a check than: an item it no longer has is dropped; one no result has, or whose check has
  * changed since it was last checked, is in `coverage.not_checked` and in no count. A full scan's result says which version
  * of each check ran only with `coverage` (`--coverage`): without it its results are kept, and have no version in
  * `coverage.items`. A joined result can be joined again, so a host may keep one result per site and join each new scan into it.
@@ -221,9 +245,13 @@ const time = ({ covered }: Entry) => Date.parse(covered.checked_at)
  * What the whole-result fields then mean: `checked_at` is the oldest date in it, so nothing here is older than it says;
  * the label names both days when they differ, and says "partly checked" while something isn't checked yet; `summary` and
  * `areas` count the findings in it, whatever their dates.
+ *
+ * Throws JoinError for results that can't be joined: none, of different sites, of another contract or standard, or with a
+ * date that can't be read or is later than `now` by more than five minutes, which would win over every result until then.
  */
-export function joinResults(results: ScanReport[]): ScanReport {
+export function joinResults(results: ScanReport[], now = new Date()): ScanReport {
   if (!results.length) throw new JoinError('no result to join')
+  for (const result of results) readable(result, now)
   const urls = [...new Set(results.map(result => result.url))]
   if (urls.length > 1) throw new JoinError(`these are results of different sites: ${urls.join(', ')}`)
 
@@ -232,7 +260,15 @@ export function joinResults(results: ScanReport[]): ScanReport {
     .map(one => ({ ...one, newest: Math.max(Date.parse(one.result.checked_at), ...[...one.entries.values()].map(time)) }))
     // the sort is stable: of two at the same time, the one given later counts as newer
     .sort((a, b) => a.newest - b.newest)
-  const newest = read.at(-1)!
+  // scans at once may be of two versions of the engine, and the older one end last: its list of checks is no news then
+  const latest = new Map<string, number>()
+  const versions = read.map(({ result: { coverage } }) => [
+    ...Object.entries(coverage?.items ?? {}).map(([item, { version }]) => ({ item, version })),
+    ...(coverage?.not_checked ?? []),
+  ])
+  for (const { item, version } of versions.flat()) if (version !== undefined) latest.set(item, Math.max(version, latest.get(item) ?? 0))
+  const current = read.findLast((_, i) => !versions[i]!.some(one => older(one, { version: latest.get(one.item) })))
+  const newest = current ?? read.at(-1)!
 
   // the standard as the newest result knows it: what it checked and what it says it didn't
   const unchecked = new Map<string, NotChecked>((newest.result.coverage?.not_checked ?? []).map(entry => [entry.item, entry]))
@@ -242,12 +278,27 @@ export function joinResults(results: ScanReport[]): ScanReport {
   for (const [item, { needs_owner }] of Object.entries(said?.items ?? {})) if (needs_owner) standard.add(item)
   for (const entry of said?.not_checked ?? []) if (entry.needs_owner && !standard.has(entry.item)) unchecked.set(entry.item, entry)
   for (const item of unchecked.keys()) standard.add(item)
+  // each as the result with its newest version lists it
+  for (const { result } of read)
+    for (const entry of result.coverage?.not_checked ?? []) {
+      const listed = unchecked.get(entry.item)
+      if (listed ? older(listed, entry) : standard.has(entry.item) && entry.version === latest.get(entry.item)) unchecked.set(entry.item, entry)
+    }
 
   const kept = new Map<string, Entry>()
+  /** items a result has at an older version of their check, which doesn't count any more */
+  const outdated = new Set(results.flatMap(({ coverage }) => coverage?.not_checked.filter(entry => entry.changed).map(entry => entry.item) ?? []))
   for (const { entries } of read)
     for (const [item, entry] of entries) {
       const other = kept.get(item)
-      if (standard.has(item) && (!other || time(entry) >= time(other))) kept.set(item, entry)
+      if (!standard.has(item)) continue
+      if (older(entry.covered, { version: latest.get(item) })) {
+        outdated.add(item)
+        // nor does what was found before it, whatever version that was
+        if (other && time(entry) >= time(other) && other.covered.version === undefined) kept.delete(item)
+        continue
+      }
+      if (!other || time(entry) >= time(other)) kept.set(item, entry)
     }
 
   // a stricter item and the looser ones it covers when met are one answer: two scans at once may each have the newest of one
@@ -256,7 +307,7 @@ export function joinResults(results: ScanReport[]): ScanReport {
     for (const [item, { notApplicable }] of entries) {
       const strict = notApplicable && coveredOnce.get(notApplicable.reason)
       const together = strict && kept.has(item) && kept.get(strict)?.among.get(item)
-      if (together) kept.set(item, together)
+      if (together && !older(together.covered, { version: latest.get(item) })) kept.set(item, together)
     }
 
   const not_checked: NotChecked[] = []
@@ -264,11 +315,8 @@ export function joinResults(results: ScanReport[]): ScanReport {
     kept.delete(entry.item)
     not_checked.push({ ...entry, ...(changed ? { changed } : {}) })
   }
-  const flagged = new Set(results.flatMap(({ coverage }) => coverage?.not_checked.filter(entry => entry.changed).map(entry => entry.item) ?? []))
   for (const entry of unchecked.values()) {
-    const version = kept.get(entry.item)?.covered.version
-    if (!kept.has(entry.item)) leaveOut(entry, flagged.has(entry.item))
-    else if (version !== undefined && version < entry.version) leaveOut(entry, true)
+    if (!kept.has(entry.item)) leaveOut(entry, outdated.has(entry.item))
   }
   // not applicable because a stricter item was met: only for as long as that result counts
   const met = new Set([...kept.values()].flatMap(({ finding }) => (finding?.state === 'met' ? [coveredBy(finding.item)] : [])))
@@ -288,7 +336,7 @@ export function joinResults(results: ScanReport[]): ScanReport {
     findings: entries.flatMap(({ finding }) => finding ?? []),
     not_applicable: entries.flatMap(({ notApplicable }) => notApplicable ?? []),
     coverage: {
-      items: Object.fromEntries([...kept].map(([item, { covered }]) => [item, covered])),
+      items: Object.fromEntries([...kept].map(([item, { covered }]) => [item, covered] as const).sort(([a], [b]) => a.localeCompare(b))),
       not_checked: not_checked.sort((a, b) => areaRank(a.area) - areaRank(b.area) || a.item.localeCompare(b.item)),
     },
   })

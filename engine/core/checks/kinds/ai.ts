@@ -7,6 +7,7 @@ import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
+import { blanked } from '../bypass.ts'
 import { scanBill, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
@@ -591,7 +592,8 @@ async function asked(
     model: ctx.ai?.model ?? check.model,
     schema: SCHEMA,
     tools,
-    prompt: prompt(check, ctx, pages, nonce),
+    // a secret a page splits over its markup is whole again in the text taken from it
+    prompt: blanked(prompt(check, ctx, pages, nonce)),
     maxUsd,
     // a scan's time limit stops the judge
     signal: scanRun()?.signal,

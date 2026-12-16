@@ -15,7 +15,7 @@ import {
 } from './web/index.ts'
 import { env } from '../env/index.ts'
 import { blanked, blankedResponse, bypassFor, bypassNow, inBypass, twin } from './bypass.ts'
-import { ASKS, jittered, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
+import { ASKS, jittered, noteLimited, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
 
@@ -315,6 +315,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
           continue
         }
         if (attempt > 0) retriedHeaders.add(response.headers)
+        noteLimited()
         const refusal = { url: target, headers: response.headers, page: asksForPage, asked: attempt + 1 }
         if (retryable && own && backoff.refuse('requests', read, refusal)) await backoff.confirm('requests', () => stillRefused(backoff.url))
         return { response, ms }

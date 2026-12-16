@@ -53,19 +53,21 @@ function answer(request: Request, scheme: string) {
   const host = (request.headers.get('host') ?? '').split(':')[0]!
   const given = request.headers.get('x-standards-check')
   const everything = `${url.href} ${JSON.stringify([...request.headers])}`
-  asked.push({
+  const entry: Asked = {
     scheme,
     host,
     path: url.pathname,
     secret: everything.includes(SECRET),
     browser: /Chrome.*just-standards/.test(request.headers.get('user-agent') ?? ''),
     referer: request.headers.get('referer'),
-  })
+  }
+  asked.push(entry)
   const redirect = (to: string) => new Response(null, { status: 302, headers: { location: to } })
   const html = (body: string, head = '') =>
     new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cars</title>${head}</head><body>${body}</body></html>`, {
       headers: { 'content-type': 'text/html; charset=utf-8' },
     })
+  if (!/(^|\.)shop\.test$/.test(host) && request.method === 'POST') void request.text().then(body => (entry.secret ||= body.includes(SECRET)))
   if (!/(^|\.)shop\.test$/.test(host))
     return url.pathname.endsWith('.js') ? new Response('1', { headers: { 'content-type': 'text/javascript' } }) : html('<h1>Elsewhere</h1>')
   // the firewall: plain HTTP is sent to HTTPS, and nobody without the secret gets further
@@ -83,10 +85,10 @@ function answer(request: Request, scheme: string) {
 <script src="/away.js"></script><script src="${at('cdn.test', '/lib.js')}"></script><script src="/own.js"></script>
 <img src="${at('inner.test', '/private.png')}" alt="Private"><iframe src="/turns" title="Turns"></iframe><iframe src="/told" title="Told"></iframe><a href="/told">Told</a> <a href="/pixel">Pixel</a>`,
       )
-    // a page with nothing wrong, and a service worker
+    // a page with nothing wrong, a service worker and a WebSocket
     case '/quiet':
       return html(
-        "<h1>Quiet</h1><script src=/quiet.js></script><script>navigator.serviceWorker.register('/sw.js').then(found => found.scope)</script>",
+        "<h1>Quiet</h1><script src=/quiet.js></script><script>navigator.serviceWorker.register('/sw.js').then(found => found.scope)\nnew WebSocket('wss://' + location.host + '/live').onerror = () => console.error('the live prices are gone')</script>",
         '<link rel="icon" href="data:,">',
       )
     case '/quiet.js':
@@ -104,6 +106,29 @@ function answer(request: Request, scheme: string) {
     // the site writes the secret into another host's address
     case '/told':
       return redirect(at('other.test', `/told?by=${given}`))
+    // into its own address, which the page then gives whoever it loads from
+    case '/self':
+      return redirect(`/mine?by=${given}`)
+    case '/mine':
+      return html(`<h1>Mine</h1><img src="${at('cdn.test', '/mine.png')}" alt="">`, '<meta name="referrer" content="unsafe-url">')
+    case '/push':
+      return html(
+        `<h1>Push</h1><script>history.pushState(null, '', '?by=' + atob('${btoa(given)}')); new Image().src = '${at('cdn.test', '/push.png')}'</script>`,
+        '<meta name="referrer" content="unsafe-url">',
+      )
+    case '/split':
+      return html(
+        `<h1>${given
+          .match(/.{1,8}/g)!
+          .map(part => `<b>${part}</b>`)
+          .join('')}</h1>`,
+      )
+    case '/lines':
+      return html(`<h1>${[...given].map(letter => `<div>${letter}</div>`).join('')}</h1>`)
+    case '/post':
+      return html(
+        `<h1>Post</h1><script>fetch('${at('other.test', '/post')}', { method: 'POST', mode: 'no-cors', body: atob('${btoa(given)}') }).catch(() => {})</script>`,
+      )
     case '/pixel':
       return html(`<h1>Pixel</h1><img src="${at('cdn.test', `/pixel?by=${given}`)}" alt="">`)
     case '/robots.txt':
@@ -278,13 +303,14 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
     }
   }, 300_000)
 
-  test('a service worker, whose script is asked for outside the page, makes no error of its own', async () => {
+  test("a service worker and a WebSocket, which can't be given the secret, make no error of the site's", async () => {
     const { report } = await scanned(['--check-bypass', '--item', 'content/no-console-errors'], '/quiet')
     expect(asked.some(one => one.path === '/quiet.js' && one.secret)).toBe(true)
+    expect(asked.filter(one => one.path === '/live')).toEqual([])
     expect(report.findings.map(finding => `${finding.item} ${finding.state} ${finding.evidence}`)).toEqual([expect.stringContaining('no-console-errors met')])
   }, 60_000)
 
-  test.each(['/shadow', '/field', '/cut', '/pixel'])(
+  test.each(['/shadow', '/field', '/cut', '/pixel', '/self', '/push', '/split', '/lines'])(
     'a page that shows or tells the secret another way (%s) is not pictured, and tells nobody',
     async path => {
       const shots = join(dir, `shots${path}`)
@@ -298,6 +324,12 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
     },
     60_000,
   )
+
+  test("a body the site's script writes the secret into reaches no other host", async () => {
+    await scanned(['--check-bypass', '--item', 'accessibility/contrast'], '/post')
+    expect(asked.some(one => one.path === '/post/' && one.host === 'shop.test' && one.browser)).toBe(true)
+    expect(told()).toEqual(['https shop.test'])
+  }, 60_000)
 
   test('without the flag the secret in the environment is not used: the firewall answers', async () => {
     const { report } = await scanned(['--item', 'security/headers'])

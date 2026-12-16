@@ -88,11 +88,15 @@ export function blanker() {
 /** `text` with the bypass secret blanked. */
 export const blanked = (text: string) => blanker()(text)
 
-/** Whether `text` shows the bypass secret, or a part of it. */
-export function shows(text: string) {
+/** Says whether a text shows the bypass secret this code runs in, or a part of it; also where it is called outside it, as `blanker`'s is. */
+export function detector() {
   const secret = bypasses.getStore()?.secret
-  return !!secret && partsOf(secret).some(part => text.includes(part))
+  const parts = secret ? partsOf(secret) : []
+  return (text: string) => parts.some(part => text.includes(part))
 }
+
+/** `text` with nothing left but the characters a secret can have: one split by markup, spaces or lines reads as one again. */
+export const unsplit = (text: string) => text.replace(/[^\w.~-]/g, '')
 
 /** A result with the secret blanked in every string it holds. */
 export const blankedAll = <T>(value: T): T => (bypasses.getStore()?.secret ? (JSON.parse(blanked(JSON.stringify(value))) as T) : value)

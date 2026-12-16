@@ -211,6 +211,9 @@ const { values: flags, positionals } = parseArgs({
   },
 })
 
+/** Options of `scan` that no other command reads. */
+const SCAN_ONLY = ['interval', 'coverage', 'owner-agreed', 'check-bypass'] as const
+
 const json = flags.json || !process.stdout.isTTY
 const tty = process.stdout.isTTY
 const paint = (code: number, text: string) => (tty ? `\x1b[${code}m${text}\x1b[0m` : text)
@@ -345,6 +348,10 @@ async function main() {
   const [command, ...rest] = positionals
   if (flags.help || !command) return console.log(USAGE)
   const dir = flags.workspace ?? env().STANDARDS_WORKSPACE ?? process.cwd()
+
+  // an option that does nothing here would leave its caller thinking it did
+  const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
+  if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {

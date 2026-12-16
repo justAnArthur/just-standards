@@ -10,7 +10,7 @@ import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, sta
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { env, hostEnv } from '../../env/index.ts'
-import { blanker, bypassNow, shows } from '../bypass.ts'
+import { blanker, bypassNow, detector, unsplit } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -422,14 +422,16 @@ const STOPPED = 'stopped: its time ran out'
 /**
  * Has the pages of `context` carry a scan's bypass secret to the site's own origins: each request there is paused by
  * Chromium and sent with it. Not by Playwright's routing, which carries a request's headers on to wherever it is redirected:
- * by Chromium's Fetch domain, whose headers are of one request and no hop after it. A request to any other host with the
- * secret in its address, which a site that echoes its request headers may write there, isn't sent. A page a check opens
- * itself (`context.newPage`) is covered too; one the site opens carries nothing, and is at worst turned away.
+ * by Chromium's Fetch domain, whose headers are of one request and no hop after it. Every request is paused, for what a site
+ * that echoes its request headers may do with the secret: one with it in its address isn't sent, the site's own included (an
+ * address is a Referer next), nor one to another host with it in its headers or its body. A page a check opens itself
+ * (`context.newPage`) is covered too; one the site opens carries nothing, and is at worst turned away.
  */
 async function carryBypass(context: BrowserContext) {
   const bypass = bypassNow()
   if (!bypass) return
-  const { secret, origins } = bypass
+  const { origins } = bypass
+  const shows = detector()
   const headersOf = new Map(origins.map(origin => [origin, Object.entries(headersFor(origin) ?? {}).map(([name, value]) => ({ name, value }))]))
   // Chromium asks for a service worker's script outside the page, so without the secret, and the firewall's refusal would
   // read as the site's own error. In a fresh context a worker serves nothing of the first load: here it stays on its way.
@@ -437,19 +439,27 @@ async function carryBypass(context: BrowserContext) {
     const workers = (globalThis as { ServiceWorkerContainer?: { prototype: { register: () => Promise<never> } } }).ServiceWorkerContainer
     if (workers) workers.prototype.register = () => new Promise<never>(() => {})
   })
+  // Nor can a WebSocket's handshake be given it: the site's own stay open and silent, so no refusal reads as the site's error.
+  // One to anywhere with the secret in its address is kept here as well.
+  const sockets = new Set(origins.map(origin => origin.replace(/^https/, 'wss')))
+  await context.routeWebSocket(
+    address => sockets.has(address.origin) || shows(address.href),
+    () => {},
+  )
   const open = context.newPage.bind(context)
   context.newPage = async () => {
     const page = await open()
     const chromium = await context.newCDPSession(page)
     chromium.on('Fetch.requestPaused', ({ requestId, request }) => {
       const own = headersOf.get(new URL(request.url).origin)
+      const told = shows(request.url) || (!own && shows(`${JSON.stringify(request.headers)} ${request.postData ?? ''}`))
+      const answered = told
+        ? chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
+        : chromium.send('Fetch.continueRequest', { requestId, ...(own ? { headers: [...sentAlong(request.headers), ...own] } : {}) })
       // a request gone with its page has nothing to continue
-      const answered = own
-        ? chromium.send('Fetch.continueRequest', { requestId, headers: [...sentAlong(request.headers), ...own] })
-        : chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
       answered.catch(() => {})
     })
-    await chromium.send('Fetch.enable', { patterns: [...origins.map(origin => `${origin}/*`), `*${secret}*`].map(urlPattern => ({ urlPattern })) })
+    await chromium.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
     return page
   }
 }
@@ -459,36 +469,48 @@ const sentAlong = (headers: Record<string, string>) => Object.entries(headers).f
 
 const SHOWS_BYPASS = "the page shows its visitors their request headers, the scan's check-bypass secret among them, so it wasn't read"
 
-/** In the page: what it holds that its HTML doesn't say, the text of open shadow roots and the values of its fields. */
+const HIDES_BYPASS = "a part of the page couldn't be read, so whether it shows the scan's check-bypass secret isn't known, and nothing of it was kept"
+
+/** In the page: what it holds that its HTML doesn't say, open shadow roots and the values of its fields, and its text as it reads, whatever markup it is in. */
 function unserialized() {
-  const found: string[] = []
+  const markup: string[] = []
+  const texts: string[] = [document.body?.innerText ?? '', document.body?.textContent ?? '']
   const walk = (root: Pick<DomDocument, 'querySelectorAll'>) => {
     for (const element of root.querySelectorAll('*')) {
       const { value } = element as HTMLInputElement
-      if (typeof value === 'string') found.push(value)
-      const shadow = element.shadowRoot as (Pick<DomDocument, 'querySelectorAll'> & { innerHTML?: string }) | null | undefined
+      if (typeof value === 'string') texts.push(value)
+      const shadow = element.shadowRoot as (Pick<DomDocument, 'querySelectorAll'> & { innerHTML?: string; textContent?: string | null }) | null | undefined
       if (!shadow) continue
-      found.push(shadow.innerHTML ?? '')
+      markup.push(shadow.innerHTML ?? '')
+      texts.push(shadow.textContent ?? '')
       walk(shadow)
     }
   }
   walk(document)
-  return found.join('\n')
+  return { markup, texts }
 }
 
 /**
- * Whether a page shows its visitors the scan's bypass secret, in any frame: a site that prints its request headers. What it
- * draws on a canvas or in a closed shadow root can't be seen.
+ * Why a page's contents can't be kept on a scan with a bypass secret: it shows the secret to its visitors, in any frame or in
+ * its address (a site that prints its request headers), or a frame of it couldn't be read to tell. Undefined when they can.
+ * What a page draws on a canvas or in a closed shadow root can't be seen.
  */
-async function showsBypass(page: Page) {
-  if (!bypassNow()) return false
-  const contents = await Promise.all(
-    page
-      .frames()
-      .flatMap(frame => [frame.content(), frame.evaluate(unserialized)])
-      .map(read => read.catch(() => '')),
+export async function showsBypass(page: Pick<Page, 'frames' | 'url'>): Promise<string | undefined> {
+  if (!bypassNow()) return undefined
+  const shows = detector()
+  if (shows(page.url())) return SHOWS_BYPASS
+  const read = await Promise.all(
+    page.frames().map(async frame => {
+      try {
+        const [html, { markup, texts }] = await Promise.all([frame.content(), frame.evaluate(unserialized)])
+        return [frame.url(), html, ...markup, ...texts, ...texts.map(unsplit)].some(shows) ? SHOWS_BYPASS : undefined
+      } catch {
+        // a frame taken out of the page meanwhile shows nothing any more
+        return frame.isDetached() ? undefined : HIDES_BYPASS
+      }
+    }),
   )
-  return contents.some(shows)
+  return read.find(why => why === SHOWS_BYPASS) ?? read.find(Boolean)
 }
 
 /** One visit; `asked` is how often the scan asked for the page before, `anyway` when a refused page is asked for again on purpose. */
@@ -642,7 +664,8 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         await page.waitForTimeout(SETTLE_MS)
         settled?.()
         await Promise.all(pending)
-        if (await showsBypass(page)) return { ...result, error: SHOWS_BYPASS }
+        const shown = await showsBypass(page)
+        if (shown) return { ...result, error: shown }
         // Third party is judged against where the page ended up (a redirect to www. is still the site).
         for (const request of result.requests) request.thirdParty = siteOf(hostOf(request.url)) !== site
         result.cookies = (await context.cookies()).map(({ name, domain }) => {
@@ -655,7 +678,8 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         phase = 'reading the page'
         if (options.probe) result.probe = await options.probe(page, result)
         // what a probe saw, a screenshot included, may have been drawn after the page had settled
-        if (await showsBypass(page)) return { ...result, probe: undefined, error: SHOWS_BYPASS }
+        const drawn = await showsBypass(page)
+        if (drawn) return { ...result, probe: undefined, error: drawn }
         phase = 'tabbing through the page'
         if (options.tabs) result.keyboard = await tabThrough(page, options.tabs)
         await Promise.all(pending)
