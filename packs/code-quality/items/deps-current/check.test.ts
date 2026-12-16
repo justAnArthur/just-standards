@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test'
 import { rm } from 'node:fs/promises'
-import { contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
+import { alias, contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
 import depsCurrent, { behind, nodeMajor, unpinned } from './check.ts'
 
 // A fake registry: each package's latest version (names unique to this file, as npmLatest remembers them per process).
@@ -83,11 +83,27 @@ test('junk: ">=0" and "x.x.x" pin nothing either', async () => {
   expect(outcome.evidence).toContain('dc-next ">=0" pins no version (package.json); dc-react "x.x.x" pins no version (package.json)')
 })
 
-test('junk: more than a few failed lookups is an error, not a pass over what was left', async () => {
-  const missing = Object.fromEntries(['a', 'b', 'c', 'd'].map(name => [`dc-gone-${name}`, '^1.0.0']))
-  const outcome = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', ...missing } }), 'package-lock.json': lockOf({}) })
+test('junk: one failed lookup is an error that names it, not a pass over what was left', async () => {
+  const files = { 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', 'dc-gone': '^1.0.0' } }), 'package-lock.json': lockOf({}) }
+  expect(await check(files)).toEqual({
+    state: 'error',
+    evidence: "couldn't compare 1 of 2 direct dependencies: dc-gone (the npm registry could not be asked); nothing is behind among the 1 compared",
+  })
+})
+
+test('what is behind or pins nothing fails whatever else could not be compared', async () => {
+  const gone = Object.fromEntries(['a', 'b', 'c', 'd'].map(name => [`dc-gone-${name}`, '^1.0.0']))
+  const stale = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^14.0.0', ...gone } }), 'package-lock.json': lockOf({}) })
+  expect(stale.state).toBe('fail')
+  expect(stale.evidence).toContain('dc-next 14.0.0 → 16.2.0')
+  expect(stale.evidence).toContain('; not compared: dc-gone-a, dc-gone-b, dc-gone-c, dc-gone-d (the npm registry could not be asked)')
+  expect((await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '*', ...gone } }) })).state).toBe('fail')
+})
+
+test('junk: a dependency whose installed version nothing says is not counted as current', async () => {
+  const outcome = await check({ 'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0', 'dc-react': 'catalog:' } }) })
   expect(outcome.state).toBe('error')
-  expect(outcome.evidence).toStartWith('the npm registry could not be asked about 4 of 5 dependencies')
+  expect(outcome.evidence).toContain('dc-react (neither a lockfile nor its range says which version is installed)')
 })
 
 test('@types/node follows the Node the app runs on, not npm latest', async () => {
@@ -100,9 +116,18 @@ test('@types/node follows the Node the app runs on, not npm latest', async () =>
   const nvmrc = await check({ '.nvmrc': '20\n', 'package.json': JSON.stringify({ devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
   expect(nvmrc.state).toBe('fail')
   expect(nvmrc.evidence).toContain('@types/node 22.10.0 types another Node than the 20 it runs on (package.json)')
-  const unknown = await check({ 'package.json': JSON.stringify({ devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
-  expect(unknown.state).toBe('pass')
-  expect(unknown.evidence).toEndWith('@types/node not compared (no engines.node or .nvmrc says which Node it types)')
+  // no Node to compare with: said, not counted, and alone it is no pass
+  const left = '@types/node not compared (no engines.node or .nvmrc says which Node it types)'
+  const unknown = await check({
+    'package.json': JSON.stringify({ dependencies: { 'dc-next': '^16.0.0' }, devDependencies: { '@types/node': '^22.0.0' } }),
+    'package-lock.json': lock,
+  })
+  expect(unknown).toEqual({
+    state: 'pass',
+    evidence: `all 1 direct dependencies compared are within 1 major of npm latest, as locked; 1 read from their ranges (no lockfile pins them); ${left}`,
+  })
+  const alone = await check({ 'package.json': JSON.stringify({ devDependencies: { '@types/node': '^22.0.0' } }), 'package-lock.json': lock })
+  expect(alone).toEqual({ state: 'error', reason: 'prerequisite', evidence: `nothing could be compared: ${left}` })
 })
 
 // A private registry a monorepo's .npmrc maps its scope to (GitHub Packages in life): it shows `@dc-priv/ui` to the
@@ -115,13 +140,19 @@ const priv = Bun.serve({
     return name === '@dc-priv/ui' ? Response.json({ name, 'dist-tags': { latest: '3.0.0' } }) : new Response('{}', { status: 403 })
   },
 })
-afterAll(() => priv.stop(true))
+const unalias = alias('https://npm.pkg.github.com', priv.url.origin)
+afterAll(() => {
+  unalias()
+  priv.stop(true)
+})
 
-const monorepo = async (token: string | undefined, packagesToken?: string) => {
+const monorepo = async (token: string | undefined, packagesToken?: string, only?: string) => {
   const dir = await gitRepo({
-    'frontend/.npmrc': `# private packages\n@dc-priv:registry=${priv.url.origin}/\n`,
+    'frontend/.npmrc': `# private packages\n@dc-priv:registry=https://npm.pkg.github.com/\n`,
     'frontend/package.json': JSON.stringify({ name: 'mono', private: true, workspaces: ['apps/www'] }),
-    'frontend/apps/www/package.json': JSON.stringify({ dependencies: { 'dc-react': '^19.0.0', '@dc-priv/ui': '^2.0.0', '@dc-priv/hidden': '^1.0.0' } }),
+    'frontend/apps/www/package.json': JSON.stringify({
+      dependencies: only ? { [only]: '^1.0.0' } : { 'dc-react': '^19.0.0', '@dc-priv/ui': '^2.0.0', '@dc-priv/hidden': '^1.0.0' },
+    }),
     // the lockfile is the workspace's, above the app's folder
     'frontend/package-lock.json': lockOf({ 'dc-react': '19.0.0', '@dc-priv/ui': '2.1.0', '@dc-priv/hidden': '1.0.0' }),
   })
@@ -139,21 +170,28 @@ const monorepo = async (token: string | undefined, packagesToken?: string) => {
   }
 }
 
-test('a scoped package is asked of the registry the .npmrc above the app folder names, with the run’s token; one it refuses is skipped, not failed', async () => {
+const REFUSED = "GitHub Packages refused the run's GitHub token (403): the GitHub App needs the Packages: read permission"
+
+test("junk: a private package the run's token may not read makes it couldn't-measure, naming it, never a pass", async () => {
   expect(await monorepo('ghs_run')).toEqual({
-    state: 'pass',
-    evidence: `all 3 direct dependencies are within 1 major of npm latest, as locked; 1 private package skipped (@dc-priv/hidden): ${priv.url.origin} refused the token (403)`,
+    state: 'error',
+    reason: 'prerequisite',
+    evidence: `couldn't compare 1 of 3 direct dependencies: @dc-priv/hidden (${REFUSED}); nothing is behind among the 2 compared`,
   })
 })
 
 test('a packages token in NODE_AUTH_TOKEN is asked before the repo token in GH_TOKEN', async () => {
-  const outcome = await monorepo('ghs_repo_only', 'ghs_run')
-  expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain('1 private package skipped (@dc-priv/hidden)')
+  expect((await monorepo('ghs_repo_only', 'ghs_run')).evidence).toContain("couldn't compare 1 of 3 direct dependencies: @dc-priv/hidden")
 })
 
-test('without a token, every private package is skipped with why, and the public ones are still compared', async () => {
+test('without a token, every private package is named with why', async () => {
   const outcome = await monorepo(undefined)
-  expect(outcome.state).toBe('pass')
-  expect(outcome.evidence).toContain(`2 private packages skipped (@dc-priv/ui, @dc-priv/hidden): no token to ask ${priv.url.origin} with`)
+  expect(outcome.state).toBe('error')
+  expect(outcome.evidence).toContain(
+    "couldn't compare 2 of 3 direct dependencies: @dc-priv/ui, @dc-priv/hidden (no GitHub token to ask GitHub Packages with (GH_TOKEN is unset))",
+  )
+})
+
+test("junk: only private packages nobody could read is couldn't measure, not n/a", async () => {
+  expect(await monorepo('ghs_run', undefined, '@dc-priv/hidden')).toMatchObject({ state: 'error', reason: 'prerequisite' })
 })

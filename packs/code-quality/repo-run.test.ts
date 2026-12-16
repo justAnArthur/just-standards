@@ -1,13 +1,13 @@
 import { afterAll, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { contextOf } from 'just-standards/sdk/testing/repo'
 import { firstErrors } from './errors.ts'
 import typecheck from './items/typecheck/check.ts'
 import { cleanUp, git, toolTest, project } from './project.ts'
-import { missingWorkspaceModules } from './repo-run.ts'
+import { missingWorkspaceModules, repoRun } from './repo-run.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all([cleanUp(), ...dirs.map(dir => rm(dir, { recursive: true, force: true }))]))
@@ -45,6 +45,20 @@ toolTest(
     expect(worktrees(dir)).toBe(2)
   },
   LONG,
+)
+
+toolTest(
+  "junk: a git hook the checkout tracks (husky's) isn't run by making the worktree",
+  async () => {
+    const dir = await project({ '.husky/post-checkout': '#!/bin/sh\ntouch "$(git rev-parse --git-common-dir)/hook-ran"\n' })
+    await chmod(join(dir, '.husky/post-checkout'), 0o755)
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-q', '-m', 'hook')
+    git(dir, 'config', 'core.hooksPath', '.husky')
+    await repoRun({ asset: { id: 'repo', kind: 'repo', path: dir } } as unknown as Parameters<typeof repoRun>[0])
+    expect(await Bun.file(join(dir, '.git', 'hook-ran')).exists()).toBe(false)
+  },
+  120_000,
 )
 
 test('no checkout is an error', async () => {

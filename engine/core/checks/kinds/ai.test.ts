@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env, setEnv } from '../../env/index.ts'
+import { commandBudget } from '../budget.ts'
 import { ai, checkoutFiles, fieldsOf, verdictOf } from './ai.ts'
 import { judgeEnv, judgeFailure } from '../../judge/index.ts'
 
@@ -485,6 +486,33 @@ describe('ai check against a page that talks to the judge', () => {
       expect(await run('{"is_error":true,"result":"Invalid API key","total_cost_usd":0}')).not.toHaveProperty('cost_usd')
       expect(await run('killed')).not.toHaveProperty('cost_usd')
       expect(settled).toEqual([0.019, 0, 0.02])
+    } finally {
+      restore()
+    }
+  })
+
+  test("a command's budget: the item keeps its own model, its judge the limit that model needs, and one stopped there says budget", async () => {
+    const limited = (): Context => ({ ...ctx(), ai: { budget: commandBudget({ usd: 1, callUsd: 0.02 }) } })
+    const sonnet = { kind: 'ai' as const, model: 'sonnet', prompt: 'Judge.', pages: ['/'] }
+    judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
+    expect((await ai(sonnet, limited())).state).toBe('pass')
+    const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    expect(args[args.indexOf('--model') + 1]).toBe('sonnet')
+    expect(args[args.indexOf('--max-budget-usd') + 1]).toBe('0.1')
+    const fake = join(dir, 'stopped-claude')
+    await Bun.write(
+      fake,
+      `#!/bin/sh\n${SAYS_VERSION}\ncat > /dev/null\necho '{"is_error":true,"subtype":"error_max_budget_usd","total_cost_usd":0.11}'\nexit 1\n`,
+    )
+    await chmod(fake, 0o755)
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: fake })
+    try {
+      expect(await ai(sonnet, limited())).toEqual({
+        state: 'error',
+        reason: 'budget',
+        evidence: 'the AI judge (sonnet) stopped at the $0.10 one call may spend, before it answered: STANDARDS_AI_CALL_USD raises it',
+        cost_usd: 0.11,
+      })
     } finally {
       restore()
     }

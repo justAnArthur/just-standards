@@ -8,8 +8,6 @@ import { lockfilesFor, manifestsOf, readLockfile } from 'just-standards/sdk/lock
 const SHOWN = 6
 /** Release lines behind npm latest that still pass: one. */
 const ALLOWED = 1
-/** Registry lookups that may fail before the comparison proves too little: an error, not a pass. */
-export const MAX_FAILED = 3
 /** Node's own types follow the Node the app runs on, not npm latest: compared to engines.node or .nvmrc instead. */
 const NODE_TYPES = '@types/node'
 /** Ranges that aren't the registry's: a workspace, a path, git, a URL, a patch. */
@@ -98,8 +96,8 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   const registries = await registriesOf(co)
   const token = env().NODE_AUTH_TOKEN ?? env().GH_TOKEN ?? env().GITHUB_TOKEN
   const latest = new Map<string, string>()
-  const failed: string[] = []
-  // Packages a private registry won't show the run's token: skipped, with why, not failed lookups.
+  const failed = new Set<string>()
+  // What a registry won't show the run, with why: a setup to complete, not a failed lookup.
   const skipped = new Map<string, string>()
   await pool(names, 8, async name => {
     const registry = name.startsWith('@') ? registries.get(name.split('/')[0]!.toLowerCase()) : undefined
@@ -107,22 +105,17 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
       latest.set(name, registry ? await scopedLatest(name, registry, token) : await npmLatest(name))
     } catch (error) {
       if (error instanceof Unreadable) skipped.set(name, error.message)
-      else failed.push(name)
+      else failed.add(name)
     }
   })
-  const asked = names.length - skipped.size
-  if (failed.length > MAX_FAILED || (asked && failed.length === asked))
-    return {
-      state: 'error',
-      evidence: `the npm registry could not be asked about ${failed.length} of ${asked} dependencies (${listed(failed, 3, ', ')}); too little was compared`,
-    }
-  const unread = skipped.size
-    ? `; ${skipped.size} private ${skipped.size === 1 ? 'package' : 'packages'} skipped (${listed([...skipped.keys()], 3, ', ')}): ${[...new Set(skipped.values())].join('; ')}`
-    : ''
-  if (names.length && !asked && !loose.length)
-    return { state: 'na', evidence: `every pinned dependency is a private package that couldn't be looked up${unread}` }
+
+  // in the order they were asked, not the order the answers came in
+  const failures = names.filter(name => failed.has(name))
+  const hidden = names.filter(name => skipped.has(name))
 
   const stale: string[] = []
+  const compared = new Set<string>()
+  const unread = new Set<string>()
   let fromRange = 0
   let nodeTypes: string | undefined
   for (const dep of pinned) {
@@ -136,7 +129,11 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
     const versions = (locked.get(dep.name) ?? []).sort(Bun.semver.order)
     const matching = versions.filter(v => dep.range.startsWith('catalog') || Bun.semver.satisfies(v, dep.range))
     const installed = matching.at(-1) ?? versions.at(-1) ?? floorOf(dep.range)
-    if (!installed) continue
+    if (!installed) {
+      unread.add(dep.name)
+      continue
+    }
+    compared.add(dep.name)
     if (!versions.length) fromRange++
     if (isNodeTypes && behind(installed, newest) !== 0) {
       stale.push(`${dep.name} ${installed} types another Node than the ${dep.node} it runs on (${dep.manifest})`)
@@ -147,13 +144,32 @@ export default async function depsCurrent(ctx: Context): Promise<Outcome> {
   }
   const unique = (list: string[]) => [...new Set(list)]
   const problems = [...unique(stale), ...unique(loose.map(dep => `${dep.name} "${dep.range}" pins no version (${dep.manifest})`))]
-  const notes = `${failed.length ? `; ${failed.length} could not be looked up (${listed(failed, 3, ', ')})` : ''}${unread}${nodeTypes ? `; ${nodeTypes}` : ''}`
+  const uncompared = [
+    ...(skipped.size ? [`${listed(hidden, SHOWN, ', ')} (${[...new Set(skipped.values())].join('; ')})`] : []),
+    ...(failed.size ? [`${listed(failures, SHOWN, ', ')} (the npm registry could not be asked)`] : []),
+    ...(unread.size ? [`${listed([...unread], SHOWN, ', ')} (neither a lockfile nor its range says which version is installed)`] : []),
+  ]
+  const notes = `${uncompared.length ? `; not compared: ${uncompared.join('; ')}` : ''}${nodeTypes ? `; ${nodeTypes}` : ''}`
   const total = unique(direct.map(dep => dep.name)).length
   if (problems.length)
     return {
       state: 'fail',
       evidence: `${problems.length} of ${total} direct dependencies are more than ${ALLOWED} major behind npm latest or unpinned: ${listed(problems, SHOWN)}${notes}`,
     }
+  // What wasn't compared may be years behind: nothing found in the rest doesn't make it current.
+  if (uncompared.length) {
+    const reason = failed.size || unread.size ? undefined : ('prerequisite' as const)
+    const missing = skipped.size + failed.size + unread.size
+    return {
+      state: 'error',
+      ...(reason ? { reason } : {}),
+      evidence: `couldn't compare ${missing} of ${total} direct dependencies: ${uncompared.join('; ')}; nothing is behind among the ${compared.size} compared${nodeTypes ? `; ${nodeTypes}` : ''}`,
+    }
+  }
+  if (compared.size === 0) return { state: 'error', reason: 'prerequisite', evidence: `nothing could be compared: ${nodeTypes}` }
   const note = fromRange ? `; ${fromRange} read from their ranges (no lockfile pins them)` : ''
-  return { state: 'pass', evidence: `all ${total} direct dependencies are within ${ALLOWED} major of npm latest, as locked${note}${notes}` }
+  return {
+    state: 'pass',
+    evidence: `all ${compared.size} direct dependencies${nodeTypes ? ' compared' : ''} are within ${ALLOWED} major of npm latest, as locked${note}${notes}`,
+  }
 }

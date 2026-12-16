@@ -242,8 +242,6 @@ interface Checking {
   run: ScanRun
   /** the quiet this check's timings hold, from its first one to its end */
   held?: Promise<() => void>
-  /** what its AI judges cost */
-  readonly bill: Bill
 }
 
 /** What one check's AI judges cost, kept apart from its outcome: a check the limit stopped, or one that threw, has none. */
@@ -274,14 +272,19 @@ const checking = new AsyncLocalStorage<Checking>()
 /** The scan this code runs in; undefined anywhere else. */
 export const scanRun = () => checking.getStore()?.run
 
-/** The bill of the check this code runs in; undefined outside a scan. */
-export const scanBill = () => checking.getStore()?.bill
+const bills = new AsyncLocalStorage<Bill>()
+
+/** The bill of the check this code runs in; undefined where nobody keeps one. */
+export const billOf = () => bills.getStore()
+
+/** Runs one check with `bill`, which gets what its AI judges cost. */
+export const billed = <T>(bill: Bill, fn: () => Promise<T>): Promise<T> => bills.run(bill, fn)
 
 /** Runs one check (or a read of the site) as part of `run`; `bill` gets what its AI judges cost. */
 export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new Bill()): Promise<T> {
-  const check: Checking = { run, bill }
+  const check: Checking = { run }
   try {
-    return await checking.run(check, fn)
+    return await checking.run(check, () => billed(bill, fn))
   } finally {
     // not waited for: a check the limit stopped may still be waiting for its quiet
     void check.held?.then(release => release())

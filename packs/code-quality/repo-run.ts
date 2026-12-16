@@ -61,7 +61,8 @@ async function fresh(dir: string): Promise<RepoRun> {
   try {
     if (!inPlace) {
       await mkdir(holder, { recursive: true })
-      const added = await run(['git', 'worktree', 'add', '--detach', '--quiet', worktree, sha], root)
+      // the checkout's own hooks (husky sets core.hooksPath to a tracked folder) are the repo's programs
+      const added = await run(['git', '-c', 'core.hooksPath=/dev/null', 'worktree', 'add', '--detach', '--quiet', worktree, sha], root)
       if (!added.ok) return all({ state: 'error', evidence: `couldn't make a worktree of ${root}: ${added.stderr.split('\n').at(-1)}` })
     }
     const where = `${inPlace ? 'in the run’s worktree' : 'in a fresh worktree'} ${at}`

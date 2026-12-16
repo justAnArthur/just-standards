@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context, Outcome } from 'just-standards/sdk'
 import { checkout, isOutcome } from 'just-standards/sdk/checkout'
-import { exec, listed } from 'just-standards/sdk/exec'
-import { binary, isOwnSource } from '../../sources.ts'
+import { exec, listed, ownTool } from 'just-standards/sdk/exec'
+import { isOwnSource } from '../../sources.ts'
 
 /** The share of duplicated lines that still passes. */
 export const THRESHOLD = 5
@@ -19,15 +19,6 @@ interface Clone {
 interface Report {
   duplicates: Clone[]
   statistics: { total: { percentage: number; duplicatedLines: number; lines: number; clones: number; sources: number } }
-}
-
-/** The jscpd bunx runs when neither the checkout nor PATH has one: pinned, so a fetch is always the same code. */
-export const JSCPD = 'jscpd@5.4.3'
-
-/** How jscpd runs here: the checkout's own, one on PATH, else the pinned version through bunx (which may fetch it). */
-export const jscpdCommand = (dir: string) => {
-  const bin = binary('jscpd', dir, dir)
-  return bin ? [bin] : ['bunx', JSCPD]
 }
 
 /** `src/a.ts:10-34 ≈ src/b.ts:3-27 (24 lines)` */
@@ -50,7 +41,9 @@ export default async function duplication(ctx: Context): Promise<Outcome> {
     const copy = join(dir, 'src')
     for (const path of files) await Bun.write(join(copy, path), Bun.file(join(co.where, path)))
     const out = join(dir, 'out')
-    const command = jscpdCommand(co.where)
+    const command = await ownTool('jscpd').catch((error: Error) => error.message)
+    if (typeof command === 'string')
+      return { state: 'error', reason: 'prerequisite', evidence: `jscpd isn't installed beside just-standards (${command}); nothing was measured` }
     const ran = await exec(
       [
         ...command,
@@ -73,7 +66,7 @@ export default async function duplication(ctx: Context): Promise<Outcome> {
     if (ran.timedOut) return { state: 'error', evidence: `jscpd didn't finish within 5 minutes on ${co.where}` }
     if (!(await report.exists())) {
       const why = (ran.stderr || ran.stdout).trim().split('\n').at(-1)?.slice(0, 160) || `exited ${ran.code}`
-      return { state: 'error', evidence: `jscpd couldn't run (\`${command.join(' ')}\`: ${why}); install it (bun add -d jscpd), nothing was measured` }
+      return { state: 'error', evidence: `the engine's own jscpd couldn't run (${why}); nothing was measured` }
     }
     const { duplicates, statistics } = (await report.json()) as Report
     const total = statistics.total

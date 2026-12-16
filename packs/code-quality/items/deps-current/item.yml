@@ -1,5 +1,5 @@
 id: deps-current
-version: 1
+version: 2
 title: Direct dependencies within one major of the latest
 label: deps current
 why: >-
@@ -7,7 +7,9 @@ why: >-
   grows. The threshold is every direct dependency (dependencies, devDependencies and optionalDependencies of the repo's
   package.json files, workspace packages and git or path dependencies aside) at most one major behind the npm
   registry's `latest` (for 0.x, one minor), comparing the version the lockfile pins, not the range; a dependency no
-  lockfile pins is read from its range's floor. A range that pins nothing (`latest`, `*`, a dist-tag) fails.
+  lockfile pins is read from its range's floor. A range that pins nothing (`latest`, `*`, a dist-tag) fails. When
+  nothing is behind but a package couldn't be compared (a registry that failed, a private package the run may not read),
+  the check couldn't measure, and names it.
 applies_to: [repo]
 group: deps
 tags: [code, security]

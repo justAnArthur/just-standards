@@ -7,6 +7,7 @@ import {
   BASELINE,
   type CellStatus,
   checkBusiness,
+  commandBudgetFromEnv,
   capture,
   closeBrowser,
   notApplicable,
@@ -95,6 +96,7 @@ const USAGE = `standards <command> [options]
 
   check [business…]                  run the checks and save the results
         --item <pack/item>…  --asset <id>  (--item again for several items)
+                                     (AI-judged items within STANDARDS_AI_RUN_USD, one budget for the whole command; no limit without it)
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
@@ -272,10 +274,12 @@ async function check(ws: Workspace, ids: string[]) {
   const missed = selections.flatMap(selection => (selection.error ? [selection.error] : []))
   if (missed.length && (ids.length > 0 || missed.length === selections.length)) throw missed[0]
   for (const error of missed) console.error(`skipped: ${error.message}`)
+  // one for the whole command, however many businesses; undefined without STANDARDS_AI_RUN_USD
+  const budget = commandBudgetFromEnv()
   for (const { business, cells } of selections) {
     if (!cells) continue
     if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
-    await checkBusiness(ws, business, cells, printResult)
+    await checkBusiness(ws, business, cells, printResult, budget)
   }
   // browser items share one Chromium; closed now rather than after its idle wait
   await closeBrowser()

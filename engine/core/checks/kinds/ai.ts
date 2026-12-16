@@ -8,7 +8,7 @@ import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from 
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
 import { detector, unsplit } from '../bypass.ts'
-import { scanBill, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
+import { billOf, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
@@ -521,15 +521,15 @@ function unreadable({ asset }: Context, asked: number, pages: number) {
 }
 
 /**
- * Asks the AI judge. It refuses an item that doesn't declare `cost: model` (AiNotDeclared), and on an anonymous scan
- * (`ctx.ai`) holds its share of the AI budget first (AiBudgetSpent when none is left) and runs on the scan's model (O9); `runCheck` turns either
- * into an `error`, a spent budget with the reason `budget`.
+ * Asks the AI judge. It refuses an item that doesn't declare `cost: model` (AiNotDeclared), and where a budget is set
+ * (`ctx.ai`) holds its share of it first (AiBudgetSpent when none is left), on an anonymous scan on the scan's model
+ * (O9); `runCheck` turns either into an `error`, a spent budget with the reason `budget`.
  */
 export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
   // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
-  const hold = await ctx.ai?.budget.reserve()
-  const billed = hold && scanBill()?.hold(hold.usd)
+  const hold = await ctx.ai?.budget.reserve(ctx.ai.model ?? check.model)
+  const billed = hold && billOf()?.hold(hold.usd)
   // a judge that threw, or never said what it cost, may have been paid for at up to its share: charged that, never nothing
   let cost: number | undefined
   try {
@@ -610,6 +610,17 @@ async function asked(
   })
   const usd = !judged.ok && judged.reason === 'prerequisite' ? 0 : judged.reported_usd
   const cost = usd ? { cost_usd: usd } : {}
+  // a command's budget gives each call a limit the item has without one: stopped there, it is the limit that kept it from measuring
+  if (!judged.ok && judged.overBudget && ctx.ai && !ctx.ai.model)
+    return {
+      outcome: {
+        state: 'error',
+        reason: 'budget',
+        evidence: `the AI judge (${check.model}) stopped at the $${maxUsd?.toFixed(2)} one call may spend, before it answered: STANDARDS_AI_CALL_USD raises it`,
+        ...cost,
+      },
+      usd,
+    }
   if (!judged.ok) return { outcome: { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }, usd }
   const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source, root) : []
   const outcome = verdictOf(

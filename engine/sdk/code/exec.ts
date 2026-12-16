@@ -1,5 +1,6 @@
 // Running a local tool with a deadline, and spacing requests to a public service: for checks that run scanners.
 
+import { dirname, join } from 'node:path'
 import { scanRun, STOP_GRACE_MS } from '../../core/checks/index.ts'
 import { exec as execTool, type Ran } from '../../core/shell/index.ts'
 
@@ -9,6 +10,16 @@ export type { Ran }
 export const exec = (cmd: string[], options: Parameters<typeof execTool>[1]) => {
   const signal = scanRun()?.signal
   return execTool(cmd, { ...(signal ? { signal, graceMs: STOP_GRACE_MS } : {}), ...options })
+}
+
+/**
+ * The command that runs a tool the engine brings itself, at the version its package.json pins: never the checked repo's
+ * own, which may be any program under that name. Throws when the tool isn't installed beside the engine.
+ */
+export async function ownTool(name: 'jscpd'): Promise<string[]> {
+  const manifest = Bun.resolveSync(`${name}/package.json`, import.meta.dir)
+  const { bin } = (await Bun.file(manifest).json()) as { bin: Record<string, string> }
+  return [process.execPath, join(dirname(manifest), bin[name] as string)]
 }
 
 /** Text without terminal colors, for evidence. */

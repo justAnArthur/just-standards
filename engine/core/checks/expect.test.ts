@@ -104,6 +104,36 @@ describe("an asset's bypass secret", () => {
     ])
   })
 
+  test("a caller's credentials stop at a redirect to another origin, and don't come back on the way home", async () => {
+    const got: string[] = []
+    const hears = (who: string, to?: () => string) =>
+      loopback({
+        fetch(request) {
+          const sent = ['authorization', 'cookie', 'x-plain'].filter(name => request.headers.has(name))
+          got.push(`${who}${new URL(request.url).pathname}: ${sent.join(' ')}`)
+          return new URL(request.url).pathname === '/end' || !to ? new Response('end') : Response.redirect(to(), 302)
+        },
+      })
+    const first: ReturnType<typeof loopback> = hears('first', () => `http://localhost:${middle.port}/`)
+    const middle: ReturnType<typeof loopback> = hears('middle', () => `http://localhost:${first.port}/end`)
+    const headers = { authorization: 'Bearer test', cookie: 'a=b', 'x-plain': '1' }
+    try {
+      for (const hosts of ['*', 'localhost']) {
+        const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: hosts })
+        try {
+          got.length = 0
+          expect(await (await get(`http://localhost:${first.port}/`, { headers })).text()).toBe('end')
+          expect(got).toEqual(['first/: authorization cookie x-plain', 'middle/: x-plain', 'first/end: x-plain'])
+        } finally {
+          restore()
+        }
+      }
+    } finally {
+      first.stop(true)
+      middle.stop(true)
+    }
+  })
+
   test("each site gets its own asset's secret, never another site's; a site without one gets none", async () => {
     checkedSite(`${home}/`, 'test-bypass-token')
     checkedSite(`http://localhost:${second.port}/`, 'second-site-secret')

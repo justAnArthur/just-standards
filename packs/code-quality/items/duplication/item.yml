@@ -1,12 +1,12 @@
 id: duplication
-version: 1
+version: 2
 title: Little duplicated code
 label: duplication
 why: >-
   Copied code is fixed in one copy and forgotten in the others: the same bug ships twice, and every change costs
   double. The threshold is at most 5% of the lines of the tracked JavaScript and TypeScript in src/, app/, apps/,
   packages/, lib/ and components/ (the whole repo when it has none of these) in clones of 10 lines and 70 tokens or
-  more, by jscpd; build output, generated code and fixtures don't count. The evidence names the largest clones.
+  more, by the jscpd that just-standards brings, never one of the repo's; build output, generated code and fixtures don't count. The evidence names the largest clones.
 applies_to: [repo]
 group: structure
 tags: [code, structure]

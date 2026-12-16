@@ -19,6 +19,16 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   and never by an interval.
 - **`--check-bypass`** (`bypass` in `scan()`): the site's firewall secret, from `STANDARDS_SECRET_CHECK_BYPASS` (packs/README.md).
 - Stopping `standards scan` (TERM, HUP) without `--max-seconds` stops its AI judges too.
+- **`standards check` keeps to `STANDARDS_AI_RUN_USD`**: one budget for the whole command, whatever businesses and items it checks. An
+  item it has no money for is `error` with the reason `budget`; `0` asks no judge. Each item keeps its own model, and a call starts only
+  when all it may need is free: `STANDARDS_AI_CALL_USD` ($0.02) on Haiku, 5 times that on Sonnet, 10 on Opus, 20 on any other. So a budget
+  under $0.02 judges nothing. With it set, results also carry `uncounted_usd`, as a scan's do. Claude Code checks its limit after each
+  response, so one judge can still end over its own share. Unset, nothing changes. From code: `commandBudget` and the last argument of
+  `checkBusiness`.
+- **The GitHub token goes to `https://npm.pkg.github.com` alone.** Upgrade step: none for GitHub Packages. A scope an `.npmrc` maps to any other
+  registry is asked there without a token, and `npm-latest.ts` no longer reads it ahead.
+- **jscpd 5.4.3 is a dependency of the package**, for `code-quality/duplication`. Upgrade step: install the optional dependencies (its binary is
+  one per platform); a jscpd of your own on PATH is no longer used, and can go.
 
 ### Changed
 
@@ -26,8 +36,14 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
   crawl's evidence says how many pages weren't asked for.
 
+- **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
+- **`get`** drops a request's `authorization`, `cookie` and `proxy-authorization` at a redirect to another origin, as a browser's fetch does.
+- `ctx.ai.model` is optional: without it, each check's own model judges.
+
 ### Added
 
+- **`ownTool('jscpd')`** from `just-standards/sdk/exec`: the command of a tool the engine brings, never the checked repo's.
+- **`alias(from, to)`** from `just-standards/sdk/testing/repo`: serves one origin from a local server in a test.
 - **`aside(fn)`** from `just-standards/sdk`: runs reads a check can do without, such as one link of many. In a scan, one the site had
   refused throws (`whyUnanswered` says `refused`) without making the whole check `refused`. `seo/internal-links` reads its links so.
 

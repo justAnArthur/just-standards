@@ -2,7 +2,7 @@
 The check passes on the PR's branch: jscpd finds at most 5% of the source lines in clones, because the largest clones were merged into one shared implementation that every former copy now calls, and typecheck, lint, tests and build still pass.
 
 ## Make what is missing
-This item proposes; a person decides which extractions are worth it. The proposal, per clone the evidence names (run `bunx jscpd --min-lines 10 --min-tokens 70 src app apps packages lib components` for the full list):
+This item proposes; a person decides which extractions are worth it. The proposal, per clone the evidence names (run `bunx jscpd@5.4.3 --min-lines 10 --min-tokens 70 src app apps packages lib components` for the full list):
 1. **Is it the same concept?** Two copies that will change together are one function; two that only look alike today (a form for orders, a form for invoices) may stay apart. Say which.
 2. **Where it goes:** the nearest folder both copies can import from: `src/lib/` in one app, a `packages/*` workspace in a monorepo, the shared toolkit when several repos copy it.
 3. **The shape:** the shared function's signature, with the differences between copies as parameters, not flags that switch between two bodies.
