@@ -4,9 +4,9 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { loopback } from '../../sdk/testing/loopback.ts'
 import { noBudget } from './budget.ts'
 import { bypassed, CHECK_HEADER, checkedSite, get, headersFor, VERCEL_BYPASS_HEADER } from './expect.ts'
-import { blanked, blankedResponse, BypassError, withBypass } from './bypass.ts'
+import { BypassError, blanked, blankedResponse, splitDetector, withBypass } from './bypass.ts'
 import { scan } from './scan.ts'
-import { showsBypass } from './web/browser.ts'
+import { bodyOf, showsBypass } from './web/browser.ts'
 
 const SECRET = 'a'.repeat(8) + '0123456789abcdef'
 
@@ -132,6 +132,25 @@ describe('reading it back', () => {
     expect(await why(fine, frame(broken, true))).toBeUndefined()
     expect(await why(frame(async () => ({ markup: [], texts: [[...SECRET].join('\n')] })))).toContain('shows its visitors')
     expect(await showsBypass({ url: () => url, frames: () => [frame(broken)] } as unknown as Seen)).toBeUndefined()
+  })
+
+  test('split by a line break, or by one written as an escape, it is still shown', () => {
+    const [start, end] = [SECRET.slice(0, 11), SECRET.slice(11, 22)]
+    withBypass(url, SECRET, () => {
+      const shows = splitDetector()
+      for (const between of ['\n', '\\n', '\\r\\n', ' ', '</b><b>'.replace(/[a-z]/g, '')])
+        expect([between, shows(`by ${start}${between}${end}.`)]).toEqual([between, true])
+      expect(shows(`by ${start} and then ${end}`)).toBe(false)
+    })
+  })
+
+  test('a body is read whole or said to be unread', () => {
+    const bytes = (text: string) => ({ bytes: Buffer.from(text).toString('base64') })
+    expect(bodyOf({})).toBe('')
+    expect(bodyOf({ hasPostData: true, postData: 'a=b' })).toBe('a=b')
+    expect(bodyOf({ hasPostData: true, postData: 'a', postDataEntries: [bytes('a'), bytes('b')] })).toBe('ab')
+    expect(bodyOf({ hasPostData: true })).toBeUndefined()
+    expect(bodyOf({ hasPostData: true, postData: 'a', postDataEntries: [bytes('a'), {}] })).toBeUndefined()
   })
 
   test('without a secret an answer is handed on as it is', () => {

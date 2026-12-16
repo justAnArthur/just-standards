@@ -256,9 +256,10 @@ function readable(result: ScanReport, now: Date) {
   const twice = items.find((item, i) => items.indexOf(item) !== i)
   if (twice) throw new JoinError(`a result has ${twice} twice`)
   if (!coverage) return
+  const has = new Set([...findings, ...not_applicable].map(entry => entry.item))
   const covered = Object.keys(coverage.items)
   const odd =
-    covered.length !== findings.length + not_applicable.length
+    covered.length !== has.size || covered.some(item => !has.has(item))
       ? 'other items than it has results of'
       : findings.find(finding => coverage.items[finding.item]?.checked_at !== finding.checked_at)?.item
   if (odd) throw new JoinError(`a result's coverage doesn't fit its findings: ${odd}`)

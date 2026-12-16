@@ -22,6 +22,8 @@ export const twin = (origin: string) => {
 interface Bypass {
   secret?: string
   origins: Set<string>
+  /** the addresses asked for whose request carried a secret, on whatever hop */
+  carried: Set<string>
 }
 
 const bypasses = new AsyncLocalStorage<Bypass>()
@@ -35,7 +37,7 @@ export function withBypass<T>(url: string, secret: string | undefined, fn: () =>
     throw new BypassError("the site's check-bypass secret must be 16 to 256 letters, digits, dots, dashes, tildes or underscores (it isn't shown here)")
   const site = new URL(url)
   site.protocol = 'https:'
-  return bypasses.run({ secret, origins: new Set([site.origin, twin(site.origin)]) }, fn)
+  return bypasses.run({ secret, origins: new Set([site.origin, twin(site.origin)]), carried: new Set() }, fn)
 }
 
 /** Whether this code runs in `withBypass`, with a secret or without. */
@@ -46,6 +48,27 @@ export function bypassFor(origin: string) {
   const bypass = bypasses.getStore()
   return bypass?.origins.has(origin) ? bypass.secret : undefined
 }
+
+/** As `Bypass.carried`, for requests outside a scan, whose sites have a workspace's secrets. */
+const carried = new Set<string>()
+
+const addressOf = (url: string) => {
+  const address = new URL(url)
+  address.hash = ''
+  return address.href
+}
+
+/**
+ * What notes that a request for `url` carried a site's secret, on its first hop or one it was redirected to; also where it is
+ * called outside this code, from an event of the browser's. A firewall may then have let it in for that.
+ */
+export function carrier(url: string) {
+  const addresses = bypasses.getStore()?.carried ?? carried
+  return () => void addresses.add(addressOf(url))
+}
+
+/** Whether a request for `url` carried a secret, so far. */
+export const hasCarried = (url: string) => (bypasses.getStore()?.carried ?? carried).has(addressOf(url))
 
 /** The bypass secret and the origins it goes to; undefined without one. */
 export function bypassNow() {
@@ -98,15 +121,21 @@ export function detector() {
 /** `text` with nothing left but the characters a secret can have: one split by markup, spaces or lines reads as one again. */
 export const unsplit = (text: string) => text.replace(/[^\w.~-]/g, '')
 
+/** Whether a text shows the secret in one piece or split by markup, spaces or lines, also by lines written as `\\n` (JSON in a page). */
+export function splitDetector() {
+  const shows = detector()
+  return (text: string) => shows(text) || shows(unsplit(text)) || shows(unsplit(text.replace(/\\[nrt]/g, '')))
+}
+
 /** A result with the secret blanked in every string it holds. */
 export function blankedAll<T>(value: T): T {
   if (!bypasses.getStore()?.secret) return value
-  const shows = detector()
+  const shows = splitDetector()
   const clean = (_: string, held: unknown) => {
     if (typeof held !== 'string') return held
     const text = blanked(held)
     // split by the markup it was read from: there is no one place to blank
-    return shows(unsplit(text)) ? 'left out: it shows the secret the checker was let in with' : text
+    return shows(text) ? 'left out: it shows the secret the checker was let in with' : text
   }
   return JSON.parse(JSON.stringify(value), clean) as T
 }

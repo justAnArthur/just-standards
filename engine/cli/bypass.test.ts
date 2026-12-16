@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync, readdirSync } from 'node:fs'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
+import { createSecureServer, type Http2SecureServer } from 'node:http2'
+import { type AddressInfo, connect, createServer, type Server } from 'node:net'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import { env } from '../core/env/index.ts'
@@ -42,11 +44,18 @@ let asked: Asked[] = []
 let dir = ''
 let secure: Bun.Server<undefined>
 let plain: Bun.Server<undefined>
+/** One port for both schemes, as a site's address has no port: what starts a TLS handshake goes to `secure`, the rest to `plain`. */
+let both: Server
+let throughBoth = false
+/** other.test over HTTP/2, and what it was sent. */
+let streams: Http2SecureServer
+const streamed: string[] = []
 /** Prints its visitors' request headers on the home page. */
 let echoes = false
 
 const HOSTS = ['shop.test', 'www.shop.test', 'other.test', 'cdn.test', 'inner.test']
-const at = (host: string, path = '/') => `https://${host}:${secure.port}${path}`
+const portOfBoth = () => (both.address() as AddressInfo).port
+const at = (host: string, path = '/', scheme = 'https') => `${scheme}://${host}:${throughBoth ? portOfBoth() : secure.port}${path}`
 
 async function answer(request: Request, scheme: string) {
   const url = new URL(request.url)
@@ -134,6 +143,19 @@ async function answer(request: Request, scheme: string) {
       return html(
         `<odd-one>Odd</odd-one><script>customElements.define('odd-one', class extends HTMLElement { get value() { throw new Error('no') } })</script>`,
       )
+    // the page breaks what reads it, so what its shadow root shows isn't known
+    case '/unreadable':
+      return html(
+        `<div></div><script>document.querySelector('div').attachShadow({ mode: 'open' }).innerHTML = '<p>' + atob('${btoa(given)}') + '</p>'
+Document.prototype.querySelectorAll = () => { throw new Error('no') }</script>`,
+      )
+    // a body Chromium keeps to itself: one that streams, which it sends over HTTP/2 alone
+    case '/stream':
+      return html(
+        `<h1>Stream</h1><script>const sent = new TransformStream(); const writer = sent.writable.getWriter()
+writer.write(new TextEncoder().encode(atob('${btoa(given)}'))); writer.close()
+fetch('https://other.test:${(streams.address() as AddressInfo).port}/stream', { method: 'POST', body: sent.readable, duplex: 'half' }).catch(() => {})</script>`,
+      )
     case '/pixel':
       return html(`<h1>Pixel</h1><img src="${at('cdn.test', `/pixel?by=${given}`)}" alt="">`)
     case '/robots.txt':
@@ -195,6 +217,26 @@ beforeAll(async () => {
   if (made.exitCode !== 0) throw new Error(made.stderr.toString())
   secure = Bun.serve({ port: 0, idleTimeout: 60, tls: { key: Bun.file(key), cert: Bun.file(cert) }, fetch: request => answer(request, 'https') })
   plain = Bun.serve({ port: 0, idleTimeout: 60, fetch: request => answer(request, 'http') })
+  both = createServer(socket => {
+    socket.on('error', () => socket.destroy())
+    socket.once('data', first => {
+      const target = connect((first[0] === 0x16 ? secure : plain).port as number, 'localhost', () => {
+        target.write(first)
+        socket.pipe(target).pipe(socket)
+      })
+      target.on('error', () => socket.destroy())
+      socket.on('close', () => target.destroy())
+    })
+  })
+  await new Promise<void>(listening => both.listen(0, listening))
+  streams = createSecureServer({ key: await Bun.file(key).text(), cert: await Bun.file(cert).text() }, async (request, response) => {
+    let body = ''
+    for await (const chunk of request) body += chunk
+    streamed.push(`${request.method} ${body}`)
+    response.writeHead(200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' })
+    response.end()
+  })
+  await new Promise<void>(listening => streams.listen(0, listening))
   // every name of the test is this machine, and no other name exists
   await Bun.write(
     join(dir, 'names.ts'),
@@ -217,15 +259,17 @@ beforeAll(async () => {
 })
 afterAll(async () => {
   if (!ready) return
+  both.close()
+  streams.close()
   secure.stop(true)
   plain.stop(true)
   await rm(dir, { recursive: true, force: true })
 })
 
-async function scanned(args: string[], path = '/') {
+async function scanned(args: string[], path = '/', scheme = 'https') {
   asked = []
   await rm(join(dir, 'given'), { force: true })
-  const proc = Bun.spawn(['bun', '--preload', join(dir, 'names.ts'), CLI, 'scan', at('shop.test', path), '--json', '--stream', ...args], {
+  const proc = Bun.spawn(['bun', '--preload', join(dir, 'names.ts'), CLI, 'scan', at('shop.test', path, scheme), '--json', '--stream', ...args], {
     stdout: 'pipe',
     stderr: 'pipe',
     env: {
@@ -315,7 +359,7 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
     expect(report.findings.map(finding => `${finding.item} ${finding.state} ${finding.evidence}`)).toEqual([expect.stringContaining('no-console-errors met')])
   }, 60_000)
 
-  test.each(['/shadow', '/field', '/cut', '/pixel', '/self', '/push', '/split', '/lines'])(
+  test.each(['/shadow', '/field', '/cut', '/pixel', '/self', '/push', '/split', '/lines', '/unreadable'])(
     'a page that shows or tells the secret another way (%s) is not pictured, and tells nobody',
     async path => {
       const shots = join(dir, `shots${path}`)
@@ -356,6 +400,26 @@ describe.skipIf(!ready)('standards scan --check-bypass', () => {
     await scanned(['--check-bypass', '--item', 'accessibility/contrast'], '/post')
     expect(asked.some(one => one.path === '/post/' && one.host === 'shop.test' && one.browser)).toBe(true)
     expect(told()).toEqual(['https shop.test'])
+  }, 60_000)
+
+  test('a body it streams to another host, which the browser keeps to itself, is not sent', async () => {
+    streamed.length = 0
+    await scanned(['--check-bypass', '--item', 'accessibility/contrast'], '/stream')
+    expect(asked.some(one => one.path.startsWith('/stream') && one.host === 'shop.test' && one.browser)).toBe(true)
+    // the browser asks whether it may, with nothing of the body
+    expect(new Set(streamed)).toEqual(new Set(['OPTIONS ']))
+  }, 60_000)
+
+  test("an http:// address is let in with the secret on the way: what the firewall gives others isn't known", async () => {
+    throughBoth = true
+    try {
+      const { report } = await scanned(['--check-bypass', '--item', 'ai-visibility/reachable'], '/', 'http')
+      expect(asked.some(one => one.scheme === 'http')).toBe(true)
+      expect(told()).toEqual(['https shop.test'])
+      expect(report.findings.map(finding => `${finding.item} ${finding.state}`)).toEqual(['ai-visibility/reachable manual'])
+    } finally {
+      throughBoth = false
+    }
   }, 60_000)
 
   test('without the flag the secret in the environment is not used: the firewall answers', async () => {

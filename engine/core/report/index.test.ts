@@ -222,6 +222,7 @@ describe('joinResults', () => {
     const without = (...keys: string[]) => keys.map(key => Object.fromEntries(Object.entries(daily).filter(([name]) => name !== key)) as unknown as ScanReport)
     const changed = (change: Record<string, unknown>) => ({ ...daily, ...change }) as unknown as ScanReport
     const [finding] = daily.findings
+    const inapplicable = scanned({ at: '2026-12-15', checked: { a: { na: 'no shop' } }, rest: { b: 1 } })
     const bad = [
       null as unknown as ScanReport,
       ...without('url', 'findings', 'not_applicable', 'jurisdiction', 'checked_at', 'standard', 'contract'),
@@ -234,6 +235,8 @@ describe('joinResults', () => {
       changed({ coverage: { items: { a: null }, not_checked: [] } }),
       changed({ coverage: { items: { a: { ...daily.coverage!.items.a, version: '1' } }, not_checked: [] } }),
       changed({ coverage: { items: {}, not_checked: [] } }),
+      // as many items as it has results of, one of them another
+      { ...inapplicable, coverage: { items: { other: inapplicable.coverage!.items.a! }, not_checked: [] } },
       changed({ checked_at: '2026-02-30T08:00:00.000Z' }),
       changed({ checked_at: '2026-12-16T08:00:00' }),
     ]
