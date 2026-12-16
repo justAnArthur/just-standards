@@ -1,7 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { html, site } from 'just-standards/sdk/testing/web'
 import { manualOf } from '../../manual.ts'
 import viewport from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const meta = (content: string) => html(`<meta name="viewport" content="${content}">`)
 const pages: Record<string, string> = {

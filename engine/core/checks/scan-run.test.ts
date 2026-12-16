@@ -1,6 +1,6 @@
 // What a scan has to itself: identical reads shared between its checks, a browser lane beside the others, quiet for its
 // timings and a time limit. `standards check` has none of it.
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -510,6 +510,57 @@ describe('a site that limits its visitors', () => {
       const pages = asked.filter(entry => /^GET \/p\d$/.test(entry)).length
       expect(pages).toBeGreaterThan(6)
       expect(pages).toBeLessThanOrEqual(9)
+    })
+
+    const everyPage = (answer: (nth: number) => Response) =>
+      Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`/p${i}`, (_: Request, nth: number) => answer(nth)]))
+    const pagesAsked = () => asked.filter(entry => /^GET \/p\d$/.test(entry)).length
+
+    test('any second answer that is no page counts as in vain, and a limit or a challenge ends the asking', async () => {
+      const seconds: [string, () => Response, number][] = [
+        ['404', () => new Response('no', { status: 404 }), 9],
+        ['401', () => new Response('no', { status: 401 }), 9],
+        // the limit itself may be asked about again, as anywhere
+        ['429', () => refuse(3600), 7],
+        ['challenge', () => new Response('no', { status: 403, headers: { 'x-vercel-mitigated': 'challenge' } }), 8],
+      ]
+      for (const [name, second, most] of seconds) {
+        await titles(everyPage(nth => (nth === 1 ? new Response('no', { status: 403 }) : second())))
+        expect([name, pagesAsked()]).toEqual([name, most])
+      }
+    })
+
+    test("a page that hangs isn't asked for again, nor is any after one that hangs the second time", async () => {
+      const real = AbortSignal.timeout.bind(AbortSignal)
+      const short = spyOn(AbortSignal, 'timeout').mockImplementation(ms => real(ms === 20_000 ? 300 : ms))
+      const hangs = () => new Promise<Response>(resolve => setTimeout(() => resolve(new Response('late')), 900))
+      try {
+        const result = await titles({ '/p1': hangs, '/p2': hangs })
+        expect([result.state, times('GET /p1'), times('GET /p2')]).toEqual(['error', 1, 1])
+        await titles({
+          ...everyPage(() => new Response('no', { status: 500 })),
+          '/p0': (_, nth) => (nth === 1 ? new Response('no', { status: 500 }) : hangs()),
+        })
+        expect(pagesAsked()).toBe(7)
+      } finally {
+        short.mockRestore()
+      }
+    })
+
+    test("a 503's Retry-After is waited for; one longer than there is time for, and the page isn't asked for sooner", async () => {
+      const at: number[] = []
+      const busy = (seconds: number) => (_: Request, nth: number) => {
+        at.push(performance.now())
+        return nth === 1 ? new Response('busy', { status: 503, headers: { 'retry-after': `${seconds}` } }) : undefined
+      }
+      const others = (seconds: number) => ({ '/p1': busy(seconds) as unknown as (typeof routes)[string] })
+      expect((await titles(others(1))).state).toBe('pass')
+      expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(990)
+      // a third of the scan's 20 s may go to waiting
+      for (const seconds of [10, 3600]) {
+        expect([seconds, (await titles(others(seconds))).state]).toEqual([seconds, 'error'])
+        expect(times('GET /p1')).toBe(1)
+      }
     })
 
     test("a scan out of time doesn't ask again", async () => {

@@ -30,21 +30,106 @@ interface Report {
 export const describe = (clone: Clone) =>
   `${clone.firstFile.name}:${clone.firstFile.start}-${clone.firstFile.end} ≈ ${clone.secondFile.name}:${clone.secondFile.start}-${clone.secondFile.end} (${clone.lines} lines)`
 
-/** What jscpd leaves out of a file for the repo's own comments: an `ignore-start` without its `ignore-end` does nothing. */
-const IGNORED = /jscpd:ignore-start[\s\S]*?jscpd:ignore-end/g
+const START = 'jscpd:ignore-start'
+const END = 'jscpd:ignore-end'
 const linesOf = (text: string) => text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 
-/** What jscpd counts as one token, however long: a string, a template, a pattern, the text between two JSX tags; a comment is none. */
-const WHOLE =
-  /\/\*[\s\S]*?\*\/|\/\/.*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`|(?<=[=(,:[!&|?{;]\s*)\/(?![*/])(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/|(?<=>)[^<>{}]+(?=<)/g
+/** A file without what jscpd leaves out of it for the repo's own comments, and that: an `ignore-start` without its `ignore-end` does nothing. */
+function unignored(text: string) {
+  let rest = ''
+  let at = 0
+  const ignored: string[] = []
+  for (;;) {
+    const from = text.indexOf(START, at)
+    const end = from < 0 ? -1 : text.indexOf(END, from)
+    if (end < 0) return { rest: rest + text.slice(at), ignored }
+    rest += text.slice(at, from)
+    at = end + END.length
+    ignored.push(text.slice(from, at))
+  }
+}
+
+/** Where a string, template or pattern that opens at `from` ends; -1 when its line, or for a template the file, ends first. */
+function closing(text: string, from: number) {
+  const quote = text[from]
+  let inClass = false
+  for (let at = from + 1; at < text.length; at++) {
+    const char = text[at]
+    if (char === '\n' && quote !== '`') return -1
+    if (char === '\\') at++
+    else if (quote === '/' && char === '[') inClass = true
+    else if (quote === '/' && char === ']') inClass = false
+    else if (char === quote && !inClass) return at + 1
+  }
+  return -1
+}
+
+/**
+ * Whether a file holds at least `enough` of what jscpd counts as tokens: a word, a mark, and, however long, a string, a
+ * template, a pattern or the text between two JSX tags; a comment is none. Read once from start to end, whatever is in it.
+ */
+export function holdsTokens(text: string, enough: number) {
+  let tokens = 0
+  /** the last character before this one that isn't a space: a pattern only starts after some */
+  let before = ''
+  /** what didn't close, by what opened it, and up to where: not looked for again before that */
+  const open: Record<string, number> = {}
+  const word = /\w+/y
+  const jsxText = /[^<>{}]+/y
+  for (let at = 0; at < text.length && tokens < enough;) {
+    const char = text[at]!
+    let end = -1
+    let counts = 1
+    if (/\s/.test(char) && text[at - 1] !== '>') {
+      at++
+      continue
+    }
+    if (char === '/' && text[at + 1] === '/') {
+      end = text.indexOf('\n', at)
+      if (end < 0) end = text.length
+      counts = 0
+    } else if (char === '/' && text[at + 1] === '*') {
+      const close = (open['/*'] ?? 0) > at ? -1 : text.indexOf('*/', at + 2)
+      if (close < 0) open['/*'] = text.length
+      else end = close + 2
+      counts = close < 0 ? 1 : 0
+    } else if (`"'\``.includes(char) || (char === '/' && before && '=(,:[!&|?{;'.includes(before))) {
+      if ((open[char] ?? 0) <= at) {
+        end = closing(text, at)
+        const line = char === '`' ? -1 : text.indexOf('\n', at)
+        if (end < 0) open[char] = line < 0 ? text.length : line
+      }
+    }
+    if (end < 0 && text[at - 1] === '>') {
+      jsxText.lastIndex = at
+      if (jsxText.test(text) && text[jsxText.lastIndex] === '<') end = jsxText.lastIndex
+    }
+    if (end < 0 && /\s/.test(char)) {
+      at++
+      continue
+    }
+    if (end < 0) {
+      word.lastIndex = at
+      end = word.test(text) ? word.lastIndex : at + 1
+    }
+    tokens += counts
+    before = text[end - 1]!
+    at = end
+  }
+  return tokens >= enough
+}
 
 /** What a file holds for jscpd: its lines, those its ignore comments leave out, and whether the rest is surely long enough to be read. */
 export function measured(text: string) {
-  const ignored = (text.match(IGNORED) ?? []).reduce((sum, part) => sum + linesOf(part), 0)
-  const rest = text.replace(IGNORED, '')
+  const { rest, ignored } = unignored(text)
+  const read = linesOf(rest)
   // counted roughly: twice what jscpd asks of a file leaves no doubt
-  const tokens = rest.replace(WHOLE, whole => (/^\/[*/]/.test(whole) ? ' ' : ' x ')).match(/\w+|[^\s\w]/g)?.length ?? 0
-  return { lines: linesOf(text), ignored, read: linesOf(rest), long: linesOf(rest) >= MIN_LINES && tokens >= 2 * MIN_TOKENS }
+  return {
+    lines: linesOf(text),
+    ignored: ignored.reduce((sum, part) => sum + linesOf(part), 0),
+    read,
+    long: read >= MIN_LINES && holdsTokens(rest, 2 * MIN_TOKENS),
+  }
 }
 
 /** Duplicated code under the threshold, by jscpd over the tracked source in src/, app/, apps/, packages/, lib/, components/. */

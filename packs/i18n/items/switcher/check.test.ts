@@ -1,7 +1,11 @@
 import { afterAll, expect, test } from 'bun:test'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { site } from 'just-standards/sdk/testing/web'
 import { bilingual, monolingual } from '../../fixture.ts'
 import switcherKeepsPage from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const good = bilingual(true)
 const bad = bilingual(false)

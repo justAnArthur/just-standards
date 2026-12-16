@@ -296,6 +296,8 @@ export interface Visit {
   withheld?: true
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
+  /** the checker itself failed on a request of the page (`error` says how), so what the page lacks isn't the site's failure */
+  ours?: true
   viewport: Viewport
   dpr: number
   /** every request until the visit ended, in order */
@@ -583,6 +585,15 @@ function loadsIn(request: PlaywrightRequest, page: Page) {
   }
 }
 
+/** Whether a request is one of the page's, its frames' included; a window it opens has none yet. */
+function isOf(request: PlaywrightRequest, page: Page) {
+  try {
+    return request.frame().page() === page
+  } catch {
+    return false
+  }
+}
+
 /** One visit; `asked` is how often the scan asked for the page before, `anyway` when a refused page is asked for again on purpose. */
 async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway = false } = {}): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
@@ -640,12 +651,20 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
             await route.abort().catch(() => {})
           }
         }
-        // what goes wrong with one request is that request's: thrown out of here, it would end the whole command
-        await context.route('**/*', route => answer(route).catch(() => route.abort().catch(() => {})))
+        // What goes wrong in here is ours, and would end the whole command if it were thrown. The page then lacks what it asked
+        // for, which would read as the site's failure: the visit says whose it was.
+        await context.route('**/*', route =>
+          answer(route).catch(async (error: Error) => {
+            if (!cut && !page.isClosed() && isOf(route.request(), page)) ours ??= clean(error.message).split('\n')[0]
+            await route.abort().catch(() => {})
+          }),
+        )
       }
       await carryBypass(context, carries)
-      const page = await context.newPage()
       let cut: string | undefined
+      /** What went wrong in the checker itself as it passed a request of the page on. */
+      let ours: string | undefined
+      const page = await context.newPage()
       /** What the visit was doing, for a visit the deadline cuts off. */
       let phase = 'loading the page'
       const cutOff = (why: string) => {
@@ -766,6 +785,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         clearTimeout(deadline)
         signal?.removeEventListener('abort', stop)
       }
+      if (ours !== undefined && !cut) return { ...result, error: `the checker itself couldn't pass on a request of the page: ${ours}`, ours: true as const }
       return result
     },
   ).finally(() => {

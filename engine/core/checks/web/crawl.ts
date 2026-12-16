@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { get, getPage, local, refused, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
 import { env } from '../../env/index.ts'
-import { aside, jittered, pause, runMemory, scanRun } from '../scan-run.ts'
+import { aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
 import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
@@ -116,7 +116,7 @@ async function fetchPage(url: string, via: Page['via']): Promise<Page | undefine
   } catch (error) {
     if (error instanceof Withheld && via !== 'home') return undefined
     const unanswered = whyUnanswered(error)
-    return {
+    const page: Page = {
       url,
       final: url,
       status: 0,
@@ -127,6 +127,8 @@ async function fetchPage(url: string, via: Page['via']): Promise<Page | undefine
       ...(unanswered ? { unanswered } : {}),
       via,
     }
+    if ((error as Error).name === 'TimeoutError') hung.add(page)
+    return page
   }
 }
 
@@ -169,8 +171,12 @@ async function pageLinks(page: Page, base: string) {
   return links
 }
 
-/** Second asks of a crawl that were answered no better: after these, the site is shut or down, and the rest isn't asked again. */
+/** Second asks of a crawl that got no page either: after these, the site is shut or down, and the rest isn't asked again. */
 const IN_VAIN = 3
+/** The longest a crawl waits before it asks again. A site that names a longer time isn't asked sooner than it said. */
+const LONGEST_WAIT_MS = 30_000
+/** Pages that kept their request waiting until it was given up: asking again would cost as much again. */
+const hung = new WeakSet<Page>()
 
 /**
  * Whether a page's answer may be a moment's: a 403, a server error or none at all. A 401 is a login; a 429 and a challenge
@@ -179,18 +185,30 @@ const IN_VAIN = 3
 const momentary = ({ status, headers, unanswered }: Page) =>
   (status === 403 && !turnedAway({ status, headers }) && refused(status, headers)) || status >= 500 || (status === 0 && unanswered === 'unavailable')
 
-/** Asks once more, after a pause and then one at a time, for the pages that gave such an answer: their second one counts. */
+/**
+ * Asks once more, after a pause and then one at a time, for the pages that gave such an answer: their second one counts. The
+ * pause is the longest a page's Retry-After asks for; a page that asks for more than there is time for keeps its first answer.
+ */
 async function askAgain(pages: Map<string, Page | undefined>, via: Page['via'], vain: { asks: number }) {
   const signal = scanRun()?.signal
-  const unread = [...pages].flatMap(([url, page]) => (page && momentary(page) ? [url] : []))
-  if (!unread.length || vain.asks >= IN_VAIN) return
-  await pause(jittered(env().STANDARDS_RETRY_MS), signal)
-  for (const url of unread) {
+  if (vain.asks >= IN_VAIN) return
+  const waits = [...pages].flatMap(([url, page]) => {
+    if (!page || !momentary(page) || hung.has(page)) return []
+    const ms = retryAfterMs(page.headers.get('retry-after')) ?? 0
+    return ms <= LONGEST_WAIT_MS && (scanRun()?.backoff.affords(ms) ?? true) ? [{ url, ms }] : []
+  })
+  if (!waits.length) return
+  const longest = Math.max(...waits.map(({ ms }) => ms))
+  if (longest) scanRun()?.backoff.spend(longest)
+  await pause(longest || jittered(env().STANDARDS_RETRY_MS), signal)
+  for (const { url } of waits) {
     if (vain.asks >= IN_VAIN || signal?.aborted) return
     const second = await fetchPage(url, via)
     // not asked for, as the site refuses everything by now: the first answer is the one there is
     if (second) pages.set(url, second)
-    if (!second || momentary(second)) vain.asks++
+    if (!second || second.status === 0 || second.status >= 400) vain.asks++
+    // the site takes no more requests, or lets them hang
+    if (second && (hung.has(second) || turnedAway(second))) vain.asks = IN_VAIN
   }
 }
 

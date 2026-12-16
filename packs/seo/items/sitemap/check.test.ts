@@ -1,6 +1,10 @@
 import { afterAll, expect, test } from 'bun:test'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { html, site } from 'just-standards/sdk/testing/web'
 import sitemap from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const links = (...hrefs: string[]) => hrefs.map(href => `<a href="${href}">${href}</a>`).join('')
 const routes = {
