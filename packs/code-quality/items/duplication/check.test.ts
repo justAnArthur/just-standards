@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { env } from 'just-standards/sdk'
 import { contextOf, gitRepo, setEnv } from 'just-standards/sdk/testing/repo'
-import duplication from './check.ts'
+import duplication, { measured } from './check.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
@@ -105,3 +105,31 @@ test("junk: a jscpd of the checkout's own, or one on PATH, never runs: the engin
     restore()
   }
 }, 120_000)
+
+test('a file is measured in one pass, whatever is in it', () => {
+  const n = 200_000
+  const texts = [
+    `${' '.repeat(n)}/`,
+    `=${'\n'.repeat(n)}/`,
+    '=/['.repeat(n),
+    '"a\\'.repeat(n),
+    '/*'.repeat(n),
+    '`a\\`'.repeat(n),
+    '>'.repeat(n),
+    'jscpd:ignore-start\n'.repeat(n / 10),
+  ]
+  for (const text of texts) {
+    const started = performance.now()
+    measured(`${text}\n`.repeat(1) + '\n'.repeat(10))
+    expect([text.slice(0, 10), performance.now() - started < 1000]).toEqual([text.slice(0, 10), true])
+  }
+})
+
+test('what closes nothing hides nothing: the code after it is still counted', () => {
+  const code = `${fn('sum')}\n`
+  for (const open of ['const a = "x\n', "it's\n", 'const r = a /b\n', '/* never closed\n', '`\n', 'jscpd:ignore-start\n'])
+    expect([open, measured(open + code).long]).toEqual([open, true])
+  expect(measured(`/*\n${code}*/\n`).long).toBe(false)
+  expect(measured(`const t = \`\n${code}\`\n`).long).toBe(false)
+  expect(measured(`jscpd:ignore-start\n${code}jscpd:ignore-end\n`)).toMatchObject({ long: false, read: 1, ignored: 31 })
+})

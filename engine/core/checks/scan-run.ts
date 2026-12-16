@@ -126,6 +126,15 @@ class Backoff {
     }
   }
 
+  /** Whether the scan has `ms` left for waiting, for what waits by itself while the rest goes on. */
+  affords(ms: number) {
+    return ms <= this.#allowance
+  }
+
+  spend(ms: number) {
+    this.#allowance -= ms
+  }
+
   /** Resolves when the site may be asked again. */
   async over() {
     const left = () => this.#wait.until - performance.now()

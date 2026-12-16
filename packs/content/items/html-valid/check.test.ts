@@ -1,7 +1,11 @@
 import { afterAll, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
 import { spaced } from 'just-standards/sdk/exec'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import htmlValid, { localChecker } from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 // A fake Nu checker: an error for every `<center>` (with its line), a warning for every `<section>` without a heading.
 const posted: { type: string | null; agent: string | null; at: number }[] = []
