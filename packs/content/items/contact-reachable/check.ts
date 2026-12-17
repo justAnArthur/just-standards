@@ -2,6 +2,7 @@ import { type Context, documentBase, get, type Outcome, pathOf, streamed } from 
 import { type Anchor, anchorsOf, decoded, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 import { htmlPages, quote, textNodes } from '../../shared.ts'
+import { pictureAddresses, samplePhones } from './sample.ts'
 
 /** What a contact page is called, in the sites' languages, in a link's path or text. */
 const CONTACT = /kontakt|contact|samband|kapcsolat|contatt|contacto|impressum|o-nas|about-us|um-okkum/i
@@ -114,11 +115,17 @@ export async function problemsOf(html: string): Promise<string[]> {
   for (const link of links.filter(link => /^mailto:/i.test(link.href) && !mailbox(link.href))) {
     problems.push(`mailto: link ${quote(link.href)} isn't an address anyone reads`)
   }
-  for (const phone of await unlinkedPhones(html)) problems.push(`${quote(phone)} is written out but not a tel: link`)
+  const samples = await samplePhones(html, links)
+  for (const phone of samples) problems.push(`${quote(phone)} is a template's sample number, not a phone anyone answers`)
+  const digits = (phone: string) => phone.replace(/\D/g, '')
+  for (const phone of await unlinkedPhones(html)) {
+    if (!samples.some(sample => digits(sample) === digits(phone))) problems.push(`${quote(phone)} is written out but not a tel: link`)
+  }
+  for (const address of await pictureAddresses(html)) problems.push(`the @ of the e-mail ${quote(address)} is a picture, so copying the address leaves it out`)
   return [...new Set(problems)]
 }
 
-/** Every sampled page's footer offers a way to reach the business, and phone numbers are links a phone can dial. */
+/** Every sampled page's footer offers a way to reach the business, and its phone numbers and e-mail addresses work when tapped or copied. */
 export default async function contactReachable(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages

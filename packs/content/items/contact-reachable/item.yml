@@ -1,8 +1,8 @@
 id: contact-reachable
-version: 6
+version: 7
 title: Every page offers a way to get in touch
 label: contact reachable
-why: "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone"
+why: "a visitor with a question leaves when the footer has no phone, e-mail or contact link, and a phone number that isn't a working tel: link can't be tapped on a phone; a template's number left in (912 345 678) or an e-mail whose @ is a picture looks like a contact and reaches no one"
 applies_to: [website]
 group: page
 tags: [content, conversion]
@@ -20,6 +20,8 @@ basis:
     - title: "RFC 3966: The tel URI for Telephone Numbers"
       url: "https://www.rfc-editor.org/rfc/rfc3966.html"
       type: spec
+  practice:
+    why: The sources ask for contact information that works and set no test for a made-up one; a few numbers are known as a template's in each country (912 345 678 in Slovakia), while other digits in order can be someone's, and an address whose @ is a picture can't be copied.
 runs_on: anonymous
 cost: free
 interval: weekly

@@ -13,6 +13,13 @@
       "content/no-console-errors"
     ]
   },
+  "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a#onclick_events": {
+    "sha256": "325c312dd1f70743441c8346ce2cd9d5e775155a4d5a8a5d3c4c2c86ed9ba5fe",
+    "checked_at": "2026-12-17T12:24:44.718Z",
+    "items": [
+      "content/buy-links"
+    ]
+  },
   "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/meta#charset": {
     "sha256": "0ce2abeba53ee5ab0a07b5e00f480fcd751fe64a5af9c63668b4d2d59c770dbf",
     "checked_at": "2026-12-06T22:26:09.620Z",
@@ -76,6 +83,13 @@
     "checked_at": "2026-12-06T22:26:10.237Z",
     "items": [
       "content/html-valid"
+    ]
+  },
+  "https://html.spec.whatwg.org/multipage/browsing-the-web.html#scrolling-to-a-fragment": {
+    "sha256": "f25224146b8fe784aea692a91b877f4e0e5b40d1fca1c13668f1673e3f5a7edc",
+    "checked_at": "2026-12-17T12:24:44.656Z",
+    "items": [
+      "content/buy-links"
     ]
   },
   "https://html.spec.whatwg.org/multipage/embedded-content.html#attr-img-src": {

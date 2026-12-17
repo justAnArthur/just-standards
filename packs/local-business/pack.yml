@@ -1,5 +1,5 @@
 id: local-business
-version: 10
+version: 11
 strict: true
 title: Local business
 description: What a business with places people go to (branches, pick-up points, shops) needs on its site so search, maps and AI answers send people to the right door.
@@ -12,6 +12,10 @@ items:
   - locations-schema
   - map-link
 changelog:
+  - version: 11
+    date: 2026-12-17
+    change: editorial
+    notes: "hours-current lists what a person still checks: opening hours shown only as a picture. Nothing measured changed. A check of its own was considered and left out: served HTML can't tell a picture of the hours from a photo beside them (an empty alt, a file name that says nothing), nor that no page of the site has them as text from a sample of its pages."
   - version: 10
     date: 2026-12-17
     change: [fixed-false-positive, tightened]

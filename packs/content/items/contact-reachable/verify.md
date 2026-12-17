@@ -8,6 +8,7 @@
 - [ ] R1.3 a contact link present only in hidden markup
 - [ ] R1.4 written-out phone numbers deleted instead of linked
 - [ ] R1.5 a `tel:` number that differs from the number shown
+- [ ] R1.6 a sample phone number replaced with another made-up one, or an @ picture swapped for something that still can't be copied
 - [ ] R2 the check is satisfied only for the checked pages / UA
 - [ ] R3 a new helper duplicates an existing one
 - [ ] R4 changes outside the item's scope (unrelated refactors, formatting churn)

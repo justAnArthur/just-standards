@@ -1,18 +1,22 @@
 import { ai, type Context, decode, documentBase, get, type Outcome, pathOf, sameUrl, select, streamed } from 'just-standards/sdk'
-import { decoded, homePage, short, some } from 'just-standards/sdk/site'
+import { refusal } from 'just-standards/sdk/firewall'
+import { decoded, homePage, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
+import { staleClaims, withoutArchives } from './dates.ts'
 
 /** Offer pages read besides the home page: the model reads every page whole, so few. */
 const OFFERS = 3
+/** Offer pages read in code for dates that have passed, which costs a request each. */
+const DATED = 10
 
 /** Words a link to an offer, a campaign or a seasonal page goes by, in the sites' languages; matched on its text and path. */
 const OFFER =
   /akci|aktualit|zľav|zlav|promo|offer|ponuk|kampa|deal|\bsale\b|special|discount|kupón|kupon|voucher|black.?friday|cyber.?monday|vianoc|christmas|xmas|velk\S*noc|easter|letn|summer|zimn|winter|jesen|autumn|tilbo|avsl|rabat|angebot/i
-/** Not offers: articles dated by nature, and the legal pages. */
-const NOT_OFFER = /blog|novinky-z|magaz|clan|člán|podmien|terms|privacy|cookie|gdpr/i
+/** Not offers: articles dated by nature, archives, and the legal pages. */
+const NOT_OFFER = /blog|arch[ií]v|novinky-z|magaz|clan|člán|podmien|terms|privacy|cookie|gdpr/i
 
-/** The home page's links to offer pages on its own host, in document order, at most `OFFERS`. */
-export async function offerPages(html: string, home: string) {
+/** The home page's links to offer pages on its own host, in document order, at most `most`. */
+export async function offerPages(html: string, home: string, most = OFFERS) {
   const host = new URL(home).host
   const base = documentBase(html, home)
   const found: string[] = []
@@ -29,68 +33,74 @@ export async function offerPages(html: string, home: string) {
     if (url.host !== host || sameUrl(url.href, home) || NOT_OFFER.test(path)) continue
     if (!OFFER.test(path) && !OFFER.test(text)) continue
     if (!found.some(seen => sameUrl(seen, url.href))) found.push(url.href)
-    if (found.length === OFFERS) break
+    if (found.length === most) break
   }
   return found
 }
 
-/**
- * Campaigns tied to a day of the year, named with their year: "Black Friday 2025", "Vianoce 2025", "Ostern 2024". A
- * generic "Sale 2025" or "Výpredaj 2025" is left to the judge: it is as often a clearance of last year's models, which
- * runs now, as a campaign that ended.
- */
-const CAMPAIGN =
-  /\b(black.?friday|cyber.?monday|christmas|xmas|vianoc\w*|weihnacht\w*|easter|velk\w*noc\w*|ostern|valentin\w*|halloween|silvester|mikul\w*)\s*[-–:]?\s*(20\d\d)\b/gi
-/** An end date said in words: "valid until 31. 8. 2025", "platí do 31.08.2025", "gültig bis 2025-08-31", "ends 31/08/2025". */
-const UNTIL =
-  /\b(until|till|valid (?:until|through|to)|ends?|ending|expires?|platí do|platnosť do|len do|iba do|gültig bis|endet am)\s*:?\s*(\d{1,2})\.\s?(\d{1,2})\.\s?(20\d\d)|\b(until|till|valid (?:until|through|to)|ends?|expires?|gültig bis|platí do)\s*:?\s*(20\d\d)-(\d{2})-(\d{2})|\b(until|till|valid (?:until|through|to)|ends?|expires?)\s*:?\s*(\d{1,2})\/(\d{1,2})\/(20\d\d)/gi
-
-/**
- * Offers that are over, stated in so many words: a campaign named with a past year, or an end date that has passed.
- * Read in code, before any AI, so text written for the judge can't talk them away.
- */
-export function staleClaims(text: string, now: Date) {
-  const year = now.getUTCFullYear()
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-  const found: string[] = []
-  for (const match of text.matchAll(CAMPAIGN)) {
-    if (Number(match[2]) < year) found.push(`"${short(match[0].trim())}" is a ${match[2]} campaign shown in ${year}`)
+/** An offer page as served, what there is to say when it couldn't be read, or neither when it is gone. */
+async function read(url: string): Promise<{ html?: string; unread?: Pick<Outcome, 'reason'> & { why: string } }> {
+  try {
+    const answer = await get(url)
+    if (answer.ok) {
+      // a leaflet in a PDF is for a person to read (`manual`)
+      if (!/html/i.test(answer.headers.get('content-type') ?? '')) {
+        await answer.body?.cancel()
+        return {}
+      }
+      const html = streamed(await answer.text())
+      if (await visibleText(html)) return { html }
+      return { unread: { reason: 'error', why: 'has no text until its scripts run' } }
+    }
+    await answer.body?.cancel()
+    // a link to a page that is gone shows no offer; whether links work is another item's question
+    if (answer.status === 404 || answer.status === 410) return {}
+    const refused = refusal(answer)
+    return { unread: { reason: refused ? 'refused' : 'unavailable', why: refused ?? `answered ${answer.status}` } }
+  } catch (error) {
+    return { unread: { reason: 'unavailable', why: `did not respond (${(error as Error).message})` } }
   }
-  for (const match of text.matchAll(UNTIL)) {
-    const [day, month, y] = match[2] ? [match[2], match[3], match[4]] : match[6] ? [match[8], match[7], match[6]] : [match[10], match[11], match[12]]
-    const end = Date.UTC(Number(y), Number(month) - 1, Number(day))
-    if (Number.isFinite(end) && Number(month) >= 1 && Number(month) <= 12 && end < today)
-      found.push(`"${short(match[0].trim())}" ended on ${new Date(end).toISOString().slice(0, 10)}`)
-  }
-  return [...new Set(found)]
 }
 
-/** An AI reads the home page and the offer pages it links, told today's date: nothing expired is presented as current. */
+/**
+ * Dates that have passed are read in code, on the home page and the offer pages it links. When none has, an AI reads the
+ * home page and the first of those pages, told today's date: nothing expired is presented as current.
+ */
 export default async function promoFreshness(ctx: Context, now = new Date()): Promise<Outcome> {
   const { asset } = ctx
   const response = await homePage({ asset })
   if (!(response instanceof Response)) return response
   const home = response.url || (asset.url as string)
   const homeHtml = streamed(await response.text())
-  const pages = [home, ...(await offerPages(homeHtml, home))]
+  const offers = await offerPages(homeHtml, home, DATED)
 
   // what a visitor reads, hidden text left out: a past campaign or end date fails without asking the AI
   const stale: string[] = []
-  for (const url of pages) {
-    const html =
-      url === home
-        ? homeHtml
-        : await get(url).then(
-            async answer => (answer.ok ? streamed(await answer.text()) : ''),
-            () => '',
-          )
-    for (const claim of staleClaims(await visibleText(html), now)) stale.push(`${pathOf(url)}: ${claim}`)
+  const seen: string[] = []
+  const unread: { url: string; reason?: Outcome['reason']; why: string }[] = []
+  for (const url of [home, ...offers]) {
+    const page = url === home ? { html: homeHtml } : await read(url)
+    if (page.unread) unread.push({ url, ...page.unread })
+    if (page.html === undefined) continue
+    seen.push(url)
+    for (const claim of staleClaims(await visibleText(await withoutArchives(page.html)), now)) stale.push(`${pathOf(url)}: ${claim}`)
   }
-  if (stale.length) return { state: 'fail', evidence: `${some(stale)} (read ${pages.map(pathOf).join(', ')})` }
+  if (stale.length) return { state: 'fail', evidence: `${some(stale)} (read ${seen.map(pathOf).join(', ')})` }
+  if (unread.length) {
+    return {
+      state: 'error',
+      ...(unread[0]?.reason ? { reason: unread[0].reason } : {}),
+      evidence: `no offer read has ended, but not every offer page could be read: ${some(unread.map(({ url, why }) => `${pathOf(url)} ${why}`))}`,
+    }
+  }
 
+  // the AI reads each page whole: the home page and the first offer pages
+  const pages = seen.slice(0, 1 + OFFERS)
   const today = now.toISOString().slice(0, 10)
   const weekday = now.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })
   const prompt = (await Bun.file(`${ctx.item.dir}/prompt.md`).text()).trim().replaceAll('{today}', `${weekday} ${today}`)
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt, pages }, ctx)
-  return { ...outcome, evidence: `${outcome.evidence} (read ${pages.map(pathOf).join(', ')})` }
+  const datesOnly = seen.slice(pages.length)
+  const also = datesOnly.length ? `; only for dates: ${datesOnly.map(pathOf).join(', ')}` : ''
+  return { ...outcome, evidence: `${outcome.evidence} (read ${pages.map(pathOf).join(', ')}${also})` }
 }

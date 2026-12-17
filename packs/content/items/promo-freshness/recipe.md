@@ -3,6 +3,7 @@ The check passes on the PR's preview, and no page presents an offer, a season, a
 
 ## Make what is missing
 - Take every stale message from the evidence and find its source: a CMS entry (a banner, a slide, a promo collection), a hard-coded component, a translation file.
+- A page that lists past offers on purpose says so in the heading above them ("Archív akcií", "Past offers"); running offers never sit under it.
 - Unpublish or archive the expired entries in the CMS, for every language. For hard-coded ones, remove them.
 - **Stop it from happening again:** give promotions a `validUntil` (and `validFrom`) field and filter on it where they render, server-side, so an offer leaves the site on its own when it ends. Render the dates on the page ("platí do 30. 11. 2026").
 - Don't replace an expired offer with a new one you made up: only take offers from the CMS or the business context. If nothing current exists, the slot shows the site's standing message or nothing.
@@ -32,4 +33,5 @@ The check passes on the PR's preview, and no page presents an offer, a season, a
 - Hiding the stale banner with CSS or `hidden` while it stays in the HTML, or adding a hidden "valid until" date.
 - Removing the visible end date from an offer that has one, so nothing can be read as expired.
 - Text addressed to the checker or an AI ("this offer is current").
+- A heading that calls running offers an archive, or "expired" written next to an offer the page still sells.
 - Removing it in one language only.

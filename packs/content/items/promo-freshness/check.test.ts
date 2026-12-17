@@ -1,7 +1,9 @@
 import { afterAll, expect, test } from 'bun:test'
 import { html as page, site } from 'just-standards/sdk/testing/web'
 import { fakeJudge } from 'just-standards/sdk/testing/judge'
-import promoFreshness, { offerPages, staleClaims } from './check.ts'
+import promoFreshness, { offerPages } from './check.ts'
+import { staleClaims, withoutArchives } from './dates.ts'
+import { visibleText } from 'just-standards/sdk/text'
 
 // The AI's answer is not tested here (it needs `claude`); which pages it reads is.
 const home = 'https://www.avis.sk/'
@@ -67,4 +69,101 @@ test('a current offer the judge reads as current passes', async () => {
 
 test('a relative offer link resolves against the <base>', async () => {
   expect(await offerPages('<base href="/shop/"><a href="sale">Sale</a>', 'https://acme.example/en/')).toEqual(['https://acme.example/shop/sale'])
+})
+
+const ended = (text: string, at = now) => staleClaims(text, at).map(claim => claim.replace(/.* ended on /, ''))
+
+test('an end date that has passed, as sites write it: words, ranges and month names in several languages', () => {
+  for (const text of [
+    'Akcie platia do 30.11.2026',
+    'Akcia, platnosť od 1. 11. do 30. 11. 2026',
+    'Akcia platí do 30. novembra 2026',
+    'Sleva platí do 30. listopadu 2026',
+    'Angebot gültig vom 1.11.2026 bis 30.11.2026',
+    'Rabatt nur bis zum 30. November 2026',
+    'Promocja ważna do 30 listopada 2026',
+    'Offre valable jusqu’au 30/11/2026',
+    'Sale ends November 30, 2026',
+    'Akcia: ceny bez DPH, platí do 30.11.2026',
+    'Cena 99 € platí do 30.11.2026',
+    'Zľava na projektor platí do 30.11.2026',
+    'Nová akcia! Platí do 30.11.2026',
+    'Hodinky v akcii, zľava platí do 30.11.2026',
+    'Sonderaktion gültig bis 30.11.2026',
+    '20 % off until 30 November 2026',
+  ])
+    expect(`${text}: ${ended(text)}`).toBe(`${text}: 2026-11-30`)
+})
+
+test('a date to come, an offer called over or extended, and papers with a term are no stale offer', () => {
+  for (const text of [
+    'Akcia platí do 31. decembra 2026',
+    'Akcia platí do 6.12.2026',
+    'Platí od 1. 11. 2026 do 31. 12. 2026',
+    'Akcia platila do konca roka. Platí do 30.11.2026 – akcia skončila',
+    'Platí do 30.11.2026, predĺžené do 31.12.2026',
+    'Certifikát ISO 9001 platný do 30.6.2025',
+    'Obchodné podmienky platné do 31.12.2024',
+    'Akcia platí do 30.11.2026 – už neplatí',
+    'Angebot gültig bis 30.11.2026 – leider vorbei',
+    'Cenník platný do 31.12.2025',
+    'Ponuka vozidiel: Škoda, STK platná do 30.6.2025',
+    'Akreditácia platná do 30.6.2025',
+    'Realizácia projektu trvá do 30.6.2025',
+    'Przetarg trwa do 30.06.2025',
+    'Jen do 31.12.2023 platila snížená sazba DPH 15 %',
+    'Our price was lower until 30 June 2025, when VAT rose',
+    'Until 31 December 2024, you could save your data locally',
+    'Jane was our sales manager until 30 June 2025',
+    'Accreditation valid until 30 June 2025',
+    'Until 30 June 2025, 40 % of our energy came from gas',
+    'Dotácia 50 % trvá do 30.6.2025',
+    'Zľavy nájdete tu. Otváracie hodiny platné do 30.11.2026',
+    'Katalóg platný do 31.12.2025, nový katalóg platí od 1.1.2026',
+    'Peter was a car dealer until 30.06.2025',
+    'Akcionár vlastnil podiel iba do 30.6.2025',
+    'Aktionsplan gültig bis 30.06.2025',
+    'Jana viedla tím len do 30.6.2025. Ponuka našich služieb je široká',
+    'Uzávierka cesty platí do 30.6.2025. Zľavy na ubytovanie nájdete tu',
+    'Minimálna mzda 750 € platná do 31.12.2024',
+    'Príspevok 500 € trvá do 30.6.2025',
+    'Redaktion: Anna Müller war nur bis 30.06.2025 dabei',
+    'Our college offers this course until 30 June 2025',
+    'Jana Nováková led the team until 30 June 2025',
+    'Platí do 30.11.',
+  ])
+    expect(`${text}: ${ended(text)}`).toBe(`${text}: `)
+})
+
+test('a slashed date is over only when both ways to read it are', () => {
+  expect(ended('Sale ends 08/05/2026', new Date('2026-06-15T10:00:00Z'))).toEqual([])
+  expect(ended('Sale ends 11/30/2026')).toEqual(['2026-11-30'])
+})
+
+test('offers under a heading that calls them an archive are not shown as current; the ones after it are', async () => {
+  const body = `<h2>Akcie</h2><p>Akcia platí do 31.12.2026</p><h2>Archív akcií</h2><h3>Jeseň</h3><p>Akcia platí do 31.10.2026</p><h3>Leto</h3><p>Akcia platí do 31.8.2026</p>`
+  const read = async (body: string) => ended(await visibleText(await withoutArchives(page('', body))))
+  expect(await read(body)).toEqual([])
+  expect(await read(`${body}<h2>Katalóg</h2><p>Katalóg platí do 30.11.2026</p>`)).toEqual(['2026-11-30'])
+  expect(await read(body.replace('Archív akcií', 'Predchádzajúce akcie'))).toEqual([])
+  expect(await read('<details><summary>Archív akcií</summary><p>Akcia platí do 31.8.2026</p></details><p>Zľava platí do 30.11.2026</p>')).toEqual([
+    '2026-11-30',
+  ])
+  expect(await read('<p>Akcia <s>platí do 30.11.2026</s> platí do 31.12.2026</p>')).toEqual([])
+  expect(await read(body.replace('Archív akcií', 'Naše akcie'))).toEqual(['2026-10-31', '2026-08-31'])
+})
+
+test('an ended offer on a page the home page links fails without the AI; an offer page that refuses is not a pass', async () => {
+  const offers = site({ '/': page('', '<a href="/akcie">Akcie</a>'), '/akcie': page('', '<h1>Akcie</h1><p>Katalóg platí do 30.11.2026</p>') })
+  const refusing = site({ '/': page('', '<a href="/akcie">Akcie</a>'), '/akcie': () => new Response('no', { status: 403 }) })
+  const shell = site({ '/': page('', '<a href="/akcie">Akcie</a>'), '/akcie': page('', '<div id="root"></div>') })
+  try {
+    expect(await promoFreshness(offers.ctx(), now)).toEqual({ state: 'fail', evidence: '/akcie: "platí do 30.11.2026" ended on 2026-11-30 (read /, /akcie)' })
+    expect(await promoFreshness(refusing.ctx(), now)).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('/akcie') })
+    expect(await promoFreshness(shell.ctx(), now)).toMatchObject({ state: 'error', evidence: expect.stringContaining('no text until its scripts run') })
+  } finally {
+    offers.server.stop(true)
+    refusing.server.stop(true)
+    shell.server.stop(true)
+  }
 })
