@@ -1,5 +1,5 @@
 export { allowWorker, clone, initWorkspace, removeBusiness, removeWorker, setBusiness, setWorker } from './config.ts'
-export { aliasesOf, BUNDLED_PACKS, ConfigError, expandHome, loadPacks, loadWorkspace, resolveKey } from './load.ts'
+export { aliasesOf, BUNDLED_PACKS, checkSettings, ConfigError, expandHome, loadPacks, loadWorkspace, resolveKey, settingsOf, settingsSchema } from './load.ts'
 export type { LoadedItem, LoadedPack, Workspace } from './load.ts'
 export { readSources, syncSources } from './pack-sources.ts'
 export { secretOf } from './secrets.ts'

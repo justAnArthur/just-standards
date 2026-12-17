@@ -7,7 +7,8 @@ export interface AiSettings {
   budget: AiBudget
 }
 
-export interface Context {
+/** `S`: the item's settings, as its `settings:` schema in item.yml reads them (packs/README.md, "Settings"). */
+export interface Context<S = unknown> {
   business: Business
   asset: Asset
   item: LoadedItem
@@ -15,4 +16,9 @@ export interface Context {
   wsDir?: string
   /** On an anonymous scan: the AI judge's model and daily budget. Elsewhere the check's own model, without a budget. */
   ai?: AiSettings
+  /**
+   * What the asset sets for this item (`settings.<pack/item>`), held to the item's schema with its defaults filled in;
+   * `{}` read so when the asset sets none. Only for an item that declares `settings:`.
+   */
+  settings?: S
 }

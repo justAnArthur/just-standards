@@ -1,9 +1,9 @@
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import type { z } from 'zod'
+import { z } from 'zod'
 import { prepareSource, readSources } from './pack-sources.ts'
-import { Business, Item, Pack, Worker } from './schema.ts'
+import { type Asset, Business, Item, Pack, Worker } from './schema.ts'
 
 /** The packs this repo ships: generic standards any site or repo should meet. Other packs come from pack sources. */
 export const BUNDLED_PACKS = join(import.meta.dir, '../../../packs')
@@ -168,6 +168,69 @@ export function checkRefs(business: Business, packs: Map<string, LoadedPack>, wo
   }
 }
 
+// An asset's settings for an item: input the check can't read from the asset itself (packs/README.md, "Settings").
+
+const compiled = new WeakMap<object, z.ZodType>()
+
+/** The item's settings schema as zod, refusing properties it doesn't name; undefined for an item that takes none. */
+export function settingsSchema(item: Pick<Item, 'settings'>): z.ZodType | undefined {
+  const declared = item.settings
+  if (!declared) return undefined
+  let schema = compiled.get(declared)
+  if (!schema) {
+    schema = z.fromJSONSchema({ ...declared, additionalProperties: false })
+    compiled.set(declared, schema)
+  }
+  return schema
+}
+
+/** What the asset sets for the item, under its key or a key it had before it moved (not one merged into it). */
+function givenFor(item: Pick<LoadedItem, 'key' | 'aliases' | 'merged'>, asset: Asset) {
+  const keys = [item.key, ...item.aliases.filter(alias => !item.merged.includes(alias))]
+  const given = keys.filter(key => asset.settings?.[key] !== undefined)
+  if (given.length > 1) throw new ConfigError(`asset ${asset.id}: settings for ${item.key} are given twice, under ${given.join(' and ')}`)
+  return given[0] === undefined ? undefined : asset.settings?.[given[0]]
+}
+
+/**
+ * The item's settings on this asset, as its schema reads them (defaults filled in); `{}` read so when the asset sets
+ * none. Undefined for an item that takes no settings. Throws a ConfigError when they don't hold to the schema, or when
+ * the asset sets some for an item that takes none.
+ */
+export function settingsOf(item: LoadedItem, asset: Asset): unknown {
+  if (!item.settings && !asset.settings) return undefined
+  const given = givenFor(item, asset)
+  const schema = settingsSchema(item)
+  if (!schema) {
+    if (given !== undefined) throw new ConfigError(`asset ${asset.id}: ${item.key} takes no settings`)
+    return undefined
+  }
+  return parseWith(schema, given ?? {}, `asset ${asset.id}: settings for ${item.key}`)
+}
+
+/**
+ * Every key an asset gives settings under names a loaded item (by its key, or an alias it moved from), for this kind
+ * of asset, that takes settings, and the settings hold to its schema. Run when the workspace loads, so a typo stops
+ * `standards validate` instead of a check.
+ */
+export function checkSettings(business: Business, packs: Map<string, LoadedPack>, aliases = new Map<string, string>()) {
+  const items = new Map([...packs.values()].flatMap(pack => pack.entries.map(item => [item.key, item] as const)))
+  for (const asset of business.assets) {
+    for (const key of Object.keys(asset.settings ?? {})) {
+      const where = `businesses/${business.id}: asset ${asset.id}`
+      const item = items.get(aliases.get(key) ?? key)
+      if (!item) throw new ConfigError(`${where}: settings for ${key}, which no pack has`)
+      if (item.merged.includes(key)) throw new ConfigError(`${where}: settings for ${key}, which was merged into ${item.key}: set them there`)
+      if (!item.applies_to.includes(asset.kind)) throw new ConfigError(`${where}: settings for ${item.key}, which doesn't apply to a ${asset.kind}`)
+      try {
+        settingsOf(item, asset)
+      } catch (error) {
+        throw error instanceof ConfigError ? new ConfigError(`businesses/${business.id}: ${error.message}`) : error
+      }
+    }
+  }
+}
+
 export async function loadWorkspace(dir: string, bundled = BUNDLED_PACKS): Promise<Workspace> {
   const root = expandHome(dir)
   const businessDir = join(root, 'businesses')
@@ -184,6 +247,9 @@ export async function loadWorkspace(dir: string, bundled = BUNDLED_PACKS): Promi
 
   const { aliases, packAliases, shadowed } = aliasesOf(packs)
   checkRequires(packs, aliases)
-  for (const business of businesses) checkRefs(business, packs, workers, packAliases)
+  for (const business of businesses) {
+    checkRefs(business, packs, workers, packAliases)
+    checkSettings(business, packs, aliases)
+  }
   return { dir: root, businesses, workers, packs, aliases, packAliases, shadowed }
 }
