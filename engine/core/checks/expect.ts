@@ -293,6 +293,16 @@ const either = (...signals: (AbortSignal | null | undefined)[]) => {
   return given.length > 1 ? AbortSignal.any(given) : given[0]
 }
 
+/** Waits for work the checks share; throws `signal`'s reason once it ends, while the work goes on for the others. */
+async function orGivenUp(shared: Promise<void>, signal?: AbortSignal | null) {
+  if (!signal) return shared
+  const { promise, reject } = Promise.withResolvers<never>()
+  const leave = () => reject(signal.reason)
+  signal.addEventListener('abort', leave, { once: true })
+  if (signal.aborted) leave()
+  await Promise.race([shared, promise]).finally(() => signal.removeEventListener('abort', leave))
+}
+
 /** Sends a request in its turn; `page` when it reads a page of the site, whose refusal may be the site's. */
 async function request(url: string, init: RequestInit, { ahead = false, page = false } = {}): Promise<{ response: Response; ms: number }> {
   const target = local(url)
@@ -314,7 +324,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
     let response: Response
     let ms: number
     try {
-      await backoff?.over()
+      await backoff?.over(ended)
       if (own && backoff?.withholds('requests', read)) {
         noteWithheld(target)
         throw marked(new Withheld(target), 'refused')
@@ -341,7 +351,11 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
         if (attempt > 0) retriedHeaders.add(response.headers)
         noteLimited()
         const refusal = { url: target, headers: response.headers, page: asksForPage, asked: attempt + 1 }
-        if (retryable && own && backoff.refuse('requests', read, refusal)) await backoff.confirm('requests', () => stillRefused(backoff.url))
+        if (retryable && own && backoff.refuse('requests', read, refusal))
+          await orGivenUp(
+            backoff.confirm('requests', () => stillRefused(backoff.url)),
+            init.signal,
+          )
         return { response, ms }
       }
       if (own) backoff.answered('requests')
@@ -462,7 +476,8 @@ export const get = (url: string, init: RequestInit = {}) => reading(url, init, f
 
 /**
  * `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. An
- * answer is shared as `get`'s are. `signal` ends the request; a check that waited for its answer then asks for itself.
+ * answer is shared as `get`'s are. `signal` ends a request this sends; a check that waited for its answer then asks for itself. Where
+ * another check is already asking for the page, this waits for that answer, however `signal` ends: the caller stops waiting itself.
  */
 export const getPage = (url: string, signal?: AbortSignal) => reading(url, {}, true, signal)
 

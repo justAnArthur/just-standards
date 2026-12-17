@@ -339,6 +339,7 @@ describe('a request its caller gives up', () => {
       asked.push(pathname)
       if (pathname === '/hangs') await new Promise(() => undefined)
       if (pathname === '/slow') await Bun.sleep(700)
+      if (pathname === '/challenge') return new Response('', { status: 403, headers: { 'x-vercel-mitigated': 'challenge' } })
       if (pathname === '/body') return new Response(new ReadableStream({ start: body => body.enqueue(new TextEncoder().encode('a')) }))
       return new Response('ok')
     },
@@ -367,6 +368,18 @@ describe('a request its caller gives up', () => {
     await gone.stop(true)
     const error = await get(`http://127.0.0.1:${port}/`, { signal: new AbortController().signal }).catch((why: unknown) => why)
     expect(whyUnanswered(error)).toBe('unavailable')
+  })
+
+  test('it ends in the wait before a site that turned it away is asked again', async () => {
+    const restore = setEnv({ STANDARDS_RETRY_MS: '4000' })
+    try {
+      checkedSite(at('/'))
+      asked.length = 0
+      expect(await givenUp(signal => get(at('/challenge'), { signal }))).toEqual({ said: 'given up', why: undefined, soon: true })
+      expect(asked).toEqual(['/challenge'])
+    } finally {
+      restore()
+    }
   })
 
   test('one that waits for its turn at the site leaves the queue, and is never sent', async () => {

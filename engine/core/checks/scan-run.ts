@@ -129,10 +129,10 @@ class Backoff {
     }
   }
 
-  /** Resolves when the site may be asked again. */
-  async over() {
+  /** Resolves when the site may be asked again, or once `signal` ends: then the others go on waiting. */
+  async over(signal = this.signal) {
     const left = () => this.#wait.until - performance.now()
-    while (left() > 0 && !this.signal?.aborted) await pause(left(), this.signal)
+    while (left() > 0 && !signal?.aborted) await pause(left(), signal)
   }
 
   /**

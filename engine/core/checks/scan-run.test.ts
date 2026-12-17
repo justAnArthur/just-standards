@@ -622,6 +622,43 @@ describe('a site that limits its visitors', () => {
       expect([answer.status, await answer.text(), times('GET /p1')]).toEqual([200, expect.stringContaining('Car number 2'), 2])
     }, 20_000)
 
+    test('a request given up while the site asks for a pause ends at once; the pause goes on for the others', async () => {
+      routes = { '/busy': (_, nth) => (nth === 1 ? refuse(2) : page()), '/other': () => page() }
+      asked = []
+      const given = new AbortController()
+      const run = new ScanRun({ url })
+      const since = performance.now()
+      const after = <T>(work: Promise<T>) => work.then(value => ({ value, ms: performance.now() - since }))
+      const [mine, other] = await inScan(run, async () => {
+        checkedSite(url)
+        const mine = get(`${url}/busy`, { signal: given.signal }).then(
+          () => ({ said: 'an answer', ms: performance.now() - since }),
+          (error: Error) => ({ said: error.message, ms: performance.now() - since }),
+        )
+        await Bun.sleep(150)
+        const other = after(get(`${url}/other`))
+        given.abort(new Error('given up'))
+        return Promise.all([mine, other])
+      })
+      expect([mine.said, mine.ms < 1000, times('GET /busy')]).toEqual(['given up', true, 1])
+      expect([other.value.status, other.ms > 1800]).toEqual([200, true])
+    }, 20_000)
+
+    test('a request given up while the scanned page is asked whether the site refuses everything ends at once', async () => {
+      // refused for longer than any wait: the page itself is then asked once more, which hangs here
+      routes = { '/': (_, nth) => (nth === 1 ? refuse(3600) : never()) }
+      asked = []
+      const given = new AbortController()
+      setTimeout(() => given.abort(new Error('given up')), 150)
+      const since = performance.now()
+      const asking = inScan(new ScanRun({ url: `${url}/` }), () => {
+        checkedSite(url)
+        return get(`${url}/`, { signal: given.signal })
+      })
+      await expect(asking).rejects.toThrow('given up')
+      expect([performance.now() - since < 1000, times('GET /') >= 2]).toEqual([true, true])
+    }, 20_000)
+
     test('a check that waits for the answer to an ask that is given up asks for itself', async () => {
       routes = { '/slow': (_, nth) => (nth === 1 ? never() : page()) }
       asked = []
