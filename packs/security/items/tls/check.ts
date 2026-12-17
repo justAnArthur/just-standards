@@ -69,8 +69,8 @@ const SUBRESOURCES: [string, string][] = [
 /** The `http://` subresources and form targets of a page: what a browser blocks or flags as mixed content on an HTTPS page. */
 export async function mixedContent(html: string, page: string) {
   // an http:// <base> on an https page makes every relative subresource one; read as written, since on a preview
-  // `documentBase` is the preview's
-  const written = (await select(html, 'base[href]'))[0]?.attrs.href?.trim() ?? ''
+  // `documentBase` is the preview's. One inside a <template> is no base
+  const written = (await select(html.replace(/<template\b[\s\S]*?<\/template\s*>/gi, ''), 'base[href]'))[0]?.attrs.href?.trim() ?? ''
   const insecure = /^http:\/\//i.test(written) && /^https:/.test(page)
   const found = new Set<string>()
   for (const [selector, attr] of SUBRESOURCES) {

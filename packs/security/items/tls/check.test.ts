@@ -79,6 +79,7 @@ describe('mixedContent', () => {
       )
     expect(await page('<base href="http://example.com/">')).toEqual(['http://example.com/app.js'])
     expect(await page('<base href="https://example.com/">')).toEqual([])
+    expect(await page('<template><base href="http://example.com/"></template>')).toEqual([])
   })
 })
 
