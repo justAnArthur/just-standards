@@ -1,5 +1,5 @@
 id: markdown
-version: 2
+version: 3
 title: Pages have a Markdown version agents can read
 label: markdown
 why: an agent reading a page spends its context on navigation, scripts and layout before the content; a Markdown version of the same page (asked for with Accept text/markdown, linked as rel="alternate", or at the page's URL with .md) gives it the content alone. One that is HTML, a stub, or served without Vary Accept (so a cache hands it to browsers) is worse than none

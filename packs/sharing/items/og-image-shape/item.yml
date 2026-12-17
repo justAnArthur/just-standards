@@ -1,5 +1,5 @@
 id: og-image-shape
-version: 2
+version: 3
 title: Share pictures are 1200×630, one per kind of page
 label: og:image shape
 why: LinkedIn, Facebook and X show a share picture full width at 1.91:1, and LinkedIn wants it at least 1200×627; a logo or a square is cropped to a strip or shown small, and posts or products that all share the home page's picture look the same in every share

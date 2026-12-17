@@ -1,4 +1,4 @@
-import { type Context, hostOf, type Outcome, pathOf } from 'just-standards/sdk'
+import { type Context, documentBase, hostOf, type Outcome, pathOf } from 'just-standards/sdk'
 import { htmlPages, some } from 'just-standards/sdk/seo'
 
 /**
@@ -126,14 +126,16 @@ export default async function linkText(ctx: Context): Promise<Outcome> {
   const generic = new Map<string, Set<string>>()
   let judged = 0
   for (const page of pages) {
+    const base = documentBase(page.html, page.final)
     for (const link of await linksOf(page.html)) {
       let url: URL
       try {
-        url = new URL(link.href, page.final)
+        url = new URL(link.href, base)
       } catch {
         continue
       }
-      if (!/^https?:$/.test(url.protocol) || hostOf(url.href) !== host || (url.hash && url.pathname === new URL(page.final).pathname)) continue
+      const within = url.hash && (link.href.trim().startsWith('#') || url.pathname === new URL(page.final).pathname)
+      if (!/^https?:$/.test(url.protocol) || hostOf(url.href) !== host || within) continue
       judged++
       const text = bare(link.text)
       const path = pathOf(page.url)

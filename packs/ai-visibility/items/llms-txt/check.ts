@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf, resolve, select } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, pathOf, resolve, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { sniff } from 'just-standards/sdk/image'
 import { homePage, pool, short, some } from 'just-standards/sdk/site'
@@ -52,10 +52,11 @@ const words = (text: string) =>
 export async function sectionsOf(html: string, home: string) {
   const host = new URL(home).hostname.replace(/^www\./, '')
   const nav = await select(html, 'header a[href], nav a[href], [role="navigation"] a[href]')
+  const base = documentBase(html, home)
   const sections = new Set<string>()
   for (const link of nav) {
     try {
-      const url = new URL(link.attrs.href ?? '', home)
+      const url = new URL(link.attrs.href ?? '', base)
       if (
         !/^https?:$/.test(url.protocol) ||
         url.hostname.replace(/^www\./, '') !== host ||

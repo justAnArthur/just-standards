@@ -1,4 +1,4 @@
-import { type Context, get, hostOf, type Outcome, pathOf, resolve, spread } from 'just-standards/sdk'
+import { type Context, documentBase, get, hostOf, type Outcome, pathOf, resolve, spread } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 import { anchorsOf } from 'just-standards/sdk/site'
 
@@ -54,7 +54,8 @@ async function probe(url: string): Promise<Probe> {
 }
 
 /** Same-host links of a page, absolute and without their fragment; links within the page itself are left out. */
-async function ownLinks(html: string, base: string, host: string) {
+async function ownLinks(html: string, page: string, host: string) {
+  const base = documentBase(html, page)
   return (await anchorsOf(html)).flatMap(({ href }) => {
     if (!href || href.startsWith('#')) return []
     try {

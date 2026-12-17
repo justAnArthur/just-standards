@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core'
-import { type Context, decode, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { type Context, decode, documentBase, local, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
 import { srcsetUrls } from 'just-standards/sdk/site'
 import type { DomFetch, DomLcpEntry, DomLocation, PerformanceObserverConstructor } from 'just-standards/sdk/dom'
 
@@ -49,16 +49,17 @@ export const probe = (page: Page) =>
 
 /**
  * Every URL the HTML as served names in `src`, `srcset`, `href` or `imagesrcset`, quoted or not (`<img src=/hero.jpg>`):
- * what the browser's preload scanner sees.
+ * what the browser's preload scanner sees. On a preview, production's URLs are the preview's (`local`).
  */
-export function namedIn(html: string, base: string) {
+export function namedIn(html: string, page: string) {
+  const base = documentBase(html, page)
   const urls = new Set<string>()
   for (const [, attr, double, single, bare] of html.matchAll(/\s(src|srcset|href|imagesrcset)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) {
     const value = double ?? single ?? bare ?? ''
     const candidates = /srcset$/i.test(attr as string) ? srcsetUrls(decode(value)) : [decode(value)]
     for (const candidate of candidates) {
       try {
-        urls.add(new URL(candidate, base).href)
+        urls.add(local(new URL(candidate, base).href))
       } catch {
         // not a URL
       }
@@ -82,7 +83,7 @@ export default async function lcpImage(visits: Visit[], _ctx: Context): Promise<
   if (lcp.loading === 'lazy') problems.push(`it is lazy-loaded (<${lcp.tag} loading="lazy">), so it waits for layout`)
   if (!lcp.url.startsWith('data:')) {
     if (!lcp.html) return { state: 'error', evidence: `${pathOf(visit.final)}: the HTML as served could not be read again from the page` }
-    if (!namedIn(lcp.html, visit.final).has(lcp.url))
+    if (!namedIn(lcp.html, visit.final).has(local(lcp.url)))
       problems.push(
         `the HTML as served names it in no <img> src or srcset and no preload${lcp.tag === 'img' ? '' : ` (it is a CSS background${lcp.tag ? ` of a <${lcp.tag}>` : ''})`}, so the browser finds it late`,
       )

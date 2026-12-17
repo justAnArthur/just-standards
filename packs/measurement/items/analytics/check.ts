@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core'
-import { clickConsent, consentButtons, type Context, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { clickConsent, consentButtons, type Context, documentBase, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
 import type { DomDocument } from 'just-standards/sdk/dom'
 
 declare const document: DomDocument
@@ -124,16 +124,18 @@ interface Probe {
 }
 
 /** The paths of the page's scripts that @vercel/analytics tagged with its SDK's name. */
-const vercelScripts = async (page: Page) =>
-  (await page.evaluate(() => [...document.querySelectorAll('script[data-sdkn^="@vercel/analytics"]')].map(script => script.getAttribute('src') ?? ''))).flatMap(
-    src => {
-      try {
-        return [new URL(src, page.url()).pathname]
-      } catch {
-        return []
-      }
-    },
-  )
+const vercelScripts = async (page: Page) => {
+  const base = documentBase(await page.content(), page.url())
+  return (
+    await page.evaluate(() => [...document.querySelectorAll('script[data-sdkn^="@vercel/analytics"]')].map(script => script.getAttribute('src') ?? ''))
+  ).flatMap(src => {
+    try {
+      return [new URL(src, base).pathname]
+    } catch {
+      return []
+    }
+  })
+}
 
 /** Accepts the cookie banner, if there is one, as a visitor who agrees would; the hits that follow are recorded too. */
 export async function probe(page: Page): Promise<Probe> {

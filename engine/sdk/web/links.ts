@@ -2,7 +2,7 @@
 // a way to hand the right pages to an AI check.
 import { ai, type Context, get, rankedLegalLinks } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
-import { streamed } from '../../core/checks/web/index.ts'
+import { documentBase, streamed } from '../../core/checks/web/index.ts'
 import { anchorsOf } from './site.ts'
 
 export interface Link {
@@ -12,12 +12,13 @@ export interface Link {
   text: string
 }
 
-/** Every http(s) link of a page, resolved against its URL, in document order. */
+/** Every http(s) link of the page at `base`, resolved as a browser does (against its `<base>`, else its URL), in document order. */
 export async function linksOf(html: string, base: string): Promise<Link[]> {
+  const from = documentBase(html, base)
   return (await anchorsOf(html)).flatMap(anchor => {
     let href: URL
     try {
-      href = new URL(anchor.href, base)
+      href = new URL(anchor.href, from)
     } catch {
       return []
     }

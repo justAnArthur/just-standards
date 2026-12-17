@@ -117,3 +117,10 @@ test('evidence names the source an optimizer resizes', () => {
   )
   expect(shown('https://a.sk/van.jpg')).toBe('https://a.sk/van.jpg')
 })
+
+test('relative images and inline backgrounds resolve against the <base>, as a browser loads them', async () => {
+  const read = (base: string) => imageUrls(`${base}<img src="img/a.png"><div style="background-image: url(img/b.png)"></div>`, 'https://a.example/x/y')
+  expect(await read('<base href="https://a.example/">')).toEqual(['https://a.example/img/a.png', 'https://a.example/img/b.png'])
+  expect(await read('<base href="../z/">')).toEqual(['https://a.example/z/img/a.png', 'https://a.example/z/img/b.png'])
+  expect(await read('')).toEqual(['https://a.example/x/img/a.png', 'https://a.example/x/img/b.png'])
+})

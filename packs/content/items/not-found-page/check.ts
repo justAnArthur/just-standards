@@ -1,4 +1,4 @@
-import type { Context, Outcome } from 'just-standards/sdk'
+import { type Context, documentBase, type Outcome } from 'just-standards/sdk'
 import { anchorsOf, isHome } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 import { type Answer, askUnknown } from '../../unknown.ts'
@@ -39,8 +39,8 @@ export async function pageProblem({ url, status, type, html, final }: Answer, si
   if (!/html/.test(type)) return `${url} answers ${status} with ${type || 'no content type'}, not an HTML page`
   const visible = await shown(html)
   const links = await anchorsOf(visible)
-  const page = final ?? url
-  const home = links.filter(link => URL.canParse(link.href, page) && isHome(new URL(link.href, page).href, site))
+  const base = documentBase(html, final ?? url)
+  const home = links.filter(link => URL.canParse(link.href, base) && isHome(new URL(link.href, base).href, site))
   if (home.length === 0) return `${url} answers ${status}, but its HTML has no visible link to the home page (${links.length} links)`
   // a bare link home is a dead end with an exit sign: the page must say what happened, in words outside its links
   const said = words(await visibleText(await withoutLinks(visible)))

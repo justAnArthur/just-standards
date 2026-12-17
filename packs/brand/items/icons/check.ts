@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, select } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
 import { homePage } from 'just-standards/sdk/site'
@@ -55,6 +55,7 @@ export default async function icons({ asset }: Context): Promise<Outcome> {
   if (!(page instanceof Response)) return page
   const home = page.url || asset.url!
   const html = await page.text()
+  const base = documentBase(html, home)
   const problems: string[] = []
   const errors: string[] = []
   const read = async (url: string, judge: (bytes: Uint8Array) => string | undefined) => {
@@ -67,11 +68,11 @@ export default async function icons({ asset }: Context): Promise<Outcome> {
     }
   }
 
-  const favicons = (await select(html, 'link[rel~="icon" i]')).flatMap(link => (link.attrs.href ? [new URL(link.attrs.href, home).href] : []))
+  const favicons = (await select(html, 'link[rel~="icon" i]')).flatMap(link => (link.attrs.href ? [new URL(link.attrs.href, base).href] : []))
   if (favicons.length === 0) problems.push('the home page has no <link rel="icon">')
   for (const url of new Set(favicons)) await read(url, faviconProblem)
 
-  const linked = (await select(html, 'link[rel~="apple-touch-icon" i]')).flatMap(link => (link.attrs.href ? [new URL(link.attrs.href, home).href] : []))
+  const linked = (await select(html, 'link[rel~="apple-touch-icon" i]')).flatMap(link => (link.attrs.href ? [new URL(link.attrs.href, base).href] : []))
   const touch = linked.length ? [...new Set(linked)] : [new URL('/apple-touch-icon.png', home).href]
   const before = problems.length
   for (const url of touch) await read(url, touchProblem)

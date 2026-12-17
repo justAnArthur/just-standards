@@ -1,5 +1,5 @@
 id: lawful-sk
-version: 1
+version: 2
 strict: true
 title: Slovak law for sites run from Slovakia
 description: "What Slovak law asks beyond the EU's of a site whose operator is established in Slovakia: the notice on alternative dispute resolution of zákon č. 108/2024 Z. z. A business gets it by adopting it, and the free scan applies it only where it detects Slovakia; the EU duties are in lawful-eu."
@@ -9,6 +9,10 @@ items:
   # policies
   - adr
 changelog:
+  - version: 2
+    date: 2026-12-17
+    change: [fixed-false-positive, tightened]
+    notes: "Relative URLs resolve against the page's <base href> when it has one, as browsers do; they used to resolve against the page's own URL. On a page with a base, the URLs a check reads, and the pages the crawl finds by links, are now the ones a visitor gets: a working link, image or page is no longer reported missing, and a broken one the old address hid is now reported. Nothing changes for pages without a <base href>. Items: adr v5."
   - version: 1
     date: 2026-12-12
     change: [added, fixed-false-positive]

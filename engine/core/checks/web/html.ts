@@ -1,3 +1,5 @@
+import { local } from '../expect.ts'
+
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
 
 /** HTMLRewriter hands text and attributes over as written: `&amp;amp;` stays. Decoded, a title's length and uniqueness are right. */
@@ -59,6 +61,41 @@ export async function select(html: string, selector: string): Promise<Element[]>
   await rewriter.transform(new Response(html)).text()
   for (const entry of found) entry.text = decode(entry.text)
   return found
+}
+
+/**
+ * The URL a page's relative URLs resolve against, as browsers take it: the `href` of its first `<base>` that has one,
+ * itself resolved against the page's URL; that URL when there is no such `<base>`, or it names no usable address. `url` is
+ * where the page was served from, after redirects. What the page itself is stays `url`: compare with that. On a preview, a
+ * base naming production is the preview's (`local`), as its other production URLs are. A `base-uri` policy that makes a
+ * browser ignore the base isn't read.
+ */
+export function documentBase(html: string, url: string): string {
+  if (!/<base\b/i.test(html)) return url
+  let href: string | undefined
+  let templates = 0
+  new HTMLRewriter()
+    // a template's content is no part of the document
+    .on('template', {
+      element(element) {
+        if (!element.canHaveContent) return
+        templates++
+        element.onEndTag(() => void templates--)
+      },
+    })
+    .on('base[href]', {
+      element(element) {
+        if (templates || element.namespaceURI !== 'http://www.w3.org/1999/xhtml') return
+        href ??= decode(element.getAttribute('href') ?? '')
+      },
+    })
+    .transform(html)
+  const base = href === undefined ? undefined : URL.parse(href, url)
+  if (!base || /^(data|javascript):$/.test(base.protocol)) return url
+  // production named over http:// is the same site: the preview stands in for its https origin only
+  const secure = base.href.replace(/^http:/, 'https:')
+  const served = local(secure)
+  return served === secure ? local(base.href) : served
 }
 
 /** Elements whose content is text, not markup: a `</div>` or `$RC(` inside a script's string is neither. */

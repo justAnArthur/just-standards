@@ -65,7 +65,21 @@ afterAll(async () => {
 
 describe('mixedContent', () => {
   test('finds http:// scripts, styles, images (srcset too) and frames, not links people follow', async () => {
-    expect((await mixedContent(HOME)).sort()).toEqual(['http://cdn.example.com/a.jpg', 'http://cdn.example.com/site.css', 'http://maps.example.com/embed'])
+    expect((await mixedContent(HOME, 'https://example.com/')).sort()).toEqual([
+      'http://cdn.example.com/a.jpg',
+      'http://cdn.example.com/site.css',
+      'http://maps.example.com/embed',
+    ])
+  })
+  test('an http:// <base> makes the relative ones mixed content', async () => {
+    const page = (base: string) =>
+      mixedContent(
+        `${base}<script src="app.js"></script><img src="https://cdn.example.com/a.jpg" srcset="data:image/png;base64,AA 2x">`,
+        'https://example.com/',
+      )
+    expect(await page('<base href="http://example.com/">')).toEqual(['http://example.com/app.js'])
+    expect(await page('<base href="https://example.com/">')).toEqual([])
+    expect(await page('<template><base href="http://example.com/"></template>')).toEqual([])
   })
 })
 

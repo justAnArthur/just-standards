@@ -1,4 +1,4 @@
-import { type Context, crawl, get, hostOf, local, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { type Context, crawl, documentBase, get, hostOf, local, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { htmlPages, PAGES, pool, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -27,7 +27,7 @@ async function judge(page: Page): Promise<{ problem?: string; note?: string; els
   if (hrefs.length === 0) return { note: 'no canonical' }
   if (hrefs.length > 1) return { problem: `${hrefs.length} canonicals that differ (${hrefs.slice(0, 2).join(', ')}): search engines ignore both` }
   const written = hrefs[0] as string
-  const href = new URL(written, page.final).href
+  const href = new URL(written, documentBase(page.html, page.final)).href
   if (!sameUrl(href, page.final) && !sameUrl(href, withoutQuery(page.final))) return { elsewhere: href }
   if (!/^https?:\/\//.test(written)) return { note: `a relative canonical ("${written}")` }
   return {}
@@ -78,8 +78,10 @@ async function echoes(page: Page) {
       await response.body?.cancel()
       return undefined
     }
-    const [href] = await canonicalsOf(await response.text())
-    if (href && new URL(href, url).search.includes(PROBE)) return `${pathOf(url.href)} names itself canonical: the canonical echoes the request URL`
+    const html = await response.text()
+    const [href] = await canonicalsOf(html)
+    if (href && new URL(href, documentBase(html, url.href)).search.includes(PROBE))
+      return `${pathOf(url.href)} names itself canonical: the canonical echoes the request URL`
   } catch {
     // a page that doesn't answer the variant has nothing to echo
   }

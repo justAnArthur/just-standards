@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select, sitemapLocs, sitemapOf, sitemapText } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, type Page, pathOf, sameUrl, select, sitemapLocs, sitemapOf, sitemapText } from 'just-standards/sdk'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 import { isOutcome, notMultilingual, primary, siteOf } from '../../locales.ts'
 
@@ -35,7 +35,8 @@ const resolved = (href: string, base: string) => {
   }
 }
 
-async function htmlAlternates(html: string, base: string): Promise<Alternate[]> {
+async function htmlAlternates(html: string, page: string): Promise<Alternate[]> {
+  const base = documentBase(html, page)
   const links = await select(html, 'link[rel="alternate"][hreflang]')
   return links.flatMap(link => {
     const written = link.attrs.href?.trim()

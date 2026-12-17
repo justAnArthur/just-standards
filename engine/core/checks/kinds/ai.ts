@@ -9,7 +9,7 @@ import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
 import { scanBill, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
-import { decode, normalize, resolve, streamed } from '../web/index.ts'
+import { decode, documentBase, normalize, resolve, streamed } from '../web/index.ts'
 
 type AiCheck = Extract<Check, { kind: 'ai' }>
 
@@ -188,10 +188,11 @@ export async function fieldsOf(html: string, base: string): Promise<Fields> {
   let open: { text: string; href: string } | undefined
   const scripts: string[] = []
   let script: string | undefined
+  const from = documentBase(html, base)
   const href = (value: string | null) => {
     if (!value) return ''
     try {
-      return new URL(decode(value).trim(), base).href
+      return new URL(decode(value).trim(), from).href
     } catch {
       return decode(value).trim()
     }

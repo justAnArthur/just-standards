@@ -1,5 +1,5 @@
 id: sharing
-version: 9
+version: 10
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
@@ -12,6 +12,10 @@ items:
   # tags
   - og-tags
 changelog:
+  - version: 10
+    date: 2026-12-17
+    change: [fixed-false-positive, tightened]
+    notes: "Relative URLs resolve against the page's <base href> when it has one, as browsers do; they used to resolve against the page's own URL. On a page with a base, the URLs a check reads, and the pages the crawl finds by links, are now the ones a visitor gets: a working link, image or page is no longer reported missing, and a broken one the old address hid is now reported. Nothing changes for pages without a <base href>. Items: og-image v6, og-image-shape v3, og-tags v6."
   - version: 9
     date: 2026-12-12
     change: tightened

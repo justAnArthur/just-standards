@@ -1,5 +1,5 @@
 id: adr
-version: 4
+version: 5
 title: The terms name the body that resolves a consumer dispute out of court
 label: ADR info
 why: Slovak law asks every trader to tell consumers, in its terms and on its web site, which ADR body handles their disputes, with a link to that body's page (zákon 108/2024 § 5(1)(q) and (3), under the ADR Directive's Art. 13); the EU ODR platform closed on 20 July 2025 (Regulation 2024/3228), so a link to it is no substitute

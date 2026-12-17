@@ -76,6 +76,7 @@ export {
   consentButtons,
   crawl,
   decode,
+  documentBase,
   streamed,
   dismissConsent,
   hostOf,

@@ -1,5 +1,5 @@
 id: lawful-de
-version: 4
+version: 5
 strict: true
 title: German law for sites run from Germany
 description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu."
@@ -11,6 +11,10 @@ items:
   # policies
   - { id: dispute-resolution, since: 1 }
 changelog:
+  - version: 5
+    date: 2026-12-17
+    change: [fixed-false-positive, tightened]
+    notes: "Relative URLs resolve against the page's <base href> when it has one, as browsers do; they used to resolve against the page's own URL. On a page with a base, the URLs a check reads, and the pages the crawl finds by links, are now the ones a visitor gets: a working link, image or page is no longer reported missing, and a broken one the old address hid is now reported. Nothing changes for pages without a <base href>. Items: dispute-resolution v3, impressum v5."
   - version: 4
     date: 2026-12-13
     change: fixed-false-positive

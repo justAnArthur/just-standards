@@ -79,3 +79,7 @@ test('a srcset with no space after its commas names every candidate (www.sme.sk,
   expect(named.has('https://i.test/w660/a.jpg')).toBe(true)
   expect(named.has('https://i.test/w660/b.jpg')).toBe(true)
 })
+
+test('a relative src is the URL the browser loads: against the <base>', () => {
+  expect(namedIn('<base href="/"><img src="img/hero.jpg">', 'https://a.test/en/cars').has('https://a.test/img/hero.jpg')).toBe(true)
+})

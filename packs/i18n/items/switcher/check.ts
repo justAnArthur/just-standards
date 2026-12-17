@@ -1,4 +1,4 @@
-import { type Context, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { type Context, documentBase, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { alternatesOf, crawled, isOutcome, langOf, notMultilingual, primary, siteOf, switchTarget, type Site } from '../../locales.ts'
 
 /** Inner pages whose switcher is read. */
@@ -21,9 +21,10 @@ export async function problemsOf(page: { url: string; final: string; html: strin
   const alternates = await alternatesOf(page.html, page.final)
   const hosts = [...alternates, ...site.locales.filter(locale => locale.via.includes('hreflang')).map(locale => ({ code: locale.code, href: locale.home }))]
   const known = site.locales.map(locale => locale.language)
+  const from = documentBase(page.html, page.final)
   const targets = new Map<string, { code: string; href: string }[]>()
   for (const link of await select(page.html, 'a[href]')) {
-    const target = switchTarget(link, page.final, base, known, hosts)
+    const target = switchTarget(link, from, base, known, hosts)
     if (!target || primary(target.code) === own) continue
     targets.set(primary(target.code), [...(targets.get(primary(target.code)) ?? []), target])
   }

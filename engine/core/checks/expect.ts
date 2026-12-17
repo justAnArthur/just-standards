@@ -685,8 +685,11 @@ export const sameUrl = (a: string, b: string) => {
   return plain(a) === plain(b)
 }
 
-/** The first way `value` misses the assertion, or undefined when it holds. `base` resolves relative URLs: it is the page's URL. */
-export async function assertValue(label: string, raw: string | string[] | undefined, a: ValueAssertion, base?: string, page?: { text: string }) {
+/**
+ * The first way `value` misses the assertion, or undefined when it holds. `url` is the page's; relative URLs resolve
+ * against `base`, the page's URL unless its HTML has a `<base>` (`documentBase`).
+ */
+export async function assertValue(label: string, raw: string | string[] | undefined, a: ValueAssertion, url?: string, page?: { text: string }, base = url) {
   const value = trimmed(raw)
   if (value === undefined) return a.optional ? undefined : `${label} is missing`
   const text = Array.isArray(value) ? value.join(', ') : value
@@ -706,14 +709,14 @@ export async function assertValue(label: string, raw: string | string[] | undefi
       return `${label} is not valid JSON`
     }
   }
-  if (a.self && base) {
+  if (a.self && url) {
     let resolved: string
     try {
       resolved = new URL(text, base).href
     } catch {
       return `${label} "${shown}" is not a URL`
     }
-    if (!sameUrl(resolved, base)) return `${label} is ${resolved}, not the page itself (${base})`
+    if (!sameUrl(resolved, url)) return `${label} is ${resolved}, not the page itself (${url})`
   }
   if (a.visible_text && page && !shownOn(text, page.text)) return `${label} "${shown}" isn't written in the page's visible text`
   if (a.follow) {
