@@ -211,8 +211,9 @@ async function askAgain(pages: Map<string, Page | undefined>, took: Map<string, 
   const until = performance.now() + again.ms
   const left = () => until - performance.now()
   try {
-    // where no page names a wait, ours takes at most half of the time
-    await pause(Math.max(...waits.map(({ ms }) => ms)) || Math.min(jittered(env().STANDARDS_RETRY_MS), again.ms / 2), signal)
+    // where no page names a wait, ours takes at most half of what the slowest first answer, come as slowly again, leaves of the time
+    const slowest = Math.max(...waits.map(({ url }) => took.get(url) ?? 0))
+    await pause(Math.max(...waits.map(({ ms }) => ms)) || Math.min(jittered(env().STANDARDS_RETRY_MS), (again.ms - slowest) / 2), signal)
     for (const { url } of waits) {
       if (again.vain >= IN_VAIN || signal?.aborted) return
       if ((took.get(url) ?? 0) > left()) continue

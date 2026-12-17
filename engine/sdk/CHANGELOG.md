@@ -44,6 +44,9 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
   to. Ask it after the check's requests.
 - **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
+- **`get(url, { signal })`** obeys the signal, which it ignored before: the request ends with it, in its wait for a turn at the site and in its
+  body too, and `get` throws the signal's reason. That says nothing about the site: `whyUnanswered` is undefined, where a site that
+  doesn't answer is `unavailable`. Such a request is its own, shared with no other check. The engine's own limit of 20 s stays.
 - **`get`** drops a request's `authorization`, `cookie` and `proxy-authorization` at a redirect to another origin, as a browser's fetch does.
 - `ctx.ai.model` is optional: without it, each check's own model judges.
 
