@@ -1,6 +1,7 @@
 import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
-import { some } from 'just-standards/sdk/site'
+import { anchorsOf, some } from 'just-standards/sdk/site'
 import { htmlPages, quote, textNodes } from '../../shared.ts'
+import { defaultTagline, samplePost, sampleText } from './wordpress.ts'
 
 interface Rule {
   what: string
@@ -70,6 +71,24 @@ function broken(text: string) {
   }
 }
 
+/** What WordPress filled the site with when it was installed, still there: its tagline, its first post, its sample page. */
+async function sampleSite(html: string, nodes: string[]): Promise<string[]> {
+  const found: string[] = []
+  // the <title> is read here only: a page's own title may name any of the other rules' words
+  const said = [...nodes, ...(await select(html, 'head > title')).map(title => title.text)]
+  for (const meta of await select(html, 'meta[name="description"], meta[property="og:title"], meta[property="og:description"]'))
+    said.push(meta.attrs.content ?? '')
+  for (const text of said) {
+    const tagline = defaultTagline(text.replace(/\s+/g, ' ').trim())
+    if (tagline) found.push(`WordPress's default tagline ${quote(tagline)}`)
+  }
+  for (const node of nodes) if (sampleText(node)) found.push(`WordPress's sample text ${quote(node)}`)
+  // on a site that isn't WordPress, a post of that name is someone's own
+  if (/\/wp-(content|includes|json)\b/.test(html))
+    for (const link of await anchorsOf(html)) if (samplePost(link)) found.push(`WordPress's sample post ${quote(link.text)}`)
+  return found
+}
+
 /** Every leftover on one page, as "what "quote"". */
 export async function leftovers(html: string): Promise<string[]> {
   const found: string[] = []
@@ -98,10 +117,10 @@ export async function leftovers(html: string): Promise<string[]> {
     const url = element.attrs.href ?? element.attrs.src ?? ''
     if (BROKEN_URL.test(url) && !/^(mailto|tel):/i.test(url)) found.push(`a URL built from a missing value ${quote(url)}`)
   }
-  return [...new Set(found)]
+  return [...new Set([...found, ...(await sampleSite(html, nodes))])]
 }
 
-/** No sampled page shows filler, to-dos, unfilled templates, code values as text, or "coming soon" sections. */
+/** No sampled page shows filler, a CMS's sample content, to-dos, unfilled templates, code values as text, or "coming soon" sections. */
 export default async function noPlaceholder(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages

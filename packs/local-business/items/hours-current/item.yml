@@ -21,6 +21,8 @@ basis:
     - title: "schema.org: specialOpeningHoursSpecification"
       url: "https://schema.org/specialOpeningHoursSpecification"
       type: spec
+manual:
+  - 'hours shown only as a picture: the checker reads text, and a picture of the hours looks to it like any other'
 runs_on: anonymous
 cost: model
 interval: weekly

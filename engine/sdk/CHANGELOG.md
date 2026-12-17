@@ -34,6 +34,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   as Claude Code does (`2.1.299 (Claude Code)`) is refused too: a stand-in of your own has to answer `--version`.
   The review of a fix run needs the same version: with an older one the run ends `unreviewed`.
 
+### Added
+
+- **`Visit.requests[].answered`**: on a request with a `failure`, the status the server had answered (Chromium drops a script
+  that answers 404 or 503, and its `status` is 0). A check can tell a file that is gone from one it didn't get.
+- **`Visit.unfinished`**: the requests sent that have neither ended nor failed yet, live while a probe runs.
+- **`DomElement`** has `nextElementSibling` and a link's `href`.
+
 ### Changed
 
 - **A page's relative URLs resolve against its `<base href>`, as browsers do.** `crawl`, `outOfIndex`, `linksOf`, `imagesOf`,

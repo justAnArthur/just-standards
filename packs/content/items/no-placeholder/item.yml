@@ -1,8 +1,8 @@
 id: no-placeholder
-version: 7
+version: 8
 title: No placeholder or broken template text
 label: placeholders
-why: Lorem ipsum, a TODO, "{{name}}" or a price of "NaN €" on a live page reads as broken, and search and AI tools quote it
+why: Lorem ipsum, a TODO, "{{name}}" or a price of "NaN €" on a live page reads as broken, and search and AI tools quote it; "Just another WordPress site" in a search result says no one finished the site
 applies_to: [website, webapp]
 group: page
 tags: [content]
@@ -18,6 +18,8 @@ basis:
       url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content"
       type: official-docs
       section: "Content and quality questions"
+  practice:
+    why: The source asks for content that isn't sloppy and names no words; the sentences WordPress fills a new site with are read from its own translations, in 29 languages, and count only whole.
 runs_on: anonymous
 cost: free
 interval: weekly

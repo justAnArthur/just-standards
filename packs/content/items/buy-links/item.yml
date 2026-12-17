@@ -1,0 +1,35 @@
+id: buy-links
+version: 1
+title: Every buy or order link leads somewhere
+label: buy links
+why: a "Buy" link whose address is "#" and that no script handles only jumps to the top of the page, so a visitor ready to pay can't
+applies_to: [website]
+group: runtime
+tags: [content, conversion]
+severity: should
+strength: substance
+scope: crawl
+layer: site
+owner_role: engineering
+basis:
+  kind: practice
+  why: A link that asks to buy or order is where the site earns its living; "#" takes the visitor to the top of the page (the HTML Standard's rule), an empty address loads it again, and neither sells anything.
+  references:
+    - title: "HTML Standard: scrolling to a fragment"
+      url: "https://html.spec.whatwg.org/multipage/browsing-the-web.html#scrolling-to-a-fragment"
+    - title: "MDN: the anchor element, onclick events"
+      url: "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a#onclick_events"
+manual:
+  - 'a link without an address that only scripts for other links too listen on: tap it'
+  - 'a script listens for the tap: whether what it opens or adds is right'
+  - 'buy buttons that are no links, and links named after a product ("Buy the red wine")'
+runs_on: anonymous
+cost: free
+interval: weekly
+check:
+  kind: browser
+  pages: [/]
+  # and pages from the sitemap: products and offers have their own buttons
+  sample: 4
+  viewport: mobile
+  script: check.ts

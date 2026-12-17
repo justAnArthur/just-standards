@@ -1,5 +1,5 @@
 id: content
-version: 17
+version: 18
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -22,8 +22,13 @@ items:
   - no-placeholder
   - promo-freshness
   # runtime
+  - { id: buy-links, since: 18 }
   - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 18
+    date: 2026-12-17
+    change: [added, tightened, loosened, fixed-false-positive]
+    notes: "Problems a person found by hand on live sites that the checks passed. Added: buy-links v1 (should, a practice): a visible link that asks to buy, order or book, with no address ('#', empty, javascript:void(0), a place the page doesn't have) and no script that listens for a tap, leads nowhere. The check reads the page's listeners and taps no such link; a link only scripts for other links too hear is left to a person (manual). A site with no such link is not applicable, and scripts the checker didn't get make it couldn't measure. Tightened: no-placeholder v8 finds WordPress's default tagline, first post and sample page in 29 languages, the tagline in the page's title too. contact-reachable v7 finds a template's sample phone number (912 345 678, 123 456 789 or all zeros, by country) and an e-mail address whose @ is an icon or an image. promo-freshness v7 reads end dates in code on up to ten offer pages (it was three), in more wordings, ranges and with the month written out; an offer page that refuses, doesn't answer or has no text until its scripts run is couldn't measure. Loosened and fixed: an end date counts in code only in a sentence with a word for an offer or a price (a bare 'Platí do 30.11.2026' is left to the AI judge, which reads the home page and the first three offer pages), and not beside words for a certificate, a price list, a project or opening hours; promo-freshness no longer takes for a running offer one under a heading that calls it an archive, one called over or extended beside its date, a struck-through date, or a slashed date that is past only when read day first."
   - version: 17
     date: 2026-12-17
     change: [fixed-false-positive, tightened]

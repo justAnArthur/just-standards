@@ -36,6 +36,9 @@ export interface DomElement extends DomNode {
   shadowRoot: DomRoot | null
   parentElement: DomElement | null
   firstElementChild: DomElement | null
+  nextElementSibling: DomElement | null
+  /** on a link: its address, resolved */
+  href?: string
   closest(selector: string): DomElement | null
   matches(selector: string): boolean
   querySelector(selector: string): DomElement | null
