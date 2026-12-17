@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { assertValue, bypassed, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried } from './expect.ts'
+import { assertValue, bypassed, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried, whyUnanswered } from './expect.ts'
 import { setEnv } from '../env/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -327,4 +327,73 @@ describe('politeness to a checked site', () => {
     expect(turnedAway(new Response('', { status: 404 }))).toBe(false)
     expect(turnedAway(new Response('', { status: 200, headers: { 'x-vercel-mitigated': 'challenge' } }))).toBe(false)
   })
+})
+
+describe('a request its caller gives up', () => {
+  const asked: string[] = []
+  const site = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    async fetch(request) {
+      const { pathname } = new URL(request.url)
+      asked.push(pathname)
+      if (pathname === '/hangs') await new Promise(() => undefined)
+      if (pathname === '/slow') await Bun.sleep(700)
+      if (pathname === '/body') return new Response(new ReadableStream({ start: body => body.enqueue(new TextEncoder().encode('a')) }))
+      return new Response('ok')
+    },
+  })
+  const at = (path: string) => `http://127.0.0.1:${site.port}${path}`
+  afterAll(() => site.stop(true))
+  /** Gives up after 100 ms: how the request ended, and after how long. */
+  const givenUp = async (ask: (signal: AbortSignal) => Promise<unknown>) => {
+    const up = new AbortController()
+    setTimeout(() => up.abort(new Error('given up')), 100)
+    const started = performance.now()
+    const error = await ask(up.signal).then(
+      () => undefined,
+      (why: unknown) => why,
+    )
+    return { said: (error as Error | undefined)?.message, why: whyUnanswered(error), soon: performance.now() - started < 500 }
+  }
+
+  test("it ends at once, its body too, and that is not the site's silence", async () => {
+    const ended = { said: 'given up', why: undefined, soon: true }
+    expect(await givenUp(signal => get(at('/hangs'), { signal }))).toEqual(ended)
+    expect(await givenUp(async signal => (await get(at('/body'), { signal })).text())).toEqual(ended)
+    // a site that doesn't answer is unavailable still, whatever signal came along
+    const gone = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() })
+    const { port } = gone
+    await gone.stop(true)
+    const error = await get(`http://127.0.0.1:${port}/`, { signal: new AbortController().signal }).catch((why: unknown) => why)
+    expect(whyUnanswered(error)).toBe('unavailable')
+  })
+
+  test('one that waits for its turn at the site leaves the queue, and is never sent', async () => {
+    const restore = setEnv({ STANDARDS_PER_SITE: '1', STANDARDS_SITE_GAP_MS: '0' })
+    try {
+      checkedSite(at('/'))
+      asked.length = 0
+      const first = get(at('/slow'))
+      const second = givenUp(signal => get(at('/never'), { signal }))
+      const third = get(at('/third'))
+      expect(await second).toEqual({ said: 'given up', why: undefined, soon: true })
+      expect([(await first).status, (await third).status, asked]).toEqual([200, 200, ['/slow', '/third']])
+      // its turn went to the one behind it, and came back: the site takes one more
+      expect((await get(at('/fourth'))).status).toBe(200)
+      // given up before it asked
+      await expect(get(at('/never'), { signal: AbortSignal.abort(new Error('before')) })).rejects.toThrow('before')
+      // and while it waits for the gap between two requests
+      const gap = setEnv({ STANDARDS_SITE_GAP_MS: '5000' })
+      try {
+        await get(at('/fifth'))
+        expect(await givenUp(signal => get(at('/never'), { signal }))).toEqual({ said: 'given up', why: undefined, soon: true })
+      } finally {
+        gap()
+      }
+      expect(asked).not.toContain('/never')
+    } finally {
+      restore()
+    }
+  }, 20_000)
 })

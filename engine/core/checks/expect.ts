@@ -129,13 +129,26 @@ const isSite = (origin: string) => sites.has(origin) || previews.has(origin)
 const limitOf = (origin: string) => (isSite(origin) ? env().STANDARDS_PER_SITE : env().STANDARDS_PER_ORIGIN)
 const queues = new Map<string, { active: number; waiting: (() => void)[] }>()
 
-/** A turn at the origin, after those already waiting for one, or `ahead` of them. */
-async function slot(origin: string, ahead = false) {
+/** A turn at the origin, after those already waiting for one, or `ahead` of them. Throws `signal`'s reason, and waits no more, once it ends. */
+async function slot(origin: string, ahead = false, signal?: AbortSignal | null) {
+  signal?.throwIfAborted()
   const queue = queues.get(origin) ?? { active: 0, waiting: [] }
   queues.set(origin, queue)
   // a finished request hands its turn to the next waiting one, so no newcomer takes it in between
-  if (queue.active >= limitOf(origin)) await new Promise<void>(resolve => (ahead ? queue.waiting.unshift(resolve) : queue.waiting.push(resolve)))
-  else queue.active++
+  if (queue.active >= limitOf(origin)) {
+    const { promise, resolve, reject } = Promise.withResolvers<void>()
+    const leave = () => {
+      const at = queue.waiting.indexOf(resolve)
+      // one that was given its turn meanwhile has to give it back itself
+      if (at < 0) return
+      queue.waiting.splice(at, 1)
+      reject(signal?.reason)
+    }
+    if (ahead) queue.waiting.unshift(resolve)
+    else queue.waiting.push(resolve)
+    signal?.addEventListener('abort', leave, { once: true })
+    await promise.finally(() => signal?.removeEventListener('abort', leave))
+  } else queue.active++
   return () => {
     const next = queue.waiting.shift()
     if (next) next()
@@ -147,13 +160,13 @@ async function slot(origin: string, ahead = false) {
 const nextStart = new Map<string, number>()
 
 /** Waits until a request to `origin` may start: requests to a checked site start STANDARDS_SITE_GAP_MS apart, jittered. */
-async function paced(origin: string) {
+async function paced(origin: string, signal = scanRun()?.signal) {
   const gap = env().STANDARDS_SITE_GAP_MS
   if (!gap || !isSite(origin)) return
   const now = Date.now()
   const at = Math.max(now, nextStart.get(origin) ?? 0)
   nextStart.set(origin, at + jittered(gap))
-  if (at > now) await pause(at - now, scanRun()?.signal)
+  if (at > now) await pause(at - now, signal)
 }
 
 /**
@@ -274,6 +287,12 @@ async function stillRefused(page: string) {
   }
 }
 
+/** A signal that ends with the first of these to end. */
+const either = (...signals: (AbortSignal | null | undefined)[]) => {
+  const given = signals.filter(one => !!one)
+  return given.length > 1 ? AbortSignal.any(given) : given[0]
+}
+
 /** Sends a request in its turn; `page` when it reads a page of the site, whose refusal may be the site's. */
 async function request(url: string, init: RequestInit, { ahead = false, page = false } = {}): Promise<{ response: Response; ms: number }> {
   const target = local(url)
@@ -281,6 +300,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
   const method = (init.method ?? 'GET').toUpperCase()
   const retryable = isSite(origin) && (method === 'GET' || method === 'HEAD')
   const run = scanRun()
+  const ended = either(run?.signal, init.signal)
   const backoff = run?.backoff.covers(target) ? run.backoff : undefined
   const asksForPage = page || !!backoff?.isScannedPage(target)
   // asked under another name (a crawler's, a phone's), the question is what that name gets: always asked, and no word on the site
@@ -290,7 +310,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
   let waited: ReturnType<NonNullable<typeof backoff>['wait']>
   for (let attempt = 0; ; attempt++) {
     run?.signal?.throwIfAborted()
-    const release = await slot(origin, ahead)
+    const release = await slot(origin, ahead, init.signal)
     let response: Response
     let ms: number
     try {
@@ -299,7 +319,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
         noteWithheld(target)
         throw marked(new Withheld(target), 'refused')
       }
-      await paced(origin)
+      await paced(origin, ended)
       const started = performance.now()
       response = await send(target, init)
       ms = performance.now() - started
@@ -337,7 +357,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
       return { response, ms }
     }
     await response.body?.cancel()
-    await pause(backoffOf(response), run?.signal)
+    await pause(backoffOf(response), ended)
   }
 }
 
@@ -433,21 +453,23 @@ const lasting = ({ status, headers }: Response) => status < 500 && !refused(stat
  * The response, as sent. Within one anonymous scan, an identical read (the same GET: URL and headers) is sent
  * once and each check gets the answer as a response of its own; `cache: 'no-store'` asks for a request of its own,
  * for a check whose measure is the answer being fresh (its cookies, its cache headers, a comparison of two answers).
+ * `signal` ends the request, in its wait for a turn at the site and in its body too: `get` throws the signal's reason, which says
+ * nothing about the site (`whyUnanswered` is undefined). A request with one is its own.
  * Outside a scan every call is a request. In one, a URL the site refused for longer than the scan can wait isn't asked for
  * again: `get` throws (`Withheld`, `whyUnanswered` says `refused`), and the check couldn't be measured (`heard`).
  */
 export const get = (url: string, init: RequestInit = {}) => reading(url, init, false)
 
 /**
- * `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. With
- * `signal`, which ends it, it is a request of its own: no other check's answer ends with it.
+ * `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. An
+ * answer is shared as `get`'s are. `signal` ends the request; a check that waited for its answer then asks for itself.
  */
-export const getPage = (url: string, signal?: AbortSignal) => reading(url, signal ? { signal } : {}, true)
+export const getPage = (url: string, signal?: AbortSignal) => reading(url, {}, true, signal)
 
-async function reading(url: string, { cache, ...init }: RequestInit, page: boolean) {
+async function reading(url: string, { cache, ...init }: RequestInit, page: boolean, signal?: AbortSignal) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)
   const run = scanRun()
-  const send = () => ask(url, init, page)
+  const send = () => ask(url, signal ? { ...init, signal } : init, page)
   return run && read ? run.answers.share(read, send, lasting) : send()
 }
 
@@ -517,7 +539,9 @@ const withoutCredentials = (headers: RequestInit['headers']) => Object.fromEntri
 async function send(target: string, init: RequestInit) {
   const timeUp = scanRun()?.signal
   const deadline = AbortSignal.timeout(20_000)
-  const signal = AbortSignal.any([deadline, timeUp, init.signal].filter(one => !!one))
+  const signal = either(deadline, timeUp, init.signal)!
+  /** The caller gave the request up: that says nothing of the site. */
+  const givenUp = () => !!init.signal?.aborted && signal.reason === init.signal.reason
   const follows = (init.redirect ?? 'follow') === 'follow'
   const carries = carrier(target)
   let url = target
@@ -540,7 +564,7 @@ async function send(target: string, init: RequestInit) {
         signal,
         ...guard,
       }).catch(error => {
-        throw sitesFault(error, url) ? marked(error, 'unavailable') : error
+        throw !givenUp() && sitesFault(error, url) ? marked(error, 'unavailable') : error
       }),
     )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined

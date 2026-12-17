@@ -10,7 +10,7 @@ import { loopback } from '../../sdk/testing/loopback.ts'
 import { type Asset, BUNDLED_PACKS, type Business, loadPacks, type Result } from '../workspace/index.ts'
 import { dailyBudget, noBudget } from './budget.ts'
 import { checkCell } from './cells.ts'
-import { checkedSite, get, timed } from './expect.ts'
+import { checkedSite, get, getPage, timed } from './expect.ts'
 import { inScan, ScanRun } from './scan-run.ts'
 import { scan, scanItems } from './scan.ts'
 import { crawl } from './web/crawl.ts'
@@ -602,9 +602,34 @@ describe('a site that limits its visitors', () => {
         const busy = (_: Request, nth: number) => (nth === 1 ? new Response('busy', { status: 503, headers: { 'retry-after': '2' } }) : undefined) as Response
         await titles({ '/p1': busy }, new ScanRun({ url, endsAt: performance.now() + 14_000 }))
         expect(times('GET /p1')).toBe(1)
+        // a first answer that took two thirds of the time there is: the pause leaves as much again
+        const slowly = async (_: Request, nth: number) => {
+          if (nth > 1) return undefined as unknown as Response
+          await Bun.sleep(1300)
+          return new Response('no', { status: 500 })
+        }
+        const slow = await titles({ '/p1': slowly }, new ScanRun({ url, endsAt: performance.now() + 12_000 }), '3000')
+        expect([slow.state, times('GET /p1')]).toEqual(['pass', 2])
       } finally {
         random.mockRestore()
       }
+    }, 20_000)
+
+    test('a good second answer is the one the other checks get, and is asked for no more', async () => {
+      const run = new ScanRun({ url, endsAt: performance.now() + 20_000 })
+      expect((await titles({ '/p1': once(500) }, run)).state).toBe('pass')
+      const answer = await inScan(run, () => get(`${url}/p1`))
+      expect([answer.status, await answer.text(), times('GET /p1')]).toEqual([200, expect.stringContaining('Car number 2'), 2])
+    }, 20_000)
+
+    test('a check that waits for the answer to an ask that is given up asks for itself', async () => {
+      routes = { '/slow': (_, nth) => (nth === 1 ? never() : page()) }
+      asked = []
+      const given = new AbortController()
+      setTimeout(() => given.abort(new Error('given up')), 100)
+      const [mine, others] = await inScan(new ScanRun({ url }), () => Promise.allSettled([getPage(`${url}/slow`, given.signal), get(`${url}/slow`)]))
+      expect(mine).toMatchObject({ status: 'rejected', reason: { message: 'given up' } })
+      expect([others, times('GET /slow')]).toEqual([expect.objectContaining({ status: 'fulfilled' }), 2])
     }, 20_000)
 
     test('a second ask that is given up is ended, so it holds no turn at the site', async () => {
