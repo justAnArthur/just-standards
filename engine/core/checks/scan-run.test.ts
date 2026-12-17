@@ -13,6 +13,7 @@ import { checkCell } from './cells.ts'
 import { checkedSite, get, timed } from './expect.ts'
 import { inScan, ScanRun } from './scan-run.ts'
 import { scan, scanItems } from './scan.ts'
+import { crawl } from './web/crawl.ts'
 
 const SDK = join(import.meta.dir, '../../sdk/index.ts')
 const hasBrowser = await browserAvailable('scan lanes')
@@ -556,10 +557,64 @@ describe('a site that limits its visitors', () => {
       const others = (seconds: number) => ({ '/p1': busy(seconds) as unknown as (typeof routes)[string] })
       expect((await titles(others(1))).state).toBe('pass')
       expect(at[1]! - at[0]!).toBeGreaterThanOrEqual(990)
-      // a third of the scan's 20 s may go to waiting
+      // a sixth of the scan's 20 s may go to asking again
       for (const seconds of [10, 3600]) {
         expect([seconds, (await titles(others(seconds))).state]).toEqual([seconds, 'error'])
         expect(times('GET /p1')).toBe(1)
+      }
+    })
+
+    test('pages that answer slowly cost no more than a small share of the scan, the first time asked or the second', async () => {
+      const slow =
+        (ms: number, status = 504) =>
+        () =>
+          Bun.sleep(ms).then(() => new Response('late', { status }))
+      const four = (answer: (nth: number) => ReturnType<(typeof routes)[string]>) =>
+        Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`/p${i}`, (_: Request, nth: number) => answer(nth)]))
+      const scanned = async (others: typeof routes, seconds: number) => {
+        const started = performance.now()
+        const { state } = await titles(others, new ScanRun({ url, endsAt: started + seconds * 1000 }))
+        return { state, seconds: (performance.now() - started) / 1000, asked: pagesAsked() }
+      }
+      // 1.4 s in a scan of 7 s, as 14 s in one of 70 s: asked again one by one, they would take 5.6 s more
+      const first = await scanned(
+        four(() => slow(1400)()),
+        7,
+      )
+      expect(first).toMatchObject({ state: 'error', asked: 6 })
+      expect(first.seconds).toBeLessThan(3)
+      // quick to fail, then slow: the first second ask is left when its time is up, and no other is made
+      const second = await scanned(
+        four(nth => (nth === 1 ? new Response('no', { status: 500 }) : slow(4000)())),
+        6,
+      )
+      expect(second).toMatchObject({ state: 'error', asked: 7 })
+      expect(second.seconds).toBeLessThan(2)
+    }, 20_000)
+
+    test('without a limit, the waits for Retry-After are capped together, not one by one', async () => {
+      const now = performance.now.bind(performance)
+      const real = Bun.sleep
+      let waited = 0
+      // half a minute passes at once
+      const sleep = spyOn(Bun, 'sleep').mockImplementation(ms => (ms === 30_000 ? ((waited += ms), Promise.resolve()) : real(ms)))
+      const clock = spyOn(performance, 'now').mockImplementation(() => now() + waited)
+      const html = (body: string) => new Response(`<!doctype html><html><head><title>x</title></head><body>${body}</body></html>`, HTML)
+      const busy = () => new Response('busy', { status: 503, headers: { 'retry-after': '30' } })
+      // each page shows the next once it was asked twice
+      routes = {
+        '/': (_, nth) => (nth === 1 ? busy() : html('<a href="/l1">x</a>')),
+        '/l1': (_, nth) => (nth === 1 ? busy() : html('<a href="/l2">x</a>')),
+        '/l2': (_, nth) => (nth === 1 ? busy() : html('<a href="/l3">x</a>')),
+        '/l3': (_, nth) => (nth === 1 ? busy() : html('')),
+      }
+      try {
+        await crawl(`${url}/`, 10)
+        expect(waited).toBe(30_000)
+        expect([times('GET /'), times('GET /l1')]).toEqual([2, 1])
+      } finally {
+        sleep.mockRestore()
+        clock.mockRestore()
       }
     })
 

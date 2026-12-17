@@ -296,8 +296,11 @@ export interface Visit {
   withheld?: true
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
-  /** the checker itself failed on a request of the page (`error` says how), so what the page lacks isn't the site's failure */
-  ours?: true
+  /**
+   * a request of the page that goes through the checker wasn't passed on (`error` says which and how), so what the page lacks
+   * says nothing of the site: the mistake is `ours`, or its cause `unknown`
+   */
+  lost?: 'ours' | 'unknown'
   viewport: Viewport
   dpr: number
   /** every request until the visit ended, in order */
@@ -445,7 +448,7 @@ const STOPPED = 'stopped: its time ran out'
  * address is a Referer next), nor one to another host with it in its headers or its body, or with a body that can't be read. A page a check opens itself
  * (`context.newPage`) is covered too; one the site opens carries nothing, and is at worst turned away.
  */
-async function carryBypass(context: BrowserContext, carries: () => void) {
+async function carryBypass(context: BrowserContext, carries: () => void, lose: (url: string, error: Error) => void) {
   const bypass = bypassNow()
   if (!bypass) return
   const { origins } = bypass
@@ -477,8 +480,13 @@ async function carryBypass(context: BrowserContext, carries: () => void) {
       const answered = told
         ? chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
         : chromium.send('Fetch.continueRequest', { requestId, ...(own ? { headers: [...sentAlong(request.headers), ...own] } : {}) })
-      // a request gone with its page has nothing to continue
-      answered.catch(() => {})
+      answered.catch((error: Error) => {
+        // a request gone with its page, or cancelled by it, has nothing to continue
+        if (/InterceptionId|closed|detached/i.test(error.message)) return
+        lose(request.url, error)
+        // left paused, it would hold the page until the visit is cut off
+        chromium.send('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {})
+      })
     })
     await chromium.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
     return page
@@ -617,6 +625,18 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
       // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
       // a bypass secret, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
       const carries = carrier(url)
+      let cut: string | undefined
+      /** The first request of the page that the checker didn't pass on, and what is known of why. */
+      let lost: { whose: NonNullable<Visit['lost']>; said: string } | undefined
+      const firstLine = (error: Error) => clean(error.message).split('\n')[0]
+      const lose = (address: string, error: Error) => {
+        if (!cut)
+          lost ??= {
+            whose: 'unknown',
+            said: `${clean(address)}, which the checker asks for in the page's place, failed (${firstLine(error)}): whether that is the site's doing or the checker's isn't known`,
+          }
+      }
+      const concerns = (request: PlaywrightRequest) => !cut && !page.isClosed() && isOf(request, page)
       if (rewriting()) {
         const answer = async (route: Route) => {
           const request = route.request()
@@ -647,7 +667,8 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           // CHECK_HEADER, a redirect is handed to Chromium unfollowed: its next hop goes out without the header.
           try {
             await route.fulfill({ response: await route.fetch({ url: target, headers, ...(extra?.[CHECK_HEADER] ? { maxRedirects: 0 } : {}) }) })
-          } catch {
+          } catch (error) {
+            if (concerns(request)) lose(request.url(), error as Error)
             await route.abort().catch(() => {})
           }
         }
@@ -655,15 +676,12 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         // for, which would read as the site's failure: the visit says whose it was.
         await context.route('**/*', route =>
           answer(route).catch(async (error: Error) => {
-            if (!cut && !page.isClosed() && isOf(route.request(), page)) ours ??= clean(error.message).split('\n')[0]
+            if (concerns(route.request())) lost ??= { whose: 'ours', said: `the checker itself couldn't pass on a request of the page: ${firstLine(error)}` }
             await route.abort().catch(() => {})
           }),
         )
       }
-      await carryBypass(context, carries)
-      let cut: string | undefined
-      /** What went wrong in the checker itself as it passed a request of the page on. */
-      let ours: string | undefined
+      await carryBypass(context, carries, (address, error) => lose(address, error))
       const page = await context.newPage()
       /** What the visit was doing, for a visit the deadline cuts off. */
       let phase = 'loading the page'
@@ -785,7 +803,7 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
         clearTimeout(deadline)
         signal?.removeEventListener('abort', stop)
       }
-      if (ours !== undefined && !cut) return { ...result, error: `the checker itself couldn't pass on a request of the page: ${ours}`, ours: true as const }
+      if (lost && !cut) return { ...result, error: lost.said, lost: lost.whose }
       return result
     },
   ).finally(() => {

@@ -153,9 +153,10 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
   // the checker's own guard refused a page: nothing of the site was read, and the cause is ours, never the site's
   const guarded = answered.find(v => v.guarded)
   if (guarded) return { state: 'error', evidence: `${pathOf(guarded.url)} wasn't read: the checker's private-address guard refused its host` }
-  // nor is a page the checker itself broke a request of
-  const ours = answered.find(v => v.ours)
-  if (ours) return { state: 'error', reason: 'error', evidence: `${pathOf(ours.url)} wasn't judged: ${ours.error}` }
+  // nor is a page that lacks what the checker didn't pass on; where the cause isn't known, no reason is given
+  const lost = answered.find(v => v.lost)
+  if (lost)
+    return { state: 'error', ...(lost.lost === 'ours' ? { reason: 'error' as const } : {}), evidence: `${pathOf(lost.url)} wasn't judged: ${lost.error}` }
   // a page the scan didn't ask for, because the site had refused it: no answer of the site's to judge
   const withheld = answered.find((v, i) => v.withheld && (i === 0 || check.refusals === 'judge'))
   if (withheld)

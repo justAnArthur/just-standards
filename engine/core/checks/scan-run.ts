@@ -15,9 +15,12 @@ export class ScanRun {
    * of its own (`supervised`), which `killGroups` reaches when the scan's command is stopped.
    */
   readonly signal: AbortSignal
-  /** `url` is the page scanned; `endsAt` (`performance.now()`) is when `signal` fires. */
+  /** When `signal` fires (`performance.now()`); undefined without a time limit. */
+  readonly endsAt: number | undefined
+  /** `url` is the page scanned. */
   constructor({ url, signal = new AbortController().signal, endsAt }: { url: string; signal?: AbortSignal; endsAt?: number }) {
     this.signal = signal
+    this.endsAt = endsAt
     this.backoff = new Backoff(url, signal, endsAt)
   }
 }
@@ -124,15 +127,6 @@ class Backoff {
       wait.vain = true
       this.#inVain++
     }
-  }
-
-  /** Whether the scan has `ms` left for waiting, for what waits by itself while the rest goes on. */
-  affords(ms: number) {
-    return ms <= this.#allowance
-  }
-
-  spend(ms: number) {
-    this.#allowance -= ms
   }
 
   /** Resolves when the site may be asked again. */
