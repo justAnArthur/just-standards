@@ -89,6 +89,8 @@ test('an end date that has passed, as sites write it: words, ranges and month na
     'Zľava na projektor platí do 30.11.2026',
     'Nová akcia! Platí do 30.11.2026',
     'Hodinky v akcii, zľava platí do 30.11.2026',
+    'Frühlingsaktion gültig bis 30.11.2026',
+    'Special offer this week until 30.11.2026',
     'Sonderaktion gültig bis 30.11.2026',
     '20 % off until 30 November 2026',
   ])
@@ -127,6 +129,7 @@ test('a date to come, an offer called over or extended, and papers with a term a
     'Uzávierka cesty platí do 30.6.2025. Zľavy na ubytovanie nájdete tu',
     'Minimálna mzda 750 € platná do 31.12.2024',
     'Príspevok 500 € trvá do 30.6.2025',
+    'Katalóg platný do 31.12.2025, nový od 1.1.2026',
     'Redaktion: Anna Müller war nur bis 30.06.2025 dabei',
     'Our college offers this course until 30 June 2025',
     'Jana Nováková led the team until 30 June 2025',

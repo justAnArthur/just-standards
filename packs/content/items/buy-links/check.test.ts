@@ -136,6 +136,8 @@ describe.skipIf(!available)('buy-links', () => {
        <ul><li><a href="#">Objednať</a><button>v</button><ul><li><a href="/pizza">Pizza</a></li></ul></li></ul>`,
     )
     expect(outcome).toMatchObject({ state: 'pass', evidence: expect.stringContaining('has an address: 7 links') })
+    const menus = ['<div class="navbar"><ul><li class="active">', '<nav><ul><li class="is-active">', '<ol class="breadcrumb"><li class="active">']
+    expect((await checked(menus.map(menu => `${menu}<a href="#">Objednať</a></li></ul></ol></nav></div>`).join(''))).state).toBe('pass')
     expect((await checked({ '/': html('<a href="/shop">Buy now</a>'), '/a/wine': html(buy, '<base href="/">') })).state).toBe('pass')
   })
 
@@ -150,6 +152,15 @@ describe.skipIf(!available)('buy-links', () => {
     expect(await checked({ '/': page, '/shop.js': busy })).toMatchObject({ state: 'error', evidence: expect.stringContaining('/shop.js') })
     expect((await checked({ '/': html('<div id="root"></div><script src="/shop.js"></script>'), '/shop.js': busy })).state).toBe('error')
     expect((await checked({ '/': html('<a href="/shop">Buy now</a><script src="/shop.js"></script>'), '/shop.js': busy })).state).toBe('error')
+    // one still on its way, asked for when the visitor first moves
+    const slow = () => new Response(new ReadableStream({ start() {} }), { headers: { 'content-type': 'text/javascript' } })
+    const late = script(
+      `addEventListener('mousemove', () => { const s = document.createElement('script'); s.src = '/slow.js'; document.head.append(s) }, { once: true })`,
+    )
+    expect(await checked({ '/': html(buy + late), '/slow.js': slow })).toMatchObject({ state: 'error', evidence: expect.stringContaining('/slow.js') })
+    // loaded under an address with a fragment, and one written as HTML, which no browser runs
+    const fine = `<a href="/shop">Buy now</a><script src="/a.js#v2"></script><p id="w"></p>${script(`document.getElementById('w').innerHTML = '<script src="/widget.js"><\\/script>'`)}`
+    expect((await checked({ '/': html(fine), '/a.js': () => new Response('1', { headers: { 'content-type': 'text/javascript' } }) })).state).toBe('pass')
     // gone for visitors as well: the button is dead for them
     expect((await checked({ '/': page })).state).toBe('fail')
   })

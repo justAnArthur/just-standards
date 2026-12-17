@@ -20,7 +20,7 @@ basis:
     - title: "MDN: the anchor element, onclick events"
       url: "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a#onclick_events"
 manual:
-  - 'a link without an address that only page-wide scripts hear, or that a menu opens beside on hover: tap it'
+  - 'a link without an address that only scripts for other links too listen on: tap it'
   - 'a script listens for the tap: whether what it opens or adds is right'
   - 'buy buttons that are no links, and links named after a product ("Buy the red wine")'
 runs_on: anonymous

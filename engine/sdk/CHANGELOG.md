@@ -38,6 +38,7 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 - **`Visit.requests[].answered`**: on a request with a `failure`, the status the server had answered (Chromium drops a script
   that answers 404 or 503, and its `status` is 0). A check can tell a file that is gone from one it didn't get.
+- **`Visit.unfinished`**: the requests sent that have neither ended nor failed yet, live while a probe runs.
 - **`DomElement`** has `nextElementSibling` and a link's `href`.
 
 ### Changed

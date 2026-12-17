@@ -67,7 +67,7 @@ export interface Probe {
 }
 
 /** In the page: its visible buy links, and one of each kind that has no address, kept in `window.stdBuy`. */
-function collect([source, flags]: [string, string]): { links: number; kinds: Kind[]; scripts: string[] } {
+function collect([source, flags]: [string, string]): { links: number; kinds: Kind[] } {
   const buy = new RegExp(source, flags)
   const here = location.href.replace(/#.*$/, '')
   const roots: DomRoot[] = [document]
@@ -137,7 +137,10 @@ function collect([source, flags]: [string, string]): { links: number; kinds: Kin
     if (getComputedStyle(el).pointerEvents === 'none') continue
     // a menu marks the page one is on by a class; a slider's "slick-active" is the product in view
     const names = `${el.getAttribute('class')} ${el.closest('li')?.getAttribute('class')}`.split(/\s+/)
-    if (el.closest('nav, [role="navigation"], [class*="menu" i]') && names.some(name => /^(active|current|current[-_](menu|page)[-_]item)$/i.test(name)))
+    if (
+      el.closest('nav, [role="navigation"], [class*="menu" i], [class*="nav" i], [class*="breadcrumb" i]') &&
+      names.some(name => /^((is-)?(active|current)|current[-_]page|current[-_](menu|page)[-_]item)$/i.test(name))
+    )
       continue
     let submenu = false
     if (el.parentElement?.matches('li'))
@@ -155,10 +158,6 @@ function collect([source, flags]: [string, string]): { links: number; kinds: Kin
   return {
     links,
     kinds: found.map(({ text, href, count, claimed }) => ({ text, href, count, claimed })),
-    // the ones a browser loads: not for old browsers, nor held as plain text until the visitor consents
-    scripts: [...document.querySelectorAll('script[src]:not([nomodule])')]
-      .filter(script => /^(|module|(text|application)\/(x-)?(java|ecma)script)$/i.test((script.getAttribute('type') ?? '').trim()))
-      .map(script => (script as DomElement & { src: string }).src),
   }
 }
 
@@ -183,16 +182,14 @@ async function listenersOf(cdp: CDPSession, scripts: Map<string, string>, expres
 }
 
 /** Scripts the page asks for that the checker didn't get. One that is gone (404), or that the site's own policy blocks, is missing for visitors too. */
-function missingScripts(visit: Visit, asked: string[]): Probe['missing'] {
+function missingScripts(visit: Visit): Probe['missing'] {
   const failed = visit.requests.filter(({ type, tracker, status, answered, failure }) => {
     const gone = [404, 410].includes(answered ?? status) || failure === 'csp'
     return type === 'script' && !tracker && !gone && (failure !== undefined || status >= 400)
   })
-  // asked for and neither answered nor failed yet
-  const ended = new Set(visit.requests.map(({ url }) => url))
-  const waiting = asked.filter(url => /^https?:/.test(url) && !ended.has(url) && !ONLOOKER.test(url))
+  const waiting = (visit.unfinished ?? []).filter(({ url, type }) => type === 'script' && !ONLOOKER.test(url))
   const host = new URL(visit.final).host
-  return [...failed.map(({ url, thirdParty }) => ({ url, own: !thirdParty })), ...waiting.map(url => ({ url, own: new URL(url).host === host }))]
+  return [...failed.map(({ url, thirdParty }) => ({ url, own: !thirdParty })), ...waiting.map(({ url }) => ({ url, own: new URL(url).host === host }))]
 }
 
 /**
@@ -208,8 +205,8 @@ export async function probe(page: Page, visit: Visit): Promise<Probe> {
   await page.keyboard.press('Shift')
   await scrollThrough(page)
   await page.waitForTimeout(LATE_MS)
-  const { links, kinds, scripts } = await page.evaluate(collect, [BUY.source, BUY.flags] as [string, string])
-  const missing = missingScripts(visit, scripts)
+  const { links, kinds } = await page.evaluate(collect, [BUY.source, BUY.flags] as [string, string])
+  const missing = missingScripts(visit)
   if (kinds.length === 0) return { links, read: [], unread: 0, missing }
 
   const names = new Map<string, string>()

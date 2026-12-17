@@ -285,6 +285,8 @@ export interface Visit {
   dpr: number
   /** every request until the visit ended, in order */
   requests: Request[]
+  /** requests sent that have neither ended nor failed yet; live while a probe runs */
+  unfinished?: { url: string; type: string }[]
   /** set before any interaction */
   cookies: Cookie[]
   /** `console.error` messages and uncaught exceptions */
@@ -491,9 +493,18 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
       // whether the request was sent after the first interaction: judged when it starts, not when it ends
       const late = new WeakSet<PlaywrightRequest>()
       page.on('request', request => void (interacted && late.add(request)))
+      const open = new Map<PlaywrightRequest, { url: string; type: string }>()
+      const update = () => void (result.unfinished = [...open.values()])
+      page.on('request', request => {
+        open.set(request, { url: request.url(), type: request.resourceType() })
+        update()
+      })
       const record = (request: PlaywrightRequest, failure?: string) => {
         const address = request.url()
-        if (!/^https?:/.test(address) || PREVIEW_ONLY.test(address)) return
+        if (!/^https?:/.test(address) || PREVIEW_ONLY.test(address)) {
+          open.delete(request)
+          return update()
+        }
         const done = (async () => {
           const answer = await request.response().catch(() => null)
           const response = failure ? null : answer
@@ -514,7 +525,11 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           })
         })()
         pending.add(done)
-        void done.finally(() => pending.delete(done))
+        void done.finally(() => {
+          pending.delete(done)
+          open.delete(request)
+          update()
+        })
       }
       page.on('requestfinished', request => record(request))
       // the page's files count in the site's limit: one turned away holds the whole scan back, as a page does

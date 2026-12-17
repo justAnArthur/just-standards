@@ -45,13 +45,13 @@ const monthOf = (name: string) => MONTHS.findIndex(month => month.test(name.toLo
 
 /** Said next to the date, the offer isn't shown as running: it is called over, or its end was moved. */
 const OVER =
-  /skončil|ukončen[áéýo]|uzavret|uzavřen|vypršal|neplat[ií]|\bexpired\b|\bended\b|\bis over\b|no longer|past (offers|deals)|abgelaufen|beendet|vorbei|zakończ|nieaktualn|predĺžen|nov[ýé] (katal[óo]g|leták) platí od|prodloužen|\bextended\b|verlängert|przedłuż/i
+  /skončil|ukončen[áéýo]|uzavret|uzavřen|vypršal|neplat[ií]|\bexpired\b|\bended\b|\bis over\b|no longer|past (offers|deals)|abgelaufen|beendet|vorbei|zakończ|nieaktualn|predĺžen|nov[ýé] (katal[óo]g |leták )?(platí )?od|prodloužen|\bextended\b|verlängert|przedłuż/i
 /** Papers, works and rates with a term of their own, no offer: a certificate, a contract, the terms, a price list, a tax. */
 const PAPER =
   /certifik|certificat|zertifikat|licen[cs]|osvedčen|osvědčen|poveren|pověřen|akredit|povoleni|výnimk|výjimk|zmluv|smlouv|contract|vertrag|umow|podmienk|podmínk|terms|\bAGB\b|regulamin|\bpas\b|passport|cenník|ceník|price list|preisliste|cennik|\bSTK\b|\bTÜV\b|projekt(?!or)|project(?!or)|realizáci|przetarg|sadzb|sazb|\bVAT\b|MwSt|dotáci|dotac|grant|(otváracie|otevírací) hodiny|opening hours|öffnungszeit/i
 /** An offer or a price: an end date counts only in a sentence with one, since certificates, jobs and laws end too. */
 const OFFERED =
-  /(?<!\p{L})(akci(?:a|e|i|u|ou|í|ový|ová|ové)|zľav\p{L}*|zlav\p{L}*|slev\p{L}*|ponuk\p{L}*|nabídk\p{L}*|výpredaj\p{L}*|výprodej\p{L}*|leták\p{L}*|kat[aá]l[oó]g\p{L}*|kup[oó]n\p{L}*|súťaž\p{L}*|soutěž\p{L}*|offers?(?! (?:this|a|the|you|our|its) )|sale|deals?|discount\p{L}*|promo\p{L}*|vouchers?|coupons?|angebote?s?|(?:sonder|rabatt|spar)?aktion(?:en)?|\p{L}*rabatte?|gutscheine?|ofert\p{L}*|zniżk\p{L}*|offres?|remises?|descuentos?|offert[ae]|scont[oi]|tilbud|tilboð)(?!\p{L})|[-–−]\s?\d{1,2}\s?%|\d\s?%\s?(?:off|zľav|slev|rabat)|(?<!\p{L})(?:cen[auy]|price|preis)(?!\p{L})[^.]{0,20}\d/iu
+  /(?<!\p{L})(akci(?:a|e|i|u|ou|í|ový|ová|ové)|zľav\p{L}*|zlav\p{L}*|slev\p{L}*|ponuk\p{L}*|nabídk\p{L}*|výpredaj\p{L}*|výprodej\p{L}*|leták\p{L}*|kat[aá]l[oó]g\p{L}*|kup[oó]n\p{L}*|súťaž\p{L}*|soutěž\p{L}*|offer|offers(?! (?:this|a|the|you|our|its) )|sale|deals?|discount\p{L}*|promo\p{L}*|vouchers?|coupons?|angebote?s?|\p{L}*(?<!red|trans|inter|re)aktion(?:en)?|\p{L}*rabatte?|gutscheine?|ofert\p{L}*|zniżk\p{L}*|offres?|remises?|descuentos?|offert[ae]|scont[oi]|tilbud|tilboð)(?!\p{L})|[-–−]\s?\d{1,2}\s?%|\d\s?%\s?(?:off|zľav|slev|rabat)|(?<!\p{L})(?:cen[auy]|price|preis)(?!\p{L})[^.]{0,20}\d/iu
 /** Where a sentence ends. A full stop after a digit is a date's, and "Akcia! Platí do…" is one offer. */
 const SENTENCE = /(?<!\d)[.?]\s+(?=\p{Lu})/u
 /** How far around the date such a word counts, in characters: the same line of an offer. */
