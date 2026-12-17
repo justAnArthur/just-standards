@@ -460,7 +460,7 @@ describe('a site that limits its visitors', () => {
   }, 60_000)
 
   describe('a page that answers 500 or 403, or nothing, is asked for once more before it counts as unread', () => {
-    const titles = async (others: typeof routes, run = new ScanRun({ url, endsAt: performance.now() + 20_000 })) => {
+    const titles = async (others: typeof routes, run = new ScanRun({ url, endsAt: performance.now() + 20_000 }), retryMs = '10') => {
       const titled = (title: string) => () =>
         new Response(`<!doctype html><html lang="en"><head><title>${title}</title></head><body><h1>${title}</h1></body></html>`, HTML)
       const paths = Array.from({ length: 6 }, (_, i) => `/p${i}`)
@@ -473,7 +473,7 @@ describe('a site that limits its visitors', () => {
       const good = { ...routes }
       for (const [path, answer] of Object.entries(others)) routes[path] = async (request, nth) => (await answer(request, nth)) ?? good[path]!(request, nth)
       asked = []
-      const restore = setEnv({ STANDARDS_RETRY_MS: '10' })
+      const restore = setEnv({ STANDARDS_RETRY_MS: retryMs })
       const item = [...(await bundled('seo/titles')).values()].flatMap(pack => pack.entries)[0]!
       try {
         return await inScan(run, () => {
@@ -590,6 +590,33 @@ describe('a site that limits its visitors', () => {
       )
       expect(second).toMatchObject({ state: 'error', asked: 7 })
       expect(second.seconds).toBeLessThan(2)
+    }, 20_000)
+
+    test('the pause before asking again leaves time to ask, in a short scan too', async () => {
+      // the longest pause there is: one and a half times STANDARDS_RETRY_MS, more than the sixth of 12 s there is for all of it
+      const random = spyOn(Math, 'random').mockReturnValue(0.999)
+      try {
+        const result = await titles({ '/p1': once(500) }, new ScanRun({ url, endsAt: performance.now() + 12_000 }), '3000')
+        expect([result.state, times('GET /p1')]).toEqual(['pass', 2])
+        // a wait the site asks for that would leave hardly any: not asked sooner, nor too late to hear the answer
+        const busy = (_: Request, nth: number) => (nth === 1 ? new Response('busy', { status: 503, headers: { 'retry-after': '2' } }) : undefined) as Response
+        await titles({ '/p1': busy }, new ScanRun({ url, endsAt: performance.now() + 14_000 }))
+        expect(times('GET /p1')).toBe(1)
+      } finally {
+        random.mockRestore()
+      }
+    }, 20_000)
+
+    test('a second ask that is given up is ended, so it holds no turn at the site', async () => {
+      const ended = Promise.withResolvers<number>()
+      const started = performance.now()
+      const hangs = (request: Request, nth: number) => {
+        if (nth === 1) return new Response('no', { status: 500 })
+        request.signal.addEventListener('abort', () => ended.resolve(performance.now() - started))
+        return never()
+      }
+      await titles({ '/p1': hangs }, new ScanRun({ url, endsAt: performance.now() + 6000 }))
+      expect(await Promise.race([ended.promise, Bun.sleep(3000).then(() => Infinity)])).toBeLessThan(2500)
     }, 20_000)
 
     test('without a limit, the waits for Retry-After are capped together, not one by one', async () => {
