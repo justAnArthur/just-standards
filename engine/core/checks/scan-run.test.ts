@@ -659,6 +659,27 @@ describe('a site that limits its visitors', () => {
       expect([performance.now() - since < 1000, times('GET /') >= 2]).toEqual([true, true])
     }, 20_000)
 
+    test('a request given up in its wait says so, even when the site was closed to the checker meanwhile', async () => {
+      const run = new ScanRun({ url: `${url}/` })
+      const given = new AbortController()
+      // in the wait: the scanned page is found refused for good, and the caller gives up
+      const over = spyOn(run.backoff, 'over').mockImplementationOnce(async () => {
+        run.backoff.refuse('requests', `GET ${url}/`, { url: `${url}/`, headers: new Headers(), page: true, asked: 2 })
+        await run.backoff.confirm('requests', async () => true)
+        given.abort(new Error('given up'))
+      })
+      try {
+        const asking = inScan(run, () => {
+          checkedSite(url)
+          return get(`${url}/p0`, { signal: given.signal })
+        })
+        await expect(asking).rejects.toThrow('given up')
+        expect(run.backoff.withholds('requests', `GET ${url}/p0`)).toBe(true)
+      } finally {
+        over.mockRestore()
+      }
+    })
+
     test('a check that waits for the answer to an ask that is given up asks for itself', async () => {
       routes = { '/slow': (_, nth) => (nth === 1 ? never() : page()) }
       asked = []

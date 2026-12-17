@@ -325,6 +325,8 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
     let ms: number
     try {
       await backoff?.over(ended)
+      // a wait the caller ended is its own reason, whatever became of the site meanwhile
+      init.signal?.throwIfAborted()
       if (own && backoff?.withholds('requests', read)) {
         noteWithheld(target)
         throw marked(new Withheld(target), 'refused')
