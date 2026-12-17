@@ -438,8 +438,11 @@ const lasting = ({ status, headers }: Response) => status < 500 && !refused(stat
  */
 export const get = (url: string, init: RequestInit = {}) => reading(url, init, false)
 
-/** `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. */
-export const getPage = (url: string) => reading(url, {}, true)
+/**
+ * `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. With
+ * `signal`, which ends it, it is a request of its own: no other check's answer ends with it.
+ */
+export const getPage = (url: string, signal?: AbortSignal) => reading(url, signal ? { signal } : {}, true)
 
 async function reading(url: string, { cache, ...init }: RequestInit, page: boolean) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)
@@ -514,7 +517,7 @@ const withoutCredentials = (headers: RequestInit['headers']) => Object.fromEntri
 async function send(target: string, init: RequestInit) {
   const timeUp = scanRun()?.signal
   const deadline = AbortSignal.timeout(20_000)
-  const signal = timeUp ? AbortSignal.any([deadline, timeUp]) : deadline
+  const signal = AbortSignal.any([deadline, timeUp, init.signal].filter(one => !!one))
   const follows = (init.redirect ?? 'follow') === 'follow'
   const carries = carrier(target)
   let url = target

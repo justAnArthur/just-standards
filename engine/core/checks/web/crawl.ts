@@ -107,9 +107,9 @@ export interface Page {
 const unasked = new WeakMap<Page[], number>()
 
 /** The page, or why it didn't answer; undefined for one a scan doesn't ask for, the home page aside: without it there is no crawl. */
-async function fetchPage(url: string, via: Page['via']): Promise<Page | undefined> {
+async function fetchPage(url: string, via: Page['via'], signal?: AbortSignal): Promise<Page | undefined> {
   try {
-    const response = await (via === 'home' ? getPage(url) : aside(() => getPage(url)))
+    const response = await (via === 'home' ? getPage(url, signal) : aside(() => getPage(url, signal)))
     const sent = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
     if (!sent) await response.body?.cancel()
     return { url, final: response.url || url, status: response.status, headers: response.headers, html: streamed(sent), sent, via }
@@ -204,21 +204,23 @@ async function askAgain(pages: Map<string, Page | undefined>, took: Map<string, 
   const waits = [...pages].flatMap(([url, page]) => {
     if (!page || !momentary(page) || hung.has(page)) return []
     const ms = retryAfterMs(page.headers.get('retry-after')) ?? 0
-    return ms + (took.get(url) ?? 0) <= again.ms ? [{ url, ms }] : []
+    // a wait leaves at least a quarter of the time to ask in
+    return ms + Math.max(took.get(url) ?? 0, again.ms / 4) <= again.ms ? [{ url, ms }] : []
   })
   if (!waits.length) return
   const until = performance.now() + again.ms
   const left = () => until - performance.now()
   try {
-    await pause(Math.min(Math.max(...waits.map(({ ms }) => ms)) || jittered(env().STANDARDS_RETRY_MS), again.ms), signal)
+    // where no page names a wait, ours takes at most half of the time
+    await pause(Math.max(...waits.map(({ ms }) => ms)) || Math.min(jittered(env().STANDARDS_RETRY_MS), again.ms / 2), signal)
     for (const { url } of waits) {
       if (again.vain >= IN_VAIN || signal?.aborted) return
       if ((took.get(url) ?? 0) > left()) continue
       const late = Symbol('late')
       const answered = new AbortController()
       const ended = signal ? AbortSignal.any([signal, answered.signal]) : answered.signal
-      const second = await Promise.race([fetchPage(url, via), pause(left(), ended).then(() => late)])
-      // no timer of it outlives the answer: it would keep the command from ending
+      const second = await Promise.race([fetchPage(url, via, answered.signal), pause(left(), ended).then(() => late)])
+      // no timer outlives the answer, which would keep the command from ending, and no request the time for it, which would keep its turn at the site
       answered.abort()
       if (typeof second === 'symbol') return
       // not asked for, as the site refuses everything by now: the first answer is the one there is

@@ -40,7 +40,7 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   pages found by links did. It is `error` (`refused`, or `unavailable` when nothing refused the checker) and names them, in `standards check` too.
   A page that answers 403, a server error or nothing is asked for once more first, after its `Retry-After`, as long as that gets somewhere. All second
   asks of a crawl together, with their waits, get a sixth of the time the scan has left, or 45 s without a limit: a page whose first answer took longer
-  than what is left isn't asked for again. None is after three that got no page, or after a 429, a challenge or a page that hung. A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
+  than what is left isn't asked for again, and a second answer that comes too late is dropped: the first one counts. None is after three that got no page, or after a 429, a challenge or a page that hung. A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
 - **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
   to. Ask it after the check's requests.
 - **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
