@@ -1,14 +1,15 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser, type Context, type Visit } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { heavyPng } from '../../fixture.ts'
 import modernImages, { formatOf } from './check.ts'
 
 setDefaultTimeout(90_000)
 const available = await browserAvailable('performance/modern-images')
 
-// a real 1×1 WebP, shown at 300 px: modern and not oversized; and the brand PNG, 1024×1024
+// a real 1×1 WebP, shown at 300 px: modern and not oversized; and a heavy PNG, 1024×1024
 const webp = Uint8Array.fromBase64('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==')
-const png = await Bun.file(`${import.meta.dir}/../../../../.github/assets/brand/icon-1024.png`).bytes()
+const png = heavyPng()
 const image = (bytes: Uint8Array, type: string) => () => new Response(bytes, { headers: { 'content-type': type } })
 const shown = (src: string) => html(`<main><h1>Cars</h1><img src="${src}" alt="A car" style="width:300px;height:300px"></main>`)
 

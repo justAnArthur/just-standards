@@ -1,12 +1,13 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { heavyPng } from '../../fixture.ts'
 import { namedIn } from './check.ts'
 
 setDefaultTimeout(60_000)
 const available = await browserAvailable('performance/lcp-image')
 
-const png = await Bun.file(`${import.meta.dir}/../../../../.github/assets/brand/icon-1024.png`).bytes()
+const png = heavyPng()
 const image = () => new Response(png, { headers: { 'content-type': 'image/png' } })
 const hero = (attrs: string) => html(`<main><img src="/hero.png" ${attrs} alt="A car" width="390" height="390"><p>Rent a car.</p></main>`)
 const site = serve({

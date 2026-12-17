@@ -1,12 +1,13 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { heavyPng } from '../../fixture.ts'
 
 setDefaultTimeout(60_000)
 const available = await browserAvailable('performance/page-weight')
 
-// the brand icon, 1024 px and over 400 KB: five of them are a heavy gallery
-const png = await Bun.file(`${import.meta.dir}/../../../../.github/assets/brand/icon-1024.png`).bytes()
+// 1024 px and over 400 KB: five of them are a heavy gallery
+const png = heavyPng()
 const gallery = [1, 2, 3, 4, 5].map(n => `<img src="/g${n}.png" loading="lazy" alt="Car ${n}" width="300" height="300">`).join('')
 const images = Object.fromEntries([1, 2, 3, 4, 5].map(n => [`/g${n}.png`, () => new Response(png, { headers: { 'content-type': 'image/png' } })]))
 const site = serve({
