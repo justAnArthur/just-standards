@@ -38,7 +38,6 @@ packs/nextjs/          no segment config under cacheComponents, next/image, next
 packs/payload/         Payload CMS sites: uploads in object storage, committed migrations, CMS redirects, live preview
 packs/repo/            README from the code, description, homepage, license, .gitignore, no .env, AGENTS.md, .env.example
 packs/architecture/    code grouped into modules, imports through module interfaces with no cycles, a domain glossary (from mattpocock/skills)
-.github/assets/        brand masters (logo, app icon, lockups) and social images
 ```
 
 ## CLI

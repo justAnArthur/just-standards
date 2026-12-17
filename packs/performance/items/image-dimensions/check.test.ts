@@ -1,11 +1,12 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 import { closeBrowser } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { heavyPng } from '../../fixture.ts'
 
 setDefaultTimeout(90_000)
 const available = await browserAvailable('performance/image-dimensions')
 
-const png = await Bun.file(`${import.meta.dir}/../../../../.github/assets/brand/icon-1024.png`).bytes()
+const png = heavyPng()
 const image = () => new Response(png, { headers: { 'content-type': 'image/png' } })
 const css =
   '<style>.w{width:100%;aspect-ratio:1/1}.box{width:200px;height:200px}#logo{width:120px;height:40px}main>img:first-child{width:100%;aspect-ratio:3/2}.fill{position:absolute;inset:0;width:100%;height:100%}</style>'
