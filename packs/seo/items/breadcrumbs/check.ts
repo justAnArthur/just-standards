@@ -1,4 +1,4 @@
-import { type Context, hostOf, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { type Context, documentBase, hostOf, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { htmlPages, isHome, some } from 'just-standards/sdk/seo'
 import { type JsonLdNode, jsonLdNodes, nodesOfType, propertyText, shownOn, visibleText } from 'just-standards/sdk/text'
 
@@ -30,6 +30,7 @@ function listProblem(list: JsonLdNode, page: Page, base: string, text: string) {
   const positions = entries.map(entry => Number(entry.position))
   if (positions.some((position, i) => position !== i + 1)) return `positions are ${positions.join(', ')}, not 1 to ${entries.length} in order`
   const here = new URL(page.final)
+  const from = documentBase(page.html, page.final)
   for (const [i, entry] of entries.entries()) {
     const name = nameOf(entry)
     if (!name) return `item ${i + 1} has no name`
@@ -42,7 +43,7 @@ function listProblem(list: JsonLdNode, page: Page, base: string, text: string) {
     }
     let target: URL
     try {
-      target = new URL(url, page.final)
+      target = new URL(url, from)
     } catch {
       return `item ${i + 1} "${name}" has the URL "${url}", which isn't one`
     }

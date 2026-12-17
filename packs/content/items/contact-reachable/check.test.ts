@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
-import contactReachable, { dialable, problemsOf, unlinkedPhones } from './check.ts'
+import contactReachable, { dialable, followProblem, problemsOf, unlinkedPhones } from './check.ts'
 
 describe('the rules', () => {
   test('dialable tel: links', () => {
@@ -74,4 +74,18 @@ describe('junk: contact links that lead nowhere', () => {
       junk.server.stop(true)
     }
   })
+})
+
+test('a relative contact link is followed where a browser goes: against the <base>, else the page', async () => {
+  const followed = async (head: string, href = 'contact') => {
+    const asked: string[] = []
+    const reach = async (url: string) => void asked.push(url)
+    const problem = await followProblem(html(head, `<footer><a href="${href}">Contact</a></footer>`), 'https://acme.example/services/glass', reach)
+    return problem ?? asked
+  }
+  expect(await followed('<base href="https://acme.example/">')).toEqual(['https://acme.example/contact'])
+  expect(await followed('<base href="../shop/">')).toEqual(['https://acme.example/shop/contact'])
+  expect(await followed('')).toEqual(['https://acme.example/services/contact'])
+  // back to the page itself, whatever the base
+  expect(await followed('<base href="https://acme.example/">', 'services/glass')).toBe('the contact link "services/glass" leads nowhere')
 })

@@ -1,5 +1,5 @@
 id: brand
-version: 6
+version: 7
 title: Brand
 description: 'How a site shows who it is wherever it appears outside the page: favicons and touch icons, the web app manifest and its theme colour.'
 kind: outcome
@@ -10,6 +10,10 @@ items:
   - icons
   - manifest
 changelog:
+  - version: 7
+    date: 2026-12-17
+    change: [fixed-false-positive, tightened]
+    notes: "Relative URLs resolve against the page's <base href> when it has one, as browsers do; they used to resolve against the page's own URL. On a page with a base, the URLs a check reads, and the pages the crawl finds by links, are now the ones a visitor gets: a working link, image or page is no longer reported missing, and a broken one the old address hid is now reported. Nothing changes for pages without a <base href>. Items: icons v4, manifest v4."
   - version: 6
     date: 2026-12-12
     change: fixed-false-positive

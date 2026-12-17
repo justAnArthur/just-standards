@@ -36,6 +36,11 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Changed
 
+- **A page's relative URLs resolve against its `<base href>`, as browsers do.** `crawl`, `outOfIndex`, `linksOf`, `imagesOf`,
+  `alternatesOf`, `localesOf`, the AI judge's links and an expectation's `self` and `follow` used the page's own URL, so
+  links and images of a page with a base read as broken. Keep passing them the page's URL: they read the base
+  themselves. `anchorsOf` still gives every `href` as written, and `switchTarget` takes what the link resolves against.
+  Upgrade step: where a check resolves a URL of a page itself, use `new URL(href, documentBase(html, page.final))`.
 - **In an anonymous scan (`standards scan`), `get` shares identical reads.** The same GET (URL, every header and its
   value) is sent once, and each check gets the answer as a `Response` of its own; a refusal, a 5xx, an error or a body cut
   short is shared with nobody, nor is a text over 5 MB or another body over 1 MB or without a `content-length`. `timed` is
@@ -52,6 +57,9 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Added
 
+- **`documentBase(html, url)`** (`just-standards/sdk`, additive): what a page's relative URLs resolve against, the first
+  `<base>` with an `href` (itself resolved against the page's URL), else that URL; on a preview, a base naming production is
+  the preview's. In a browser probe, pass `documentBase(await page.content(), page.url())` to the in-page function.
 - **`standards scan --max-seconds <n>`** and `maxSeconds` in `scan()`: what hasn't finished by then is `error` with the reason
   `time` and says the scan's time ran out; the whole result still comes, with a hanging browser too. `ScanSummary` lists those items as `unfinished`.
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a

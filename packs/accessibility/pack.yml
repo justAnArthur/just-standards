@@ -1,5 +1,5 @@
 id: accessibility
-version: 10
+version: 11
 strict: true
 title: Accessibility
 description: 'Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core''s rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).'
@@ -30,6 +30,10 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 11
+    date: 2026-12-17
+    change: [fixed-false-positive, tightened]
+    notes: "Relative URLs resolve against the page's <base href> when it has one, as browsers do; they used to resolve against the page's own URL. On a page with a base, the URLs a check reads, and the pages the crawl finds by links, are now the ones a visitor gets: a working link, image or page is no longer reported missing, and a broken one the old address hid is now reported. Nothing changes for pages without a <base href>. Items: alt-text v5, html-lang v8, viewport v7."
   - version: 10
     date: 2026-12-13
     change: fixed-false-positive

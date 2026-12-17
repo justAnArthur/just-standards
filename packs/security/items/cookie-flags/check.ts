@@ -1,4 +1,4 @@
-import { type Context, crawl, get, hostOf, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { type Context, crawl, documentBase, get, hostOf, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { PAGES } from '../../headers.ts'
 
@@ -95,8 +95,9 @@ async function hops(url: string) {
 }
 
 /** Login and account pages the home page links to, on the site's host. */
-async function loginPages(html: string, base: string) {
-  const host = hostOf(base)
+async function loginPages(html: string, page: string) {
+  const host = hostOf(page)
+  const base = documentBase(html, page)
   const links = new Set<string>()
   for (const anchor of await select(html, 'a[href]')) {
     const href = anchor.attrs.href?.trim()

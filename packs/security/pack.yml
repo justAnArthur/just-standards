@@ -1,5 +1,5 @@
 id: security
-version: 15
+version: 16
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -30,6 +30,10 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
+  - version: 16
+    date: 2026-12-17
+    change: [fixed-false-positive, tightened]
+    notes: "Relative URLs resolve against the page's <base href> when it has one, as browsers do; they used to resolve against the page's own URL. On a page with a base, the URLs a check reads, and the pages the crawl finds by links, are now the ones a visitor gets: a working link, image or page is no longer reported missing, and a broken one the old address hid is now reported. tls also reports the relative scripts, images and frames an http:// base sends over http. Nothing changes for pages without a <base href>. Items: cookie-flags v5, csp v8, hardening-headers v5, headers v8, tls v8."
   - version: 15
     date: 2026-12-13
     change: fixed-false-positive

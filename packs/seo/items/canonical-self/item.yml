@@ -1,5 +1,5 @@
 id: canonical-self
-version: 4
+version: 5
 title: A page's canonical names the page itself
 label: canonical
 why: the canonical tells search engines which URL ranks; one naming another page hands that page's ranking away (a layout's canonical to the home page drops every other page from search), and two that differ are both ignored. None is required, since search engines then pick one themselves, so a missing or relative canonical is reported to improve, not failed

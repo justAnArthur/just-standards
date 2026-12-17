@@ -1,6 +1,7 @@
 import { assertValue, get, isPreview, mitigation, reasonOf, refused, wasRetried, whyUnanswered } from '../expect.ts'
 import {
   decode,
+  documentBase,
   jsonLdNodes,
   NESTED,
   nodesOfType,
@@ -63,10 +64,11 @@ async function selectOne(expect: Select, body: string, url: string) {
   // A count alone says nothing about the elements' values.
   if (counted && !expect.attr && !expect.differs_from && !VALUE_KEYS.some(key => expect[key] !== undefined)) return undefined
   const page = expect.visible_text ? { text: await textOf(body) } : undefined
+  const base = expect.self || expect.follow ? documentBase(body, url) : url
   const failures = await Promise.all(
     elements.map(async element => {
       const value = expect.attr ? element.attrs[expect.attr] : element.text
-      const failure = await assertValue(label, value, expect, url, page)
+      const failure = await assertValue(label, value, expect, url, page, base)
       if (failure || !expect.differs_from || !value?.trim()) return failure
       const field = await copied(value, expect.differs_from, body)
       return field && `${label} "${value.trim().slice(0, 60)}" is a copy of ${field}`

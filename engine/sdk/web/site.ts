@@ -1,5 +1,5 @@
 // What checks of a website share: its home page, the links and images of a page, and short evidence.
-import { type Context, decode, get, hostOf, reasonOf, refused, whyUnanswered } from '../../core/checks/index.ts'
+import { type Context, decode, documentBase, get, hostOf, reasonOf, refused, whyUnanswered } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 import { challenged } from './firewall.ts'
 
@@ -157,13 +157,14 @@ function urlOf(written: string, base: string) {
   }
 }
 
-/** The images of a page in document order: each `<img>` and each `<picture>` `<source>`, with the link it sits in. */
+/** The images of the page at `base`, resolved against its `<base>` or that URL, in document order: each `<img>` and each `<picture>` `<source>`, with the link it sits in. */
 export async function imagesOf(html: string, base: string): Promise<Image[]> {
+  const from = documentBase(html, base)
   const images: Image[] = []
   const open: ImageLink[] = []
   const add = (tag: Image['tag'], attrs: Record<string, string>, written: string) => {
     const link = tag === 'img' ? open.at(-1) : undefined
-    const image: Image = { tag, written, src: urlOf(written, base), attrs, ...(link ? { link } : {}) }
+    const image: Image = { tag, written, src: urlOf(written, from), attrs, ...(link ? { link } : {}) }
     images.push(image)
     link?.images.push(image)
   }

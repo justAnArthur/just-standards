@@ -1,5 +1,5 @@
 import type { Page } from 'playwright-core'
-import { clickConsent, consentButtons, type Context, type Outcome, type Visit } from 'just-standards/sdk'
+import { clickConsent, consentButtons, type Context, documentBase, type Outcome, type Visit } from 'just-standards/sdk'
 import type { ComputedStyleOf, DomDocument, DomElement, DomRoot } from 'just-standards/sdk/dom'
 
 declare const document: DomDocument, getComputedStyle: ComputedStyleOf, location: { href: string; origin: string }
@@ -89,11 +89,11 @@ function reopenControl({ selectors, reopen }: { selectors: string[]; reopen: str
 }
 
 /** In the page: a link on the same site to its cookie policy, else to its privacy policy. */
-function policyLink(policy: string) {
+function policyLink({ policy, base }: { policy: string; base: string }) {
   const pattern = new RegExp(policy, 'i')
   const found: { url: string; cookies: boolean }[] = []
   for (const link of document.querySelectorAll('a[href]')) {
-    const url = new URL(link.getAttribute('href') ?? '', location.href)
+    const url = new URL(link.getAttribute('href') ?? '', base)
     if (url.origin !== location.origin) continue
     const text = `${String(link.textContent ?? '')} ${url.pathname}`.toLowerCase()
     if (pattern.test(text)) found.push({ url: url.href, cookies: /cookie/.test(text) })
@@ -118,7 +118,10 @@ export async function probe(page: Page, visit: Visit): Promise<Probe> {
   await page.waitForTimeout(1500)
   const here = await lookFor(page)
   if (here) return { banner: true, accepted: accept.text, found: { label: here, where: new URL(page.url()).pathname } }
-  const policy = await page.evaluate(policyLink, POLICY.source).catch(() => undefined)
+  const policy = await page
+    .content()
+    .then(html => page.evaluate(policyLink, { policy: POLICY.source, base: documentBase(html, page.url()) }))
+    .catch(() => undefined)
   if (!policy) return { banner: true, accepted: accept.text }
   await page.goto(policy, { waitUntil: 'load' }).catch(() => {})
   await page.waitForTimeout(1500)

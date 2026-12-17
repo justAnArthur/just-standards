@@ -1,5 +1,6 @@
 import { connect } from 'node:tls'
 import { type Context, type Outcome, select } from 'just-standards/sdk'
+import { srcsetUrls } from 'just-standards/sdk/site'
 import { isOutcome, paths, sample } from '../../headers.ts'
 
 /** Days a certificate must have left; a short-lived one (Let's Encrypt's 6 days) needs a third of its lifetime instead. */
@@ -66,13 +67,20 @@ const SUBRESOURCES: [string, string][] = [
 ]
 
 /** The `http://` subresources and form targets of a page: what a browser blocks or flags as mixed content on an HTTPS page. */
-export async function mixedContent(html: string) {
+export async function mixedContent(html: string, page: string) {
+  // an http:// <base> on an https page makes every relative subresource one; read as written, since on a preview
+  // `documentBase` is the preview's
+  const written = (await select(html, 'base[href]'))[0]?.attrs.href?.trim() ?? ''
+  const insecure = /^http:\/\//i.test(written) && /^https:/.test(page)
   const found = new Set<string>()
   for (const [selector, attr] of SUBRESOURCES) {
     for (const element of await select(html, selector)) {
       const value = element.attrs[attr] ?? ''
-      const urls = attr === 'srcset' ? value.split(',').map(entry => entry.trim().split(/\s+/)[0] ?? '') : [value.trim()]
-      for (const url of urls) if (/^http:\/\//i.test(url)) found.add(url)
+      const urls = attr === 'srcset' ? srcsetUrls(value) : [value.trim()]
+      for (const url of urls) {
+        if (/^http:\/\//i.test(url)) found.add(url)
+        else if (insecure && url && URL.parse(url, written)?.protocol === 'http:') found.add(new URL(url, written).href)
+      }
     }
   }
   return [...found]
@@ -103,7 +111,7 @@ export async function mixedOnSample(ctx: Pick<Context, 'asset'>): Promise<[strin
   const found: [string, string[]][] = []
   for (const response of responses) {
     if (!response.html) continue
-    const mixed = await mixedContent(response.html)
+    const mixed = await mixedContent(response.html, response.url)
     if (mixed.length) found.push([response.path, mixed])
   }
   return found

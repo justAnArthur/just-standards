@@ -1,5 +1,5 @@
 id: lcp-image
-version: 3
+version: 4
 title: The main image is in the HTML and not lazy-loaded
 label: LCP image
 why: >-

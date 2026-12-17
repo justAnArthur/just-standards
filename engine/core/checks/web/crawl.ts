@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { get, getPage, local, sameUrl, Withheld, whyUnanswered } from '../expect.ts'
 import { aside, runMemory } from '../scan-run.ts'
 import type { CouldntMeasureReason } from '../../workspace/index.ts'
-import { select, streamed } from './html.ts'
+import { documentBase, select, streamed } from './html.ts'
 
 const CHILD_SITEMAPS = 5
 /** Whether a page is listed is answered from the whole sitemap, not the first children. */
@@ -138,7 +138,7 @@ const keyOf = (url: string) => {
 
 /**
  * The site's own page links on a page, without query and fragment. Relative links resolve against where the page ended
- * up; on a preview, links to the preview's origin are spelled as the production URL the crawl asked for, and absolute
+ * up, or its `<base>`; on a preview, links to the preview's origin are spelled as the production URL the crawl asked for, and absolute
  * production links count as the site's.
  */
 async function pageLinks(page: Page, base: string) {
@@ -146,13 +146,14 @@ async function pageLinks(page: Page, base: string) {
   const host = hostOf(local(base))
   const asked = new URL(page.url)
   const landed = new URL(page.final)
+  const from = documentBase(page.html, page.final)
   const links: string[] = []
   for (const anchor of await select(page.html, 'a[href]')) {
     const href = anchor.attrs.href?.trim()
     if (!href || /^(#|mailto:|tel:|javascript:|data:)/i.test(href)) continue
     let url: URL
     try {
-      url = new URL(href, page.final)
+      url = new URL(href, from)
     } catch {
       continue
     }
@@ -310,7 +311,7 @@ export async function outOfIndex(page: Page) {
   const href = canonical?.attrs.href?.trim()
   if (!href) return false
   try {
-    return !sameUrl(new URL(href, page.final).href, page.final)
+    return !sameUrl(new URL(href, documentBase(page.html, page.final)).href, page.final)
   } catch {
     return false
   }

@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { visibleText } from 'just-standards/sdk/text'
 import { htmlPages, isHome, some } from 'just-standards/sdk/seo'
 
@@ -66,7 +66,7 @@ async function cardOf(html: string, url: string, home: boolean) {
   else if (!/^https?:\/\//i.test(ogUrl)) problems.push(`og:url "${ogUrl}" is not an absolute URL`)
   else {
     const canonical = (await select(html, 'link[rel="canonical"]'))[0]?.attrs.href
-    const own = [url, withoutQuery(url), ...(canonical ? [new URL(canonical, url).href] : [])]
+    const own = [url, withoutQuery(url), ...(canonical ? [new URL(canonical, documentBase(html, url)).href] : [])]
     if (!own.some(each => sameUrl(each, ogUrl))) elsewhere = ogUrl
   }
   const type = await contentOf(html, 'meta[property="og:type"]')

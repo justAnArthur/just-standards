@@ -1,5 +1,5 @@
 id: crawlable-links
-version: 2
+version: 3
 title: Links are anchors a crawler can follow
 label: crawlable links
 why: search and AI crawlers find pages by following `<a href>` links to web addresses; a link made by a script (an `<a onclick>`, `href` on a span, a `javascript:` href) is a dead end to them, and the page behind it is found late or never

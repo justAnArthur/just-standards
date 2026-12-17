@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
 import { imagesOf, pool, short, some } from 'just-standards/sdk/site'
@@ -27,7 +27,8 @@ const isPixel = (attrs: Record<string, string>) =>
 const CSS_URL = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^'"()\s]+))\s*\)/gi
 
 /** Background images set inline: `style="background-image: url(/hero.jpg)"`. */
-async function backgrounds(html: string, base: string) {
+async function backgrounds(html: string, page: string) {
+  const base = documentBase(html, page)
   const urls: string[] = []
   for (const element of await select(html, '[style*="url(" i]')) {
     for (const match of (element.attrs.style ?? '').matchAll(CSS_URL)) {

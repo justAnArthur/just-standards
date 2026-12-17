@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome } from 'just-standards/sdk'
 import { refusal } from 'just-standards/sdk/firewall'
 
 const YEAR_S = 31_536_000
@@ -32,12 +32,13 @@ const CODE = /<(?:script|link)\b[^>]*\b(?:src|href)=["']([^"'\s]+)["']/gi
 
 function assetsOf(html: string, page: string) {
   const host = site(new URL(page).hostname)
+  const base = documentBase(html, page)
   const hashed = new Set<string>()
   const plain = new Set<string>()
   for (const [, value] of html.matchAll(/\s(?:src|href)=["']([^"'\s]+)["']/g)) {
     let url: URL
     try {
-      url = new URL((value as string).replaceAll('&amp;', '&'), page)
+      url = new URL((value as string).replaceAll('&amp;', '&'), base)
     } catch {
       continue
     }
@@ -48,7 +49,7 @@ function assetsOf(html: string, page: string) {
   for (const [, value] of html.matchAll(CODE)) {
     let url: URL
     try {
-      url = new URL((value as string).replaceAll('&amp;', '&'), page)
+      url = new URL((value as string).replaceAll('&amp;', '&'), base)
     } catch {
       continue
     }

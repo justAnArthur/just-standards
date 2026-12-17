@@ -1,4 +1,4 @@
-import { ai, type Context, decode, get, type Outcome, pathOf, sameUrl, select, streamed } from 'just-standards/sdk'
+import { ai, type Context, decode, documentBase, get, type Outcome, pathOf, sameUrl, select, streamed } from 'just-standards/sdk'
 import { decoded, homePage, short, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -14,11 +14,12 @@ const NOT_OFFER = /blog|novinky-z|magaz|clan|člán|podmien|terms|privacy|cookie
 /** The home page's links to offer pages on its own host, in document order, at most `OFFERS`. */
 export async function offerPages(html: string, home: string) {
   const host = new URL(home).host
+  const base = documentBase(html, home)
   const found: string[] = []
   for (const link of await select(html, 'a[href]')) {
     let url: URL
     try {
-      url = new URL(link.attrs.href as string, home)
+      url = new URL(link.attrs.href as string, base)
     } catch {
       continue
     }

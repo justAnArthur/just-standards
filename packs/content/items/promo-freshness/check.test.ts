@@ -64,3 +64,7 @@ test('a current offer the judge reads as current passes', async () => {
     await judge.done()
   }
 })
+
+test('a relative offer link resolves against the <base>', async () => {
+  expect(await offerPages('<base href="/shop/"><a href="sale">Sale</a>', 'https://acme.example/en/')).toEqual(['https://acme.example/shop/sale'])
+})

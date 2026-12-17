@@ -1,5 +1,15 @@
 import type { Page } from 'playwright-core'
-import { clickConsent, type ConsentButton, consentButtons, type Context, type Outcome, siteOf, trackingCookie, type Visit } from 'just-standards/sdk'
+import {
+  clickConsent,
+  type ConsentButton,
+  consentButtons,
+  type Context,
+  documentBase,
+  type Outcome,
+  siteOf,
+  trackingCookie,
+  type Visit,
+} from 'just-standards/sdk'
 import { scrollThrough } from 'just-standards/sdk/probe'
 import type { DomDocument } from 'just-standards/sdk/dom'
 
@@ -33,11 +43,11 @@ const trackingCookies = async (page: Page) => {
 }
 
 /** In the page: the first link to another page of the same site, for checking the choice holds past the home page. */
-function innerLink() {
+function innerLink(base: string) {
   for (const link of document.querySelectorAll('a[href]')) {
     const href = link.getAttribute('href') ?? ''
     if (!href || href.startsWith('#') || /^(mailto|tel|javascript):/i.test(href)) continue
-    const url = new URL(href, location.href)
+    const url = new URL(href, base)
     if (url.origin === location.origin && url.href.split('#')[0] !== location.href.split('#')[0]) return url.href
   }
   return undefined
@@ -63,7 +73,7 @@ export async function probe(page: Page, visit: Visit): Promise<Probe> {
     probe.rejected = reject.text
     await page.waitForTimeout(AFTER_CHOICE_MS)
     const seen = new Map((await trackingCookies(page)).map(cookie => [cookie.name, cookie]))
-    const inner = await page.evaluate(innerLink)
+    const inner = await page.evaluate(innerLink, documentBase(await page.content(), page.url()))
     if (inner) {
       await page.goto(inner, { waitUntil: 'load' }).catch(() => {})
       await page.waitForTimeout(AFTER_CHOICE_MS)

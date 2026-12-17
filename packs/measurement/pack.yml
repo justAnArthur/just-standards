@@ -1,5 +1,5 @@
 id: measurement
-version: 4
+version: 5
 strict: true
 title: Measurement
 description: "Whether the owner can see what visitors do on the site: an analytics tool that sends a pageview, after consent where it needs one, and Google tags that start with Consent Mode v2 denied, so Google Ads keeps the EEA conversions it measures. One fix site, the site's tag setup. Checked in a real browser on the home page."
@@ -10,6 +10,10 @@ items:
   - analytics
   - consent-mode
 changelog:
+  - version: 5
+    date: 2026-12-17
+    change: fixed-false-positive
+    notes: "analytics v7: the path of a script @vercel/analytics tagged is read against the page's <base href> when it has one, as the browser loads it; it used to be read against the page's own URL. Nothing changes for pages without a <base href>."
   - version: 4
     date: 2026-12-13
     change: fixed-false-positive

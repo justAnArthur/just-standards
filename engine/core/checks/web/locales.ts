@@ -1,6 +1,6 @@
 // The languages a site declares on its home page, and where each one's home is: `<html lang>`, hreflang and a language
 // switcher's links. Used by the i18n items and by the `multilingual` feature.
-import { select, type Element } from './html.ts'
+import { documentBase, select, type Element } from './html.ts'
 
 export interface Locale {
   /** as declared: `sk`, `en-GB` */
@@ -166,7 +166,8 @@ export function localeHomeOf(url: string, base: string) {
  * goes to that code's path or the site's root, or the code is one of the `known` languages (from `<html lang>` and
  * hreflang). A nav link labelled "IT" to `/it-sluzby` is not a switcher. A site with one host per language links across
  * hosts: a link to another host counts only when one of the `alternates` (the page's hreflang alternates) puts that
- * link's language on that host, so a link labelled "EN" to some other site never does.
+ * link's language on that host, so a link labelled "EN" to some other site never does. `page` is what the link resolves
+ * against: the page's `documentBase`.
  */
 export function switchTarget(link: Element, page: string, base: string, known: string[] = [], alternates: Alternate[] = []) {
   const href = resolveHref(link.attrs.href, page)
@@ -196,11 +197,12 @@ export interface Alternate {
   href: string
 }
 
-/** The hreflang alternates of a page, x-default left out. */
+/** The hreflang alternates of the page at `base`, x-default left out. */
 export async function alternatesOf(html: string, base: string): Promise<Alternate[]> {
   const links = await select(html, 'link[rel="alternate"][hreflang]')
+  const from = documentBase(html, base)
   return links.flatMap(link => {
-    const href = resolveHref(link.attrs.href, base)
+    const href = resolveHref(link.attrs.href, from)
     const code = link.attrs.hreflang?.trim() ?? ''
     return href && code.toLowerCase() !== 'x-default' ? [{ code, href }] : []
   })
@@ -223,8 +225,9 @@ export async function localesOf(url: string, html: string, base = url): Promise<
   const alternates = await alternatesOf(html, url)
   for (const { code, href } of alternates) add(code, href, 'hreflang')
   const known = found.map(locale => locale.language)
+  const from = documentBase(html, url)
   for (const link of await select(html, 'a[href]')) {
-    const target = switchTarget(link, url, base, known, alternates)
+    const target = switchTarget(link, from, base, known, alternates)
     if (target) add(target.code, target.href, 'switcher')
   }
   return found

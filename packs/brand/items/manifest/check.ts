@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, select } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, select } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
 import { homePage } from 'just-standards/sdk/site'
@@ -152,7 +152,7 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   const link = (await select(html, 'link[rel~="manifest"]'))[0]?.attrs.href
   if (!link) return { state: 'fail', evidence: 'the home page has no <link rel="manifest">' }
 
-  const url = new URL(link, home).href
+  const url = new URL(link, documentBase(html, home as string)).href
   let parsed: Manifest
   try {
     const response = await get(url)

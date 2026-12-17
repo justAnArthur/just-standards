@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test'
+import { afterAll, describe, expect, test } from 'bun:test'
 import { html, site } from 'just-standards/sdk/testing/web'
 import internalLinks, { MISSING } from './check.ts'
 
@@ -65,4 +65,23 @@ test('junk: a catch-all route answering 200 for every path fails', async () => {
 
 test('a page without internal links is not applicable, not a pass', async () => {
   expect(await internalLinks(lonely.ctx())).toEqual({ state: 'na', evidence: 'no internal links on 1 pages' })
+})
+
+describe.each([
+  ['an absolute base', (origin: string) => `<base href="${origin}/">`, '/contact'],
+  ['a relative base', () => '<base href="../shop/">', '/shop/contact'],
+  ['no base', () => '', '/services/contact'],
+])('a page with %s', (_, head, target) => {
+  const page = (origin: string) => html(head(origin), links('contact'))
+  const home = html('', links('/services/glass'))
+  const works = site({ '/': home, '/services/glass': page, [target]: html('', links('/')) }, ['/'])
+  const breaks = site({ '/': home, '/services/glass': page }, ['/'])
+  afterAll(() => [works, breaks].forEach(s => s.server.stop(true)))
+
+  test('its relative links are read where a browser goes', async () => {
+    expect(await internalLinks(works.ctx())).toMatchObject({ state: 'pass' })
+    const outcome = await internalLinks(breaks.ctx())
+    expect(outcome.state).toBe('fail')
+    expect(outcome.evidence).toContain(`${target} → 404`)
+  })
 })

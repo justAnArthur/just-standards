@@ -37,3 +37,13 @@ test('junk: "Read more", "Čítať viac" and links with nothing to read fail', a
 test('a page that links only to other sites has no internal link to judge', async () => {
   expect((await linkText(external.ctx())).state).toBe('na')
 })
+
+test('a bare #fragment stays out with a <base> too: a menu or a skip link, though a browser would leave the page', async () => {
+  const based = site({ '/': html('<base href="/shop/">', '<a href="#menu"></a><a href="cars"></a>') }, ['/'])
+  try {
+    const { evidence } = await linkText(based.ctx())
+    expect(evidence).toContain('links with no text to /shop/cars (1 internal links')
+  } finally {
+    based.server.stop(true)
+  }
+})

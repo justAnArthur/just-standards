@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
 import { type Anchor, anchorsOf, decoded, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 import { htmlPages, quote, textNodes } from '../../shared.ts'
@@ -53,7 +53,7 @@ async function offersContact(html: string) {
  * When a page's only way to get in touch is a link to a contact page, that link must lead somewhere: a page on the site
  * that answers 200 and offers a phone, an e-mail or a form. `reach` reads a target once per check.
  */
-export async function followProblem(html: string, base: string, reach: (url: string) => Promise<string | undefined>) {
+export async function followProblem(html: string, page: string, reach: (url: string) => Promise<string | undefined>) {
   const links = await anchorsOf(html)
   const footer = links.filter(link => link.inFooter)
   const own = footer.length > 0 ? footer : links
@@ -61,6 +61,7 @@ export async function followProblem(html: string, base: string, reach: (url: str
   const targets = own.filter(link => !/^(tel|mailto):/i.test(link.href) && isContact(link))
   // the contact page itself: its form or address is the way in
   if (targets.length === 0 || (await offersContact(html))) return undefined
+  const base = documentBase(html, page)
   const problems: string[] = []
   for (const link of targets) {
     let url: URL
@@ -71,7 +72,7 @@ export async function followProblem(html: string, base: string, reach: (url: str
       continue
     }
     url.hash = ''
-    if (!/^https?:$/.test(url.protocol) || url.href === new URL(base).href.replace(/#.*$/, '')) {
+    if (!/^https?:$/.test(url.protocol) || url.href === new URL(page).href.replace(/#.*$/, '')) {
       problems.push(`the contact link ${quote(link.href)} leads nowhere`)
       continue
     }

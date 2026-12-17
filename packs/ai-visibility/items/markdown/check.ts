@@ -1,4 +1,4 @@
-import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { type Context, documentBase, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
 import { sniff } from 'just-standards/sdk/image'
 import { htmlPages, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
@@ -68,8 +68,10 @@ type Twin = { url: string; via: 'negotiated' | 'advertised' | '.md'; response: R
 async function advertised(page: Page) {
   const tag = (await select(page.html, 'link[rel~="alternate" i][type^="text/markdown" i]'))[0]?.attrs.href
   const header = page.headers.get('link')?.match(/<([^>]+)>[^,]*rel="?[^",]*alternate[^",]*"?[^,]*type="?text\/markdown/i)?.[1]
+  // a tag's href is the document's, a header's the response's
+  const base = tag === undefined ? page.final : documentBase(page.html, page.final)
   const href = tag ?? header
-  return href ? new URL(href, page.final).href : undefined
+  return href ? new URL(href, base).href : undefined
 }
 
 /** llmstxt.org's convention: the page's URL with `.md` appended, `index.md` for a URL ending in `/`. */
