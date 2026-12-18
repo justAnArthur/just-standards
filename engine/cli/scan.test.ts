@@ -5,7 +5,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
-import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks } from '../core/workspace/index.ts'
+import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks, SiteTiming } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
@@ -42,10 +42,12 @@ function shapeOf(values: Json[]): Shape {
 /**
  * Where `value` leaves the sample's shape: a key it lacks or adds, a type it changes. A finding's `basis` is the item's
  * typed basis, whose optional fields (a source's `section`, a practice's `references`) a sample may not show: it is held
- * to the `Basis` schema instead.
+ * to the `Basis` schema instead. So is `site_timing` to `SiteTiming`: a median is absent where nothing was timed, which one
+ * sample can't show.
  */
 function mismatches(value: Json, shape: Shape, at = '$'): string[] {
   if (/\.basis$/.test(at)) return Basis.safeParse(value).success ? [] : [`${at} is not a Basis`]
+  if (at === '$.site_timing') return SiteTiming.safeParse(value).success ? [] : [`${at} is not a SiteTiming`]
   const type = typeOf(value)
   if (!shape.types.has(type)) return [`${at} is ${type}, the sample has ${[...shape.types].join(' or ')}`]
   if (type === 'object' && shape.keys) {
