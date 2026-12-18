@@ -50,7 +50,7 @@ engine/contract/        the frozen v1 result of `standards scan --json` (sample-
 engine/sdk/             the public API packs import as just-standards/sdk: web/ (pages, links, text, images), code/ (checkouts, Next.js, Payload, npm); testing/ holds fixtures for pack tests; package.json exports each by its subpath
 packs/<pack>/           the built-in, generic packs: pack.yml, notes.md, items/<item>/{item.yml, recipe.md, check.ts, check.test.ts}
 apps/runner/            just-standards-runner: connects a user's machine to the hosted app and runs its fixes and check runs there with the user's Claude Code
-.github/                workflows, the banner, brand assets
+.github/                workflows, the banner
 ```
 
 ## Rules

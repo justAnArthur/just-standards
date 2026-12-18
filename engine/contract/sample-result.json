@@ -1581,5 +1581,19 @@
     "not_met": "not met",
     "manual": "needs a manual review",
     "couldnt_measure": "couldn't measure"
+  },
+  "site_timing": {
+    "requests": {
+      "answered": 38,
+      "median_ms": 420,
+      "timed_out": 0,
+      "dropped": 0
+    },
+    "page_loads": {
+      "loaded": 6,
+      "median_ms": 2900,
+      "timed_out": 0,
+      "dropped": 0
+    }
   }
 }

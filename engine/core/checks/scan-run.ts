@@ -2,7 +2,7 @@
 // the site, and the quiet its timings need. `standards check`, a preview's re-checks and a watch run outside a scan, where
 // there is none of it: every read is asked for again.
 import { AsyncLocalStorage } from 'node:async_hooks'
-import type { Outcome } from '../workspace/index.ts'
+import type { Outcome, SiteTiming } from '../workspace/index.ts'
 import { env } from '../env/index.ts'
 import { SharedAnswers } from './answers.ts'
 
@@ -10,6 +10,8 @@ export class ScanRun {
   readonly answers = new SharedAnswers()
   readonly quiet = new Quiet()
   readonly backoff: Backoff
+  /** How the scanned site answered: what tells a slow site from the scan's own time limit. */
+  readonly site = new SiteTimes()
   /**
    * Fires when the scan's time is up; never when it has no limit. Always there, so a program a check starts runs in a group
    * of its own (`supervised`), which `killGroups` reaches when the scan's command is stopped.
@@ -22,6 +24,74 @@ export class ScanRun {
     this.signal = signal
     this.endsAt = endsAt
     this.backoff = new Backoff(url, signal, endsAt)
+  }
+}
+
+/** The middle of `values`, rounded to a millisecond; undefined when there are none. */
+const median = (values: number[]) => {
+  if (!values.length) return undefined
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = sorted.length / 2
+  return Math.round(sorted.length % 2 ? sorted[Math.floor(middle)]! : (sorted[middle - 1]! + sorted[middle]!) / 2)
+}
+
+/**
+ * How the scanned site answered one scan (`SiteTiming`): the checker's requests to it, timed from sending to the headers,
+ * and the browser's loads of its pages, timed to the load event; and what got no answer in time, or whose connection the site
+ * dropped. What the scan's own time
+ * limit cut short is the caller's to leave out: it says nothing about the site.
+ */
+export class SiteTimes {
+  #requests: number[] = []
+  #requestsTimedOut = 0
+  #requestsDropped = 0
+  #loads: number[] = []
+  #loadsTimedOut = 0
+  #loadsDropped = 0
+
+  answered(ms: number) {
+    this.#requests.push(ms)
+  }
+
+  timedOut() {
+    this.#requestsTimedOut++
+  }
+
+  /** A request whose connection the site closed, reset or refused. */
+  dropped() {
+    this.#requestsDropped++
+  }
+
+  loaded(ms: number) {
+    this.#loads.push(ms)
+  }
+
+  loadTimedOut() {
+    this.#loadsTimedOut++
+  }
+
+  /** A page load whose connection the site closed, reset or refused. */
+  loadDropped() {
+    this.#loadsDropped++
+  }
+
+  get timing(): SiteTiming {
+    const requestsMedian = median(this.#requests)
+    const loadsMedian = median(this.#loads)
+    return {
+      requests: {
+        answered: this.#requests.length,
+        ...(requestsMedian === undefined ? {} : { median_ms: requestsMedian }),
+        timed_out: this.#requestsTimedOut,
+        dropped: this.#requestsDropped,
+      },
+      page_loads: {
+        loaded: this.#loads.length,
+        ...(loadsMedian === undefined ? {} : { median_ms: loadsMedian }),
+        timed_out: this.#loadsTimedOut,
+        dropped: this.#loadsDropped,
+      },
+    }
   }
 }
 

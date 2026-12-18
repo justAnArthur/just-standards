@@ -13,7 +13,7 @@ Ours, not GitHub's: who signs up and pays, owning its **Sites**, the **Packs** a
 _Avoid_: GitHub account (for ours), business (for the org), tenant, workspace
 
 **Asset**:
-One thing a **Business** runs and is checked: a website, a web app or a repo.
+One thing a **Business** runs and is checked: a website, a web app, a repo, or a newsletter (by the domain it sends from).
 _Avoid_: site (for all kinds), project, target
 
 **Site**:
@@ -97,6 +97,10 @@ _Avoid_: allowlist, ignore file
 **Waiver**:
 A **Business**'s recorded decision that a **Cell** doesn't apply, with a reason and an expiry.
 _Avoid_: exception, ignore, skip
+
+**Setting**:
+What an **Asset** tells one **Item**'s **Check** that the check can't read from the asset itself, such as a sending domain's DKIM selectors, held to the schema the item declares. Never a way to pass a check: a cell that shouldn't be checked gets a **Waiver**.
+_Avoid_: config, option, parameter
 
 **Shortcut**:
 A change that makes a symptom, a check or a request go away while its cause stays, or that skips a safety the work needs: patching the wrong layer, failing open, silencing a signal, an unsafe operation, and the other classes in `engine/core/shortcuts/taxonomy.ts`. Its class, not the reviewer, decides whether it blocks a merge.

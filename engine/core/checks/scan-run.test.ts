@@ -2,6 +2,7 @@
 // timings and a time limit. `standards check` has none of it.
 import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
@@ -1108,4 +1109,73 @@ await scan('${url}', { packs: await loadPacks([process.argv[2]]), maxSeconds: 40
     await proc.exited
     expect(performance.now() - started).toBeLessThan(25_000)
   }, 60_000)
+})
+
+describe('how the site answered', () => {
+  const slowly = async () => {
+    await Bun.sleep(300)
+    return page()
+  }
+
+  test('each request to the site is timed from when it was sent to its headers, and each page load to its load event', async () => {
+    routes = { '/': slowly, '/slow': slowly }
+    const packs = await packOf({
+      a: { script: "return pass((await get(at('/slow?a'))).status)" },
+      b: { script: "return pass((await get(at('/slow?b'))).status)" },
+      ...(hasBrowser ? { tab: { check: '{ kind: browser, pages: [/slow], viewport: mobile, expect: [{ console: {} }] }' } } : {}),
+    })
+    const { site_timing } = await scan(url, { packs, ...free, maxSeconds: 60 })
+    expect(site_timing.requests.answered).toBeGreaterThanOrEqual(2)
+    expect(site_timing.requests.median_ms).toBeGreaterThanOrEqual(280)
+    expect(site_timing.requests.timed_out).toBe(0)
+    if (hasBrowser) {
+      expect(site_timing.page_loads.loaded).toBeGreaterThanOrEqual(1)
+      expect(site_timing.page_loads.median_ms).toBeGreaterThanOrEqual(280)
+    }
+    expect(site_timing.page_loads.timed_out).toBe(0)
+  }, 60_000)
+
+  test("a request the site doesn't answer in 20 s timed out: the site's slowness", async () => {
+    routes = { '/never': never }
+    const packs = await packOf({ wait: { script: "await get(at('/never')).catch(() => {})\n  return pass('asked')" } })
+    const { site_timing } = await scan(url, { packs, ...free })
+    expect(site_timing.requests.timed_out).toBe(1)
+  }, 40_000)
+
+  test('a site that closes every connection dropped each request and page load: it stopped answering', async () => {
+    const closing = createServer(socket => socket.destroy()).listen(0, '127.0.0.1')
+    await new Promise(resolve => closing.once('listening', resolve))
+    const at = `http://localhost:${(closing.address() as AddressInfo).port}`
+    try {
+      const packs = await packOf({
+        a: { script: "await get(at('/a')).catch(() => {})\n  return pass('asked')" },
+        ...(hasBrowser ? { tab: { check: '{ kind: browser, pages: [/], viewport: mobile, expect: [{ console: {} }] }' } } : {}),
+      })
+      const { site_timing } = await scan(at, { packs, ...free, maxSeconds: 60 })
+      expect(site_timing.requests.dropped).toBeGreaterThanOrEqual(1)
+      expect(site_timing.requests.answered).toBe(0)
+      expect(site_timing.requests.timed_out).toBe(0)
+      if (hasBrowser) expect(site_timing.page_loads.dropped).toBeGreaterThanOrEqual(1)
+    } finally {
+      closing.close()
+    }
+  }, 60_000)
+
+  test("what the scan's own time limit cut short timed nothing out: that is our limit, not the site", async () => {
+    routes = { '/hangs': never }
+    const packs = await packOf({
+      a: { script: "return pass((await get(at('/hangs?a'))).status)" },
+      ...(hasBrowser ? { tab: { check: '{ kind: browser, pages: [/hangs], viewport: mobile, expect: [{ console: {} }] }' } } : {}),
+    })
+    const { site_timing } = await scan(url, { packs, ...free, maxSeconds: 2 })
+    expect(site_timing.requests).toMatchObject({ timed_out: 0, dropped: 0 })
+    expect(site_timing.page_loads).toMatchObject({ timed_out: 0, dropped: 0 })
+  }, 30_000)
+
+  test('a scan that timed nothing has no medians, never a 0', async () => {
+    const packs = await packOf({ done: { script: "return pass('done')" } })
+    const { site_timing } = await scan(url, { packs, ...free, maxSeconds: 0 })
+    expect(site_timing.requests).not.toHaveProperty('median_ms')
+    expect(site_timing.page_loads).toEqual({ loaded: 0, timed_out: 0, dropped: 0 })
+  })
 })

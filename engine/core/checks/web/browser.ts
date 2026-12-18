@@ -46,6 +46,8 @@ const SETTLE_MS = 1000
 /** A visit that takes longer (a page that never stops, a probe that hangs) is cut off: its context is closed. */
 const VISIT_TIMEOUT_MS = 90_000
 const CUT = 'cut off after'
+/** Chromium's words for a page load whose connection the site closed, reset or refused, or that came back empty. */
+const DROPPED_LOAD = /net::ERR_(CONNECTION_(CLOSED|RESET|REFUSED|ABORTED)|EMPTY_RESPONSE|SOCKET_NOT_CONNECTED)\b/
 const CLOSE_TIMEOUT_MS = 5000
 /** Of a request's body, what a visit keeps. */
 const MAX_BODY_CHARS = 4096
@@ -782,7 +784,16 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           if (withheld()) return skipped
         }
         deadline = setTimeout(() => cutOff(`${CUT} ${VISIT_TIMEOUT_MS / 1000} s`), VISIT_TIMEOUT_MS)
-        const response = await page.goto(url, { waitUntil: 'load', timeout: GOTO_TIMEOUT_MS })
+        // the scanned site's load, timed for how it answered the scan (SiteTimes); a page cut off by the scan's end is neither
+        const timing = run?.backoff.covers(url) ? run.site : undefined
+        const loading = performance.now()
+        const response = await page.goto(url, { waitUntil: 'load', timeout: GOTO_TIMEOUT_MS }).catch(error => {
+          if (timing && !cut && !signal?.aborted) {
+            if ((error as Error).name === 'TimeoutError') timing.loadTimedOut()
+            else if (DROPPED_LOAD.test((error as Error).message)) timing.loadDropped()
+          }
+          throw error
+        })
         loaded?.()
         result.status = response?.status() ?? 0
         result.final = clean(page.url())
@@ -791,6 +802,8 @@ async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway 
           result.guarded = true
           return result
         }
+        // the guard's own refusal is no answer of the site's
+        timing?.loaded(performance.now() - loading)
         const challenger = challengedBy({ get: (name: string) => headers[name] ?? null })
         if (challenger) {
           result.challenged = challenger
