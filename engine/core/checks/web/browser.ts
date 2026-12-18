@@ -106,6 +106,9 @@ function candidates(): LaunchOptions[] {
   return [...(chromium ? [{ executablePath: chromium }] : []), {}, ...installed().map(executablePath => ({ executablePath })), { channel: 'chrome' }]
 }
 
+/** `text` with the files and folders it names left out: an error of launching names this machine's. */
+export const withoutPaths = (text: string) => text.replace(/(?:[A-Za-z]:)?(?:~|\.{1,2})?[\\/](?:[^\s\\/:;'"()]+[\\/])*[^\s\\/:;'"()]*/g, 'a path here')
+
 let launched: Promise<Browser> | undefined
 let working: LaunchOptions | undefined
 
@@ -130,15 +133,26 @@ async function launch() {
   const guarded = await guardOptions()
   const guard = { ...guarded, args: [...(guarded.args ?? []), ONE_PROCESS] }
   // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
-  if (working) return chromium.launch({ ...working, ...guard, env: hostEnv(), headless: true })
   const tried: string[] = []
-  for (const options of candidates()) {
+  // what each is, by name: the paths of this machine go into no result
+  const named = (options: LaunchOptions) =>
+    options === working
+      ? 'the one that worked before'
+      : options.executablePath === env().STANDARDS_CHROMIUM && options.executablePath
+        ? 'STANDARDS_CHROMIUM'
+        : options.executablePath
+          ? 'a build another Playwright left'
+          : options.channel
+            ? 'Google Chrome'
+            : "playwright-core's own build"
+  // the one that worked before first; should it fail now, the others
+  for (const options of working ? [working, ...candidates()] : candidates()) {
     try {
       const browser = await chromium.launch({ ...options, ...guard, env: hostEnv(), headless: true })
       working = options
       return browser
     } catch (error) {
-      tried.push(`${options.executablePath ?? options.channel ?? 'bundled'}: ${(error as Error).message.split('\n')[0]}`)
+      tried.push(`${named(options)}: ${withoutPaths((error as Error).message.split('\n')[0]!)}`)
     }
   }
   throw new Error(
@@ -424,9 +438,13 @@ export type Capture = { written: true; path: string } | { written: false; reason
 export async function capture(url: string, viewport: Viewport, path: string, signal?: AbortSignal): Promise<Capture> {
   // an earlier picture at `path` would pass for this one when nothing is written
   await rm(path, { force: true })
-  const visiting = visit(url, { viewport, signal, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  // no Chromium to take it with is no picture, said as such: what the scan reads goes on without one
+  const visiting = visit(url, { viewport, signal, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) }).catch((error: Error) => ({
+    launch: withoutPaths(error.message),
+  }))
   // a browser that hangs while it starts has no page to close: the visit isn't waited for then
   const seen = await (signal ? Promise.race([visiting, fired(signal)]) : visiting)
+  if (seen && 'launch' in seen) return { written: false, reason: seen.launch }
   if (!seen) return { written: false, reason: STOPPED }
   if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
   if (seen.error) return { written: false, reason: seen.error }

@@ -1,8 +1,9 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { canLaunch, capture, closeBrowser, sharedBrowser, visit } from './browser.ts'
+import { chromium } from 'playwright-core'
+import { canLaunch, capture, closeBrowser, sharedBrowser, visit, withoutPaths } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
@@ -223,6 +224,37 @@ describe.skipIf(!available)('capture', () => {
       expect(shot).toEqual({ written: false, reason: expect.stringMatching(/^stopped: its time ran out/) })
       expect(await Bun.file(stale).exists()).toBe(false)
     } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('where no Chromium can be launched', () => {
+  const at = (where: string) => `browserType.launch: Executable doesn't exist at ${where}`
+  const paths = [
+    '/home/me/.cache/ms-playwright/chromium-1/chrome',
+    '/Users/me/Library/Caches/ms-playwright/x',
+    'C:\\Users\\me\\AppData\\chrome.exe',
+    '~/bin/chromium',
+  ]
+
+  test('what it says names no file or folder of this machine', () => {
+    for (const path of paths) expect([path, withoutPaths(at(path))]).toEqual([path, "browserType.launch: Executable doesn't exist at a path here"])
+    expect(withoutPaths('no Chromium: try `bunx playwright-core install`')).toBe('no Chromium: try `bunx playwright-core install`')
+  })
+
+  test("a screenshot is none, and says why without this machine's paths; a check is an error that says the same", async () => {
+    await closeBrowser()
+    const launch = spyOn(chromium, 'launch').mockImplementation(() => Promise.reject(new Error(at(paths[0]!))))
+    const dir = await mkdtemp(join(tmpdir(), 'standards-no-chromium-'))
+    try {
+      const shot = await capture('http://localhost:9/', 'desktop', join(dir, 'desktop.jpg'))
+      expect(shot).toEqual({ written: false, reason: expect.stringContaining('no Chromium could be launched') })
+      expect([JSON.stringify(shot).includes('/home/me'), JSON.stringify(shot).includes('a path here')]).toEqual([false, true])
+      await expect(visit('http://localhost:9/', { viewport: 'desktop' })).rejects.toThrow(/^no Chromium could be launched[^/]*$/)
+    } finally {
+      launch.mockRestore()
+      await closeBrowser()
       await rm(dir, { recursive: true, force: true })
     }
   })
