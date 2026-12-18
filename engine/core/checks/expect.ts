@@ -298,8 +298,18 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
       }
       await paced(origin)
       const started = performance.now()
-      response = await send(target, init)
+      try {
+        response = await send(target, init)
+      } catch (error) {
+        // the site's own doing, never the scan's time running out
+        if (backoff && !run?.signal?.aborted) {
+          if ((error as { name?: string }).name === 'TimeoutError') run!.site.timedOut()
+          else if (dropped(error)) run!.site.dropped()
+        }
+        throw error
+      }
       ms = performance.now() - started
+      if (backoff) run!.site.answered(ms)
     } finally {
       release()
     }
@@ -334,6 +344,19 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
     await response.body?.cancel()
     await pause(backoffOf(response), run?.signal)
   }
+}
+
+/** What a connection the site closed, reset or refused fails with: the site's server, never our resolver or the guard. */
+const DROPPED = new Set(['ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'EPIPE', 'ConnectionClosed', 'ConnectionRefused'])
+
+/** Whether a request failed because the site closed, reset or refused its connection (an error's `cause` followed). */
+function dropped(error: unknown) {
+  if (whyUnanswered(error) !== 'unavailable') return false
+  for (let depth = 0; depth < 5 && typeof error === 'object' && error !== null; depth++) {
+    if (DROPPED.has(String((error as { code?: unknown }).code))) return true
+    error = (error as { cause?: unknown }).cause
+  }
+  return false
 }
 
 /** Errors `get` and `timed` threw for a request the site didn't answer for, with why (`whyUnanswered`). */

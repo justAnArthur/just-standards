@@ -717,6 +717,26 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
 export const CouldntMeasureReason = z.enum(['budget', 'refused', 'unavailable', 'prerequisite', 'error', 'time'])
 export type CouldntMeasureReason = z.infer<typeof CouldntMeasureReason>
 
+const tally = z.number().int().nonnegative()
+
+/**
+ * How the scanned site answered one scan, as the scan timed it: what a host needs to tell a slow site, or one that stopped
+ * answering, from the scan's own time limit when it ran out. `requests` are the checker's own requests to the scanned
+ * page's host (exactly that host): each timed from when it was sent to its response's headers, redirects included, never
+ * its wait in the scan's queue, one count for each time it was asked; `timed_out`, those with no response within the
+ * 20 s a request gets, which counts our own address lookup and any redirect to another host too; `dropped`, those whose
+ * connection was closed or reset (or refused, seen only when the private-address guard's proxy is off). `page_loads`
+ * are the browser's loads of that host's pages, each timed to the page's load event, which waits for its files, third
+ * parties' included; `timed_out`, those that didn't reach it in 30 s; `dropped`, as for requests. A median is absent
+ * when nothing was timed. What the scan's own time limit cut short, and what the guard refused, is in none of them.
+ * Strict, as the v1 result is: a key added to it later is a breaking change for strict readers.
+ */
+export const SiteTiming = z.strictObject({
+  requests: z.strictObject({ answered: tally, median_ms: tally.optional(), timed_out: tally, dropped: tally }),
+  page_loads: z.strictObject({ loaded: tally, median_ms: tally.optional(), timed_out: tally, dropped: tally }),
+})
+export type SiteTiming = z.infer<typeof SiteTiming>
+
 /**
  * Why a result is what it is, where its state alone doesn't say: for an `error`, why it couldn't be measured
  * (CouldntMeasureReason); `jurisdiction`, an `na` because the item's jurisdiction wasn't detected on the site.

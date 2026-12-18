@@ -2,7 +2,7 @@
 // first, each result handed on as it lands. Items that load pages in a browser run beside the others, each lane fastest
 // first and held to its own limit at the site. With a time limit, what hasn't finished by then couldn't be measured. AI-judged items (`cost: model`) run on Haiku 5.5 within the daily AI budget;
 // once it is spent they return `error` with the reason `budget`, and the rest still runs.
-import { type Asset, BUNDLED_PACKS, type Business, type LoadedItem, type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
+import { type Asset, BUNDLED_PACKS, type Business, type LoadedItem, type LoadedPack, loadPacks, type Result, type SiteTiming } from '../workspace/index.ts'
 import { type AiBudget, budgetFromEnv } from './budget.ts'
 import { type CellState, checkCell, resultFor, type Tally, tally } from './cells.ts'
 import { jurisdictionOf, type JurisdictionFound } from './features.ts'
@@ -66,6 +66,8 @@ export interface ScanSummary {
   paused: string[]
   /** items that hadn't finished when the scan's time ran out */
   unfinished: string[]
+  /** how the site answered this scan: what tells a slow site from the scan's own time limit */
+  site_timing: SiteTiming
   jurisdiction?: JurisdictionFound
   results: Result[]
 }
@@ -178,6 +180,7 @@ async function scanWithin(limit: ReturnType<typeof timeLimit> | undefined, url: 
     manual,
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
     unfinished,
+    site_timing: run.site.timing,
     ...(jurisdiction ? { jurisdiction } : {}),
     results,
   }

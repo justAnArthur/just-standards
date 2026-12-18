@@ -29,6 +29,16 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
+- `site_timing` (additive to v1, optional): how the site answered the scan, as the scan timed it, so a host can tell a slow
+  site, or one that stopped answering, from the scan's own time limit when it ran out. `requests`: the checker's own
+  requests to the scanned page's host, `answered` with their `median_ms` from sending to the response's headers (never the
+  wait in the scan's queue), `timed_out`, those with no response within 20 s (our address lookup and redirects to other
+  hosts included, so no proof of the site's slowness alone), and `dropped`, those whose connection was closed or reset.
+  `page_loads`: the browser's loads of that host's pages, `loaded` with their `median_ms` to the load event (which waits
+  for third parties too), `timed_out`, those that didn't reach it in 30 s, and `dropped`, as for requests. A median is
+  absent when nothing was timed. What the scan's own time limit cut short, and what the private-address guard refused, is
+  in none of them. A refused connection counts as dropped only with the guard's proxy off. `SiteTiming` in
+  `just-standards/schema` is its zod schema; this sample predates it.
 - `not_applicable`: items that don't apply to this site, with the reason.
 - `states`: the words to show for each state. Never "compliant", "certified" or "guaranteed".
 
