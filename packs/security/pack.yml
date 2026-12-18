@@ -1,5 +1,5 @@
 id: security
-version: 15
+version: 16
 title: Security
 description: 'What a public site''s responses give away or leave open, read from the outside like a scanner would: files that should never be served, the browser''s protections in the headers, cookie flags, version banners, a domain registration about to lapse. exposed-files comes last, and the pack is best listed last in a business: its probes for /.env look like a scan, and a firewall that challenges scanners (Vercel''s, on the avis sites, for about ten minutes) then answers every later request of the run with a challenge, which those checks report as errors.'
 kind: outcome
@@ -30,6 +30,10 @@ items:
   - { id: legacy-tls, since: 9 }
   - { id: caa, since: 9 }
 changelog:
+  - version: 16
+    date: 2026-12-17
+    change: tightened
+    notes: "email-auth v7 also checks a newsletter asset: its URL's host is the domain its mail is sent from, held to the same SPF and DMARC. A sending subdomain needs an SPF of its own: the organizational domain's SPF stands in only for a site's subdomain, which sends no mail. Websites and web apps are checked as before."
   - version: 15
     date: 2026-12-13
     change: fixed-false-positive

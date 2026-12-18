@@ -1,6 +1,6 @@
 {
   "name": "just-standards",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "description": "Standards as packs of checks and fixes, with Claude Code as the fixer. Packs can live in any repo and import the SDK.",
   "keywords": [
     "standards",
@@ -88,6 +88,7 @@
     "./sdk/seo": "./engine/sdk/web/seo.ts",
     "./sdk/site": "./engine/sdk/web/site.ts",
     "./sdk/text": "./engine/sdk/web/text.ts",
+    "./sdk/tools": "./engine/sdk/web/tools.ts",
     "./sdk/*": "./engine/sdk/*.ts"
   },
   "packageManager": "bun@1.4.5"

@@ -2,7 +2,7 @@
 // several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
 // (`just-standards/report`), with or without Bun.
 import { z } from 'zod'
-import { Area, Basis, type CouldntMeasureReason, Interval, Severity } from 'just-standards/schema'
+import { Area, Basis, type CouldntMeasureReason, Interval, Severity, type SiteTiming } from 'just-standards/schema'
 
 /** The standard a result is checked against: fixed at v1 until releases. */
 const STANDARD = 'v1'
@@ -118,6 +118,8 @@ export interface ScanReport {
   findings: Finding[]
   not_applicable: NotApplicable[]
   states: Record<FindingState, string>
+  /** How the site answered this one scan (additive to v1, optional): what tells a slow site from the scan's own time limit. None in a joined result. */
+  site_timing?: SiteTiming
   coverage?: Coverage
 }
 
@@ -156,11 +158,13 @@ export interface Parts {
   jurisdiction: ScanReport['jurisdiction']
   findings: Finding[]
   not_applicable: NotApplicable[]
+  /** a scan's own timing of the site; a joined result has none */
+  site_timing?: SiteTiming
   coverage?: Coverage
 }
 
 /** The v1 result of these findings: sorted, counted and labelled as the contract says. */
-export function assemble({ url, checked_at, until = checked_at, jurisdiction, coverage, ...parts }: Parts): ScanReport {
+export function assemble({ url, checked_at, until = checked_at, jurisdiction, site_timing, coverage, ...parts }: Parts): ScanReport {
   const findings = parts.findings.toSorted(
     (a, b) =>
       areaRank(a.area) - areaRank(b.area) ||
@@ -184,6 +188,7 @@ export function assemble({ url, checked_at, until = checked_at, jurisdiction, co
     findings,
     not_applicable,
     states: STATES,
+    ...(site_timing ? { site_timing } : {}),
     ...(coverage ? { coverage } : {}),
   }
 }
@@ -280,7 +285,8 @@ const saysVersions = ({ coverage }: ScanReport) =>
  *
  * What the whole-result fields then mean: `checked_at` is the oldest date in it, so nothing here is older than it says;
  * the label names both days when they differ, and says "partly checked" while something isn't checked yet; `summary` and
- * `areas` count the findings in it, whatever their dates.
+ * `areas` count the findings in it, whatever their dates. It has no `site_timing`: each scan timed only what it ran, so none
+ * of their timings is the joined result's, nor would a sum or a median of them be.
  *
  * Throws JoinError for results that can't be joined: none, of different sites, not of this contract or standard,
  * a full scan's without `coverage` newer than one with it, or with a date that can't be read or is later than `now` by more than five minutes, which would win over every result until then.

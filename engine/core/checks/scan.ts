@@ -7,7 +7,17 @@
 // one implies or is implied by run with it, and the check of whether the site can be reached runs when the site refused
 // any. What a check reads (the crawl, the home page's features and jurisdiction, a visit) is read when the first check
 // asks for it and shared from then on (`runMemory`), so an item alone reads what it would read beside all the others.
-import { type Asset, BUNDLED_PACKS, type Business, type Interval, type LoadedItem, type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
+import {
+  type Asset,
+  BUNDLED_PACKS,
+  type Business,
+  type Interval,
+  type LoadedItem,
+  type LoadedPack,
+  loadPacks,
+  type Result,
+  type SiteTiming,
+} from '../workspace/index.ts'
 import { type AiBudget, budgetFromEnv } from './budget.ts'
 import { type CellState, checkCell, resultFor, SelectionError, type Tally, tally } from './cells.ts'
 import { checkedSite } from './expect.ts'
@@ -146,6 +156,8 @@ export interface ScanSummary {
   paused: string[]
   /** items that hadn't finished when the scan's time ran out */
   unfinished: string[]
+  /** how the site answered this scan: what tells a slow site from the scan's own time limit */
+  site_timing: SiteTiming
   jurisdiction?: JurisdictionFound
   /** the v1 result says what it covers: a partial scan, or one asked to */
   coverage?: true
@@ -282,6 +294,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
     manual,
     paused: results.filter(result => result.reason === 'budget').map(result => result.item),
     unfinished,
+    site_timing: run.site.timing,
     ...(jurisdiction ? { jurisdiction } : {}),
     ...(partial || options.coverage ? { coverage: true as const } : {}),
     results,

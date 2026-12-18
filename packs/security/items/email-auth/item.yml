@@ -1,13 +1,14 @@
 id: email-auth
-version: 6
+version: 7
 title: A strict SPF and an enforcing DMARC on the domain
 label: SPF + DMARC
 why: >-
   booking confirmations land in the inbox instead of spam, and nobody can send mail as the domain; Gmail and Yahoo reject
   bulk mail without them. An SPF of ?all or +all, or one over 10 DNS lookups, protects nothing, and a DMARC of p=none,
   or one that applies to part of the mail, still lets spoofed mail through. A DMARC without rua protects all the same:
-  the missing reports are named under "to improve"
-applies_to: [website, webapp]
+  the missing reports are named under "to improve". On a newsletter asset its host is the sending domain, checked the same
+  way, and it needs an SPF of its own even as a subdomain
+applies_to: [website, webapp, newsletter]
 group: email
 tags: [security]
 severity: should

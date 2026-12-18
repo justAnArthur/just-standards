@@ -115,6 +115,7 @@ export async function dmarc(domain: string): Promise<Dmarc> {
  * note under "to improve", not a finding: the policy protects without it.
  * A subdomain without an SPF of its own (app.acme.com, which sends no mail) is judged by its organizational domain's
  * SPF when the DMARC it inherits enforces (sp, else p): mail claiming the subdomain then fails DMARC and is rejected.
+ * A `newsletter` asset's host is the domain its mail is sent from, so it needs an SPF of its own, subdomain or not.
  */
 export default async function emailAuth({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -126,7 +127,7 @@ export default async function emailAuth({ asset }: Context): Promise<Outcome> {
   try {
     policy = await dmarc(host)
     record = (await spfOf(host))[0]
-    if (!record && policy.enforcing && siteOf(host) !== host) {
+    if (!record && policy.enforcing && asset.kind !== 'newsletter' && siteOf(host) !== host) {
       domain = siteOf(host)
       record = (await spfOf(domain))[0]
     }

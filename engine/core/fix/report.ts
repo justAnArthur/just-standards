@@ -139,6 +139,7 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
     jurisdiction: jurisdictionOf(summary.jurisdiction),
     findings,
     not_applicable,
+    site_timing: summary.site_timing,
     ...(summary.coverage ? { coverage: coverageOf() } : {}),
   })
 

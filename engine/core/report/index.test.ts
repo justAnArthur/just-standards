@@ -102,6 +102,16 @@ describe('joinResults', () => {
     expect(joined.findings.find(finding => finding.item === 'b')).toEqual(full.findings.find(finding => finding.item === 'b')!)
   })
 
+  test("has no site timing: each scan timed only what it ran, so none of theirs is the joined result's", () => {
+    const timing = (answered: number) => ({
+      requests: { answered, median_ms: 300 * answered, timed_out: 0, dropped: 0 },
+      page_loads: { loaded: 1, median_ms: 900, timed_out: 0, dropped: 0 },
+    })
+    const timed = (scan: ScanReport, answered: number) => ({ ...scan, site_timing: timing(answered) })
+    for (const results of [[timed(full, 40), timed(daily, 2)], [timed(daily, 2)], [full, timed(daily, 2)]])
+      expect(joinResults(results)).not.toHaveProperty('site_timing')
+  })
+
   test('drops what left the standard, and says what is new in it, or has another check now, as not checked', () => {
     const before = scanned({ at: '2026-12-02', checked: { a: 'met', b: 'met', gone: 'not_met' }, rest: {} })
     const after = scanned({ at: '2026-12-16', checked: { a: 'met' }, rest: { b: 2, new: 1 } })
