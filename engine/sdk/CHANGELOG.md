@@ -6,6 +6,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Breaking for hosts and code that reads results
 
+- **The v1 scan result gains an optional top-level `site_timing` key**, and `scan()`'s summary a `site_timing`: how the
+  site answered the scan (its requests' median time to the first headers, its page loads' median time to the load event,
+  and how many of each the site didn't answer in time, or dropped the connection of). A host reads it to say a slow site
+  was slow, or that a site stopped answering, when the scan's time ran out, instead of guessing. Additive to v1, but a strict reader (unknown keys refused) rejects every result until it
+  knows the key. Upgrade step: before you upgrade, add `site_timing: SiteTiming.optional()` (from `just-standards/schema`)
+  to the result schema of any strict reader of `standards scan --json`, and `site_timing` to any `ScanSummary` you build.
+
 - **A couldn't-measure finding in the v1 scan result gains an optional `reason` key, and `Reason` widens.** The key is
   additive to v1 (no v2), but a host that validates the result strictly (unknown keys refused, a zod `strictObject`)
   rejects every scan that has a couldn't-measure finding, which is almost every real scan, until it knows the key.

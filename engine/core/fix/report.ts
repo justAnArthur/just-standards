@@ -11,6 +11,7 @@ import {
   type LoadedPack,
   type Result,
   type Severity,
+  type SiteTiming,
 } from '../workspace/index.ts'
 import { EU_MEMBERS, type JurisdictionFound, type ScanSummary } from '../checks/index.ts'
 import { fixPrompt } from './prompt.ts'
@@ -86,6 +87,8 @@ export interface ScanReport {
   findings: Finding[]
   not_applicable: { item: string; title: string; area: Area; reason: string }[]
   states: Record<FindingState, string>
+  /** How the site answered the scan (additive to v1, optional): what tells a slow site from the scan's own time limit. */
+  site_timing?: SiteTiming
 }
 
 const findingState = (state: Result['state']): FindingState | undefined =>
@@ -255,5 +258,6 @@ export async function scanReport(summary: ScanSummary, packs: Map<string, Loaded
     findings,
     not_applicable,
     states: STATES,
+    site_timing: summary.site_timing,
   }
 }

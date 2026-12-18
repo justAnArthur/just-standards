@@ -16,6 +16,8 @@ const result = (item: string, state: Result['state'], extra: Partial<Result> = {
   ...extra,
 })
 
+const TIMING = { requests: { answered: 40, median_ms: 2600, timed_out: 2, dropped: 3 }, page_loads: { loaded: 6, median_ms: 14000, timed_out: 1, dropped: 0 } }
+
 test("a couldn't-measure finding carries the engine's reason; met, manual and an unknown cause carry none", async () => {
   const packs = await loadPacks([BUNDLED_PACKS])
   const results = [
@@ -34,9 +36,12 @@ test("a couldn't-measure finding carries the engine's reason; met, manual and an
     manual: [],
     paused: ['ai-visibility/answers'],
     unfinished: [],
+    site_timing: TIMING,
     results,
   }
   const report = await scanReport(summary, packs)
+  // how the site answered is carried over as the scan timed it
+  expect(report.site_timing).toEqual(TIMING)
   const byItem = Object.fromEntries(report.findings.map(finding => [finding.item, finding]))
   expect(byItem['ai-visibility/reachable']).toMatchObject({ state: 'couldnt_measure', reason: 'refused' })
   expect(byItem['ai-visibility/answers']).toMatchObject({ state: 'couldnt_measure', reason: 'budget' })

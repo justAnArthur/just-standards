@@ -22,6 +22,7 @@ export {
   RunsOn,
   Scope,
   Severity,
+  SiteTiming,
   SourceType,
   StackName,
   Strength,
