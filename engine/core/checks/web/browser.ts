@@ -106,8 +106,17 @@ function candidates(): LaunchOptions[] {
   return [...(chromium ? [{ executablePath: chromium }] : []), {}, ...installed().map(executablePath => ({ executablePath })), { channel: 'chrome' }]
 }
 
-/** `text` with the files and folders it names left out: an error of launching names this machine's. */
-export const withoutPaths = (text: string) => text.replace(/(?:[A-Za-z]:)?(?:~|\.{1,2})?[\\/](?:[^\s\\/:;'"()]+[\\/])*[^\s\\/:;'"()]*/g, 'a path here')
+/**
+ * Why a Chromium didn't start, without the files and folders of this machine: where a launch error names one (`doesn't exist
+ * at …`, `is not found at …`, `spawn … ENOENT`), all of it after that, which may hold spaces; and where something else still
+ * starts like a path of a machine, the whole message. Other text, an address included, stays as it is.
+ */
+export function withoutPaths(text: string) {
+  const named = text
+    .replace(/\b(doesn't exist at|is not found at|does not exist at)\s.*$/i, '$1 a path here')
+    .replace(/\bspawn\s.*?\s(E[A-Z]+)\b.*$/, 'spawn a path here $1')
+  return /(^|[\s'"(=])(~?\/(?!\/)|[A-Za-z]:\\|\\\\)/.test(named) ? 'it could not be started' : named
+}
 
 let launched: Promise<Browser> | undefined
 let working: LaunchOptions | undefined
@@ -146,7 +155,8 @@ async function launch() {
             ? 'Google Chrome'
             : "playwright-core's own build"
   // the one that worked before first; should it fail now, the others
-  for (const options of working ? [working, ...candidates()] : candidates()) {
+  const same = (a: LaunchOptions, b: LaunchOptions) => a.executablePath === b.executablePath && a.channel === b.channel
+  for (const options of working ? [working, ...candidates().filter(options => !same(options, working!))] : candidates()) {
     try {
       const browser = await chromium.launch({ ...options, ...guard, env: hostEnv(), headless: true })
       working = options

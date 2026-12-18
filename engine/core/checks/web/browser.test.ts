@@ -233,29 +233,63 @@ describe('where no Chromium can be launched', () => {
   const at = (where: string) => `browserType.launch: Executable doesn't exist at ${where}`
   const paths = [
     '/home/me/.cache/ms-playwright/chromium-1/chrome',
-    '/Users/me/Library/Caches/ms-playwright/x',
-    'C:\\Users\\me\\AppData\\chrome.exe',
-    '~/bin/chromium',
+    '/Users/John Smith/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',
+    'C:\\Users\\John Smith\\AppData\\Local\\ms-playwright\\chrome.exe',
+    '~/bin/my chromium',
   ]
 
-  test('what it says names no file or folder of this machine', () => {
+  test('what it says names no file or folder of this machine, however many spaces a path has', () => {
     for (const path of paths) expect([path, withoutPaths(at(path))]).toEqual([path, "browserType.launch: Executable doesn't exist at a path here"])
-    expect(withoutPaths('no Chromium: try `bunx playwright-core install`')).toBe('no Chromium: try `bunx playwright-core install`')
+    expect(withoutPaths("Chromium distribution 'chrome' is not found at /Applications/Google Chrome.app/Contents/MacOS/Google Chrome")).toBe(
+      "Chromium distribution 'chrome' is not found at a path here",
+    )
+    expect(withoutPaths('spawn /Users/John Smith/chrome ENOENT')).toBe('spawn a path here ENOENT')
+    // any other message that still has one is said without it
+    expect(withoutPaths('Failed to launch: /home/me/x crashed')).toBe('it could not be started')
+    expect(withoutPaths('could not read C:\\Users\\me\\x')).toBe('it could not be started')
+  })
+
+  test('other text stays as it is, addresses included', () => {
+    for (const text of [
+      'See https://playwright.dev/docs/browsers for more',
+      'it loaded file:///index.html and http://localhost:3000/a/b',
+      'no Chromium: try `bunx playwright-core install chromium-headless-shell`, and 1/2 of them',
+    ])
+      expect(withoutPaths(text)).toBe(text)
   })
 
   test("a screenshot is none, and says why without this machine's paths; a check is an error that says the same", async () => {
     await closeBrowser()
-    const launch = spyOn(chromium, 'launch').mockImplementation(() => Promise.reject(new Error(at(paths[0]!))))
+    const launch = spyOn(chromium, 'launch').mockImplementation(() => Promise.reject(new Error(at(paths[1]!))))
     const dir = await mkdtemp(join(tmpdir(), 'standards-no-chromium-'))
     try {
       const shot = await capture('http://localhost:9/', 'desktop', join(dir, 'desktop.jpg'))
       expect(shot).toEqual({ written: false, reason: expect.stringContaining('no Chromium could be launched') })
-      expect([JSON.stringify(shot).includes('/home/me'), JSON.stringify(shot).includes('a path here')]).toEqual([false, true])
+      expect([JSON.stringify(shot).includes('Smith'), JSON.stringify(shot).includes('a path here')]).toEqual([false, true])
       await expect(visit('http://localhost:9/', { viewport: 'desktop' })).rejects.toThrow(/^no Chromium could be launched[^/]*$/)
     } finally {
       launch.mockRestore()
       await closeBrowser()
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('one that started before and fails now is said the same way, and tried once', async () => {
+    await closeBrowser()
+    // one starts, whatever is installed here, and is closed again
+    const started = { close: async () => {}, isConnected: () => true, on: () => {} } as unknown as Awaited<ReturnType<typeof chromium.launch>>
+    const launch = spyOn(chromium, 'launch').mockImplementation(() => Promise.resolve(started))
+    try {
+      expect(await sharedBrowser()).toBe(started)
+      await closeBrowser()
+      const tried: string[] = []
+      launch.mockImplementation(options => (tried.push(JSON.stringify([options?.executablePath, options?.channel])), Promise.reject(new Error(at(paths[1]!)))))
+      const error = await visit('http://localhost:9/', { viewport: 'desktop' }).catch((error: Error) => error.message)
+      expect([String(error).includes('Smith'), String(error).startsWith('no Chromium could be launched')]).toEqual([false, true])
+      expect(new Set(tried).size).toBe(tried.length)
+    } finally {
+      launch.mockRestore()
+      await closeBrowser()
     }
   })
 })
