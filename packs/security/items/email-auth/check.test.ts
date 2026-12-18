@@ -46,6 +46,8 @@ const records: Record<string, string[]> = {
   'lax.test': ['v=spf1 mx -all'],
   '_dmarc.lax.test': ['v=DMARC1; p=reject; sp=none; rua=mailto:d@lax.test'],
   'quiet.test': ['v=spf1 mx -all'],
+  // a newsletter sent from a subdomain of acme.test with an SPF of its own
+  'mail.acme.test': ['v=spf1 include:_spf.mail.test -all'],
   '_dmarc.quiet.test': ['v=DMARC1; p=reject'],
   ...many,
 }
@@ -65,6 +67,8 @@ afterAll(() => {
   server.stop(true)
 })
 const run = (domain: string) => emailAuth({ asset: { id: 'site', kind: 'website', url: `https://www.${domain}` } } as Context)
+// a newsletter asset names its sending domain by its URL's host
+const sending = (domain: string) => emailAuth({ asset: { id: 'mail', kind: 'newsletter', url: `https://${domain}` } } as Context)
 
 test('counts the lookups through includes and redirects', async () => {
   expect(await walkSpf('good.test')).toEqual({ lookups: 4, all: '~', problems: [] })
@@ -142,4 +146,22 @@ test("sp=none on the domain itself is a note, not a fail: sp is optional (RFC 74
   const outcome = await run('lax.test')
   expect(outcome.state).toBe('pass')
   expect(outcome.evidence).toContain('To improve: _dmarc.lax.test sp=none asks receivers to deliver mail failing DMARC from subdomains')
+})
+
+test("a newsletter asset's sending domain is checked like a site's domain", async () => {
+  expect(await sending('good.test')).toEqual({
+    state: 'pass',
+    evidence: `SPF "v=spf1 include:_spf.mail.test ~all" (4 lookups, ~all); _dmarc.good.test "${DMARC}"`,
+  })
+  expect((await sending('neutral.test')).evidence).toBe('SPF of neutral.test ends in ?all, so anyone may send as the domain')
+})
+
+test("junk: a sending subdomain without SPF of its own fails, even when the organization's SPF and DMARC hold", async () => {
+  const outcome = await sending('news.acme.test')
+  expect(outcome.state).toBe('fail')
+  expect(outcome.evidence).toContain('news.acme.test has no SPF record')
+})
+
+test('a sending subdomain with an SPF of its own passes under the DMARC it inherits', async () => {
+  expect(await sending('mail.acme.test')).toMatchObject({ state: 'pass' })
 })

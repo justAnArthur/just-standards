@@ -1,4 +1,4 @@
-import { ConfigError, type Outcome, secretOf } from '../../workspace/index.ts'
+import { ConfigError, type Outcome, secretOf, settingsOf } from '../../workspace/index.ts'
 import { checkedSite, refusedByTheGuard, whyUnanswered } from '../expect.ts'
 import { ai } from './ai.ts'
 import { browserCheck } from './browser.ts'
@@ -19,9 +19,13 @@ export async function runCheck(ctx: Context): Promise<Outcome> {
   return noteLeftOut(() => dispatch(ctx))
 }
 
-async function dispatch(ctx: Context): Promise<Outcome> {
-  const { check } = ctx.item
+async function dispatch(given: Context): Promise<Outcome> {
+  const { check } = given.item
+  let ctx = given
   try {
+    // the asset's settings for the item, held to its schema: settings that don't hold are the setup's to fix
+    const settings = settingsOf(ctx.item, ctx.asset)
+    if (settings !== undefined) ctx = { ...ctx, settings }
     // the site's own origin gets its asset's bypass secret, for its firewall's bypass rule; no other host does
     if (ctx.asset.url) checkedSite(ctx.asset.url, ctx.asset.check_bypass ? await secretOf(ctx.wsDir, ctx.asset.check_bypass) : undefined)
     if (check.kind === 'http') return await http(check, ctx)

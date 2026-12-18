@@ -502,6 +502,26 @@ const AppliesWhen = z
   .strict()
   .refine(when => !when.version || when.dependency, 'a version needs a dependency')
 
+/**
+ * What an asset may set for one item (packs/README.md, "Settings"): a JSON Schema of `type: object` whose `properties`
+ * name the settings, in `item.yml` as `settings:`. Only an item whose check is code (a `script`, or a browser check's
+ * `script`) reads them, as `ctx.settings`. The engine compiles it with zod's `fromJSONSchema` and refuses any property
+ * the schema doesn't name, so a misspelt setting is an error, never ignored.
+ */
+const SettingsSchema = z
+  .object({
+    type: z.literal('object'),
+    properties: z.record(z.string(), z.record(z.string(), z.unknown())).refine(properties => Object.keys(properties).length > 0, 'name at least one'),
+  })
+  .loose()
+  .superRefine((schema, ctx) => {
+    try {
+      z.fromJSONSchema(schema)
+    } catch (error) {
+      ctx.addIssue({ code: 'custom', message: `not a JSON Schema zod can read: ${(error as Error).message}` })
+    }
+  })
+
 const ItemFields = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   version: z.number().int().positive(),
@@ -563,6 +583,8 @@ const ItemFields = z.object({
   /** Programs a worker needs to fix it (`ffmpeg`, `rsvg-convert`); a fix run checks they are installed before it starts. */
   tools: z.array(z.string().regex(/^[\w.-]+$/)).default([]),
   owner_role: z.string().optional(),
+  /** What an asset may set for this item (`settings.<pack/item>` on the asset), as a JSON Schema; see SettingsSchema. */
+  settings: SettingsSchema.optional(),
   check: Check,
 })
 
@@ -576,6 +598,9 @@ export const Item = ItemFields.transform((item, ctx) => {
   if (item.ratchet && item.check.kind !== 'script')
     ctx.addIssue({ code: 'custom', path: ['ratchet'], message: 'a ratchet item needs a script check that returns its findings' })
   if (item.basis && item.sources) ctx.addIssue({ code: 'custom', path: ['sources'], message: 'give one basis: sources moved into basis.sources' })
+  // declarative checks have no code to read settings with
+  if (item.settings && item.check.kind !== 'script' && !(item.check.kind === 'browser' && item.check.script))
+    ctx.addIssue({ code: 'custom', path: ['settings'], message: 'only a script check, or a browser check with a script, reads settings' })
   const category = item.category ?? (tags[0] as Tag)
   const fix = item.fix ?? (tags.some(tag => PROPOSE_TAGS.has(tag)) ? 'propose' : 'auto')
   // `sources` stays what workers, specs and apps read: the cited authorities, never a practice's references.
@@ -635,6 +660,12 @@ export const Asset = z.object({
    * Read from STANDARDS_SECRET_<NAME>, else the workspace's `secrets.yml`. See packs/README.md.
    */
   check_bypass: z.string().optional(),
+  /**
+   * Settings for items that need input the asset can't show (the market an offer page sells to, a sending domain's DKIM
+   * selectors), by item key: `{ 'deliverability/dkim': { selectors: [s1] } }`. Each is held to the schema the item
+   * declares (`settings:` in its item.yml) when the workspace loads and again before the check runs. See packs/README.md.
+   */
+  settings: z.record(ItemKey, z.record(z.string(), z.unknown())).optional(),
 })
 export type Asset = z.infer<typeof Asset>
 

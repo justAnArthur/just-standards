@@ -15,7 +15,7 @@ my-standards/
       notes.md                     what a fixer should know about code this pack applies to (optional)
       <helper>.ts                  code shared by this pack's items (optional)
       items/<item>/
-        item.yml                   the standard: why, basis, group, tags, severity, strength, scope, stacks, runs_on, cost, interval, check
+        item.yml                   the standard: why, basis, group, tags, severity, strength, scope, stacks, runs_on, cost, interval, settings, check
         recipe.md                  how a worker fixes it (packs/RECIPE.md)
         check.ts                   for `kind: script` or a browser `script`
         check.test.ts              tests, with a fixture the check must fail
@@ -96,6 +96,41 @@ What a ratchet item must and mustn't do:
 **Moving an item.** Give it `aliases: [old/key]`. Saved results, waivers, `std:` labels, `requires` and `--item` find it by the old key, and a business adopting the old pack keeps getting it (`standards validate` warns, saying which packs to adopt and drop).
 
 **Merging items.** When another item is merged into this one, its key goes into `aliases` and also into `merged`. It still finds the item, but a waiver saved under it doesn't waive this one (it waived a narrower check; `standards validate` names it as dropped), and a pass saved under it never counts as this item's.
+
+## Settings
+
+Some items need input the asset can't show: the selectors a sending domain publishes its DKIM keys under, the languages an offer page is written for. Such an item declares its settings in `item.yml`, as a JSON Schema of an object, and the asset sets them under the item's key:
+
+```yaml
+# packs/<pack>/items/dkim/item.yml
+settings:
+  type: object
+  properties:
+    selectors:
+      type: array
+      items: { type: string, pattern: "^[a-z0-9._-]+$" }
+      minItems: 1
+      description: the selectors the domain's mail services sign with
+check:
+  kind: script
+
+# businesses/acme.yml
+assets:
+  - id: mail
+    kind: newsletter
+    url: https://send.acme.cz
+    settings:
+      deliverability/dkim: { selectors: [s1, brevo1] }
+```
+
+The check reads them as `ctx.settings`, typed by `Context<S>`: `export default async function dkim(ctx: Context<{ selectors?: string[] }>)`. What it gets:
+
+- **Held to the schema, defaults filled in.** The engine reads the schema with zod's `fromJSONSchema` and refuses any property it doesn't name, so a misspelt setting is an error, never ignored. An asset that sets none gives the check `{}` as the schema reads it (its `default`s); a property in `required` then makes the cell an error with the reason `prerequisite` until the asset sets it.
+- **Checked twice.** When the workspace loads (`standards validate` fails), and again before the check runs, for a host that builds the asset itself. Settings that don't hold, settings for an item that takes none or doesn't apply to the asset's kind, and a key no loaded item has are refused.
+- **Only code reads them.** An item with `settings` has a `script` check, or a browser check with a `script`; `standards validate` refuses one on a declarative check.
+- **By key or alias.** An asset may set them under a key the item moved from (`aliases`), not under one merged into it.
+
+Settings are what the check needs to measure, never a way to pass it: a cell that doesn't apply gets a waiver, with its reason. When an item gains a setting that changes what a default measures, bump its version as for any change to its check.
 
 ## The model
 
@@ -259,7 +294,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 
 | Import | What it gives |
 |---|---|
-| `just-standards/sdk` | The check `Context` and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `isPreview` (a URL on the deploy preview being checked), `get` (in a scan, identical reads are sent once; `cache: 'no-store'` for a request of its own), `timed` (a request and its time to first byte, its wait in the site's queue left out), `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types `closeBrowser` and `AXE_TAGS` (the axe tags the engine runs); `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
+| `just-standards/sdk` | The check `Context` (`Context<S>`: `ctx.settings` typed as the item's settings, above) and `Outcome` types; `crawl`, `sitemapPages`, `sitemapText`, `sitemapLocs` (gzip and text sitemaps too), `spread`, `pathOf`, `hostOf` (pages of a site); `http`, `resolve`, `isPreview` (a URL on the deploy preview being checked), `get` (in a scan, identical reads are sent once; `cache: 'no-store'` for a request of its own), `timed` (a request and its time to first byte, its wait in the site's queue left out), `local`, `sameUrl` (requests and declarative expectations); `select`, `decode` (HTML); `ai`, `readable` (an AI judge); browser `Visit` and `Focus` types `closeBrowser` and `AXE_TAGS` (the axe tags the engine runs); `clickConsent`, `dismissConsent`, `siteOf`, `trackingCookie` (consent and trackers); `run` (gh); `installDeps`, `managerOf`; `expandHome`; `Item`, `LoadedItem`, `Asset`, `Business`, `Check`; `runCheck`; `SDK_VERSION` |
 | `just-standards/sdk/checkout` | `checkout(ctx)`: the asset's tracked files, from its local checkout or its default branch on GitHub; `above(co, names)`: files above a monorepo app's folder (its workspace's lockfile, `.npmrc`) |
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `perPayloadAppOrNa` (`na` when no app applies), `PayloadApp`, `codeOf`, `callArgs` (the `{…}` argument of each call to a function) |
@@ -275,6 +310,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`); `scopeRegistries(npmrc)`, `scopedLatest(name, registry, token)` and `Unreadable`: a scope's private registry (GitHub Packages with `GH_TOKEN`) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
+| `just-standards/sdk/tools` | Hosted tools a call to action hands a visitor to: `toolOf(url)` (`booking`, `checkout`, `form`, or undefined, by the host or a parent domain of it), `TOOL_HOSTS` (the hosts by kind), `ToolKind` |
 | `just-standards/sdk/testing/web` | `site`, `html`: a local site for http and crawl checks |
 | `just-standards/sdk/testing/browser` | `serve`, `checkItem`, `browserAvailable`: browser checks against a local page |
 | `just-standards/sdk/testing/next` | `gitRepo`, `contextOf`: a checkout fixture for code checks |

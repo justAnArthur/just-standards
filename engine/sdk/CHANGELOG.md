@@ -52,6 +52,15 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Added
 
+- **Settings: input an item's check can't read from the asset** (additive). An item declares them in `item.yml` as
+  `settings:`, a JSON Schema of an object; an asset sets them under the item's key (`settings: { <pack/item>: {…} }`),
+  held to the schema when the workspace loads and before the check runs; the check reads them as `ctx.settings`, typed
+  by `Context<S>` (`Context` without a type argument is `Context<unknown>`, as before). See packs/README.md, "Settings".
+  Upgrade step: a host that builds `Asset` objects itself may pass `settings`; one that stores assets strictly adds the
+  optional key.
+- **`toolOf(url)`, `TOOL_HOSTS` and `ToolKind` from `just-standards/sdk/tools`** (additive): the booking, checkout and
+  form tools a call to action hands a visitor to, by host, for packs that judge calls to action and the links to them.
+
 - **`standards scan --max-seconds <n>`** and `maxSeconds` in `scan()`: what hasn't finished by then is `error` with the reason
   `time` and says the scan's time ran out; the whole result still comes, with a hanging browser too. `ScanSummary` lists those items as `unfinished`.
 - **`credentialsIn(line, config)`, `passwordUrls` and `entropy` from `just-standards/sdk/secrets`** (additive): what on a
