@@ -139,6 +139,11 @@ describe('inRepo', () => {
     expect(await inRepo(ctx, async () => ({ pass: 'clean' }))).toEqual({ state: 'pass', evidence: 'clean' })
     expect(await inRepo(ctx, async () => ({ na: 'no Payload' }))).toEqual({ state: 'na', evidence: 'no Payload' })
     expect(await inRepo(ctx, async () => ({ error: 'unreadable' }))).toEqual({ state: 'error', evidence: 'unreadable' })
+    expect(await inRepo(ctx, async () => ({ error: 'needs a local checkout', reason: 'prerequisite' }))).toEqual({
+      state: 'error',
+      evidence: 'needs a local checkout',
+      reason: 'prerequisite',
+    })
   })
 
   test("an asset without a checkout is the checkout's error, and the judge never runs", async () => {
@@ -170,18 +175,32 @@ describe('evidence', () => {
 
 describe('isDeployed', () => {
   test('is source outside tests, mocks, fixtures, examples and scripts folders', () => {
-    for (const path of ['src/app.ts', 'apps/web/src/page.tsx', 'lib/scripted.ts', 'src/testing.ts']) expect([path, isDeployed(path)]).toEqual([path, true])
+    for (const path of [
+      'src/app.ts',
+      'apps/web/src/page.tsx',
+      'lib/scripted.ts',
+      'src/testing.ts',
+      // routes and bundled code under names that are test or script folders at a package's root
+      'app/scripts/page.tsx',
+      'src/app/api/test/route.ts',
+      'src/components/scripts/Analytics.tsx',
+      'apps/web/app/mocks/page.tsx',
+    ])
+      expect([path, isDeployed(path)]).toEqual([path, true])
     for (const path of [
       'src/app.test.ts',
       'tests/setup.ts',
       'src/__mocks__/db.ts',
       'src/mocks/db.ts',
+      'apps/web/scripts/seed.ts',
+      'packages/db/src/tests/setup.ts',
       'e2e/home.ts',
       'test/fixtures/site.ts',
       'src/__fixtures__/a.ts',
       'example/app.ts',
       'scripts/seed.ts',
       'packages/db/script/migrate.ts',
+      'src/lib/__fixtures__/a.ts',
       'src/payload-types.ts',
       'README.md',
     ])

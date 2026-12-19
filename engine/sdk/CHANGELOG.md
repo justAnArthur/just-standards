@@ -60,11 +60,13 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 ### Added
 
 - **What repo checks kept re-deriving** (additive). `inRepo(ctx, judge)` and its `Verdict` (`just-standards/sdk/checkout`)
-  run a judge on the asset's checkout and turn `{ fail }`, `{ pass }`, `{ na }` or `{ error }` into the outcome;
-  `isDeployed(path)` (`just-standards/sdk/modules`) is source outside tests, mocks, fixtures, examples and scripts
-  folders, and `NOT_DEPLOYED` those folders alone, for config files; `listed` and `plural` (`just-standards/sdk/evidence`)
-  word evidence. `listed` from `just-standards/sdk/exec` is the same function. Upgrade step: none; a pack source that
-  copied them imports them instead.
+  run a judge on the asset's checkout and turn `{ fail }`, `{ pass }`, `{ na }` or `{ error, reason? }` into the
+  outcome; `sdk/next`'s `Finding` is now its fail-or-pass part (the same type). `isDeployed(path)`
+  (`just-standards/sdk/modules`) is source outside test, fixture and mock folders, and outside tests, mocks, examples and
+  scripts folders at a package's root (deeper they can be routes: `app/scripts/page.tsx`); `NOT_DEPLOYED` is those
+  folders alone, for config files. `listed` and `plural` (`just-standards/sdk/evidence`) word evidence; `listed` from
+  `just-standards/sdk/exec` is the same function, `sdk/next`'s `listed` a different one with a fixed `, ` format. Upgrade
+  step: none; a pack source that copied them imports them instead.
 
 - **Settings: input an item's check can't read from the asset** (additive). An item declares them in `item.yml` as
   `settings:`, a JSON Schema of an object; an asset sets them under the item's key (`settings: { <pack/item>: {…} }`),
