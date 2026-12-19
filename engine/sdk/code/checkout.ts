@@ -47,6 +47,20 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
 
 export const isOutcome = (value: Checkout | Outcome): value is Outcome => 'state' in value
 
+/** What a check found in the repo: a failure, a pass, that it doesn't apply, or why it couldn't tell. Each says what was seen. */
+export type Verdict = { fail: string } | { pass: string } | { na: string } | { error: string }
+
+/** Runs `judge` on the asset's checkout and turns its verdict into the outcome. */
+export async function inRepo(ctx: Context, judge: (co: Checkout) => Promise<Verdict>): Promise<Outcome> {
+  const co = await checkout(ctx)
+  if (isOutcome(co)) return co
+  const verdict = await judge(co)
+  if ('fail' in verdict) return { state: 'fail', evidence: verdict.fail }
+  if ('na' in verdict) return { state: 'na', evidence: verdict.na }
+  if ('error' in verdict) return { state: 'error', evidence: verdict.error }
+  return { state: 'pass', evidence: verdict.pass }
+}
+
 /**
  * Files with one of `names` in the folders above a local checkout's folder, up to its repo's root, nearest first, as
  * paths from the checkout (`../../pnpm-lock.yaml`) that its `read` takes: a monorepo app's lockfile and `.npmrc` sit at

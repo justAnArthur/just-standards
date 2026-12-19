@@ -59,6 +59,12 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Added
 
+- **What repo checks kept re-deriving** (additive). `inRepo(ctx, judge)` and its `Verdict` (`just-standards/sdk/checkout`)
+  run a judge on the asset's checkout and turn `{ fail }`, `{ pass }`, `{ na }` or `{ error }` into the outcome;
+  `isDeployed(path)` (`just-standards/sdk/modules`) is source outside tests, mocks, fixtures, examples and scripts
+  folders; `listed` and `plural` (`just-standards/sdk/evidence`) word evidence. `listed` from `just-standards/sdk/exec`
+  is the same function. Upgrade step: none; a pack source that copied them imports them instead.
+
 - **Settings: input an item's check can't read from the asset** (additive). An item declares them in `item.yml` as
   `settings:`, a JSON Schema of an object; an asset sets them under the item's key (`settings: { <pack/item>: {…} }`),
   held to the schema when the workspace loads and before the check runs; the check reads them as `ctx.settings`, typed
