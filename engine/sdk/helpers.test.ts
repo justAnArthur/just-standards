@@ -1,5 +1,6 @@
 // The SDK helpers packs had copied (review of the free scan, item 5): the stand-in judge, the DNS lookup, the page's
-// own JSON-LD nodes, and what repo checks re-derived (the verdict-to-outcome mapping, evidence wording, deployed source). Each through the path a pack imports it from.
+// own JSON-LD nodes; and what repo checks re-derived: the verdict-to-outcome mapping, evidence wording, deployed
+// source. Each through the path a pack imports it from.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { ai, type Context, lookup, runCheck } from './index.ts'
 import { rm } from 'node:fs/promises'
@@ -189,6 +190,7 @@ describe('isDeployed', () => {
 
   test('NOT_DEPLOYED judges any file by its folder', () => {
     expect(NOT_DEPLOYED.test('fixtures/app.yml')).toBe(true)
+    expect(NOT_DEPLOYED.test('node_modules/x/package.json')).toBe(true)
     expect(NOT_DEPLOYED.test('config/app.yml')).toBe(false)
   })
 
