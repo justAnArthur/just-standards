@@ -4,6 +4,7 @@ import { scanRun, STOP_GRACE_MS } from '../../core/checks/index.ts'
 import { exec as execTool, type Ran } from '../../core/shell/index.ts'
 
 export type { Ran }
+export { listed } from '../evidence.ts'
 
 /** The shell's `exec`; in a scan with a time limit, the program is stopped when the time is up. */
 export const exec = (cmd: string[], options: Parameters<typeof execTool>[1]) => {
@@ -31,9 +32,4 @@ export function spaced(key: string, gapMs: number): Promise<void> {
   })
   turns.set(key, turn)
   return turn
-}
-
-/** A short list for evidence: the first `max`, and how many more. */
-export function listed(items: string[], max = 5, separator = '; ') {
-  return items.slice(0, max).join(separator) + (items.length > max ? `${separator}and ${items.length - max} more` : '')
 }
