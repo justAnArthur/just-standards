@@ -5,7 +5,7 @@ import { ai, type Context, lookup, runCheck } from './index.ts'
 import { rm } from 'node:fs/promises'
 import { inRepo } from './code/checkout.ts'
 import { listed as execListed } from './code/exec.ts'
-import { isDeployed, isSource } from './code/modules.ts'
+import { isDeployed, isSource, NOT_DEPLOYED } from './code/modules.ts'
 import { listed, plural } from './evidence.ts'
 import { isNested, jsonLdNodes, ownJsonLdNodes } from './web/text.ts'
 import { contextOf, gitRepo } from './testing/repo.ts'
@@ -185,6 +185,11 @@ describe('isDeployed', () => {
       'README.md',
     ])
       expect([path, isDeployed(path)]).toEqual([path, false])
+  })
+
+  test('NOT_DEPLOYED judges any file by its folder', () => {
+    expect(NOT_DEPLOYED.test('fixtures/app.yml')).toBe(true)
+    expect(NOT_DEPLOYED.test('config/app.yml')).toBe(false)
   })
 
   test('isSource still counts scripts and mocks folders', () => {

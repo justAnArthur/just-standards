@@ -8,8 +8,8 @@ const CODE = /\.(m|c)?(t|j)sx?$/
 const SKIP = /(^|\/)(node_modules|dist|build|out|coverage|vendor|examples|samples|templates|\.next|\.turbo|\.worktrees|\.git)\//
 const TEST = /(\.(test|spec|stories)\.[cm]?[tj]sx?$|(^|\/)(__tests__|__mocks__|fixtures?|e2e)\/)/
 const GENERATED = /(\.d\.ts$|(^|\/)(payload-types|importMap)\.[tj]s$|(^|\/)migrations\/)/
-/** Folders of code a deployment never runs. */
-const NOT_DEPLOYED = /(^|\/)(__tests__|__mocks__|tests?|e2e|fixtures?|__fixtures__|mocks?|examples?|scripts?)\//
+/** Folders a deployment never runs: for config files too, which `isDeployed` (code only) doesn't judge. */
+export const NOT_DEPLOYED = /(^|\/)(__tests__|__mocks__|tests?|e2e|fixtures?|__fixtures__|mocks?|examples?|scripts?)\//
 /** The files that make a folder a module: the one place others import it from. */
 const ENTRY = /^(index|mod|main)\.[cm]?[tj]sx?$/
 
