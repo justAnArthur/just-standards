@@ -3,7 +3,7 @@
 
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { env, run } from 'just-standards/sdk'
+import { run, which } from 'just-standards/sdk'
 
 export const SOURCE = /\.[cm]?[jt]sx?$/
 export const TS = /\.[cm]?tsx?$/
@@ -43,7 +43,7 @@ export function binary(name: string, from: string, top: string) {
     if (existsSync(bin)) return bin
     if (at === top || at === dirname(at)) break
   }
-  return Bun.which(name, { PATH: env().PATH }) ?? undefined
+  return which(name) ?? undefined
 }
 
 /** A rule's severity from a config: 2 (error), 1 (warn) or 0 (off), from `"error"`, `2`, `["error", {…}]`. */

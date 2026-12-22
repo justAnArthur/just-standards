@@ -1,6 +1,6 @@
 // What a file really is, read from its bytes rather than its Content-Type: images, videos, PDFs, pages.
 import { inflateSync } from 'node:zlib'
-import { toolEnv } from '../../env/index.ts'
+import { toolEnv, which } from '../../env/index.ts'
 
 export type Sniffed = 'png' | 'jpeg' | 'gif' | 'webp' | 'avif' | 'ico' | 'svg' | 'mp4' | 'webm' | 'pdf' | 'html' | 'json' | 'text' | 'empty' | 'unknown'
 
@@ -237,7 +237,7 @@ export function mp4Info(bytes: Uint8Array): VideoInfo | undefined {
 
 /** Duration, size and codecs through `ffprobe`, for containers this module doesn't parse; undefined without ffprobe. */
 export async function ffprobe(bytes: Uint8Array): Promise<Omit<VideoInfo, 'container'> | undefined> {
-  const bin = Bun.which('ffprobe')
+  const bin = which('ffprobe')
   if (!bin) return undefined
   const proc = Bun.spawn([bin, '-v', 'error', '-show_entries', 'format=duration:stream=codec_name,width,height', '-of', 'json', '-i', 'pipe:0'], {
     stdin: new Blob([bytes]),

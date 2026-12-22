@@ -7,7 +7,7 @@ import '../core/env/started-in.ts'
 import { readFile, rm } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { tokenVars } from '../core/env/index.ts'
+import { tokenVars, which } from '../core/env/index.ts'
 import { installLocked } from '../core/install/index.ts'
 import { execOnly } from '../core/shell/index.ts'
 
@@ -31,6 +31,6 @@ if (app !== root && !app.startsWith(`${root}/`)) {
   console.error(`${folder} is no folder of ${checkout}`)
   process.exit(2)
 }
-const { ok, note } = await installLocked(root, app, { token, exec: execOnly, which: program => Bun.which(program) })
+const { ok, note } = await installLocked(root, app, { token, exec: execOnly, which: program => which(program) })
 console.error(note)
 process.exit(ok ? 0 : 1)

@@ -21,7 +21,7 @@ import { fixPrompt } from './prompt.ts'
 import { labelPr } from './labels.ts'
 import { hasPreviews } from './preview.ts'
 import { createWorktree, previewOf, readRecord, runsDir, writeRecord } from './runs.ts'
-import { env as settings, ownBun } from '../env/index.ts'
+import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
   | { type: 'run'; event: 'started' | 'finished'; run: RunRecord }
@@ -61,7 +61,7 @@ const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash(git comm
 async function removeWorktree(checkout: string, worktree: string, branch: string) {
   await run(['git', 'worktree', 'remove', '--force', worktree], checkout)
   await run(['git', 'worktree', 'prune'], checkout)
-  await run(['git', 'branch', '-D', branch], checkout)
+  await run(['git', 'branch', '-D', '--end-of-options', branch], checkout)
 }
 
 /**
@@ -172,7 +172,7 @@ async function newRunDir(ws: Workspace, base: string) {
 }
 
 /** The programs the items need that aren't on PATH. */
-const missingTools = (tools: string[]) => tools.filter(tool => !Bun.which(tool))
+const missingTools = (tools: string[]) => tools.filter(tool => !which(tool))
 
 async function validate(ws: Workspace, business: Business, assetId: string, items: string[], workerId: string) {
   const worker = ws.workers.find(w => w.id === workerId)

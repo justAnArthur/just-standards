@@ -1,6 +1,7 @@
 // Telling a program of a checked repo from one of this machine's or the engine's own, for a run that must start none of the first.
 import { existsSync, readFileSync, readlinkSync, realpathSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
+import { which } from '../env/index.ts'
 
 const ENGINE = realpathSync(join(import.meta.dir, '../../..'))
 /** Programs that run the file they are given, the first argument that is no switch; what follows it is the file's own. */
@@ -92,7 +93,7 @@ export function noRepoCode(cmd: string[], cwd: string | undefined) {
   const [program = '', ...args] = cmd
   const name = basename(program)
   const at = resolve(cwd ?? process.cwd())
-  const found = program.includes('/') ? resolve(at, program) : Bun.which(program, cwd ? { cwd } : undefined)
+  const found = program.includes('/') ? resolve(at, program) : which(program, cwd)
   // a lockfile is printed, not run; a switch may hold a path as well as an argument
   const file = args.findIndex(arg => !arg.startsWith('-'))
   const given = (SHELLS.test(name) ? args : INTERPRETERS.test(name) ? args.slice(0, file < 0 ? undefined : file + 1) : []).filter(
