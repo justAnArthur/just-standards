@@ -18,7 +18,7 @@ import {
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
-import { env, hostEnv, withoutTokens } from '../../env/index.ts'
+import { browserEnv, env } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
@@ -140,11 +140,33 @@ async function guardOptions(): Promise<LaunchOptions> {
  */
 const ONE_PROCESS = '--disable-site-isolation-trials'
 
-async function launch() {
+/**
+ * What says Chromium's own sandbox couldn't start (no user namespaces, no working setuid helper: Docker, some CI):
+ * Playwright's own text, which replaces Chromium's log when it knows it, and Chromium's.
+ */
+const NO_SANDBOX =
+  /Chromium sandboxing failed|No usable sandbox|SUID sandbox helper binary|crbug\.com\/(357670|638180)|Failed to move to new namespace|sandbox_host_linux/i
+
+/**
+ * What every Chromium is started with: its own sandbox, unless STANDARDS_CHROMIUM_NO_SANDBOX says the container is the
+ * boundary; `browserEnv`, so no token, key or bypass secret (the routes add a site's own); the guard's proxy.
+ */
+export async function launchOptions(): Promise<LaunchOptions> {
   const guarded = await guardOptions()
-  const guard = { ...guarded, args: [...(guarded.args ?? []), ONE_PROCESS] }
-  // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
+  return {
+    ...guarded,
+    args: [...(guarded.args ?? []), ONE_PROCESS],
+    chromiumSandbox: env().STANDARDS_CHROMIUM_NO_SANDBOX !== '1',
+    env: browserEnv(),
+    headless: true,
+  }
+}
+
+async function launch() {
+  // once, before any candidate: a guard that can't start is said as itself, not as "no Chromium"
+  const shared = await launchOptions()
   const tried: string[] = []
+  let sandboxless = false
   // what each is, by name: the paths of this machine go into no result
   const named = (options: LaunchOptions) =>
     options === working
@@ -160,13 +182,20 @@ async function launch() {
   const same = (a: LaunchOptions, b: LaunchOptions) => a.executablePath === b.executablePath && a.channel === b.channel
   for (const options of working ? [working, ...candidates().filter(options => !same(options, working!))] : candidates()) {
     try {
-      const browser = await chromium.launch({ ...options, ...guard, env: withoutTokens(hostEnv()), headless: true })
+      const browser = await chromium.launch({ ...options, ...shared })
       working = options
       return browser
     } catch (error) {
-      tried.push(`${named(options)}: ${withoutPaths((error as Error).message.split('\n')[0]!)}`)
+      const message = (error as Error).message
+      // said whatever the others say after it: no Chromium is started without its sandbox unasked
+      if (NO_SANDBOX.test(message)) sandboxless = true
+      tried.push(`${named(options)}: ${withoutPaths(message.split('\n')[0]!)}`)
     }
   }
+  if (sandboxless)
+    throw new Error(
+      `Chromium's own sandbox couldn't start here (no user namespaces?), and no Chromium is started without it. Where the container is itself the boundary, set STANDARDS_CHROMIUM_NO_SANDBOX=1. Tried ${tried.join('; ')}`,
+    )
   throw new Error(
     `no Chromium could be launched (run \`bunx playwright-core install chromium-headless-shell\`, or set STANDARDS_CHROMIUM). Tried ${tried.join('; ')}`,
   )
