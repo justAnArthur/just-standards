@@ -10,7 +10,7 @@ my-standards/
   package.json                     devDependencies: just-standards (types and tests), typescript, @types/bun
   packs/
     <pack>/
-      pack.yml                     id, version, title, description, area, items, changelog
+      pack.yml                     id (the folder's name), version, title, description, area, items, changelog
       sources.lock.json            what `standards sources` last read of each URL the pack's items cite
       notes.md                     what a fixer should know about code this pack applies to (optional)
       <helper>.ts                  code shared by this pack's items (optional)
@@ -71,7 +71,7 @@ history: false                    # true when its check reads the repo's git his
 
 What a ratchet item must and mustn't do:
 - **Its check is a script that fails only through its findings.** A fail whose findings the baseline covers becomes a pass. A fail that names no findings stays a fail.
-- **It needs a local checkout whose default branch is fetched** (`origin/HEAD`). In CI, `actions/checkout` sets neither: fetch the default branch and run `git remote set-head origin <branch>`, or the cell is an error.
+- **It needs a local checkout whose default branch is fetched** (`origin/HEAD`). In CI, `actions/checkout` sets neither: fetch the default branch and run `git remote set-head origin <branch>`, or the cell is an error. Git also runs only in a checkout whose own config is plain: of what `actions/checkout` saves there with its token (`persist-credentials`, on by default) only the shape it writes today is allowed, and `persist-credentials: false` keeps the token out of the checkout. The rule reduces what a checkout's own settings can do, no more: run checks only in a checkout you or your CI made.
 - **Findings are counted by path.** Debt moved to a renamed file is new under its new path, so a rename and its baseline entry land on the default branch apart from new work.
 - **Each item's first entry may hold anything.** An item already in the default branch's baseline is held to it.
 
@@ -370,7 +370,7 @@ In the workspace, `packs.yml`:
   path: ~/Projects/my-standards                  # a local checkout, used as it is (for developing a source)
 ```
 
-`standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments.
+`standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments. A pack's folder is named by its `id`: a `pack.yml` with another id is refused, wherever it is. A source may not be called `built-in` or `workspace`. A source's `aliases` name only keys of its own: not a key in a pack the built-in packs or another source supply, nor one an item of theirs has or already lists as an alias. Renaming or retiring the source's own pack (`aliases: [old-pack/item]`) is fine, and a source may supply a retired pack id, but none of its items may have a key that an item of another origin lists as an old key.
 
 ## How a fix is judged
 
