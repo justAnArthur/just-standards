@@ -18,7 +18,7 @@ import {
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
-import { env, hostEnv } from '../../env/index.ts'
+import { env, hostEnv, withoutTokens } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
@@ -160,7 +160,7 @@ async function launch() {
   const same = (a: LaunchOptions, b: LaunchOptions) => a.executablePath === b.executablePath && a.channel === b.channel
   for (const options of working ? [working, ...candidates().filter(options => !same(options, working!))] : candidates()) {
     try {
-      const browser = await chromium.launch({ ...options, ...guard, env: hostEnv(), headless: true })
+      const browser = await chromium.launch({ ...options, ...guard, env: withoutTokens(hostEnv()), headless: true })
       working = options
       return browser
     } catch (error) {

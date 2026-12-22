@@ -2,6 +2,7 @@
 
 import { dirname, join } from 'node:path'
 import { scanRun, STOP_GRACE_MS } from '../../core/checks/index.ts'
+import { BUN_ALONE } from '../../core/env/index.ts'
 import { exec as execTool, type Ran } from '../../core/shell/index.ts'
 
 export type { Ran }
@@ -22,7 +23,7 @@ export async function ownTool(name: 'jscpd'): Promise<string[]> {
   const { bin, version } = (await Bun.file(manifest).json()) as { bin: Record<string, string>; version: string }
   const { dependencies } = (await Bun.file(join(import.meta.dir, '../../../package.json')).json()) as { dependencies: Record<string, string> }
   if (version !== dependencies[name]) throw new Error(`found ${name} ${version}, not the ${dependencies[name]} just-standards pins`)
-  return [process.execPath, join(dirname(manifest), bin[name] as string)]
+  return [process.execPath, ...BUN_ALONE, join(dirname(manifest), bin[name] as string)]
 }
 
 /** Text without terminal colors, for evidence. */

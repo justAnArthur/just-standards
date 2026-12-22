@@ -42,6 +42,7 @@ engine/core/guard/      the private-address guard: which URLs and addresses a ch
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
 engine/core/report/     the v1 scan result as data: its shape, order and counts, and results of several scans joined into one (just-standards/report); no Bun, no files
 engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+engine/core/install/    installing a checked repo's dependencies so that none of its settings is given a token (just-standards/install)
 engine/core/shell/      running programs: run, gh, reading process output
 engine/core/judge/      running claude -p as a judge: a schema, read-only tools or none, the checkout's settings shut out
 engine/core/secrets/    what is a secret: a credential by its issuer's format, a URL's password, a blank to fill (just-standards/sdk/secrets)

@@ -17,7 +17,7 @@ my-standards/
       items/<item>/
         item.yml                   the standard: why, basis, group, tags, severity, strength, scope, stacks, runs_on, cost, interval, settings, check
         recipe.md                  how a worker fixes it (packs/RECIPE.md)
-        check.ts                   for `kind: script` or a browser `script`
+        check.ts                   for `kind: script` or a browser `script` (`runs_repo_code: true` when it runs the repo's own programs)
         check.test.ts              tests, with a fixture the check must fail
 ```
 

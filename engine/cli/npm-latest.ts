@@ -2,6 +2,7 @@
 // dependencies (GitHub Packages) to <file>, merged with what it holds, for STANDARDS_NPM_LATEST. Asked with
 // NODE_AUTH_TOKEN. A sandbox run runs it before the checks, so the packages token goes to this step and the install
 // alone, never to the checks' process or to a program from the checked repo.
+import '../core/env/started-in.ts'
 import { env } from '../core/env/index.ts'
 import { prefetchScoped } from '../sdk/code/npm.ts'
 

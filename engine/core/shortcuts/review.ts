@@ -10,9 +10,9 @@
 // every finder reported is cleared by one model's word; one that all of them reported in a blocking class isn't. With one sample there are no
 // others to agree: a single refuter can then clear a blocking finding.
 import { tmpdir } from 'node:os'
-import { remoteEnv } from '../env/index.ts'
+import { remoteEnv, withoutTokens } from '../env/index.ts'
 import { judgeBin, runJudge, type JudgeOptions } from '../judge/index.ts'
-import { changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
+import { leadsAway, changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
 import { baseFiles, repoContext } from './context.ts'
 import { type DiffFile, locate, namedBy, parseDiff, quotedIn, squash, withoutGenerated } from './diff.ts'
 import {
@@ -383,7 +383,7 @@ async function readMaterial(repo: string, number: number, checkout: string, sign
   // the PR's head and base, whatever is checked out: pull/N/head reaches forks too
   const fetched = await untrustedGit(['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', remote, pr.base, `pull/${number}/head`], {
     cwd: root,
-    env: remoteEnv(),
+    env: (await leadsAway(root)) ? withoutTokens(remoteEnv()) : remoteEnv(),
     signal,
   })
   if (!fetched.ok) throw new RunError(`git fetch in ${root}: ${fetched.stderr}`)

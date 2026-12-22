@@ -165,7 +165,7 @@ export const secretFromEnv = (name: string): string | undefined => process.env[s
  * Variables only the engine's own code may read: a registry or API token, a site's bypass secret. Never passed to a
  * program it starts, not even a host tool like git or gh (see `hostEnv`).
  */
-const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|PSI_KEY|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|STANDARDS_SECRET_.+)$/
+const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|YARN_NPM_AUTH_TOKEN|BUN_AUTH_TOKEN|PSI_KEY|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|STANDARDS_SECRET_.+)$/
 
 /**
  * The environment for a host tool the engine trusts (git, gh, Chromium, ffprobe): the engine's own, without the
@@ -173,6 +173,25 @@ const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|PSI_KEY|CLAUDE_CODE_OAUTH_TOKEN
  */
 export function hostEnv(): Record<string, string> {
   return Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value === undefined || ENGINE_ONLY.test(name) ? [] : [[name, value]])))
+}
+
+export { BUN_ALONE, ownBun } from './bun.ts'
+
+/** Every variable, for a file of the user's that names its own (`${NAME}` in an `.npmrc`). */
+export const allVars = (): Record<string, string | undefined> => process.env
+
+/** A GitHub or packages token, by its variable's name or by its issuer's format, in whatever variable it is. */
+const TOKEN_NAME = /^(GH|GITHUB)_(ENTERPRISE_)?TOKEN$|^(NODE_AUTH|NPM|YARN_NPM_AUTH|BUN_AUTH)_TOKEN$|_authToken$/i
+const TOKEN_VALUE = /\b(gh[pousr]_\w{20,}|github_pat_\w{20,}|npm_[A-Za-z0-9]{30,})/
+
+/** The variables of `environment` that hold a GitHub or packages token, by name. */
+export const tokenVars = (environment: Record<string, string | undefined> = process.env): string[] =>
+  Object.entries(environment).flatMap(([name, value]) => (value && (TOKEN_NAME.test(name) || TOKEN_VALUE.test(value)) ? [name] : []))
+
+/** `environment` without its GitHub and packages tokens. */
+export function withoutTokens(environment: Record<string, string | undefined> = process.env): Record<string, string> {
+  const held = new Set(tokenVars(environment))
+  return Object.fromEntries(Object.entries(environment).flatMap(([name, value]) => (value === undefined || held.has(name) ? [] : [[name, value]])))
 }
 
 /** What git needs to reach a remote over ssh or https, through gh's credential helper or a proxy. */

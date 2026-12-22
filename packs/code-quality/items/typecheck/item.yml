@@ -38,3 +38,4 @@ interval: weekly
 owner_role: engineering
 check:
   kind: script
+  runs_repo_code: true

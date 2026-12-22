@@ -141,7 +141,8 @@ describe('standards fix', () => {
   })
 
   test('works in a fresh worktree from origin, records everything, and ends done with the PR from the result', async () => {
-    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/readme', 'repo/env-example', '--worker', 'fake']).finish()
+    const secrets = { NODE_AUTH_TOKEN: 'fake', NPM_TOKEN: 'fake', PSI_KEY: 'fake', STANDARDS_SECRET_CHECK_BYPASS: 'fake' }
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'repo/readme', 'repo/env-example', '--worker', 'fake'], secrets).finish()
     expect(code).toBe(0)
 
     const worktree = join(checkout, '.worktrees/std-widgets-readme')
@@ -185,12 +186,14 @@ describe('standards fix', () => {
     expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '10'])
     const hook = JSON.parse(init.argv.at(-5)).hooks.PreToolUse[0]
     expect(hook.matcher).toBe('Edit|Write|MultiEdit|NotebookEdit|Bash')
-    expect(hook.hooks[0].command).toContain("'hook' 'context' '--run'")
+    // both start away from the worktree, whose files would have a say in what Bun runs
+    const start = join(import.meta.dir, '../../cli/start.sh')
+    expect(hook.hooks[0].command).toStartWith(`'/bin/sh' '${start}' '${process.execPath}' '${CLI}' 'hook' 'context' '--run'`)
     const mcp = JSON.parse(init.argv[init.argv.indexOf('--mcp-config') + 1])
     expect(mcp.mcpServers.standards).toEqual({
       type: 'stdio',
-      command: process.execPath,
-      args: [CLI, 'mcp', '--run', first.type === 'run' && first.run.id, '--workspace', ws],
+      command: '/bin/sh',
+      args: [start, process.execPath, CLI, 'mcp', '--run', first.type === 'run' && first.run.id, '--workspace', ws],
     })
     expect(init.argv.slice(-2)).toEqual(['--add-dir', join(import.meta.dir, '../../../packs/repo')])
     expect(init.argv).not.toContain('--permission-prompt-tool')
@@ -374,10 +377,10 @@ describe('reviewed runs', () => {
   })
 
   test('a passing fix is reviewed; a reject sends the reasons back once, and an accept after it counts', async () => {
-    const { seen, code } = await standards(
-      ['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'],
-      fixing('reject,accept', 'reviews-1'),
-    ).finish()
+    const { seen, code } = await standards(['fix', 'acme', 'widgets', 'code-quality/gitignore', '--worker', 'fake'], {
+      ...fixing('reject,accept', 'reviews-1'),
+      GH_TOKEN: 'fake',
+    }).finish()
     expect(code).toBe(0)
     const run = finished(seen)
     expect(run).toMatchObject({ state: 'done', outcome: 'accepted', mode: 'fix', verified: true })
@@ -401,6 +404,8 @@ describe('reviewed runs', () => {
     expect(reviewer.argv).not.toContain('--setting-sources')
     expect(reviewer.argv).not.toContain('--add-dir')
     expect(reviewer.leaked).toEqual(['CLAUDE_CODE_DISABLE_FILE_MENTIONS'])
+    // it only reads: the worker's GitHub token isn't handed on to it
+    expect(reviewer.github_token).toBe(false)
   })
 
   test('junk: a Claude Code too old to be kept to the base checkout reviews nothing, and the fix is not accepted', async () => {

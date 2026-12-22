@@ -1,10 +1,13 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-install --config=/dev/null --no-env-file --tsconfig-override=/dev/null
+// The command is standards.sh beside this, which starts Bun away from the folder it is given in.
+import '../core/env/started-in.ts'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   BASELINE,
+  type Cell,
   type CellStatus,
   checkBusiness,
   commandBudgetFromEnv,
@@ -34,6 +37,7 @@ import {
   Interval,
   BUNDLED_PACKS,
   loadPacks,
+  type LoadedItem,
   loadWorkspace,
   readSources,
   removeBusiness,
@@ -77,7 +81,7 @@ import {
   taxonomyProblems,
 } from '../core/catalog/index.ts'
 import { CLOSED_SINCE } from '../core/judge/index.ts'
-import { ghBin, killGroups, lines, run, RunError } from '../core/shell/index.ts'
+import { ghBin, killGroups, lines, refuseRepoCode, run, RunError } from '../core/shell/index.ts'
 import {
   leaks,
   MAX_MINUTES,
@@ -90,12 +94,14 @@ import {
   type Scored,
   visible,
 } from '../core/shortcuts/index.ts'
-import { env, secretFromEnv, secretVar } from '../core/env/index.ts'
+import { env, secretFromEnv, secretVar, tokenVars } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
 
   check [business…]                  run the checks and save the results
         --item <pack/item>…  --asset <id>  (--item again for several items)
+        --repo-code skip|only            leave out the items that run the repo's own programs (its linter, tsc), or check
+                                         those alone, which refuses to start with a GitHub or packages token in its environment
                                      (AI-judged items within STANDARDS_AI_RUN_USD, one budget for the whole command; no limit without it)
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
@@ -145,6 +151,7 @@ const USAGE = `standards <command> [options]
         --severity must,should  --category seo,sharing
   fix <business> <asset> <item…>     a worker fixes the items in a new worktree and opens a PR; NDJSON
         --worker <id>  --interactive (permission questions on stdout, answers on stdin)
+        --base <commit>  start from this commit (default: origin's default branch)
   runs [business…]                   the fix runs, newest first
   runs transcript <id>               everything Claude Code printed in a run
   runs sync [run…]                   read open PRs and check their previews; clean up after merged and closed ones;
@@ -209,6 +216,8 @@ const { values: flags, positionals } = parseArgs({
     coverage: { type: 'boolean' },
     'owner-agreed': { type: 'boolean' },
     'check-bypass': { type: 'boolean' },
+    'repo-code': { type: 'string' },
+    base: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 })
@@ -259,13 +268,32 @@ function printResult(result: Result) {
   console.log(`  ${glyph} ${result.asset.padEnd(10)} ${result.item.padEnd(28)} ${paint(90, short(result.evidence))}`)
 }
 
+/** Whether `check` takes a cell, by `--repo-code`. A run of the repo's programs alone never starts with a token they could read. */
+function repoCodeOnly(): (cell: Cell) => boolean {
+  const which = flags['repo-code']
+  if (which === undefined) return () => true
+  if (which !== 'skip' && which !== 'only') throw new RunError(`--repo-code takes skip or only, not ${which}`)
+  const held = which === 'only' ? tokenVars() : []
+  if (held.length) throw new RunError(`--repo-code only runs the repo's own programs, which could read ${held.join(', ')}: start it without`)
+  return ({ item }) => runsRepoCode(item) === (which === 'only')
+}
+
+const runsRepoCode = ({ check }: LoadedItem) => check.kind === 'script' && !!check.runs_repo_code
+
+/** Said once, on stderr, to a person who starts a checked repo's own programs beside a token: nothing is refused. */
+function warnOfTokens(what: string, how: string) {
+  const held = tokenVars()
+  if (held.length) console.error(`warning: ${what} beside ${held.join(', ')}, which they can read. ${how}`)
+}
+
 async function check(ws: Workspace, ids: string[]) {
+  const taken = repoCodeOnly()
   const items = (flags.item ?? []).map(item => resolveKey(ws, item))
   // Every selection is made before anything runs. A business named on the command line must have what is asked for;
   // with none named, the ones that don't are skipped and said, unless none has it.
   const selections = pick(ws, ids).map(business => {
     try {
-      return { business, cells: selectCells(business, ws, { items, asset: flags.asset }) }
+      return { business, cells: selectCells(business, ws, { items, asset: flags.asset }).filter(taken) }
     } catch (error) {
       if (!(error instanceof SelectionError)) throw error
       return { business, error }
@@ -274,6 +302,11 @@ async function check(ws: Workspace, ids: string[]) {
   const missed = selections.flatMap(selection => (selection.error ? [selection.error] : []))
   if (missed.length && (ids.length > 0 || missed.length === selections.length)) throw missed[0]
   for (const error of missed) console.error(`skipped: ${error.message}`)
+  if (flags['repo-code'] === undefined && selections.some(({ cells }) => cells?.some(({ item, asset }) => runsRepoCode(item) && asset.path)))
+    warnOfTokens("the repo's own linter and tsc will run", 'Leave them out with --repo-code skip, or run them alone with --repo-code only.')
+  // an item that runs the repo's programs without saying so is in neither step by mistake: here it ends in an error
+  if (flags['repo-code'] === 'skip')
+    refuseRepoCode(selections.flatMap(({ business }) => business.assets.flatMap(({ path }) => (path ? [expandHome(path)] : []))))
   // one for the whole command, however many businesses; undefined without STANDARDS_AI_RUN_USD
   const budget = commandBudgetFromEnv()
   for (const { business, cells } of selections) {
@@ -356,6 +389,8 @@ async function main() {
   // an option that does nothing here would leave its caller thinking it did
   const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
   if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
+  if (flags.base !== undefined && command !== 'fix') throw new RunError(`--base is for standards fix, not standards ${command}`)
+  if (flags['repo-code'] !== undefined && command !== 'check') throw new RunError(`--repo-code is for standards check, not standards ${command}`)
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {
@@ -516,14 +551,17 @@ async function runFix(ws: Workspace, [businessId, assetId, ...items]: string[]) 
   if (!businessId || !assetId || items.length === 0 || !flags.worker) {
     throw new RunError('usage: standards fix <business> <asset> <item…> --worker <id> [--interactive]')
   }
+  if (flags.base !== undefined && !/^[0-9a-f]{40}$/.test(flags.base)) throw new RunError(`--base takes a whole commit, not ${flags.base}`)
   const [business] = pick(ws, [businessId])
   const controller = new AbortController()
   for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => controller.abort(signal))
+  warnOfTokens("the repo's own scripts will run", 'Start the fix without it: Claude Code and gh use your sign-in.')
   const record = await fix(ws, business!, assetId, items, {
     worker: flags.worker,
     interactive: flags.interactive,
     input: flags.interactive ? lines(Bun.stdin.stream()) : undefined,
     signal: controller.signal,
+    ...(flags.base ? { base: flags.base } : {}),
     emit: line,
   })
   // stdin may still be open, and would keep the process alive.

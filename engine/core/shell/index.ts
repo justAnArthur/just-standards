@@ -1,12 +1,53 @@
-import { env, hostEnv, toolEnv } from '../env/index.ts'
+import { env, hostEnv, toolEnv, withoutTokens } from '../env/index.ts'
+import { noRepoCode } from './repo-code.ts'
+
+export { noRepoCode, refuseRepoCode } from './repo-code.ts'
+
 // Running programs: a command's output, the gh binary, and reading a process's output line by line.
 
 /**
- * Runs a host tool the engine trusts (git, gh) and returns what it printed. It gets `hostEnv()`: gh keeps GH_TOKEN, but
- * no registry or API token and no site's bypass secret reaches it. `signal` stops it. A checked repo's own code goes through `exec`.
+ * `environment` with git told to run no hook and no file-system monitor of the checkout it works in: husky points git at a
+ * folder the repo tracks, and code that ran in a worktree can have written the config it shares. For git, and for gh, which runs git.
+ */
+function quietGit(environment: Record<string, string>): Record<string, string> {
+  const given = Number(environment.GIT_CONFIG_COUNT) || 0
+  const quiet = Object.entries({ 'core.hooksPath': '/dev/null', 'core.fsmonitor': 'false' })
+  const settings = quiet.flatMap(([key, value], i) => [
+    [`GIT_CONFIG_KEY_${given + i}`, key],
+    [`GIT_CONFIG_VALUE_${given + i}`, value],
+  ])
+  return { ...environment, GIT_CONFIG_COUNT: String(given + quiet.length), ...Object.fromEntries(settings) }
+}
+
+/** git's commands that reach a remote, where gh's credential helper may read GH_TOKEN. */
+const REMOTE = new Set(['clone', 'fetch', 'ls-remote', 'pull', 'push', 'remote'])
+/** A checkout's own settings that name a program git runs to reach a remote, or say how and where it connects. */
+const LEADS_AWAY = '^(credential|http|url|protocol)\\.|^core\\.(sshcommand|askpass|gitproxy)$|^remote\\..*\\.(uploadpack|receivepack|proxy|vcs)$'
+
+/** Whether the settings of the checkout at `cwd` itself choose a program or a way to reach a remote: a token sent there may go elsewhere. */
+export async function leadsAway(cwd: string | undefined) {
+  const asked = Bun.spawn(['git', 'config', '--show-scope', '--includes', '--name-only', '--get-regexp', LEADS_AWAY], {
+    cwd,
+    env: quietGit(withoutTokens(hostEnv())),
+    stdout: 'pipe',
+    stderr: 'ignore',
+  })
+  return (await new Response(asked.stdout).text()).split('\n').some(line => /^(local|worktree)\s/.test(line))
+}
+
+/** git's environment: GH_TOKEN only for a command that reaches a remote, in a folder whose own settings can't take it elsewhere. */
+const gitEnv = async (args: string[], cwd: string | undefined) =>
+  quietGit(REMOTE.has(args[0] ?? '') && !(await leadsAway(cwd)) ? hostEnv() : withoutTokens(hostEnv()))
+
+/**
+ * Runs a host tool the engine trusts (git, gh) and returns what it printed. gh gets `hostEnv()`, so GH_TOKEN but no registry
+ * or API token and no site's bypass secret; git gets no token but to reach a remote (`gitEnv`). `signal` stops it. A checked
+ * repo's own code goes through `exec`.
  */
 export async function run(cmd: string[], cwd?: string, signal?: AbortSignal) {
-  const proc = Bun.spawn(cmd, { cwd, env: hostEnv(), signal, stdout: 'pipe', stderr: 'pipe' })
+  noRepoCode(cmd, cwd)
+  const environment = cmd[0] === 'git' ? await gitEnv(cmd.slice(1), cwd) : quietGit(hostEnv())
+  const proc = Bun.spawn(cmd, { cwd, env: environment, signal, stdout: 'pipe', stderr: 'pipe' })
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
   return { ok: code === 0, stdout, stderr: stderr.trim() }
 }
@@ -106,14 +147,26 @@ export async function exec(
   cmd: string[],
   { cwd, timeoutMs, env, signal, graceMs }: { cwd?: string; timeoutMs: number; env?: Record<string, string>; signal?: AbortSignal; graceMs?: number },
 ): Promise<Ran> {
+  noRepoCode(cmd, cwd)
+  return spawned(cmd, { cwd, env: toolEnv(env), timeoutMs, signal, graceMs })
+}
+
+async function spawned(
+  cmd: string[],
+  { cwd, env, ...limits }: { cwd?: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; graceMs?: number },
+): Promise<Ran> {
   let proc: Bun.Subprocess<'ignore', 'pipe', 'pipe'>
   try {
-    proc = Bun.spawn(cmd, { cwd, env: toolEnv(env), stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', detached: true })
+    proc = Bun.spawn(cmd, { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', detached: true })
   } catch (error) {
     return { code: 127, stdout: '', stderr: (error as Error).message, timedOut: false, ms: 0 }
   }
-  return supervised(proc, { timeoutMs, signal, graceMs })
+  return supervised(proc, limits)
 }
+
+/** `exec` for a caller that made the whole environment itself: the program gets `env` and nothing of this process's. */
+export const execOnly = (argv: string[], { cwd, env, timeoutMs }: { cwd: string; env: Record<string, string>; timeoutMs: number }) =>
+  spawned(argv, { cwd, env, timeoutMs })
 
 /** The process groups of the programs running now. */
 const groups = new Set<number>()

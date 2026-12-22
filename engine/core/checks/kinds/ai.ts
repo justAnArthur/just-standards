@@ -2,6 +2,7 @@ import { mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { runJudge } from '../../judge/index.ts'
+import { hostEnv } from '../../env/index.ts'
 import { exec } from '../../shell/index.ts'
 import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
@@ -121,8 +122,11 @@ const MAY_ADDRESS_JUDGE = [
   /\bsystem prompt\b/i,
 ]
 
-// Markers of a Claude Code session this process may run inside; a nested `claude` would join it.
-export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|ANTHROPIC_)/.test(name)))
+/**
+ * The environment of a `claude` that works in a repo: `hostEnv()`, so no registry token and no site's secret reaches it or what
+ * it runs, without the markers of a Claude Code session this process may run inside, which a nested `claude` would join.
+ */
+export const cleanEnv = () => Object.fromEntries(Object.entries(hostEnv()).filter(([name]) => !/^(CLAUDE|ANTHROPIC_)/.test(name)))
 
 /** A page's HTML with what a reader doesn't see left out: scripts, styles, SVG, comments, class names; whitespace collapsed. */
 export async function readable(html: string) {

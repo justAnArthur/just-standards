@@ -29,7 +29,7 @@
     "apps/*"
   ],
   "bin": {
-    "standards": "./engine/cli/standards.ts"
+    "standards": "./engine/cli/standards.sh"
   },
   "files": [
     "engine",
@@ -66,8 +66,10 @@
     "./contract/*": "./engine/contract/*",
     "./env": "./engine/core/env/index.ts",
     "./guard": "./engine/core/guard/index.ts",
+    "./install": "./engine/core/install/index.ts",
     "./report": "./engine/core/report/index.ts",
     "./schema": "./engine/core/workspace/schema.ts",
+    "./started-in": "./engine/core/env/started-in.ts",
     "./sdk": "./engine/sdk/index.ts",
     "./sdk/checkout": "./engine/sdk/code/checkout.ts",
     "./sdk/exec": "./engine/sdk/code/exec.ts",

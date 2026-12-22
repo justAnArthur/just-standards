@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
-import { installDeps, managerOf, withoutScripts } from './deps.ts'
+import { dependencyVersion, installDeps, managerOf, withoutScripts } from './deps.ts'
 
 const dirs: string[] = []
 async function repo(files: Record<string, string>) {
@@ -62,3 +62,41 @@ test('Yarn Berry skips scripts by its setting, every other manager by --ignore-s
   const classic = await repo({ 'yarn.lock': '# yarn lockfile v1\n' })
   expect(withoutScripts(managerOf(classic)!, classic).cmd).toEqual(['yarn', 'install', '--frozen-lockfile', '--ignore-scripts'])
 })
+
+test("a dependency's version without an install: the lockfile's at or above its folder, else its range's, else only that it is used", async () => {
+  const lock =
+    "lockfileVersion: '9.0'\nimporters:\n  apps/web:\n    dependencies:\n      next:\n        specifier: 'catalog:'\n        version: 16.2.1(react@19.0.0)\n"
+  const dir = await repo({
+    '.git/HEAD': '',
+    'pnpm-lock.yaml': lock,
+    'apps/web/package.json': JSON.stringify({ dependencies: { next: 'catalog:', react: '^19.1.0', odd: 'catalog:' } }),
+  })
+  const web = join(dir, 'apps/web')
+  expect(['next', 'react', 'odd', 'vue'].map(name => dependencyVersion(web, name))).toEqual(['16.2.1', '19.1.0', '0.0.0', undefined])
+  // a lockfile above the repo isn't its own
+  const inner = await repo({
+    'bun.lock': '{ "packages": { "next": ["next@15.0.0"] } }',
+    'repo/.git/HEAD': '',
+    'repo/package.json': '{"dependencies":{"next":"^14.1.0"}}',
+  })
+  expect(dependencyVersion(join(inner, 'repo'), 'next')).toBe('14.1.0')
+})
+
+test("private packages come from the registry the user's own .npmrc signs in to, and one that can't be read is named", async () => {
+  const home = await repo({ '.npmrc': '//npm.invalid/:_authToken=fake\n' })
+  const dir = await repo({
+    'package.json': '{"name":"app","dependencies":{"@acme/ui":"1.0.0"}}',
+    '.npmrc': '@acme:registry=https://npm.invalid/\n',
+    'bun.lock':
+      '{ "lockfileVersion": 1, "workspaces": { "": { "name": "app", "dependencies": { "@acme/ui": "1.0.0" } } }, "packages": { "@acme/ui": ["@acme/ui@1.0.0", "https://npm.invalid/@acme/ui/-/ui-1.0.0.tgz", {}, ""] } }',
+  })
+  const restore = setEnv({ HOME: home })
+  try {
+    const setup = await installDeps(dir, { scripts: false })
+    expect(setup?.ok).toBe(false)
+    // asked here, not there: the install was given this machine's address
+    expect(setup?.error).toContain('127.0.0.1')
+  } finally {
+    restore()
+  }
+}, 60_000)

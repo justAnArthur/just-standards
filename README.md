@@ -49,8 +49,9 @@ The CLI is on npm as [`just-standards`](https://www.npmjs.com/package/just-stand
 
 ```bash
 bun add -g just-standards     # then: standards <command>
-bunx just-standards --help    # or without installing (bunx runs its `standards` bin)
 ```
+
+Install it, rather than run it with `bunx` inside a repo: there, `bunx` starts whatever program of that name the repo has in its `node_modules`. The installed `standards` starts outside the folder you are in, so nothing there changes what it runs; set its variables in your shell. Keep relative folders such as `node_modules/.bin` out of your `PATH`. It needs `sh`; on Windows, Git for Windows has one (not tested).
 
 A host that runs the engine (a web app, a runner) can also import `just-standards/schema` (the model's zod schema: `Pack`, `Item`, `Area`, `Basis`, `Severity`…, without the loader), `just-standards/guard` (which URLs a check may reach: `scannable`, `PrivateAddressError`), `just-standards/env` (the environment schema, `secretVar`), `just-standards/report` (the v1 result's types and `joinResults`: the results of several scans as one, without Bun) and `just-standards/contract/sample-result.json` (the frozen v1 result of `standards scan --json`, its rules in `sample-result.md`). Packs import only `just-standards/sdk`.
 

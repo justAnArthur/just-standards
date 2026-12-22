@@ -62,7 +62,10 @@ say({
   model: argAfter('--model'),
   argv: Bun.argv.slice(2),
   config_dir: process.env.CLAUDE_CONFIG_DIR ?? null,
-  leaked: Object.keys(process.env).filter(name => /^(CLAUDE|ANTHROPIC_)/.test(name) && name !== 'CLAUDE_CONFIG_DIR'),
+  leaked: Object.keys(process.env).filter(
+    name => /^(CLAUDE|ANTHROPIC_|NODE_AUTH_TOKEN$|NPM_TOKEN$|PSI_KEY$|STANDARDS_SECRET_)/.test(name) && name !== 'CLAUDE_CONFIG_DIR',
+  ),
+  github_token: 'GH_TOKEN' in process.env,
 })
 say({ type: 'assistant', session_id, message: { role: 'assistant', content: [{ type: 'text', text: `On it. ${prompt.split('\n')[0]}` }] } })
 

@@ -59,12 +59,15 @@ async function defaultBranch(checkout: string) {
   return found.stdout.trim()
 }
 
-/** `<checkout>/.worktrees/std-<item>` on `standards/<item>`, fresh from origin's default branch; `-2`, `-3`… when taken. */
-export async function createWorktree(checkout: string, itemId: string) {
+/**
+ * `<checkout>/.worktrees/std-<item>` on `standards/<item>`, fresh from origin's default branch; `-2`, `-3`… when taken. With
+ * `commit`, from that one: the caller has seen whose it is, and origin may have moved on or lead elsewhere since.
+ */
+export async function createWorktree(checkout: string, itemId: string, commit?: string) {
   if (!existsSync(checkout)) throw new RunError(`${checkout} does not exist`)
   const fetched = await run(['git', 'fetch', 'origin'], checkout)
   if (!fetched.ok) throw new RunError(`git fetch origin in ${checkout}: ${fetched.stderr}`)
-  const base = await defaultBranch(checkout)
+  const base = commit ?? (await defaultBranch(checkout))
   for (let n = 1; ; n++) {
     const name = n === 1 ? itemId : `${itemId}-${n}`
     const branch = `standards/${name}`

@@ -43,6 +43,23 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   than what is left isn't asked for again, and a second answer that comes too late is dropped: the first one counts. None is after three that got no page, or after a 429, a challenge or a page that hung. A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
 - **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
   to. Ask it after the check's requests.
+- **A script check that runs the checked repo's own programs says so**: `check: { kind: script, runs_repo_code: true }`. `standards check
+  --repo-code skip|only` keeps those items apart from the rest, so that no process beside them holds a token; `only` refuses to start with one.
+  Upgrade step for packs: say it on each such item. In `skip`, `exec`, `run` and `installDeps` throw when they would start a program of the checked repo,
+  or any but git and gh in its folder, so an item that doesn't say it is `error` there.
+- **`standards` starts outside the folder it is given in** (its command is now `engine/cli/standards.sh`): in a checked repo, `bunfig.toml`,
+  `tsconfig.json` and `.env` chose code to run and variables. Upgrade step: set variables such as `PSI_KEY` in the shell. `bun engine/cli/standards.ts` from a checkout of this repo still reads them.
+- **`standards check`** without `--repo-code` says on stderr, once, when the repo's own linter or tsc runs beside a token. Nothing else changes.
+- A worker's `allow` rule can't start with `-`.
+- **`installDeps`** gives a repo's settings no token: private packages of the registries the user's `.npmrc` signs in to come through a registry
+  on this machine, for the install alone. A package that can't be read is named in the error.
+- **`engine/cli/install.ts <checkout> [<app folder>] --token-file <file>`** does that install for a sandbox run: the file is deleted before
+  anything of the repo runs, and the token is in no environment. Upgrade step for hosts: run `standards check --repo-code skip` with the tokens,
+  then this, then `--repo-code only` without any. `installLocked` (`just-standards/install`) is the same from code.
+- **`standards fix --base <commit>`** starts the fix from that commit rather than origin's default branch as it is fetched.
+- **`run`** gives git no token but to reach a remote, and starts none of the checkout's hooks or its file-system monitor.
+- An item with `stacks` reads a dependency's version from the lockfile when it isn't installed, and applies to one declared without a version
+  (`catalog:`), which used to leave it out until an install.
 - **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
 - **`get(url, { signal })`** obeys the signal, which it ignored before: the request ends with it, in its wait for a turn at the site and in its
   body too, and `get` throws the signal's reason. That says nothing about the site: `whyUnanswered` is undefined, where a site that

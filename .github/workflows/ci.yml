@@ -1,11 +1,16 @@
 # On every push to main and every pull request: the packs validated, the engine's types, lint and format, and the
-# runner's (apps/runner) types and tests. The engine's and packs' own tests (`bun test ./engine ./packs`, ~15 min with
-# browsers) are not run here yet. Repo-owned, not the toolkit's.
+# runner's (apps/runner) types and tests; beside it, the engine's tests of how its commands start, install and run a repo's own
+# programs, on Linux. The engine's and packs' other tests (`bun test ./engine ./packs`, ~30 min with browsers) are not run here
+# yet. Repo-owned, not the toolkit's. pnpm is there for the tests that install with it: on CI they fail without it.
+# Bun is the version the tests were written against: they test how it starts.
 name: ci
 on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -13,6 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: npm install --global --ignore-scripts pnpm@12.21.0
       - run: bun install --frozen-lockfile
       - run: bun engine/cli/standards.ts validate
       - run: bun run check
@@ -22,3 +30,15 @@ jobs:
         working-directory: apps/runner
       - run: bun run test
         working-directory: apps/runner
+
+  launchers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: npm install --global --ignore-scripts pnpm@12.21.0
+      - run: bun install --frozen-lockfile
+      - run: bun test ./engine/cli/hostile-folder.test.ts ./engine/cli/install.test.ts ./engine/cli/repo-code.test.ts ./engine/core/install ./engine/core/shell ./engine/core/env --max-concurrency 2
