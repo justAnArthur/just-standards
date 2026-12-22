@@ -1,5 +1,17 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, spyOn, test } from 'bun:test'
 import { env, expandHome, settings, tildify } from './index.ts'
+
+test('without the just-standards installed beside it the runner starts nothing, whatever standards is on PATH', () => {
+  const missing = spyOn(Bun, 'resolveSync').mockImplementation(() => {
+    throw new Error('Cannot find module')
+  })
+  try {
+    expect(() => settings(env({ HOME: '/home/me' }))).toThrow('isn’t installed beside the runner')
+    expect(settings(env({ HOME: '/home/me', STANDARDS_BIN: '/opt/standards' })).standards).toEqual(['/opt/standards'])
+  } finally {
+    missing.mockRestore()
+  }
+})
 
 describe('env', () => {
   test('defaults: the hosted app, ~/.config/just-standards-runner and ~/Projects', () => {
@@ -18,7 +30,9 @@ describe('env', () => {
   })
 
   test('the CLI is the just-standards installed with the runner, run by this Bun; STANDARDS_BIN replaces it', () => {
-    const [bun, cli] = settings(env({ HOME: '/home/me' })).standards
+    const [sh, start, bun, cli] = settings(env({ HOME: '/home/me' })).standards
+    // Bun starts away from the folder it is given in
+    expect([sh, start]).toEqual(['/bin/sh', expect.stringMatching(/\/engine\/cli\/start\.sh$/)])
     expect(bun).toBe(process.execPath)
     expect(cli).toMatch(/\/engine\/cli\/standards\.ts$/)
     expect(Bun.file(cli as string).size).toBeGreaterThan(0)

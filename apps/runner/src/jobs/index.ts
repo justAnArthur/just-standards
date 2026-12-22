@@ -1,11 +1,21 @@
 // A fix run on this machine: the engine workspace it needs, the check of its items, then `standards fix
 // --interactive`, whose lines go to the web app in batches; the app's answers to Claude Code's permission questions
-// come back and go to the run's stdin. Only the public CLI is used: nothing of the engine is imported.
+// come back and go to the run's stdin. Only the public CLI is used.
 import { allow, deny } from '@justanarthur/kit-claude-code/protocol'
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { withoutTokens } from 'just-standards/env'
 import { type Api, ApiError, type Checkout, Disconnected, type Job, type LineKind, RunEnded } from '../api/index.ts'
 import { expandHome } from '../env/index.ts'
+import { quietArgs } from '../git/index.ts'
+import { committer, freshClone } from '../git/clone.ts'
+import { runFolder } from '../machine/folders.ts'
+import type { Admitted, Gate } from '../trust/index.ts'
+import { checkEnv } from '../checks/environment.ts'
+import { refuseJob } from './refuse.ts'
+import { type JobWorker, workerHere } from './worker.ts'
 
 /** A process the runner started: its stdout by line, its stdin, and how it ended (null: killed by a signal). */
 export interface Proc {
@@ -23,7 +33,8 @@ export interface Proc {
  */
 export type Spawn = (argv: string[], options: { cwd: string; env?: Record<string, string>; onlyEnv?: boolean; group?: boolean }) => Proc
 
-export type Git = (argv: string[]) => Promise<{ code: number; stdout: string; stderr: string }>
+/** git, with variables for that one command. */
+export type Git = (argv: string[], env?: Record<string, string>, timeoutMs?: number) => Promise<{ code: number; stdout: string; stderr: string }>
 
 export interface JobContext {
   client: Api
@@ -35,7 +46,19 @@ export interface JobContext {
   checkouts: Checkout[]
   spawn: Spawn
   git: Git
+  /** What may run on this machine: asked before anything of a job is cloned or run. */
+  gate: Gate
+  /** This machine's own GitHub sign-in, to ask GitHub about private repos with. */
+  githubToken?: () => Promise<string | undefined>
   log: (line: string) => void
+  /** This machine's Claude Code profiles, as it reports them: a fix runs with one of these. */
+  profiles: () => Promise<string[]>
+  /** The runner's environment, of which the checks get an allowlisted part (`checkEnv`). */
+  environment?: Record<string, string | undefined>
+  /** Where SIGTERM and SIGINT are heard, how the runner exits after cleaning up on one, and how long it takes at most: the process's own. */
+  signals?: { on(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown; off(signal: 'SIGTERM' | 'SIGINT', listener: () => void): unknown }
+  exit?: (code?: number) => unknown
+  stopMs?: number
   /** This machine allows presets that bypass permissions (`just-standards-runner bypass on`). */
   allowBypass?: boolean
   /** How often lines go out while a run is quiet, and at most how long a line waits. */
@@ -54,29 +77,26 @@ const GIVE_UP_MS = 110_000
 const LINE_MAX = 64_000
 /** At most this many lines wait while the app can't be reached. */
 const QUEUE_MAX = 20_000
+/** Stopped by a signal, the runner is gone after this long whatever the app answers: launchd kills it after 20 s. */
+const STOP_MS = 12_000
+/** A stopped check gets this long to exit, with all it started. */
+const GONE_MS = 5000
 /** How many times the last lines are retried, backing off to 15 s. */
 const FINAL_ATTEMPTS = 8
-
-/**
- * The worker a run uses here: a preset that bypasses permissions keeps doing so only on a machine that allows it;
- * elsewhere it asks in the app, as Accept edits does. Returns the note to show when it was changed.
- */
-export function workerHere(worker: Job['worker'], allowBypass: boolean): { worker: Job['worker']; note?: string } {
-  if (worker.permission_mode !== 'bypassPermissions' || allowBypass) return { worker }
-  return {
-    worker: { ...worker, permission_mode: 'acceptEdits' },
-    note: 'this preset bypasses permissions, but this machine doesn’t allow that: it asks in the app instead. To allow it, run `just-standards-runner bypass on` on the machine.',
-  }
-}
 
 /** Where a business's runs keep their workspace. */
 export const workspaceOf = (dataDir: string, business: string) => join(dataDir, 'workspaces', business)
 
 /**
- * Writes the engine workspace for a job: the business with its one asset at this machine's checkout, the worker, and
- * the git pack sources at their commits (cloned with this machine's own git credentials).
+ * Writes the engine workspace for a job: the business with its one asset at `path`, the worker, and
+ * the git pack sources at the commits marked here (cloned with this machine's own git credentials).
  */
-export async function writeWorkspace(job: Job, path: string, ctx: Pick<JobContext, 'dataDir' | 'git'>): Promise<string> {
+export async function writeWorkspace(
+  job: Omit<Job, 'worker'> & { worker: JobWorker },
+  path: string,
+  packs: Admitted['packs'],
+  ctx: Pick<JobContext, 'dataDir' | 'git'>,
+): Promise<string> {
   const dir = workspaceOf(ctx.dataDir, job.business.id)
   await mkdir(join(dir, 'businesses'), { recursive: true })
   const business = { ...job.business, assets: job.business.assets.map(asset => ({ ...asset, path })) }
@@ -86,15 +106,16 @@ export async function writeWorkspace(job: Job, path: string, ctx: Pick<JobContex
   const sources = []
   for (const source of job.sources) {
     const into = join(dir, '.state', 'pack-sources', source.id)
+    const { known, commit } = packs.get(source.repo.toLowerCase())!
     const cloned = await stat(join(into, '.git')).then(
       () => true,
       () => false,
     )
-    if (!cloned) await must(ctx.git(['clone', '--quiet', '--no-checkout', `https://github.com/${source.repo}.git`, into]), `clone ${source.repo}`)
+    if (!cloned) await must(ctx.git(['clone', '--quiet', '--no-checkout', `https://github.com/${known.repo}.git`, into]), `clone ${source.repo}`)
     // A commit the clone doesn't have yet is fetched first.
-    const has = await ctx.git(['-C', into, 'cat-file', '-e', `${source.sha}^{commit}`])
-    if (has.code !== 0) await must(ctx.git(['-C', into, 'fetch', '--quiet', 'origin', source.sha]), `fetch ${source.repo}@${source.sha}`)
-    await must(ctx.git(['-C', into, 'checkout', '--quiet', '--detach', source.sha]), `check out ${source.repo}@${source.sha}`)
+    const has = await ctx.git(['-C', into, 'cat-file', '-e', `${commit}^{commit}`])
+    if (has.code !== 0) await must(ctx.git(['-C', into, 'fetch', '--quiet', 'origin', commit]), `fetch ${source.repo}@${commit}`)
+    await must(ctx.git(['-C', into, 'checkout', '--quiet', '--force', '--detach', commit]), `check out ${source.repo}@${commit}`)
     sources.push({ id: source.id, path: `.state/pack-sources/${source.id}` })
   }
   await writeFile(join(dir, 'packs.yml'), `${JSON.stringify(sources, null, 2)}\n`)
@@ -118,6 +139,29 @@ export function lineOf(text: string): { kind: LineKind; line: string } | undefin
   if ((value.type === 'claude' || value.type === 'reviewer') && typeof value.line === 'string') return { kind: value.type, line: value.line }
   if (value.type === 'run' || value.type === 'review') return { kind: value.type, line: text }
   return { kind: 'runner', line: text }
+}
+
+/** The permission question in a line of Claude Code's, if it is one. */
+function questionOf(text: string): { id: string; input: Record<string, unknown> } | undefined {
+  try {
+    const value = JSON.parse(text) as { type?: unknown; request_id?: unknown; request?: { subtype?: unknown; input?: unknown } }
+    const { request } = value
+    if (value.type !== 'control_request' || typeof value.request_id !== 'string' || request?.subtype !== 'can_use_tool') return undefined
+    return typeof request.input === 'object' && request.input !== null ? { id: value.request_id, input: request.input as Record<string, unknown> } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Where the work of a fix that didn't get to its end is, from its last record. */
+function keptIn(text: string): string | undefined {
+  try {
+    const { run } = JSON.parse(text) as { run?: { state?: unknown; worktree?: unknown; branch?: unknown } }
+    if (!run || run.state === 'done' || typeof run.worktree !== 'string' || !existsSync(run.worktree)) return undefined
+    return `what it did so far is kept on this computer, in ${run.worktree} (branch ${String(run.branch)}): it goes once GitHub has all of it and its pull request is closed, or when you say so`
+  } catch {
+    return undefined
+  }
 }
 
 /** A proposal run's `proposal.md`, from the run's folder in the workspace; undefined for any other run. */
@@ -149,18 +193,41 @@ function checkNote(text: string): string | undefined {
 export async function runJob(job: Job, ctx: JobContext): Promise<void> {
   const flushMs = ctx.flushMs ?? 1000
   const say = (line: string) => ctx.log(`run ${job.id.slice(0, 8)}: ${line}`)
+  // what is asked about below has to be what the engine then works on
+  const [target] = job.business.assets
+  if (target?.id !== job.asset || target.repo.toLowerCase() !== job.repo.toLowerCase())
+    return end('failed', `the app sent a fix of ${job.repo} whose asset is ${target?.repo ?? 'none'}: nothing was run`)
+  // Before anything else: code nobody marked as trusted here isn't even fetched.
+  const own = [await ctx.githubToken?.()]
+  const asked = await ctx.gate
+    .admit([
+      { kind: 'repo', repo: job.repo, tokens: own },
+      ...job.sources.map(source => ({ kind: 'pack' as const, repo: source.repo, commit: source.sha, tokens: own })),
+    ])
+    .catch((error: unknown) => String(error))
+  if (typeof asked === 'string') return end('failed', asked)
+  if ('refusal' in asked) {
+    const { refusal } = asked
+    say(refusal.message)
+    // an app that knows no refusals hears it as the run's end
+    if ((await refuseJob(ctx, 'job', job.id, refusal, say)) === 'unknown') await end('failed', refusal.message)
+    return
+  }
+  const known = asked.admitted.repos.get(job.repo.toLowerCase())!
   const checkout = ctx.checkouts.find(c => c.repo.toLowerCase() === job.repo.toLowerCase())
-  if (!checkout) return end('failed', `this machine has no checkout of ${job.repo} any more`)
 
   let ended = false
   /** The app ended the run itself (or will, having heard nothing): it needs no word on how. */
   let endedByApp = false
+  let stopped = 'stopped in the app'
   let proc: Proc | undefined
   const queue: { kind: LineKind; line: string }[] = []
   /** Lines the app has: the next report's first line is this one of the run. */
   let delivered = 0
   /** Answers written to the run's stdin, said back to the app so it stops sending them. */
   const applied = new Set<string>()
+  /** What Claude Code asked to do, by the question's id. */
+  const questions = new Map<string, Record<string, unknown>>()
   let inFlight = false
   let lastSent = 0
   let lastOk = Date.now()
@@ -202,11 +269,15 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
           lastOk = Date.now()
           applied.clear()
           for (const answer of reply.answers) {
-            proc?.write(
-              answer.behavior === 'allow'
-                ? allow(answer.requestId, answer.input ? { updatedInput: answer.input } : {})
-                : deny(answer.requestId, answer.message ?? 'Denied in the app.'),
-            )
+            const input = questions.get(answer.requestId)
+            if (!input) say(`the app answered ${JSON.stringify(answer.requestId)}, which nothing here asked`)
+            // The app says yes or no to what was asked, never what is run instead.
+            else if (answer.behavior === 'allow' && answer.input && !Bun.deepEquals(answer.input, input)) {
+              say('the app allowed something else than what was asked: denied')
+              push('runner', 'the app allowed something else than what Claude Code asked about, so it was denied')
+              proc?.write(deny(answer.requestId, 'Denied: the answer was to something else than what was asked.'))
+            } else if (answer.behavior === 'allow') proc?.write(allow(answer.requestId, { updatedInput: input }))
+            else proc?.write(deny(answer.requestId, answer.message ?? 'Denied in the app.'))
             applied.add(answer.requestId)
           }
           if (reply.stop) stopRun('stopped in the app', false)
@@ -267,33 +338,103 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     }
   })()
 
+  // Ctrl-C at the terminal doesn't reach the checks, which lead a process group of their own, nor does the service's stop: the run
+  // is stopped from here, with all it started, and the app told.
+  let exitCode: number | undefined
+  const exit = ctx.exit ?? process.exit
+  const onSignal = (signal: 'SIGTERM' | 'SIGINT') => () => {
+    if (exitCode !== undefined) return
+    exitCode = signal === 'SIGINT' ? 130 : 143
+    stopped = 'the runner was stopped on this machine'
+    stopRun(`${signal}: stopping the run and cleaning up`, false)
+    // an app that can't be reached holds up the end no longer than this
+    setTimeout(() => {
+      proc?.kill()
+      void (remove?.() ?? Promise.resolve()).catch(() => undefined).then(() => exit(exitCode))
+    }, ctx.stopMs ?? STOP_MS).unref()
+  }
+  const signals = ctx.signals ?? process
+  const [onTerm, onInt] = [onSignal('SIGTERM'), onSignal('SIGINT')]
+  signals.on('SIGTERM', onTerm)
+  signals.on('SIGINT', onInt)
+
+  /** The worktree the items are checked in, removed when the run ends. */
+  let remove: (() => Promise<unknown>) | undefined
+  /** git for the steps of the fix, none of which starts once the run is stopped; cleaning up goes on with `ctx.git`. */
+  const git: Git = async (...asked) => {
+    if (ended) throw new Error(stopped)
+    return ctx.git(...asked)
+  }
   try {
-    const here = workerHere(job.worker, ctx.allowBypass ?? false)
-    if (here.note) {
-      say(here.note)
-      push('runner', here.note)
+    const folder = runFolder(ctx.dataDir, job.id)
+    const here = workerHere(job.worker, ctx.allowBypass ?? false, await ctx.profiles())
+    for (const note of here.notes) {
+      say(note)
+      push('runner', note)
     }
-    const ws = await writeWorkspace({ ...job, worker: here.worker }, expandHome(checkout.path, ctx.home), ctx)
+    const by = checkout ? await committer(expandHome(checkout.path, ctx.home)) : {}
+    const { dir: repoDir, commit: from } = await freshClone(ctx.dataDir, known, by, own[0], git)
+    /** Asked before each step that runs the repo's code: what was let in may have changed hands since. */
+    const stands = async () => {
+      const why = await ctx.gate.stands(known, from, own)
+      if (why) throw new Error(`nothing more of ${job.repo} was run: ${why}`)
+    }
+    await stands()
+    const note = `working from ${known.defaultBranch} of ${known.repo} at ${from.slice(0, 12)}, as GitHub has it, in the runner’s own copy: your checkout isn’t read or changed`
+    say(note)
+    push('runner', note)
+    const into = join(folder, '.worktrees', `std-${job.asset}`)
+    await mkdir(join(into, '..'), { recursive: true })
+    remove = async () => {
+      await ctx.git(quietArgs(repoDir, 'worktree', 'remove', '--force', into))
+      await rm(folder, { recursive: true, force: true })
+      await ctx.git(quietArgs(repoDir, 'worktree', 'prune'))
+    }
+    await must(git(quietArgs(repoDir, 'worktree', 'add', '--detach', '--quiet', into, from)), `make a worktree of ${known.repo}`)
+    const worker = { ...job, worker: here.worker }
+    const ws = await writeWorkspace(worker, into, asked.admitted.packs, { ...ctx, git })
+    for (const { known: pack, commit } of asked.admitted.packs.values()) {
+      const why = await ctx.gate.packStands(pack, commit, own)
+      if (why) throw new Error(`the packs of ${pack.repo} weren’t run: ${why}`)
+    }
     const base = ['--json', '--workspace', ws]
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
     for (const item of job.items) {
       if (ended) break
-      proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], { cwd: ws })
+      proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], {
+        cwd: ws,
+        // as a check run's: none of the runner's other variables
+        env: checkEnv(ctx.environment ?? process.env, {}),
+        onlyEnv: true,
+        group: true,
+      })
       for await (const text of proc.lines) {
         const note = checkNote(text)
         if (note) push('check', note)
       }
       await proc.exited
+      // whatever it started and left running goes with it, before its folder does
+      proc.kill()
+      if (!(await proc.gone(GONE_MS))) say('its checks were still exiting: cleaning up anyway')
     }
+    if (!ended) {
+      await stands()
+      // the fix makes its own worktree in that copy, from the same commit
+      await writeWorkspace(worker, repoDir, asked.admitted.packs, { ...ctx, git })
+    }
+    // asked right before it starts: a stop finds only what runs
     if (ended) {
       await finishLoop()
-      if (!endedByApp) await end('stopped', 'stopped in the app')
+      if (!endedByApp) await end('stopped', stopped)
       return
     }
-    say(`fixing with ${String(job.worker.id)}`)
-    proc = ctx.spawn([...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', String(job.worker.id), '--interactive', ...base], {
-      cwd: ws,
-    })
+    say(`fixing with ${here.worker.id}`)
+    proc = ctx.spawn(
+      [...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', here.worker.id, '--base', from, '--interactive', ...base],
+      {
+        cwd: ws,
+      },
+    )
     let recorded = false
     for await (const text of proc.lines) {
       const line = lineOf(text)
@@ -303,7 +444,14 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
         // A proposal goes ahead of the record that ends the run: the app takes nothing after that.
         const proposal = await proposalOf(ws, line.line)
         if (proposal) push('proposal', proposal)
+        const kept = keptIn(line.line)
+        if (kept) {
+          say(kept)
+          push('runner', kept)
+        }
       }
+      const asking = line.kind === 'claude' ? questionOf(line.line) : undefined
+      if (asking) questions.set(asking.id, asking.input)
       push(line.kind, line.line)
     }
     const code = await proc.exited
@@ -318,7 +466,14 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     await finishLoop()
     const message = error instanceof Error ? error.message : String(error)
     // A missing CLI: say how to get it.
-    await end('failed', /ENOENT|not found|No such file/i.test(message) ? `${ctx.standards.join(' ')} isn’t installed here: ${message}` : message)
+    if (ended) {
+      if (!endedByApp) await end('stopped', stopped)
+    } else await end('failed', /ENOENT|not found|No such file/i.test(message) ? `${ctx.standards.join(' ')} isn’t installed here: ${message}` : message)
+  } finally {
+    await remove?.().catch(error => say(`couldn’t clean up: ${String(error)}`))
+    signals.off('SIGTERM', onTerm)
+    signals.off('SIGINT', onInt)
+    if (exitCode !== undefined) exit(exitCode)
   }
 
   /** Stops the pace and sends what is left, retrying for a while: the last lines say how the run ended. */
@@ -358,7 +513,7 @@ export const bunSpawn: Spawn = (argv, { cwd, env, onlyEnv = false, group = false
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'pipe',
-    env: onlyEnv ? { ...env } : { ...process.env, ...env },
+    env: onlyEnv ? { ...env } : { ...withoutTokens(), ...env },
     detached: group,
   })
   const ended = () => child.exitCode !== null || Boolean(child.signalCode)
@@ -412,9 +567,15 @@ function alive(pid: number): boolean {
   }
 }
 
-export const bunGit: Git = async argv => {
-  // A clone that hangs (a network gone quiet) gives up after 2 minutes.
-  const child = Bun.spawn(['git', ...argv], { stdout: 'pipe', stderr: 'pipe', timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } })
+export const bunGit: Git = async (argv, env, timeoutMs = 600_000) => {
+  // A clone that hangs (a network gone quiet) gives up after 10 minutes. Not started in the folder the runner was: it may be anybody's.
+  const child = Bun.spawn(['git', ...argv], {
+    cwd: homedir(),
+    stdout: 'pipe',
+    stderr: 'pipe',
+    timeout: timeoutMs,
+    env: { ...withoutTokens(), GIT_TERMINAL_PROMPT: '0', ...env },
+  })
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
   return { code, stdout, stderr }
 }

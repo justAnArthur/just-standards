@@ -1,18 +1,33 @@
 // A check run on this machine, in place of Vercel Sandbox: the same engine workspace a sandbox gets, each website
 // checked first and alone with its own bypass secret, then each repo on a fresh checkout of its default branch (never
-// your working tree) with its locked dependencies installed, `standards check --json` per asset, every line reported
-// to the web app as it comes. Everything the run made (its workspace, worktrees, clones, node_modules) is removed at
-// the end, however it ends. Only the public CLI is used: nothing of the engine is imported.
-import { mkdir, readdir, readFile, rm, stat, unlink, writeFile } from 'node:fs/promises'
+// your working tree), `standards check --json` per asset, every line reported to the web app as it comes. What runs a
+// repo's own programs (an install, its linter, its tsc) waits until everything that needs a token is done: a program of
+// the same user can read the environment of any process that runs beside it. Everything the run made (its workspace,
+// worktrees, clones, node_modules) is removed at the end, however it ends.
+import { mkdir, readdir, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { type Api, ApiError, type CheckJob, type CheckOutcome, type Checkout, Disconnected, ReportOutOfStep } from '../api/index.ts'
-import { expandHome } from '../env/index.ts'
+import { ownBun, withoutTokens } from 'just-standards/env'
+import { installLocked } from 'just-standards/install'
+import { type Api, ApiError, type CheckJob, type CheckOutcome, Disconnected, ReportOutOfStep } from '../api/index.ts'
+import { gitAuthEnv } from '../git/clone.ts'
+import { gitIn } from '../git/index.ts'
+import { refuseJob } from '../jobs/refuse.ts'
+import { runFolder } from '../machine/folders.ts'
+import { checkEnv } from './environment.ts'
 import type { Proc, Spawn } from '../jobs/index.ts'
+import type { Admitted, Gate, Known, Wanted } from '../trust/index.ts'
 
 /** A program run to its end: git, a package manager, the npm-latest step. A missing program is exit code 127. */
 export type Exec = (
   argv: string[],
-  options?: { cwd?: string; env?: Record<string, string>; timeoutMs?: number },
+  options?: {
+    cwd?: string
+    env?: Record<string, string>
+    timeoutMs?: number
+    /** `env` is all it gets: nothing of the runner's own environment. For a program that runs a repo's code. */
+    onlyEnv?: boolean
+  },
 ) => Promise<{ code: number; stdout: string; stderr: string }>
 
 export interface CheckContext {
@@ -22,12 +37,12 @@ export interface CheckContext {
   dataDir: string
   /** The just-standards CLI: the program and its first arguments (see `Settings.standards`). */
   standards: string[]
-  /** This machine's checkouts: a repo checked out here is fetched and a worktree made of it, not cloned again. */
-  checkouts: Checkout[]
   spawn: Spawn
   exec: Exec
   /** Where a program is on PATH; null when it isn't. */
   which: (program: string) => string | null
+  /** What may run on this machine: asked before anything of a run is cloned. */
+  gate: Gate
   log: (line: string) => void
   sleep: (ms: number) => Promise<void>
   /** How often lines go out while a run is quiet, and at most how long a line waits. */
@@ -60,9 +75,8 @@ const GIVE_UP_MS = 110_000
 const FINAL_ATTEMPTS = 8
 /** The app gives a run an hour; the runner stops its checks a little before, so it can still say how they ended. */
 export const RUN_MAX_MS = 55 * 60_000
-/** A clone, and an install, may take this long. */
+/** A clone may take this long. */
 const CLONE_MS = 10 * 60_000
-const INSTALL_MS = 10 * 60_000
 /** The most of an asset's stderr its outcome carries: the tail, where the error usually is. */
 const STDERR_MAX = 8000
 
@@ -71,24 +85,11 @@ const CHECK_BYPASS_SECRET = 'check-bypass'
 const CHECK_BYPASS_VAR = 'STANDARDS_SECRET_CHECK_BYPASS'
 
 /** Where a check run keeps everything it makes, removed when it ends. */
-export const checkRunDir = (dataDir: string, runId: string) => join(dataDir, 'checks', runId)
+export const checkRunDir = runFolder
 
 /** Every occurrence of each secret in `text`, replaced. */
 export const redact = (text: string, secrets: (string | undefined)[]) =>
   secrets.reduce<string>((out, secret) => (secret && secret.length >= 8 ? out.replaceAll(secret, '…') : out), text)
-
-/**
- * git's configuration for one command, through the environment rather than its arguments (which other processes
- * see): the token as github.com's authorization header, never written to a clone's config where check code reads it.
- */
-export const gitAuthEnv = (token: string | undefined): Record<string, string> =>
-  token
-    ? {
-        GIT_CONFIG_COUNT: '1',
-        GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
-        GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${token}`).toString('base64')}`,
-      }
-    : {}
 
 /** The items checked on an asset: its cells, of the items the run names when it names some. */
 export function itemsOf(request: CheckJob['request'], assetId: string): string[] {
@@ -126,92 +127,20 @@ export function businessFile(request: CheckJob['request'], paths: ReadonlyMap<st
   return `${JSON.stringify(yml, null, 2)}\n`
 }
 
-/** A package manager by its lockfile: the install that takes exactly what it pins, its install scripts off. */
-const LOCKFILES = ['bun.lock', 'bun.lockb', 'pnpm-lock.yaml', 'yarn.lock', 'package-lock.json'] as const
-
-/** The install command for a lockfile, and what its environment adds; a manager not on PATH runs through corepack or npx. */
-export function installCommand(
-  lock: (typeof LOCKFILES)[number],
-  yarnLock: string,
-  which: (program: string) => string | null,
-): { argv: string[]; env: Record<string, string> } {
-  const launch = (program: string) => (which(program) ? [program] : which('corepack') ? ['corepack', program] : ['npx', '--yes', program])
-  switch (lock) {
-    case 'bun.lock':
-    case 'bun.lockb':
-      return { argv: [process.execPath, 'install', '--frozen-lockfile', '--ignore-scripts'], env: {} }
-    case 'pnpm-lock.yaml':
-      return { argv: [...launch('pnpm'), 'install', '--frozen-lockfile', '--ignore-scripts'], env: {} }
-    case 'yarn.lock':
-      // Yarn 2+ (its lockfile has __metadata) has no --ignore-scripts: scripts are off through its environment.
-      return yarnLock.includes('__metadata:')
-        ? { argv: [...launch('yarn'), 'install', '--immutable'], env: { YARN_ENABLE_SCRIPTS: 'false' } }
-        : { argv: [...launch('yarn'), 'install', '--frozen-lockfile', '--ignore-scripts'], env: {} }
-    case 'package-lock.json':
-      return { argv: ['npm', 'ci', '--ignore-scripts'], env: {} }
-  }
-}
-
 const exists = (path: string) =>
   stat(path).then(
     () => true,
     () => false,
   )
 
-/**
- * The runner's variables a check's process gets, and nothing else of its environment: where programs are, the home
- * and user (where Claude Code, gh and git keep their sign-in), the temp folder, the locale, Claude Code's config
- * folder, and where a browser is. The run's own tokens are added to these. No API key or token of the runner's
- * (ANTHROPIC_API_KEY, CLAUDE_CODE_OAUTH_TOKEN): the repo's own code (an eslint config) runs in these processes and
- * could read it. Claude items use the user's own login, in Claude Code's config folder and the keychain.
- */
-export const CHECK_ENV = [
-  'PATH',
-  'HOME',
-  'USER',
-  'LOGNAME',
-  'SHELL',
-  'TMPDIR',
-  'LANG',
-  'LC_ALL',
-  'XDG_CONFIG_HOME',
-  'XDG_CACHE_HOME',
-  'XDG_DATA_HOME',
-  'CLAUDE_CONFIG_DIR',
-  'PLAYWRIGHT_BROWSERS_PATH',
-  'STANDARDS_CHROMIUM',
-  'NODE_EXTRA_CA_CERTS',
-] as const
-
-/** A check's environment: the allowlisted variables of `environment`, then `run`'s (the run's tokens and keys). */
-export function checkEnv(environment: Record<string, string | undefined>, run: Record<string, string>): Record<string, string> {
-  const kept: Record<string, string> = {}
-  for (const name of CHECK_ENV) {
-    const value = environment[name]
-    if (value) kept[name] = value
-  }
-  return { ...kept, ...run }
-}
-
-/**
- * What a runner killed mid-run left behind, removed when it starts: every check run's folder, and the worktrees of
- * this machine's checkouts that pointed into them (pruned, now their folders are gone). Worktrees anywhere else, such
- * as a fix run's, are left alone. Returns how many checkouts were pruned.
- */
-export async function cleanLeftovers(dataDir: string, checkouts: Checkout[], home: string, exec: Exec): Promise<number> {
+/** What a runner killed mid-run left behind, removed when it starts: every run's folder, and their worktrees of the runner's own clones. */
+export async function cleanLeftovers(dataDir: string, exec: Exec): Promise<number> {
   const root = join(dataDir, 'checks')
   const runs = await readdir(root).catch(() => [])
   for (const run of runs) await rm(join(root, run), { recursive: true, force: true })
-  let pruned = 0
-  for (const checkout of checkouts) {
-    const repoDir = expandHome(checkout.path, home)
-    const listed = await exec(['git', '-C', repoDir, 'worktree', 'list', '--porcelain'])
-    const ours = listed.stdout.split('\n').some(line => line.startsWith(`worktree ${root}/`))
-    if (!ours) continue
-    await exec(['git', '-C', repoDir, 'worktree', 'prune'])
-    pruned++
-  }
-  return pruned
+  for (const clone of runs.length ? await readdir(join(dataDir, 'repos')).catch(() => []) : [])
+    await exec(gitIn(join(dataDir, 'repos', clone), 'worktree', 'prune'))
+  return runs.length
 }
 
 /**
@@ -354,15 +283,14 @@ function reporter(job: CheckJob, ctx: CheckContext, say: (line: string) => void,
  * after cleaning up, when the app disconnected this machine. Stopped by SIGTERM or SIGINT (the service stopped, Ctrl-C),
  * it kills its checks and removes what it made before the runner exits.
  */
-export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<void> {
+export async function runCheckJob(job: CheckJob, context: CheckContext): Promise<void> {
+  const ctx = { ...context }
   const say = (line: string) => ctx.log(`check run ${job.id.slice(0, 8)}: ${line}`)
   const { request } = job
   const environment = ctx.environment ?? process.env
   const dir = checkRunDir(ctx.dataDir, job.id)
   const ws = join(dir, 'workspace')
   const npmLatest = join(ws, '.state', 'npm-latest.json')
-  /** What the run made outside its folder (worktrees of this machine's checkouts), undone at the end. */
-  const undo: (() => Promise<unknown>)[] = []
   const outcomes: CheckOutcome[] = []
   // This machine's own gh sign-in: what a member's run reads repos and private pack sources with, and what private
   // packages are read with when the App gives no packages token.
@@ -380,6 +308,21 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
     ...request.assets.map(asset => asset.checkBypass),
   ]
   const clean = (text: string) => redact(text, secrets)
+  // Before anything else: code nobody marked as trusted here isn't even fetched.
+  const checkedRepos = assetsInOrder(request).flatMap(asset => (asset.kind === 'repo' && asset.repo ? [asset.repo] : []))
+  const asked = await ctx.gate.admit([
+    ...checkedRepos.map((repo): Wanted => ({ kind: 'repo', repo, tokens: [reader.token, own] })),
+    ...(request.sources ?? []).map((source): Wanted => ({ kind: 'pack', repo: source.repo, commit: source.sha, tokens: [source.token, reader.token, own] })),
+  ])
+  if ('refusal' in asked) {
+    const refusal = { ...asked.refusal, message: clean(asked.refusal.message) }
+    say(refusal.message)
+    // an app that knows no refusals hears it as the run's end
+    if ((await refuseJob(ctx, 'check', job.id, refusal, say)) === 'unknown')
+      await finish(job, ctx, [{ asset: 'setup', exitCode: 1, error: refusal.message, stderr: '' }], say)
+    return
+  }
+  const { admitted } = asked
   let proc: Proc | undefined
   /** The last check started: what it started may outlive it, writing into the run's folder. */
   let last: Proc | undefined
@@ -388,11 +331,13 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   const cleanUp = () =>
     (cleaned ??= (async () => {
       if (last && !(await last.gone(ctx.killWaitMs ?? KILL_WAIT_MS))) say('its checks were still exiting: cleaning up anyway')
-      for (const step of undo.reverse()) await step().catch(error => say(`couldn’t clean up: ${String(error)}`))
       await rm(dir, { recursive: true, force: true }).catch(error => say(`couldn’t remove ${dir}: ${String(error)}`))
     })())
   const signals = ctx.signals ?? process
+  /** The runner itself is being stopped. */
+  let leaving = false
   const onSignal = (signal: 'SIGTERM' | 'SIGINT') => () => {
+    leaving = true
     say(`${signal}: stopping its checks and cleaning up`)
     proc?.kill()
     void cleanUp().then(() => (ctx.exit ?? process.exit)(signal === 'SIGINT' ? 130 : 143))
@@ -402,6 +347,12 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   signals.on('SIGTERM', onTerm)
   signals.on('SIGINT', onInt)
   const report = reporter(job, ctx, say, () => proc?.kill())
+  /** Whether the run is over, whoever ended it. Asked right before each program starts: a stop finds only the one that runs. */
+  const over = () => report.stopped || !!report.failure || timedOut || leaving
+  /** Why the run is over, for an asset it didn't get to: what a program that wasn't started says is nothing about the asset. */
+  const overWhy = (then: string) =>
+    report.failure ?? (timedOut ? `the run ran out of time on this machine${then}` : leaving ? 'the runner was stopped on this machine' : undefined)
+  ctx.exec = async (argv, options) => (over() ? { code: 130, stdout: '', stderr: 'the run was stopped' } : context.exec(argv, options))
   const deadline = setTimeout(() => {
     timedOut = true
     proc?.kill()
@@ -409,8 +360,8 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
   try {
     await rm(dir, { recursive: true, force: true })
     await mkdir(join(ws, 'businesses'), { recursive: true })
-    const gotSources = await packSources(job, ws, ctx, reader)
-    if (gotSources !== true) outcomes.push({ asset: 'setup', exitCode: 1, error: clean(gotSources), stderr: '' })
+    const gotSources = await packSources(job, ws, ctx, reader, admitted)
+    if (gotSources !== true) outcomes.push({ asset: 'setup', exitCode: 1, error: overWhy(' while its packs were fetched') ?? clean(gotSources), stderr: '' })
     else {
       if (request.sources?.length)
         await writeFile(
@@ -423,6 +374,49 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
         )
       const paths = new Map<string, string>()
       const order = assetsInOrder(request)
+      const planOf = (asset: { id: string }) =>
+        job.checkouts.find(c => c.asset === asset.id) ?? { asset: asset.id, history: false, install: false, npmLatest: false }
+      /** The repos checked so far, whose own programs haven't run yet. */
+      const programs: { asset: (typeof order)[number]; plan: ReturnType<typeof planOf>; notes: string[]; first: Checked }[] = []
+      /** One `standards check` of an asset, its lines reported as they come; undefined when the app ended the run. `repoCode` picks the items. */
+      const checked = async (asset: { id: string }, repoCode: 'skip' | 'only' | undefined, run: Record<string, string>): Promise<Checked | undefined> => {
+        const argv = [
+          ...ctx.standards,
+          'check',
+          request.business.id,
+          '--json',
+          '--workspace',
+          ws,
+          ...(request.items ?? []).flatMap(item => ['--item', item]),
+          ...(repoCode ? ['--repo-code', repoCode] : []),
+          '--asset',
+          asset.id,
+        ]
+        say(repoCode === 'only' ? `checking ${asset.id} with its own linter and tsc` : `checking ${asset.id}`)
+        // an allowlisted environment: none of the runner's other variables reach a check
+        const env = checkEnv(environment, { ...run, ...((await exists(npmLatest)) ? { STANDARDS_NPM_LATEST: npmLatest } : {}) })
+        if (over()) return report.stopped ? undefined : { code: null, stderr: '' }
+        proc = last = ctx.spawn(argv, {
+          cwd: ws,
+          env,
+          onlyEnv: true,
+          group: true,
+        })
+        for await (const line of proc.lines) report.push(line)
+        const code = await proc.exited
+        const stderr = (await proc.stderr).trim()
+        // Whatever it started and left running (a browser) goes with it.
+        proc.kill()
+        proc = undefined
+        return report.stopped ? undefined : { code, stderr }
+      }
+      const end = (asset: { id: string }, notes: string[], runs: Checked[]) => {
+        const stderr = clean([...notes, ...runs.map(run => run.stderr)].filter(Boolean).join('\n')).slice(-STDERR_MAX)
+        const code = runs.find(run => run.code !== 0)?.code ?? (runs.every(run => run.code === 0) ? 0 : null)
+        const error = overWhy('; the results it stored are kept')
+        outcomes.push({ asset: asset.id, exitCode: code ?? 1, ...(error ? { error } : {}), stderr })
+        say(`${asset.id}: ${error ?? `exited with ${code ?? 'a signal'}`}`)
+      }
       say(`checking ${order.map(asset => asset.id).join(', ')}`)
       for (const asset of order) {
         if (report.stopped || report.failure) break
@@ -432,8 +426,15 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
         }
         const notes: string[] = []
         if (asset.kind === 'repo' && asset.repo) {
-          const plan = job.checkouts.find(c => c.asset === asset.id) ?? { asset: asset.id, history: false, install: false, npmLatest: false }
-          const path = await checkoutOf(job, asset, plan, dir, npmLatest, packagesRead, reader, ctx, notes, undo)
+          const plan = planOf(asset)
+          const path = await checkoutOf(job, asset, plan, dir, npmLatest, packagesRead, reader, admitted.repos.get(asset.repo.toLowerCase())!, ctx, notes)
+          if (report.stopped) break
+          // The run ended during its setup: there is no checking it any more, and whatever failed there failed for that.
+          const why = overWhy(' while this asset was set up')
+          if (why) {
+            outcomes.push({ asset: asset.id, exitCode: 1, error: why, stderr: clean(notes.join('\n')) })
+            continue
+          }
           // A member's own GitHub access can't read it: said, never checked without it.
           if (typeof path === 'object') {
             outcomes.push({ asset: asset.id, exitCode: 1, error: clean(path.cantRead), stderr: clean(notes.join('\n')) })
@@ -441,50 +442,47 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
             continue
           }
           if (path) paths.set(asset.id, path)
-          // Its setup used up the run's time: there is none left to check it in.
-          if (timedOut) {
-            outcomes.push({
-              asset: asset.id,
-              exitCode: 1,
-              error: 'the run ran out of time on this machine while this asset was set up',
-              stderr: clean(notes.join('\n')),
-            })
-            continue
-          }
         }
         if (asset.kind === 'website' && !ctx.psiKey) notes.push(NO_PSI_KEY)
         const bypass = asset.kind === 'website' && asset.url ? asset.checkBypass : undefined
         await writeFile(join(ws, 'businesses', `${request.business.id}.yml`), businessFile(request, paths, bypass ? asset.id : undefined))
-        const argv = [
-          ...ctx.standards,
-          'check',
-          request.business.id,
-          '--json',
-          '--workspace',
-          ws,
-          ...(request.items ?? []).flatMap(item => ['--item', item]),
-          '--asset',
-          asset.id,
-        ]
-        // An allowlisted environment: none of the runner's other variables reach a check.
-        const env = checkEnv(environment, {
+        // the items that run the repo's own programs come after all of this: these processes hold the run's tokens
+        const first = await checked(asset, asset.kind === 'repo' ? 'skip' : undefined, {
           ...(request.githubToken ? { GH_TOKEN: request.githubToken } : {}),
           ...(ctx.psiKey ? { PSI_KEY: ctx.psiKey } : {}),
           ...(bypass ? { [CHECK_BYPASS_VAR]: bypass } : {}),
-          ...((await exists(npmLatest)) ? { STANDARDS_NPM_LATEST: npmLatest } : {}),
         })
-        say(`checking ${asset.id}`)
-        proc = last = ctx.spawn(argv, { cwd: ws, env, onlyEnv: true, group: true })
-        for await (const line of proc.lines) report.push(line)
-        const code = await proc.exited
-        const stderr = clean([...notes, (await proc.stderr).trim()].filter(Boolean).join('\n')).slice(-STDERR_MAX)
-        // Whatever it started and left running (a browser) goes with it.
-        proc.kill()
-        proc = undefined
+        if (!first) break
+        if (asset.kind === 'repo') programs.push({ asset, plan: planOf(asset), notes, first })
+        else end(asset, notes, [first])
+      }
+      // Nothing that holds a token runs any more, so the repos' own code may: installed here, then checked without one.
+      for (const { asset, plan, notes, first } of programs) {
         if (report.stopped) break
-        const error = report.failure ?? (timedOut ? 'the run ran out of time on this machine; the results it stored are kept' : undefined)
-        outcomes.push({ asset: asset.id, exitCode: code ?? 1, ...(error ? { error } : {}), stderr })
-        say(`${asset.id}: ${error ?? `exited with ${code ?? 'a signal'}`}`)
+        if (report.failure || timedOut) {
+          end(asset, notes, [first])
+          continue
+        }
+        const path = paths.get(asset.id)
+        // its own programs run now: what was let in may have changed hands since
+        const foreign = path ? await notOwn(join(dir, '.worktrees', `std-${asset.id}`), admitted.repos.get(asset.repo!.toLowerCase())!, reader, ctx) : undefined
+        if (foreign) {
+          end(asset, [...notes, `its own linter and tsc weren't run: ${clean(foreign)}`], [first, { code: 1, stderr: '' }])
+          continue
+        }
+        if (plan.install && path) {
+          const root = join(dir, '.worktrees', `std-${asset.id}`)
+          const said = await installLocked(root, path, { token: request.packagesToken, exec: ctx.exec, which: ctx.which, home: ctx.home, environment })
+          notes.push(`${asset.id}: ${said.note}`)
+        }
+        if (timedOut) {
+          end(asset, notes, [first])
+          continue
+        }
+        await writeFile(join(ws, 'businesses', `${request.business.id}.yml`), businessFile(request, paths))
+        const second = await checked(asset, 'only', {})
+        if (!second) break
+        end(asset, notes, [first, second])
       }
     }
   } catch (error) {
@@ -502,6 +500,12 @@ export async function runCheckJob(job: CheckJob, ctx: CheckContext): Promise<voi
     signals.off('SIGINT', onInt)
   }
   if (report.disconnected) throw new Disconnected()
+}
+
+/** How one `standards check` ended; a null code is a signal. */
+interface Checked {
+  code: number | null
+  stderr: string
 }
 
 /** A stopped check gets this long to exit, with all it started, before the run's folder is removed under it. */
@@ -535,12 +539,14 @@ async function finish(job: CheckJob, ctx: CheckContext, outcomes: CheckOutcome[]
 }
 
 /** Clones each pack source at its commit into the workspace, a private one with its token. True, or why not. */
-async function packSources(job: CheckJob, ws: string, ctx: CheckContext, reader: Reader): Promise<true | string> {
+async function packSources(job: CheckJob, ws: string, ctx: CheckContext, reader: Reader, admitted: Admitted): Promise<true | string> {
   for (const source of job.request.sources ?? []) {
     const into = join(ws, '.state', 'pack-sources', source.id)
+    // the commit that was marked, whole: what the job calls it may fit another
+    const pack = admitted.packs.get(source.repo.toLowerCase())!
     // A private source's clone token on an owner's run; the person's own sign-in on a member's.
     const token = source.token ?? (reader.own ? reader.token : undefined)
-    const cloned = await ctx.exec(['git', 'clone', '--quiet', '--no-checkout', `https://github.com/${source.repo}.git`, into], {
+    const cloned = await ctx.exec(['git', 'clone', '--quiet', '--no-checkout', `https://github.com/${pack.known.repo}.git`, into], {
       env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(token) },
       timeoutMs: CLONE_MS,
     })
@@ -548,8 +554,10 @@ async function packSources(job: CheckJob, ws: string, ctx: CheckContext, reader:
       return reader.own
         ? cantRead(`the pack source ${source.repo}`, reader, cloned.stderr)
         : `couldn't get the pack source ${source.repo}: ${cloned.stderr.trim()}`
-    const checked = await ctx.exec(['git', '-C', into, 'checkout', '--quiet', '--detach', source.sha])
-    if (checked.code !== 0) return `couldn't check out ${source.repo} at ${source.sha}: ${checked.stderr.trim()}`
+    const checked = await ctx.exec(['git', '-C', into, 'checkout', '--quiet', '--detach', pack.commit])
+    if (checked.code !== 0) return `couldn't check out ${source.repo} at ${pack.commit}: ${checked.stderr.trim()}`
+    const why = await ctx.gate.packStands(pack.known, pack.commit, [token, reader.token])
+    if (why) return `the packs of ${source.repo} weren't run: ${why}`
   }
   return true
 }
@@ -567,9 +575,10 @@ const cantRead = (what: string, reader: Reader, stderr: string) =>
 /**
  * A fresh checkout of a repo asset's default branch in the run's folder, set up as its items need, and the path the
  * engine checks it at (its app folder in a monorepo); undefined when it couldn't be checked out, said in `notes` (its
- * checks then read the repo on GitHub, as in a sandbox). A worktree of this machine's checkout when there is one,
- * fetched first: your working tree is never touched. A clone otherwise, with all its history for an item that reads it.
- * On a member's run both use their own sign-in, and a repo it can't read is `cantRead`: the asset isn't checked.
+ * checks then read the repo on GitHub, as in a sandbox). A clone from GitHub's address, never one of this machine's checkouts: a
+ * folder's own git settings can name programs and other addresses. With all its history for an item that reads it.
+ * On a member's run with their own sign-in, and a repo it can't read is `cantRead`: the asset isn't checked. Nor is one
+ * whose code isn't the marked repo's own: GitHub must have its commit in that repo's default branch, whatever remote it came from.
  */
 async function checkoutOf(
   job: CheckJob,
@@ -579,60 +588,36 @@ async function checkoutOf(
   npmLatest: string,
   packagesRead: string | undefined,
   reader: Reader,
+  known: Known,
   ctx: CheckContext,
   notes: string[],
-  undo: (() => Promise<unknown>)[],
 ): Promise<string | undefined | { cantRead: string }> {
   const { request } = job
   const repo = asset.repo!
   // The engine checks `.worktrees/std-<asset>` in place: its linter and tsc run on the dependencies installed here.
   const into = join(dir, '.worktrees', `std-${asset.id}`)
   await mkdir(dirname(into), { recursive: true })
-  let ready = false
-  const local = ctx.checkouts.find(c => c.repo.toLowerCase() === repo.toLowerCase())
-  if (local) {
-    const repoDir = expandHome(local.path, ctx.home)
-    // With this machine's own git credentials, never asking for a passphrase on a terminal nobody watches.
-    const quiet = { GIT_TERMINAL_PROMPT: '0', ...(process.env.GIT_SSH_COMMAND ? {} : { GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' }) }
-    const head = await ctx.exec(['git', '-C', repoDir, 'ls-remote', '--symref', 'origin', 'HEAD'], { env: quiet, timeoutMs: CLONE_MS })
-    const branch = head.stdout.match(/^ref: refs\/heads\/(\S+)\s+HEAD$/m)?.[1]
-    let why = head.code !== 0 ? head.stderr.trim() : branch ? '' : 'origin names no default branch'
-    if (branch) {
-      const ref = `refs/remotes/origin/${branch}`
-      const fetched = await ctx.exec(['git', '-C', repoDir, 'fetch', '--quiet', '--no-tags', 'origin', `+refs/heads/${branch}:${ref}`], {
-        env: quiet,
-        timeoutMs: CLONE_MS,
-      })
-      const added = fetched.code === 0 ? await ctx.exec(['git', '-C', repoDir, 'worktree', 'add', '--detach', '--quiet', into, ref]) : fetched
-      if (added.code === 0) {
-        ready = true
-        undo.push(async () => {
-          await ctx.exec(['git', '-C', repoDir, 'worktree', 'remove', '--force', into])
-          await rm(into, { recursive: true, force: true })
-          await ctx.exec(['git', '-C', repoDir, 'worktree', 'prune'])
-        })
-      } else why = added.stderr.trim()
-    }
-    if (!ready) notes.push(`couldn't make a worktree of your checkout at ${local.path} (${why || 'git failed'}), so ${repo} was cloned`)
+  const depth = plan.history ? ['--no-single-branch'] : ['--depth', '1', '--no-tags']
+  const cloned = await ctx.exec(['git', 'clone', '--quiet', ...depth, `https://github.com/${known.repo}.git`, into], {
+    env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(reader.token) },
+    timeoutMs: CLONE_MS,
+  })
+  if (cloned.code !== 0 && reader.own) {
+    await rm(into, { recursive: true, force: true })
+    return { cantRead: cantRead(repo, reader, cloned.stderr) }
   }
-  if (!ready) {
-    const depth = plan.history ? ['--no-single-branch'] : ['--depth', '1', '--no-tags']
-    const cloned = await ctx.exec(['git', 'clone', '--quiet', ...depth, `https://github.com/${repo}.git`, into], {
-      env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(reader.token) },
-      timeoutMs: CLONE_MS,
-    })
-    if (cloned.code !== 0 && reader.own) {
-      await rm(into, { recursive: true, force: true })
-      return { cantRead: cantRead(repo, reader, cloned.stderr) }
-    }
-    if (cloned.code !== 0) {
-      const then = request.githubToken
-        ? 'so its checks read it on GitHub'
-        : "and the run has no GitHub token to read it there either, so its checks that read it say they couldn't check"
-      notes.push(`couldn't clone ${repo}, ${then}: ${cloned.stderr.trim()}`)
-      await rm(into, { recursive: true, force: true })
-      return undefined
-    }
+  if (cloned.code !== 0) {
+    const then = request.githubToken
+      ? 'so its checks read it on GitHub'
+      : "and the run has no GitHub token to read it there either, so its checks that read it say they couldn't check"
+    notes.push(`couldn't clone ${repo}, ${then}: ${cloned.stderr.trim()}`)
+    await rm(into, { recursive: true, force: true })
+    return undefined
+  }
+  const foreign = await notOwn(into, known, reader, ctx)
+  if (foreign) {
+    await rm(into, { recursive: true, force: true })
+    return { cantRead: `${repo} wasn't checked: ${foreign}` }
   }
   // Before the install, so nothing of the repo's has run yet: the checks then read the versions, not the token.
   const script = npmLatestScript(ctx.standards)
@@ -640,14 +625,24 @@ async function checkoutOf(
     if (!script) notes.push(`${asset.id}: couldn't read its private packages' latest versions: ${ctx.standards.join(' ')} has no npm-latest.ts beside it`)
     else {
       await mkdir(dirname(npmLatest), { recursive: true })
-      const read = await ctx.exec([process.execPath, script, into, npmLatest], { env: { NODE_AUTH_TOKEN: packagesRead } })
+      const read = await ctx.exec(ownBun(script, into, npmLatest), { env: { NODE_AUTH_TOKEN: packagesRead } })
       if (read.code !== 0) notes.push(`${asset.id}: couldn't read its private packages' latest versions: ${read.stderr.trim()}`)
     }
   }
-  const app = asset.appDir ? join(into, asset.appDir) : into
-  // With the App's packages token when there is one; otherwise the install reads with this machine's own npm config.
-  if (plan.install) notes.push(...(await install(into, app, request.packagesToken, ctx)).map(note => `${asset.id}: ${note}`))
+  if (!asset.appDir) return into
+  // a folder of the repo may be a link, and an install would follow it
+  const app = join(into, asset.appDir)
+  const real = await realpath(app).catch(() => undefined)
+  if (real && real !== (await realpath(into)) && !real.startsWith(`${await realpath(into)}/`))
+    return { cantRead: `${repo} wasn't checked: its folder ${asset.appDir} leads out of the repo` }
   return app
+}
+
+/** Why a checkout's code isn't the marked repo's own, as GitHub says; undefined when it is. */
+async function notOwn(dir: string, known: Known, reader: Reader, ctx: CheckContext): Promise<string | undefined> {
+  const head = await ctx.exec(gitIn(dir, 'rev-parse', 'HEAD'))
+  const commit = head.stdout.trim()
+  return ctx.gate.stands(known, commit, [reader.token])
 }
 
 /** The engine's npm-latest step beside the CLI the runner runs (`engine/cli/npm-latest.ts`); undefined for another CLI. */
@@ -657,54 +652,21 @@ export function npmLatestScript(standards: string[]): string | undefined {
 }
 
 /**
- * Installs a checkout's dependencies as its lockfile pins them, from the nearest lockfile at or above the app's folder
- * (a monorepo installs at its root), its install scripts off. A scope on GitHub Packages reads with NODE_AUTH_TOKEN
- * through a line the install's `.npmrc` gets for the install alone, naming the variable, not the token. What it says.
- */
-async function install(root: string, app: string, token: string | undefined, ctx: CheckContext): Promise<string[]> {
-  let at = app
-  let lock: (typeof LOCKFILES)[number] | undefined
-  for (;;) {
-    for (const name of LOCKFILES) if (!lock && (await exists(join(at, name)))) lock = name
-    if (lock || at === root || dirname(at) === at) break
-    at = dirname(at)
-  }
-  if (!lock) return ['no lockfile: no dependencies installed']
-  const { argv, env } = installCommand(lock, lock === 'yarn.lock' ? await readFile(join(at, lock), 'utf8') : '', ctx.which)
-  const npmrc = join(at, '.npmrc')
-  const before = token ? await readFile(npmrc, 'utf8').catch(() => undefined) : undefined
-  if (token) await writeFile(npmrc, `${before ? `${before.replace(/\n?$/, '\n')}` : ''}//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}\n`)
-  const where = at === root ? 'the repo root' : at.slice(root.length + 1)
-  try {
-    const done = await ctx.exec(argv, {
-      cwd: at,
-      env: { CI: '1', COREPACK_ENABLE_DOWNLOAD_PROMPT: '0', ...env, ...(token ? { NODE_AUTH_TOKEN: token, NPM_TOKEN: token, GITHUB_TOKEN: token } : {}) },
-      timeoutMs: INSTALL_MS,
-    })
-    const command = argv.map(arg => (arg === process.execPath ? 'bun' : arg)).join(' ')
-    if (done.code === 0) return [`installed with \`${command}\` in ${where}`]
-    // A failed install leaves nothing behind, so the check that needs it says why itself.
-    await rm(join(at, 'node_modules'), { recursive: true, force: true })
-    return [`\`${command}\` in ${where} failed or took over ${INSTALL_MS / 60_000} min: ${`${done.stderr}\n${done.stdout}`.trim().slice(-1200)}`]
-  } finally {
-    if (token) await (before === undefined ? unlink(npmrc).catch(() => undefined) : writeFile(npmrc, before))
-  }
-}
-
-/**
  * The real programs, each leading a process group of its own, with a hard limit: at the limit the whole group is
- * killed (a package manager's children too). A program that isn't there is exit code 127.
+ * killed (a package manager's children too). A program that isn't there is exit code 127. It gets the runner's environment
+ * without any GitHub or packages token in it, then `env`.
  */
-export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000 } = {}) => {
+export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000, onlyEnv = false } = {}) => {
   let child: ReturnType<typeof Bun.spawn<'ignore', 'pipe', 'pipe'>>
   try {
     child = Bun.spawn(argv, {
-      ...(cwd ? { cwd } : {}),
+      // not the folder the runner was started in, which may be anybody's
+      cwd: cwd ?? homedir(),
       stdin: 'ignore',
       stdout: 'pipe',
       stderr: 'pipe',
       detached: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
+      env: onlyEnv ? { ...env } : { ...withoutTokens(), GIT_TERMINAL_PROMPT: '0', ...env },
     })
   } catch (error) {
     return { code: 127, stdout: '', stderr: error instanceof Error ? error.message : String(error) }

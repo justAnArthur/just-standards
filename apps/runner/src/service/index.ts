@@ -20,9 +20,8 @@ export interface ServiceOptions {
   uid: number
   configDir: string
   logFile: string
-  /** The program and script the service runs, with `start`. */
-  bunPath: string
-  cliPath: string
+  /** The runner's command, which the service gives `start`. */
+  command: string[]
   /** Variables the service is started with, so it finds the same config and checkouts as this shell. */
   environment: Record<string, string>
 }
@@ -172,9 +171,7 @@ function plist(o: ServiceOptions): string {
     ${string(label)}
     <key>ProgramArguments</key>
     <array>
-      ${string(o.bunPath)}
-      ${string(o.cliPath)}
-      <string>start</string>
+      ${[...o.command, 'start'].map(string).join('\n      ')}
     </array>
     <key>EnvironmentVariables</key>
     <dict>
@@ -211,7 +208,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=${quote(o.bunPath)} ${quote(o.cliPath)} start
+ExecStart=${[...o.command, 'start'].map(quote).join(' ')}
 ${env}
 WorkingDirectory=${o.configDir}
 Restart=on-failure

@@ -19,8 +19,7 @@ async function options(platform: NodeJS.Platform): Promise<ServiceOptions> {
     uid: 501,
     configDir,
     logFile: join(configDir, 'runner.log'),
-    bunPath: '/opt/bun/bin/bun',
-    cliPath: '/opt/runner/src/cli.ts',
+    command: ['/bin/sh', '/opt/start.sh', '/opt/bun/bin/bun', '/opt/runner/src/cli.ts'],
     environment: { RUNNER_CONFIG_DIR: configDir, RUNNER_SCAN_ROOTS: `${home}/Projects,/srv/a&b` },
   }
 }
@@ -42,7 +41,9 @@ describe('launchd', () => {
     expect(s.kind).toBe('launchd')
     expect(s.path).toBe(join(o.home, 'Library/LaunchAgents/dev.justanarthur.standards-runner.plist'))
     expect(s.contents).toContain('<key>Label</key>\n    <string>dev.justanarthur.standards-runner</string>')
-    expect(s.contents).toContain('<string>/opt/bun/bin/bun</string>\n      <string>/opt/runner/src/cli.ts</string>\n      <string>start</string>')
+    expect(s.contents).toContain(
+      '<string>/bin/sh</string>\n      <string>/opt/start.sh</string>\n      <string>/opt/bun/bin/bun</string>\n      <string>/opt/runner/src/cli.ts</string>\n      <string>start</string>',
+    )
     expect(s.contents).toContain('<key>RunAtLoad</key>\n    <true/>')
     expect(s.contents).toContain('<key>KeepAlive</key>')
     expect(s.contents).toContain(`<key>StandardOutPath</key>\n    <string>${o.logFile}</string>`)
@@ -82,7 +83,7 @@ describe('systemd', () => {
     const s = service(o)!
     expect(s.kind).toBe('systemd')
     expect(s.path).toBe(join(o.home, '.config/systemd/user/just-standards-runner.service'))
-    expect(s.contents).toContain('ExecStart="/opt/bun/bin/bun" "/opt/runner/src/cli.ts" start')
+    expect(s.contents).toContain('ExecStart="/bin/sh" "/opt/start.sh" "/opt/bun/bin/bun" "/opt/runner/src/cli.ts" "start"')
     expect(s.contents).toContain('Restart=on-failure')
     expect(s.contents).toContain(`StandardOutput=append:${o.logFile}`)
     expect(s.contents).toContain(`Environment="RUNNER_CONFIG_DIR=${o.configDir}"`)

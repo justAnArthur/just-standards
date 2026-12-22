@@ -1,6 +1,7 @@
 // The one reader of the runner's environment: every variable it reads, with its default.
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { ownBun } from 'just-standards/env'
 import { z } from 'zod'
 
 export const Env = z.object({
@@ -46,13 +47,18 @@ export interface Settings {
 
 /**
  * The just-standards CLI installed with the runner (its `just-standards` dependency), run by the Bun running the
- * runner; `standards` on PATH where it isn't installed.
+ * runner. Without it nothing runs: a `standards` found on PATH may be anybody's, or of another release.
  */
 export function bundledStandards(): string[] {
   try {
-    return [process.execPath, Bun.resolveSync('just-standards/cli', import.meta.dir)]
-  } catch {
-    return ['standards']
+    return ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir))
+  } catch (error) {
+    throw new Error(
+      'the just-standards package isn’t installed beside the runner: install it again with `bun add -g just-standards-runner`, or set STANDARDS_BIN',
+      {
+        cause: error,
+      },
+    )
   }
 }
 
