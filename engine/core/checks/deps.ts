@@ -1,19 +1,22 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { isolated } from '../install/index.ts'
+import { env as environment, proxyNote } from '../env/index.ts'
+import { directVersions, isBerry, isolated, LINKED, LOCKFILES, type Program, scriptsOff, unfitYarn } from '../install/index.ts'
 import { exec, noRepoCode } from '../shell/index.ts'
-import { directVersions, LINKED } from './locked.ts'
 
 const INSTALL_TIMEOUT_MS = 10 * 60_000
 
-/** A package manager, known by its lockfile: the command that installs exactly what the lockfile says, and what a worker may run. */
-const MANAGERS: { lock: string; install: ['npm' | 'pnpm' | 'yarn' | 'bun', ...string[]]; tools: string[] }[] = [
-  { lock: 'bun.lock', install: ['bun', 'install', '--frozen-lockfile'], tools: ['Bash(bun *)', 'Bash(bunx *)'] },
-  { lock: 'bun.lockb', install: ['bun', 'install', '--frozen-lockfile'], tools: ['Bash(bun *)', 'Bash(bunx *)'] },
-  { lock: 'pnpm-lock.yaml', install: ['pnpm', 'install', '--frozen-lockfile'], tools: ['Bash(pnpm *)'] },
-  { lock: 'yarn.lock', install: ['yarn', 'install', '--frozen-lockfile'], tools: ['Bash(yarn *)'] },
-  { lock: 'package-lock.json', install: ['npm', 'ci'], tools: ['Bash(npm *)', 'Bash(npx *)'] },
-]
+/** Each manager's install of exactly what its lockfile says, and what a worker may run. */
+const COMMANDS: Record<Program, { install: [Program, ...string[]]; tools: string[] }> = {
+  bun: { install: ['bun', 'install', '--frozen-lockfile'], tools: ['Bash(bun *)', 'Bash(bunx *)'] },
+  pnpm: { install: ['pnpm', 'install', '--frozen-lockfile'], tools: ['Bash(pnpm *)'] },
+  yarn: { install: ['yarn', 'install', '--frozen-lockfile'], tools: ['Bash(yarn *)'] },
+  npm: { install: ['npm', 'ci'], tools: ['Bash(npm *)', 'Bash(npx *)'] },
+}
+
+/** A package manager, known by its lockfile. */
+const MANAGERS = Object.entries(LOCKFILES).map(([lock, program]) => ({ lock, ...COMMANDS[program] }))
 
 export type Manager = (typeof MANAGERS)[number]
 
@@ -23,6 +26,8 @@ export interface Setup {
   ok: boolean
   /** The end of the output when it failed. */
   error?: string
+  /** What the install was not given (`proxyNote`). */
+  note?: string
 }
 
 const versions = new Map<string, string | undefined>()
@@ -79,16 +84,24 @@ export function dependencyVersion(dir: string, name: string) {
 
 export const managerOf = (dir: string) => MANAGERS.find(manager => existsSync(join(dir, manager.lock)))
 
-/**
- * The install command with lifecycle scripts off: every manager takes `--ignore-scripts` but Yarn Berry (a yarn.lock
- * with `__metadata`), which takes YARN_ENABLE_SCRIPTS=false instead.
- */
+const yarnLockOf = (manager: Manager, dir: string) => (manager.lock === 'yarn.lock' ? readFileSync(join(dir, manager.lock), 'utf8') : '')
+
+/** The install command with lifecycle scripts off (`scriptsOff`). */
 export function withoutScripts(manager: Manager, dir: string): { cmd: string[]; env: Record<string, string> } {
-  if (manager.lock === 'yarn.lock') {
-    const berry = readFileSync(join(dir, manager.lock), 'utf8').includes('__metadata:')
-    if (berry) return { cmd: manager.install, env: { YARN_ENABLE_SCRIPTS: 'false' } }
-  }
-  return { cmd: [...manager.install, '--ignore-scripts'], env: {} }
+  const off = scriptsOff(manager.install[0], yarnLockOf(manager, dir))
+  return { cmd: [...manager.install, ...off.args], env: off.env }
+}
+
+/**
+ * The step that runs the install scripts of Yarn and Bun, which download with an empty home folder (`isolated`): it installs or
+ * builds again from what was downloaded, off the network, and the caller gives it the user's home, where what a script downloads
+ * stays. `shared` has both steps use one download folder, in the empty home.
+ */
+function scriptsStep(manager: Manager, dir: string, emptyHome: string): { cmd: string[]; env: Record<string, string>; shared: Record<string, string> } {
+  const again = { cmd: [...manager.install, '--offline', '--force'], env: {} }
+  if (manager.lock !== 'yarn.lock') return { ...again, shared: {} }
+  if (!isBerry(yarnLockOf(manager, dir))) return { ...again, shared: { YARN_CACHE_FOLDER: join(emptyHome, 'yarn-cache') } }
+  return { cmd: ['yarn', 'rebuild'], env: { YARN_ENABLE_NETWORK: '0' }, shared: { YARN_GLOBAL_FOLDER: join(emptyHome, '.yarn', 'berry') } }
 }
 
 /**
@@ -97,19 +110,35 @@ export function withoutScripts(manager: Manager, dir: string): { cmd: string[]; 
  * run's worker needs the repo as its developers have it, a check runs none of the repo's code it can avoid. Either
  * way the install gets only `toolEnv` (no host tokens), CI=1 so nothing prompts (and husky skips its git hooks), and
  * its deadline or `signal` stops its whole process group. Private packages come from the registries the user's `.npmrc`
- * holds a credential for, which the repo's settings never see (`isolated`).
+ * holds a credential for, which the repo's settings never see (`isolated`). Scripts run with the user's home folder. A Yarn
+ * that can't keep them off (`refusedYarn`) installs nothing.
  */
 export async function installDeps(dir: string, { scripts, signal }: { scripts: boolean; signal?: AbortSignal }): Promise<Setup | undefined> {
   const manager = managerOf(dir)
   if (!manager) return undefined
   noRepoCode(manager.install, dir)
-  const { cmd, env } = scripts ? { cmd: manager.install, env: {} } : withoutScripts(manager, dir)
-  const command = cmd.join(' ')
-  const { result: ran, refused } = await isolated(dir, manager.install[0], own =>
-    exec(cmd, { cwd: dir, timeoutMs: INSTALL_TIMEOUT_MS, env: { ...own, ...env }, signal }),
-  )
-  if (ran.timedOut) return { command, ok: false, error: `didn't finish within ${INSTALL_TIMEOUT_MS / 60_000} minutes` }
-  if (ran.code === 0) return { command, ok: true }
+  const program = manager.install[0]
+  // npm and pnpm keep the user's home folder, so one step is enough for them
+  const after = scripts && (program === 'yarn' || program === 'bun')
+  const { cmd, env } = scripts && !after ? { cmd: manager.install, env: {} } : withoutScripts(manager, dir)
+  const command = (scripts ? manager.install : cmd).join(' ')
+  const { result: ran, refused } = await isolated(dir, program, async own => {
+    const step = (argv: string[], more: Record<string, string>) => exec(argv, { cwd: dir, timeoutMs: INSTALL_TIMEOUT_MS, env: { ...own, ...more }, signal })
+    if (program === 'yarn' && isBerry(yarnLockOf(manager, dir))) {
+      const asked = await step(['yarn', '--version'], env)
+      const why = unfitYarn(asked)
+      if (why) return { ...asked, code: 1, stdout: '', stderr: why }
+    }
+    const then = after ? scriptsStep(manager, dir, own.HOME!) : undefined
+    const first = await step(cmd, { ...env, ...then?.shared })
+    if (!then || first.code !== 0 || first.timedOut) return first
+    const home = environment().HOME || homedir()
+    return step(then.cmd, { ...then.env, ...then.shared, HOME: home, USERPROFILE: environment().USERPROFILE || home })
+  })
+  const proxy = proxyNote()
+  const done = { command, ...(proxy ? { note: proxy } : {}) }
+  if (ran.timedOut) return { ...done, ok: false, error: `didn't finish within ${INSTALL_TIMEOUT_MS / 60_000} minutes` }
+  if (ran.code === 0) return { ...done, ok: true }
   const why = `${ran.stdout}\n${ran.stderr}`.trim().slice(-500) || `exited ${ran.code}`
-  return { command, ok: false, error: refused.length ? `private packages couldn't be read: ${refused.join(', ')}\n${why}` : why }
+  return { ...done, ok: false, error: refused.length ? `private packages couldn't be read: ${refused.join(', ')}\n${why}` : why }
 }

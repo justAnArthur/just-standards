@@ -23,7 +23,7 @@ export { scannable } from '../guard/index.ts'
 export type { ScanOptions, ScanSelection, ScanSummary } from './scan.ts'
 export { installDeps, managerOf } from './deps.ts'
 export type { Setup } from './deps.ts'
-export { type DirectVersion, directVersions, LINKED } from './locked.ts'
+export { type DirectVersion, directVersions, LINKED } from '../install/index.ts'
 export { PrivateAddressError } from './web/index.ts'
 export {
   alias,

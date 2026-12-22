@@ -92,7 +92,10 @@ async function fresh(dir: string): Promise<RepoRun> {
     if (!inPlace || !existsSync(join(installAt, 'node_modules'))) {
       const setup = await installDeps(installAt, { scripts: false })
       if (setup && !setup.ok)
-        return all({ state: 'error', evidence: `\`${setup.command}\` failed ${where}: ${firstErrors(setup.error ?? '', worktree, 3).join('; ')}` })
+        return all({
+          state: 'error',
+          evidence: `\`${setup.command}\` failed ${where}: ${[setup.note, ...firstErrors(setup.error ?? '', worktree, 3)].filter(Boolean).join('; ')}`,
+        })
     }
 
     const tracked = await trackedIn(work)

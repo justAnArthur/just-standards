@@ -11,7 +11,10 @@ export interface PrivateRegistry {
 export interface Loopback {
   /** The same text with each private registry's address replaced by its address here. */
   local(text: string): string
-  /** The private registries that refused what they were shown, or a package, with the package: `@acme/ui (403 from npm.pkg.github.com)`. */
+  /**
+   * The private registries that refused what they were shown, or a package, with the package: `@acme/ui (403 from npm.pkg.github.com)`,
+   * and the packages asked for that may not be read here: `@acme/other (not in the lockfile, npm.pkg.github.com)`.
+   */
   refused: Set<string>
   stop(): Promise<void>
 }
@@ -31,13 +34,24 @@ function isPackagePath(path: string) {
   return parts.length > 0 && parts[0] !== '-' && parts.every(part => part !== '' && part !== '.' && part !== '..' && !/[\\%?#]/.test(part))
 }
 
+/** The package a package's address is of: `@acme/ui` for `/@acme%2fui`, `/@acme/ui/-/ui-1.0.0.tgz` and `/download/@acme/ui/1.0.0/…`. */
+const packageOf = (path: string) =>
+  decodeURIComponent(path)
+    .replace(/^\/(download\/(?=@))?/, '')
+    .match(/^(@[^/]+\/)?[^/]+/)![0]
+
 /**
  * A registry on this machine alone, for one install of a repo nobody has vouched for. It reads packages from the private
  * registries with their tokens, so the package manager and the repo's settings (an `.npmrc` is the repo's, and says where a
- * token goes) get the packages and never a token. It answers GET for packages only, and shows a token to that registry's own
+ * token goes) get the packages and never a token. It answers GET for the packages in `named` only (those the lockfile of the
+ * install names; it is read as a request comes, so it may be filled after), and shows a token to that registry's own
  * address alone: a redirect elsewhere (a tarball's storage) is followed without it.
  */
-export function loopback(registries: PrivateRegistry[], ask: (url: string, init: RequestInit) => Promise<Response> = fetch): Loopback {
+export function loopback(
+  registries: PrivateRegistry[],
+  named: Pick<ReadonlySet<string>, 'has'>,
+  ask: (url: string, init: RequestInit) => Promise<Response> = fetch,
+): Loopback {
   const routes = registries.map(({ url, authorization }) => {
     const at = new URL(url)
     if (at.protocol !== 'https:' || at.username || at.password) throw new Error(`${at.host} gets no token: its address isn't plain https`)
@@ -54,6 +68,11 @@ export function loopback(registries: PrivateRegistry[], ask: (url: string, init:
       if (!route) return new Response('not found', { status: 404 })
       const path = pathname.slice(route.key.length + 1)
       if (request.method !== 'GET' || !isPackagePath(path)) return new Response('only packages are read here', { status: 403 })
+      const name = packageOf(path)
+      if (!named.has(name)) {
+        refused.add(`${name} (not in the lockfile, ${route.host})`)
+        return new Response('not found', { status: 404 })
+      }
       let target = `${route.base}${path}`
       try {
         for (let hop = 0; hop <= REDIRECTS; hop++) {
@@ -73,14 +92,7 @@ export function loopback(registries: PrivateRegistry[], ask: (url: string, init:
             if (!target.startsWith('https://')) return new Response('a redirect off https', { status: 502 })
             continue
           }
-          if (response.status === 401 || response.status === 403 || response.status === 404)
-            refused.add(
-              `${
-                decodeURIComponent(path)
-                  .replace(/^\/(download\/)?/, '')
-                  .match(/^(@[^/]+\/)?[^/]+/)?.[0]
-              } (${response.status} from ${route.host})`,
-            )
+          if (response.status === 401 || response.status === 403 || response.status === 404) refused.add(`${name} (${response.status} from ${route.host})`)
           const type = response.headers.get('content-type') ?? 'application/octet-stream'
           const headers = { 'content-type': type }
           if (!/\bjson\b/.test(type)) return new Response(response.body, { status: response.status, headers })

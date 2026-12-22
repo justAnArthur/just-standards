@@ -878,7 +878,7 @@ export interface RunRecord {
   state: 'running' | 'done' | 'failed' | 'stopped'
   pr?: { url: string; number: number; state: 'open' | 'merged' | 'closed'; draft?: boolean }
   /** How the worktree got its dependencies; left out when it has no lockfile. */
-  setup?: { command: string; ok: boolean; error?: string }
+  setup?: { command: string; ok: boolean; error?: string; note?: string }
   /** The run's items checked on the PR's preview deployment. */
   preview?: Preview
   cost_usd?: number
