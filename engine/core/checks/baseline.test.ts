@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, test } from 'bun:test'
-import { mkdtemp } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { checkCell, selectCells } from './cells.ts'
-import { BASELINE, writeBaseline } from './baseline.ts'
+import { BASELINE, defaultBranchBaseline, writeBaseline } from './baseline.ts'
 import { Item, loadWorkspace, type Workspace } from '../workspace/index.ts'
 
 // Ratchet items that count a word's lines in src/, one finding per line: TODO under the rule `todo`, FIXME with no rule.
@@ -193,4 +193,25 @@ describe('ratchet', () => {
     expect(parsed.success).toBe(false)
     expect(JSON.stringify(parsed.error?.issues)).toContain('a ratchet item needs a script check')
   })
+})
+
+test('a baseline on the default branch that git cannot read is an error, not a missing one', async () => {
+  const tmp = await mkdtemp(join(tmpdir(), 'standards-ratchet-'))
+  const [origin, checkout] = [join(tmp, 'origin.git'), join(tmp, 'repo')]
+  sh(tmp, 'init', '-q', '--bare', '-b', 'main', origin)
+  sh(tmp, 'clone', '-q', origin, checkout)
+  await writeBaseline(checkout, 'house/todos', findings(1))
+  sh(checkout, 'add', '-A')
+  sh(checkout, 'commit', '-qm', 'baseline')
+  sh(checkout, 'push', '-q', 'origin', 'HEAD:main')
+  sh(checkout, 'remote', 'set-head', 'origin', '--auto')
+  expect((await defaultBranchBaseline(checkout))?.items['house/todos']).toBeDefined()
+  const object = (name: string) => Bun.spawnSync(['git', 'rev-parse', name], { cwd: checkout }).stdout.toString().trim()
+  for (const missing of [object(`HEAD:${BASELINE}`), object('HEAD:.standards')]) {
+    const loose = join(checkout, '.git/objects', missing.slice(0, 2), missing.slice(2))
+    const kept = await Bun.file(loose).bytes()
+    await rm(loose, { force: true })
+    await expect(defaultBranchBaseline(checkout)).rejects.toThrow("can't read origin/main:.standards/baseline.json")
+    await Bun.write(loose, kept)
+  }
 })

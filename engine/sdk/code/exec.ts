@@ -5,6 +5,9 @@ import { scanRun, STOP_GRACE_MS } from '../../core/checks/index.ts'
 import { BUN_ALONE } from '../../core/env/index.ts'
 import { exec as execTool, type Ran } from '../../core/shell/index.ts'
 
+/** git settings for one command, on its command scope (`GIT_CONFIG_COUNT`), after those `environment` already gives. */
+export { withSettings } from '../../core/shell/index.ts'
+
 export type { Ran }
 export { listed } from '../evidence.ts'
 

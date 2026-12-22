@@ -10,9 +10,9 @@
 // every finder reported is cleared by one model's word; one that all of them reported in a blocking class isn't. With one sample there are no
 // others to agree: a single refuter can then clear a blocking finding.
 import { tmpdir } from 'node:os'
-import { remoteEnv, withoutTokens } from '../env/index.ts'
+import { remoteEnv } from '../env/index.ts'
 import { judgeBin, runJudge, type JudgeOptions } from '../judge/index.ts'
-import { leadsAway, changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
+import { changedPaths, ghBin, reviewableDiff, run, RunError, untrustedGit } from '../shell/index.ts'
 import { baseFiles, repoContext } from './context.ts'
 import { type DiffFile, locate, namedBy, parseDiff, quotedIn, squash, withoutGenerated } from './diff.ts'
 import {
@@ -211,6 +211,9 @@ export function group(samples: Grounded[][]) {
   return groups.map(({ from: _, ...rest }) => rest)
 }
 
+/** A remote's name as `git remote add` takes one: not an option, whatever a checkout's config calls it. */
+const REMOTE_NAME = /^[A-Za-z0-9_][\w./-]*$/
+
 /** The checkout's remote for `owner/repo`, by its configured URL (not one `insteadOf` rewrote). */
 async function remoteOf(root: string, repo: string) {
   const urls = await untrustedGit(['config', '--get-regexp', '^remote\\..*\\.url$'], { cwd: root })
@@ -221,7 +224,9 @@ async function remoteOf(root: string, repo: string) {
         .split('\n')
         .map(entry => entry.split(' '))
     : []
-  const found = remotes.find(([, url]) => url && pattern.test(url))?.[0]?.replace(/^remote\.|\.url$/g, '')
+  const found = remotes
+    .map(([key = '', url]) => ({ name: key.replace(/^remote\.|\.url$/g, ''), url }))
+    .find(({ name, url }) => url && pattern.test(url) && REMOTE_NAME.test(name))?.name
   if (!found)
     throw new RunError(
       `no remote of ${root} is ${repo} (${remotes.map(([, url]) => url?.replace(/\/\/[^/@]*@/, '//')).join(', ') || 'none'}): pass --path to a checkout of ${repo}, or add it as a remote`,
@@ -381,9 +386,9 @@ async function readMaterial(repo: string, number: number, checkout: string, sign
   // the remote that is the PR's repo (origin, or upstream in a fork's checkout): another repo's has another PR #N
   const remote = await remoteOf(root, repo)
   // the PR's head and base, whatever is checked out: pull/N/head reaches forks too
-  const fetched = await untrustedGit(['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', remote, pr.base, `pull/${number}/head`], {
+  const fetched = await untrustedGit(['fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--end-of-options', remote, pr.base, `pull/${number}/head`], {
     cwd: root,
-    env: (await leadsAway(root)) ? withoutTokens(remoteEnv()) : remoteEnv(),
+    env: remoteEnv(),
     signal,
   })
   if (!fetched.ok) throw new RunError(`git fetch in ${root}: ${fetched.stderr}`)

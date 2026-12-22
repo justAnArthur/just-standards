@@ -42,8 +42,8 @@ async function git(cwd: string, ...args: string[]) {
   return stdout.trim()
 }
 
-function standards(args: string[], extra: Record<string, string> = {}) {
-  const proc = Bun.spawn(['bun', CLI, ...args], { env: { ...env, ...extra }, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
+function standards(args: string[], extra: Record<string, string> = {}, wrap: string[] = []) {
+  const proc = Bun.spawn([...wrap, 'bun', CLI, ...args], { env: { ...env, ...extra }, stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' })
   const out = lines(proc.stdout)[Symbol.asyncIterator]()
   const seen: Line[] = []
   const next = async () => {
@@ -323,6 +323,58 @@ describe('standards fix', () => {
     for (let i = 0; i < 50 && alive(); i++) await Bun.sleep(20)
     expect(alive()).toBe(false)
   })
+
+  const alive = (pid: number) => {
+    try {
+      return process.kill(pid, 0)
+    } catch {
+      return false
+    }
+  }
+
+  /** A fix whose stand-in waits, and the pids of the stand-in and of its child. */
+  async function waiting(mode: 'hang' | 'slow' | 'deaf', wrap?: string[]) {
+    const run = standards(['fix', 'acme', 'widgets', 'repo/description', '--worker', 'fake'], { FAKE_CLAUDE: mode }, wrap)
+    for (let l = await run.next(); l; l = await run.next()) {
+      const message = l.type === 'claude' ? JSON.parse(l.line) : undefined
+      if (message?.subtype === 'fake_child') return { ...run, pids: [message.self as number, message.pid as number] }
+    }
+    throw new Error(`the stand-in never waited: ${(await run.finish()).stderr}`)
+  }
+
+  async function expectStopped(run: Awaited<ReturnType<typeof waiting>>, by: string) {
+    try {
+      const { seen, code } = await run.finish()
+      expect(code).toBe(1)
+      const record = finished(seen)
+      expect(record).toMatchObject({ state: 'stopped', error: `stopped by ${by}` })
+      expect((await Bun.file(join(ws, '.state/runs', record.id, 'run.json')).json()).state).toBe('stopped')
+      for (let i = 0; i < 50 && run.pids.some(alive); i++) await Bun.sleep(20)
+      expect(run.pids.filter(alive)).toEqual([])
+    } finally {
+      for (const pid of run.pids.filter(alive)) process.kill(pid, 'SIGKILL')
+    }
+  }
+
+  for (const [mode, how] of [
+    ['slow', 'ends slowly'],
+    ['deaf', 'ignores SIGTERM'],
+  ] as const)
+    test(`a second signal leaves a stop to finish, with a Claude Code that ${how}`, async () => {
+      const run = await waiting(mode)
+      run.proc.kill('SIGINT')
+      await Bun.sleep(20)
+      run.proc.kill('SIGTERM')
+      await expectStopped(run, 'SIGINT')
+    }, 20_000)
+
+  test('a fix started with SIGHUP ignored, as nohup does, goes on when the terminal closes', async () => {
+    const run = await waiting('hang', ['sh', '-c', 'trap "" HUP; exec "$@"', 'sh'])
+    run.proc.kill('SIGHUP')
+    expect(await Promise.race([run.proc.exited.then(() => 'ended'), Bun.sleep(1000).then(() => 'going on')])).toBe('going on')
+    run.proc.kill('SIGTERM')
+    await expectStopped(run, 'SIGTERM')
+  }, 20_000)
 })
 
 describe('standards runs', () => {

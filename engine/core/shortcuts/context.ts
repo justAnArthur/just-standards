@@ -38,7 +38,7 @@ interface Entry {
 
 /** The plain files of a commit: no symlinks, no submodules. */
 async function tree(commit: string, cwd: string, signal?: AbortSignal): Promise<Entry[]> {
-  const listed = await untrustedGit(['ls-tree', '-r', '-l', '-z', '--full-tree', commit], { cwd, signal })
+  const listed = await untrustedGit(['ls-tree', '-r', '-l', '-z', '--full-tree', '--end-of-options', commit], { cwd, signal })
   if (!listed.ok) throw new RunError(`git ls-tree ${commit}: ${listed.stderr}`)
   return listed.stdout
     .split('\0')
@@ -48,7 +48,7 @@ async function tree(commit: string, cwd: string, signal?: AbortSignal): Promise<
 }
 
 async function blob(commit: string, path: string, cwd: string, signal?: AbortSignal) {
-  const shown = await untrustedGit(['cat-file', 'blob', `${commit}:${path}`], { cwd, signal })
+  const shown = await untrustedGit(['cat-file', 'blob', '--end-of-options', `${commit}:${path}`], { cwd, signal })
   if (!shown.ok) throw new RunError(`git cat-file ${commit}:${path}: ${shown.stderr}`)
   return shown.stdout
 }

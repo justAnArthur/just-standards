@@ -381,8 +381,34 @@ async function model(ws: Workspace) {
   }
 }
 
+/** Set by a command that ends by itself on a signal (`stopSignal`), which the first one then only aborts. */
+let stopping: AbortController | undefined
+const stopSignal = () => (stopping = new AbortController()).signal
+
+/**
+ * A judge, a scanner or a git-lfs download runs in a process group of its own, which neither Ctrl-C nor a kill of this
+ * command reaches: any command, on any of these, ends them before it goes. SIGHUP only for `scan` and `review-pr`: a
+ * handler would undo `nohup`'s ignore, and a `fix` started that way goes on after its terminal closes.
+ */
+function endOnSignals(command: string | undefined) {
+  for (const [signal, number] of [
+    ['SIGINT', 2],
+    ['SIGTERM', 15],
+    ...(command === 'scan' || command === 'review-pr' ? ([['SIGHUP', 1]] as const) : []),
+  ] as const)
+    process.on(signal, () => {
+      if (stopping && !stopping.signal.aborted) return stopping.abort(signal)
+      // two signals are a fix's normal stop (a terminal's Ctrl-C and its runner's): the first one's stop goes on, and a check
+      // under way in the re-check runs to its end
+      if (stopping && command === 'fix') return
+      killGroups()
+      process.exit(128 + number)
+    })
+}
+
 async function main() {
   const [command, ...rest] = positionals
+  endOnSignals(command)
   if (flags.help || !command) return console.log(USAGE)
   const dir = flags.workspace ?? env().STANDARDS_WORKSPACE ?? process.cwd()
 
@@ -408,16 +434,6 @@ async function main() {
   if (command === 'github') return github(rest[0])
   if (command === 'review-pr') process.exit(await reviewPr(rest))
   if (command === 'scan') {
-    // a judge or a scanner in a process group of its own would outlive this command, and spend on
-    for (const [signal, number] of [
-      ['SIGINT', 2],
-      ['SIGTERM', 15],
-      ['SIGHUP', 1],
-    ] as const)
-      process.once(signal, () => {
-        killGroups()
-        process.exit(128 + number)
-      })
     await scanUrl(rest[0])
     // a check the limit stopped may still hold a socket open: the result is out, so nothing is waited for
     if (flags['max-seconds'] !== undefined) process.exit(0)
@@ -553,14 +569,12 @@ async function runFix(ws: Workspace, [businessId, assetId, ...items]: string[]) 
   }
   if (flags.base !== undefined && !/^[0-9a-f]{40}$/.test(flags.base)) throw new RunError(`--base takes a whole commit, not ${flags.base}`)
   const [business] = pick(ws, [businessId])
-  const controller = new AbortController()
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => controller.abort(signal))
   warnOfTokens("the repo's own scripts will run", 'Start the fix without it: Claude Code and gh use your sign-in.')
   const record = await fix(ws, business!, assetId, items, {
     worker: flags.worker,
     interactive: flags.interactive,
     input: flags.interactive ? lines(Bun.stdin.stream()) : undefined,
-    signal: controller.signal,
+    signal: stopSignal(),
     ...(flags.base ? { base: flags.base } : {}),
     emit: line,
   })
@@ -601,17 +615,13 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
 
 /** `review-pr` and its benchmark, as an exit code: 1 is an answer (it blocks, or is below the bar), 2 is none. */
 async function reviewPr([first, second]: string[]): Promise<0 | 1 | 2> {
-  const stopping = new AbortController()
-  const stop = () => stopping.abort()
-  // the judges run in process groups of their own: stopping this one has to stop them
-  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
-  for (const signal of signals) process.once(signal, stop)
+  const signal = stopSignal()
   try {
     const options = {
       samples: numberFlag('samples', n => Number.isInteger(n) && n >= 1 && n <= 4, 'is 1 to 4'),
       maxUsd: numberFlag('max-usd', n => n > 0, 'is an amount over 0'),
       timeoutMs: numberFlag('timeout', n => n > 0 && n <= 24 * 60, 'is minutes, over 0 and up to a day', 60_000),
-      signal: stopping.signal,
+      signal,
     }
     const maxRunUsd = numberFlag('max-run-usd', n => n > 0, 'is an amount over 0')
     if (first !== 'bench' && maxRunUsd !== undefined) throw new RunError('--max-run-usd is for review-pr bench: one review has --max-usd')
@@ -621,8 +631,6 @@ async function reviewPr([first, second]: string[]): Promise<0 | 1 | 2> {
     console.error(error instanceof RunError ? error.message : error)
     if (error instanceof ReviewFailed && error.cost_usd) console.error(`spent ${spentOf(error)}`)
     return 2
-  } finally {
-    for (const signal of signals) process.off(signal, stop)
   }
 }
 

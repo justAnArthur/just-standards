@@ -1,7 +1,7 @@
 import { lstat, mkdir, symlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { z } from 'zod'
-import { hostEnv } from '../env/index.ts'
+import { fetchLfs, run } from '../shell/index.ts'
 import { SDK_VERSION } from './version.ts'
 import { ConfigError, expandHome, parseWith } from './load.ts'
 
@@ -19,7 +19,14 @@ import { ConfigError, expandHome, parseWith } from './load.ts'
  */
 export const PackSource = z
   .object({
-    id: z.string().regex(/^[a-z0-9-]+$/),
+    // the engine's own packs and the workspace's go by these: a source so named would pass for one of them
+    id: z
+      .string()
+      .regex(/^[a-z0-9-]+$/)
+      .refine(
+        id => id !== 'built-in' && id !== 'workspace',
+        "built-in and workspace are the engine's own packs and the workspace's: give the source another id",
+      ),
     path: z.string().optional(),
     git: z.string().optional(),
     ref: z.string().optional(),
@@ -89,23 +96,30 @@ export async function syncSources(root: string, sources: PackSource[]) {
     const dir = sourceDir(root, source)
     if (!(await exists(join(dir, '.git')))) {
       await mkdir(join(root, '.state', 'pack-sources'), { recursive: true })
-      await git(root, 'clone', '--quiet', source.git as string, dir)
+      // nothing is checked out until the commit is known: the checkout below is what is judged by it
+      await git(root, 'clone', '--quiet', '--no-checkout', '--end-of-options', source.git as string, dir)
     } else {
       await git(dir, 'fetch', '--quiet', '--tags', 'origin')
     }
     const ref = source.ref ?? (await git(dir, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD')).replace(/^origin\//, '')
-    const target = (await git(dir, 'rev-parse', '--verify', '--quiet', `origin/${ref}`).catch(() => '')) || ref
-    await git(dir, 'checkout', '--quiet', '--detach', target)
+    // no such branch on origin: `ref` is a tag or a commit. A refusal to run git at all is not that
+    const commitOf = (name: string) => git(dir, 'rev-parse', '--verify', '--quiet', '--end-of-options', `${name}^{commit}`)
+    const branch = await commitOf(`origin/${ref}`).catch(error => {
+      if (error instanceof ConfigError) return ''
+      throw error
+    })
+    const commit = branch || (await commitOf(ref))
+    await fetchLfs(dir, commit)
+    await git(dir, 'checkout', '--quiet', '--detach', commit)
     done.push({ id: source.id, dir, ref: (await git(dir, 'rev-parse', '--short', 'HEAD')).trim() })
   }
   return done
 }
 
 async function git(cwd: string, ...args: string[]) {
-  const proc = Bun.spawn(['git', ...args], { cwd, env: hostEnv(), stdout: 'pipe', stderr: 'pipe' })
-  const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited])
-  if (code !== 0) throw new ConfigError(`git ${args.join(' ')}: ${err.trim()}`)
-  return out.trim()
+  const ran = await run(['git', ...args], cwd)
+  if (!ran.ok) throw new ConfigError(`git ${args.join(' ')}: ${ran.stderr}`)
+  return ran.stdout.trim()
 }
 
 const exists = (path: string) =>

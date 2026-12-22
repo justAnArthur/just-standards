@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { appendFile, mkdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { ghBin, run, RunError } from '../shell/index.ts'
+import { ghBin, run, RunError, fetchLfs } from '../shell/index.ts'
 import { checkRefs, ConfigError, expandHome, parseWith, type Workspace } from './load.ts'
 import { Business, Worker } from './schema.ts'
 
@@ -139,8 +139,16 @@ export async function clone(ws: Workspace, businessId: string, assetId: string, 
     const origin = await run(['git', 'remote', 'get-url', 'origin'], dir)
     if (repoOf(origin.stdout) !== asset.repo.toLowerCase()) throw new ConfigError(`${dir} is a checkout of something other than ${asset.repo}`)
   } else {
-    const cloned = await run([ghBin(), 'repo', 'clone', asset.repo, dir])
+    // nothing is checked out until the commit is there to judge the checkout by
+    const cloned = await run([ghBin(), 'repo', 'clone', asset.repo, dir, '--', '--no-checkout'])
     if (!cloned.ok) throw new RunError(`gh repo clone ${asset.repo} ${dir}: ${cloned.stderr}`)
+    // a repo with no commit yet has nothing to check out
+    const head = await run(['git', 'rev-parse', '--verify', '--quiet', 'HEAD'], dir)
+    if (head.ok) {
+      await fetchLfs(dir, head.stdout.trim())
+      const checkedOut = await run(['git', 'checkout', '--quiet'], dir)
+      if (!checkedOut.ok) throw new RunError(`git checkout in ${dir}: ${checkedOut.stderr}`)
+    }
   }
 
   asset.path = tilde(dir)

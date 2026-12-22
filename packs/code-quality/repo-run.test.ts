@@ -58,10 +58,12 @@ toolTest(
     git(dir, 'add', '-A')
     git(dir, 'commit', '-q', '-m', 'hook')
     git(dir, 'config', 'core.hooksPath', '.husky')
-    // a filter runs, as LFS's must, but sees no token of the host's
+    // a filter of the user's own config runs, as LFS's must, but sees no token of the host's
     await Bun.write(join(dir, '.git', 'smudge.sh'), '#!/bin/sh\nenv > "$(git rev-parse --git-common-dir)/filter-env"\ncat\n')
-    git(dir, 'config', 'filter.seen.smudge', `sh ${join(dir, '.git', 'smudge.sh')}`)
-    const restore = setEnv({ GH_TOKEN: 'ghs_test_hook' })
+    const userConfig = join(dir, '.git', 'user-gitconfig')
+    await Bun.write(userConfig, '')
+    git(dir, 'config', '--file', userConfig, 'filter.seen.smudge', `sh ${join(dir, '.git', 'smudge.sh')}`)
+    const restore = setEnv({ GH_TOKEN: 'ghs_test_hook', GIT_CONFIG_GLOBAL: userConfig })
     try {
       await repoRun(contextOf({ path: dir }))
     } finally {

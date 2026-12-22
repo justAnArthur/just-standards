@@ -85,6 +85,6 @@ export async function above(co: Checkout, names: readonly string[]): Promise<str
  */
 export async function trackedAbove(co: Checkout, names: readonly string[]): Promise<string[]> {
   const kept: string[] = []
-  for (const path of await above(co, names)) if ((await run(['git', 'ls-files', '--error-unmatch', path], co.where)).ok) kept.push(path)
+  for (const path of await above(co, names)) if ((await run(['git', 'ls-files', '--error-unmatch', '--', path], co.where)).ok) kept.push(path)
   return kept
 }

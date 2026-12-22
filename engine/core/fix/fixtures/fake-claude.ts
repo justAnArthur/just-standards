@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Stands in for `claude -p --input-format stream-json --output-format stream-json` in the runs tests.
-// FAKE_CLAUDE=no-pr ends without a PR URL; FAKE_CLAUDE=hang starts a child and waits forever.
+// FAKE_CLAUDE=no-pr ends without a PR URL; FAKE_CLAUDE=hang starts a child and waits forever. FAKE_CLAUDE=slow is that, but
+// takes a moment to end on SIGTERM; FAKE_CLAUDE=deaf ignores it.
 // FAKE_FINISH='<json>' starts the `standards` MCP server from --mcp-config, as Claude Code does, and calls finish with it.
 // A later user message is a send-back: FAKE_FIX=<path> writes that file in the worktree, then the turn ends with a result.
 // FAKE_CONTEXT=1 calls `context` first; FAKE_PROPOSE=1 calls `propose` instead of opening a PR.
@@ -111,10 +112,14 @@ if (process.env.FAKE_PROPOSE) {
   process.exit(0)
 }
 
-if (mode === 'hang') {
+if (mode === 'hang' || mode === 'slow' || mode === 'deaf') {
+  if (mode === 'slow') process.on('SIGTERM', () => setTimeout(() => process.exit(143), 500))
+  if (mode === 'deaf') process.on('SIGTERM', () => {})
   const child = Bun.spawn(['sleep', '600'])
-  say({ type: 'system', subtype: 'fake_child', pid: child.pid })
-  await child.exited
+  say({ type: 'system', subtype: 'fake_child', pid: child.pid, self: process.pid })
+  // one that ends late, or not at all, outlives its child
+  if (mode === 'hang') await child.exited
+  else await new Promise(() => setInterval(() => {}, 1000))
 }
 
 const tool = { type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'gh pr create --fill' } }

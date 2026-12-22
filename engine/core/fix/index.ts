@@ -1,4 +1,5 @@
 export { fix } from './fix.ts'
+export { createWorktree } from './runs.ts'
 export { githubLogin, githubStatus } from './github.ts'
 export { recheckLabeled } from './labels.ts'
 export { requireContext, serveMcp } from './mcp.ts'

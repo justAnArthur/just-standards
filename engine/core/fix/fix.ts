@@ -221,7 +221,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   const { worker, path, tools: needed, picked, mode } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
-  const { branch, worktree } = await createWorktree(path, name, options.base)
+  const { branch, worktree } = await createWorktree(path, name, options.base, options.signal)
   const base_sha = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim() || undefined
 
   const started = new Date()

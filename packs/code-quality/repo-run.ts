@@ -47,13 +47,13 @@ export async function missingWorkspaceModules(output: string, root: string) {
 }
 
 /**
- * git for making the worktree, without the programs a checkout's config may name: its hooks (husky sets core.hooksPath to a
- * tracked folder) and file-system monitor. A filter (LFS) must run for the files to be whole; like every program here it
- * gets `toolEnv`, not the host's tokens, with what git needs to find its settings and reach a remote.
+ * git for making the worktree: `exec` runs it without the hooks and file-system monitor a checkout's config may name. A
+ * filter (LFS) must run for the files to be whole; like every program here it gets `toolEnv`, not the host's tokens, with
+ * what git needs to find its settings and reach a remote.
  */
 const GIT_VARS = /^(SSH_AUTH_SOCK|GIT_SSH_COMMAND|GIT_SSL_CAINFO|GIT_CONFIG_GLOBAL|XDG_CONFIG_HOME|https?_proxy|all_proxy|no_proxy)$/i
-const quietGit = (args: string[], cwd: string) =>
-  exec(['git', '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], {
+const worktreeGit = (args: string[], cwd: string) =>
+  exec(['git', ...args], {
     cwd,
     timeoutMs: 10 * 60_000,
     env: { ...Object.fromEntries(Object.entries(hostEnv()).filter(([name]) => GIT_VARS.test(name))), GIT_TERMINAL_PROMPT: '0' },
@@ -74,7 +74,7 @@ async function fresh(dir: string): Promise<RepoRun> {
   try {
     if (!inPlace) {
       await mkdir(holder, { recursive: true })
-      const added = await quietGit(['worktree', 'add', '--detach', '--quiet', worktree, sha], root)
+      const added = await worktreeGit(['worktree', 'add', '--detach', '--quiet', '--end-of-options', worktree, sha], root)
       if (added.code !== 0)
         return all({
           state: 'error',
@@ -118,7 +118,7 @@ async function fresh(dir: string): Promise<RepoRun> {
     return { lint: linted.outcome, typecheck: typed.outcome, rules }
   } finally {
     if (!inPlace) {
-      await quietGit(['worktree', 'remove', '--force', worktree], root)
+      await worktreeGit(['worktree', 'remove', '--force', worktree], root)
       await rm(worktree, { recursive: true, force: true })
       await run(['git', 'worktree', 'prune'], root)
       // leave the repo as it was: no empty .worktrees/ of ours

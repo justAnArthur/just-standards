@@ -42,3 +42,14 @@ test('--base takes a whole commit, for a fix alone', async () => {
     expect.stringContaining('--base takes a whole commit'),
   ])
 }, 20_000)
+
+test('a base that reads as an option is no option of git worktree add', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-base-'))
+  dirs.push(dir)
+  const git = (cwd: string, ...args: string[]) => Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd })
+  const [origin, checkout] = [join(dir, 'origin'), join(dir, 'checkout')]
+  git(dir, 'init', '-q', '-b', 'main', origin)
+  git(origin, 'commit', '-q', '--allow-empty', '-m', 'first')
+  git(dir, 'clone', '-q', origin, checkout)
+  await expect(createWorktree(checkout, 'one', '--force')).rejects.toThrow('git worktree add')
+})

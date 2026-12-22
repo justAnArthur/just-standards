@@ -126,7 +126,7 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
 
   // outside the run's folder: the reviewer mustn't reach the worker's transcript or context note by a relative path
   const base = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'base')
-  const added = await run(['git', 'worktree', 'add', '--detach', base, record.base_sha], checkout)
+  const added = await run(['git', 'worktree', 'add', '--detach', '--end-of-options', base, record.base_sha], checkout, options.signal)
   if (!added.ok) return failed(`git worktree add: ${added.stderr.trim()}`)
   await unlink(reviewFile(ws.dir, record.id)).catch(() => {})
   const [command, ...args] = ownBun(CLI, 'mcp', '--run', record.id, '--role', 'reviewer', '--workspace', ws.dir)

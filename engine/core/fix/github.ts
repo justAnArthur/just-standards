@@ -1,3 +1,4 @@
+import { hostEnv } from '../env/index.ts'
 import { ghBin, run, RunError } from '../shell/index.ts'
 
 interface Account {
@@ -34,6 +35,7 @@ export async function githubStatus(): Promise<GithubStatus> {
 /** `gh auth login` in the browser, on this process's stdio: gh prints a one-time code and waits for Enter. Resolves with its exit code. */
 export function githubLogin() {
   const proc = Bun.spawn([ghBin(), 'auth', 'login', '--hostname', 'github.com', '--git-protocol', 'https', '--web'], {
+    env: hostEnv(),
     stdio: ['inherit', 'inherit', 'inherit'],
   })
   return proc.exited
