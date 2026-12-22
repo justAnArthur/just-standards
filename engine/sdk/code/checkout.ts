@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { type Context, remoteFile, remoteFiles } from '../../core/checks/index.ts'
 import { run } from '../../core/shell/index.ts'
-import { expandHome, type Outcome } from '../../core/workspace/index.ts'
+import { type CouldntMeasureReason, expandHome, type Outcome } from '../../core/workspace/index.ts'
 
 /** The asset's tracked files: its local checkout, else its default branch on GitHub. */
 export interface Checkout {
@@ -46,6 +46,20 @@ export async function checkout({ asset }: Context): Promise<Checkout | Outcome> 
 }
 
 export const isOutcome = (value: Checkout | Outcome): value is Outcome => 'state' in value
+
+/** What a check found in the repo: a failure, a pass, that it doesn't apply, or why it couldn't tell. Each says what was seen. */
+export type Verdict = { fail: string } | { pass: string } | { na: string } | { error: string; reason?: CouldntMeasureReason }
+
+/** Runs `judge` on the asset's checkout and turns its verdict into the outcome. */
+export async function inRepo(ctx: Context, judge: (co: Checkout) => Promise<Verdict>): Promise<Outcome> {
+  const co = await checkout(ctx)
+  if (isOutcome(co)) return co
+  const verdict = await judge(co)
+  if ('fail' in verdict) return { state: 'fail', evidence: verdict.fail }
+  if ('na' in verdict) return { state: 'na', evidence: verdict.na }
+  if ('error' in verdict) return { state: 'error', evidence: verdict.error, ...(verdict.reason && { reason: verdict.reason }) }
+  return { state: 'pass', evidence: verdict.pass }
+}
 
 /**
  * Files with one of `names` in the folders above a local checkout's folder, up to its repo's root, nearest first, as

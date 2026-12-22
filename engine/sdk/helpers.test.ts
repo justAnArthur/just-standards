@@ -1,8 +1,15 @@
 // The SDK helpers packs had copied (review of the free scan, item 5): the stand-in judge, the DNS lookup, the page's
-// own JSON-LD nodes. Each through the path a pack imports it from.
+// own JSON-LD nodes; and what repo checks re-derived: the verdict-to-outcome mapping, evidence wording, deployed
+// source. Each through the path a pack imports it from.
 import { afterAll, describe, expect, test } from 'bun:test'
 import { ai, type Context, lookup, runCheck } from './index.ts'
+import { rm } from 'node:fs/promises'
+import { inRepo } from './code/checkout.ts'
+import { listed as execListed } from './code/exec.ts'
+import { isDeployed, isSource, NOT_DEPLOYED } from './code/modules.ts'
+import { listed, plural } from './evidence.ts'
 import { isNested, jsonLdNodes, ownJsonLdNodes } from './web/text.ts'
+import { contextOf, gitRepo } from './testing/repo.ts'
 import { fakeJudge } from './testing/judge.ts'
 import { html, site } from './testing/web.ts'
 import { setEnv } from '../core/env/index.ts'
@@ -117,5 +124,97 @@ describe('ownJsonLdNodes', () => {
     const { nodes } = await jsonLdNodes(page)
     expect(nodes.filter(node => !isNested(node)).map(node => node['@type'])).toEqual(['WebPage', 'Organization'])
     expect(nodes.filter(isNested).map(node => node['@type'])).toEqual(['Article', 'Person', 'PostalAddress'])
+  })
+})
+
+describe('inRepo', () => {
+  const dirs: string[] = []
+  afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))
+
+  test('turns each verdict into the outcome of that state, its text the evidence, and judges the checkout', async () => {
+    const dir = await gitRepo({ 'src/app.ts': 'export {}\n' })
+    dirs.push(dir)
+    const ctx = contextOf({ path: dir })
+    expect(await inRepo(ctx, async co => ({ fail: co.files.join() }))).toEqual({ state: 'fail', evidence: 'src/app.ts' })
+    expect(await inRepo(ctx, async () => ({ pass: 'clean' }))).toEqual({ state: 'pass', evidence: 'clean' })
+    expect(await inRepo(ctx, async () => ({ na: 'no Payload' }))).toEqual({ state: 'na', evidence: 'no Payload' })
+    expect(await inRepo(ctx, async () => ({ error: 'unreadable' }))).toEqual({ state: 'error', evidence: 'unreadable' })
+    expect(await inRepo(ctx, async () => ({ error: 'needs a local checkout', reason: 'prerequisite' }))).toEqual({
+      state: 'error',
+      evidence: 'needs a local checkout',
+      reason: 'prerequisite',
+    })
+  })
+
+  test("an asset without a checkout is the checkout's error, and the judge never runs", async () => {
+    let judged = false
+    const outcome = await inRepo(contextOf({}), async () => {
+      judged = true
+      return { pass: 'clean' }
+    })
+    expect(outcome).toMatchObject({ state: 'error', reason: 'prerequisite' })
+    expect(judged).toBe(false)
+  })
+})
+
+describe('evidence', () => {
+  test('listed shows the first five and counts the rest; sdk/exec gives the same function', () => {
+    const hits = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
+    expect(listed(hits)).toBe('a; b; c; d; e; and 2 more')
+    expect(listed(hits, 7)).toBe('a; b; c; d; e; f; g')
+    expect(listed(['a', 'b', 'c'], 2, ', ')).toBe('a, b, and 1 more')
+    expect(execListed).toBe(listed)
+  })
+
+  test('plural names one or many', () => {
+    expect(plural(1, 'file')).toBe('1 file')
+    expect(plural(0, 'file')).toBe('0 files')
+    expect(plural(2, 'child', 'children')).toBe('2 children')
+  })
+})
+
+describe('isDeployed', () => {
+  test('is source outside tests, mocks, fixtures, examples and scripts folders', () => {
+    for (const path of [
+      'src/app.ts',
+      'apps/web/src/page.tsx',
+      'lib/scripted.ts',
+      'src/testing.ts',
+      // routes and bundled code under names that are test or script folders at a package's root
+      'app/scripts/page.tsx',
+      'src/app/api/test/route.ts',
+      'src/components/scripts/Analytics.tsx',
+      'apps/web/app/mocks/page.tsx',
+    ])
+      expect([path, isDeployed(path)]).toEqual([path, true])
+    for (const path of [
+      'src/app.test.ts',
+      'tests/setup.ts',
+      'src/__mocks__/db.ts',
+      'src/mocks/db.ts',
+      'apps/web/scripts/seed.ts',
+      'packages/db/src/tests/setup.ts',
+      'e2e/home.ts',
+      'test/fixtures/site.ts',
+      'src/__fixtures__/a.ts',
+      'example/app.ts',
+      'scripts/seed.ts',
+      'packages/db/script/migrate.ts',
+      'src/lib/__fixtures__/a.ts',
+      'src/payload-types.ts',
+      'README.md',
+    ])
+      expect([path, isDeployed(path)]).toEqual([path, false])
+  })
+
+  test('NOT_DEPLOYED judges any file by its folder', () => {
+    expect(NOT_DEPLOYED.test('fixtures/app.yml')).toBe(true)
+    expect(NOT_DEPLOYED.test('node_modules/x/package.json')).toBe(true)
+    expect(NOT_DEPLOYED.test('config/app.yml')).toBe(false)
+  })
+
+  test('isSource still counts scripts and mocks folders', () => {
+    expect(isSource('scripts/seed.ts')).toBe(true)
+    expect(isSource('src/mocks/db.ts')).toBe(true)
   })
 })

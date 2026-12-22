@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path'
 import type { Context } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 // one checkout for every SDK: the shared one reads bytes as well as text
-import { type Checkout, checkout, isOutcome } from './checkout.ts'
+import { type Checkout, checkout, isOutcome, type Verdict } from './checkout.ts'
 export { type Checkout, checkout, isOutcome }
 
 const SHOWN = 5
@@ -192,7 +192,7 @@ export const source = (files: string[], extensions = /\.(tsx|jsx|js)$/) =>
   files.filter(path => extensions.test(path) && !/(\.(test|spec|stories)\.|\.d\.ts$|(^|\/)(__tests__|tests?|e2e|public)\/)/.test(path))
 
 /** What one app's check found: a failure, or what passed. */
-export type Finding = { fail: string } | { pass: string }
+export type Finding = Extract<Verdict, { fail: string } | { pass: string }>
 
 /** Runs `each` on every Next app of the checkout, and folds what it found into one outcome. */
 export async function perApp(ctx: Context, each: (app: NextApp, co: Checkout) => Promise<Finding>, { remote = false } = {}): Promise<Outcome> {

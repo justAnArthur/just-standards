@@ -8,6 +8,13 @@ const CODE = /\.(m|c)?(t|j)sx?$/
 const SKIP = /(^|\/)(node_modules|dist|build|out|coverage|vendor|examples|samples|templates|\.next|\.turbo|\.worktrees|\.git)\//
 const TEST = /(\.(test|spec|stories)\.[cm]?[tj]sx?$|(^|\/)(__tests__|__mocks__|fixtures?|e2e)\/)/
 const GENERATED = /(\.d\.ts$|(^|\/)(payload-types|importMap)\.[tj]s$|(^|\/)migrations\/)/
+/**
+ * Folders a deployment never runs, for config files too, which `isDeployed` (code only) doesn't judge. Tests, mocks,
+ * examples and scripts count at a package's root (`scripts/`, `apps/web/src/tests/`) only: deeper they can be routes
+ * (`app/scripts/page.tsx`) or bundled code (`components/scripts/`).
+ */
+export const NOT_DEPLOYED =
+  /(^|\/)(__tests__|__mocks__|__fixtures__|fixtures?|e2e|node_modules)\/|^((apps|packages)\/[^/]+\/)?(src\/)?(tests?|mocks?|examples?|scripts?)\//
 /** The files that make a folder a module: the one place others import it from. */
 const ENTRY = /^(index|mod|main)\.[cm]?[tj]sx?$/
 
@@ -18,6 +25,8 @@ export const isTest = (path: string) => TEST.test(path)
 export const isGenerated = (path: string) => GENERATED.test(path)
 /** Source a person maintains: code that isn't a test, a fixture or generated. */
 export const isSource = (path: string) => isCode(path) && !isTest(path) && !isGenerated(path)
+/** Source a deployment runs: not in a `NOT_DEPLOYED` folder. */
+export const isDeployed = (path: string) => isSource(path) && !NOT_DEPLOYED.test(path)
 
 export interface Edge {
   from: string
