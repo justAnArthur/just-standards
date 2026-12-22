@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Fetch } from './api/index.ts'
 import { main, type Deps, version } from './cli.ts'
 import { bunGit } from './jobs/index.ts'
-import { type FakeRepo, fakeGithub, marks, sha } from './trust/fixtures.ts'
+import { type FakeRepo, fakeGithub, marks, sha } from './testing/fixtures.ts'
 import type { Trusted } from './trust/index.ts'
 
 const homes: string[] = []
@@ -547,6 +547,24 @@ describe('status, service, disconnect', () => {
     await expect(stat(plist)).rejects.toThrow()
     await expect(stat(join(h.configDir, 'config.json'))).rejects.toThrow()
     expect(await main(['status'], h.deps)).toBe(1)
+  })
+
+  test('service install keeps how its checks start Chromium: a remedy set in the shell works for the service too', async () => {
+    const h = await connected([])
+    const plist = join(h.home, 'Library/LaunchAgents/dev.justanarthur.standards-runner.plist')
+    const settings = {
+      STANDARDS_CHROMIUM: '/opt/chromium/chrome',
+      STANDARDS_CHROMIUM_NO_SANDBOX: '1',
+      CHROME_DEVEL_SANDBOX: '/opt/chrome-sandbox',
+      PLAYWRIGHT_BROWSERS_PATH: '/opt/ms-playwright',
+    }
+    expect(await main(['service', 'install'], { ...h.deps, env: { ...h.deps.env, ...settings } })).toBe(0)
+    const written = await readFile(plist, 'utf8')
+    for (const [name, value] of Object.entries(settings)) expect(written).toContain(`<key>${name}</key>\n      <string>${value}</string>`)
+    // unset in the shell: no entry
+    expect(await main(['service', 'install'], h.deps)).toBe(0)
+    expect(await readFile(plist, 'utf8')).not.toContain('STANDARDS_CHROMIUM')
+    expect(await readFile(plist, 'utf8')).not.toContain('CHROME_DEVEL_SANDBOX')
   })
 
   test('service install keeps PSI_KEY: an existing key is kept, a key in the shell wins, none gives no entry; the file is 0600', async () => {

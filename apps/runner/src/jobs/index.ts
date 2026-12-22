@@ -8,14 +8,14 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { withoutTokens } from 'just-standards/env'
 import { type Api, ApiError, type Checkout, Disconnected, type Job, type LineKind, RunEnded } from '../api/index.ts'
-import { expandHome } from '../env/index.ts'
-import { quietArgs } from '../git/index.ts'
-import { committer, freshClone } from '../git/clone.ts'
-import { runFolder } from '../machine/folders.ts'
+import { checkEnv, expandHome } from '../env/index.ts'
+import { checksOut, committer, freshClone, ghSignInEnv, type Git, guardedGit, quietArgs } from '../git/index.ts'
+import { runFolder, skippedLink } from '../machine/index.ts'
 import type { Admitted, Gate } from '../trust/index.ts'
-import { checkEnv } from '../checks/environment.ts'
 import { refuseJob } from './refuse.ts'
 import { type JobWorker, workerHere } from './worker.ts'
+
+export { refuseJob } from './refuse.ts'
 
 /** A process the runner started: its stdout by line, its stdin, and how it ended (null: killed by a signal). */
 export interface Proc {
@@ -32,9 +32,6 @@ export interface Proc {
  * leads a process group of its own, and a kill reaches everything it started (a browser, a linter).
  */
 export type Spawn = (argv: string[], options: { cwd: string; env?: Record<string, string>; onlyEnv?: boolean; group?: boolean }) => Proc
-
-/** git, with variables for that one command. */
-export type Git = (argv: string[], env?: Record<string, string>, timeoutMs?: number) => Promise<{ code: number; stdout: string; stderr: string }>
 
 export interface JobContext {
   client: Api
@@ -221,6 +218,8 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
   let endedByApp = false
   let stopped = 'stopped in the app'
   let proc: Proc | undefined
+  /** Aborted when the run is stopped: the git call in flight ends then. */
+  const halt = new AbortController()
   const queue: { kind: LineKind; line: string }[] = []
   /** Lines the app has: the next report's first line is this one of the run. */
   let delivered = 0
@@ -242,6 +241,7 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     if (!ended) say(why)
     ended = true
     endedByApp ||= byApp
+    halt.abort()
     proc?.kill()
   }
 
@@ -360,10 +360,10 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
 
   /** The worktree the items are checked in, removed when the run ends. */
   let remove: (() => Promise<unknown>) | undefined
-  /** git for the steps of the fix, none of which starts once the run is stopped; cleaning up goes on with `ctx.git`. */
-  const git: Git = async (...asked) => {
+  /** git for the steps of the fix: a stop ends the one that runs, and none starts after it. Cleaning up goes on with `ctx.git`. */
+  const git: Git = async (argv, env, timeoutMs) => {
     if (ended) throw new Error(stopped)
-    return ctx.git(...asked)
+    return ctx.git(argv, env, timeoutMs, halt.signal)
   }
   try {
     const folder = runFolder(ctx.dataDir, job.id)
@@ -372,7 +372,10 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       say(note)
       push('runner', note)
     }
-    const by = checkout ? await committer(expandHome(checkout.path, ctx.home)) : {}
+    const yours = checkout && expandHome(checkout.path, ctx.home)
+    const linked = yours && (await skippedLink(yours))
+    if (linked) say(`your name and email for commits weren’t read from ${yours}: ${linked}`)
+    const by = yours ? await committer(yours) : {}
     const { dir: repoDir, commit: from } = await freshClone(ctx.dataDir, known, by, own[0], git)
     /** Asked before each step that runs the repo's code: what was let in may have changed hands since. */
     const stands = async () => {
@@ -390,7 +393,9 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       await rm(folder, { recursive: true, force: true })
       await ctx.git(quietArgs(repoDir, 'worktree', 'prune'))
     }
-    await must(git(quietArgs(repoDir, 'worktree', 'add', '--detach', '--quiet', into, from)), `make a worktree of ${known.repo}`)
+    // it downloads the repo's LFS files, as the fetch read the repo
+    const added = git(quietArgs(repoDir, 'worktree', 'add', '--detach', '--quiet', into, from), ghSignInEnv(own[0]))
+    await must(added, `make a worktree of ${known.repo}`)
     const worker = { ...job, worker: here.worker }
     const ws = await writeWorkspace(worker, into, asked.admitted.packs, { ...ctx, git })
     for (const { known: pack, commit } of asked.admitted.packs.values()) {
@@ -433,6 +438,8 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
       [...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', here.worker.id, '--base', from, '--interactive', ...base],
       {
         cwd: ws,
+        // the engine's fetch and Claude Code's push sign in with your gh
+        env: ghSignInEnv(),
       },
     )
     let recorded = false
@@ -567,15 +574,32 @@ function alive(pid: number): boolean {
   }
 }
 
-export const bunGit: Git = async (argv, env, timeoutMs = 600_000) => {
+export const bunGit: Git = async (argv, env, timeoutMs = 600_000, signal) => {
   // A clone that hangs (a network gone quiet) gives up after 10 minutes. Not started in the folder the runner was: it may be anybody's.
+  const environment = { ...withoutTokens(), GIT_TERMINAL_PROMPT: '0', ...env }
+  if (checksOut(argv)) return guardedGit(argv, { cwd: homedir(), env: environment, timeoutMs, signal })
   const child = Bun.spawn(['git', ...argv], {
     cwd: homedir(),
     stdout: 'pipe',
     stderr: 'pipe',
     timeout: timeoutMs,
-    env: { ...withoutTokens(), GIT_TERMINAL_PROMPT: '0', ...env },
+    env: environment,
+    // a group of its own where it can be stopped, so that what it started (a remote helper) is stopped with it
+    detached: !!signal,
   })
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
-  return { code, stdout, stderr }
+  const stop = () => {
+    try {
+      process.kill(-child.pid, 'SIGTERM')
+    } catch {
+      // Nothing of it is left.
+    }
+  }
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop, { once: true })
+  try {
+    const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
+    return { code, stdout, stderr }
+  } finally {
+    signal?.removeEventListener('abort', stop)
+  }
 }

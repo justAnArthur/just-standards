@@ -27,6 +27,41 @@ describe('the worker the app sends', () => {
       for (const bypass of [false, true]) expect(() => here({ allow: [rule] }, bypass)).toThrow('isn’t one')
   })
 
+  test('an MCP rule, hyphenated or for a whole server, is a rule; a flag or a split one is not', () => {
+    const rules = ['mcp__just-brain__search', 'mcp__a__*', 'Bash(git commit:*)']
+    expect(here({ allow: rules }, true).worker.allow).toEqual(rules)
+    expect(() => here({ allow: rules })).not.toThrow()
+    for (const rule of ['--dangerously-skip-permissions', '-p', 'mcp__a -p', 'Read,Bash', 'Bash(ls\n)'])
+      expect(() => here({ allow: [rule] }, true)).toThrow('isn’t one')
+  })
+
+  test('a rule is a name with at most one pair of parentheses, which ends it; spaces, commas and closed pairs only inside', () => {
+    const rules = [
+      'mcp__just-brain__search',
+      'mcp__a__*',
+      'Bash(git commit:*)',
+      'Bash(npm run test, lint)',
+      'Edit(app/(marketing)/page.tsx)',
+      'Bash(a (b) Read)',
+    ]
+    expect(here({ allow: rules }, true).worker.allow).toEqual(rules)
+    for (const rule of [
+      'Bash(ls) Bash(rm:*)',
+      'Bash(ls),Bash(rm:*)',
+      'Bash(ls)Bash(rm:*)',
+      'Bash(a b)(c)',
+      'Bash(a(b)',
+      'Bash(a))',
+      'Bash(ls) x)',
+      'Bash(ls)x',
+      'Bash(ls',
+      'Bash ls',
+      'Read, Bash(ls)',
+      '(ls)',
+    ])
+      for (const bypass of [false, true]) expect(() => here({ allow: [rule] }, bypass)).toThrow('isn’t one')
+  })
+
   test('only a profile this machine itself reports', () => {
     expect(here({ profile: '~/.claude-work' }).worker.profile).toBe('~/.claude-work')
     for (const profile of ['~/Downloads/x', '/tmp/evil', '~/.claude/../x'])
@@ -34,7 +69,7 @@ describe('the worker the app sends', () => {
   })
 
   test('what lets any command through does so only where the machine allows it', () => {
-    const broad = ['Bash', 'Bash(*)', 'Bash(:*)', 'Bash(sh -c *)', 'Bash(env *)', 'Bash(npx *)', 'mcp__x__y', 'Bash(a b)(c)']
+    const broad = ['Bash', 'Bash(*)', 'Bash(:*)', 'Bash(sh -c *)', 'Bash(env *)', 'Bash(npx *)', 'mcp__x__y']
     const sent = { permission_mode: 'dontAsk', allow: [...broad, 'Bash(git commit:*)'] }
     const limited = here(sent)
     expect(limited.worker.allow).toEqual(['Bash(git commit:*)'])

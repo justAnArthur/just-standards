@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { bunGit } from '../jobs/index.ts'
+import { makePipe, withoutWaiting } from '../testing/fixtures.ts'
 import { committer, freshClone } from './clone.ts'
 
 const dirs: string[] = []
@@ -24,6 +25,27 @@ test('who commits is read from your checkout as text, a worktree of it too, and 
   await writeFile(join(dir, 'main/.git/config'), '[user]\n\tname = a"b\n\temail = x\\\n[core]\n')
   expect(await committer(join(dir, 'main'))).toEqual({})
   expect(await committer(join(dir, 'nothing'))).toEqual({})
+})
+
+test('a pipe where a checkout’s settings are read is not waited on', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'runner-committer-'))
+  try {
+    await mkdir(join(dir, '.git'))
+    const pipe = makePipe(join(dir, '.git/config'))
+    expect(await withoutWaiting(pipe, committer(dir))).toEqual({})
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('the data folder and the copies are readable by you alone, ones made open earlier too', async () => {
+  const data = join(await folder(), 'data')
+  const open = [data, join(data, 'repos'), join(data, 'repos/7')]
+  await mkdir(join(data, 'repos/7/.git'), { recursive: true })
+  for (const made of open) await chmod(made, 0o755)
+  const git = async () => ({ code: 0, stdout: '', stderr: '' })
+  await freshClone(data, { id: 7, owner: 1, repo: 'acme/site', defaultBranch: 'main', fork: false }, {}, undefined, git)
+  for (const made of open) expect((await stat(made)).mode & 0o777).toBe(0o700)
 })
 
 test('the copy is fetched from GitHub by name, its settings written anew each time, the token in no file', async () => {
@@ -50,7 +72,8 @@ test('the copy is fetched from GitHub by name, its settings written anew each ti
   expect((await freshClone(data, repo, {}, 'gho_fake_token', local)).commit).toBe(git(origin, 'rev-parse', 'HEAD'))
   const config = await readFile(join(first.dir, '.git/config'), 'utf8')
   expect(config).toContain('url = https://github.com/acme/site.git')
-  expect(config).not.toMatch(/sshCommand|ext::|gho_fake/)
+  // nor a credential helper: the engine runs no git in a checkout whose config names one
+  expect(config).not.toMatch(/sshCommand|ext::|gho_fake|credential/)
   // one that isn't there is an error, not an empty repo
   await expect(
     freshClone(data, { ...repo, id: 8, repo: 'acme/nothing' }, {}, undefined, argv =>

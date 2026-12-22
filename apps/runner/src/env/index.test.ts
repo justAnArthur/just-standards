@@ -1,17 +1,5 @@
-import { describe, expect, spyOn, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import { env, expandHome, settings, tildify } from './index.ts'
-
-test('without the just-standards installed beside it the runner starts nothing, whatever standards is on PATH', () => {
-  const missing = spyOn(Bun, 'resolveSync').mockImplementation(() => {
-    throw new Error('Cannot find module')
-  })
-  try {
-    expect(() => settings(env({ HOME: '/home/me' }))).toThrow('isn’t installed beside the runner')
-    expect(settings(env({ HOME: '/home/me', STANDARDS_BIN: '/opt/standards' })).standards).toEqual(['/opt/standards'])
-  } finally {
-    missing.mockRestore()
-  }
-})
 
 describe('env', () => {
   test('defaults: the hosted app, ~/.config/just-standards-runner and ~/Projects', () => {

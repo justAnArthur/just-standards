@@ -1,6 +1,5 @@
 // The web app's runner API: pairing (a device flow), the heartbeat, fix runs and check runs. `fetch` is injectable for tests.
 import { z } from 'zod'
-import type { Refusal } from '../trust/index.ts'
 
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>
 export type Platform = 'darwin' | 'linux' | 'win32'
@@ -44,6 +43,15 @@ export const PairPoll = z.discriminatedUnion('status', [
   z.object({ status: z.literal('approved'), token: z.string().min(1), machineId: z.string().min(1), owner: z.string().min(1) }),
 ])
 export type PairPoll = z.infer<typeof PairPoll>
+
+/** Why a job doesn't run here: what the app acts on (`reason`, `repos`), and a sentence for the person. */
+export interface Refusal {
+  /** `untrusted`: something isn't marked. `unverified`: GitHub couldn't say what something is, and nothing else is unmarked: worth another try. */
+  reason: 'untrusted' | 'unverified'
+  /** Every one that isn't let in, not only the first. `commit` for a pack source. */
+  repos: { kind: 'repo' | 'pack'; repo: string; commit?: string; why: 'not-marked' | 'owner-changed' | 'new-commit' | 'unknown' }[]
+  message: string
+}
 
 export interface Profile {
   configDir: string

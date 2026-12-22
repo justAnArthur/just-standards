@@ -4,10 +4,10 @@
 // text into what Claude Code is asked, and answers its questions. And a marked repo's code runs as you, so it can mark others.
 // A mark is of GitHub's own number of the repo and of its owner, never of a name or a folder, which can change hands. The
 // packs a business adds are code too: theirs is marked by the commit, so a new one is asked about again.
-import { printable } from '../machine/text.ts'
 import { z } from 'zod'
-import type { Fetch } from '../api/index.ts'
+import type { Fetch, Refusal } from '../api/index.ts'
 import { readTrustedFile, writeTrustedFile } from '../config/index.ts'
+import { printable } from '../machine/index.ts'
 
 const Mark = z.strictObject({
   /** GitHub's number of the repo: a rename keeps it; a fork, or a new repo under an old name, has another. */
@@ -175,15 +175,6 @@ export async function untrust(dir: string, kind: 'repos' | 'packs', name: string
 /** Code a job would run here: a repo it works on, or a source of packs at a commit. */
 export type Wanted =
   { kind: 'repo'; repo: string; tokens?: (string | undefined)[] } | { kind: 'pack'; repo: string; commit: string; tokens?: (string | undefined)[] }
-
-/** Why a job doesn't run here: what the app acts on (`reason`, `repos`), and a sentence for the person. */
-export interface Refusal {
-  /** `untrusted`: something isn't marked. `unverified`: GitHub couldn't say what something is, and nothing else is unmarked: worth another try. */
-  reason: 'untrusted' | 'unverified'
-  /** Every one that isn't let in, not only the first. `commit` for a pack source. */
-  repos: { kind: 'repo' | 'pack'; repo: string; commit?: string; why: 'not-marked' | 'owner-changed' | 'new-commit' | 'unknown' }[]
-  message: string
-}
 
 /** What was let in: each repo as GitHub knows it, by the name the job gave it in lower case, and the whole commit each pack source is marked at. */
 export interface Admitted {

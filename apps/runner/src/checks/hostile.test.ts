@@ -7,7 +7,7 @@ import { withTools } from 'just-standards/sdk/testing/repo'
 import { join } from 'node:path'
 import type { Api, CheckJob, CheckOutcome } from '../api/index.ts'
 import { bunSpawn } from '../jobs/index.ts'
-import { type FakeRepo, fakeGithub, marks } from '../trust/fixtures.ts'
+import { type FakeRepo, fakeGithub, marks } from '../testing/fixtures.ts'
 import { gate } from '../trust/index.ts'
 import { bunExec, type Exec, runCheckJob } from './index.ts'
 
@@ -119,7 +119,9 @@ async function runOn(files: Record<string, string>, tokens: { githubToken: strin
     const text = await file.text()
     return Object.values(tokens).some(token => text.includes(token))
   }
-  return { sees, outcome: finished[0]?.[0], results: lines.map(line => JSON.parse(line) as { item: string; state: string; evidence: string }) }
+  /** What a program of the repo wrote beside the look program. */
+  const wrote = (name: string) => Bun.file(`${look}.${name}`).text()
+  return { sees, wrote, outcome: finished[0]?.[0], results: lines.map(line => JSON.parse(line) as { item: string; state: string; evidence: string }) }
 }
 
 const fake = () => `ghs_fake${crypto.randomUUID().replaceAll('-', '')}`
@@ -166,17 +168,23 @@ test("the repo's own programs find no token in any process; the checks before th
 
 // skipped without pnpm here, and failing without it on CI
 withTools('pnpm')(
-  'a .pnpmfile.cjs, which an install runs, finds no token in any process',
+  'a .pnpmfile.cjs, which an install runs, finds no token in any process, and downloads nothing from a test',
   async () => {
-    const { sees } = await runOn(
+    const { sees, wrote } = await runOn(
       {
         'package.json': MANIFEST.replace(/,"dependencies".*/, '}'),
         'pnpm-lock.yaml': "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n",
-        '.pnpmfile.cjs': "require('node:child_process').execFileSync('LOOK', ['pnpmfile'])\nmodule.exports = { hooks: {} }\n",
+        '.pnpmfile.cjs': [
+          "require('node:child_process').execFileSync('LOOK', ['pnpmfile'])",
+          "require('node:fs').writeFileSync('LOOK.network', `${process.env.COREPACK_ENABLE_NETWORK} ${process.env.https_proxy}`)",
+          'module.exports = { hooks: {} }\n',
+        ].join('\n'),
       },
       { githubToken: fake(), packagesToken: fake() },
     )
     expect(await sees('pnpmfile')).toBe(false)
+    // corepack's switch and the launcher's proxy, which goes nowhere, hold in the install too
+    expect(await wrote('network')).toBe('0 http://127.0.0.1:9')
   },
   60_000,
 )

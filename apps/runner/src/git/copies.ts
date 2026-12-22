@@ -1,11 +1,11 @@
 // The runner's copies of the repos it fixes: what may go from them, and what a person has to say yes to first.
 import { createHash } from 'node:crypto'
-import { lstat, readFile, readdir, readlink, realpath, rm, stat } from 'node:fs/promises'
+import { lstat, readdir, readlink, realpath, rm, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { Git } from '../jobs/index.ts'
+import { readText } from '../machine/index.ts'
 import { type Asking, byId, type Known, pullsOf } from '../trust/index.ts'
 import { cloneOf, gitFolderOf, resetSettings } from './clone.ts'
-import { quietArgs } from './index.ts'
+import { type Git, quietArgs } from './inFolder.ts'
 
 export interface Work {
   path: string
@@ -281,8 +281,7 @@ export async function copiesOf(dataDir: string, name: string): Promise<{ id: num
   const found = await Promise.all(
     (await copies(dataDir)).map(async id => {
       const config = join(dataDir, 'repos', String(id), '.git', 'config')
-      if (!(await lstat(config).catch(() => undefined))?.isFile()) return []
-      const repo = (await readFile(config, 'utf8')).match(/^\s*url = https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\.git$/m)?.[1]
+      const repo = (await readText(config)).match(/^\s*url = https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\.git$/m)?.[1]
       return repo && [String(id), repo.toLowerCase()].includes(name.toLowerCase()) ? [{ id, repo }] : []
     }),
   )

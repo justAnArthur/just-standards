@@ -2,10 +2,11 @@ import { afterAll, expect, test } from 'bun:test'
 import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { bunGit, type Git } from '../jobs/index.ts'
-import { type FakeRepo, fakeGithub } from '../trust/fixtures.ts'
+import { bunGit } from '../jobs/index.ts'
+import { type FakeRepo, fakeGithub } from '../testing/fixtures.ts'
 import { freshClone } from './clone.ts'
 import { removeCopy, tidy, unpushed } from './copies.ts'
+import type { Git } from './inFolder.ts'
 
 const dirs: string[] = []
 afterAll(() => Promise.all(dirs.map(dir => rm(dir, { recursive: true, force: true }))))

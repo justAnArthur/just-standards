@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { checkouts, githubRepo, profiles, remoteUrl } from './index.ts'
+import { makePipe, withoutWaiting } from '../testing/fixtures.ts'
+import { checkouts, commonGitDir, githubRepo, profiles, remoteUrl } from './index.ts'
 
 const homes: string[] = []
 afterEach(async () => {
@@ -26,6 +27,16 @@ async function fixtureHome(files: Record<string, string>): Promise<string> {
 
 const gitConfig = (url: string) =>
   `[core]\n\tbare = false\n[remote "upstream"]\n\turl = git@github.com:other/fork.git\n[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`
+
+test('a pipe where git’s own files are is not waited on: .git itself, its config, commondir', async () => {
+  const home = await fixtureHome({ 'a/': '', 'b/.git/': '', 'c/.git': 'gitdir: ../c-git\n', 'c-git/': '' })
+  const dotGit = makePipe(join(home, 'a/.git'))
+  expect(await withoutWaiting(dotGit, checkouts([join(home, 'a')], home))).toEqual([])
+  const config = makePipe(join(home, 'b/.git/config'))
+  expect(await withoutWaiting(config, checkouts([join(home, 'b')], home))).toEqual([])
+  const commondir = makePipe(join(home, 'c-git/commondir'))
+  expect(await withoutWaiting(commondir, commonGitDir(join(home, 'c')))).toBe(join(home, 'c-git'))
+})
 
 describe('profiles', () => {
   test('~/.claude and ~/.claude-* dirs, signed in by credentials or an oauthAccount; no secrets reported', async () => {
@@ -106,4 +117,22 @@ describe('remotes', () => {
     expect(githubRepo('https://github.com/acme')).toBeUndefined()
     expect(githubRepo(undefined)).toBeUndefined()
   })
+})
+
+test('a checkout whose .git/config or .git file is a link is left out, and which one and why is said', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-linked-'))
+  homes.push(home)
+  const config = '[remote "origin"]\n\turl = https://github.com/acme/site.git\n'
+  await mkdir(join(home, 'code/config/.git'), { recursive: true })
+  await writeFile(join(home, 'elsewhere'), config)
+  await symlink(join(home, 'elsewhere'), join(home, 'code/config/.git/config'))
+  await mkdir(join(home, 'code/pointer'), { recursive: true })
+  await writeFile(join(home, 'pointed'), 'gitdir: /nowhere\n')
+  await symlink(join(home, 'pointed'), join(home, 'code/pointer/.git'))
+  const said: string[] = []
+  expect(await checkouts([join(home, 'code')], home, line => said.push(line))).toEqual([])
+  expect(said.sort()).toEqual([
+    `skipped the checkout ~/code/config: ${join(home, 'code/config/.git/config')} is a link, which isn’t followed`,
+    `skipped the checkout ~/code/pointer: ${join(home, 'code/pointer/.git')} is a link, which isn’t followed`,
+  ])
 })

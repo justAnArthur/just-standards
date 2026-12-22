@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Api, ApiError, type CheckJob, type CheckOutcome, ReportOutOfStep } from '../api/index.ts'
+import { type Api, ApiError, type CheckJob, type CheckOutcome, ReportOutOfStep, type Refusal } from '../api/index.ts'
 import type { Proc, Spawn } from '../jobs/index.ts'
-import { gitAuthEnv } from '../git/clone.ts'
-import { type FakeRepo, fakeGithub, marks, sha } from '../trust/fixtures.ts'
-import { gate, type Refusal } from '../trust/index.ts'
+import { gitAuthEnv } from '../git/index.ts'
+import { type FakeRepo, fakeGithub, hungLfs, lfsFiles, listener, localOrigin, marks, sha } from '../testing/fixtures.ts'
+import { gate } from '../trust/index.ts'
+import { env } from 'just-standards/env'
 import { installCommand } from 'just-standards/install'
 import { assetsInOrder, bunExec, businessFile, checkRunDir, cleanLeftovers, type Exec, NO_PSI_KEY, npmLatestScript, runCheckJob } from './index.ts'
 
@@ -128,7 +129,7 @@ async function harness(
     if (argv.includes('rev-parse')) return { code: 0, stdout: `${sha('a')}\n`, stderr: '' }
     if (argv.includes('ls-remote')) return { code: 0, stdout: 'ref: refs/heads/main\tHEAD\nabc\tHEAD\n', stderr: '' }
     const target =
-      argv.includes('worktree') && argv.includes('add') ? argv.at(-2) : argv[1] === 'clone' && !argv.includes('--no-checkout') ? argv.at(-1) : undefined
+      argv.includes('worktree') && argv.includes('add') ? argv.at(-2) : argv[1] === 'clone' && argv.at(-1)!.includes('.worktrees') ? argv.at(-1) : undefined
     if (target) {
       // the repo's files: a monorepo with its lockfile at the root
       await mkdir(join(target, 'apps', 'web'), { recursive: true })
@@ -175,6 +176,10 @@ async function harness(
       PATH: '/usr/bin',
       HOME: home,
       CLAUDE_CONFIG_DIR: join(home, '.claude'),
+      // how its checks start Chromium, on a machine whose container is the boundary
+      STANDARDS_CHROMIUM: '/opt/chromium',
+      STANDARDS_CHROMIUM_NO_SANDBOX: '1',
+      CHROME_DEVEL_SANDBOX: '/opt/chrome-sandbox',
       RUNNER_SECRET: 'not-for-checks',
       GITHUB_TOKEN: 'ghp_personal',
       ANTHROPIC_API_KEY: 'sk-ant-runner',
@@ -200,7 +205,11 @@ test('websites first and alone with their bypass secret, then each repo in a fre
     own: [fakeProc([result('site', 'code-quality/lint')], { stderr: 'eslint warned' })],
   })
   const run = job({}, [{ asset: 'site', history: true, install: true, npmLatest: true }])
+  // a data folder made earlier, open to others
+  await mkdir(ctx.dataDir)
+  await chmod(ctx.dataDir, 0o755)
   await runCheckJob(run, ctx)
+  expect((await stat(ctx.dataDir)).mode & 0o777).toBe(0o700)
   const dir = checkRunDir(join(home, 'data'), run.id)
   const ws = join(dir, 'workspace')
   const worktree = join(dir, '.worktrees', 'std-site')
@@ -214,7 +223,14 @@ test('websites first and alone with their bypass secret, then each repo in a fre
   const [website, repo] = h.spawned
   expect(website!.argv).toEqual(['/opt/bun', '/opt/just-standards/engine/cli/standards.ts', 'check', 'acme', '--json', '--workspace', ws, '--asset', 'www'])
   // an allowlisted environment (no RUNNER_SECRET, no personal GITHUB_TOKEN, no Anthropic key or token), in a process group of its own
-  const base = { PATH: '/usr/bin', HOME: home, CLAUDE_CONFIG_DIR: join(home, '.claude') }
+  const base = {
+    PATH: '/usr/bin',
+    HOME: home,
+    CLAUDE_CONFIG_DIR: join(home, '.claude'),
+    STANDARDS_CHROMIUM: '/opt/chromium',
+    STANDARDS_CHROMIUM_NO_SANDBOX: '1',
+    CHROME_DEVEL_SANDBOX: '/opt/chrome-sandbox',
+  }
   expect(website!.env).toEqual({
     ...base,
     GH_TOKEN: 'ghs_repo_token_123',
@@ -233,6 +249,7 @@ test('websites first and alone with their bypass secret, then each repo in a fre
     'git',
     'clone',
     '--quiet',
+    '--no-checkout',
     '--no-single-branch',
     'https://github.com/acme/site.git',
     worktree,
@@ -282,7 +299,7 @@ test('a repo is cloned with the run’s token, with its history when an item rea
   await runCheckJob(run, ctx)
   const into = join(checkRunDir(join(home, 'data'), run.id), '.worktrees', 'std-site')
   const clone = h.exec.find(e => e.argv[1] === 'clone' && e.argv.includes('https://github.com/acme/site.git'))!
-  expect(clone.argv).toEqual(['git', 'clone', '--quiet', '--no-single-branch', 'https://github.com/acme/site.git', into])
+  expect(clone.argv).toEqual(['git', 'clone', '--quiet', '--no-checkout', '--no-single-branch', 'https://github.com/acme/site.git', into])
   expect(clone.env).toMatchObject(gitAuthEnv('ghs_repo_token_123'))
   expect(h.exec.some(e => e.argv[1] === 'install')).toBe(false)
   expect(h.spawned.map(s => s.argv.at(-1))).toEqual(['site'])
@@ -434,7 +451,7 @@ test('the pieces: the order of assets, the business file, install commands, the 
     '--ignore-scripts',
   ])
   expect(installCommand('yarn.lock', '__metadata:\n', p => (p === 'corepack' ? '/bin/corepack' : null))).toEqual({
-    argv: ['corepack', 'yarn', 'install', '--immutable'],
+    argv: ['corepack', 'yarn', 'install', '--immutable', '--mode=skip-build'],
     env: { YARN_ENABLE_SCRIPTS: 'false' },
   })
   expect(installCommand('package-lock.json', '', () => null).argv).toEqual(['npm', 'ci', '--ignore-scripts'])
@@ -594,9 +611,45 @@ test('at start, what an interrupted run left is removed, and the runner’s own 
   await mkdir(join(dataDir, 'repos', '1'), { recursive: true })
   const calls: string[] = []
   const exec: Exec = async argv => (calls.push(argv.join(' ')), { code: 0, stdout: '', stderr: '' })
-  expect(await cleanLeftovers(dataDir, exec)).toBe(1)
+  expect(await cleanLeftovers(dataDir, [], exec)).toEqual({ runs: 1, checkouts: 0 })
   expect(await gone(checkRunDir(dataDir, 'old-run'))).toBe(true)
   expect(calls).toEqual([`git -c core.hooksPath=/dev/null -c core.fsmonitor=false -C ${join(dataDir, 'repos/1')} worktree prune`])
+})
+
+test('at start, the data folder is made private, one made open earlier too', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-private-'))
+  dirs.push(home)
+  const dataDir = join(home, 'data')
+  await mkdir(dataDir)
+  await chmod(dataDir, 0o755)
+  await cleanLeftovers(dataDir, [], async () => ({ code: 0, stdout: '', stderr: '' }))
+  expect((await stat(dataDir)).mode & 0o777).toBe(0o700)
+})
+
+test('at start, the entries an older runner left in your checkout go; your own worktrees’ entries stay', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-entries-'))
+  dirs.push(home)
+  const dataDir = join(home, 'data')
+  const checkout = join(home, 'site')
+  const git = (...args: string[]) => {
+    const done = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-C', checkout, ...args])
+    if (!done.success) throw new Error(done.stderr.toString())
+    return done.stdout.toString()
+  }
+  await mkdir(checkout)
+  git('init', '--quiet')
+  git('commit', '--quiet', '--allow-empty', '-m', 'one')
+  // as a runner before 0.8 placed them
+  git('worktree', 'add', '--quiet', '--detach', join(checkRunDir(dataDir, 'old-run'), '.worktrees', 'std-site'))
+  git('worktree', 'add', '--quiet', '--detach', join(home, 'mine'))
+  // yours is stale too, and `git worktree prune` would forget it
+  await rm(join(home, 'mine'), { recursive: true })
+  const exec: Exec = async () => ({ code: 0, stdout: '', stderr: '' })
+  expect(await cleanLeftovers(dataDir, [checkout], exec)).toEqual({ runs: 1, checkouts: 1 })
+  const listed = git('worktree', 'list', '--porcelain')
+  expect(listed).not.toContain('std-site')
+  expect(listed).toContain('/mine\n')
+  expect(await cleanLeftovers(dataDir, [checkout], exec)).toEqual({ runs: 0, checkouts: 0 })
 })
 
 test('a run’s folder is one folder directly in checks, whatever the app calls the run', async () => {
@@ -743,11 +796,9 @@ describe("code that isn't the marked repo's own", () => {
   test('your checkouts are never asked: a folder can claim any origin, and its git settings can name programs', async () => {
     const { h, ctx } = await harness([fakeProc([])])
     await runCheckJob(only, ctx)
-    expect(h.exec.filter(e => e.argv[0] === 'git').map(e => e.argv.find(arg => ['clone', 'rev-parse', 'ls-remote', 'fetch'].includes(arg)))).toEqual([
-      'clone',
-      'rev-parse',
-      'rev-parse',
-    ])
+    expect(
+      h.exec.filter(e => e.argv[0] === 'git').map(e => e.argv.find(arg => ['clone', 'rev-parse', 'ls-remote', 'fetch', 'checkout'].includes(arg))),
+    ).toEqual(['clone', 'rev-parse', 'checkout', 'rev-parse'])
     expect(h.exec.find(e => e.argv[1] === 'clone')!.argv.at(-2)).toBe('https://github.com/acme/site.git')
   })
 
@@ -808,3 +859,43 @@ test('a refusal nobody answered is sent again, and never turned into a failed ru
   expect(asked).toBeGreaterThan(5)
   expect([h.finished, h.exec]).toEqual([[], []])
 })
+
+const gitLfs = Bun.which('git-lfs')
+const NO_LFS = 'git-lfs is not installed, so that no LFS server outside GitHub is reached is not tested'
+if (!gitLfs) console.warn(`NOT TESTED: ${NO_LFS}`)
+
+test.skipIf(!gitLfs && !env().CI)('a repo whose .lfsconfig names a server outside GitHub is not checked out, and nothing reaches the server', async () => {
+  if (!gitLfs) throw new Error(NO_LFS)
+  const server = listener()
+  const { h, ctx, home, github } = await harness([])
+  const origin = await localOrigin(home, 'acme/site', lfsFiles(server.url))
+  github.repos[0] = { ...SITE, main: [origin.head] }
+  const mocked = ctx.exec
+  const exec: Exec = (argv, options) => (argv[0] === 'git' && argv.join(' ').match(/acme\/site\.git|std-site/) ? bunExec(argv, options) : mocked(argv, options))
+  try {
+    await runCheckJob(job({ onlyAssets: ['site'], sources: [] }, [{ asset: 'site', history: false, install: false, npmLatest: false }]), { ...ctx, exec })
+    expect(server.requests).toEqual([])
+    expect(h.spawned).toEqual([])
+    expect(h.finished).toEqual([[expect.objectContaining({ asset: 'site', error: expect.stringContaining('no checkout of') })]])
+  } finally {
+    origin.restore()
+    server.stop()
+  }
+})
+
+test('a check run stopped while git downloads LFS files ends the download', async () => {
+  const { h, ctx, home } = await harness([fakeProc([]), fakeProc([])])
+  const hung = await hungLfs(home)
+  const download = hung.started().then(pid => (h.signals.emit('SIGTERM'), pid))
+  const exec = ctx.exec
+  // the repo is checked out by the runner's real programs, where its LFS download hangs
+  ctx.exec = (argv, options) =>
+    argv.includes('checkout') && argv.some(arg => arg.includes('std-site'))
+      ? bunExec(['git', ...hung.add], { ...options, env: { ...options?.env, ...hung.env } })
+      : exec(argv, options)
+  await runCheckJob(job(), ctx)
+  const pid = await download
+  await Bun.sleep(200)
+  expect(() => process.kill(pid, 0)).toThrow()
+  expect(h.exits).toEqual([143])
+}, 10_000)

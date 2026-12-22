@@ -4,6 +4,8 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
 import { ownBun } from 'just-standards/env'
 import { z } from 'zod'
 
+export { checkEnv } from './checkEnv.ts'
+
 export const Env = z.object({
   /** The web app this machine connects to. */
   JUST_STANDARDS_URL: z
@@ -47,20 +49,9 @@ export interface Settings {
 
 /**
  * The just-standards CLI installed with the runner (its `just-standards` dependency), run by the Bun running the
- * runner. Without it nothing runs: a `standards` found on PATH may be anybody's, or of another release.
+ * runner: a `standards` found on PATH may be anybody's, or of another release.
  */
-export function bundledStandards(): string[] {
-  try {
-    return ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir))
-  } catch (error) {
-    throw new Error(
-      'the just-standards package isn’t installed beside the runner: install it again with `bun add -g just-standards-runner`, or set STANDARDS_BIN',
-      {
-        cause: error,
-      },
-    )
-  }
-}
+export const bundledStandards = (): string[] => ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir))
 
 export function settings(e: Env, bundled: () => string[] = bundledStandards): Settings {
   const home = e.HOME ?? homedir()

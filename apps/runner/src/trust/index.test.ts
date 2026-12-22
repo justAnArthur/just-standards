@@ -2,8 +2,9 @@ import { afterEach, describe, expect, test } from 'bun:test'
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type FakeRepo, fakeGithub, marks, sha } from './fixtures.ts'
-import { type Admitted, commitOf, gate, type Known, readTrusted, type Refusal, trustPack, trustRepo, untrust, type Wanted } from './index.ts'
+import { type FakeRepo, fakeGithub, marks, sha } from '../testing/fixtures.ts'
+import { type Admitted, commitOf, gate, type Known, readTrusted, trustPack, trustRepo, untrust, type Wanted } from './index.ts'
+import type { Refusal } from '../api/index.ts'
 
 const dirs: string[] = []
 afterEach(async () => {

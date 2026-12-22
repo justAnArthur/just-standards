@@ -1,5 +1,4 @@
-import { type Api, ApiError, Disconnected } from '../api/index.ts'
-import type { Refusal } from '../trust/index.ts'
+import { type Api, ApiError, Disconnected, type Refusal } from '../api/index.ts'
 
 /** How often a refusal is sent again, backing off to 15 s. */
 const ATTEMPTS = 8

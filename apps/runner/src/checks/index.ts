@@ -10,12 +10,10 @@ import { dirname, join } from 'node:path'
 import { ownBun, withoutTokens } from 'just-standards/env'
 import { installLocked } from 'just-standards/install'
 import { type Api, ApiError, type CheckJob, type CheckOutcome, Disconnected, ReportOutOfStep } from '../api/index.ts'
-import { gitAuthEnv } from '../git/clone.ts'
-import { gitIn } from '../git/index.ts'
-import { refuseJob } from '../jobs/refuse.ts'
-import { runFolder } from '../machine/folders.ts'
-import { checkEnv } from './environment.ts'
-import type { Proc, Spawn } from '../jobs/index.ts'
+import { checkEnv } from '../env/index.ts'
+import { checksOut, forgetWorktrees, gitAuthEnv, gitIn, guardedGit } from '../git/index.ts'
+import { privateFolder, runFolder } from '../machine/index.ts'
+import { type Proc, refuseJob, type Spawn } from '../jobs/index.ts'
 import type { Admitted, Gate, Known, Wanted } from '../trust/index.ts'
 
 /** A program run to its end: git, a package manager, the npm-latest step. A missing program is exit code 127. */
@@ -27,6 +25,8 @@ export type Exec = (
     timeoutMs?: number
     /** `env` is all it gets: nothing of the runner's own environment. For a program that runs a repo's code. */
     onlyEnv?: boolean
+    /** Stops it, and what it started. */
+    signal?: AbortSignal
   },
 ) => Promise<{ code: number; stdout: string; stderr: string }>
 
@@ -133,14 +133,22 @@ const exists = (path: string) =>
     () => false,
   )
 
-/** What a runner killed mid-run left behind, removed when it starts: every run's folder, and their worktrees of the runner's own clones. */
-export async function cleanLeftovers(dataDir: string, exec: Exec): Promise<number> {
-  const root = join(dataDir, 'checks')
+/**
+ * What a runner killed mid-run left behind, removed when it starts: every run's folder, and their worktrees of the
+ * runner's own clones. A runner before 0.8 made those worktrees of your `checkouts`, so their entries there go too:
+ * only the ones that point into the runs' folders, and by deleting them, so no git runs in a checkout.
+ * Returns how many run folders were removed and how many checkouts had such an entry.
+ */
+export async function cleanLeftovers(dataDir: string, checkouts: string[], exec: Exec): Promise<{ runs: number; checkouts: number }> {
+  // git records a worktree by its real path
+  const root = join(await realpath(await privateFolder(dataDir)), 'checks')
   const runs = await readdir(root).catch(() => [])
   for (const run of runs) await rm(join(root, run), { recursive: true, force: true })
   for (const clone of runs.length ? await readdir(join(dataDir, 'repos')).catch(() => []) : [])
     await exec(gitIn(join(dataDir, 'repos', clone), 'worktree', 'prune'))
-  return runs.length
+  let forgot = 0
+  for (const checkout of checkouts) if (await forgetWorktrees(checkout, root)) forgot++
+  return { runs: runs.length, checkouts: forgot }
 }
 
 /**
@@ -334,31 +342,41 @@ export async function runCheckJob(job: CheckJob, context: CheckContext): Promise
       await rm(dir, { recursive: true, force: true }).catch(error => say(`couldn’t remove ${dir}: ${String(error)}`))
     })())
   const signals = ctx.signals ?? process
+  /** Aborted when the run is over before its end: the git call in flight ends then. */
+  const halt = new AbortController()
+  const stopNow = () => {
+    halt.abort()
+    proc?.kill()
+  }
   /** The runner itself is being stopped. */
   let leaving = false
   const onSignal = (signal: 'SIGTERM' | 'SIGINT') => () => {
     leaving = true
     say(`${signal}: stopping its checks and cleaning up`)
-    proc?.kill()
+    stopNow()
     void cleanUp().then(() => (ctx.exit ?? process.exit)(signal === 'SIGINT' ? 130 : 143))
   }
   const onTerm = onSignal('SIGTERM')
   const onInt = onSignal('SIGINT')
   signals.on('SIGTERM', onTerm)
   signals.on('SIGINT', onInt)
-  const report = reporter(job, ctx, say, () => proc?.kill())
+  const report = reporter(job, ctx, say, stopNow)
   /** Whether the run is over, whoever ended it. Asked right before each program starts: a stop finds only the one that runs. */
   const over = () => report.stopped || !!report.failure || timedOut || leaving
   /** Why the run is over, for an asset it didn't get to: what a program that wasn't started says is nothing about the asset. */
   const overWhy = (then: string) =>
     report.failure ?? (timedOut ? `the run ran out of time on this machine${then}` : leaving ? 'the runner was stopped on this machine' : undefined)
-  ctx.exec = async (argv, options) => (over() ? { code: 130, stdout: '', stderr: 'the run was stopped' } : context.exec(argv, options))
+  ctx.exec = async (argv, options) => {
+    if (over()) return { code: 130, stdout: '', stderr: 'the run was stopped' }
+    return context.exec(argv, argv[0] === 'git' ? { ...options, signal: halt.signal } : options)
+  }
   const deadline = setTimeout(() => {
     timedOut = true
-    proc?.kill()
+    stopNow()
   }, ctx.maxMs ?? RUN_MAX_MS)
   try {
     await rm(dir, { recursive: true, force: true })
+    await privateFolder(ctx.dataDir)
     await mkdir(join(ws, 'businesses'), { recursive: true })
     const gotSources = await packSources(job, ws, ctx, reader, admitted)
     if (gotSources !== true) outcomes.push({ asset: 'setup', exitCode: 1, error: overWhy(' while its packs were fetched') ?? clean(gotSources), stderr: '' })
@@ -598,10 +616,9 @@ async function checkoutOf(
   const into = join(dir, '.worktrees', `std-${asset.id}`)
   await mkdir(dirname(into), { recursive: true })
   const depth = plan.history ? ['--no-single-branch'] : ['--depth', '1', '--no-tags']
-  const cloned = await ctx.exec(['git', 'clone', '--quiet', ...depth, `https://github.com/${known.repo}.git`, into], {
-    env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(reader.token) },
-    timeoutMs: CLONE_MS,
-  })
+  // checked out below, through the engine's guard: the tree says where git-lfs would go
+  const signedIn = { env: { GIT_TERMINAL_PROMPT: '0', ...gitAuthEnv(reader.token) }, timeoutMs: CLONE_MS }
+  const cloned = await ctx.exec(['git', 'clone', '--quiet', '--no-checkout', ...depth, `https://github.com/${known.repo}.git`, into], signedIn)
   if (cloned.code !== 0 && reader.own) {
     await rm(into, { recursive: true, force: true })
     return { cantRead: cantRead(repo, reader, cloned.stderr) }
@@ -618,6 +635,12 @@ async function checkoutOf(
   if (foreign) {
     await rm(into, { recursive: true, force: true })
     return { cantRead: `${repo} wasn't checked: ${foreign}` }
+  }
+  // after it is known to be the marked repo's own: a checkout runs git's filters over the tree
+  const checkedOut = await ctx.exec(gitIn(into, 'checkout', '--quiet', '--force', 'HEAD'), signedIn)
+  if (checkedOut.code !== 0) {
+    await rm(into, { recursive: true, force: true })
+    return { cantRead: `${repo} wasn't checked: couldn't check it out: ${checkedOut.stderr.trim()}` }
   }
   // Before the install, so nothing of the repo's has run yet: the checks then read the versions, not the token.
   const script = npmLatestScript(ctx.standards)
@@ -656,7 +679,9 @@ export function npmLatestScript(standards: string[]): string | undefined {
  * killed (a package manager's children too). A program that isn't there is exit code 127. It gets the runner's environment
  * without any GitHub or packages token in it, then `env`.
  */
-export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000, onlyEnv = false } = {}) => {
+export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000, onlyEnv = false, signal } = {}) => {
+  const environment = onlyEnv ? { ...env } : { ...withoutTokens(), GIT_TERMINAL_PROMPT: '0', ...env }
+  if (argv[0] === 'git' && checksOut(argv)) return guardedGit(argv.slice(1), { cwd: cwd ?? homedir(), env: environment, timeoutMs, signal })
   let child: ReturnType<typeof Bun.spawn<'ignore', 'pipe', 'pipe'>>
   try {
     child = Bun.spawn(argv, {
@@ -666,7 +691,7 @@ export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000, onlyE
       stdout: 'pipe',
       stderr: 'pipe',
       detached: true,
-      env: onlyEnv ? { ...env } : { ...withoutTokens(), GIT_TERMINAL_PROMPT: '0', ...env },
+      env: environment,
     })
   } catch (error) {
     return { code: 127, stdout: '', stderr: error instanceof Error ? error.message : String(error) }
@@ -678,16 +703,22 @@ export const bunExec: Exec = async (argv, { cwd, env, timeoutMs = 120_000, onlyE
       // Nothing of it is left.
     }
   }
+  const end = () => {
+    group('SIGTERM')
+    setTimeout(() => group('SIGKILL'), 5000).unref()
+  }
+  if (signal?.aborted) end()
+  signal?.addEventListener('abort', end, { once: true })
   let timedOut = false
   const limit = setTimeout(() => {
     timedOut = true
-    group('SIGTERM')
-    setTimeout(() => group('SIGKILL'), 5000).unref()
+    end()
   }, timeoutMs)
   try {
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
     return timedOut ? { code: 124, stdout, stderr: `${stderr}\n(stopped after ${Math.round(timeoutMs / 1000)} s)` } : { code, stdout, stderr }
   } finally {
     clearTimeout(limit)
+    signal?.removeEventListener('abort', end)
   }
 }

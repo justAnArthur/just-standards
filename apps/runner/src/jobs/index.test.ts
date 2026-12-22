@@ -4,9 +4,10 @@ import { readFileSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnded } from '../api/index.ts'
-import { type FakeRepo, fakeGithub, marks, sha } from '../trust/fixtures.ts'
-import { gate, type Refusal } from '../trust/index.ts'
+import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnded, type Refusal } from '../api/index.ts'
+import { type FakeRepo, fakeGithub, hungLfs, lfsFiles, listener, localOrigin, marks, sha } from '../testing/fixtures.ts'
+import { gate } from '../trust/index.ts'
+import { env, ownBun, setEnv } from 'just-standards/env'
 import { bunGit, bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn } from './index.ts'
 
 const dirs: string[] = []
@@ -545,6 +546,30 @@ test('a fix that is stopped just before it would start does not start', async ()
   expect(exits).toEqual([143])
 })
 
+test('a fix stopped while git downloads LFS files ends the download, and the run', async () => {
+  const { h, ctx, home } = await harness([])
+  const hung = await hungLfs(home)
+  const signals = new EventEmitter()
+  const exits: (number | undefined)[] = []
+  const download = hung.started().then(pid => (signals.emit('SIGTERM'), pid))
+  const fake = ctx.git
+  await runJob(
+    { ...job, sources: [] },
+    {
+      ...ctx,
+      // the worktree is added by the runner's real git, on a repo whose LFS download hangs
+      git: (argv, env, timeoutMs, signal) => (argv.includes('add') ? bunGit(hung.add, { ...env, ...hung.env }, timeoutMs, signal) : fake(argv, env)),
+      signals,
+      exit: code => exits.push(code),
+    },
+  )
+  expect(h.finished).toEqual([{ state: 'stopped', error: 'the runner was stopped on this machine' }])
+  expect(exits).toEqual([143])
+  const pid = await download
+  await Bun.sleep(200)
+  expect(() => process.kill(pid, 0)).toThrow()
+}, 10_000)
+
 test('an app that can not be reached does not keep a stopped runner alive', async () => {
   const { ctx } = await harness([fakeProc([new Promise<string>(() => undefined)])])
   const signals = new EventEmitter()
@@ -568,5 +593,61 @@ test('a fix that did not get to its end says where its work is, before the recor
     const lines = h.reports.flat().slice(1)
     expect([state, lines.map(line => line.kind)]).toEqual([state, says ? ['runner', 'run'] : ['run']])
     if (says) expect(lines[0]!.line).toContain(`is kept on this computer, in ${work} (branch standards/x)`)
+  }
+})
+
+/** The job's repo as a real origin, and the runner's real git and processes on it. */
+async function onRealOrigin(files: Record<string, string>, procs: Proc[] = []) {
+  const made = await harness(procs)
+  const origin = await localOrigin(made.home, 'acme/site', files)
+  made.github.repos[0] = { ...SITE, main: [origin.head] }
+  return { ...made, ...origin, ctx: { ...made.ctx, git: bunGit } }
+}
+
+test('the engine runs on the runner’s own copy: a check, then the fix in its worktree, which signs in to GitHub with your gh', async () => {
+  const { h, ctx, home, restore } = await onRealOrigin({ 'README.md': 'site\n' })
+  const helpers = join(home, 'helpers')
+  const claude = join(home, 'claude')
+  await writeFile(claude, `#!/bin/sh\ngit config --get-all credential.https://github.com.helper > "${helpers}"\n`, { mode: 0o755 })
+  const unset = setEnv({ STANDARDS_CLAUDE_BIN: claude })
+  try {
+    await runJob(
+      {
+        ...job,
+        sources: [],
+        business: { id: 'acme', name: 'Acme', packs: ['security-source'], assets: [{ id: 'site', kind: 'repo', repo: 'acme/site' }] },
+        asset: 'site',
+        items: ['security-source/tracked-secrets'],
+      },
+      { ...ctx, spawn: bunSpawn, standards: ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir)), environment: process.env },
+    )
+    const sent = h.reports.flat()
+    expect(sent.find(line => line.kind === 'check')?.line).toStartWith('security-source/tracked-secrets on site: pass')
+    const { run } = JSON.parse(sent.find(line => line.kind === 'run')!.line) as { run: { worktree: string } }
+    expect(run.worktree).toStartWith(join(home, 'data/repos/1/.worktrees/std-'))
+    expect((await readFile(helpers, 'utf8')).split('\n')).toEqual(['', '!gh auth git-credential', ''])
+  } finally {
+    unset()
+    restore()
+  }
+}, 60_000)
+
+const gitLfs = Bun.which('git-lfs')
+const NO_LFS = 'git-lfs is not installed, so that no LFS server outside GitHub is reached is not tested'
+if (!gitLfs) console.warn(`NOT TESTED: ${NO_LFS}`)
+
+// refused by the engine: for the address, or, as the origin here is a folder under its GitHub name, for the LFS file
+test.skipIf(!gitLfs && !env().CI)('a repo whose .lfsconfig names a server outside GitHub gets no worktree, and nothing reaches the server', async () => {
+  if (!gitLfs) throw new Error(NO_LFS)
+  const server = listener()
+  const { h, ctx, restore } = await onRealOrigin(lfsFiles(server.url), [fakeProc([]), fakeProc([])])
+  try {
+    await runJob({ ...job, sources: [] }, ctx)
+    expect(server.requests).toEqual([])
+    expect(h.spawned).toEqual([])
+    expect(h.finished).toEqual([{ state: 'failed', error: expect.stringContaining('no checkout of') }])
+  } finally {
+    restore()
+    server.stop()
   }
 })

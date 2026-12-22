@@ -1,9 +1,27 @@
 // The worker a fix uses, as the app sends it and as it may be here. The app picks the model and the preset; what Claude Code may do
 // without asking, and as whom, is this machine's to limit. It limits, it doesn't end it: whoever controls the app still puts text
 // into the prompt and answers the questions, so can run commands in a fix of a repo marked as trusted here.
+import { Worker } from 'just-standards/schema'
 import { z } from 'zod'
 
 const model = z.string().regex(/^\w[\w.:[\]-]{0,79}$/, 'a model is like sonnet or claude-opus-5-5')
+/** The engine's own rule: one that starts with `-` would be read as a flag. */
+const engineRule = Worker.shape.allow.unwrap().element
+/**
+ * Whether `rule` is one rule to Claude Code, which splits its argument at spaces and commas outside parentheses: a name, then at
+ * most one pair of them, which ends the rule. Pairs inside it (a route group like `app/(marketing)`) must close within it.
+ */
+function oneRule(rule: string) {
+  const [, name, args] = /^([^\s,()\p{Cc}]+)(\(.*\))?$/su.exec(rule) ?? []
+  if (!name || /\p{Cc}/u.test(rule)) return false
+  const chars = [...(args ?? '')]
+  let depth = 0
+  for (const [i, c] of chars.entries()) {
+    depth += c === '(' ? 1 : c === ')' ? -1 : 0
+    if (depth === 0 && i < chars.length - 1) return false
+  }
+  return depth === 0
+}
 const effort = z.enum(['low', 'medium', 'high', 'xhigh', 'max'])
 
 /** What the app may send, and nothing else: each value ends in Claude Code's arguments or the engine's own files. */
@@ -65,7 +83,7 @@ export function workerHere(sent: unknown, allowBypass: boolean, profiles: string
   if (!profiles.includes(worker.profile))
     throw new Error(`${worker.profile} isn’t a Claude Code profile of this machine (${profiles.join(', ') || 'it has none'})`)
   // even where everything is allowed, a rule is one argument of Claude Code's, never a flag
-  const flag = worker.allow.find(rule => !/^[A-Za-z]\w*(\(.*\))?$/.test(rule))
+  const flag = worker.allow.find(rule => !engineRule.safeParse(rule).success || !oneRule(rule))
   if (flag !== undefined) throw new Error(`the app sent an allow rule that isn’t one: ${JSON.stringify(flag)}`)
   if (allowBypass) return { worker, notes: [] }
   const broad = worker.allow.filter(rule => !isNarrow(rule))

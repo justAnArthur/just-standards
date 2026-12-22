@@ -7,12 +7,10 @@ import { parseArgs } from 'node:util'
 import pkg from '../package.json' with { type: 'json' }
 import { api, ApiError, Disconnected, type Fetch, type Platform } from './api/index.ts'
 import { clearConfig, configPath, logPath, readConfig, readState, writeConfig, writeState } from './config/index.ts'
-import { env, settings, tildify, type Settings } from './env/index.ts'
-import { ownBun, tokenVars, withoutTokens } from 'just-standards/env'
+import { env, expandHome, settings, tildify, type Settings } from './env/index.ts'
+import { ownBun, tokenVars, which, withoutTokens } from 'just-standards/env'
 import { bunExec, cleanLeftovers, type Exec, runCheckJob } from './checks/index.ts'
-import { cloneOf } from './git/clone.ts'
-import { printable } from './machine/text.ts'
-import { copies, copiesOf, type Held, inUse, removeCopy, tidy, unpushed } from './git/copies.ts'
+import { cloneOf, copies, copiesOf, type Git, type Held, inUse, removeCopy, tidy, unpushed } from './git/index.ts'
 import {
   commitOf,
   type Gate,
@@ -27,8 +25,8 @@ import {
   Unknown,
   untrust,
 } from './trust/index.ts'
-import { bunGit, bunSpawn, type Git, runJob, type Spawn } from './jobs/index.ts'
-import { checkouts, profiles } from './machine/index.ts'
+import { bunGit, bunSpawn, runJob, type Spawn } from './jobs/index.ts'
+import { checkouts, printable, profiles } from './machine/index.ts'
 import {
   install,
   installedEnvironment,
@@ -87,7 +85,7 @@ const defaults = (): Deps => ({
   spawn: bunSpawn,
   git: bunGit,
   exec: bunExec,
-  which: program => Bun.which(program),
+  which: program => which(program),
   confirm: async question => {
     if (process.stdin.isTTY) return /^y(es)?$/i.test((prompt(`${question} [y/N]`) ?? '').trim())
     console.error('This asks at a terminal, and there is none here.')
@@ -216,7 +214,7 @@ async function mark(sub: string | undefined, what: string | undefined, s: Settin
     }
     // the folder itself, never one of the checkouts in it
     const here = tildify(deps.cwd(), s.home)
-    const name = sub ?? (await checkouts([deps.cwd()], s.home)).find(({ path }) => path === here)?.repo
+    const name = sub ?? (await checkouts([deps.cwd()], s.home, line => deps.err(printable(line)))).find(({ path }) => path === here)?.repo
     if (!name) return (deps.err('This folder is no checkout of a GitHub repo: name one, `just-standards-runner trust <owner/name>`.'), 2)
     const repo = await known(name, asking)
     await trustRepo(s.configDir, repo, deps.now())
@@ -533,16 +531,24 @@ async function start(s: Settings, deps: Deps): Promise<number> {
       await deps.sleep(Math.min(claimSeconds * 1000, until - deps.now().getTime()))
     }
   }
+  /** Each checkout that is left out is said once, not at every heartbeat. */
+  const said = new Set<string>()
+  const skipped = (line: string) => {
+    if (!said.has(line)) log(printable(line))
+    said.add(line)
+  }
   // A runner killed mid-run (a crash, a power cut) left its run's folder behind: gone now.
-  const left = await cleanLeftovers(s.dataDir, deps.exec)
-  if (left) log(`removed what ${count(left, 'interrupted run')} left behind`)
+  const dirs = (await checkouts(s.scanRoots, s.home, skipped)).map(({ path }) => expandHome(path, s.home))
+  const left = await cleanLeftovers(s.dataDir, dirs, deps.exec)
+  if (left.runs) log(`removed what ${count(left.runs, 'interrupted run')} left behind`)
+  if (left.checkouts) log(`removed an older runner's worktree entries in ${count(left.checkouts, 'checkout')}`)
   for (;;) {
     const at = deps.now().toISOString()
     const body = {
       version,
       platform: apiPlatform(deps.platform),
       profiles: await profiles(s.home),
-      checkouts: await checkouts(s.scanRoots, s.home),
+      checkouts: await checkouts(s.scanRoots, s.home, skipped),
       // Check runs of this machine's owner come here instead of Vercel Sandbox while it is online.
       capabilities: ['check', 'trust'],
       trusted: toldOf(await readTrusted(s.configDir).catch(() => ({ repos: [], packs: [] }))),
@@ -610,6 +616,12 @@ async function showStatus(s: Settings, deps: Deps): Promise<number> {
   return config ? 0 : 1
 }
 
+/**
+ * Settings of the shell a service is installed from that it keeps: which standards to run and how its checks start
+ * Chromium. A service starts with none of that shell's variables.
+ */
+const SERVICE_SETTINGS = ['STANDARDS_BIN', 'STANDARDS_CHROMIUM', 'STANDARDS_CHROMIUM_NO_SANDBOX', 'CHROME_DEVEL_SANDBOX', 'PLAYWRIGHT_BROWSERS_PATH'] as const
+
 /** `secrets`: what the service file also holds (PSI_KEY), only when installing it. */
 function serviceFor(s: Settings, deps: Deps, secrets: Record<string, string> = {}): Service | undefined {
   return service({
@@ -624,7 +636,7 @@ function serviceFor(s: Settings, deps: Deps, secrets: Record<string, string> = {
       RUNNER_CONFIG_DIR: s.configDir,
       RUNNER_SCAN_ROOTS: s.scanRoots.join(','),
       JUST_STANDARDS_URL: s.url,
-      ...(deps.env.STANDARDS_BIN ? { STANDARDS_BIN: deps.env.STANDARDS_BIN } : {}),
+      ...Object.fromEntries(SERVICE_SETTINGS.flatMap(name => (deps.env[name] ? [[name, deps.env[name]]] : []))),
       ...(deps.env.PATH ? { PATH: deps.env.PATH } : {}),
       ...secrets,
     },
