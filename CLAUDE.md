@@ -25,10 +25,10 @@ bun run format
 ```
 
 ```bash
-bun test ./engine ./packs
+bun run test
 ```
 
-There is no build for the engine: Bun runs the TypeScript. The runner in `apps/runner` is a Bun workspace (`bun --cwd apps/runner test`, `bun --cwd apps/runner check`).
+Tests run only through `bun run test [paths]` (`engine/core/env/test-run.ts`): a temporary HOME and git config, no network but this machine, no Claude Code of yours; a bare `bun test` is refused. There is no build for the engine: Bun runs the TypeScript. The runner in `apps/runner` is a Bun workspace (`bun --cwd apps/runner run test`, `bun --cwd apps/runner check`).
 
 This repo is the open part: what users run (the CLI and check runner, the SDK and pack format, the packs, local fix runs, the runner). The hosted product (the web app, the free scan service, hosted runs, the deploy gate) is private and consumes this repo only through the published `just-standards` package and its exports; what it needs from the engine is exported here, never copied there.
 

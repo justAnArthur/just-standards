@@ -1,0 +1,3 @@
+[test]
+# the same preload as the engine: see engine/core/env/test-preload.ts
+preload = ["../../engine/core/env/test-preload.ts"]

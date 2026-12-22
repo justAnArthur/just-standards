@@ -33,7 +33,7 @@
   ],
   "scripts": {
     "check": "tsc -p . --noEmit",
-    "test": "bun test ./src"
+    "test": "bun ../../engine/core/env/test-run.ts ./src"
   },
   "dependencies": {
     "@justanarthur/kit-claude-code": "0.2.0-canary.0",

@@ -284,6 +284,7 @@ describe('ai check against a page that talks to the judge', () => {
   let dir: string
   let server: ReturnType<typeof Bun.serve>
   const path = process.env.PATH
+  let bin = () => {}
   // it records its prompt, arguments and environment, and answers what `judge` wrote
   const FAKE = () =>
     `#!/bin/sh\n${SAYS_VERSION}\ncat > "${dir}/prompt.txt"\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\n{ pwd; ls -A | wc -l | tr -d ' '; } > "${dir}/cwd.txt"\ncat "${dir}/output.json"\n`
@@ -293,6 +294,7 @@ describe('ai check against a page that talks to the judge', () => {
     await Bun.write(fake, FAKE())
     await chmod(fake, 0o755)
     process.env.PATH = `${dir}:${path}`
+    bin = setEnv({ STANDARDS_CLAUDE_BIN: fake })
     server = Bun.serve({
       port: 0,
       fetch: () =>
@@ -306,6 +308,7 @@ describe('ai check against a page that talks to the judge', () => {
   })
   afterAll(async () => {
     process.env.PATH = path
+    bin()
     await server.stop(true)
     await rm(dir, { recursive: true, force: true })
   })

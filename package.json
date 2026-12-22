@@ -41,7 +41,7 @@
   ],
   "scripts": {
     "check": "tsc -p . --noEmit",
-    "test": "bun test ./engine ./packs",
+    "test": "bun engine/core/env/test-run.ts",
     "standards": "bun engine/cli/standards.ts",
     "lint": "eslint .",
     "format": "bun fmt 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/runner/src/**/*.ts'",
