@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor } from '../checks/index.ts'
+import { alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor, inRun } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
 import { type Preview, resolveKey, type RunRecord, secretOf, type Workspace } from '../workspace/index.ts'
 
@@ -51,9 +51,13 @@ export async function hasPreviews(repo: string) {
 /**
  * Checks the run's items on its PR's head commit `sha`. A site's items are read from the preview deployment, which
  * stands in for production (see `alias`); a repo's items from the run's worktree, which holds the PR's branch. Items only
- * production can show are skipped.
+ * production can show are skipped. One run: a re-check reads the preview anew, at the same address or another.
  */
-export async function checkPreview(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
+export function checkPreview(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
+  return inRun(() => lookAtPreview(ws, record, sha))
+}
+
+async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
   const checked_at = new Date().toISOString()
   const business = ws.businesses.find(b => b.id === record.business)
   const asset = business?.assets.find(a => a.id === record.asset)

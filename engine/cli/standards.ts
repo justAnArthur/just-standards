@@ -10,6 +10,7 @@ import {
   type Cell,
   type CellStatus,
   checkBusiness,
+  inRun,
   commandBudgetFromEnv,
   capture,
   closeBrowser,
@@ -309,11 +310,14 @@ async function check(ws: Workspace, ids: string[]) {
     refuseRepoCode(selections.flatMap(({ business }) => business.assets.flatMap(({ path }) => (path ? [expandHome(path)] : []))))
   // one for the whole command, however many businesses; undefined without STANDARDS_AI_RUN_USD
   const budget = commandBudgetFromEnv()
-  for (const { business, cells } of selections) {
-    if (!cells) continue
-    if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
-    await checkBusiness(ws, business, cells, printResult, budget)
-  }
+  // one run for the whole command: businesses that share a site read it once
+  await inRun(async () => {
+    for (const { business, cells } of selections) {
+      if (!cells) continue
+      if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
+      await checkBusiness(ws, business, cells, printResult, budget)
+    }
+  })
   // browser items share one Chromium; closed now rather than after its idle wait
   await closeBrowser()
   if (spend.results && !json) console.log(paint(90, `AI judges: ${spend.results} result${spend.results > 1 ? 's' : ''}, $${spend.usd.toFixed(4)}`))
@@ -328,14 +332,17 @@ async function baseline(ws: Workspace, [businessId, assetId]: string[]) {
   if (cells.length === 0) throw new SelectionError(`no ratchet item applies to ${businessId}/${assetId}`)
   const path = cells[0]!.asset.path
   if (!path) throw new SelectionError(`${businessId}/${assetId} has no path: a baseline is written in the local checkout`)
-  for (const cell of cells) {
-    const outcome = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business: business!, asset: cell.asset, item: cell.item, wsDir: ws.dir }))
-    if (outcome.state === 'error') throw new RunError(`${cell.item.key} couldn't check: ${outcome.evidence}`)
-    if (outcome.state === 'fail' && !outcome.findings?.length) throw new RunError(`${cell.item.key} failed without naming findings: ${outcome.evidence}`)
-    const findings = outcome.state === 'fail' ? (outcome.findings ?? []) : []
-    await writeBaseline(expandHome(path), cell.item.key, findings)
-    console.log(`${cell.item.key}: ${findings.length} findings recorded in ${BASELINE}`)
-  }
+  await inRun(async () => {
+    for (const cell of cells) {
+      const outcome =
+        (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business: business!, asset: cell.asset, item: cell.item, wsDir: ws.dir }))
+      if (outcome.state === 'error') throw new RunError(`${cell.item.key} couldn't check: ${outcome.evidence}`)
+      if (outcome.state === 'fail' && !outcome.findings?.length) throw new RunError(`${cell.item.key} failed without naming findings: ${outcome.evidence}`)
+      const findings = outcome.state === 'fail' ? (outcome.findings ?? []) : []
+      await writeBaseline(expandHome(path), cell.item.key, findings)
+      console.log(`${cell.item.key}: ${findings.length} findings recorded in ${BASELINE}`)
+    }
+  })
 }
 
 async function status(ws: Workspace, ids: string[]) {

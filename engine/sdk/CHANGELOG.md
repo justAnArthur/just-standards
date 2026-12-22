@@ -47,6 +47,15 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### Changed
 
+- **What a check reads is remembered for its check run only** (`runMemory`: crawls, pages, sitemaps, visits, PageSpeed
+  answers, GitHub metadata). Before, a process kept them by address until it exited, outside a scan. In 0.15.0, `standards fix`
+  could judge its re-check of a preview that kept its address by pages read before the fix, `runs sync` could do the same for
+  two runs on one address, and a library caller of `crawl`, `page`, `survey`, `sitemapUrls` or `runCheck` got the first read
+  back on every later call. Now a command, a check and a preview look share their reads in their run and forget them after;
+  a call outside a run reads the site each time. Upgrade step: a check that reads the crawl twice compares pages by URL, not
+  by object.
+- **A dependency's version is read anew by each look** (`stacks`, `applies_when.dependency`). Before, a process kept it by
+  folder, so a library caller that looked again after an upgrade in that folder got the old version.
 - **An install with scripts off runs none with Yarn 3 and newer** (`installDeps`, the runner's check runs): `--mode=skip-build`.
   Before, the repo's own `postinstall` still ran, and in a fix run ran twice. A repo that pins another pnpm version in
   `packageManager`, or has pnpm `configDependencies`, installs when the user's `.npmrc` holds a token for that registry. Yarn 2, not

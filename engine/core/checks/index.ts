@@ -18,7 +18,7 @@ export { AiBudgetSpent, AiNotDeclared, budgetFromEnv, commandBudget, commandBudg
 export type { AiBudget, AiHold } from './budget.ts'
 export { MAX_SECONDS, needsOwner, scan, scanItems, SCAN_MODEL, selectItems, urlItems, within } from './scan.ts'
 export { BypassError, withBypass } from './bypass.ts'
-export { aside, runMemory, scanRun, STOP_GRACE_MS } from './scan-run.ts'
+export { aside, inRun, runMemory, scanRun, STOP_GRACE_MS } from './scan-run.ts'
 export { scannable } from '../guard/index.ts'
 export type { ScanOptions, ScanSelection, ScanSummary } from './scan.ts'
 export { installDeps, managerOf } from './deps.ts'

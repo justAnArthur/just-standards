@@ -6,7 +6,7 @@ import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
 import type { AiBudget } from './budget.ts'
 import type { AiSettings } from './context.ts'
-import { Bill, billed, heard } from './scan-run.ts'
+import { Bill, billed, heard, inRun } from './scan-run.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Outcome, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -67,11 +67,13 @@ function adopted(ref: string, ws: Workspace): LoadedItem[] {
 /** The cells a business has: each adopted pack's items at its version, on the assets of a matching kind; each item once. */
 export function cellsOf(business: Business, ws: Workspace): Cell[] {
   const seen = new Set<string>()
+  // read once per call, never kept past it: a caller that looks again after an upgrade in the folder gets the new version
+  const versions = new Map<string, string | undefined>()
   return business.packs.flatMap(ref =>
     adopted(ref, ws).flatMap(item => {
       if (seen.has(item.key)) return []
       seen.add(item.key)
-      return business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset)).map(asset => ({ asset, item }))
+      return business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset, versions)).map(asset => ({ asset, item }))
     }),
   )
 }
@@ -116,14 +118,14 @@ export function selectCells(business: Business, ws: Workspace, { items = [], ass
  * An item with `stacks` applies only where the asset's checkout has one of them as a dependency, in its range; the older
  * `applies_when.dependency` the same way.
  */
-function usesDependency(item: LoadedItem, asset: Asset) {
+function usesDependency(item: LoadedItem, asset: Asset, versions: Map<string, string | undefined>) {
   const when = item.applies_when
   const stacks = item.stacks ?? (when?.dependency ? [{ name: when.dependency, version: when.version }] : [])
   if (stacks.length === 0) return true
   if (!asset.path) return false
   const dir = expandHome(asset.path)
   return stacks.some(stack => {
-    const version = dependencyVersion(dir, stack.name)
+    const version = dependencyVersion(dir, stack.name, versions)
     return !!version && (!stack.version || Bun.semver.satisfies(version, stack.version))
   })
 }
@@ -156,7 +158,11 @@ export interface Anonymous {
 }
 
 /** Checks one cell; `anonymous` when it is the anonymous scan's. `budget` is a command's: its AI judges keep to it, each on its check's own model. */
-export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous, budget?: AiBudget): Promise<Result> {
+export function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous, budget?: AiBudget): Promise<Result> {
+  return inRun(() => measureCell(business, cell, wsDir, anonymous, budget))
+}
+
+async function measureCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous, budget?: AiBudget): Promise<Result> {
   const ai = anonymous?.ai ?? (budget && { budget })
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
@@ -214,7 +220,7 @@ export async function checkBusiness(ws: Workspace, business: Business, cells: Ce
       onResult(result)
     }
   }
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker))
+  await inRun(() => Promise.all(Array.from({ length: CONCURRENCY }, worker)))
   await writeResults(ws, business.id, results)
 }
 

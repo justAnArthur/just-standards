@@ -94,10 +94,12 @@ async function canonicalPages(ctx: Context): Promise<Page[] | Outcome> {
   const kept = await htmlPages(ctx)
   if (!Array.isArray(kept)) return kept
   const all = await crawl(ctx.asset.url as string, PAGES)
+  // by address: two reads of the crawl give their own page objects, unless they are in one run
+  const taken = new Set(kept.map(page => page.url))
   const left: Page[] = []
   for (const page of all) {
     // a link that lands on another host (an SSO login) leaves the site; on a preview, production's URLs are the preview's
-    if (kept.includes(page) || !page.html || page.status !== 200 || hostOf(local(page.final)) !== hostOf(local(ctx.asset.url as string))) continue
+    if (taken.has(page.url) || !page.html || page.status !== 200 || hostOf(local(page.final)) !== hostOf(local(ctx.asset.url as string))) continue
     const robots = (await select(page.html, 'meta[name="robots" i]')).map(tag => tag.attrs.content ?? '').join(',')
     if (!/noindex|(^|,)\s*none\s*(,|$)/i.test(`${robots},${page.headers.get('x-robots-tag') ?? ''}`)) left.push(page)
   }

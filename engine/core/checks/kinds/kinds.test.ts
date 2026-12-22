@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runCheck } from './index.ts'
 import { inScan, ScanRun } from '../scan-run.ts'
-import { forgetPsi } from './psi.ts'
 import { setEnv } from '../../env/index.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 
@@ -152,7 +151,6 @@ describe('psi', () => {
     expect(field.state).toBe('fail')
     expect(field.evidence).toContain('LCP 3.1 s, over 2.5 s; INP 120 ms; CLS 0.04; (field, mobile); Lighthouse performance 93')
 
-    forgetPsi()
     psiAnswer = {
       lighthouseResult: {
         categories: { performance: { score: 0.95 } },

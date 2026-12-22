@@ -2,6 +2,7 @@ import { assertValue } from '../expect.ts'
 import type { Check, GithubField, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { ghBin, run } from '../../shell/index.ts'
+import { runMemory } from '../scan-run.ts'
 
 type GithubCheck = Extract<Check, { kind: 'github' }>
 
@@ -19,25 +20,22 @@ interface Meta {
   repositoryTopics: { nodes: { topic: { name: string } }[] }
 }
 
-const metas = new Map<string, Promise<Meta>>()
+const metas = runMemory<Meta>()
 
 function meta(repo: string) {
-  const cached = metas.get(repo)
-  if (cached) return cached
-  const [owner, name] = repo.split('/') as [string, string]
-  const loaded = run([ghBin(), 'api', 'graphql', '-F', `owner=${owner}`, '-F', `name=${name}`, '-f', `query=${QUERY}`]).then(result => {
+  return metas(repo, async () => {
+    const [owner, name] = repo.split('/') as [string, string]
+    const result = await run([ghBin(), 'api', 'graphql', '-F', `owner=${owner}`, '-F', `name=${name}`, '-f', `query=${QUERY}`])
     if (!result.ok) throw new Error(result.stderr || `gh api graphql failed for ${repo}`)
     return JSON.parse(result.stdout).data.repository as Meta
   })
-  metas.set(repo, loaded)
-  return loaded
 }
 
 /** Why a repo can't be read on GitHub: what gh said (no token, refused, rate limited, not found). */
 const unreadable = (repo: string, said: string) => new Error(`couldn't read github.com/${repo} on GitHub: ${said || 'gh failed'}`)
 const notFound = (said: string) => /\(HTTP 404\)/.test(said)
 
-const reachable = new Map<string, Promise<void>>()
+const reachable = runMemory<void>()
 
 /**
  * Resolves when the repo itself can be read on GitHub, throws when it can't. GitHub answers 404 for every file of a
@@ -45,13 +43,10 @@ const reachable = new Map<string, Promise<void>>()
  * repo answers.
  */
 function readableRepo(repo: string) {
-  const cached = reachable.get(repo)
-  if (cached) return cached
-  const probed = run([ghBin(), 'api', `repos/${repo}`, '--jq', '.full_name']).then(result => {
+  return reachable(repo, async () => {
+    const result = await run([ghBin(), 'api', `repos/${repo}`, '--jq', '.full_name'])
     if (!result.ok) throw unreadable(repo, result.stderr)
   })
-  reachable.set(repo, probed)
-  return probed
 }
 
 /** The raw text GitHub serves at `endpoint` of the repo; undefined when it isn't there, and throws when the repo can't be read. */

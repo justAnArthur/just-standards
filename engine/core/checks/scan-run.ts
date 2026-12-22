@@ -1,6 +1,6 @@
-// What one anonymous scan has to itself while it runs: its time limit, the answers its checks share, what it remembers of
-// the site, and the quiet its timings need. `standards check`, a preview's re-checks and a watch run outside a scan, where
-// there is none of it: every read is asked for again.
+// A run is one look at the assets: what its checks read is remembered until it ends, and no longer (`runMemory`). An
+// anonymous scan is a run that also has to itself its time limit, the answers its checks share and the quiet its timings
+// need. `standards check`, a preview's re-check and a baseline are runs without those (`inRun`).
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Outcome, SiteTiming } from '../workspace/index.ts'
 import { env } from '../env/index.ts'
@@ -312,7 +312,10 @@ class Quiet {
 }
 
 interface Checking {
-  run: ScanRun
+  /** what this run's reads are remembered under: the scan, or an object of the check run's own */
+  run: object
+  /** the scan this run is, when it is one */
+  scan?: ScanRun
   /** the quiet this check's timings hold, from its first one to its end */
   held?: Promise<() => void>
 }
@@ -355,7 +358,10 @@ export class Bill {
 const checking = new AsyncLocalStorage<Checking>()
 
 /** The scan this code runs in; undefined anywhere else. */
-export const scanRun = () => checking.getStore()?.run
+export const scanRun = () => checking.getStore()?.scan
+
+/** Runs `fn` as one run: its reads are shared and forgotten with it. Inside a run or a scan it is part of that one. */
+export const inRun = <T>(fn: () => Promise<T>): Promise<T> => (checking.getStore() ? fn() : checking.run({ run: {} }, fn))
 
 const bills = new AsyncLocalStorage<Bill>()
 
@@ -367,7 +373,7 @@ export const billed = <T>(bill: Bill, fn: () => Promise<T>): Promise<T> => bills
 
 /** Runs one check (or a read of the site) as part of `run`; `bill` gets what its AI judges cost. */
 export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new Bill()): Promise<T> {
-  const check: Checking = { run }
+  const check: Checking = { run, scan: run }
   try {
     return await checking.run(check, () => billed(bill, fn))
   } finally {
@@ -379,8 +385,8 @@ export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new B
 /** In a scan, waits until no page of the site is loading, and keeps it so until the check ends: true then. Elsewhere there is nothing to keep, and it is false. */
 export async function quietly() {
   const check = checking.getStore()
-  if (!check) return false
-  await (check.held ??= check.run.quiet.hold())
+  if (!check?.scan) return false
+  await (check.held ??= check.scan.quiet.hold())
   return true
 }
 
@@ -434,18 +440,18 @@ interface Kept<V> {
 }
 
 /**
- * What a run remembers of a site, by key: a scan's own, else the process's, which is one check run (nothing, with
- * `scanOnly`). Two scans in one process never read each other's pages, nor a read the other's limit cut short. Every check
- * that reads what is remembered learns what its maker was kept from asking. `keeps` says which values are worth keeping.
+ * What a run remembers of a site, by key, until it ends; outside a run nothing, so a second look at an address reads it
+ * again. With `scanOnly`, only a scan remembers. Two runs in one process never read each other's pages, nor a read the
+ * other's limit cut short. Every check that reads what is remembered learns what its maker was kept from asking. `keeps`
+ * says which values are worth keeping.
  */
 export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnly?: boolean; keeps?: (value: V) => boolean } = {}) {
-  const ofProcess = new Map<string, Kept<V>>()
-  const ofScans = new WeakMap<ScanRun, Map<string, Kept<V>>>()
+  const ofRuns = new WeakMap<object, Map<string, Kept<V>>>()
   return async (key: string, make: () => Promise<V>): Promise<V> => {
-    const run = scanRun()
-    if (!run && scanOnly) return make()
-    const memory = run ? (ofScans.get(run) ?? new Map<string, Kept<V>>()) : ofProcess
-    if (run) ofScans.set(run, memory)
+    const check = checking.getStore()
+    if (!check || (scanOnly && !check.scan)) return make()
+    const memory = ofRuns.get(check.run) ?? new Map<string, Kept<V>>()
+    ofRuns.set(check.run, memory)
     let kept = memory.get(key)
     if (!kept) {
       const note: Note = {}

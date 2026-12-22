@@ -30,8 +30,6 @@ export interface Setup {
   note?: string
 }
 
-const versions = new Map<string, string | undefined>()
-
 /** The version the nearest lockfile at or above `dir` gives `name`, within its repo; undefined where none says. */
 function lockedVersion(dir: string, name: string, range: string) {
   for (let at = dir; ; at = dirname(at)) {
@@ -51,9 +49,9 @@ function lockedVersion(dir: string, name: string, range: string) {
 /**
  * The version of `name` the checkout at `dir` uses: the installed one in `node_modules`, else the one its lockfile pins, else
  * the first full version in package.json's range (`^16.3.0` → 16.3.0), else 0.0.0: it is used, at a version nothing here says
- * (`catalog:`, `file:`). Undefined when it isn't a dependency. Cached per process.
+ * (`catalog:`, `file:`). Undefined when it isn't a dependency. `versions` keeps what one look has read: a later one reads anew.
  */
-export function dependencyVersion(dir: string, name: string) {
+export function dependencyVersion(dir: string, name: string, versions: Map<string, string | undefined>) {
   const key = `${dir} ${name}`
   if (versions.has(key)) return versions.get(key)
   let version: string | undefined

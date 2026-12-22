@@ -3,7 +3,7 @@ import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { resolve } from '../web/index.ts'
 import { env } from '../../env/index.ts'
-import { runMemory, scanRun } from '../scan-run.ts'
+import { runMemory } from '../scan-run.ts'
 
 type PsiCheck = Extract<Check, { kind: 'psi' }>
 
@@ -48,28 +48,14 @@ const request = (query: URLSearchParams) =>
     answer: (await response.json()) as Answer,
   }))
 
-/** cwv-field and lighthouse read the same run: one call per page and strategy per process, or per scan. */
-const answers = new Map<string, Promise<Asked>>()
-const ofScan = runMemory<Asked | Error>({ scanOnly: true, keeps: asked => !(asked instanceof Error) })
-
-/** For tests that answer the same page differently. */
-export const forgetPsi = () => answers.clear()
+/** cwv-field and lighthouse read the same answer: one call per page and strategy in a run. A failed call isn't kept: the next item may try again. */
+const answers = runMemory<Asked | Error>({ keeps: asked => !(asked instanceof Error) })
 
 async function ask(query: URLSearchParams) {
   const key = `${query.get('url')} ${query.get('strategy')}`
-  if (scanRun()) {
-    const asked = await ofScan(key, () => request(query).catch((error: Error) => error))
-    if (asked instanceof Error) throw asked
-    return asked
-  }
-  let pending = answers.get(key)
-  if (!pending) {
-    pending = request(query)
-    // A failed call isn't kept: the next item may try again.
-    pending.catch(() => answers.delete(key))
-    answers.set(key, pending)
-  }
-  return pending
+  const asked = await answers(key, () => request(query).catch((error: Error) => error))
+  if (asked instanceof Error) throw asked
+  return asked
 }
 
 const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(1)} s` : `${Math.round(value)} ms`)

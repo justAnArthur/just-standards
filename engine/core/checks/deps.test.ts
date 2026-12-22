@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
 import { refusedYarn } from '../install/index.ts'
+import type { Business, Workspace } from '../workspace/index.ts'
+import { cellsOf } from './cells.ts'
 import { dependencyVersion, installDeps, managerOf, withoutScripts } from './deps.ts'
 
 const dirs: string[] = []
@@ -207,14 +209,25 @@ test("a dependency's version without an install: the lockfile's at or above its 
     'apps/web/package.json': JSON.stringify({ dependencies: { next: 'catalog:', react: '^19.1.0', odd: 'catalog:' } }),
   })
   const web = join(dir, 'apps/web')
-  expect(['next', 'react', 'odd', 'vue'].map(name => dependencyVersion(web, name))).toEqual(['16.2.1', '19.1.0', '0.0.0', undefined])
+  expect(['next', 'react', 'odd', 'vue'].map(name => dependencyVersion(web, name, new Map()))).toEqual(['16.2.1', '19.1.0', '0.0.0', undefined])
   // a lockfile above the repo isn't its own
   const inner = await repo({
     'bun.lock': '{ "packages": { "next": ["next@15.0.0"] } }',
     'repo/.git/HEAD': '',
     'repo/package.json': '{"dependencies":{"next":"^14.1.0"}}',
   })
-  expect(dependencyVersion(join(inner, 'repo'), 'next')).toBe('14.1.0')
+  expect(dependencyVersion(join(inner, 'repo'), 'next', new Map())).toBe('14.1.0')
+})
+
+test('the items chosen follow the lockfile as it is at each look', async () => {
+  const lock = (version: string) => JSON.stringify({ lockfileVersion: 3, packages: { 'node_modules/next': { version } } })
+  const dir = await repo({ '.git/HEAD': '', 'package.json': '{"dependencies":{"next":"*"}}', 'package-lock.json': lock('15.0.0') })
+  const business = { id: 'acme', packs: ['house'], assets: [{ id: 'code', kind: 'repo', path: dir }] } as unknown as Business
+  const item = { key: 'house/cache', since: 1, applies_to: ['repo'], stacks: [{ name: 'next', version: '>=16' }] }
+  const ws = { packs: new Map([['house', { version: 1, entries: [item] }]]) } as unknown as Workspace
+  expect(cellsOf(business, ws)).toEqual([])
+  await Bun.write(join(dir, 'package-lock.json'), lock('16.0.0'))
+  expect(cellsOf(business, ws)).toHaveLength(1)
 })
 
 test("private packages come from the registry the user's own .npmrc signs in to, and one that can't be read is named", async () => {
