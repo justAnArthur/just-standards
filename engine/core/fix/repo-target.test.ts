@@ -22,7 +22,10 @@ case "$1 $2" in
   "pr view")
     [ "$(grep -c '^pr view' "${log}")" -gt "\${FAKE_GH_VIEWS:-99}" ] && exit 1
     echo "{\\"headRefOid\\":\\"$FAKE_GH_SHA\\"}" ;;
-  "pr ready"|"pr edit"|"label create") ;;
+  "pr ready") sleep "\${FAKE_GH_SLOW:-0}" ;;
+  "pr edit"|"label create") ;;
+  "api repos/acme/app/deployments?per_page=30") echo '[{"environment":"Preview"}]' ;;
+  "api repos/acme/app/deployments?sha="*) echo '[]' ;;
   *) exit 1 ;;
 esac
 `
@@ -44,9 +47,9 @@ beforeAll(async () => {
   await write('packs/kit/items/live/item.yml', item('live', ANSWERS, 'preview: false\n'))
   await write(
     'businesses/acme.yml',
-    `id: acme\nname: Acme\nassets:\n  - { id: site, kind: website, url: "http://localhost:${server.port}", repo: acme/widgets, path: ${checkout} }\npacks: [kit]\n`,
+    `id: acme\nname: Acme\nassets:\n  - { id: site, kind: website, url: "http://localhost:${server.port}", repo: acme/widgets, path: ${checkout} }\n  - { id: app, kind: website, url: "http://localhost:${server.port}", repo: acme/app, path: ${join(dir, 'app')} }\npacks: [kit]\n`,
   )
-  await write('workers.yml', '- { id: w, runtime: claude-code, model: haiku }\n')
+  await write('workers.yml', '- { id: w, runtime: claude-code, model: haiku }\n- { id: thrifty, runtime: claude-code, model: haiku, max_cost_usd: 0.3 }\n')
 
   const git = (cwd: string, ...args: string[]) => {
     const done = Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd })
@@ -55,6 +58,18 @@ beforeAll(async () => {
   git(dir, 'init', '-q', '-b', 'main', 'origin')
   git(join(dir, 'origin'), 'commit', '-q', '--allow-empty', '-m', 'first')
   git(dir, 'clone', '-q', join(dir, 'origin'), checkout)
+  // a repo with a package manager, whose newest commit takes long to install
+  git(dir, 'init', '-q', '-b', 'main', 'app-origin')
+  const app = join(dir, 'app-origin')
+  const manifest = (postinstall: string) => JSON.stringify({ name: 'app', dependencies: { dep: 'file:./dep' }, scripts: { postinstall } })
+  await Bun.write(join(app, 'dep/package.json'), '{"name":"dep","version":"1.0.0"}')
+  await Bun.write(join(app, 'package.json'), manifest('true'))
+  Bun.spawnSync(['bun', 'install', '--lockfile-only'], { cwd: app })
+  git(app, 'add', '-A')
+  git(app, 'commit', '-q', '-m', 'first')
+  git(dir, 'clone', '-q', app, join(dir, 'app'))
+  await Bun.write(join(app, 'package.json'), manifest('touch started; sleep 15; touch installed'))
+  git(app, 'commit', '-q', '-a', '-m', 'slow')
 })
 
 afterEach(() => {
@@ -68,7 +83,12 @@ afterAll(async () => {
 })
 
 /** A fix of `items`, with the stand-ins told `fake`: its record, what the worker was sent back with, and gh's calls. */
-async function fixing(items: string[], fake: Record<string, string>, onEvent: (event: RunEvent, stop: AbortController) => void = () => {}) {
+async function fixing(
+  items: string[],
+  fake: Record<string, string>,
+  onEvent: (event: RunEvent, stop: AbortController) => void = () => {},
+  { asset = 'site', worker = 'w', base }: { asset?: string; worker?: string; base?: string } = {},
+) {
   await Bun.write(join(dir, 'gh.log'), '')
   await rm(join(dir, 'reviews'), { force: true })
   Object.assign(process.env, {
@@ -81,12 +101,17 @@ async function fixing(items: string[], fake: Record<string, string>, onEvent: (e
   const ws = await loadWorkspace(join(dir, 'ws'))
   const stop = new AbortController()
   const heard: string[] = []
+  let argv: string[] = []
   const emit = (event: RunEvent) => {
-    if (event.type === 'claude') heard.push(...[JSON.parse(event.line).heard].filter(Boolean))
+    if (event.type === 'claude') {
+      const line = JSON.parse(event.line)
+      if (line.heard) heard.push(line.heard)
+      argv = line.argv ?? argv
+    }
     onEvent(event, stop)
   }
-  const run = await fix(ws, ws.businesses[0]!, 'site', items, { worker: 'w', signal: stop.signal, emit })
-  return { run, heard, gh: (await Bun.file(join(dir, 'gh.log')).text()).trim().split('\n') }
+  const run = await fix(ws, ws.businesses[0]!, asset, items, { worker, signal: stop.signal, base, emit })
+  return { run, heard, argv, gh: (await Bun.file(join(dir, 'gh.log')).text()).trim().split('\n') }
 }
 
 const FIXES = { FAKE_FIX: '.gitignore', FAKE_COMMIT: '1' }
@@ -143,4 +168,62 @@ test('a proposal filed beside a pull request makes it a labelled draft, unchecke
   expect(gh).toContain(`pr edit ${PR} --add-label std:proposal`)
   expect(gh.join('\n')).not.toContain('std:kit/ignores')
   expect(existsSync(run.worktree)).toBe(true)
+}, 20_000)
+
+/** Stops the run as soon as gh was asked `call`: while that call still runs, with FAKE_GH_SLOW. */
+function stopDuring(call: string) {
+  let watching = false
+  return (_: RunEvent, stop: AbortController) => {
+    if (watching) return
+    watching = true
+    void (async () => {
+      while (!(await Bun.file(join(dir, 'gh.log')).text()).includes(call)) await Bun.sleep(20)
+      stop.abort('SIGTERM')
+    })()
+  }
+}
+
+test('a stop while the closing gh calls run comes too late: the run keeps the result it had', async () => {
+  const failing = await fixing(['kit/ignores'], { FAKE_GH_SLOW: '1' }, stopDuring('pr ready'))
+  expect(failing.run).toMatchObject({ state: 'done', verified: false, unverified: ['kit/ignores'], pr: { draft: true } })
+  const twice = await fixing(['kit/ignores'], { ...FIXES, FAKE_GH_SLOW: '1', FAKE_REVIEWS: 'reject,reject' }, stopDuring('pr ready'))
+  expect(twice.run).toMatchObject({ state: 'done', outcome: 'proposal', proposal: { reason: 'rejected' } })
+  expect(twice.gh).toContain(`pr edit ${PR} --add-label std:proposal`)
+  const proposal = await Bun.file(join(dir, 'ws/.state/runs', twice.run.id, 'proposal.md')).text()
+  expect(proposal).toContain(`rejected the change twice. The pull request ${PR} stays as a draft for reference.`)
+}, 40_000)
+
+test('a stop while a rejected change is made a draft still counts, and the draft is made once', async () => {
+  const slow = { ...FIXES, FAKE_GH_SLOW: '1', FAKE_REVIEWS: 'reject' }
+  const { run, gh } = await fixing(['kit/ignores'], slow, stopDuring('pr ready'), { worker: 'thrifty' })
+  expect(run).toMatchObject({ state: 'stopped', outcome: 'rejected' })
+  expect(gh.filter(call => call.startsWith('pr ready'))).toHaveLength(1)
+}, 20_000)
+
+/** The first commit of the app repo: origin has moved on since. */
+const firstCommit = () =>
+  Bun.spawnSync(['git', 'rev-parse', 'HEAD'], { cwd: join(dir, 'app') })
+    .stdout.toString()
+    .trim()
+
+test('a run starts from the commit it is given, and its worker may use the package manager of the repo', async () => {
+  const { run, argv } = await fixing(['kit/live'], {}, undefined, { asset: 'app', base: firstCommit() })
+  expect(run).toMatchObject({ state: 'done', base_sha: firstCommit(), setup: { ok: true } })
+  expect(argv).toContain('Bash(bun *)')
+}, 20_000)
+
+test('a stop ends the install', async () => {
+  const onStart = (_: RunEvent, stop: AbortController) => void setTimeout(() => stop.abort('SIGTERM'), 1500)
+  const { run, argv } = await fixing(['kit/live'], {}, onStart, { asset: 'app' })
+  expect(run).toMatchObject({ state: 'stopped', error: 'stopped by SIGTERM' })
+  expect(existsSync(join(run.worktree, 'started'))).toBe(true)
+  expect(existsSync(join(run.worktree, 'installed'))).toBe(false)
+  // no worker was started
+  expect(argv).toEqual([])
+}, 12_000)
+
+test('a stop ends the wait for a preview that never comes', async () => {
+  const fake = { STANDARDS_PREVIEW_POLL_MS: '50' }
+  const { run } = await fixing(['kit/answers'], fake, stopDuring('deployments?sha='), { asset: 'app', base: firstCommit() })
+  expect(run).toMatchObject({ state: 'stopped', error: 'stopped by SIGTERM' })
 }, 20_000)
