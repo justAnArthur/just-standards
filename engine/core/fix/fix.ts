@@ -8,6 +8,7 @@ import { type Business, expandHome, type ProposalRef, resolveKey, type Review, t
 import { JUDGE_SHARE, REVIEW_SHARE, runBudget } from './budget.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
 import { review } from './review.ts'
+import { cellsOfRun, placedAt } from './preview.ts'
 import { fixPrompt } from './prompt.ts'
 import { readRecord, runsDir, writeRecord } from './runs.ts'
 import { shown } from './shown.ts'
@@ -164,17 +165,14 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
   const asset = business.assets.find(a => a.id === assetId)
   if (!asset) throw new RunError(`${business.id} has no asset ${assetId}`)
   const target = targetOf(ws, business, asset)
-  const cells = cellsOf(business, ws).filter(cell => cell.asset.id === assetId)
+  // which stacks the asset has is read from the files the run opens (applies)
+  const cells = cellsOf(business, ws, { anyStack: true }).filter(cell => cell.asset.id === assetId)
   const stray = items.find(key => !cells.some(cell => cell.item.key === key))
   if (stray) throw new RunError(`${stray} does not apply to ${business.id}/${assetId}`)
   const picked = cells.filter(cell => items.includes(cell.item.key))
+  // what blocks it as far as is known without its files: refused before anything is opened
+  await unblocked(ws, business, picked)
 
-  // A worker sent before what an item builds on exists would only hand the gap back to a person.
-  const results = await readResults(ws, business.id)
-  for (const cell of picked) {
-    const blockers = blockersOf(business, ws, cell, results)
-    if (blockers.length) throw new RunError(`${cell.item.key} on ${assetId} is blocked by ${blockers.join(', ')}: fix that first`)
-  }
   const tools = [...new Set(picked.flatMap(cell => cell.item.tools))]
   const missing = missingTools(tools)
   if (missing.length) throw new RunError(`${items.join(', ')} needs ${missing.join(', ')}, which isn't installed (brew install ${missing.join(' ')})`)
@@ -182,6 +180,23 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
   // a proposal asks no judge
   const lookUsd = mode === 'fix' ? payable(worker, picked) : 0
   return { worker, target, tools, picked, mode, lookUsd }
+}
+
+/** Throws where something an item builds on doesn't pass yet: a worker sent before it exists would only hand the gap back to a person. */
+async function unblocked(ws: Workspace, business: Business, cells: Cell[]) {
+  const results = await readResults(ws, business.id)
+  for (const cell of cells) {
+    const blockers = blockersOf(business, ws, cell, results)
+    if (blockers.length) throw new RunError(`${cell.item.key} on ${cell.asset.id} is blocked by ${blockers.join(', ')}: fix that first`)
+  }
+}
+
+/** Throws unless every item applies to the asset as its files in `business` are, and nothing that it builds on is missing. */
+async function applies(ws: Workspace, business: Business, assetId: string, items: string[]) {
+  const cells = cellsOf(business, ws).filter(cell => cell.asset.id === assetId && items.includes(cell.item.key))
+  const stray = items.find(key => !cells.some(cell => cell.item.key === key))
+  if (stray) throw new RunError(`${stray} does not apply to ${business.id}/${assetId}`)
+  await unblocked(ws, business, cells)
 }
 
 /**
@@ -239,7 +254,12 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   const { worker, target, tools: needed, picked, mode, lookUsd } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
-  const { checkout, branch, worktree, base_sha, app_dir } = await target.open(name, { base: options.base, signal: options.signal })
+  const { checkout, branch, worktree, base_sha, app_dir } = await target.open(name, {
+    base: options.base,
+    signal: options.signal,
+    accept: folder => applies(ws, placedAt(business, assetId, folder), assetId, items),
+  })
+  const here = placedAt(business, assetId, join(worktree, app_dir ?? ''))
 
   const started = new Date()
   const id = await newRunDir(ws, `${stamp(started)}-${business.id}-${name}`)
@@ -297,7 +317,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   record.setup = setup
   if (options.signal?.aborted) return finish('stopped', stoppedBy(options.signal))
   await save()
-  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local', app_dir })
+  const prompt = await fixPrompt(ws, here, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local', app_dir })
   // What the target gives the worker, and the programs the items need.
   const tools = [...session.allow, ...needed.map(tool => `Bash(${tool} *)`)]
 
@@ -572,8 +592,7 @@ export async function reviewRun(ws: Workspace, id: string, options: { worker?: s
   if (!existsSync(record.worktree)) throw new RunError(`run ${id}: its worktree ${record.worktree} is gone`)
   const worker = ws.workers.find(w => w.id === (options.worker ?? record.worker))
   if (!worker) throw new RunError(`no worker ${options.worker ?? record.worker} in workers.yml`)
-  const items = record.items.map(key => resolveKey(ws, key))
-  const cells = cellsOf(business, ws).filter(cell => cell.asset.id === asset.id && items.includes(cell.item.key))
+  const cells = cellsOfRun(ws, record)
   record.base_sha ??= (await run(['git', 'merge-base', 'HEAD', 'origin/HEAD'], record.worktree)).stdout.trim() || undefined
   const attempt = (record.reviews?.length ?? 0) + 1
   const evidence = Object.fromEntries((record.preview?.results ?? []).map(r => [resolveKey(ws, r.item), `${r.state}: ${r.evidence}`]))

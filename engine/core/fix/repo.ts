@@ -110,14 +110,18 @@ async function revParse(what: string, checkout: string) {
 export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
   const checkout = expandHome(asset.path)
   return {
-    async open(name, { base, signal }) {
+    async open(name, { base, signal, accept }) {
       const app_dir = (existsSync(checkout) && (await appDirOf(checkout))) || undefined
       // the worktree is of the whole repo, beside the others of its root
       const root = app_dir ? await topOf(checkout) : checkout
       const { branch, worktree } = await createWorktree(root, name, base, signal)
-      if (app_dir && !statSync(join(worktree, app_dir), { throwIfNoEntry: false })?.isDirectory()) {
+      const folder = join(worktree, app_dir ?? '')
+      try {
+        if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new RunError(`${asset.repo} has no folder ${app_dir} where the run starts from`)
+        await accept(folder)
+      } catch (error) {
         await removeWorktree(root, worktree, branch)
-        throw new RunError(`${asset.repo} has no folder ${app_dir} where the run starts from`)
+        throw error
       }
       const base_sha = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim() || undefined
       return { checkout: root, worktree, branch, base_sha, ...(app_dir ? { app_dir } : {}) }

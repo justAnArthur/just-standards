@@ -32,6 +32,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   `finished`. Upgrade step: a reader that takes any `run` line for the end looks at `event`.
 - **A fix works in an app's folder of a monorepo**: an asset whose `path` is a folder of a repo gets a worktree of the whole repo, with
   its dependencies installed at the nearest lockfile and its checks read in that folder.
+- **A fix of a framework's check works through the runner**: whether the asset has the framework is read from the files the run works in, no
+  longer from the person's own checkout, which may not be there. Where it doesn't apply, the run is refused and its files go again.
 - **Chromium starts with its own sandbox.** On Linux that needs unprivileged user namespaces; where it
   can't start (Docker's default seccomp profile, Ubuntu 23.10+ with AppArmor's restriction, some CI), browser items are `error` with a
   message that says so, and no Chromium is started without the sandbox. Upgrade step: allow user namespaces, or set

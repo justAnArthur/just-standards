@@ -60,18 +60,17 @@ export function checkPreview(ws: Workspace, record: RunRecord, sha: string, judg
 
 async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string, judges?: AiBudget): Promise<Preview> {
   const checked_at = new Date().toISOString()
-  const business = ws.businesses.find(b => b.id === record.business)
+  const business = businessOf(ws, record)
   const asset = business?.assets.find(a => a.id === record.asset)
   if (!business || !asset?.repo) return { sha, checked_at, results: [], note: `${record.business}/${record.asset} is gone, or has no repo` }
 
-  const all = cellsOfRun(ws, business, asset.id, record)
+  const all = cellsOfRun(ws, record)
   const cells = all.filter(cell => cell.item.preview)
   const skipped = all.filter(cell => !cell.item.preview).map(cell => cell.item.key)
   const base = { sha, checked_at, ...(skipped.length ? { skipped } : {}) }
   if (cells.length === 0) return { ...base, results: [], note: 'only production can show these: they are checked after the merge' }
-  const path = existsSync(record.worktree) ? join(record.worktree, record.app_dir ?? '') : asset.path
   const check = (cells: Cell[], url = asset.url) =>
-    Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, path, url }, item: cell.item }, ws.dir, undefined, judges)))
+    Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, url }, item: cell.item }, ws.dir, undefined, judges)))
 
   // An item that reads the code is checked in the worktree, whether or not the asset is also served somewhere.
   const code = await check(cells.filter(cell => readsCode(cell.item)))
@@ -100,17 +99,28 @@ async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string, judg
   }
 }
 
-function cellsOfRun(ws: Workspace, business: Business, assetId: string, record: RunRecord) {
+/** The business with one asset's files at `path`: which items apply to it, and what they say, is read there. */
+export const placedAt = (business: Business, assetId: string, path: string): Business => ({
+  ...business,
+  assets: business.assets.map(asset => (asset.id === assetId ? { ...asset, path } : asset)),
+})
+
+/** The run's business with its asset where the run changed it, as long as that is there. */
+function businessOf(ws: Workspace, record: RunRecord): Business | undefined {
+  const business = ws.businesses.find(b => b.id === record.business)
+  return business && existsSync(record.worktree) ? placedAt(business, record.asset, join(record.worktree, record.app_dir ?? '')) : business
+}
+
+/** The run's items on its asset, as its files are. */
+export function cellsOfRun(ws: Workspace, record: RunRecord): Cell[] {
+  const business = businessOf(ws, record)
   // a record written before an item moved names it by its old key
   const items = record.items.map(key => resolveKey(ws, key))
-  return cellsOf(business, ws).filter(cell => cell.asset.id === assetId && items.includes(cell.item.key))
+  return business ? cellsOf(business, ws).filter(cell => cell.asset.id === record.asset && items.includes(cell.item.key)) : []
 }
 
 /** Whether any of the run's items is read from its preview deployment. */
-export function readsSite(ws: Workspace, record: RunRecord) {
-  const business = ws.businesses.find(b => b.id === record.business)
-  return !!business && cellsOfRun(ws, business, record.asset, record).some(cell => cell.item.preview && !readsCode(cell.item))
-}
+export const readsSite = (ws: Workspace, record: RunRecord) => cellsOfRun(ws, record).some(cell => cell.item.preview && !readsCode(cell.item))
 
 /** An item that reads the repo (AGENTS.md, a lockfile, CI config), not the served site: the PR's worktree shows it. */
 const readsCode = (item: Cell['item']) => item.scope === 'repo' || item.check.kind === 'repo'

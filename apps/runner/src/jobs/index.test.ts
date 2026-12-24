@@ -635,6 +635,47 @@ test('the engine runs on the runner’s own copy: a check, then the fix in its w
   }
 }, 60_000)
 
+test('a check of a framework is fixed where the repo has it, though the runner’s own copy is never checked out, and nowhere else', async () => {
+  const next = JSON.stringify({ name: 'site', dependencies: { next: '^16.0.0' } })
+  for (const [files, appDir] of [
+    [{ 'package.json': next }, undefined],
+    [{ 'package.json': '{}', 'apps/www/package.json': next }, 'apps/www'],
+    [{ 'package.json': next, 'apps/www/package.json': '{}' }, 'apps/www'],
+  ] as [Record<string, string>, string | undefined][]) {
+    const { h, ctx, home, restore } = await onRealOrigin(files)
+    const claude = join(home, 'claude')
+    await writeFile(claude, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const unset = setEnv({ STANDARDS_CLAUDE_BIN: claude })
+    try {
+      await runJob(
+        {
+          ...job,
+          sources: [],
+          business: { id: 'acme', name: 'Acme', packs: ['nextjs'], assets: [{ id: 'site', kind: 'repo', repo: 'acme/site', ...(appDir ? { appDir } : {}) }] },
+          asset: 'site',
+          items: ['nextjs/global-error'],
+        },
+        { ...ctx, spawn: bunSpawn, standards: ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir)), environment: process.env },
+      )
+      const has = files[join(appDir ?? '', 'package.json')] === next
+      const started = h.reports.flat().filter(line => line.kind === 'run')
+      const branches = await bunGit(['-C', join(home, 'data/repos/1'), 'branch', '--list', 'standards/*'], {})
+      if (has) {
+        expect((JSON.parse(started[0]!.line) as { run: { items: string[] } }).run.items).toEqual(['nextjs/global-error'])
+        expect(branches.stdout).toContain('standards/')
+      } else {
+        expect(started).toEqual([])
+        expect(JSON.stringify(h.finished)).toContain('nextjs/global-error does not apply to acme/site')
+        // what was opened to find out went again
+        expect(branches.stdout).toBe('')
+      }
+    } finally {
+      unset()
+      restore()
+    }
+  }
+}, 90_000)
+
 const gitLfs = Bun.which('git-lfs')
 const NO_LFS = 'git-lfs is not installed, so that no LFS server outside GitHub is reached is not tested'
 if (!gitLfs) console.warn(`NOT TESTED: ${NO_LFS}`)

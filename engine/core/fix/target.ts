@@ -7,7 +7,8 @@ import type { Finish } from './mcp.ts'
  * (prompt.ts), which reads it from the asset.
  */
 export interface FixTarget {
-  open(name: string, options: { base?: string; signal?: AbortSignal }): Promise<Opened>
+  /** `accept` is asked once the files are there, with the asset's folder: when it throws, they go again. */
+  open(name: string, options: { base?: string; signal?: AbortSignal; accept: (folder: string) => Promise<void> }): Promise<Opened>
   /** Once the run is recorded: what the worktree needs before the worker starts, and what the worker may use. */
   prepare(worktree: string, signal?: AbortSignal): Promise<{ setup?: Setup; session: Session }>
   /** After each round of a run that fixes; one that only proposes delivers nothing. With a proposal filed, nothing is checked. */
