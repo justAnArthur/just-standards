@@ -1,5 +1,5 @@
 import type { CouldntMeasureReason, Crawler } from '../../workspace/index.ts'
-import { get, mitigation, refused, withChecker } from '../expect.ts'
+import { get, mitigation, refused, refusedAt, withChecker } from '../expect.ts'
 import { select } from './html.ts'
 import { normalize, visibleText } from './text.ts'
 
@@ -34,6 +34,7 @@ const SAME_TEXT = 0.7
 
 interface Snapshot {
   status: number
+  headers: Headers
   /** the firewall's answer instead of the page */
   challenged: boolean
   robots: string
@@ -59,6 +60,7 @@ async function snapshot(url: string, userAgent: string): Promise<Snapshot | stri
   const robots = [response.headers.get('x-robots-tag') ?? '', await first('meta[name="robots" i]', 'content')].join(' ').trim()
   return {
     status: response.status,
+    headers: response.headers,
     challenged,
     robots: normalize(robots),
     canonical: await first('link[rel="canonical"]', 'href'),
@@ -82,14 +84,14 @@ const overlap = (a: Set<string>, b: Set<string>) => {
 
 /**
  * Whether each crawler gets the page a browser gets: the same status, robots directives, canonical, title and, give or
- * take what changes on every load, the same text. A firewall challenge to a crawler is skipped: real crawlers come
+ * take what changes on every load, the same text. `home` is the home page of the site `url` is on. A firewall challenge to a crawler is skipped: real crawlers come
  * from addresses the firewall verifies, which the checker can't. The first difference, or undefined.
  */
-export async function sameForUa(crawlers: Crawler[], url: string) {
+export async function sameForUa(crawlers: Crawler[], url: string, home = url) {
   const browser = await snapshot(url, BROWSER_UA)
   if (typeof browser === 'string') return `${url} ${browser}`
   // A firewall that turns the checker's browser away leaves nothing to compare with.
-  if (browser.challenged || refused(browser.status, undefined, true))
+  if (browser.challenged || (await refusedAt(browser, url, home)))
     throw new Unverifiable(`${url} answered a browser ${browser.status}: the host's firewall turned the checker away`, 'refused')
   for (const crawler of crawlers) {
     const bot = await snapshot(url, CRAWLER_UA[crawler])

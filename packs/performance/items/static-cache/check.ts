@@ -123,7 +123,7 @@ export default async function staticCache({ asset }: Context): Promise<Outcome> 
   const html = await page.text()
   const turnedAway = refusal(page, true)
   if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${page.url}: ${turnedAway}` }
-  if (page.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${page.url} answered ${page.status}` }
+  if (page.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${page.url} answered ${page.status}` }
   if (!page.ok) return { state: 'fail', evidence: `${page.url} answered ${page.status}` }
 
   const problems: string[] = []

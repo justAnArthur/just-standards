@@ -159,6 +159,20 @@ test('standards scan --json has the sample result’s structure and keeps its ru
   for (const entry of result.not_applicable) expect(AREAS).toContain(entry.area)
 }, 300_000)
 
+test('standards scan --json carries what a refused home page answered', async () => {
+  const walled = loopback({ fetch: () => new Response('no', { status: 403, headers: { 'content-type': 'text/html' } }) })
+  try {
+    const env = { ...process.env, STANDARDS_PRIVATE_HOSTS: '*', STANDARDS_AI_DAILY_USD: '', STANDARDS_AI_LEDGER: '', STANDARDS_SITE_GAP_MS: '0' }
+    const proc = Bun.spawn(['bun', CLI, 'scan', `http://localhost:${walled.port}/`, '--json', '--max-seconds', '60'], { stdout: 'pipe', stderr: 'ignore', env })
+    const stdout = await new Response(proc.stdout).text()
+    expect(await proc.exited).toBe(0)
+    const { findings } = JSON.parse(stdout) as ScanReport
+    expect(findings.find(finding => finding.item === 'ai-visibility/reachable')).toMatchObject({ state: 'not_met', answer: { status: 403, refusal: true } })
+  } finally {
+    walled.stop(true)
+  }
+}, 120_000)
+
 test('standards scan --max-seconds prints the whole v1 result soon after the limit, for a site that never answers', async () => {
   const hanging = loopback({ idleTimeout: 60, fetch: () => new Promise<Response>(() => {}) })
   const dir = await mkdtemp(join(tmpdir(), 'standards-shots-'))

@@ -1,5 +1,5 @@
 id: lawful-de
-version: 4
+version: 5
 strict: true
 title: German law for sites run from Germany
 description: "What German law asks beyond the EU's of a site whose operator is established in Germany: the imprint of the Digitale-Dienste-Gesetz and the statement on consumer dispute resolution of the VSBG. A business gets it by adopting it, and the free scan applies it only where it detects Germany; the EU duties are in lawful-eu."
@@ -11,6 +11,10 @@ items:
   # policies
   - { id: dispute-resolution, since: 1 }
 changelog:
+  - version: 5
+    date: 2026-12-24
+    change: [fixed-false-positive, tightened]
+    notes: "impressum says why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too."
   - version: 4
     date: 2026-12-13
     change: fixed-false-positive

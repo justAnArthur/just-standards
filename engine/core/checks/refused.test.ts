@@ -6,7 +6,7 @@ import { browserAvailable } from 'just-standards/sdk/testing/browser'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 import { BUNDLED_PACKS, loadPacks, type Result } from '../workspace/index.ts'
 import { noBudget } from './budget.ts'
-import { checker, get, withChecker } from './index.ts'
+import { checker, get, sameForUa, withChecker } from './index.ts'
 import { scan } from './scan.ts'
 
 const hasBrowser = await browserAvailable('refusals')
@@ -131,10 +131,13 @@ describe.skipIf(!hasBrowser)('a host that refuses the checker', () => {
   )
 
   test.each([400, 402, 451])(
-    "%i to every request is couldn't measure, and a home page reachable finds broken",
+    "%i to every request is couldn't measure, unavailable, and a home page reachable finds broken",
     async status => {
       const results = await scanned(answers(status))
-      expect(statesOf(results, [REACHABLE])).toEqual(all('error refused'))
+      // robots.txt and security.txt need no page: each is judged by its own answer
+      const files = ['seo/robots', 'security/security-txt']
+      expect(statesOf(results, [REACHABLE, ...files])).toEqual(all('error unavailable', [REACHABLE, ...files]))
+      expect(files.map(item => results[item]!.state)).toEqual(['pass', 'fail'])
       expect(results[REACHABLE]).toMatchObject({ state: 'fail', answer: { status, refusal: false } })
       expect(results[REACHABLE]!.evidence).toContain(`the home page answers ${status}`)
     },
@@ -146,7 +149,7 @@ describe.skipIf(!hasBrowser)('a host that refuses the checker', () => {
     const results = await scanned(answers(503))
     expect(statesOf(results, [REACHABLE, 'seo/robots'])).toEqual(all('error unavailable', [REACHABLE, 'seo/robots']))
     expect(results['seo/robots']!.state).toBe('fail')
-    expect(results[REACHABLE]).toMatchObject({ state: 'fail', answer: { status: 503, refusal: false } })
+    expect(stateOf(results[REACHABLE]!)).toBe('error unavailable')
   }, 120_000)
 
   test('466 to the plain reader alone: what the browser read is measured, the rest is not', async () => {
@@ -163,9 +166,10 @@ describe.skipIf(!hasBrowser)('a host that refuses the checker', () => {
     expect(results[REACHABLE]).toMatchObject({ state: 'manual', answer: { status: 466, refusal: true } })
   }, 120_000)
 
-  test('a home page that is not there still fails', async () => {
+  test('a home page that is not there is not met for reachable, and unavailable to what needs a page', async () => {
     const results = await scanned(answers(404, path => path === '/'))
-    for (const item of [REACHABLE, 'accessibility/contrast', 'seo/canonical-host', 'performance/ttfb']) expect(results[item]!.state).toBe('fail')
+    expect(results[REACHABLE]!.state).toBe('fail')
+    for (const item of ['accessibility/contrast', 'seo/canonical-host', 'performance/ttfb']) expect(stateOf(results[item]!)).toBe('error unavailable')
     expect(results[REACHABLE]!.answer).toEqual({ status: 404, refusal: false })
   }, 120_000)
 
@@ -194,8 +198,13 @@ describe.skipIf(!hasBrowser)('a host that refuses the checker', () => {
     120_000,
   )
 
+  test("451 to a crawled page's cloaking probe on a site that let the checker in is no refusal", async () => {
+    answer = answers(451, path => path === '/fleet')
+    expect(await sameForUa(['oai-searchbot'], `${url}fleet`, url)).toBeUndefined()
+  })
+
   // under a home page that was refused, every page and file of the site is read by the wide rule
-  test.each([405, 406, 400])(
+  test.each([405, 406])(
     "%i on a site's files once its home page is refused is a refusal too",
     async status => {
       const results = await scanned((path, request, origin) => (path === '/' ? refusal(466) : answers(status, at => at.includes('.'))(path, request, origin)))

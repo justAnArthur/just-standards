@@ -1,5 +1,5 @@
 id: not-found
-version: 5
+version: 6
 title: Unknown pages answer 404, never 200 or a server error
 label: "404"
 why: a soft 404 (200 for a page that isn't there) gets junk URLs indexed and tells a visitor a broken link worked, and a 500 looks like an outage; the page a 404 shows is content/not-found-page's

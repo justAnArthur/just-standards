@@ -1,5 +1,5 @@
 id: content
-version: 16
+version: 17
 title: Content
 description: What a visitor sees that was left behind or broke - an expired offer, broken images, placeholder text, no way to get in touch, a dead-end 404, scripts that throw. Read on the crawl (the home page, a sample of the sitemap and pages found by links; one crawl shared with seo).
 kind: outcome
@@ -24,6 +24,10 @@ items:
   # runtime
   - { id: no-console-errors, since: 10 }
 changelog:
+  - version: 17
+    date: 2026-12-24
+    change: [fixed-false-positive, tightened]
+    notes: "A crawl or a set of pages with no HTML page read is couldn't measure (refused where the pages refused the checker, else unavailable), never met: charset, contact-reachable, broken-images, no-placeholder and bylines. not-found and not-found-page are couldn't measure when the home page answers any error, a server error included. A home page that answers an error that is no refusal (400, 402, 404, 410, 451, a server error) is couldn't measure, unavailable. html-valid gives the same reasons."
   - version: 16
     date: 2026-12-13
     change: [fixed-false-positive, loosened]

@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome, pathOf, type Visit, whyUnanswered } from 'just-standards/sdk'
-import { bypassed, challengeMarked, firewallOf, knownRefusal } from 'just-standards/sdk/firewall'
+import { answerOf, bypassed, challengeMarked, firewallOf, knownRefusal } from 'just-standards/sdk/firewall'
 
 /**
  * What the home page gave one reader: the page, a refusal hosts are known to give (`knownRefusal`), a rate limit (a 429
@@ -65,10 +65,10 @@ function whoOf(browser: Answer, plain: Answer) {
 /**
  * Whether an unverified automated reader gets the home page. Both readers refused is not met: the site turns away a
  * real browser and a plain fetch alike, as it does an AI agent browsing for a person that isn't on a verified list. An error
- * status to both that no host is known to refuse with is not met too: the home page is broken or suspended for visitors.
+ * status below 500 to both that no host is known to refuse with is not met too: the home page is gone or suspended.
  * One refused and the other answered is a person's to look at: a rule on the checker's user agent, or a challenge a
- * browser solves and a fetch can't, isn't every agent shut out. A rate limit or a request with no answer says nothing
- * about the site's policy: couldn't measure. `answer` says what the home page answered, and whether that is a refusal.
+ * browser solves and a fetch can't, isn't every agent shut out. A rate limit, a server error or a request with no answer says
+ * nothing about the site's policy: couldn't measure. `answer` says what the home page answered, and whether that is a refusal.
  */
 export function judge(path: string, browser: Answer, plain: Answer): Outcome {
   const both = `a browser got ${browser.said}, a plain request ${plain.said}`
@@ -83,7 +83,9 @@ export function judge(path: string, browser: Answer, plain: Answer): Outcome {
       evidence: `${whoOf(browser, plain)} turned the checker away from ${path} (${both}), as it turns away AI agents that browse for a person without being on a verified list: they can't read the site; verified crawlers and visitors' own browsers may still get through`,
     }
   const silent = [browser, plain].some(answer => answer.kind === 'broken' && (answer.status === undefined || answer.unexplained))
-  if (browser.kind === 'broken' && plain.kind === 'broken' && !silent)
+  // a server error may pass: it says nothing lasting about the page
+  const down = [browser, plain].some(answer => answer.kind === 'broken' && answerOf(answer.status ?? 0) === 'unavailable')
+  if (browser.kind === 'broken' && plain.kind === 'broken' && !down)
     return { state: 'fail', ...answered(plain), evidence: `the home page answers ${plain.status} (${path}: ${both}): no visitor or assistant reads it` }
   const shut = browser.kind === 'refused' ? browser : plain.kind === 'refused' ? plain : undefined
   if (!shut || silent)

@@ -1,4 +1,4 @@
-import { answerOf, reasonOf, refused, sameUrl } from '../expect.ts'
+import { answerOf, reasonOf, refused, sameUrl, unreadReason } from '../expect.ts'
 import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, sitemapUrls, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -32,10 +32,14 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   const home = pages[0]
   if (!home || home.status === 0)
     return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  const answer = answerOf(home.status, home.headers, { wide: true })
-  if (answer === 'refused')
-    return { state: 'error', reason: 'refused', evidence: `${home.url} answered ${home.status}: the host refused the checker, so no page was read` }
-  if (answer === 'unavailable') return { state: 'error', reason: 'unavailable', evidence: `${home.url} answered ${home.status}` }
+  // a home page that is not there leaves the site's other pages to read
+  const homeUnread = answerOf(home.status, home.headers) === 'missing' ? {} : unreadReason(home)
+  if (homeUnread.reason)
+    return {
+      state: 'error',
+      ...homeUnread,
+      evidence: `${home.url} answered ${home.status}${homeUnread.reason === 'refused' ? ': the host refused the checker, so no page was read' : ''}`,
+    }
 
   const failures: string[] = []
   // a page that refused the checker wasn't read: it leaves the sample, named in the evidence, and fails nothing
@@ -62,7 +66,7 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
       if ('in_sitemap' in expect) continue
       let failure: string | undefined
       try {
-        failure = await expectOne(expect, page, page.html, page.final)
+        failure = await expectOne(expect, page, page.html, page.final, asset.url)
       } catch (error) {
         if (error instanceof Unverifiable) return { state: 'error', ...reasonOf(error.reason), evidence: error.message }
         throw error
@@ -93,7 +97,7 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   const sample = `${html.length} pages (the home page, ${fromSitemap} from the sitemap${linked ? `, ${linked} found by links` : ''}${unread})`
   // no page to hold to the expectations is no pass
   if (failures.length === 0 && html.length === 0)
-    return { state: 'error', reason: refusing.length ? 'refused' : 'prerequisite', evidence: `no HTML page to check: ${sample}` }
+    return { state: 'error', reason: refusing.length ? 'refused' : 'unavailable', evidence: `no HTML page to check: ${sample}` }
   if (failures.length === 0) return { state: 'pass', evidence: sample }
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
   return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${sample})` }

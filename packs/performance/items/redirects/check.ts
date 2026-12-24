@@ -63,7 +63,7 @@ export default async function redirects({ asset }: Context): Promise<Outcome> {
   }
   const turnedAway = chains.find(chain => chain.challenge)
   if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${turnedAway.urls.at(-1)}: ${turnedAway.challenge}` }
-  if (main.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${main.urls.at(-1)} answered ${main.status}` }
+  if (main.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${main.urls.at(-1)} answered ${main.status}` }
   const problems: string[] = []
   for (const chain of chains) {
     const hops = chain.urls.length - 1

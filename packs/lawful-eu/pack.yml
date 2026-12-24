@@ -1,5 +1,5 @@
 id: lawful-eu
-version: 7
+version: 8
 strict: true
 title: EU law for sites that deal with consumers
 description: "What EU law asks of a site that deals with consumers in any member state: who runs it, consent before tracking and a way to withdraw it, a privacy notice, terms and the withdrawal function of a shop, and an accessibility statement for an e-commerce service. National duties (an imprint, dispute resolution) are in lawful-de, lawful-sk and the other national packs."
@@ -17,6 +17,10 @@ items:
   - { id: withdrawal-function, since: 1 }
   - accessibility-statement
 changelog:
+  - version: 8
+    date: 2026-12-24
+    change: [fixed-false-positive, tightened]
+    notes: "company, privacy, terms, withdrawal-function and accessibility-statement say why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too."
   - version: 7
     date: 2026-12-13
     change: [fixed-false-positive, loosened]

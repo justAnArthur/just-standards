@@ -1,4 +1,17 @@
-import { answerOf, assertValue, challengeMarked, get, isPreview, mitigation, reasonOf, refusedAt, wasRetried, whyUnanswered } from '../expect.ts'
+import {
+  answerOf,
+  assertValue,
+  challengeMarked,
+  get,
+  isPreview,
+  mitigation,
+  reasonOf,
+  refusedAt,
+  sameUrl,
+  unreadReason,
+  wasRetried,
+  whyUnanswered,
+} from '../expect.ts'
 import {
   decode,
   jsonLdNodes,
@@ -120,7 +133,7 @@ async function jsonldOne({ jsonld: spec }: Extract<HttpExpect, { jsonld: unknown
 }
 
 /** The first way one page misses one expectation, or undefined. `response` needs only its status and headers. */
-export async function expectOne(expect: HttpExpect, response: Pick<Response, 'status' | 'headers'>, body: string, url: string) {
+export async function expectOne(expect: HttpExpect, response: Pick<Response, 'status' | 'headers'>, body: string, url: string, home: string) {
   if ('status' in expect) {
     return response.status === expect.status ? undefined : `${url} answered ${response.status}, expected ${expect.status}`
   }
@@ -129,7 +142,7 @@ export async function expectOne(expect: HttpExpect, response: Pick<Response, 'st
   if ('header' in expect) return assertValue(`header ${expect.header}`, response.headers.get(expect.header) ?? undefined, expect, url)
   if ('body' in expect) return assertValue(`body of ${url}`, body, expect, url, expect.visible_text ? { text: await textOf(body) } : undefined)
   if ('jsonld' in expect) return jsonldOne(expect, body, url)
-  if ('same_for_ua' in expect) return sameForUa(expect.same_for_ua, url)
+  if ('same_for_ua' in expect) return sameForUa(expect.same_for_ua, url, home)
   return selectOne(expect, body, url)
 }
 
@@ -149,8 +162,10 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     const mitigated = mitigation(response.headers)
     const asked = request.expect.some(expect => 'status' in expect && expect.status === response.status)
     const marked = !!mitigated || challengeMarked(response.headers)
-    if (!marked && answerOf(response.status, response.headers) === 'unavailable')
-      return { state: 'error', reason: 'unavailable', evidence: `${url} answered ${response.status}` }
+    // a server error serves nothing, nor does a home page that answers any other error that is no refusal
+    const unserved =
+      answerOf(response.status, response.headers) === 'unavailable' || (!asked && sameUrl(url, asset.url) && unreadReason(response).reason === 'unavailable')
+    if (!marked && unserved) return { state: 'error', reason: 'unavailable', evidence: `${url} answered ${response.status}` }
     if (marked || (!asked && (await refusedAt(response, url, asset.url)))) {
       await response.body?.cancel()
       const after = wasRetried(response.headers) ? ' after retry' : ''
@@ -165,7 +180,7 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     for (const expect of request.expect) {
       let failure: string | undefined
       try {
-        failure = await expectOne(expect, response, body, url)
+        failure = await expectOne(expect, response, body, url, asset.url)
       } catch (error) {
         if (error instanceof Unverifiable) return { state: 'error', ...reasonOf(error.reason), evidence: error.message }
         throw error

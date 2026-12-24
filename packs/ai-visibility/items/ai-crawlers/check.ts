@@ -216,7 +216,7 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
     for (const url of [...new Set(urls)]) {
       let difference: string | undefined
       try {
-        difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url)
+        difference = await sameForUa(['oai-searchbot', 'perplexitybot'], url, asset.url)
       } catch (error) {
         // a browser turned away leaves nothing to compare with: said, not judged
         unmeasured.push(`${(error as Error).message}, so what the crawlers get wasn't compared with what a browser gets`)

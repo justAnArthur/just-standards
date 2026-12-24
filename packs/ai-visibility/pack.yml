@@ -18,7 +18,7 @@ changelog:
   - version: 17
     date: 2026-12-24
     change: [tightened, fixed-false-positive]
-    notes: "reachable v2 (tightened): a home page that answers both readers an error no host is known to refuse with (400, 402, 404, 451, a server error) is not met, as broken for visitors; before, it was couldn't measure. The finding carries `answer`: the status, and whether it is a known refusal (401, 403, 405, 406, 429, 454, 455, 466 or a firewall's challenge). server-rendered no longer asks for the home page as Googlebot and GPTBot and no longer remarks on what they get; its verdicts are unchanged."
+    notes: "reachable v2 (tightened): a home page that answers both readers an error no host is known to refuse with (400, 402, 404, 410, 451) is not met, as broken for visitors; before, it was couldn't measure. A server error, no answer or a timeout stays couldn't measure. The finding carries `answer`: the status, and whether it is a known refusal (401, 403, 405, 406, 429, 454, 455, 466 or a firewall's challenge). ai-crawlers: an inner page's own error is no refusal when its copies are compared, and the home page's reason is refused only for a refusal. markdown is couldn't measure, never met, with no HTML page read; answers and server-rendered say why a page wasn't read. server-rendered no longer asks for the home page as Googlebot and GPTBot and no longer remarks on what they get."
   - version: 16
     date: 2026-12-16
     change: tightened

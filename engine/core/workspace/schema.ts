@@ -214,7 +214,7 @@ export const Check = z.discriminatedUnion('kind', [
       /** the item's module: `probe` and a default judge (see above) */
       script: z.string().optional(),
       /**
-       * A page that refused the checker (401, 403, 429) or that a firewall answered with a challenge was never read, so by
+       * A page that refused the checker (`CouldntMeasureReason.refused`) or that a firewall answered with a challenge was never read, so by
        * default (`error`) the check couldn't measure it. `judge` hands those visits to the `script` as they are, for an
        * item whose finding is the refusal itself (ai-visibility/reachable): it needs a `script` and takes no `expect`, which
        * would judge a refusal's page as if it were the site's. Left out, it is `error`.
@@ -742,8 +742,9 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
  *
  * - `budget`: an AI-judged item paused because the daily AI budget is spent ("AI checks paused today"); our limit, not
  *   the site.
- * - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot
- *   challenge (Vercel, Cloudflare), or a deployment behind Vercel's sign-in.
+ * - `refused`: the host refused the checker instead of answering for the page: a 401, 403, 429, 454, 455 or 466, a
+ *   firewall's bot challenge, on the home page (or on any page once the home page was refused) a 405 or 406, or a deployment
+ *   behind Vercel's sign-in.
  * - `unavailable`: the site didn't serve the page: no answer to a request (a network error, a timeout, a name that
  *   doesn't exist, endless redirects), a server error (5xx), or another error status that isn't a refusal. Not a
  *   temporary failure of our own resolver, and not a browser page that never loaded for a cause the engine can't tell.

@@ -1,5 +1,5 @@
 id: i18n
-version: 11
+version: 12
 strict: true
 title: Languages
 description: For sites in more than one language - every language version is there, an unknown one is a 404, the copy is in the page's language, and the switcher keeps the visitor's place. A site in one language is not applicable.
@@ -13,6 +13,10 @@ items:
   - switcher
   - unknown-locale
 changelog:
+  - version: 12
+    date: 2026-12-24
+    change: [fixed-false-positive, tightened]
+    notes: "hreflang is couldn't measure, never met, with no HTML page read. unknown-locale, copy-language, locales-reachable and switcher say why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too."
   - version: 11
     date: 2026-12-12
     change: tightened

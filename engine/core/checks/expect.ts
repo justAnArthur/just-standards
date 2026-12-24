@@ -191,7 +191,7 @@ export async function pageTurn(url: string) {
 }
 
 /** The statuses hosts are known to refuse a client with: 454 and 455 from a shared host, 466 seen from one. */
-export const HOST_REFUSALS = new Set([401, 403, 429, 454, 455, 466])
+const HOST_REFUSALS = new Set([401, 403, 429, 454, 455, 466])
 /** Refusals of ModSecurity and AWS WAF that a site's own code answers by mistake too: read as one only under the wide rule. */
 const WIDE_REFUSALS = new Set([405, 406])
 
@@ -222,17 +222,26 @@ export function knownRefusal(status: number, headers?: Pick<Headers, 'get'>, wid
 export type Answer = 'guarded' | 'refused' | 'unavailable' | 'missing' | 'page'
 
 /**
- * What `status` and `headers` come to; the one place that decides it. `wide` is for the home page, and for any answer of a
- * site whose home page was refused: there every 4xx but 404 and 410, and any number over 599, is a refusal. On another
- * page of a site that let the checker in, only a known refusal is, so that a broken link is still a finding.
+ * What `status` and `headers` come to; the one place that decides it. Only a known refusal is one (`knownRefusal`); `wide`,
+ * for the home page and for any answer of a site whose home page was refused, takes 405 and 406 for one too. Any other
+ * error status is the site's own answer.
  */
 export function answerOf(status: number, headers?: Pick<Headers, 'get'>, { wide = false } = {}): Answer {
   if (headers?.get(REFUSED_HEADER)) return 'guarded'
   if (knownRefusal(status, headers, wide)) return 'refused'
-  const gone = status === 404 || status === 410
-  if (wide && !gone && ((status >= 400 && status < 500) || status > 599)) return 'refused'
-  if (status === 0 || (status >= 500 && status <= 599)) return 'unavailable'
-  return gone ? 'missing' : 'page'
+  if (status === 0 || status >= 500) return 'unavailable'
+  return status === 404 || status === 410 ? 'missing' : 'page'
+}
+
+/**
+ * Why a check couldn't read a home page that answered `status`, to spread into its error: `refused` where the answer is a
+ * refusal, `unavailable` for any other error status or no answer; none for the guard's own refusal or a served page.
+ */
+export function unreadReason({ status, headers }: { status: number; headers?: Pick<Headers, 'get'> }) {
+  const answer = answerOf(status, headers, { wide: true })
+  if (answer === 'guarded') return {}
+  if (answer === 'refused') return { reason: 'refused' as const }
+  return status === 0 || status >= 400 ? { reason: 'unavailable' as const } : {}
 }
 
 /**

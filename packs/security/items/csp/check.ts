@@ -84,7 +84,7 @@ export default async function csp(ctx: Context): Promise<Outcome> {
   if (!pages.length)
     return {
       state: 'error',
-      reason: 'prerequisite',
+      reason: 'unavailable',
       evidence: `no HTML page to read: ${responses.map(response => `${response.path} (${response.status})`).join(', ')}`,
     }
   const byProblem = new Map<string, string[]>()

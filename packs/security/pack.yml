@@ -32,8 +32,8 @@ items:
 changelog:
   - version: 17
     date: 2026-12-24
-    change: fixed-false-positive
-    notes: "A host that refuses the checker (401, 403, 429, 454, 455, 466 or a firewall's challenge; on the home page any 4xx but 404 and 410) has not shown the page, so it is couldn't measure, never not met. csp, headers, hardening-headers and security-txt read a refusal so, and csp with no HTML page to read is couldn't measure, not met before."
+    change: [fixed-false-positive, tightened]
+    notes: "A host that refuses the checker has not shown the page, so it is couldn't measure, never not met. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A home page that answers an error that is no refusal (400, 402, 404, 410, 451, a server error) is couldn't measure, unavailable, never refused. csp, headers, hardening-headers and security-txt read a refusal so, and csp with no HTML page to read is couldn't measure, not met before. cors is couldn't measure on a home page's 404 too. cookie-flags says why a page wasn't read."
   - version: 16
     date: 2026-12-17
     change: tightened

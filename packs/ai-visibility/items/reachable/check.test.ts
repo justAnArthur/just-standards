@@ -83,6 +83,20 @@ describe('the verdict', () => {
     expect(judge('/', loaded, { kind: 'refused', said: '403' }).state).toBe('manual')
     expect(judge('/', refusedBy, loaded).state).toBe('manual')
   })
+  test.each([400, 402, 404, 410, 451])('%i to both readers is not met, and no refusal', status => {
+    const broken = { kind: 'broken', said: `${status}`, status } as const
+    expect(judge('/', broken, broken)).toMatchObject({ state: 'fail', answer: { status, refusal: false } })
+  })
+  test.each([500, 503])("%i to both readers is couldn't measure, unavailable", status => {
+    const broken = { kind: 'broken', said: `${status}`, status } as const
+    const outcome = judge('/', broken, broken)
+    expect(outcome).toMatchObject({ state: 'error', reason: 'unavailable' })
+    expect(outcome).not.toHaveProperty('answer')
+  })
+  test("no answer to both readers is couldn't measure, never not met", () => {
+    const silent = { kind: 'broken', said: 'no answer (timeout)' } as const
+    expect(judge('/', silent, silent)).toMatchObject({ state: 'error', reason: 'unavailable' })
+  })
   test("an outage is couldn't measure, never not met", () => {
     expect(judge('/', refusedBy, { kind: 'broken', said: '503' })).toMatchObject({ state: 'error', reason: 'unavailable' })
     // no page for a cause that can't be told (the site, the network, the checker): no reason, never a guess
@@ -133,12 +147,8 @@ describe.if(available)('on a site', () => {
   test('a rule only the plain request trips is for a person', async () => {
     expect(await checkItem('ai-visibility/reachable', uaRule.url('/'))).toMatchObject({ state: 'manual' })
   })
-  test('a home page that answers an error to everyone is not met, and no refusal', async () => {
-    expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({
-      state: 'fail',
-      evidence: expect.stringContaining('the home page answers 502'),
-      answer: { status: 502, refusal: false },
-    })
+  test("a home page that answers everyone a server error is couldn't measure", async () => {
+    expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({ state: 'error', reason: 'unavailable' })
   })
   test("a site without a secret that leads to one with it isn't passed on that one's secret", async () => {
     const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))

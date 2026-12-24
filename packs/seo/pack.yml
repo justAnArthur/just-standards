@@ -28,8 +28,8 @@ items:
 changelog:
   - version: 14
     date: 2026-12-24
-    change: fixed-false-positive
-    notes: "A host that refuses the checker (401, 403, 429, 454, 455, 466 or a firewall's challenge; on the home page any 4xx but 404 and 410) has not shown the page, so it is couldn't measure, never not met. robots, sitemap and canonical-host read a refusal so (a robots.txt, a sitemap or a sitemap URL the host refused is not judged, and canonical-host with a home page answering a server error is couldn't measure)."
+    change: [fixed-false-positive, tightened]
+    notes: "A host that refuses the checker has not shown the page, so it is couldn't measure, never not met. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A home page that answers an error that is no refusal (400, 402, 404, 410, 451, a server error) is couldn't measure, unavailable, never refused. robots, sitemap and canonical-host read a refusal so (a robots.txt, a sitemap or a sitemap URL the host refused is not judged); a sitemap that answers a server error or doesn't answer is couldn't measure; canonical-host no longer fails on a home page's error. internal-links counts more statuses as a site shutting the checker out, and asks under the checker's name, as indexable does. Every item that reads the crawl is couldn't measure, never met, with no HTML page read."
   - version: 13
     date: 2026-12-16
     change: [fixed-false-positive, tightened]

@@ -1,5 +1,5 @@
 id: company
-version: 6
+version: 7
 title: The site names its operator, with an address, an e-mail address and a register number
 label: company identity
 why: the e-Commerce Directive (2000/31/EC Art. 5, transposed by every member state, as Slovakia's zákon 22/2004 § 4 and Germany's DDG § 5) asks for the operator's name, address, e-mail address, register entry and VAT number on the site; customers and AI answers check who they deal with

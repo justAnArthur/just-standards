@@ -1,4 +1,17 @@
-import { type Context, get, hostOf, type Outcome, type Page, pathOf, resolve, sameUrl, sitemapOf, sitemapPages, spread } from 'just-standards/sdk'
+import {
+  type Context,
+  get,
+  hostOf,
+  type Outcome,
+  type Page,
+  pathOf,
+  resolve,
+  sameUrl,
+  sitemapOf,
+  sitemapPages,
+  spread,
+  whyUnanswered,
+} from 'just-standards/sdk'
 import { refusalAt, refused } from 'just-standards/sdk/firewall'
 import { htmlPages } from 'just-standards/sdk/seo'
 import { decoded, some } from 'just-standards/sdk/site'
@@ -120,10 +133,17 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
   if (!listed) {
     // a sitemap the host didn't let the checker read is not a missing one
     const root = robots.sitemaps[0] ?? (await sitemapOf(asset.url))
-    const response = await get(root)
+    let response: Response
+    try {
+      response = await get(root)
+    } catch (error) {
+      const reason = whyUnanswered(error)
+      return { state: 'error', ...(reason ? { reason } : {}), evidence: `${root} did not respond (${(error as Error).message})` }
+    }
     await response.body?.cancel()
     const turnedAway = await refusalAt(response, root, asset.url)
     if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${root}: ${turnedAway}` }
+    if (response.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${root} answered ${response.status}` }
     return { state: 'fail', evidence: `no sitemap: robots.txt names none and ${resolve('/sitemap.xml', asset.url)} doesn't answer` }
   }
   if (listed.length === 0) return { state: 'fail', evidence: 'the sitemap lists no URLs' }

@@ -27,7 +27,7 @@ const responseOf = (page: Page): Served => ({ url: page.final, path: pathOf(page
 /**
  * The home page and the crawl sample (half from the sitemap, half from links), as served; with `notFound`, also the
  * answer to a path that doesn't exist, since error pages are served by another layer and often lack the headers. The
- * outcome to return instead when the site can't be read: no url, no answer, the host's firewall, a 5xx home page.
+ * outcome to return instead when the site can't be read: no url, no answer, the host's firewall, an error status.
  */
 export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = false } = {}): Promise<Served[] | Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -38,7 +38,7 @@ export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = fal
   if (blocked) return { state: 'error', reason: 'refused', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
   const refusedHome = refusal(first, true)
   if (refusedHome) return { state: 'error', reason: 'refused', evidence: `${pathOf(first.url)}: ${refusedHome}` }
-  if (first.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${asset.url} answered ${first.status}` }
+  if (first.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${asset.url} answered ${first.status}` }
   // A page that redirects to another host (a sign-in at accounts.<brand>.com, a partner) ends on that host's response:
   // its headers are that site's, not this one's.
   const own = ownHosts(asset.url)
@@ -75,7 +75,7 @@ export async function home({ asset }: Pick<Context, 'asset'>): Promise<Served | 
     await response.body?.cancel()
     return { state: 'error', reason: 'refused', evidence: `${asset.url}: ${blocked}` }
   }
-  if (response.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${asset.url} answered ${response.status}` }
+  if (response.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${asset.url} answered ${response.status}` }
   const url = response.url || asset.url
   return { url, path: pathOf(url), status: response.status, headers: response.headers, html: await response.text() }
 }

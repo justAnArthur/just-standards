@@ -50,7 +50,7 @@ export default async function cors({ asset }: Context): Promise<Outcome> {
       continue
     }
     // a refusal (403 from a bot filter, 429, a 5xx) holds no visitor's data and says nothing about the real responses
-    if (response.status >= 400 && response.status !== 404) {
+    if (response.status >= 400 && (path === '/' || response.status !== 404)) {
       if (path === '/')
         return {
           state: 'error',

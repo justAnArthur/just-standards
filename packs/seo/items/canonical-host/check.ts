@@ -112,7 +112,7 @@ export async function judgeHosts(start: string, aliases: string[]): Promise<Outc
   await landed.body?.cancel()
   const shut = refusal(landed, true)
   if (shut) return { state: 'error', reason: 'refused', evidence: `${start}: ${shut}` }
-  if (landed.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${start} answered ${landed.status}` }
+  if (landed.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${start} answered ${landed.status}` }
   if (landed.status !== 200) return { state: 'fail', evidence: `${start} answered ${landed.status}, so no host serves the site` }
   const canonical = new URL(landed.url || start)
 

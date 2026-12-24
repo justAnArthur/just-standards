@@ -5,16 +5,15 @@ import {
   challengeMarked,
   challengedBy,
   firewallOf,
-  HOST_REFUSALS,
   knownRefusal,
   mitigation,
   refused,
   refusedAt,
+  unreadReason,
   wasRetried,
 } from '../../core/checks/index.ts'
 
-export type { Answer } from '../../core/checks/index.ts'
-export { answerOf, bypassed, challengeMarked, challengedBy, firewallOf, HOST_REFUSALS, knownRefusal, mitigation, refused, refusedAt }
+export { answerOf, bypassed, challengeMarked, challengedBy, firewallOf, knownRefusal, mitigation, refused, unreadReason }
 
 /**
  * Why an answer is the host's firewall rather than the site: a bot challenge (Vercel, Cloudflare and AWS WAF mark it) or a
@@ -35,7 +34,7 @@ export function challenged(response: { status: number; headers: Headers }) {
 /**
  * Why the host refused the checker instead of answering for the page (`answerOf`), for the evidence; undefined for a real
  * answer. A refusal says nothing about the page: checks report it as an error, never as not met. `wide` for the home page;
- * for another file of the site, `refusedAt` says whether it applies.
+ * for another file of the site, `refusalAt` says whether it applies.
  */
 export function refusal(response: { status: number; headers: Headers }, wide = false) {
   const firewall = challenged(response)
@@ -43,12 +42,6 @@ export function refusal(response: { status: number; headers: Headers }, wide = f
   if (!refused(response.status, response.headers, wide)) return undefined
   const after = wasRetried(response.headers) ? ' (refused after retry)' : ''
   return `the host answered ${response.status}${after} to the checker instead of the page, so nothing was read`
-}
-
-/** Why a check couldn't read the home page that answered `response`, to spread into its error: refused, unavailable, or not known. */
-export function unreadReason(response: { status: number; headers: Headers }) {
-  const answer = answerOf(response.status, response.headers, { wide: true })
-  return answer === 'refused' || answer === 'unavailable' ? { reason: answer } : {}
 }
 
 /** `refusal` of the answer for `url`, a file or page of the site whose home page is `home` (`refusedAt`). */
