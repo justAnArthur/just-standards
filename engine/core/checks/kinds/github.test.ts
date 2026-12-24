@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import type { Context } from '../context.ts'
 import { github } from './github.ts'
 import { repo } from './repo.ts'
-import { checkout } from '../../../sdk/code/checkout.ts'
+import { checkout } from 'just-standards/sdk/checkout'
 
 // A fake `gh` (STANDARDS_GH_BIN): answers the repository query with a private or a public repo, by the repo's name.
 // acme/open reads on GitHub (a README, no LICENSE); acme/locked is a private repo the token doesn't reach (404 for it

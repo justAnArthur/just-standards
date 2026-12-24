@@ -16,7 +16,7 @@ import {
   type Route,
 } from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
-import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
+import { siteOf, trackerOf, trackingCookie } from './privacy/index.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 import { browserEnv, env } from '../../env/index.ts'
 import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'

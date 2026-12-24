@@ -2,8 +2,8 @@
 // sites. And it asks the site for less.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { setEnv } from '../env/index.ts'
-import { browserAvailable } from '../../sdk/testing/browser.ts'
-import { loopback } from '../../sdk/testing/loopback.ts'
+import { browserAvailable } from 'just-standards/sdk/testing/browser'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 import { BUNDLED_PACKS, Interval, type LoadedItem, type LoadedPack, loadPacks, type Result } from '../workspace/index.ts'
 import { noBudget } from './budget.ts'
 import { scan, scanItems, type ScanOptions, selectItems, urlItems } from './scan.ts'

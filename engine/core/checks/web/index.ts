@@ -9,10 +9,10 @@ export {
   REFUSED_HEADER,
   refusedByGuard,
 } from '../../guard/index.ts'
-export { AXE_TAGS, type Capture, canLaunch, capture, closeBrowser, visit } from './browser.ts'
+export { AXE_TAGS, bodyOf, type Capture, canLaunch, capture, closeBrowser, showsBypass, visit } from './browser.ts'
 export type { AxeViolation, Focus, Visit, VisitOptions } from './browser.ts'
-export { clickConsent, consentButtons, dismissConsent } from './consent.ts'
-export type { ConsentButton } from './consent.ts'
+export { clickConsent, consentButtons, dismissConsent } from './privacy/index.ts'
+export type { ConsentButton } from './privacy/index.ts'
 export {
   crawl,
   disallowedForAll,
@@ -36,10 +36,11 @@ export type { ImageSize, Pixels, Sniffed, VideoInfo } from './media.ts'
 export { isNested, jsonLdNodes, NESTED, nodesOfType, ownJsonLdNodes, normalize, propertyText, shownOn, visibleText } from './text.ts'
 export type { JsonLdNode } from './text.ts'
 export type { Page } from './crawl.ts'
+export { hidesByStyle, unseenDepth } from './hidden.ts'
 export { decode, select, streamed } from './html.ts'
 export { legalLinks as rankedLegalLinks } from './imprint.ts'
 export type { Element } from './html.ts'
-export { siteOf, trackingCookie } from './trackers.ts'
+export { siteOf, trackingCookie } from './privacy/index.ts'
 export type {
   ComputedStyleOf,
   DomAnimation,
@@ -64,4 +65,4 @@ export type {
 } from './dom.ts'
 export { alternatesOf, isLanguage, langOf, languageNamed, localeHomeOf, localesOf, primary, switchTarget } from './locales.ts'
 export type { Alternate, Locale, Site } from './locales.ts'
-export { TRACKERS, trackerOf } from './trackers.ts'
+export { TRACKERS, trackerOf } from './privacy/index.ts'

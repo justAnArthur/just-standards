@@ -6,15 +6,15 @@ import { type AddressInfo, createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setEnv } from '../env/index.ts'
-import { browserAvailable, checkItem } from '../../sdk/testing/browser.ts'
-import { loopback } from '../../sdk/testing/loopback.ts'
+import { browserAvailable, checkItem } from 'just-standards/sdk/testing/browser'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 import { type Asset, BUNDLED_PACKS, type Business, loadPacks, type Result } from '../workspace/index.ts'
 import { dailyBudget, noBudget } from './budget.ts'
 import { checkCell } from './cells.ts'
 import { checkedSite, get, getPage, timed } from './expect.ts'
 import { inScan, ScanRun } from './scan-run.ts'
 import { scan, scanItems } from './scan.ts'
-import { crawl } from './web/crawl.ts'
+import { crawl } from './web/index.ts'
 
 const SDK = join(import.meta.dir, '../../sdk/index.ts')
 const hasBrowser = await browserAvailable('scan lanes')

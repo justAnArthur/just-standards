@@ -165,7 +165,7 @@ export type AxeFilter = z.infer<typeof AxeFilter>
  * - `console`: no `console.error` or uncaught exception, except messages matching `ignore`;
  * - `transfer`: bytes over the wire (compressed, headers included) of everything the page loaded, and of its scripts;
  * - `trackers`: before any interaction, no request to a known tracker and no tracker or third-party cookie
- *   (`engine/core/checks/web/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
+ *   (`engine/core/checks/web/privacy/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
  */
 const BrowserExpect = z.union([
   z.object({ axe: AxeFilter }).strict(),

@@ -4,7 +4,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { loopback } from '../sdk/testing/loopback.ts'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks, SiteTiming } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 

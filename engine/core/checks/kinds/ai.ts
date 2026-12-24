@@ -10,8 +10,7 @@ import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
 import { splitDetector } from '../bypass.ts'
 import { billOf, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
-import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
-import { decode, normalize, resolve, streamed } from '../web/index.ts'
+import { decode, hidesByStyle, normalize, resolve, streamed, unseenDepth } from '../web/index.ts'
 
 type AiCheck = Extract<Check, { kind: 'ai' }>
 
