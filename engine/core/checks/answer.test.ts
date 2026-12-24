@@ -27,8 +27,8 @@ describe('answerOf', () => {
     expect([narrow(status), wide(status)]).toEqual(['unavailable', 'unavailable'])
   })
 
-  test('a number over 599 is a server that did not serve', () => {
-    expect([narrow(600), wide(600), narrow(999)]).toEqual(['unavailable', 'unavailable', 'unavailable'])
+  test("a number over 599 is the site's own answer, never a refusal without a source", () => {
+    expect([narrow(600), wide(600), narrow(999), wide(999)]).toEqual(['page', 'page', 'page', 'page'])
   })
 
   test('an answered page is a page', () => {

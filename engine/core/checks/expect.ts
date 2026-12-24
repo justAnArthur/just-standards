@@ -224,12 +224,12 @@ export type Answer = 'guarded' | 'refused' | 'unavailable' | 'missing' | 'page'
 /**
  * What `status` and `headers` come to; the one place that decides it. Only a known refusal is one (`knownRefusal`); `wide`,
  * for the home page and for any answer of a site whose home page was refused, takes 405 and 406 for one too. Any other
- * error status is the site's own answer.
+ * error status, unknown 4xx and anything over 599 included, is the site's own answer; 5xx and none are the server not serving.
  */
 export function answerOf(status: number, headers?: Pick<Headers, 'get'>, { wide = false } = {}): Answer {
   if (headers?.get(REFUSED_HEADER)) return 'guarded'
   if (knownRefusal(status, headers, wide)) return 'refused'
-  if (status === 0 || status >= 500) return 'unavailable'
+  if (status === 0 || (status >= 500 && status <= 599)) return 'unavailable'
   return status === 404 || status === 410 ? 'missing' : 'page'
 }
 

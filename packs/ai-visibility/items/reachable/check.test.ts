@@ -83,7 +83,7 @@ describe('the verdict', () => {
     expect(judge('/', loaded, { kind: 'refused', said: '403' }).state).toBe('manual')
     expect(judge('/', refusedBy, loaded).state).toBe('manual')
   })
-  test.each([400, 402, 404, 410, 451])('%i to both readers is not met, and no refusal', status => {
+  test.each([400, 402, 404, 410, 418, 451, 999])('%i to both readers is not met, and no refusal', status => {
     const broken = { kind: 'broken', said: `${status}`, status } as const
     expect(judge('/', broken, broken)).toMatchObject({ state: 'fail', answer: { status, refusal: false } })
   })

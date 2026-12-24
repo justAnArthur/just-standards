@@ -19,7 +19,7 @@ challenge) now gets "couldn't measure" instead of "not met", and the checks that
   (engine/contract/sample-result.md). Upgrade step: a strict reader adds `answer: HomeAnswer.optional()` (from
   `just-standards/schema`) to a finding before it takes this version. `Outcome.answer` and `Result.answer` are new too.
 - **`reachable` is not met for a home page that answers an error no host is known to refuse with** (400, 402, 404, 410,
-  451), where it was couldn't measure before. A server error, no answer or a timeout stays couldn't measure.
+  451, any other 4xx, a status over 599), where it was couldn't measure before. A server error, no answer or a timeout stays couldn't measure.
 - **A check that needs the home page is couldn't measure, `unavailable`, when it answers an error that is no refusal** (400,
   402, 404, 410, 451, a server error), where some were not met before. Checks that read the crawl still read the other pages
   when the home page is only missing (404, 410).
