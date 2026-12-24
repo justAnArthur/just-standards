@@ -20,9 +20,8 @@ export interface ServiceOptions {
   uid: number
   configDir: string
   logFile: string
-  /** The program and script the service runs, with `start`. */
-  bunPath: string
-  cliPath: string
+  /** The runner's command, which the service gives `start`. */
+  command: string[]
   /** Variables the service is started with, so it finds the same config and checkouts as this shell. */
   environment: Record<string, string>
 }
@@ -67,7 +66,9 @@ export function service(o: ServiceOptions): Service | undefined {
       },
       install: [
         ['systemctl', '--user', 'daemon-reload'],
-        ['systemctl', '--user', 'enable', '--now', unitName],
+        ['systemctl', '--user', 'enable', unitName],
+        // `enable --now` would leave a running service as it is, on the old unit and the old code
+        ['systemctl', '--user', 'restart', unitName],
       ],
       uninstall: [['systemctl', '--user', 'disable', '--now', unitName]],
       status: ['systemctl', '--user', 'is-active', unitName],
@@ -172,9 +173,7 @@ function plist(o: ServiceOptions): string {
     ${string(label)}
     <key>ProgramArguments</key>
     <array>
-      ${string(o.bunPath)}
-      ${string(o.cliPath)}
-      <string>start</string>
+      ${[...o.command, 'start'].map(string).join('\n      ')}
     </array>
     <key>EnvironmentVariables</key>
     <dict>
@@ -211,9 +210,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=${quote(o.bunPath)} ${quote(o.cliPath)} start
+ExecStart=${[...o.command, 'start'].map(argument).join(' ')}
 ${env}
-WorkingDirectory=${o.configDir}
+WorkingDirectory=${percent(plain(o.configDir))}
 Restart=on-failure
 RestartSec=30
 StandardOutput=append:${percent(o.logFile)}
@@ -248,6 +247,8 @@ const unxml = (value: string) =>
   )
 // systemd expands `%` specifiers even inside quotes.
 const quote = (value: string) => `"${plain(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/%/g, '%%')}"`
+/** A word of ExecStart, where systemd also expands `$` variables: a literal one is doubled. */
+const argument = (value: string) => quote(value).replace(/\$/g, '$$$$')
 /** `quote`'s inside undone. */
 const unquote = (value: string) => value.replace(/\\(.)|%%/g, (whole, escaped: string | undefined) => escaped ?? '%')
 

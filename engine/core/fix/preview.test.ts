@@ -3,6 +3,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readable } from '../checks/index.ts'
+import { setEnv } from '../env/index.ts'
 import { loadWorkspace, type RunRecord, secretOf } from '../workspace/index.ts'
 import { run } from '../shell/index.ts'
 import { checkPreview, hasPreviews, previewUrl } from './preview.ts'
@@ -26,11 +27,14 @@ const aliased = Bun.serve({
     return new Response('nope', { status: 404 })
   },
 })
+let fixed = false
 // another preview of production: the home page links /old, which the sitemap leaves out and whose canonical names a 404
+const typoAsked: string[] = []
 const typo = Bun.serve({
   port: 0,
   fetch(request) {
     const { pathname } = new URL(request.url)
+    typoAsked.push(pathname)
     const page = (path: string, canonical: string, body = '') =>
       new Response(
         `<html lang="en"><head><title>Acme ${path}</title><link rel="canonical" href="${PROD}${canonical}"></head><body><h1>Acme</h1>${body}</body></html>`,
@@ -41,11 +45,11 @@ const typo = Bun.serve({
     if (pathname === '/robots.txt') return new Response(`Sitemap: ${PROD}/sitemap.xml`)
     if (pathname === '/sitemap.xml') return new Response(`<urlset><url><loc>${PROD}/</loc></url></urlset>`)
     if (pathname === '/') return page('/', '/', `<a href="${PROD}/old">Old</a>`)
-    if (pathname === '/old') return page('/old', '/gone')
+    if (pathname === '/old') return page('/old', fixed ? '/old' : '/gone')
     return new Response('nope', { status: 404 })
   },
 })
-const gh = process.env.STANDARDS_GH_BIN
+let restoreEnv: () => void
 
 // A Vercel preview: without the bypass header it sends you to sign in.
 beforeAll(async () => {
@@ -76,6 +80,7 @@ case "$2" in
   "repos/acme/alias/deployments?sha=abc1234") echo '[{"id":9}]' ;;
   "repos/acme/alias/deployments/9/statuses") echo '[{"state":"success","environment_url":"${aliased.url.origin}"}]' ;;
   "repos/acme/typo/deployments?sha=abc1234") echo '[{"id":7}]' ;;
+  "repos/acme/typo/deployments?sha=def5678") echo '[{"id":7}]' ;;
   "repos/acme/typo/deployments/7/statuses") echo '[{"state":"success","environment_url":"${typo.url.origin}"}]' ;;
   "repos/acme/site/deployments?per_page=30") echo '[{"id":1,"environment":"Preview","production_environment":false}]' ;;
   "repos/acme/pages/deployments?per_page=30") echo '[{"id":5,"environment":"github-pages","production_environment":false}]' ;;
@@ -84,7 +89,7 @@ esac
 `,
   )
   await chmod(fake, 0o755)
-  process.env.STANDARDS_GH_BIN = fake
+  restoreEnv = setEnv({ STANDARDS_GH_BIN: fake })
   const site = { id: 'site', kind: 'website', url: 'https://acme.example', repo: 'acme/site' }
   await Bun.write(
     join(dir, 'businesses/acme.yml'),
@@ -117,7 +122,7 @@ afterAll(async () => {
   server.stop(true)
   aliased.stop(true)
   typo.stop(true)
-  process.env.STANDARDS_GH_BIN = gh
+  restoreEnv()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -162,6 +167,32 @@ test('on a preview, a page found by a link is on the site: its canonical to a 40
   const preview = await checkPreview(ws, { business: 'typo', asset: 'site', items: ['seo/canonical-self'], worktree: '/nowhere' } as RunRecord, 'abc1234')
   expect(preview.results[0]).toMatchObject({ item: 'seo/canonical-self', state: 'fail' })
   expect(preview.results[0]?.evidence).toContain('/old: the canonical is')
+})
+
+// some hosts keep one preview address per pull request: the address says nothing about which commit is served there
+test('a re-check at the same preview address reads the preview as it is now', async () => {
+  const ws = await loadWorkspace(dir)
+  const typos = { business: 'typo', asset: 'site', items: ['seo/canonical-self'], worktree: '/nowhere' } as RunRecord
+  expect((await checkPreview(ws, typos, 'abc1234')).results[0]?.state).toBe('fail')
+  fixed = true
+  try {
+    expect((await checkPreview(ws, typos, 'def5678')).results[0]?.state).toBe('pass')
+  } finally {
+    fixed = false
+  }
+})
+
+test('the items of one look at a preview share what they read of it', async () => {
+  const ws = await loadWorkspace(dir)
+  const reads = async (items: string[]) => {
+    typoAsked.length = 0
+    const preview = await checkPreview(ws, { business: 'typo', asset: 'site', items, worktree: '/nowhere' } as RunRecord, 'abc1234')
+    expect(preview.results).toHaveLength(items.length)
+    return typoAsked.filter(path => path === '/old').length
+  }
+  const one = await reads(['seo/canonical-self'])
+  expect(one).toBeGreaterThan(0)
+  expect(await reads(['seo/canonical-self', 'seo/indexable'])).toBe(one)
 })
 
 test('a repo that only deploys production has no preview to wait for', async () => {

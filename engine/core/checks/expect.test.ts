@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { assertValue, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried } from './expect.ts'
+import { assertValue, bypassed, CHECK_HEADER, checkedSite, get, timed, turnedAway, VERCEL_BYPASS_HEADER, wasRetried, whyUnanswered } from './expect.ts'
 import { setEnv } from '../env/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 
@@ -102,6 +102,57 @@ describe("an asset's bypass secret", () => {
       'other/landing=',
       'other/api=',
     ])
+  })
+
+  test("a caller's credentials stop at a redirect to another origin, and don't come back on the way home", async () => {
+    const got: string[] = []
+    const hears = (who: string, to?: () => string) =>
+      loopback({
+        fetch(request) {
+          const sent = ['authorization', 'cookie', 'x-plain'].filter(name => request.headers.has(name))
+          got.push(`${who}${new URL(request.url).pathname}: ${sent.join(' ')}`)
+          return new URL(request.url).pathname === '/end' || !to ? new Response('end') : Response.redirect(to(), 302)
+        },
+      })
+    const first: ReturnType<typeof loopback> = hears('first', () => `http://localhost:${middle.port}/`)
+    const middle: ReturnType<typeof loopback> = hears('middle', () => `http://localhost:${first.port}/end`)
+    const headers = { authorization: 'Bearer test', cookie: 'a=b', 'x-plain': '1' }
+    try {
+      for (const hosts of ['*', 'localhost']) {
+        const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: hosts })
+        try {
+          got.length = 0
+          expect(await (await get(`http://localhost:${first.port}/`, { headers })).text()).toBe('end')
+          expect(got).toEqual(['first/: authorization cookie x-plain', 'middle/: x-plain', 'first/end: x-plain'])
+        } finally {
+          restore()
+        }
+      }
+    } finally {
+      first.stop(true)
+      middle.stop(true)
+    }
+  })
+
+  test('a site without a secret that redirects to one with it was let in with that one: it counts for both addresses', async () => {
+    const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
+    const locked = loopback({ fetch: request => new Response('', { status: request.headers.has(CHECK_HEADER) ? 200 : 403 }) })
+    const outer = loopback({ fetch: () => Response.redirect(`http://localhost:${locked.port}/`, 302) })
+    try {
+      checkedSite(`http://localhost:${locked.port}/`, 'locked-site-secret')
+      checkedSite(`http://localhost:${outer.port}/`)
+      const address = `http://localhost:${outer.port}/`
+      expect(bypassed(address)).toBe(false)
+      expect((await get(address)).status).toBe(200)
+      expect(bypassed(address)).toBe(true)
+      expect(bypassed(`${address}other`)).toBe(false)
+      await (await get(`${address}shop/`)).body?.cancel()
+      expect(bypassed(`${address}shop`)).toBe(true)
+    } finally {
+      restore()
+      locked.stop(true)
+      outer.stop(true)
+    }
   })
 
   test("each site gets its own asset's secret, never another site's; a site without one gets none", async () => {
@@ -276,4 +327,86 @@ describe('politeness to a checked site', () => {
     expect(turnedAway(new Response('', { status: 404 }))).toBe(false)
     expect(turnedAway(new Response('', { status: 200, headers: { 'x-vercel-mitigated': 'challenge' } }))).toBe(false)
   })
+})
+
+describe('a request its caller gives up', () => {
+  const asked: string[] = []
+  const site = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    async fetch(request) {
+      const { pathname } = new URL(request.url)
+      asked.push(pathname)
+      if (pathname === '/hangs') await new Promise(() => undefined)
+      if (pathname === '/slow') await Bun.sleep(700)
+      if (pathname === '/challenge') return new Response('', { status: 403, headers: { 'x-vercel-mitigated': 'challenge' } })
+      if (pathname === '/body') return new Response(new ReadableStream({ start: body => body.enqueue(new TextEncoder().encode('a')) }))
+      return new Response('ok')
+    },
+  })
+  const at = (path: string) => `http://127.0.0.1:${site.port}${path}`
+  afterAll(() => site.stop(true))
+  /** Gives up after 100 ms: how the request ended, and after how long. */
+  const givenUp = async (ask: (signal: AbortSignal) => Promise<unknown>) => {
+    const up = new AbortController()
+    setTimeout(() => up.abort(new Error('given up')), 100)
+    const started = performance.now()
+    const error = await ask(up.signal).then(
+      () => undefined,
+      (why: unknown) => why,
+    )
+    return { said: (error as Error | undefined)?.message, why: whyUnanswered(error), soon: performance.now() - started < 500 }
+  }
+
+  test("it ends at once, its body too, and that is not the site's silence", async () => {
+    const ended = { said: 'given up', why: undefined, soon: true }
+    expect(await givenUp(signal => get(at('/hangs'), { signal }))).toEqual(ended)
+    expect(await givenUp(async signal => (await get(at('/body'), { signal })).text())).toEqual(ended)
+    // a site that doesn't answer is unavailable still, whatever signal came along
+    const gone = Bun.serve({ port: 0, hostname: '127.0.0.1', fetch: () => new Response() })
+    const { port } = gone
+    await gone.stop(true)
+    const error = await get(`http://127.0.0.1:${port}/`, { signal: new AbortController().signal }).catch((why: unknown) => why)
+    expect(whyUnanswered(error)).toBe('unavailable')
+  })
+
+  test('it ends in the wait before a site that turned it away is asked again', async () => {
+    const restore = setEnv({ STANDARDS_RETRY_MS: '4000' })
+    try {
+      checkedSite(at('/'))
+      asked.length = 0
+      expect(await givenUp(signal => get(at('/challenge'), { signal }))).toEqual({ said: 'given up', why: undefined, soon: true })
+      expect(asked).toEqual(['/challenge'])
+    } finally {
+      restore()
+    }
+  })
+
+  test('one that waits for its turn at the site leaves the queue, and is never sent', async () => {
+    const restore = setEnv({ STANDARDS_PER_SITE: '1', STANDARDS_SITE_GAP_MS: '0' })
+    try {
+      checkedSite(at('/'))
+      asked.length = 0
+      const first = get(at('/slow'))
+      const second = givenUp(signal => get(at('/never'), { signal }))
+      const third = get(at('/third'))
+      expect(await second).toEqual({ said: 'given up', why: undefined, soon: true })
+      expect([(await first).status, (await third).status, asked]).toEqual([200, 200, ['/slow', '/third']])
+      // its turn went to the one behind it, and came back: the site takes one more
+      expect((await get(at('/fourth'))).status).toBe(200)
+      // given up before it asked
+      await expect(get(at('/never'), { signal: AbortSignal.abort(new Error('before')) })).rejects.toThrow('before')
+      // and while it waits for the gap between two requests
+      const gap = setEnv({ STANDARDS_SITE_GAP_MS: '5000' })
+      try {
+        await get(at('/fifth'))
+        expect(await givenUp(signal => get(at('/never'), { signal }))).toEqual({ said: 'given up', why: undefined, soon: true })
+      } finally {
+        gap()
+      }
+      expect(asked).not.toContain('/never')
+    } finally {
+      restore()
+    }
+  }, 20_000)
 })

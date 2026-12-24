@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import type { Cell } from '../checks/index.ts'
 import { judgeBin } from '../judge/index.ts'
+import { hostEnv, ownBun, withoutTokens } from '../env/index.ts'
 import { reviewableDiff, run } from '../shell/index.ts'
 import { expandHome, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { ReviewInput, reviewFile, toolName } from './mcp.ts'
@@ -125,14 +126,11 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
 
   // outside the run's folder: the reviewer mustn't reach the worker's transcript or context note by a relative path
   const base = join(await mkdtemp(join(tmpdir(), 'standards-review-')), 'base')
-  const added = await run(['git', 'worktree', 'add', '--detach', base, record.base_sha], checkout)
+  const added = await run(['git', 'worktree', 'add', '--detach', '--end-of-options', base, record.base_sha], checkout, options.signal)
   if (!added.ok) return failed(`git worktree add: ${added.stderr.trim()}`)
   await unlink(reviewFile(ws.dir, record.id)).catch(() => {})
-  const mcp = JSON.stringify({
-    mcpServers: {
-      standards: { type: 'stdio', command: process.execPath, args: [CLI, 'mcp', '--run', record.id, '--role', 'reviewer', '--workspace', ws.dir] },
-    },
-  })
+  const [command, ...args] = ownBun(CLI, 'mcp', '--run', record.id, '--role', 'reviewer', '--workspace', ws.dir)
+  const mcp = JSON.stringify({ mcpServers: { standards: { type: 'stdio', command, args } } })
   let cost: number | undefined
   let tail: string | undefined
   try {
@@ -151,8 +149,8 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
         // steer it
         extraArgs: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--restricted', '--max-budget-usd', String(worker.max_cost_usd / 2)],
       }),
-      // an `@path` in the diff stays text
-      env: cleanEnv(process.env, { profile: resolve(expandHome(worker.profile)), extra: { CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' } }),
+      // it only reads, so it gets no token; an `@path` in the diff stays text
+      env: cleanEnv(withoutTokens(hostEnv()), { profile: resolve(expandHome(worker.profile)), extra: { CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' } }),
       cwd: base,
     })
     const stop = () => void proc.stop()

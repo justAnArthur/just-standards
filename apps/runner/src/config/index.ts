@@ -1,7 +1,8 @@
 // The runner's files in its config dir: config.json (the machine's token, mode 600) and state.json (the last heartbeat).
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { privateFolder } from '../machine/index.ts'
 
 export const Config = z.object({
   /** The web app this machine is paired with. */
@@ -13,7 +14,8 @@ export const Config = z.object({
   owner: z.string().min(1),
   /**
    * Fix runs may skip Claude Code's permission prompts when their preset says so. Only `just-standards-runner bypass on`
-   * on this machine sets it: the web app alone can't make a run unchecked here.
+   * on this machine sets it. Without it whoever controls the web app still puts text into a fix's prompt and answers its questions, so
+   * can run commands in a fix of a marked repo (trust/index.ts); with it, nothing is asked.
    */
   allowBypass: z.boolean().optional(),
   /** The machine's name, as shown in the web app. */
@@ -33,6 +35,8 @@ export type State = z.infer<typeof State>
 
 export const configPath = (dir: string) => join(dir, 'config.json')
 export const statePath = (dir: string) => join(dir, 'state.json')
+/** What is marked as trusted on this computer (trust/index.ts). */
+export const trustedPath = (dir: string) => join(dir, 'trusted.json')
 export const logPath = (dir: string) => join(dir, 'runner.log')
 
 /** The saved config; undefined when this machine isn't connected. A damaged file is an error naming it. */
@@ -61,7 +65,13 @@ export async function writeState(dir: string, state: State): Promise<void> {
   await writePrivate(statePath(dir), state)
 }
 
-async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T | undefined> {
+/** The marks of trusted repos: kept apart from the connection, so pairing again or disconnecting doesn't touch them. */
+export const readTrustedFile = <T>(dir: string, schema: z.ZodType<T>) =>
+  readJson(trustedPath(dir), schema, 'delete it and mark your repos again with `just-standards-runner trust`')
+
+export const writeTrustedFile = (dir: string, value: unknown) => writePrivate(trustedPath(dir), value)
+
+async function readJson<T>(path: string, schema: z.ZodType<T>, how = 'run `just-standards-runner connect` again'): Promise<T | undefined> {
   let text: string
   try {
     text = await readFile(path, 'utf8')
@@ -70,7 +80,7 @@ async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T | unde
     throw error
   }
   const parsed = schema.safeParse(safeJson(text))
-  if (!parsed.success) throw new Error(`${path} is damaged; run \`just-standards-runner connect\` again`)
+  if (!parsed.success) throw new Error(`${path} is damaged; ${how}`)
   return parsed.data
 }
 
@@ -84,9 +94,7 @@ function safeJson(text: string): unknown {
 
 async function writePrivate(path: string, value: unknown): Promise<void> {
   const dir = join(path, '..')
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  // mkdir's mode applies only when it creates the dir; one made earlier (or by hand) is made private too.
-  await chmod(dir, 0o700)
+  await privateFolder(dir)
   // Written beside it, then renamed over it: a crash midway never leaves half a token.
   const temp = `${path}.${process.pid}.tmp`
   await writeFile(temp, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })

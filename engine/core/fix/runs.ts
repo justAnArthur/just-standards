@@ -59,19 +59,23 @@ async function defaultBranch(checkout: string) {
   return found.stdout.trim()
 }
 
-/** `<checkout>/.worktrees/std-<item>` on `standards/<item>`, fresh from origin's default branch; `-2`, `-3`… when taken. */
-export async function createWorktree(checkout: string, itemId: string) {
+/**
+ * `<checkout>/.worktrees/std-<item>` on `standards/<item>`, fresh from origin's default branch; `-2`, `-3`… when taken. With
+ * `commit`, from that one: the caller has seen whose it is, and origin may have moved on or lead elsewhere since. `signal`
+ * stops it, what it downloads included.
+ */
+export async function createWorktree(checkout: string, itemId: string, commit?: string, signal?: AbortSignal) {
   if (!existsSync(checkout)) throw new RunError(`${checkout} does not exist`)
-  const fetched = await run(['git', 'fetch', 'origin'], checkout)
+  const fetched = await run(['git', 'fetch', 'origin'], checkout, signal)
   if (!fetched.ok) throw new RunError(`git fetch origin in ${checkout}: ${fetched.stderr}`)
-  const base = await defaultBranch(checkout)
+  const base = commit ?? (await defaultBranch(checkout))
   for (let n = 1; ; n++) {
     const name = n === 1 ? itemId : `${itemId}-${n}`
     const branch = `standards/${name}`
     const worktree = join(checkout, '.worktrees', `std-${name}`)
     const refs = await run(['git', 'for-each-ref', `refs/heads/${branch}`, `refs/remotes/origin/${branch}`], checkout)
     if (existsSync(worktree) || refs.stdout.trim()) continue
-    const added = await run(['git', 'worktree', 'add', '--no-track', '-b', branch, worktree, base], checkout)
+    const added = await run(['git', 'worktree', 'add', '--no-track', '-b', branch, '--end-of-options', worktree, base], checkout, signal)
     if (!added.ok) throw new RunError(`git worktree add ${worktree}: ${added.stderr}`)
     return { branch, worktree }
   }
@@ -85,7 +89,7 @@ async function cleanUp(record: RunRecord) {
     : await run(['git', 'worktree', 'prune'], checkout)
   if (!removed.ok) return removed.stderr
   // Squash and rebase merges leave the branch unmerged as far as git knows, so -D.
-  if (record.pr?.state === 'merged') await run(['git', 'branch', '-D', record.branch], checkout)
+  if (record.pr?.state === 'merged') await run(['git', 'branch', '-D', '--end-of-options', record.branch], checkout)
 }
 
 /** The preview check, or a note saying why there is none: it must not stop a sync. */

@@ -21,7 +21,7 @@ function source(asset: Asset) {
         const file = Bun.file(join(root, path))
         return (await file.exists()) ? file.text() : undefined
       },
-      tracked: async (path: string) => (await run(['git', 'ls-files', '--error-unmatch', path], root)).ok,
+      tracked: async (path: string) => (await run(['git', 'ls-files', '--error-unmatch', '--', path], root)).ok,
       files: async () => (await run(['git', 'ls-files'], root)).stdout.split('\n').filter(Boolean),
     }
   }

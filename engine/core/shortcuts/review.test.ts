@@ -159,6 +159,9 @@ describe('standards review-pr', () => {
     return out.stdout.toString().trim()
   }
 
+  const userConfig = () => join(dir, 'gitconfig')
+  const user = (...args: string[]) => git(dir, 'config', '--file', userConfig(), ...args)
+
   const cli = (...args: string[]) => {
     const out = Bun.spawnSync(['bun', CLI, ...args], { cwd: checkout, env })
     return { code: out.exitCode, stdout: out.stdout.toString(), stderr: out.stderr.toString() }
@@ -215,7 +218,9 @@ describe('standards review-pr', () => {
     base = git(checkout, 'rev-parse', 'HEAD')
     // origin names acme/site, as a real checkout's would, and git reads it from the bare repo
     git(checkout, 'remote', 'set-url', 'origin', 'https://github.com/acme/site.git')
-    git(checkout, 'config', `url.${join(dir, 'origin.git')}.insteadOf`, 'https://github.com/acme/site.git')
+    // the user's own git config, never the checkout's, which would keep git from running there
+    await Bun.write(userConfig(), '')
+    user(`url.${join(dir, 'origin.git')}.insteadOf`, 'https://github.com/acme/site.git')
 
     const gh = join(dir, 'gh')
     await Bun.write(
@@ -238,7 +243,16 @@ else cat "${dir}/others.json"; fi
     )
     await chmod(gh, 0o755)
     await chmod(claude, 0o755)
-    env = { ...process.env, TMPDIR: temp, STANDARDS_GH_BIN: gh, STANDARDS_CLAUDE_BIN: claude, CLAUDE_CODE_OAUTH_TOKEN: 'test', GH_TOKEN: 'test-gh-token' }
+    env = {
+      ...process.env,
+      TMPDIR: temp,
+      STANDARDS_GH_BIN: gh,
+      STANDARDS_CLAUDE_BIN: claude,
+      CLAUDE_CODE_OAUTH_TOKEN: 'test',
+      GH_TOKEN: 'test-gh-token',
+      GIT_CONFIG_GLOBAL: userConfig(),
+      HTTPS_PROXY: 'http://127.0.0.1:9',
+    }
   })
   afterAll(() => rm(dir, { recursive: true, force: true }))
 
@@ -388,6 +402,24 @@ else cat "${dir}/others.json"; fi
     expect([garbled.code, garbled.stderr]).toEqual([2, expect.stringContaining("the refuter failed: its answer can't be read")])
   })
 
+  test('a remote named like an option is never handed to git', async () => {
+    const [ran, program] = [join(dir, 'upload-pack-ran'), join(dir, 'upload-pack.sh')]
+    await Bun.write(program, `#!/bin/sh\ntouch ${ran}\nexit 1\n`)
+    await chmod(program, 0o755)
+    const url = git(checkout, 'config', 'remote.origin.url')
+    git(checkout, 'config', '--remove-section', 'remote.origin')
+    // the checkout's own config may not hold such a remote at all, so it is in the user's ~/.gitconfig
+    const [home, before] = [join(dir, 'home-option'), env.HOME]
+    await mkdir(home)
+    await Bun.write(join(home, '.gitconfig'), `[remote "--upload-pack=${program}"]\n\turl = ${url}\n`)
+    env.HOME = home
+    const out = review()
+    env.HOME = before
+    git(checkout, 'remote', 'add', 'origin', url)
+    expect([out.code, out.stderr]).toEqual([2, expect.stringContaining('no remote of')])
+    expect(await Bun.file(ran).exists()).toBe(false)
+  })
+
   test('junk: a checkout of another repo, or a bad flag, is refused (2) before any judge runs', async () => {
     const other = cli('review-pr', 'acme/other', '7')
     expect(other.code).toBe(2)
@@ -420,7 +452,7 @@ else cat "${dir}/others.json"; fi
     await Bun.write(join(dir, 'smudge'), script)
     for (const path of [join(checkout, '.git/hooks/post-checkout'), join(checkout, '.git/hooks/reference-transaction'), join(dir, 'smudge')])
       await chmod(path, 0o755)
-    git(checkout, 'config', 'filter.lfs.smudge', join(dir, 'smudge'))
+    user('filter.lfs.smudge', join(dir, 'smudge'))
     try {
       await answer({ findings: [] })
       expect(review().code).toBe(0)
@@ -428,7 +460,7 @@ else cat "${dir}/others.json"; fi
       expect(git(checkout, 'worktree', 'list').split('\n')).toHaveLength(1)
     } finally {
       await rm(join(checkout, '.git/hooks'), { recursive: true, force: true })
-      git(checkout, 'config', '--unset', 'filter.lfs.smudge')
+      user('--unset', 'filter.lfs.smudge')
     }
   })
 
@@ -553,12 +585,12 @@ else cat "${dir}/others.json"; fi
       'diff.upper.textconv': 'echo converted',
     }
     await Bun.write(join(checkout, '.git/info/attributes'), '*.ts diff=upper\n')
-    for (const [name, value] of Object.entries(settings)) git(checkout, 'config', name, value)
+    for (const [name, value] of Object.entries(settings)) user(name, value)
     try {
       await answer({ findings: [fallback] }, { verdicts: [verdict('F1', 'stands')] })
       expect(review()).toMatchObject({ code: 1, stdout: expect.stringContaining('[`lib/mail.ts:2`]') })
     } finally {
-      for (const name of Object.keys(settings)) git(checkout, 'config', '--unset', name)
+      for (const name of Object.keys(settings)) user('--unset', name)
       await rm(join(checkout, '.git/info/attributes'))
     }
   })

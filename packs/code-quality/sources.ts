@@ -3,7 +3,7 @@
 
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { env, hostEnv } from 'just-standards/sdk'
+import { run, which } from 'just-standards/sdk'
 
 export const SOURCE = /\.[cm]?[jt]sx?$/
 export const TS = /\.[cm]?tsx?$/
@@ -15,8 +15,8 @@ export const isOwnSource = (path: string) => SOURCE.test(path) && !GENERATED.tes
 
 /** The tracked files in `dir`, relative to it. */
 export async function trackedIn(dir: string) {
-  const listed = Bun.spawnSync(['git', 'ls-files'], { cwd: dir, env: hostEnv() })
-  return listed.stdout.toString().split('\n').filter(Boolean)
+  const listed = await run(['git', 'ls-files'], dir)
+  return listed.stdout.split('\n').filter(Boolean)
 }
 
 /** Folders by how many of the paths they hold, the most first: `src/lib/ (40), app/ (3)`. */
@@ -43,7 +43,7 @@ export function binary(name: string, from: string, top: string) {
     if (existsSync(bin)) return bin
     if (at === top || at === dirname(at)) break
   }
-  return Bun.which(name, { PATH: env().PATH }) ?? undefined
+  return which(name) ?? undefined
 }
 
 /** A rule's severity from a config: 2 (error), 1 (warn) or 0 (off), from `"error"`, `2`, `["error", {…}]`. */

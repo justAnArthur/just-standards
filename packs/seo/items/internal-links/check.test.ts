@@ -1,6 +1,10 @@
 import { afterAll, expect, test } from 'bun:test'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { html, site } from 'just-standards/sdk/testing/web'
 import internalLinks, { MISSING } from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const links = (...hrefs: string[]) => hrefs.map(href => `<a href="${href}">x</a>`).join('')
 const redirect = (to: string) => () => new Response(null, { status: 301, headers: { location: to } })
@@ -53,7 +57,7 @@ test('names 404s, 500s and loops, with the page that links them; reports chains 
   expect(outcome.evidence).toContain('/loop redirects 10 times or in a loop (on /)')
   expect(outcome.evidence).toContain('(8 of 8 internal links on 2 pages checked)')
   expect(outcome.evidence).toContain('to improve: 1 links through a chain of redirects: /chain → /chain-2 → /a (on /)')
-  expect(outcome.evidence).toContain('1 answered 401 to the checker (a login or a firewall), not judged: /account')
+  expect(outcome.evidence).toContain('; not judged: 1 of 8 links answered 401, a login or a firewall: /account (on /); to improve:')
   expect(outcome.evidence).not.toContain('/jobs')
 })
 
@@ -61,6 +65,54 @@ test('junk: a catch-all route answering 200 for every path fails', async () => {
   const outcome = await internalLinks({ ...lonely.ctx(), asset: { id: 'site', kind: 'website', url: `http://localhost:${soft.port}` } })
   expect(outcome.state).toBe('fail')
   expect(outcome.evidence).toContain(`/${MISSING} answers 200: a page that doesn't exist looks alive`)
+})
+
+test('links behind a login are for a person, who is told which; most links behind one is a site that shut the checker out', async () => {
+  const of = async (open: number, shut: number, missing?: () => Response) => {
+    const paths = (name: string, count: number) => Array.from({ length: count }, (_, i) => `/${name}-${i}`)
+    const gated = site(
+      {
+        '/': html('', links(...paths('open', open), ...paths('account', shut))),
+        ...Object.fromEntries(paths('open', open).map(path => [path, html('', '')])),
+        ...Object.fromEntries(paths('account', shut).map(path => [path, () => new Response('sign in', { status: 401 })])),
+        ...(missing ? { [`/${MISSING}`]: missing } : {}),
+      },
+      ['/'],
+    )
+    try {
+      return await internalLinks(gated.ctx())
+    } finally {
+      gated.server.stop(true)
+    }
+  }
+  const healthy = await of(12, 1)
+  expect(healthy.state).toBe('manual')
+  expect(healthy.evidence).toStartWith(
+    'sign in and check where these lead: 1 of 13 links answered 401, a login or a firewall: /account-0 (on /); no other link answers',
+  )
+  expect(healthy.evidence).not.toContain('to improve')
+  for (const outcome of [await of(1, 29), await of(0, 1)]) expect([outcome.state, outcome.reason]).toEqual(['error', 'refused'])
+  const blind = await of(12, 1, () => new Response('boom', { status: 500 }))
+  expect([blind.state, blind.reason]).toEqual(['error', 'unavailable'])
+})
+
+test("junk: a page that doesn't exist must answer 404 or 410 for links to pass: an error, a refusal or no answer tells nothing", async () => {
+  const answers: [() => Response, string, string | undefined][] = [
+    [() => new Response('gone', { status: 410 }), 'pass', undefined],
+    [() => new Response('boom', { status: 500 }), 'error', 'unavailable'],
+    [() => new Response('no', { status: 403 }), 'error', 'refused'],
+    [() => new Response('no', { status: 400 }), 'error', undefined],
+    [() => new Response(null, { status: 302, headers: { location: 'https://elsewhere.test/' } }), 'error', undefined],
+  ]
+  for (const [answer, state, reason] of answers) {
+    const odd = site({ '/': html('', links('/a')), '/a': html('', ''), [`/${MISSING}`]: answer }, ['/'])
+    try {
+      const outcome = await internalLinks(odd.ctx())
+      expect([outcome.state, outcome.reason]).toEqual([state, reason] as [typeof outcome.state, typeof outcome.reason])
+    } finally {
+      odd.server.stop(true)
+    }
+  }
 })
 
 test('a page without internal links is not applicable, not a pass', async () => {

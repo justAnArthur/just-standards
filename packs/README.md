@@ -10,14 +10,14 @@ my-standards/
   package.json                     devDependencies: just-standards (types and tests), typescript, @types/bun
   packs/
     <pack>/
-      pack.yml                     id, version, title, description, area, items, changelog
+      pack.yml                     id (the folder's name), version, title, description, area, items, changelog
       sources.lock.json            what `standards sources` last read of each URL the pack's items cite
       notes.md                     what a fixer should know about code this pack applies to (optional)
       <helper>.ts                  code shared by this pack's items (optional)
       items/<item>/
         item.yml                   the standard: why, basis, group, tags, severity, strength, scope, stacks, runs_on, cost, interval, settings, check
         recipe.md                  how a worker fixes it (packs/RECIPE.md)
-        check.ts                   for `kind: script` or a browser `script`
+        check.ts                   for `kind: script` or a browser `script` (`runs_repo_code: true` when it runs the repo's own programs)
         check.test.ts              tests, with a fixture the check must fail
 ```
 
@@ -71,7 +71,7 @@ history: false                    # true when its check reads the repo's git his
 
 What a ratchet item must and mustn't do:
 - **Its check is a script that fails only through its findings.** A fail whose findings the baseline covers becomes a pass. A fail that names no findings stays a fail.
-- **It needs a local checkout whose default branch is fetched** (`origin/HEAD`). In CI, `actions/checkout` sets neither: fetch the default branch and run `git remote set-head origin <branch>`, or the cell is an error.
+- **It needs a local checkout whose default branch is fetched** (`origin/HEAD`). In CI, `actions/checkout` sets neither: fetch the default branch and run `git remote set-head origin <branch>`, or the cell is an error. Git also runs only in a checkout whose own config is plain: of what `actions/checkout` saves there with its token (`persist-credentials`, on by default) only the shape it writes today is allowed, and `persist-credentials: false` keeps the token out of the checkout. The rule reduces what a checkout's own settings can do, no more: run checks only in a checkout you or your CI made.
 - **Findings are counted by path.** Debt moved to a renamed file is new under its new path, so a rename and its baseline entry land on the default branch apart from new work.
 - **Each item's first entry may hold anything.** An item already in the default branch's baseline is held to it.
 
@@ -192,7 +192,7 @@ basis:
 | Field | Values | Says |
 |---|---|---|
 | `runs_on` | `anonymous`, `site`, `source` | `anonymous`: on a scan of any URL; `site`: only on a saved site (a quota such as PageSpeed's, a rate limit such as the Observatory's, or probes the owner must allow, as `intrusive` items are); `source`: only with the site's repo |
-| `cost` | `free`, `model` | `model`: its check asks a model (an `ai` check, or a script that imports `ai` from `just-standards/sdk`), so it runs within the AI budget |
+| `cost` | `free`, `model` | `model`: its check asks a model (an `ai` check, or a script that imports `ai` from `just-standards/sdk`), so it runs within the AI budget (a scan's, or `STANDARDS_AI_RUN_USD` in `standards check`) |
 | `level` | `repo`, `app` | only on items that read the repo: `repo` runs once per repo and shows on every site of it; `app` runs on each site's app folder (`perApp`, `above`), so three apps in one monorepo get three results |
 | `interval` | `daily`, `weekly`, `monthly` | how long a result stays fresh before the watch re-checks it; an owner can override it per site |
 
@@ -301,7 +301,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/next` | Next.js apps in a checkout: `perApp`, `nextApps`, `versionOf`, `atLeast`, `grep`, `codeLines`, `configText`… |
 | `just-standards/sdk/payload` | Payload apps: `perPayloadApp`, `perPayloadAppOrNa` (`na` when no app applies), `PayloadApp`, `codeOf`, `callArgs` (the `{…}` argument of each call to a function) |
 | `just-standards/sdk/secrets` | Config and example values: `placeholder` (a blank to fill by its whole shape, never by a word inside a random run), `literal` (a shell default read as its value), `urlPasswords` and `realPassword` (a URL's password and whether it may be real), `reservedHost`, `placeholderHost`, `madeUpPassword`; `credentialsIn` (what on a line looks like a secret, by rule id, never the value), `passwordUrls`, `entropy` |
-| `just-standards/sdk/lockfiles` | The versions a lockfile pins, without installing: `parseLockfile`, `readLockfile`, `lockfilesFor`, `lockfilesOf`, `LOCKFILES`, `markDev`; the package.json files asking for them: `manifestsOf`, `productionRoots` |
+| `just-standards/sdk/lockfiles` | The versions a lockfile pins, without installing: `parseLockfile`, `readLockfile`, `directVersions`, `readDirect` (the version a manifest itself gets), `lockfilesFor`, `lockfilesOf`, `LOCKFILES`, `markDev`; the package.json files asking for them: `manifestsOf`, `productionRoots` |
 | `just-standards/sdk/site` | A website's pages: `homePage(ctx)` (the home page's response, or the error to return), `isHome`, `anchorsOf` (every `<a href>` as written, in or out of the footer), `imagesOf` (`img` and `picture` sources, with the link each sits in), `srcsetUrls` (every URL a `srcset` names, parsed as the HTML standard does), `pool`; evidence: `some`, `short`, `tail`, `decoded` |
 | `just-standards/sdk/links` | Legal and contact links by language: `legalLinks`, `linksOf`, `langOf`, `reachable`, `PRIVACY`, `TERMS`… |
 | `just-standards/sdk/legal` | A site's legal pages, for any jurisdiction's pack: `readLegalPage`, `baselineOf` (a real page, not a soft 404), `matchIn` and `reads` (patterns per language), `legalNames`, `operatorNames`, `companyIds`, `validId`, `validVat`, `vatCandidate`, `emailsOf` (an e-mail address as written, in brackets against harvesters or behind Cloudflare's protection) and `cfDecode` (a Cloudflare-protected address), `readLanguage` (a page's language, its declared one unless the text plainly reads as the one its link expects), `rendersInBrowser` (an app shell or bot challenge, not a page to read)… |
@@ -309,7 +309,7 @@ Everything a check needs, behind one stable name. When a source loads, the engin
 | `just-standards/sdk/pages` | Finding a site's FAQ and pricing pages: `findPages`, `jsonLdOf` |
 | `just-standards/sdk/seo` | The crawl's HTML pages: `htmlPages` (and `isHome`, `pool`, `some` from `site`) |
 | `just-standards/sdk/probe` | For a browser `probe`: `closeBanner(page)` (the cookie banner out of the way), `scrollThrough(page)` (lazy content loaded) |
-| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`); `scopeRegistries(npmrc)`, `scopedLatest(name, registry, token)` and `Unreadable`: a scope's private registry (GitHub Packages with `GH_TOKEN`) |
+| `just-standards/sdk/npm` | `npmLatest(name)`: a package's latest version on the npm registry (`STANDARDS_NPM_REGISTRY`); `scopeRegistries(npmrc)`, `scopedLatest(name, registry, token)` and `Unreadable`: a scope's private registry (the token goes to GitHub Packages alone; any other is asked without one) |
 | `just-standards/sdk/image` | `imageSize(bytes)`: format and pixel size from the header |
 | `just-standards/sdk/firewall` | `challenged(response)`: a bot challenge or rate limit instead of the page |
 | `just-standards/sdk/tools` | Hosted tools a call to action hands a visitor to: `toolOf(url)` (`booking`, `checkout`, `form`, or undefined, by the host or a parent domain of it), `TOOL_HOSTS` (the hosts by kind), `ToolKind` |
@@ -345,6 +345,8 @@ The value comes from `STANDARDS_SECRET_<NAME>` in the environment of `standards 
 
 It goes only to its own asset's origin (with and without `www.`), and to that site's preview when a fix is checked, through `get` and the browser's page loads, never to another host: not another checked site, PageSpeed, W3C Nu, npm, GitHub or a third party the page loads. A redirect to another origin goes out without it, and so do the browser's subresources (scripts, images), whose redirects it can't see before they are followed. The engine keeps it from every program it starts: a checked repo's tools get `toolEnv` (no tokens at all), git and gh `hostEnv` (no secret, no registry or API key), and the AI judge only its sign-in.
 
+A scan of one URL sends it with `standards scan <url> --check-bypass`, which reads the value from `STANDARDS_SECRET_CHECK_BYPASS` and from nowhere else: never from the command line, and never unasked, so a secret left in the environment reaches no site you merely scan. It goes to the scanned site's host, with and without `www.`, over HTTPS only. There the browser's files and calls to the site carry it too, each request by itself and no redirect after it. What the site answers is read with the secret blanked, and any 12 characters of it in a row; a page that shows its visitors their request headers isn't read in the browser nor pictured. Only an encoded copy (base64, say), or one drawn without page text (a canvas, an image, a stylesheet's `content`, a closed shadow root), or split over several fields, isn't recognized. Nothing with the secret in its address is asked for, and nothing with it in a header or a body is sent to another host, unless a page the site opens itself does it, or a worker, a prerender rule, a WebSocket to another host, or a body too big for Chromium to show: a site that hands the secret on that way gives it away itself. A service worker isn't installed on such a scan, and the site's own WebSockets stay open and silent. The value must be 16 to 256 letters, digits, dots, dashes, tildes or underscores.
+
 Each site owner sets their own value, and holds the key to their own site only. Make one of 32 letters and digits (the settings' **Generate** button, or `openssl rand -hex 16`). To let the checker through on Vercel, in the project's **Firewall** tab add a **Custom Rule**:
 
 - **If** `Request Header` `x-standards-check` `Equals` the site's secret,
@@ -368,7 +370,7 @@ In the workspace, `packs.yml`:
   path: ~/Projects/my-standards                  # a local checkout, used as it is (for developing a source)
 ```
 
-`standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments.
+`standards packs` lists every loaded pack with its source, and `standards validate` checks recipes, `requires` and imports across all of them. A workspace's own `packs/` folder still loads last and may replace any pack, for local experiments. A pack's folder is named by its `id`: a `pack.yml` with another id is refused, wherever it is. A source may not be called `built-in` or `workspace`. A source's `aliases` name only keys of its own: not a key in a pack the built-in packs or another source supply, nor one an item of theirs has or already lists as an alias. Renaming or retiring the source's own pack (`aliases: [old-pack/item]`) is fine, and a source may supply a retired pack id, but none of its items may have a key that an item of another origin lists as an old key.
 
 ## How a fix is judged
 

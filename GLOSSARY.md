@@ -60,6 +60,20 @@ _Avoid_: redirect, legacy id
 How an **Item** is measured on an **Asset**, ending in pass (met), fail (not met), manual (a person must look), error or not applicable, with evidence.
 _Avoid_: test, audit, probe
 
+**Partial scan**:
+A scan that runs only some **Items**, named or by their interval, with what decides their results. Each has the result a full scan
+would give it.
+_Avoid_: quick scan, incremental scan
+
+**Coverage**:
+What a result that isn't one full scan says of itself: when each **Item** in it was checked, at which version, and which items of the
+standard aren't in it.
+_Avoid_: scope (an item's), completeness
+
+**Bypass secret**:
+What a **Site**'s owner gave their firewall to let the checker through for. It goes to that site alone, and into no result.
+_Avoid_: token, key, pass (a check's state)
+
 **Couldn't measure**:
 A **Check** that ended in error: nothing was read to say met or not met. Where the engine knows why, it says so in a reason: budget (AI checks paused), refused (the host turned the checker away), unavailable (the site didn't serve the page), prerequisite (something the check needs is missing on our side) or error (the check itself failed).
 _Avoid_: failed, broken (for the site)

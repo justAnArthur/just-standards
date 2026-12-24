@@ -1,20 +1,36 @@
 // The one reader of the environment: every variable just-standards and its packs read, with its default.
+import { devNull } from 'node:os'
+import { delimiter, isAbsolute } from 'node:path'
 import { z } from 'zod'
 
 const url = (fallback: string) => z.url().default(fallback)
 const ms = (fallback: number) => z.coerce.number().int().nonnegative().default(fallback)
 
+/**
+ * PATH without its relative and empty entries, which name folders of whatever a program is started in: a checked repo's
+ * `./node_modules/.bin/git`. With none left it names no folder, since an empty PATH is the current one to a shell.
+ */
+const SearchPath = z
+  .string()
+  .default('')
+  .transform(path => path.split(delimiter).filter(isAbsolute).join(delimiter) || devNull)
+
 export const Env = z.object({
   /** Where the CLI finds its workspace; the current directory when unset. */
   STANDARDS_WORKSPACE: z.string().optional(),
 
-  /** Where programs are looked up: checks that run a repo's tools (eslint, tsc) search it. */
-  PATH: z.string().default(''),
+  /** Where programs are looked up, by the engine and by a checked repo's tools (eslint, tsc): absolute entries only. */
+  PATH: SearchPath,
 
   /** Programs, when they aren't on PATH under their usual name. */
   STANDARDS_GH_BIN: z.string().default('gh'),
   STANDARDS_CLAUDE_BIN: z.string().default('claude'),
   STANDARDS_CHROMIUM: z.string().optional(),
+  /**
+   * `1` starts Chromium without its own sandbox. Only for a container that is itself the boundary (a VM or a sandbox of
+   * its own) and where Chromium's sandbox can't start, for want of user namespaces. Never set by the engine itself.
+   */
+  STANDARDS_CHROMIUM_NO_SANDBOX: z.enum(['0', '1']).default('0'),
   STANDARDS_VNU_JAR: z.string().optional(),
   PLAYWRIGHT_BROWSERS_PATH: z.string().optional(),
   /** Where Playwright keeps its browsers by default, per platform. */
@@ -42,11 +58,15 @@ export const Env = z.object({
   STANDARDS_AI_DAILY_USD: z.coerce.number().nonnegative().optional(),
   STANDARDS_AI_LEDGER: z.string().optional(),
   /**
-   * A budget (USD) for this run alone, with no day: the share of the day's budget a web scan reserved for its engine.
-   * Set, it is used instead of the daily budget.
+   * A budget (USD) for this run alone, with no day: the share of the day's budget a web scan reserved for its engine,
+   * used instead of the daily budget when set. `standards check` keeps to it too, one budget for the whole command; 0 (or
+   * an empty value) asks no judge. Unset, `standards check` has no limit. No other command reads it.
    */
   STANDARDS_AI_RUN_USD: z.coerce.number().nonnegative().optional(),
-  /** What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. */
+  /**
+   * What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. It
+   * is a Haiku call's: in `standards check`, where each item keeps its model, Sonnet holds 5 times it, Opus 10, any other 20.
+   */
   STANDARDS_AI_CALL_USD: z.coerce.number().positive().default(0.02),
 
   /** Tuning. */
@@ -108,6 +128,8 @@ export const Env = z.object({
   BUN_INSTALL: z.string().optional(),
   PNPM_HOME: z.string().optional(),
   COREPACK_HOME: z.string().optional(),
+  /** `0` keeps corepack from downloading a package manager: a run that set it holds for what it starts. */
+  COREPACK_ENABLE_NETWORK: z.string().optional(),
   JAVA_HOME: z.string().optional(),
 })
 export type Env = z.infer<typeof Env>
@@ -117,6 +139,9 @@ export type Env = z.infer<typeof Env>
  * process runs. A wrong value fails here with the variable's name.
  */
 export const env = (): Env => Env.parse(process.env)
+
+/** Where `program` is on the cleaned PATH (`env().PATH`, no relative or empty entry), as `Bun.which` finds it. */
+export const which = (program: string, cwd?: string) => Bun.which(program, { PATH: env().PATH, ...(cwd ? { cwd } : {}) })
 
 /** The variables a checked repo's tools inherit: PATH and the few in `Env` a tool needs to run, nothing else. */
 export const TOOL_VARS = [
@@ -138,17 +163,54 @@ export const TOOL_VARS = [
   'BUN_INSTALL',
   'PNPM_HOME',
   'COREPACK_HOME',
+  'COREPACK_ENABLE_NETWORK',
   'JAVA_HOME',
 ] as const
 
+const PROXY_VARS = /^(https?_proxy|all_proxy|no_proxy)$/i
+
+const proxies = () => Object.entries(process.env).flatMap(([name, value]) => (value && PROXY_VARS.test(name) ? [{ name, value }] : []))
+
+/** An `@` in a proxy's address may carry a user, a password or a token, in whatever form. */
+const signsIn = ({ name, value }: { name: string; value: string }) => /proxy$/i.test(name) && value.includes('@')
+
+/**
+ * The proxy variables, so an install behind a proxy reaches the registry through it. One with a sign-in is left out:
+ * what gets these variables runs code anyone wrote.
+ */
+const proxyEnv = (): Record<string, string> => Object.fromEntries(proxies().flatMap(proxy => (signsIn(proxy) ? [] : [[proxy.name, proxy.value]])))
+
+/** What an install's record says of the proxy variables `toolEnv` leaves out, by name; undefined where it leaves out none. */
+export function proxyNote(): string | undefined {
+  const names = proxies().flatMap(proxy => (signsIn(proxy) ? [proxy.name] : []))
+  if (!names.length) return undefined
+  return `${names.join(', ')} ${names.length > 1 ? 'were left out: they hold' : 'was left out: it holds'} a sign-in, which a repo's programs don't get`
+}
+
 /**
  * The environment for a program from a checked repo (its linter config is code, an install runs lifecycle scripts):
- * the allowlisted variables, CI=1 so nothing prompts, then `extra`. The host's tokens never reach it.
+ * the allowlisted variables and `proxyEnv`, CI=1 so nothing prompts, then `extra`. The host's tokens never reach it.
  */
 export function toolEnv(extra: Record<string, string> = {}): Record<string, string> {
   const all = env()
   const kept = Object.fromEntries(TOOL_VARS.flatMap(name => (all[name] ? [[name, all[name]]] : [])))
-  return { ...kept, CI: '1', ...extra }
+  return { ...kept, ...proxyEnv(), CI: '1', ...extra }
+}
+
+/**
+ * Variables Chromium itself may need beside `toolEnv`'s: the time zone pages see, Fontconfig's files (Linux fonts),
+ * the library path of a Chromium installed outside the system's, and the setuid helper its sandbox starts through where
+ * there are no user namespaces.
+ */
+const BROWSER_VARS = /^(CHROME_DEVEL_SANDBOX|TZ|FONTCONFIG_FILE|FONTCONFIG_PATH|LD_LIBRARY_PATH)$/i
+
+/**
+ * The environment for Chromium, which loads pages anyone wrote: `toolEnv`'s and BROWSER_VARS, nothing else. Its proxy
+ * variables are used for the sites when the guard's isn't.
+ */
+export function browserEnv(): Record<string, string> {
+  const extra = Object.entries(process.env).flatMap(([name, value]) => (value && BROWSER_VARS.test(name) ? [[name, value]] : []))
+  return toolEnv(Object.fromEntries(extra))
 }
 
 /** The variable a workspace secret named `name` is read from before `secrets.yml`: `check-bypass` → STANDARDS_SECRET_CHECK_BYPASS. */
@@ -161,14 +223,45 @@ export const secretFromEnv = (name: string): string | undefined => process.env[s
  * Variables only the engine's own code may read: a registry or API token, a site's bypass secret. Never passed to a
  * program it starts, not even a host tool like git or gh (see `hostEnv`).
  */
-const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|PSI_KEY|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|STANDARDS_SECRET_.+)$/
+const ENGINE_ONLY = /^(NODE_AUTH_TOKEN|NPM_TOKEN|YARN_NPM_AUTH_TOKEN|BUN_AUTH_TOKEN|PSI_KEY|CLAUDE_CODE_OAUTH_TOKEN|ANTHROPIC_API_KEY|STANDARDS_SECRET_.+)$/
 
 /**
- * The environment for a host tool the engine trusts (git, gh, Chromium, ffprobe): the engine's own, without the
+ * The environment for a host tool the engine trusts (git, gh, the claude a check or a fix starts): the engine's own, without the
  * variables in ENGINE_ONLY. gh keeps GH_TOKEN. A program from a checked repo gets `toolEnv` instead.
  */
 export function hostEnv(): Record<string, string> {
-  return Object.fromEntries(Object.entries(process.env).flatMap(([name, value]) => (value === undefined || ENGINE_ONLY.test(name) ? [] : [[name, value]])))
+  return inherited(process.env, name => !ENGINE_ONLY.test(name))
+}
+
+/** Windows names it `Path` too. */
+const PATH_NAME = process.platform === 'win32' ? /^path$/i : /^PATH$/
+
+/** The variables of `environment` that `keeps` takes, for a program to inherit: PATH as `Env` reads it. */
+function inherited(environment: Record<string, string | undefined>, keeps: (name: string) => boolean): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(environment).flatMap(([name, value]) =>
+      value === undefined || !keeps(name) ? [] : [[name, PATH_NAME.test(name) ? SearchPath.parse(value) : value]],
+    ),
+  )
+}
+
+export { BUN_ALONE, ownBun } from './bun.ts'
+
+/** Every variable, for a file of the user's that names its own (`${NAME}` in an `.npmrc`). */
+export const allVars = (): Record<string, string | undefined> => process.env
+
+/** A GitHub or packages token, by its variable's name or by its issuer's format, in whatever variable it is. */
+const TOKEN_NAME = /^(GH|GITHUB)_(ENTERPRISE_)?TOKEN$|^(NODE_AUTH|NPM|YARN_NPM_AUTH|BUN_AUTH)_TOKEN$|_authToken$/i
+const TOKEN_VALUE = /\b(gh[pousr]_\w{20,}|github_pat_\w{20,}|npm_[A-Za-z0-9]{30,})/
+
+/** The variables of `environment` that hold a GitHub or packages token, by name. */
+export const tokenVars = (environment: Record<string, string | undefined> = process.env): string[] =>
+  Object.entries(environment).flatMap(([name, value]) => (value && (TOKEN_NAME.test(name) || TOKEN_VALUE.test(value)) ? [name] : []))
+
+/** `environment` without its GitHub and packages tokens. */
+export function withoutTokens(environment: Record<string, string | undefined> = process.env): Record<string, string> {
+  const held = new Set(tokenVars(environment))
+  return inherited(environment, name => !held.has(name))
 }
 
 /** What git needs to reach a remote over ssh or https, through gh's credential helper or a proxy. */

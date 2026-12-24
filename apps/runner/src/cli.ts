@@ -1,14 +1,32 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-install --config=/dev/null --no-env-file --tsconfig-override=/dev/null
+// The command is cli.sh beside this, which starts Bun away from the folder it is given in.
+import 'just-standards/started-in'
 // The runner's CLI: pairs this machine with the web app, keeps its heartbeat, and installs the opt-in service.
 import { hostname as osHostname, tmpdir } from 'node:os'
 import { parseArgs } from 'node:util'
 import pkg from '../package.json' with { type: 'json' }
 import { api, ApiError, Disconnected, type Fetch, type Platform } from './api/index.ts'
 import { clearConfig, configPath, logPath, readConfig, readState, writeConfig, writeState } from './config/index.ts'
-import { env, settings, tildify, type Settings } from './env/index.ts'
+import { env, expandHome, settings, tildify, type Settings } from './env/index.ts'
+import { ownBun, tokenVars, which, withoutTokens } from 'just-standards/env'
 import { bunExec, cleanLeftovers, type Exec, runCheckJob } from './checks/index.ts'
-import { bunGit, bunSpawn, type Git, runJob, type Spawn } from './jobs/index.ts'
-import { checkouts, profiles } from './machine/index.ts'
+import { cloneOf, copies, copiesOf, type Git, type Held, inUse, removeCopy, tidy, unpushed } from './git/index.ts'
+import {
+  commitOf,
+  type Gate,
+  gate,
+  inDefaultBranch,
+  type Known,
+  known,
+  readTrusted,
+  type Trusted,
+  trustPack,
+  trustRepo,
+  Unknown,
+  untrust,
+} from './trust/index.ts'
+import { bunGit, bunSpawn, runJob, type Spawn } from './jobs/index.ts'
+import { checkouts, printable, profiles } from './machine/index.ts'
 import {
   install,
   installedEnvironment,
@@ -35,14 +53,20 @@ export interface Deps {
   platform: NodeJS.Platform
   hostname: string
   uid: number
-  /** The program and script a service runs. */
-  bunPath: string
+  /** The runner's script, and the command a service runs it with. */
   cliPath: string
+  command: (script: string) => string[]
   /** How fix and check runs start `standards`, git and package managers. */
   spawn: Spawn
   git: Git
   exec: Exec
   which: (program: string) => string | null
+  /** Asks the person at the terminal, yes or no; no where nobody is there to ask. */
+  confirm: (question: string) => Promise<boolean>
+  /** The folder the command was given in. */
+  cwd: () => string
+  /** Starts this process over in its place with another environment, the same pid: it returns only where that isn't possible. */
+  restart: (env: Record<string, string>) => void
 }
 
 const defaults = (): Deps => ({
@@ -56,12 +80,19 @@ const defaults = (): Deps => ({
   platform: process.platform,
   hostname: osHostname(),
   uid: process.getuid?.() ?? 0,
-  bunPath: process.execPath,
+  command: script => ownBun(script),
   cliPath: import.meta.path,
   spawn: bunSpawn,
   git: bunGit,
   exec: bunExec,
-  which: program => Bun.which(program),
+  which: program => which(program),
+  confirm: async question => {
+    if (process.stdin.isTTY) return /^y(es)?$/i.test((prompt(`${question} [y/N]`) ?? '').trim())
+    console.error('This asks at a terminal, and there is none here.')
+    return false
+  },
+  cwd: () => process.cwd(),
+  restart: env => process.execve?.('/bin/sh', ownBun(import.meta.path, ...process.argv.slice(2)), env),
 })
 
 const help = `just-standards-runner ${version}: connects this machine to the just-standards web app.
@@ -73,6 +104,13 @@ Usage:
   just-standards-runner service install           run \`start\` in the background at login (launchd or systemd)
   just-standards-runner service uninstall         stop and remove the background service
   just-standards-runner service status            whether the background service is installed and running
+  just-standards-runner trust <owner/name>        let this repo's checks and fixes run on this computer, as you (none do until marked);
+                                                  in a checkout, without a name: that repo
+  just-standards-runner trust pack <owner/name>@<commit>
+                                                  let the packs of this repo run here, at this commit
+  just-standards-runner trust list                what is marked on this computer
+  just-standards-runner untrust [pack] <owner/name>
+                                                  take the mark off
   just-standards-runner bypass on|off|status      let presets that bypass permissions run unchecked on this machine (off by default)
   just-standards-runner disconnect                forget this machine's token (and remove the service)
 
@@ -108,6 +146,8 @@ export async function main(argv: string[], overrides: Partial<Deps> = {}): Promi
     if (command === 'start' && !sub) return await start(s, deps)
     if (command === 'status' && !sub) return await showStatus(s, deps)
     if (command === 'disconnect' && !sub) return await disconnect(s, deps)
+    if (command === 'trust' && rest.length <= (sub === 'pack' ? 1 : 0)) return await mark(sub, rest[0], s, deps)
+    if (command === 'untrust' && sub && rest.length === (sub === 'pack' ? 1 : 0)) return await unmark(sub, rest[0], s, deps)
     if (command === 'bypass' && rest.length === 0 && (sub === 'on' || sub === 'off' || sub === 'status')) return await bypass(sub, s, deps)
     if (command === 'service' && rest.length === 0 && (sub === 'install' || sub === 'uninstall' || sub === 'status')) return await serviceCommand(sub, s, deps)
   } catch (error) {
@@ -134,6 +174,114 @@ async function bypass(sub: 'on' | 'off' | 'status', s: Settings, deps: Deps): Pr
   )
   return 0
 }
+
+/** This machine's own gh sign-in, to ask GitHub about private repos with; undefined without one. */
+async function githubToken(deps: Deps): Promise<string | undefined> {
+  const asked = await deps.exec(['gh', 'auth', 'token'])
+  return asked.code === 0 ? asked.stdout.trim() || undefined : undefined
+}
+
+/** Marks a repo, or a pack source at a commit, as trusted on this computer, or lists the marks. Only a person here starts this. */
+async function mark(sub: string | undefined, what: string | undefined, s: Settings, deps: Deps): Promise<number> {
+  if (sub === 'list') {
+    const { repos, packs } = await readTrusted(s.configDir)
+    if (!repos.length && !packs.length)
+      deps.out('Nothing is marked: no repo’s code runs on this computer. Mark one with `just-standards-runner trust <owner/name>`.')
+    for (const { repo, id, at } of repos) deps.out(`${repo}  (GitHub repo ${id}, marked ${at.slice(0, 10)})`)
+    for (const { repo, id, commit, at } of packs) deps.out(`packs of ${repo} at ${commit.slice(0, 12)}  (GitHub repo ${id}, marked ${at.slice(0, 10)})`)
+    return 0
+  }
+  const asking = { fetch: deps.fetch, tokens: [await githubToken(deps)] }
+  try {
+    if (sub === 'pack') {
+      const [, name, short] = what?.match(/^([^@]+)@([0-9a-f]{7,40})$/) ?? []
+      if (!name || !short) return (deps.err('usage: just-standards-runner trust pack <owner/name>@<commit>'), 2)
+      const repo = await known(name, asking)
+      const commit = await commitOf(repo, short, asking)
+      if (!(await inDefaultBranch(repo, commit.sha, asking))) {
+        deps.err(
+          `${commit.sha.slice(0, 12)} isn't in the ${repo.defaultBranch} branch of ${repo.repo}: it may come from anybody's pull request, so it wasn't marked.`,
+        )
+        return 1
+      }
+      deps.out(`The packs of ${repo.repo} at ${commit.sha}: "${commit.title}", by ${commit.author}${commit.date ? `, ${commit.date}` : ''}.`)
+      deps.out(`Read what it changes first: https://github.com/${repo.repo}/commit/${commit.sha}`)
+      deps.out('Their checks would run on this computer as you, with your sign-ins and the runs’ GitHub tokens within reach.')
+      if (!(await deps.confirm('Mark them as trusted at this commit?'))) return (deps.err('Nothing was marked.'), 1)
+      await trustPack(s.configDir, repo, commit.sha, deps.now())
+      deps.out('Marked. A newer commit is asked about again.')
+      return 0
+    }
+    // the folder itself, never one of the checkouts in it
+    const here = tildify(deps.cwd(), s.home)
+    const name = sub ?? (await checkouts([deps.cwd()], s.home, line => deps.err(printable(line)))).find(({ path }) => path === here)?.repo
+    if (!name) return (deps.err('This folder is no checkout of a GitHub repo: name one, `just-standards-runner trust <owner/name>`.'), 2)
+    const repo = await known(name, asking)
+    await trustRepo(s.configDir, repo, deps.now())
+    deps.out(`Marked ${repo.repo} (GitHub repo ${repo.id}${repo.fork ? ', a fork' : ''}) as trusted on this computer.`)
+    for (const line of meaning(repo)) deps.out(line)
+    return 0
+  } catch (error) {
+    if (!(error instanceof Unknown)) throw error
+    deps.err(`Nothing was marked: ${error.message}`)
+    return 1
+  }
+}
+
+/** What marking a repo lets happen, all of it: said each time one is marked. */
+const meaning = (repo: Known) => [
+  `This one mark covers its checks and its fixes. From now on, as you and with your files and your gh, npm and Claude Code sign-ins within reach:`,
+  `- its linter, its scripts and its dependencies run here, as they are in its ${repo.defaultBranch} branch: whatever is merged there later, too;`,
+  '- whoever controls the web app can make Claude run commands on this computer while it fixes this repo. This holds even if you never start a fix yourself: the app can start one;',
+  '- a fix uses your GitHub access: it can push to any repo you can push to;',
+  '- its code could mark other repos here as well;',
+  `- a copy of it stays on disk, with the work of its fixes, until you take the mark off and say the copy may go.`,
+  `A running runner picks this up at its next run. Take it off with \`just-standards-runner untrust ${repo.repo}\`.`,
+]
+
+async function unmark(sub: string, what: string | undefined, s: Settings, deps: Deps): Promise<number> {
+  const name = what ?? sub
+  const found = await untrust(s.configDir, what ? 'packs' : 'repos', name)
+  if (!found) {
+    deps.err(`${name} isn't marked. \`just-standards-runner trust list\` shows what is.`)
+    // the copy of one whose mark was taken off before: it was kept, or a run was under way
+    const marked = new Set((await readTrusted(s.configDir)).repos.map(({ id }) => id))
+    const left = what ? [] : (await copiesOf(s.dataDir, name)).filter(({ id }) => !marked.has(id))
+    for (const copy of left) await offerToDelete(copy, s, deps)
+    return left.length ? 0 : 1
+  }
+  deps.out(what ? `The packs of ${found.repo} don't run on this computer any more.` : `${found.repo} doesn't run on this computer any more.`)
+  if (!what) await offerToDelete(found, s, deps)
+  return 0
+}
+
+/** The copy of a repo that runs here no more: deleted when the person says so, told first what only it holds. */
+async function offerToDelete(repo: { id: number; repo: string }, s: Settings, deps: Deps) {
+  const dir = cloneOf(s.dataDir, repo)
+  if (!(await copies(s.dataDir)).includes(repo.id)) return
+  const at = tildify(dir, s.home)
+  const again = `\`just-standards-runner untrust ${repo.repo}\` asks about it again.`
+  if (await inUse(s.dataDir)) return deps.out(`The runner's copy of it is in ${at}. A run is under way, so it stays. ${again}`)
+  const size = await deps.exec(['du', '-sh', dir])
+  deps.out(`The runner's copy of it is in ${at}${size.code === 0 ? ` (${size.stdout.trim().split(/\s/)[0]})` : ''}.`)
+  const held = await unpushed(dir, repo, deps.git).catch((error: unknown): Held[] => [
+    { what: `couldn't look into it: ${error instanceof Error ? error.message : String(error)}` },
+  ])
+  if (held.length) {
+    deps.out('GitHub may not have all it holds. This would be gone for good:')
+    // names of files, which anybody may have chosen
+    for (const { what, path } of held) deps.out(`- ${printable(`${what}${path ? `, in ${tildify(path, s.home)}` : ''}`)}`)
+  }
+  if (!(await deps.confirm('Delete the copy?'))) return deps.out(`The copy was kept. ${again}`)
+  await removeCopy(s.dataDir, repo)
+  deps.out('The copy was deleted.')
+}
+
+/** The marks as the app is told of them: nothing where the file can't be read, as nothing is trusted then. */
+const toldOf = ({ repos, packs }: Pick<Trusted, 'repos' | 'packs'>) => ({
+  repos: repos.map(({ id, repo }) => ({ id, repo })),
+  packs: packs.map(({ id, repo, commit }) => ({ id, repo, commit })),
+})
 
 const apiPlatform = (platform: NodeJS.Platform): Platform => (platform === 'darwin' || platform === 'win32' ? platform : 'linux')
 
@@ -222,6 +370,15 @@ const maxBackoffSeconds = 300
 
 /** The heartbeat loop: one log line per change. Returns 0 when the web app disconnected this machine. */
 async function start(s: Settings, deps: Deps): Promise<number> {
+  // The code of the repos it works on runs as you, and can read the environment this process was started with, even once
+  // it is deleted from it: the runner starts over without your shell's tokens.
+  const held = tokenVars(deps.env)
+  if (held.length) {
+    deps.err(`${held.join(', ')} in this shell isn't used: the code of your repos could read it. The runner uses your gh sign-in (\`gh auth login\`).`)
+    deps.restart(withoutTokens(deps.env))
+    deps.err(`It couldn't start over without it: start it from a shell where ${held.join(', ')} isn't set.`)
+    return 1
+  }
   const config = await readConfig(s.configDir)
   if (!config) {
     deps.err("This machine isn't connected; run `just-standards-runner connect` first.")
@@ -237,6 +394,48 @@ async function start(s: Settings, deps: Deps): Promise<number> {
   let presets: string | undefined
   let lastError: string | undefined
   let failures = 0
+  /** Refusals in a row: an app that offers them again and again is asked less and less often, until the marks change. */
+  let refusals = 0
+  let refusedAt = 0
+  let refusedWith = ''
+  let pausedUntil = 0
+  const marksNow = async () => JSON.stringify(await readTrusted(s.configDir).catch(() => undefined))
+  const watched = (): Gate => {
+    const g = gate(s.configDir, deps.fetch)
+    return {
+      ...g,
+      admit: async wanted => {
+        const answer = await g.admit(wanted)
+        const now = deps.now().getTime()
+        // GitHub not answering is no refusal of ours, and an old one says nothing of now
+        if ('refusal' in answer && answer.refusal.reason === 'unverified') return answer
+        refusals = 'refusal' in answer ? (now - refusedAt < FORGET_MS ? refusals : 0) + 1 : 0
+        refusedAt = now
+        refusedWith = await marksNow()
+        // the first is no reason to wait; then 10 s, 20 s… up to 5 minutes
+        if (refusals > 1) pausedUntil = now + Math.min(5000 * 2 ** (refusals - 1), 5 * 60_000)
+        return answer
+      },
+    }
+  }
+  /** When the copies were last looked through for fixes that are over. */
+  let tidiedAt = 0
+  let untidied = ''
+  const tidyUp = async () => {
+    if (deps.now().getTime() - tidiedAt < TIDY_MS) return
+    tidiedAt = deps.now().getTime()
+    if (!(await copies(s.dataDir)).length) return
+    try {
+      const { removed, failed } = await tidy(s.dataDir, { fetch: deps.fetch, tokens: [await githubToken(deps)] }, deps.git)
+      if (removed.length)
+        log(`removed the work of ${count(removed.length, 'fix', 'fixes')} that are over: ${printable(removed.map(({ branch }) => branch).join(', '))}`)
+      // said when it changes, not every hour
+      if (failed.length && failed.join() !== untidied) log(`couldn't look through ${printable(failed.join('; '))}`)
+      untidied = failed.join()
+    } catch (error) {
+      log(`couldn't look through the copies of your repos: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
   /** Until when the runner doesn't ask for fix runs, or check runs: an app without them answered 404. */
   let jobsOffUntil = 0
   let checksOffUntil = 0
@@ -249,6 +448,11 @@ async function start(s: Settings, deps: Deps): Promise<number> {
   const idle = async (seconds: number, found: Awaited<ReturnType<typeof checkouts>>) => {
     const until = deps.now().getTime() + seconds * 1000
     while (deps.now().getTime() < until) {
+      await tidyUp()
+      if (deps.now().getTime() < pausedUntil && (await marksNow()) === refusedWith) {
+        await deps.sleep(Math.min(claimSeconds * 1000, until - deps.now().getTime()))
+        continue
+      }
       if (deps.now().getTime() >= jobsOffUntil) {
         try {
           const job = await client.claim(config.token)
@@ -264,6 +468,10 @@ async function start(s: Settings, deps: Deps): Promise<number> {
               checkouts: found,
               spawn: deps.spawn,
               git: deps.git,
+              gate: watched(),
+              githubToken: () => githubToken(deps),
+              profiles: async () => (await profiles(s.home)).map(({ configDir }) => configDir),
+              environment: deps.env,
               log,
               sleep: deps.sleep,
               // Read at each fix, so `bypass on|off` counts without a restart.
@@ -297,10 +505,10 @@ async function start(s: Settings, deps: Deps): Promise<number> {
               home: s.home,
               dataDir: s.dataDir,
               standards: s.standards,
-              checkouts: found,
               spawn: deps.spawn,
               exec: deps.exec,
               which: deps.which,
+              gate: watched(),
               log,
               sleep: deps.sleep,
               environment: deps.env,
@@ -323,18 +531,27 @@ async function start(s: Settings, deps: Deps): Promise<number> {
       await deps.sleep(Math.min(claimSeconds * 1000, until - deps.now().getTime()))
     }
   }
-  // A runner killed mid-run (a crash, a power cut) left its check run's folder and worktrees behind: gone now.
-  const pruned = await cleanLeftovers(s.dataDir, await checkouts(s.scanRoots, s.home), s.home, deps.exec)
-  if (pruned) log(`removed what an interrupted check run left in ${count(pruned, 'checkout')}`)
+  /** Each checkout that is left out is said once, not at every heartbeat. */
+  const said = new Set<string>()
+  const skipped = (line: string) => {
+    if (!said.has(line)) log(printable(line))
+    said.add(line)
+  }
+  // A runner killed mid-run (a crash, a power cut) left its run's folder behind: gone now.
+  const dirs = (await checkouts(s.scanRoots, s.home, skipped)).map(({ path }) => expandHome(path, s.home))
+  const left = await cleanLeftovers(s.dataDir, dirs, deps.exec)
+  if (left.runs) log(`removed what ${count(left.runs, 'interrupted run')} left behind`)
+  if (left.checkouts) log(`removed an older runner's worktree entries in ${count(left.checkouts, 'checkout')}`)
   for (;;) {
     const at = deps.now().toISOString()
     const body = {
       version,
       platform: apiPlatform(deps.platform),
       profiles: await profiles(s.home),
-      checkouts: await checkouts(s.scanRoots, s.home),
+      checkouts: await checkouts(s.scanRoots, s.home, skipped),
       // Check runs of this machine's owner come here instead of Vercel Sandbox while it is online.
-      capabilities: ['check'],
+      capabilities: ['check', 'trust'],
+      trusted: toldOf(await readTrusted(s.configDir).catch(() => ({ repos: [], packs: [] }))),
     }
     try {
       const beat = await client.heartbeat(config.token, body)
@@ -376,7 +593,12 @@ async function start(s: Settings, deps: Deps): Promise<number> {
   }
 }
 
-const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+/** How often the runner looks for fixes whose pull request is over. */
+const TIDY_MS = 60 * 60_000
+/** How long a refusal counts for the pause after the next one. */
+const FORGET_MS = 60 * 60_000
+
+const count = (n: number, noun: string, many = `${noun}s`) => `${n} ${n === 1 ? noun : many}`
 
 async function showStatus(s: Settings, deps: Deps): Promise<number> {
   const config = await readConfig(s.configDir)
@@ -394,6 +616,12 @@ async function showStatus(s: Settings, deps: Deps): Promise<number> {
   return config ? 0 : 1
 }
 
+/**
+ * Settings of the shell a service is installed from that it keeps: which standards to run and how its checks start
+ * Chromium. A service starts with none of that shell's variables.
+ */
+const SERVICE_SETTINGS = ['STANDARDS_BIN', 'STANDARDS_CHROMIUM', 'STANDARDS_CHROMIUM_NO_SANDBOX', 'CHROME_DEVEL_SANDBOX', 'PLAYWRIGHT_BROWSERS_PATH'] as const
+
 /** `secrets`: what the service file also holds (PSI_KEY), only when installing it. */
 function serviceFor(s: Settings, deps: Deps, secrets: Record<string, string> = {}): Service | undefined {
   return service({
@@ -402,14 +630,13 @@ function serviceFor(s: Settings, deps: Deps, secrets: Record<string, string> = {
     uid: deps.uid,
     configDir: s.configDir,
     logFile: logPath(s.configDir),
-    bunPath: deps.bunPath,
-    cliPath: deps.cliPath,
+    command: deps.command(deps.cliPath),
     // A service starts with an empty PATH: the one it was installed from finds claude, git and gh for the fixes.
     environment: {
       RUNNER_CONFIG_DIR: s.configDir,
       RUNNER_SCAN_ROOTS: s.scanRoots.join(','),
       JUST_STANDARDS_URL: s.url,
-      ...(deps.env.STANDARDS_BIN ? { STANDARDS_BIN: deps.env.STANDARDS_BIN } : {}),
+      ...Object.fromEntries(SERVICE_SETTINGS.flatMap(name => (deps.env[name] ? [[name, deps.env[name]]] : []))),
       ...(deps.env.PATH ? { PATH: deps.env.PATH } : {}),
       ...secrets,
     },

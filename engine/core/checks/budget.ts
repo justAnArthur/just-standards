@@ -15,9 +15,9 @@ export interface AiBudget {
   /**
    * Holds a call's share before it starts: the smaller of the per-call estimate and what is left. Throws
    * AiBudgetSpent when nothing is left, counting what calls in flight hold, so calls at once can't all start while
-   * nothing is spent yet.
+   * nothing is spent yet. `model` is the one the call runs on: a budget that sizes its holds by it (`commandBudget`) reads it.
    */
-  reserve(): Promise<AiHold>
+  reserve(model?: string): Promise<AiHold>
   /** Throws AiBudgetSpent when no more may be spent. */
   check(): Promise<void>
   /** Records what a call cost. */
@@ -34,6 +34,23 @@ export interface AiHold {
 
 /** What a call holds when no estimate is given: about what one Haiku judge call costs; what it really cost is settled after. */
 const CALL_USD = 0.02
+
+/**
+ * How many times a Haiku call's share one call on a model may need, by what the models charge per token: $0.10 pays
+ * Sonnet for some 40,000 tokens read and an answer, Opus costs twice that and Fable four times. Haiku's share is the
+ * most generous: it costs a twentieth of Sonnet, and the same share also fits the older, dearer Haiku.
+ */
+const SHARES: [RegExp, number][] = [
+  [/opus/i, 10],
+  [/sonnet/i, 5],
+  [/haiku/i, 1],
+]
+/** Fable's and Mythos's, and any name not known here: the dearest. */
+const DEAREST = 20
+const shareOf = (model: string | undefined) => SHARES.find(([name]) => name.test(model ?? ''))?.[1] ?? DEAREST
+
+/** Sums of shares such as 0.1 + 0.2 land a hair over the cap they fill. */
+const ROUNDING = 1e-9
 
 /**
  * A budget's reservations, one at a time in this process: what is left is read and held in one step, so two calls
@@ -117,6 +134,55 @@ export function runBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: 
     },
     spend,
   }
+}
+
+/**
+ * A budget of `usd` for one command that runs each item on its own model (`standards check`). A call holds all it may
+ * need, `callUsd` times its model's share, or doesn't start: never on a rest too small for it, as Claude Code checks
+ * its limit only after each response. So what is spent and held together never passes `usd`. What
+ * still can: a judge running then that ends over its own share, by the response it was on.
+ */
+export function commandBudget({ usd, callUsd = CALL_USD }: { usd: number; callUsd?: number }): AiBudget {
+  let spent = 0
+  let held = 0
+  const spend = async (cost: number) => {
+    if (cost > 0) spent += cost
+  }
+  const left = () => Math.max(0, usd - spent - held)
+  return {
+    // nothing is awaited between reading what is left and holding it
+    async reserve(model) {
+      const share = callUsd * shareOf(model)
+      if (left() <= ROUNDING || share > left() + ROUNDING)
+        throw new AiBudgetSpent(
+          `AI checks paused: $${left().toFixed(4)} of this run's AI budget ($${usd.toFixed(2)}) is free, and a call${model ? ` on ${model}` : ''} may need $${share.toFixed(2)}`,
+        )
+      held += share
+      let settled = false
+      return {
+        usd: share,
+        async settle(cost) {
+          if (settled) return
+          settled = true
+          held -= share
+          await spend(cost)
+        },
+      }
+    },
+    async check() {
+      if (left() <= ROUNDING) throw new AiBudgetSpent(`AI checks paused: this run's AI budget ($${usd.toFixed(2)}) is spent`)
+    },
+    spend,
+  }
+}
+
+/**
+ * The AI budget of a command that isn't a scan: STANDARDS_AI_RUN_USD, or undefined when it isn't set, and the command then
+ * spends without a limit. The daily budget is the anonymous scan's alone.
+ */
+export function commandBudgetFromEnv(): AiBudget | undefined {
+  const { STANDARDS_AI_RUN_USD: usd, STANDARDS_AI_CALL_USD: callUsd } = env()
+  return usd === undefined ? undefined : commandBudget({ usd, callUsd })
 }
 
 /** A budget that lets nothing through, saying why: AI-judged items then pause, and the rest runs. */

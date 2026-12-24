@@ -21,7 +21,7 @@ import { fixPrompt } from './prompt.ts'
 import { labelPr } from './labels.ts'
 import { hasPreviews } from './preview.ts'
 import { createWorktree, previewOf, readRecord, runsDir, writeRecord } from './runs.ts'
-import { env as settings } from '../env/index.ts'
+import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
   | { type: 'run'; event: 'started' | 'finished'; run: RunRecord }
@@ -35,6 +35,8 @@ export interface FixOptions {
   /** With `interactive`, lines for Claude Code's stdin: the app's control responses. */
   input?: AsyncIterable<string>
   signal?: AbortSignal
+  /** The commit the worktree starts from, in place of origin's default branch as it is fetched. */
+  base?: string
   emit: (event: RunEvent) => void
 }
 
@@ -59,7 +61,7 @@ const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash(git comm
 async function removeWorktree(checkout: string, worktree: string, branch: string) {
   await run(['git', 'worktree', 'remove', '--force', worktree], checkout)
   await run(['git', 'worktree', 'prune'], checkout)
-  await run(['git', 'branch', '-D', branch], checkout)
+  await run(['git', 'branch', '-D', '--end-of-options', branch], checkout)
 }
 
 /**
@@ -75,7 +77,9 @@ const hookSettings = (ws: Workspace, id: string) =>
           hooks: [
             {
               type: 'command',
-              command: [process.execPath, CLI, 'hook', 'context', '--run', id, '--workspace', ws.dir].map(arg => `'${arg.replaceAll("'", "'\\''")}'`).join(' '),
+              command: ownBun(CLI, 'hook', 'context', '--run', id, '--workspace', ws.dir)
+                .map(arg => `'${arg.replaceAll("'", "'\\''")}'`)
+                .join(' '),
             },
           ],
         },
@@ -103,8 +107,10 @@ function parse(line: string) {
 }
 
 /** This CLI's `mcp` command, started the way this process was, so the worker can call `finish`. */
-const mcpConfig = (ws: Workspace, id: string) =>
-  JSON.stringify({ mcpServers: { standards: { type: 'stdio', command: process.execPath, args: [CLI, 'mcp', '--run', id, '--workspace', ws.dir] } } })
+const mcpConfig = (ws: Workspace, id: string) => {
+  const [command, ...args] = ownBun(CLI, 'mcp', '--run', id, '--workspace', ws.dir)
+  return JSON.stringify({ mcpServers: { standards: { type: 'stdio', command, args } } })
+}
 
 function args(worker: Worker, interactive: boolean, packDirs: string[], mcp: string, tools: string[], mode: 'fix' | 'propose', settings: string) {
   return [
@@ -166,7 +172,7 @@ async function newRunDir(ws: Workspace, base: string) {
 }
 
 /** The programs the items need that aren't on PATH. */
-const missingTools = (tools: string[]) => tools.filter(tool => !Bun.which(tool))
+const missingTools = (tools: string[]) => tools.filter(tool => !which(tool))
 
 async function validate(ws: Workspace, business: Business, assetId: string, items: string[], workerId: string) {
   const worker = ws.workers.find(w => w.id === workerId)
@@ -215,7 +221,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   const { worker, path, tools: needed, picked, mode } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
-  const { branch, worktree } = await createWorktree(path, name)
+  const { branch, worktree } = await createWorktree(path, name, options.base, options.signal)
   const base_sha = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim() || undefined
 
   const started = new Date()

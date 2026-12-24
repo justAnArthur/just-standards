@@ -4,8 +4,9 @@ import { runCheck } from './kinds/index.ts'
 import { jurisdictionOf, nationalNotApplicable, notApplicable } from './features.ts'
 import { dependencyVersion } from './deps.ts'
 import { ratchet } from './baseline.ts'
+import type { AiBudget } from './budget.ts'
 import type { AiSettings } from './context.ts'
-import { heard } from './scan-run.ts'
+import { Bill, billed, heard, inRun } from './scan-run.ts'
 import { type Asset, type Business, expandHome, type LoadedItem, type Outcome, type Result, type Workspace } from '../workspace/index.ts'
 
 const STALE_DAYS = 7
@@ -66,11 +67,13 @@ function adopted(ref: string, ws: Workspace): LoadedItem[] {
 /** The cells a business has: each adopted pack's items at its version, on the assets of a matching kind; each item once. */
 export function cellsOf(business: Business, ws: Workspace): Cell[] {
   const seen = new Set<string>()
+  // read once per call, never kept past it: a caller that looks again after an upgrade in the folder gets the new version
+  const versions = new Map<string, string | undefined>()
   return business.packs.flatMap(ref =>
     adopted(ref, ws).flatMap(item => {
       if (seen.has(item.key)) return []
       seen.add(item.key)
-      return business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset)).map(asset => ({ asset, item }))
+      return business.assets.filter(asset => item.applies_to.includes(asset.kind) && usesDependency(item, asset, versions)).map(asset => ({ asset, item }))
     }),
   )
 }
@@ -115,14 +118,14 @@ export function selectCells(business: Business, ws: Workspace, { items = [], ass
  * An item with `stacks` applies only where the asset's checkout has one of them as a dependency, in its range; the older
  * `applies_when.dependency` the same way.
  */
-function usesDependency(item: LoadedItem, asset: Asset) {
+function usesDependency(item: LoadedItem, asset: Asset, versions: Map<string, string | undefined>) {
   const when = item.applies_when
   const stacks = item.stacks ?? (when?.dependency ? [{ name: when.dependency, version: when.version }] : [])
   if (stacks.length === 0) return true
   if (!asset.path) return false
   const dir = expandHome(asset.path)
   return stacks.some(stack => {
-    const version = dependencyVersion(dir, stack.name)
+    const version = dependencyVersion(dir, stack.name, versions)
     return !!version && (!stack.version || Bun.semver.satisfies(version, stack.version))
   })
 }
@@ -154,15 +157,20 @@ export interface Anonymous {
   ai: AiSettings
 }
 
-/** Checks one cell; `anonymous` when it is the anonymous scan's. */
-export async function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous): Promise<Result> {
+/** Checks one cell; `anonymous` when it is the anonymous scan's. `budget` is a command's: its AI judges keep to it, each on its check's own model. */
+export function checkCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous, budget?: AiBudget): Promise<Result> {
+  return inRun(() => measureCell(business, cell, wsDir, anonymous, budget))
+}
+
+async function measureCell(business: Business, cell: Cell, wsDir?: string, anonymous?: Anonymous, budget?: AiBudget): Promise<Result> {
+  const ai = anonymous?.ai ?? (budget && { budget })
   const started = performance.now()
   // An item for sites with a feature (more than one language, locations) is not applicable without it, not a pass.
   const checked = await heard(
     async () =>
       (anonymous ? await nationalNotApplicable(cell.item, cell.asset) : undefined) ??
       (await notApplicable(cell.item, cell.asset)) ??
-      (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(anonymous ? { ai: anonymous.ai } : {}) })),
+      (await runCheck({ business, asset: cell.asset, item: cell.item, wsDir, ...(ai ? { ai } : {}) })),
   )
   // the findings are for the ratchet; the saved result keeps its evidence, which names them
   const { state, evidence, reason } = await ratchet(cell.item, cell.asset, checked)
@@ -192,18 +200,27 @@ export function resultFor(business: Business, { asset, item }: Cell, { state, ev
   }
 }
 
-/** Checks the cells (waived ones skipped), reports each result as it lands, and saves them. */
-export async function checkBusiness(ws: Workspace, business: Business, cells: Cell[], onResult: (result: Result) => void) {
+/**
+ * Checks the cells (waived ones skipped), reports each result as it lands, and saves them. With `budget`, AI-judged
+ * items keep to it, and a result says what its judges cost even when the check then threw.
+ */
+export async function checkBusiness(ws: Workspace, business: Business, cells: Cell[], onResult: (result: Result) => void, budget?: AiBudget) {
   const queue = cells.filter(cell => !waiverOf(business, cell))
   const results = await readResults(ws, business.id)
   const worker = async () => {
     for (let cell = queue.shift(); cell; cell = queue.shift()) {
-      const result = await checkCell(business, cell, ws.dir)
+      const bill = new Bill()
+      const checking = () => checkCell(business, cell, ws.dir, undefined, budget)
+      let result = await billed(bill, checking)
+      if (budget) {
+        await bill.closed()
+        result = { ...result, ...bill.costs }
+      }
       results[cellKey(result.asset, result.item)] = result
       onResult(result)
     }
   }
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker))
+  await inRun(() => Promise.all(Array.from({ length: CONCURRENCY }, worker)))
   await writeResults(ws, business.id, results)
 }
 

@@ -18,7 +18,9 @@ describe('env', () => {
   })
 
   test('the CLI is the just-standards installed with the runner, run by this Bun; STANDARDS_BIN replaces it', () => {
-    const [bun, cli] = settings(env({ HOME: '/home/me' })).standards
+    const [sh, start, bun, cli] = settings(env({ HOME: '/home/me' })).standards
+    // Bun starts away from the folder it is given in
+    expect([sh, start]).toEqual(['/bin/sh', expect.stringMatching(/\/engine\/cli\/start\.sh$/)])
     expect(bun).toBe(process.execPath)
     expect(cli).toMatch(/\/engine\/cli\/standards\.ts$/)
     expect(Bun.file(cli as string).size).toBeGreaterThan(0)

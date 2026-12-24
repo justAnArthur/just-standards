@@ -112,6 +112,7 @@ async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, 
     siblings.length > 0 &&
       `- The same repo also serves: ${siblings.map(other => `${other.id}${other.url ? ` (${other.url})` : ''}`).join(', ')}. A change to shared code changes them too: keep them working.`,
     setup?.ok && `- Dependencies: installed with \`${setup.command}\``,
+    setup?.note && `- ${setup.note}`,
     setup &&
       !setup.ok &&
       `- Dependencies: \`${setup.command}\` failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,

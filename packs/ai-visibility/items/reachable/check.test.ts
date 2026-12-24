@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { closeBrowser, type Visit } from 'just-standards/sdk'
 import { browserAvailable, checkItem, html, serve } from 'just-standards/sdk/testing/browser'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { browserAnswer, judge, plainAnswer, servedThrough } from './check.ts'
 
 setDefaultTimeout(90_000)
@@ -128,6 +129,42 @@ describe.if(available)('on a site', () => {
   })
   test('a site that is down is an error, not a refusal', async () => {
     expect(await checkItem('ai-visibility/reachable', down.url('/'))).toMatchObject({ state: 'error', reason: 'unavailable' })
+  })
+  test("a site without a secret that leads to one with it isn't passed on that one's secret", async () => {
+    const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))
+    const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
+    // it lets browsers in, and other readers with its secret only
+    const inner = serve({
+      '/': request =>
+        /Chrome/.test(request.headers.get('user-agent') ?? '') || request.headers.get('x-standards-check') === 'acme-secret'
+          ? new Response(page, { headers: { 'content-type': 'text/html' } })
+          : new Response('Just a moment...', { status: 403, headers: { 'cf-mitigated': 'challenge' } }),
+    })
+    const outer = serve({ '/': () => Response.redirect(inner.url('/'), 302) })
+    try {
+      await writeFile(join(wsDir, 'secrets.yml'), 'acme-bypass: acme-secret\n')
+      await checkItem('ai-visibility/reachable', inner.url('/'), { asset: { check_bypass: 'acme-bypass' }, wsDir })
+      expect(await checkItem('ai-visibility/reachable', outer.url('/'), { wsDir })).toMatchObject({ state: 'manual' })
+    } finally {
+      restore()
+      inner.stop()
+      outer.stop()
+      await rm(wsDir, { recursive: true, force: true })
+    }
+  })
+  test("a site that only shows another one's page in a frame is judged by its own", async () => {
+    const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))
+    const embedding = serve({
+      '/': () => new Response(html('', `<h1>Hi</h1><iframe src="${bypassing.url('/')}" title="Other"></iframe>`), { headers: { 'content-type': 'text/html' } }),
+    })
+    try {
+      await writeFile(join(wsDir, 'secrets.yml'), 'acme-bypass: acme-secret\n')
+      await checkItem('ai-visibility/reachable', bypassing.url('/'), { asset: { check_bypass: 'acme-bypass' }, wsDir })
+      expect(await checkItem('ai-visibility/reachable', embedding.url('/'), { wsDir })).toMatchObject({ state: 'pass' })
+    } finally {
+      embedding.stop()
+      await rm(wsDir, { recursive: true, force: true })
+    }
   })
   test('a site the checker passes with its bypass secret is for a person to check from outside it', async () => {
     const wsDir = await mkdtemp(join(tmpdir(), 'reachable-'))

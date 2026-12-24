@@ -2,6 +2,8 @@
 // ask for them.
 
 import { dirname, join } from 'node:path'
+import { type DirectVersion, directVersions, LINKED } from '../../core/checks/index.ts'
+import { BUN_ALONE } from '../../core/env/index.ts'
 import { above, type Checkout } from './checkout.ts'
 import { exec } from './exec.ts'
 
@@ -206,10 +208,14 @@ export function markDev(packages: Locked[], roots: string[]): Locked[] {
   return packages.map(pkg => ({ ...pkg, dev: !prod.has(pkg.name) }))
 }
 
+export { type DirectVersion, directVersions, LINKED }
+
 /** Folders whose lockfiles and manifests aren't the repo's own dependencies. */
 export const NESTED_SKIP = /(^|\/)(node_modules|fixtures?|__fixtures__|test|tests|examples?|vendor)\//
 
 export interface Manifest {
+  version?: string
+  workspaces?: unknown
   path: string
   name?: string
   dependencies?: Record<string, string>
@@ -258,20 +264,38 @@ export async function lockfilesFor(co: Checkout) {
   return up.slice(0, 1)
 }
 
-/** The packages one lockfile pins, production told from development; a string says why it can't be read. */
-export async function readLockfile(co: Checkout, file: string, roots: string[]): Promise<Locked[] | string> {
+/** A lockfile as text, a bun.lockb as the yarn.lock bun prints of it. */
+async function lockfileText(co: Checkout, file: string): Promise<{ text: string } | { unreadable: string }> {
   let text: string | undefined
   if (file.endsWith('.lockb')) {
-    if (!co.local) return `${file} is binary and needs a local checkout to read: give the asset a path`
-    const printed = await exec(['bun', join(co.where, file)], { cwd: co.where, timeoutMs: 60_000 })
-    if (printed.code !== 0) return `bun couldn't print ${file}: ${printed.stderr.trim().split('\n').at(-1)}`
+    if (!co.local) return { unreadable: `${file} is binary and needs a local checkout to read: give the asset a path` }
+    const printed = await exec([process.execPath, ...BUN_ALONE, join(co.where, file)], { cwd: '/', timeoutMs: 60_000 })
+    if (printed.code !== 0) return { unreadable: `bun couldn't print ${file}: ${printed.stderr.trim().split('\n').at(-1)}` }
     text = printed.stdout
   } else {
     // a large app's lockfile runs past the checkout reader's 1 MB cap
     const whole = co.local ? Bun.file(join(co.where, file)) : undefined
     text = whole && (await whole.exists()) ? await whole.text() : await co.read(file)
   }
-  if (text === undefined) return `${file} could not be read from ${co.where}`
+  return text === undefined ? { unreadable: `${file} could not be read from ${co.where}` } : { text }
+}
+
+/** `directVersions` of one lockfile; a string says why it can't be read. */
+export async function readDirect(co: Checkout, file: string): Promise<DirectVersion | string> {
+  const read = await lockfileText(co, file)
+  if ('unreadable' in read) return read.unreadable
+  try {
+    return directVersions(file.endsWith('.lockb') ? 'yarn.lock' : file, read.text)
+  } catch (error) {
+    return `${file} could not be parsed: ${(error as Error).message}`
+  }
+}
+
+/** The packages one lockfile pins, production told from development; a string says why it can't be read. */
+export async function readLockfile(co: Checkout, file: string, roots: string[]): Promise<Locked[] | string> {
+  const read = await lockfileText(co, file)
+  if ('unreadable' in read) return read.unreadable
+  const { text } = read
   try {
     return markDev(parseLockfile(file.endsWith('.lockb') ? 'yarn.lock' : file, text), roots)
   } catch (error) {

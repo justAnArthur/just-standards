@@ -97,12 +97,6 @@ export function judge(path: string, browser: Answer, plain: Answer): Outcome {
  */
 export default async function reachable(visits: Visit[], { asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
-  // the checker's requests carry this site's bypass secret: its firewall lets them through, as it doesn't an agent
-  if (bypassed(asset.url))
-    return {
-      state: 'manual',
-      evidence: `the checker passes this site's firewall with its bypass secret, so it can't see what an agent without it gets: a person checks the home page from outside the bypass (a cloud address, no x-standards-check header)`,
-    }
   const home = visits[0]
   if (!home) return { state: 'error', reason: 'error', evidence: `${asset.url} wasn't visited` }
   // the checker's own guard refused the home page: that says nothing about the site, and gives it no reason
@@ -116,5 +110,12 @@ export default async function reachable(visits: Visit[], { asset }: Context): Pr
   } catch (error) {
     plain = { kind: 'broken', said: `no answer (${(error as Error).message})`, ...(whyUnanswered(error) === 'unavailable' ? {} : { unexplained: true }) }
   }
+  // asked after both requests: one may have been given a bypass secret only where it was redirected to. A firewall lets it
+  // through for that, as it doesn't an agent
+  if (bypassed(asset.url))
+    return {
+      state: 'manual',
+      evidence: `the checker passes this site's firewall with its bypass secret, so it can't see what an agent without it gets: a person checks the home page from outside the bypass (a cloud address, no x-standards-check header)`,
+    }
   return judge(pathOf(home.url), browserAnswer(home), plain)
 }

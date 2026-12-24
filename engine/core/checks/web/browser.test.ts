@@ -1,12 +1,16 @@
-import { afterAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { afterAll, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { canLaunch, capture, closeBrowser, sharedBrowser, visit } from './browser.ts'
+import { chromium } from 'playwright-core'
+import { canLaunch, capture, closeBrowser, launchOptions, sharedBrowser, visit, withoutPaths } from './browser.ts'
 import { runCheck } from '../kinds/index.ts'
+import { inRun } from '../scan-run.ts'
 import { alias, authorize, CHECK_HEADER, checkedSite } from '../expect.ts'
 import { type Asset, type Business, Check, type LoadedItem } from '../../workspace/index.ts'
 import { loopback } from 'just-standards/sdk/testing/loopback'
+import { Env, setEnv } from '../../env/index.ts'
+import * as guard from '../../guard/index.ts'
 
 // a real browser: loading a page, letting it settle and probing it takes seconds
 setDefaultTimeout(60_000)
@@ -161,15 +165,18 @@ describe.skipIf(!available)('browser check', () => {
   })
 
   test('axe items split the rules between them, and share one visit and one axe run per page', async () => {
-    const images = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { rules: ['image-alt'] } }] })
-    expect(images).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/shared: image-alt (critical) ×1') })
-    const contrast = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { tags: ['wcag143'] } }] })
-    expect(contrast).toMatchObject({ state: 'pass', evidence: 'no serious or critical axe violations tagged wcag143 (/shared; desktop)' })
-    expect(await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { impact: ['minor'] } }] })).toMatchObject({ state: 'pass' })
-    expect(sharedLoads).toBe(1)
-    // another viewport is another visit
-    await run({ kind: 'browser', pages: ['/shared'], viewport: 'mobile', expect: [{ axe: { rules: ['image-alt'] } }] })
-    expect(sharedLoads).toBe(2)
+    // the items of one check run
+    await inRun(async () => {
+      const images = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { rules: ['image-alt'] } }] })
+      expect(images).toMatchObject({ state: 'fail', evidence: expect.stringContaining('/shared: image-alt (critical) ×1') })
+      const contrast = await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { tags: ['wcag143'] } }] })
+      expect(contrast).toMatchObject({ state: 'pass', evidence: 'no serious or critical axe violations tagged wcag143 (/shared; desktop)' })
+      expect(await run({ kind: 'browser', pages: ['/shared'], viewport: 'desktop', expect: [{ axe: { impact: ['minor'] } }] })).toMatchObject({ state: 'pass' })
+      expect(sharedLoads).toBe(1)
+      // another viewport is another visit
+      await run({ kind: 'browser', pages: ['/shared'], viewport: 'mobile', expect: [{ axe: { rules: ['image-alt'] } }] })
+      expect(sharedLoads).toBe(2)
+    })
   })
 
   test('a missing page fails', async () => {
@@ -224,6 +231,186 @@ describe.skipIf(!available)('capture', () => {
       expect(await Bun.file(stale).exists()).toBe(false)
     } finally {
       await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('where no Chromium can be launched', () => {
+  const at = (where: string) => `browserType.launch: Executable doesn't exist at ${where}`
+  const paths = [
+    '/home/me/.cache/ms-playwright/chromium-1/chrome',
+    '/Users/John Smith/Library/Caches/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-mac-arm64/chrome-headless-shell',
+    'C:\\Users\\John Smith\\AppData\\Local\\ms-playwright\\chrome.exe',
+    '~/bin/my chromium',
+  ]
+
+  test('what it says names no file or folder of this machine, however many spaces a path has', () => {
+    for (const path of paths) expect([path, withoutPaths(at(path))]).toEqual([path, "browserType.launch: Executable doesn't exist at a path here"])
+    expect(withoutPaths("Chromium distribution 'chrome' is not found at /Applications/Google Chrome.app/Contents/MacOS/Google Chrome")).toBe(
+      "Chromium distribution 'chrome' is not found at a path here",
+    )
+    expect(withoutPaths('spawn /Users/John Smith/chrome ENOENT')).toBe('spawn a path here ENOENT')
+    // any other message that still has one is said without it
+    expect(withoutPaths('Failed to launch: /home/me/x crashed')).toBe('it could not be started')
+    expect(withoutPaths('could not read C:\\Users\\me\\x')).toBe('it could not be started')
+  })
+
+  test('other text stays as it is, addresses included', () => {
+    for (const text of [
+      'See https://playwright.dev/docs/browsers for more',
+      'it loaded file:///index.html and http://localhost:3000/a/b',
+      'no Chromium: try `bunx playwright-core install chromium-headless-shell`, and 1/2 of them',
+    ])
+      expect(withoutPaths(text)).toBe(text)
+  })
+
+  test('Chromium is started with an allowlisted environment: no token, key or proxy password reaches a page it loads', async () => {
+    await closeBrowser()
+    const secrets = {
+      GH_TOKEN: 'gho_fake',
+      GITHUB_TOKEN: 'ghs_fake',
+      NODE_AUTH_TOKEN: 'npm_fake',
+      ANTHROPIC_API_KEY: 'sk-fake',
+      ANTHROPIC_AUTH_TOKEN: 'sk-auth-fake',
+      AWS_SECRET_ACCESS_KEY: 'aws-fake',
+      HELD: `ghp_${'f'.repeat(36)}`,
+      // a proxy value with an `@` in it, in any of its forms
+      https_proxy: 'http://user:secret@proxy.example:3128',
+      http_proxy: 'user:secret@proxy.example:3128',
+      HTTPS_PROXY: 'http://token@proxy.example',
+      all_proxy: 'http://user:p/ss@proxy.example',
+      HTTP_PROXY: 'http=user:secret@p:1;https=p:2',
+    }
+    const undo = setEnv({ ...secrets, no_proxy: 'localhost', TZ: 'Europe/Bratislava', CHROME_DEVEL_SANDBOX: '/opt/chrome_sandbox' })
+    const given: { [key: string]: string | number | boolean | undefined }[] = []
+    const launch = spyOn(chromium, 'launch').mockImplementation(options => (given.push(options?.env ?? {}), Promise.reject(new Error('not started'))))
+    try {
+      await sharedBrowser().catch(() => {})
+      expect(given.length).toBeGreaterThan(0)
+      for (const env of given) {
+        expect([env.PATH, env.no_proxy, env.TZ]).toEqual([Env.shape.PATH.parse(process.env.PATH), 'localhost', 'Europe/Bratislava'])
+        expect(env.CHROME_DEVEL_SANDBOX).toBe('/opt/chrome_sandbox')
+        for (const name of Object.keys(secrets)) expect(env[name], name).toBeUndefined()
+      }
+    } finally {
+      launch.mockRestore()
+      undo()
+      await closeBrowser()
+    }
+  })
+
+  test('Chromium starts with its own sandbox, unless STANDARDS_CHROMIUM_NO_SANDBOX=1 says the container is the boundary', async () => {
+    const off = setEnv({ STANDARDS_CHROMIUM_NO_SANDBOX: '0' })
+    try {
+      expect((await launchOptions()).chromiumSandbox).toBe(true)
+    } finally {
+      off()
+    }
+    const on = setEnv({ STANDARDS_CHROMIUM_NO_SANDBOX: '1' })
+    try {
+      expect((await launchOptions()).chromiumSandbox).toBe(false)
+    } finally {
+      on()
+    }
+    const wrong = setEnv({ STANDARDS_CHROMIUM_NO_SANDBOX: 'yes' })
+    try {
+      await expect(launchOptions()).rejects.toThrow('STANDARDS_CHROMIUM_NO_SANDBOX')
+    } finally {
+      wrong()
+    }
+  })
+
+  // as Playwright 1.65 says it (its own text replaces Chromium's log), and as Chromium says it with a setuid helper
+  const SANDBOX_FAILURES = [
+    [
+      "Playwright's text",
+      "browserType.launch: Chromium sandboxing failed!\n================================\nTo avoid the sandboxing issue, do either of the following:\n  - (preferred): Configure your environment to support sandboxing\n  - (alternative): Launch Chromium without sandbox using 'chromiumSandbox: false' option\n================================",
+    ],
+    [
+      'no user namespaces',
+      'browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n[pid=7][err] [7:7:1221/120000.000000:FATAL:zygote_host_impl_linux.cc(127)] No usable sandbox! Update your kernel or see https://chromium.googlesource.com/chromium/src/+/main/docs/linux/suid_sandbox_development.md',
+    ],
+    [
+      'a setuid helper not set up',
+      "browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n[pid=7][err] [7:7:1221/120000.000000:FATAL:setuid_sandbox_host.cc(158)] The SUID sandbox helper binary was found, but is not configured correctly. Rather than run without sandboxing I'm aborting now.",
+    ],
+    [
+      'no setuid helper',
+      'browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n[pid=7][err] [7:7:1221/120000.000000:FATAL:setuid_sandbox_host.cc(163)] The SUID sandbox helper binary is missing: /opt/chrome/chrome-sandbox Aborting now.',
+    ],
+  ] as const
+
+  for (const [why, failure] of SANDBOX_FAILURES)
+    test(`where its sandbox can’t start (${why}), no Chromium starts without it, and the error names the setting`, async () => {
+      await closeBrowser()
+      const undo = setEnv({ STANDARDS_CHROMIUM_NO_SANDBOX: '0' })
+      const sandboxes: unknown[] = []
+      const launch = spyOn(chromium, 'launch').mockImplementation(options => {
+        sandboxes.push(options?.chromiumSandbox)
+        // the first says why; the others fail for reasons of their own, which mustn't hide it
+        return Promise.reject(new Error(sandboxes.length === 1 ? failure : "browserType.launch: Executable doesn't exist at /x"))
+      })
+      try {
+        const error = await visit('http://localhost:9/', { viewport: 'desktop' }).catch((error: Error) => error.message)
+        expect(String(error)).toStartWith("Chromium's own sandbox couldn't start here")
+        expect(String(error)).toContain('STANDARDS_CHROMIUM_NO_SANDBOX=1')
+        expect(sandboxes.length).toBeGreaterThan(1)
+        expect(sandboxes.every(sandbox => sandbox === true)).toBe(true)
+      } finally {
+        launch.mockRestore()
+        undo()
+        await closeBrowser()
+      }
+    })
+
+  test('a guard that can’t start is said as itself, and no Chromium is started without it', async () => {
+    await closeBrowser()
+    const undo = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
+    const proxy = spyOn(guard, 'guardProxy').mockImplementation(() => Promise.reject(new Error('no port')))
+    const launch = spyOn(chromium, 'launch')
+    try {
+      await expect(sharedBrowser()).rejects.toThrow(/^no port$/)
+      expect(launch).not.toHaveBeenCalled()
+    } finally {
+      proxy.mockRestore()
+      launch.mockRestore()
+      undo()
+      await closeBrowser()
+    }
+  })
+
+  test("a screenshot is none, and says why without this machine's paths; a check is an error that says the same", async () => {
+    await closeBrowser()
+    const launch = spyOn(chromium, 'launch').mockImplementation(() => Promise.reject(new Error(at(paths[1]!))))
+    const dir = await mkdtemp(join(tmpdir(), 'standards-no-chromium-'))
+    try {
+      const shot = await capture('http://localhost:9/', 'desktop', join(dir, 'desktop.jpg'))
+      expect(shot).toEqual({ written: false, reason: expect.stringContaining('no Chromium could be launched') })
+      expect([JSON.stringify(shot).includes('Smith'), JSON.stringify(shot).includes('a path here')]).toEqual([false, true])
+      await expect(visit('http://localhost:9/', { viewport: 'desktop' })).rejects.toThrow(/^no Chromium could be launched[^/]*$/)
+    } finally {
+      launch.mockRestore()
+      await closeBrowser()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('one that started before and fails now is said the same way, and tried once', async () => {
+    await closeBrowser()
+    // one starts, whatever is installed here, and is closed again
+    const started = { close: async () => {}, isConnected: () => true, on: () => {} } as unknown as Awaited<ReturnType<typeof chromium.launch>>
+    const launch = spyOn(chromium, 'launch').mockImplementation(() => Promise.resolve(started))
+    try {
+      expect(await sharedBrowser()).toBe(started)
+      await closeBrowser()
+      const tried: string[] = []
+      launch.mockImplementation(options => (tried.push(JSON.stringify([options?.executablePath, options?.channel])), Promise.reject(new Error(at(paths[1]!)))))
+      const error = await visit('http://localhost:9/', { viewport: 'desktop' }).catch((error: Error) => error.message)
+      expect([String(error).includes('Smith'), String(error).startsWith('no Chromium could be launched')]).toEqual([false, true])
+      expect(new Set(tried).size).toBe(tried.length)
+    } finally {
+      launch.mockRestore()
+      await closeBrowser()
     }
   })
 })

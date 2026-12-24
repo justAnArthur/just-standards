@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Context, crawl, env, get, type Outcome, type Page, pathOf } from 'just-standards/sdk'
+import { type Context, crawl, env, get, type Outcome, type Page, pathOf, which } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { short } from 'just-standards/sdk/site'
 import { exec, listed, spaced } from 'just-standards/sdk/exec'
@@ -35,10 +35,10 @@ export const RATE_LIMITED = 'rate-limited: the public Nu checker answered 429'
 
 /** The local checker, preferred over the public one: `vnu` on the PATH, else `java -jar $STANDARDS_VNU_JAR`. */
 export function localChecker(): string[] | undefined {
-  const vnu = Bun.which('vnu')
+  const vnu = which('vnu')
   if (vnu) return [vnu]
   const jar = env().STANDARDS_VNU_JAR
-  if (jar && Bun.which('java')) return ['java', '-jar', jar]
+  if (jar && which('java')) return ['java', '-jar', jar]
 }
 
 async function post(html: string) {

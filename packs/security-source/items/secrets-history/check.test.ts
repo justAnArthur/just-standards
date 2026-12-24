@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { contextOf, withTools } from 'just-standards/sdk/testing/repo'
@@ -40,6 +40,18 @@ test('the subcommand follows the installed version', () => {
   expect(describeLeak({ RuleID: 'github-pat', File: 'app/config.ts', StartLine: 3, Commit: '0123456789abcdef' }, 'app/')).toBe(
     'github-pat in config.ts:3 (commit 0123456)',
   )
+})
+
+test('junk: a gitleaks found only through a relative PATH entry is not run', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-gitleaks-test-'))
+  dirs.push(dir)
+  await Bun.write(join(dir, 'bin/gitleaks'), '#!/bin/sh\n')
+  await chmod(join(dir, 'bin/gitleaks'), 0o755)
+  // a process of its own: PATH is relative from its start, as one with `./node_modules/.bin` on it is
+  const code = `const { default: check } = await import(${JSON.stringify(join(import.meta.dir, 'check.ts'))})
+console.log((await check({ asset: { id: 'repo', path: '.' } })).evidence)`
+  const asked = Bun.spawnSync([process.execPath, '-e', code], { cwd: dir, env: { PATH: 'bin' } })
+  expect(asked.stdout.toString()).toStartWith('gitleaks is not installed')
 })
 
 // Skipped, with bun's notice, where gitleaks isn't installed; failed there on CI.

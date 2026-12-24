@@ -23,16 +23,17 @@
   },
   "type": "module",
   "bin": {
-    "just-standards-runner": "./src/cli.ts"
+    "just-standards-runner": "./src/cli.sh"
   },
   "files": [
     "src",
     "!src/**/*.test.ts",
+    "!src/**/fixtures.ts",
     "README.md"
   ],
   "scripts": {
     "check": "tsc -p . --noEmit",
-    "test": "bun test ./src"
+    "test": "bun ../../engine/core/env/test-run.ts ./src"
   },
   "dependencies": {
     "@justanarthur/kit-claude-code": "0.2.0-canary.0",

@@ -1,7 +1,14 @@
 import { afterAll, expect, test } from 'bun:test'
+import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Context } from 'just-standards/sdk'
 import { spaced } from 'just-standards/sdk/exec'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import htmlValid, { localChecker } from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 // A fake Nu checker: an error for every `<center>` (with its line), a warning for every `<section>` without a heading.
 const posted: { type: string | null; agent: string | null; at: number }[] = []
@@ -133,6 +140,18 @@ test('a local checker is preferred: vnu on the PATH, else STANDARDS_VNU_JAR with
   process.env.STANDARDS_VNU_JAR = '/opt/vnu.jar'
   expect(localChecker()).toEqual(Bun.which('java') ? ['java', '-jar', '/opt/vnu.jar'] : undefined)
   delete process.env.STANDARDS_VNU_JAR
+})
+
+test("junk: a vnu found only through a relative PATH entry is not run: in a checkout it would be the repo's file", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'standards-vnu-'))
+  await Bun.write(join(dir, 'bin/vnu'), '#!/bin/sh\n')
+  await chmod(join(dir, 'bin/vnu'), 0o755)
+  // a process of its own: PATH is relative from its start, as one with `./node_modules/.bin` on it is
+  const code = `const { localChecker } = await import(${JSON.stringify(join(import.meta.dir, 'check.ts'))})
+console.log(localChecker()?.[0] ?? 'none')`
+  const asked = Bun.spawnSync([process.execPath, '-e', code], { cwd: dir, env: { PATH: 'bin' } })
+  await rm(dir, { recursive: true, force: true })
+  expect([asked.stdout.toString(), asked.stderr.toString()]).toEqual(['none\n', ''])
 })
 
 test('junk: a sitemap of one URL and clean first pages; an error on a page the links reach still fails', async () => {

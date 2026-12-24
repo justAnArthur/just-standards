@@ -185,9 +185,15 @@ describe('running a judge', () => {
     }
     // a process of its own, started in one folder and judging in the other
     const script = `import { runJudge } from '${import.meta.dir}/index.ts'; console.log(JSON.stringify(await runJudge({ cwd: '${theirs}', model: 'haiku', schema: '{}', tools: ['Read'], prompt: 'Judge.' })))`
-    for (const env of [{ STANDARDS_CLAUDE_BIN: path }, { STANDARDS_CLAUDE_BIN: 'claude', PATH: `node_modules/.bin:${process.env.PATH}` }]) {
+    const judged = async (env: Record<string, string>) => {
       const child = Bun.spawn([process.execPath, '-e', script], { cwd: ours, env: { ...process.env, ...env }, stdout: 'pipe' })
-      expect(JSON.parse(await new Response(child.stdout).text())).toMatchObject({ ok: true, output: { by: 'ours' } })
+      return JSON.parse(await new Response(child.stdout).text())
     }
+    expect(await judged({ STANDARDS_CLAUDE_BIN: path })).toMatchObject({ ok: true, output: { by: 'ours' } })
+    // a relative PATH entry is no folder at all: neither checkout's claude is found by it (and no other claude is on this PATH)
+    expect(await judged({ STANDARDS_CLAUDE_BIN: 'claude', PATH: 'node_modules/.bin:/usr/bin:/bin' })).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('claude (Claude Code) is not installed where this check ran'),
+    })
   })
 })

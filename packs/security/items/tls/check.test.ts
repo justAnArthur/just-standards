@@ -3,8 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from 'just-standards/sdk'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { html, site } from 'just-standards/sdk/testing/web'
 import tls, { judgePeer, mixedContent, mixedOnSample, mixedProblem, peer } from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const HOME = `<html><head>
   <link rel="stylesheet" href="http://cdn.example.com/site.css">

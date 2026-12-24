@@ -1,6 +1,6 @@
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { z } from 'zod'
 import { prepareSource, readSources } from './pack-sources.ts'
 import { type Asset, Business, Item, Pack, Worker } from './schema.ts'
@@ -45,16 +45,39 @@ export const resolveKey = (ws: Pick<Workspace, 'aliases'>, key: string) => ws.al
 
 /**
  * Old keys of every loaded item. An alias may not be a key some item has now, nor point at two items: either would
- * make a saved result or waiver ambiguous.
+ * make a saved result or waiver ambiguous. `supplied` is what the built-in packs and the pack sources gave, before a
+ * workspace's own packs replaced any: a source's aliases are judged against it, whatever the workspace replaced.
  */
-export function aliasesOf(packs: Map<string, LoadedPack>) {
-  const keys = new Set([...packs.values()].flatMap(pack => pack.entries.map(item => item.key)))
+export function aliasesOf(packs: Map<string, LoadedPack>, supplied = packs) {
+  const entriesOf = (of: Map<string, LoadedPack>) => [...of.values()].flatMap(pack => pack.entries.map(item => ({ item, origin: pack.source })))
+  const all = entriesOf(packs)
+  const keys = new Set(all.map(({ item }) => item.key))
+  const origins = new Map([...supplied.values()].map(pack => [pack.id, pack.source]))
+  const aliasOrigins = new Map<string, Set<string>>()
+  for (const { item, origin } of entriesOf(supplied))
+    for (const alias of item.aliases) aliasOrigins.set(alias, (aliasOrigins.get(alias) ?? new Set()).add(origin))
   const aliases = new Map<string, string>()
   const packAliases = new Map<string, string[]>()
   const shadowed: string[] = []
-  for (const item of [...packs.values()].flatMap(pack => pack.entries)) {
+  for (const { item, origin } of all) {
+    // nor may its item's own key be an old key another origin's item lists: that one's saved results would be this one's
+    const owners = [...(aliasOrigins.get(item.key) ?? [])].filter(of => of !== origin)
+    if (origin !== 'built-in' && origin !== 'workspace' && owners.length)
+      throw new ConfigError(`${item.dir}/item.yml: ${item.key} is an old key of an item of ${owners.join(', ')}: give the item another id`)
     for (const key of item.merged) if (!item.aliases.includes(key)) throw new ConfigError(`${item.dir}/item.yml: merged ${key} is not one of its aliases`)
     for (const alias of item.aliases) {
+      // A pack source's item may alias only keys of its own: a key in a pack the engine or another source supplies, or an
+      // old key another origin's item already lists, would make that one's waivers and saved results its own. A source
+      // may rename or retire its own packs: an alias into a pack nobody supplies (a retired built-in id, `website`, too,
+      // whose followers then get the item as well).
+      if (origin !== 'built-in' && origin !== 'workspace') {
+        const another = (of: string | undefined) => (of !== undefined && of !== origin ? of : undefined)
+        const owner = another(origins.get(alias.split('/')[0] as string)) ?? [...(aliasOrigins.get(alias) ?? [])].find(another)
+        if (owner)
+          throw new ConfigError(
+            `${item.dir}/item.yml: alias ${alias} belongs to ${owner}, not to the pack source ${origin}: name only keys of ${origin}'s own packs, or drop it`,
+          )
+      }
       // A loaded item with that key wins (a workspace pack that kept the old id): the alias is ignored, and validate says so.
       if (keys.has(alias)) {
         shadowed.push(`${item.key}: alias ${alias} is the key of a loaded item, so it is ignored`)
@@ -100,6 +123,8 @@ async function subdirs(dir: string) {
 
 async function loadPack(dir: string, source: string): Promise<LoadedPack> {
   const pack = await readYaml(join(dir, 'pack.yml'), Pack)
+  // packs are keyed by id: a folder may claim no other pack's, and checkDistinct can compare folders
+  if (pack.id !== basename(dir)) throw new ConfigError(`${dir}/pack.yml: id is ${pack.id}, in a folder named ${basename(dir)}: name the folder after the id`)
   const entries = await Promise.all(
     pack.items.map(async ref => {
       const { id, since } = typeof ref === 'string' ? { id: ref, since: 1 } : ref
@@ -243,9 +268,10 @@ export async function loadWorkspace(dir: string, bundled = BUNDLED_PACKS): Promi
   for (const source of sources) roots.push({ dir: await prepareSource(root, source), source: source.id })
   await checkDistinct(roots)
   // The workspace's own packs/ may still replace any pack: that's the owner's choice, made in their own folder.
-  const packs = await loadPacks([...roots, { dir: join(root, 'packs'), source: 'workspace' }])
+  const supplied = await loadPacks(roots)
+  const packs = new Map([...supplied, ...(await loadPacks([{ dir: join(root, 'packs'), source: 'workspace' }]))])
 
-  const { aliases, packAliases, shadowed } = aliasesOf(packs)
+  const { aliases, packAliases, shadowed } = aliasesOf(packs, supplied)
   checkRequires(packs, aliases)
   for (const business of businesses) {
     checkRefs(business, packs, workers, packAliases)

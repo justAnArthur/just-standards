@@ -1,9 +1,13 @@
 // What the machine reports: its Claude Code profiles and its git checkouts. Reads only names and a few JSON fields;
 // tokens and file contents never leave this module.
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { join } from 'node:path'
 import type { Checkout, Profile } from '../api/index.ts'
 import { tildify } from '../env/index.ts'
+import { commonGitDir, readText, skippedLink } from './folders.ts'
+
+export { commonGitDir, privateFolder, readText, runFolder, skippedLink } from './folders.ts'
+export { printable } from './printable.ts'
 
 /** Claude Code config dirs in home: `~/.claude` (label `default`) and every `~/.claude-<label>`. */
 export async function profiles(home: string): Promise<Profile[]> {
@@ -33,14 +37,19 @@ async function oauthAccount(path: string): Promise<{ email?: string } | undefine
 
 const maxDepth = 3
 
-/** Git checkouts under the roots (a dir with `.git`, up to three levels below a root) whose origin is on github.com. */
-export async function checkouts(roots: string[], home: string): Promise<Checkout[]> {
+/**
+ * Git checkouts under the roots (a dir with `.git`, up to three levels below a root) whose origin is on github.com. `skipped` hears
+ * of each whose settings weren't read, and why.
+ */
+export async function checkouts(roots: string[], home: string, skipped: (line: string) => void = () => {}): Promise<Checkout[]> {
   const found = new Map<string, Checkout>()
   async function walk(dir: string, depth: number): Promise<void> {
     const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
     if (entries.some(entry => entry.name === '.git')) {
-      const repo = githubRepo(await originUrl(join(dir, '.git')))
+      const repo = githubRepo(await originUrl(dir))
       if (repo) found.set(dir, { repo, path: tildify(dir, home) })
+      const linked = repo ? undefined : await skippedLink(dir)
+      if (linked) skipped(`skipped the checkout ${tildify(dir, home)}: ${linked}`)
       return // a checkout's own folders (and any nested repos) aren't searched
     }
     if (depth >= maxDepth) return
@@ -53,17 +62,11 @@ export async function checkouts(roots: string[], home: string): Promise<Checkout
   return [...found.values()].sort((a, b) => a.path.localeCompare(b.path))
 }
 
-/** The `origin` URL from a checkout's git config; `.git` may be a file pointing elsewhere (worktrees, submodules). */
-async function originUrl(dotGit: string): Promise<string | undefined> {
-  let gitDir = dotGit
-  if (!(await isDirectory(dotGit))) {
-    const pointer = (await readFile(dotGit, 'utf8').catch(() => '')).match(/^gitdir:\s*(.+)$/m)?.[1]?.trim()
-    if (!pointer) return undefined
-    gitDir = resolve(dirname(dotGit), pointer)
-    const common = (await readFile(join(gitDir, 'commondir'), 'utf8').catch(() => '')).trim()
-    if (common) gitDir = resolve(gitDir, common)
-  }
-  const config = await readFile(join(gitDir, 'config'), 'utf8').catch(() => '')
+/** The `origin` URL from a checkout's git config. */
+async function originUrl(checkout: string): Promise<string | undefined> {
+  const gitDir = await commonGitDir(checkout)
+  if (!gitDir) return undefined
+  const config = await readText(join(gitDir, 'config'))
   return remoteUrl(config, 'origin')
 }
 
@@ -102,10 +105,5 @@ async function readJsonObject(path: string): Promise<Record<string, unknown> | u
 const exists = (path: string) =>
   stat(path).then(
     () => true,
-    () => false,
-  )
-const isDirectory = (path: string) =>
-  stat(path).then(
-    s => s.isDirectory(),
     () => false,
   )

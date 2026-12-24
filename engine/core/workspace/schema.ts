@@ -279,7 +279,15 @@ export const Check = z.discriminatedUnion('kind', [
     /** Only public repos are held to it: a private repo passes, saying so (a homepage nobody outside can open). */
     public_only: z.boolean().default(false),
   }),
-  z.object({ kind: z.literal('script'), file: z.string().default('check.ts') }),
+  z.object({
+    kind: z.literal('script'),
+    file: z.string().default('check.ts'),
+    /**
+     * The check runs programs or code of the checked repo (its linter, its tsc). `standards check --repo-code` keeps such items
+     * apart from the others: no process that runs beside them may hold a token, which a program of the same user can read.
+     */
+    runs_repo_code: z.boolean().optional(),
+  }),
   z.object({
     kind: z.literal('ai'),
     prompt: z.string(),
@@ -694,7 +702,8 @@ export const Worker = z.object({
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
   // Claude Code renamed `default` to `manual`; older workers.yml files still say `default`.
   permission_mode: z.preprocess(mode => (mode === 'default' ? 'manual' : mode), PermissionMode.default('acceptEdits')),
-  allow: z.array(z.string()).default([]),
+  /** Claude Code's permission rules, each an argument of its own: one that starts with `-` would be read as a flag. */
+  allow: z.array(z.string().regex(/^(?!-)/, 'an allow rule can’t start with -')).default([]),
   /** A run stops once the worker and its reviews have cost this much (USD). */
   max_cost_usd: z.number().positive().default(10),
   /**
@@ -869,7 +878,7 @@ export interface RunRecord {
   state: 'running' | 'done' | 'failed' | 'stopped'
   pr?: { url: string; number: number; state: 'open' | 'merged' | 'closed'; draft?: boolean }
   /** How the worktree got its dependencies; left out when it has no lockfile. */
-  setup?: { command: string; ok: boolean; error?: string }
+  setup?: { command: string; ok: boolean; error?: string; note?: string }
   /** The run's items checked on the PR's preview deployment. */
   preview?: Preview
   cost_usd?: number

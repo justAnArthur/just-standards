@@ -1,7 +1,10 @@
 // The one reader of the runner's environment: every variable it reads, with its default.
 import { homedir } from 'node:os'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { ownBun } from 'just-standards/env'
 import { z } from 'zod'
+
+export { checkEnv } from './checkEnv.ts'
 
 export const Env = z.object({
   /** The web app this machine connects to. */
@@ -46,15 +49,9 @@ export interface Settings {
 
 /**
  * The just-standards CLI installed with the runner (its `just-standards` dependency), run by the Bun running the
- * runner; `standards` on PATH where it isn't installed.
+ * runner: a `standards` found on PATH may be anybody's, or of another release.
  */
-export function bundledStandards(): string[] {
-  try {
-    return [process.execPath, Bun.resolveSync('just-standards/cli', import.meta.dir)]
-  } catch {
-    return ['standards']
-  }
-}
+export const bundledStandards = (): string[] => ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir))
 
 export function settings(e: Env, bundled: () => string[] = bundledStandards): Settings {
   const home = e.HOME ?? homedir()

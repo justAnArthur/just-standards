@@ -1,7 +1,11 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import type { Context } from 'just-standards/sdk'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { html } from 'just-standards/sdk/testing/web'
 import headers, { frameProblem, hstsProblem } from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 const GOOD = {
   'strict-transport-security': 'max-age=63072000; includeSubDomains',

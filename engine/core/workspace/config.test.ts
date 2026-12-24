@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { existsSync, realpathSync } from 'node:fs'
-import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { loadWorkspace } from './load.ts'
 import { Worker } from './schema.ts'
 
@@ -12,7 +12,7 @@ const CLI = join(import.meta.dir, '../../cli/standards.ts')
 const FAKE_GH = `#!/bin/sh
 echo "$*" >> "$FAKE_GH_LOG"
 [ "$1 $2" = "repo clone" ] || exit 1
-git clone -q "$FAKE_GH_ORIGIN" "$4" && git -C "$4" remote set-url origin "https://github.com/$3.git"
+git clone -q $6 "$FAKE_GH_ORIGIN" "$4" && git -C "$4" remote set-url origin "https://github.com/$3.git"
 `
 
 let dir = ''
@@ -233,5 +233,38 @@ describe('standards clone', () => {
     expect(code).toBe(0)
     expect(json()).toEqual({ path: into })
     expect(await pathOf('other')).toBe(into)
+  })
+
+  test("fetches a private repo's LFS files with the token before the checkout, whose filters don't get it", async () => {
+    const [source, bin, log, config] = [join(dir, 'lfs-origin'), join(dir, 'lfs-bin'), join(dir, 'lfs.log'), join(dir, 'lfs-gitconfig')]
+    const git = (...args: string[]) =>
+      Bun.spawnSync(['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], {
+        cwd: source,
+        env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' },
+      })
+    await mkdir(source)
+    git('init', '-q', '-b', 'main')
+    await Bun.write(join(source, '.gitattributes'), '*.bin filter=lfs -text\n')
+    await Bun.write(join(source, 'a.bin'), `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 6\n`)
+    git('add', '.')
+    git('commit', '-qm', 'one')
+    const script = async (path: string, body: string) => {
+      await Bun.write(path, `#!/bin/sh\n${body}\n`)
+      await chmod(path, 0o755)
+    }
+    await mkdir(bin)
+    await script(join(bin, 'git-lfs'), `echo "lfs $* \${GH_TOKEN:-without a token}" >> ${log}`)
+    await script(join(bin, 'smudge'), `echo "smudge \${GH_TOKEN:-without a token}" >> ${log}; cat`)
+    await Bun.write(config, `[filter "lfs"]\n\tsmudge = ${join(bin, 'smudge')}\n`)
+    await Bun.write(join(ws, 'businesses/lfs.yml'), 'id: lfs\nname: LFS\nassets:\n  - { id: files, kind: repo, repo: acme/files }\npacks: []\n')
+
+    const token = `ghp_${'x'.repeat(36)}`
+    const extra = { FAKE_GH_ORIGIN: source, GIT_CONFIG_GLOBAL: config, GH_TOKEN: token, PATH: `${bin}${delimiter}${process.env.PATH}` }
+    const { code, stderr } = await standards(['clone', 'lfs', 'files'], extra)
+    expect([code, stderr]).toEqual([0, ''])
+    expect((await Bun.file(log).text()).trim().split('\n')).toEqual([
+      expect.stringMatching(new RegExp(`^lfs fetch origin [0-9a-f]{40} ${token}$`)),
+      'smudge without a token',
+    ])
   })
 })

@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Context, expandHome, type Outcome, run } from 'just-standards/sdk'
+import { type Context, expandHome, type Outcome, run, which } from 'just-standards/sdk'
 import { exec, listed } from 'just-standards/sdk/exec'
 
 const TIMEOUT_MS = 10 * 60_000
@@ -44,7 +44,7 @@ const HASH_LIKE: Record<string, RegExp> = { 'sourcegraph-access-token': /sgp_/ }
 async function hashOnly(leak: Leak, root: string) {
   const real = HASH_LIKE[leak.RuleID]
   if (!real || !leak.Commit) return false
-  const shown = await run(['git', 'show', `${leak.Commit}:${leak.File}`], root)
+  const shown = await run(['git', 'show', '--end-of-options', `${leak.Commit}:${leak.File}`], root)
   const line = shown.ok ? shown.stdout.split('\n')[leak.StartLine - 1] : undefined
   return line !== undefined && !real.test(line)
 }
@@ -61,7 +61,7 @@ const NEXT_NAME = /^\s*(?:export\s+)?["']?[A-Za-z_][\w.-]*["']?\s*(?:=|:)/
  */
 export async function acrossLines(leak: Leak, root: string) {
   if (leak.RuleID !== 'generic-api-key' || !leak.Commit) return false
-  const shown = await run(['git', 'show', `${leak.Commit}:${leak.File}`], root)
+  const shown = await run(['git', 'show', '--end-of-options', `${leak.Commit}:${leak.File}`], root)
   if (!shown.ok) return false
   const lines = shown.stdout.split('\n')
   const line = lines[leak.StartLine - 1]
@@ -82,7 +82,7 @@ export function scanArgs(version: string, root: string) {
 /** No secret in any commit of the repo's history, by gitleaks. */
 export default async function secretsHistory({ asset }: Context): Promise<Outcome> {
   if (!asset.path) return { state: 'error', evidence: `gitleaks reads the history of a local checkout: give asset ${asset.id} a path` }
-  const gitleaks = Bun.which('gitleaks')
+  const gitleaks = which('gitleaks')
   if (!gitleaks)
     return {
       state: 'error',
@@ -101,7 +101,7 @@ export default async function secretsHistory({ asset }: Context): Promise<Outcom
     // ref, no working tree) with its default rules and an empty ignore folder, and the repo's ignores are named below.
     const mirror = join(out, 'mirror.git')
     const empty = join(out, 'empty')
-    const cloned = await run(['git', 'clone', '--quiet', '--mirror', root, mirror])
+    const cloned = await run(['git', 'clone', '--quiet', '--mirror', '--end-of-options', root, mirror])
     if (!cloned.ok) return { state: 'error', evidence: `couldn't mirror ${root} to scan it: ${cloned.stderr.split('\n').at(-1)}` }
     await Bun.write(join(empty, '.keep'), '')
     await Bun.write(join(out, 'gitleaks.toml'), DEFAULT_CONFIG)

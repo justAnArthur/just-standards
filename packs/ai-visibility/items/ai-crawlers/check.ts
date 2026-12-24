@@ -1,5 +1,5 @@
 import { type Context, crawl, get, type Outcome, pathOf, sameForUa } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { bypassed, challenged } from 'just-standards/sdk/firewall'
 
 /**
  * What a crawler is for. `search` indexes pages an AI search answers from and cites; `user` fetches a page a person asked
@@ -136,7 +136,8 @@ async function fetchAs(url: string, ua?: string) {
  * the crawl: the policy the site declares to them. What each one's user agent gets from the checker's address is reported: a
  * refusal or a challenge, as a firewall gives an impersonator; every one refused is an error, since that can't be told
  * from a "block AI bots" switch. Another page than a browser gets (cloaking) fails. The training crawlers it shuts out
- * are reported.
+ * are reported. With the site's bypass secret set, its firewall lets every one of those requests through, so what it gives
+ * the crawlers is a person's to check: never a pass.
  */
 export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
@@ -177,10 +178,15 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   const answers = await Promise.all(REQUIRED.map(async bot => ({ bot, ...(await fetchAs(asset.url as string, bot.ua)) })))
   const refused = answers.filter(answer => answer.status !== 200 || answer.challenged)
   const what = [...new Set(refused.map(answer => (answer.challenged ? 'a challenge' : answer.status || 'nothing')))].join(' or ')
+  // refused with the secret sent: the site behind the firewall said no, or the firewall's bypass rule isn't working
+  const secret = bypassed(asset.url)
+  const despite = "though the checker sends the site's bypass secret: check the app's own user-agent rules, and that the firewall's bypass rule works"
   if (refused.length === answers.length)
     return {
       state: 'error',
-      evidence: `robots.txt lets them in, but the site answers ${what} to every AI crawler's user agent from the checker's address: a firewall's "block AI bots" setting and its refusing an impersonator look the same from here, so check that it lets the verified crawlers in`,
+      evidence: secret
+        ? `robots.txt lets them in, but the site answers ${what} to every AI crawler's user agent, ${despite}`
+        : `robots.txt lets them in, but the site answers ${what} to every AI crawler's user agent from the checker's address: a firewall's "block AI bots" setting and its refusing an impersonator look the same from here, so check that it lets the verified crawlers in`,
     }
   const notes = [
     training.length && `it shuts out ${training.join(', ')}, which train models: the owner's choice, which leaves AI search alone`,
@@ -188,9 +194,18 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
   ].filter(Boolean)
   // what a person must look at: what the checker couldn't measure from its address
   const unmeasured: string[] = []
+  // the requests to this site carried its bypass secret, whatever their user agent: its firewall lets them in for that
+  if (secret)
+    unmeasured.push(
+      "the checker's requests carry this site's firewall bypass secret, so the check can't see what the crawlers get there without it: a person checks in the firewall's settings that it lets the verified AI search crawlers and assistants in, with no \"block AI bots\" rule on",
+    )
   if (refused.length)
     unmeasured.push(
-      `the site answers ${what} to ${refused.map(answer => answer.bot.token).join(', ')} from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)`,
+      `the site answers ${what} to ${refused.map(answer => answer.bot.token).join(', ')} ${
+        secret
+          ? `from the checker's address, ${despite}`
+          : "from the checker's address, as a firewall does an impersonator: check that it lets the real crawlers in (verified bots)"
+      }`,
     )
   if (!refused.length) {
     const urls = [asset.url, ...pages.map(page => page.final).filter(url => pathOf(url) !== pathOf(asset.url as string))]

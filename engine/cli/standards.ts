@@ -1,17 +1,26 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-install --config=/dev/null --no-env-file --tsconfig-override=/dev/null
+// The command is standards.sh beside this, which starts Bun away from the folder it is given in.
+import '../core/env/started-in.ts'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   BASELINE,
+  type Cell,
   type CellStatus,
   checkBusiness,
+  inRun,
+  commandBudgetFromEnv,
   capture,
   closeBrowser,
   notApplicable,
   runCheck,
+  BypassError,
   scan,
+  type ScanSelection,
+  selectItems,
+  withBypass,
   MAX_SECONDS,
   within,
   scannable,
@@ -26,8 +35,10 @@ import {
   ConfigError,
   expandHome,
   initWorkspace,
+  Interval,
   BUNDLED_PACKS,
   loadPacks,
+  type LoadedItem,
   loadWorkspace,
   readSources,
   removeBusiness,
@@ -71,7 +82,7 @@ import {
   taxonomyProblems,
 } from '../core/catalog/index.ts'
 import { CLOSED_SINCE } from '../core/judge/index.ts'
-import { ghBin, killGroups, lines, run, RunError } from '../core/shell/index.ts'
+import { ghBin, killGroups, lines, refuseRepoCode, run, RunError } from '../core/shell/index.ts'
 import {
   leaks,
   MAX_MINUTES,
@@ -84,12 +95,15 @@ import {
   type Scored,
   visible,
 } from '../core/shortcuts/index.ts'
-import { env } from '../core/env/index.ts'
+import { env, secretFromEnv, secretVar, tokenVars } from '../core/env/index.ts'
 
 const USAGE = `standards <command> [options]
 
   check [business…]                  run the checks and save the results
         --item <pack/item>…  --asset <id>  (--item again for several items)
+        --repo-code skip|only            leave out the items that run the repo's own programs (its linter, tsc), or check
+                                         those alone, which refuses to start with a GitHub or packages token in its environment
+                                     (AI-judged items within STANDARDS_AI_RUN_USD, one budget for the whole command; no limit without it)
   baseline <business> <asset>        record the ratchet items' findings in the asset's .standards/baseline.json
         --item <pack/item>…          (default: every ratchet item the asset has)
   review-pr <owner/repo> <number>    review a pull request for shortcuts: finders quote the change, a refuter tries to
@@ -116,6 +130,15 @@ const USAGE = `standards <command> [options]
                                      --max-seconds <n>: the most it takes, screenshots included (they get 15 % of it); a check not finished by then
                                      couldn't be measured, and the whole result still comes within a few seconds
                                      (AI-judged items within STANDARDS_AI_RUN_USD, else STANDARDS_AI_DAILY_USD spent from STANDARDS_AI_LEDGER)
+        --item <pack/item>…          only these items, with what decides their results; one that can't run is refused
+        --interval daily|weekly|monthly…
+                                     only the items re-checked this often; with --item, both. The result says what it
+                                     covers ("coverage"), and joinResults (just-standards/report) joins several into one
+        --coverage                   say what the result covers for a full scan too: needed to join it with later ones
+        --owner-agreed               the site's owner agreed to the named items that need it: an intrusive probe
+                                     (security/exposed-files), or an item for saved sites only
+        --check-bypass               send the site's own firewall secret, read from STANDARDS_SECRET_CHECK_BYPASS, to the site
+                                     (its host, with and without www., over HTTPS only) and to nobody else
   prompt <business> <asset> <item…>  the fix instructions for a worker
         --branch <name>              (default standards/<asset>-<first item>)
   sources                            read every source the items cite and compare with their pack's sources.lock.json
@@ -129,6 +152,7 @@ const USAGE = `standards <command> [options]
         --severity must,should  --category seo,sharing
   fix <business> <asset> <item…>     a worker fixes the items in a new worktree and opens a PR; NDJSON
         --worker <id>  --interactive (permission questions on stdout, answers on stdin)
+        --base <commit>  start from this commit (default: origin's default branch)
   runs [business…]                   the fix runs, newest first
   runs transcript <id>               everything Claude Code printed in a run
   runs sync [run…]                   read open PRs and check their previews; clean up after merged and closed ones;
@@ -189,9 +213,18 @@ const { values: flags, positionals } = parseArgs({
     stream: { type: 'boolean' },
     screenshot: { type: 'string' },
     'max-seconds': { type: 'string' },
+    interval: { type: 'string', multiple: true },
+    coverage: { type: 'boolean' },
+    'owner-agreed': { type: 'boolean' },
+    'check-bypass': { type: 'boolean' },
+    'repo-code': { type: 'string' },
+    base: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 })
+
+/** Options of `scan` that no other command reads. */
+const SCAN_ONLY = ['interval', 'coverage', 'owner-agreed', 'check-bypass', 'max-seconds', 'stream', 'screenshot'] as const
 
 const json = flags.json || !process.stdout.isTTY
 const tty = process.stdout.isTTY
@@ -236,13 +269,32 @@ function printResult(result: Result) {
   console.log(`  ${glyph} ${result.asset.padEnd(10)} ${result.item.padEnd(28)} ${paint(90, short(result.evidence))}`)
 }
 
+/** Whether `check` takes a cell, by `--repo-code`. A run of the repo's programs alone never starts with a token they could read. */
+function repoCodeOnly(): (cell: Cell) => boolean {
+  const which = flags['repo-code']
+  if (which === undefined) return () => true
+  if (which !== 'skip' && which !== 'only') throw new RunError(`--repo-code takes skip or only, not ${which}`)
+  const held = which === 'only' ? tokenVars() : []
+  if (held.length) throw new RunError(`--repo-code only runs the repo's own programs, which could read ${held.join(', ')}: start it without`)
+  return ({ item }) => runsRepoCode(item) === (which === 'only')
+}
+
+const runsRepoCode = ({ check }: LoadedItem) => check.kind === 'script' && !!check.runs_repo_code
+
+/** Said once, on stderr, to a person who starts a checked repo's own programs beside a token: nothing is refused. */
+function warnOfTokens(what: string, how: string) {
+  const held = tokenVars()
+  if (held.length) console.error(`warning: ${what} beside ${held.join(', ')}, which they can read. ${how}`)
+}
+
 async function check(ws: Workspace, ids: string[]) {
+  const taken = repoCodeOnly()
   const items = (flags.item ?? []).map(item => resolveKey(ws, item))
   // Every selection is made before anything runs. A business named on the command line must have what is asked for;
   // with none named, the ones that don't are skipped and said, unless none has it.
   const selections = pick(ws, ids).map(business => {
     try {
-      return { business, cells: selectCells(business, ws, { items, asset: flags.asset }) }
+      return { business, cells: selectCells(business, ws, { items, asset: flags.asset }).filter(taken) }
     } catch (error) {
       if (!(error instanceof SelectionError)) throw error
       return { business, error }
@@ -251,11 +303,21 @@ async function check(ws: Workspace, ids: string[]) {
   const missed = selections.flatMap(selection => (selection.error ? [selection.error] : []))
   if (missed.length && (ids.length > 0 || missed.length === selections.length)) throw missed[0]
   for (const error of missed) console.error(`skipped: ${error.message}`)
-  for (const { business, cells } of selections) {
-    if (!cells) continue
-    if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
-    await checkBusiness(ws, business, cells, printResult)
-  }
+  if (flags['repo-code'] === undefined && selections.some(({ cells }) => cells?.some(({ item, asset }) => runsRepoCode(item) && asset.path)))
+    warnOfTokens("the repo's own linter and tsc will run", 'Leave them out with --repo-code skip, or run them alone with --repo-code only.')
+  // an item that runs the repo's programs without saying so is in neither step by mistake: here it ends in an error
+  if (flags['repo-code'] === 'skip')
+    refuseRepoCode(selections.flatMap(({ business }) => business.assets.flatMap(({ path }) => (path ? [expandHome(path)] : []))))
+  // one for the whole command, however many businesses; undefined without STANDARDS_AI_RUN_USD
+  const budget = commandBudgetFromEnv()
+  // one run for the whole command: businesses that share a site read it once
+  await inRun(async () => {
+    for (const { business, cells } of selections) {
+      if (!cells) continue
+      if (!json) console.log(`\n${business.name} · ${cells.length} checks`)
+      await checkBusiness(ws, business, cells, printResult, budget)
+    }
+  })
   // browser items share one Chromium; closed now rather than after its idle wait
   await closeBrowser()
   if (spend.results && !json) console.log(paint(90, `AI judges: ${spend.results} result${spend.results > 1 ? 's' : ''}, $${spend.usd.toFixed(4)}`))
@@ -270,14 +332,17 @@ async function baseline(ws: Workspace, [businessId, assetId]: string[]) {
   if (cells.length === 0) throw new SelectionError(`no ratchet item applies to ${businessId}/${assetId}`)
   const path = cells[0]!.asset.path
   if (!path) throw new SelectionError(`${businessId}/${assetId} has no path: a baseline is written in the local checkout`)
-  for (const cell of cells) {
-    const outcome = (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business: business!, asset: cell.asset, item: cell.item, wsDir: ws.dir }))
-    if (outcome.state === 'error') throw new RunError(`${cell.item.key} couldn't check: ${outcome.evidence}`)
-    if (outcome.state === 'fail' && !outcome.findings?.length) throw new RunError(`${cell.item.key} failed without naming findings: ${outcome.evidence}`)
-    const findings = outcome.state === 'fail' ? (outcome.findings ?? []) : []
-    await writeBaseline(expandHome(path), cell.item.key, findings)
-    console.log(`${cell.item.key}: ${findings.length} findings recorded in ${BASELINE}`)
-  }
+  await inRun(async () => {
+    for (const cell of cells) {
+      const outcome =
+        (await notApplicable(cell.item, cell.asset)) ?? (await runCheck({ business: business!, asset: cell.asset, item: cell.item, wsDir: ws.dir }))
+      if (outcome.state === 'error') throw new RunError(`${cell.item.key} couldn't check: ${outcome.evidence}`)
+      if (outcome.state === 'fail' && !outcome.findings?.length) throw new RunError(`${cell.item.key} failed without naming findings: ${outcome.evidence}`)
+      const findings = outcome.state === 'fail' ? (outcome.findings ?? []) : []
+      await writeBaseline(expandHome(path), cell.item.key, findings)
+      console.log(`${cell.item.key}: ${findings.length} findings recorded in ${BASELINE}`)
+    }
+  })
 }
 
 async function status(ws: Workspace, ids: string[]) {
@@ -323,10 +388,42 @@ async function model(ws: Workspace) {
   }
 }
 
+/** Set by a command that ends by itself on a signal (`stopSignal`), which the first one then only aborts. */
+let stopping: AbortController | undefined
+const stopSignal = () => (stopping = new AbortController()).signal
+
+/**
+ * A judge, a scanner or a git-lfs download runs in a process group of its own, which neither Ctrl-C nor a kill of this
+ * command reaches: any command, on any of these, ends them before it goes. SIGHUP only for `scan` and `review-pr`: a
+ * handler would undo `nohup`'s ignore, and a `fix` started that way goes on after its terminal closes.
+ */
+function endOnSignals(command: string | undefined) {
+  for (const [signal, number] of [
+    ['SIGINT', 2],
+    ['SIGTERM', 15],
+    ...(command === 'scan' || command === 'review-pr' ? ([['SIGHUP', 1]] as const) : []),
+  ] as const)
+    process.on(signal, () => {
+      if (stopping && !stopping.signal.aborted) return stopping.abort(signal)
+      // two signals are a fix's normal stop (a terminal's Ctrl-C and its runner's): the first one's stop goes on, and a check
+      // under way in the re-check runs to its end
+      if (stopping && command === 'fix') return
+      killGroups()
+      process.exit(128 + number)
+    })
+}
+
 async function main() {
   const [command, ...rest] = positionals
+  endOnSignals(command)
   if (flags.help || !command) return console.log(USAGE)
   const dir = flags.workspace ?? env().STANDARDS_WORKSPACE ?? process.cwd()
+
+  // an option that does nothing here would leave its caller thinking it did
+  const misplaced = command === 'scan' ? undefined : SCAN_ONLY.find(name => flags[name] !== undefined)
+  if (misplaced) throw new RunError(`--${misplaced} is for standards scan, not standards ${command}`)
+  if (flags.base !== undefined && command !== 'fix') throw new RunError(`--base is for standards fix, not standards ${command}`)
+  if (flags['repo-code'] !== undefined && command !== 'check') throw new RunError(`--repo-code is for standards check, not standards ${command}`)
 
   // These run without a loaded workspace: there may not be one yet, and the MCP server must start fast.
   if (command === 'mcp') {
@@ -344,16 +441,6 @@ async function main() {
   if (command === 'github') return github(rest[0])
   if (command === 'review-pr') process.exit(await reviewPr(rest))
   if (command === 'scan') {
-    // a judge or a scanner in a process group of its own would outlive this command, and spend on
-    for (const [signal, number] of [
-      ['SIGINT', 2],
-      ['SIGTERM', 15],
-      ['SIGHUP', 1],
-    ] as const)
-      process.once(signal, () => {
-        killGroups()
-        process.exit(128 + number)
-      })
     await scanUrl(rest[0])
     // a check the limit stopped may still hold a socket open: the result is out, so nothing is waited for
     if (flags['max-seconds'] !== undefined) process.exit(0)
@@ -487,14 +574,15 @@ async function runFix(ws: Workspace, [businessId, assetId, ...items]: string[]) 
   if (!businessId || !assetId || items.length === 0 || !flags.worker) {
     throw new RunError('usage: standards fix <business> <asset> <item…> --worker <id> [--interactive]')
   }
+  if (flags.base !== undefined && !/^[0-9a-f]{40}$/.test(flags.base)) throw new RunError(`--base takes a whole commit, not ${flags.base}`)
   const [business] = pick(ws, [businessId])
-  const controller = new AbortController()
-  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, () => controller.abort(signal))
+  warnOfTokens("the repo's own scripts will run", 'Start the fix without it: Claude Code and gh use your sign-in.')
   const record = await fix(ws, business!, assetId, items, {
     worker: flags.worker,
     interactive: flags.interactive,
     input: flags.interactive ? lines(Bun.stdin.stream()) : undefined,
-    signal: controller.signal,
+    signal: stopSignal(),
+    ...(flags.base ? { base: flags.base } : {}),
     emit: line,
   })
   // stdin may still be open, and would keep the process alive.
@@ -534,17 +622,13 @@ async function business(ws: Workspace, [sub, arg]: string[]) {
 
 /** `review-pr` and its benchmark, as an exit code: 1 is an answer (it blocks, or is below the bar), 2 is none. */
 async function reviewPr([first, second]: string[]): Promise<0 | 1 | 2> {
-  const stopping = new AbortController()
-  const stop = () => stopping.abort()
-  // the judges run in process groups of their own: stopping this one has to stop them
-  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const
-  for (const signal of signals) process.once(signal, stop)
+  const signal = stopSignal()
   try {
     const options = {
       samples: numberFlag('samples', n => Number.isInteger(n) && n >= 1 && n <= 4, 'is 1 to 4'),
       maxUsd: numberFlag('max-usd', n => n > 0, 'is an amount over 0'),
       timeoutMs: numberFlag('timeout', n => n > 0 && n <= 24 * 60, 'is minutes, over 0 and up to a day', 60_000),
-      signal: stopping.signal,
+      signal,
     }
     const maxRunUsd = numberFlag('max-run-usd', n => n > 0, 'is an amount over 0')
     if (first !== 'bench' && maxRunUsd !== undefined) throw new RunError('--max-run-usd is for review-pr bench: one review has --max-usd')
@@ -554,8 +638,6 @@ async function reviewPr([first, second]: string[]): Promise<0 | 1 | 2> {
     console.error(error instanceof RunError ? error.message : error)
     if (error instanceof ReviewFailed && error.cost_usd) console.error(`spent ${spentOf(error)}`)
     return 2
-  } finally {
-    for (const signal of signals) process.off(signal, stop)
   }
 }
 
@@ -652,20 +734,48 @@ function scanLimit() {
   return { left, up, shots: () => AbortSignal.any([controller.signal, AbortSignal.timeout(Math.min(left(), seconds * 1000 * SHOTS_SHARE))]) }
 }
 
+/** `--item`, `--interval` and `--owner-agreed`. */
+function scanSelection(): ScanSelection {
+  const intervals = flags.interval?.map(given => {
+    const interval = Interval.safeParse(given)
+    if (!interval.success) throw new RunError(`--interval is ${Interval.options.join(', ')}, not "${given}"`)
+    return interval.data
+  })
+  return { ...(flags.item ? { items: flags.item } : {}), ...(intervals ? { intervals } : {}), ownerAgreed: flags['owner-agreed'] }
+}
+
+/** The name of the secret `--check-bypass` sends, as an asset's `check_bypass` would name it. */
+const BYPASS = 'check-bypass'
+
+/** The site's firewall secret, from the environment only: an argument is there for every user of the machine to read. */
+function scanBypass() {
+  if (!flags['check-bypass']) return undefined
+  const secret = secretFromEnv(BYPASS)
+  if (!secret) throw new RunError(`--check-bypass reads the site's secret from ${secretVar(BYPASS)}, which isn't set`)
+  return secret
+}
+
 /**
- * The anonymous scan of a URL. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
+ * The anonymous scan of a URL, or of some of its items. With --json (or when stdout isn't a terminal): the v1 result contract, one JSON object
  * (engine/contract/sample-result.md); --stream puts each engine result on a line of its own first, as it lands. Otherwise
  * each result as it lands, then "X of Y met" and what needs a person.
  */
 async function scanUrl(url: string | undefined) {
-  if (!url) throw new RunError('usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>]')
+  if (!url)
+    throw new RunError(
+      'usage: standards scan <url> [--json] [--stream] [--screenshot <dir>] [--max-seconds <n>] [--item <pack/item>…] [--interval <interval>…] [--owner-agreed] [--check-bypass]',
+    )
+  const selection = scanSelection()
+  const bypass = scanBypass()
+  const packs = await loadPacks([BUNDLED_PACKS])
+  // said before anything is asked of the site or of its name
+  selectItems(packs, selection)
   const limit = scanLimit()
   // a URL that can't be scanned (not http(s), a private address) is the caller's error, said plainly
   await (limit ? within(limit.up, url) : scannable(url)).catch(error => {
     throw new RunError((error as Error).message)
   })
   if (!json) console.log(`\n${url}`)
-  const packs = await loadPacks([BUNDLED_PACKS])
   const onResult = json ? (flags.stream ? (result: Result) => line({ type: 'result', ...result }) : undefined) : printResult
   try {
     // the screenshots first, in two page loads of their own (the scan's checks load the page again). One that can't be
@@ -676,11 +786,19 @@ async function scanUrl(url: string | undefined) {
       await mkdir(flags.screenshot, { recursive: true })
       const signal = limit?.shots()
       for (const viewport of ['desktop', 'mobile'] as const) {
-        const shot = await capture(url, viewport, join(flags.screenshot, `${viewport}.jpg`), signal)
+        const path = join(flags.screenshot, `${viewport}.jpg`)
+        const shot = await withBypass(url, bypass, () => capture(url, viewport, path, signal))
         if (!shot.written) console.error(`no ${viewport} screenshot: ${shot.reason}`)
       }
     }
-    const summary = await scan(url, { packs, ...(onResult ? { onResult } : {}), ...(limit ? { maxSeconds: limit.left() / 1000 } : {}) })
+    const summary = await scan(url, {
+      packs,
+      ...selection,
+      bypass,
+      coverage: flags.coverage,
+      ...(onResult ? { onResult } : {}),
+      ...(limit ? { maxSeconds: limit.left() / 1000 } : {}),
+    })
     if (json) return console.log(JSON.stringify(await scanReport(summary, packs)))
     const { met, of, manual, error } = summary.tally
     console.log(`\n${met} of ${of} met${manual ? ` · ${manual} need a manual review` : ''}${error ? ` · ${error} couldn't be measured` : ''}`)
@@ -723,7 +841,8 @@ main().catch(error => {
     error instanceof SourceError ||
     error instanceof PromptError ||
     error instanceof RunError ||
-    error instanceof SelectionError
+    error instanceof SelectionError ||
+    error instanceof BypassError
   ))
     throw error
   console.error(error.message)

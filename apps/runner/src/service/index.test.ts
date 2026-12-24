@@ -19,8 +19,7 @@ async function options(platform: NodeJS.Platform): Promise<ServiceOptions> {
     uid: 501,
     configDir,
     logFile: join(configDir, 'runner.log'),
-    bunPath: '/opt/bun/bin/bun',
-    cliPath: '/opt/runner/src/cli.ts',
+    command: ['/bin/sh', '/opt/start.sh', '/opt/bun/bin/bun', '/opt/runner/src/cli.ts'],
     environment: { RUNNER_CONFIG_DIR: configDir, RUNNER_SCAN_ROOTS: `${home}/Projects,/srv/a&b` },
   }
 }
@@ -42,7 +41,9 @@ describe('launchd', () => {
     expect(s.kind).toBe('launchd')
     expect(s.path).toBe(join(o.home, 'Library/LaunchAgents/dev.justanarthur.standards-runner.plist'))
     expect(s.contents).toContain('<key>Label</key>\n    <string>dev.justanarthur.standards-runner</string>')
-    expect(s.contents).toContain('<string>/opt/bun/bin/bun</string>\n      <string>/opt/runner/src/cli.ts</string>\n      <string>start</string>')
+    expect(s.contents).toContain(
+      '<string>/bin/sh</string>\n      <string>/opt/start.sh</string>\n      <string>/opt/bun/bin/bun</string>\n      <string>/opt/runner/src/cli.ts</string>\n      <string>start</string>',
+    )
     expect(s.contents).toContain('<key>RunAtLoad</key>\n    <true/>')
     expect(s.contents).toContain('<key>KeepAlive</key>')
     expect(s.contents).toContain(`<key>StandardOutPath</key>\n    <string>${o.logFile}</string>`)
@@ -82,18 +83,27 @@ describe('systemd', () => {
     const s = service(o)!
     expect(s.kind).toBe('systemd')
     expect(s.path).toBe(join(o.home, '.config/systemd/user/just-standards-runner.service'))
-    expect(s.contents).toContain('ExecStart="/opt/bun/bin/bun" "/opt/runner/src/cli.ts" start')
+    expect(s.contents).toContain('ExecStart="/bin/sh" "/opt/start.sh" "/opt/bun/bin/bun" "/opt/runner/src/cli.ts" "start"')
     expect(s.contents).toContain('Restart=on-failure')
     expect(s.contents).toContain(`StandardOutput=append:${o.logFile}`)
     expect(s.contents).toContain(`Environment="RUNNER_CONFIG_DIR=${o.configDir}"`)
     expect(s.contents).toContain('WantedBy=default.target')
   })
 
-  test('install: daemon-reload, enable --now; status: is-active; uninstall: disable --now, daemon-reload', async () => {
+  test('install: daemon-reload, enable, restart (also over a running one); status: is-active; uninstall: disable --now, daemon-reload', async () => {
     const s = service(await options('linux'))!
     const run = fakeRun()
     await install(s, run)
-    expect(run.calls).toEqual(['systemctl --user daemon-reload', 'systemctl --user enable --now just-standards-runner.service'])
+    const steps = [
+      'systemctl --user daemon-reload',
+      'systemctl --user enable just-standards-runner.service',
+      'systemctl --user restart just-standards-runner.service',
+    ]
+    expect(run.calls).toEqual(steps)
+    // `enable --now` leaves a running service as it is: a reinstall has to restart it
+    const again = fakeRun()
+    await install(s, again)
+    expect(again.calls).toEqual(steps)
 
     const inactive = fakeRun({ 'systemctl --user': 3 })
     expect(await status(s, inactive)).toMatchObject({ installed: true, running: false })
@@ -103,6 +113,20 @@ describe('systemd', () => {
     expect(await uninstall(s, run2)).toBe(true)
     expect(run2.calls).toEqual(['systemctl --user disable --now just-standards-runner.service', 'systemctl --user daemon-reload'])
   })
+})
+
+test('systemd: `$` and `%` in a path stay themselves: neither a variable nor a specifier', async () => {
+  const o = await options('linux')
+  const unit = service({ ...o, configDir: '/srv/$HOME 50%h', command: ['/bin/sh', '/opt/$USER/a%n.sh'] })!.contents
+  expect(unit).toContain('ExecStart="/bin/sh" "/opt/$$USER/a%%n.sh" "start"')
+  // a setting that expands specifiers but no variables
+  expect(unit).toContain('WorkingDirectory=/srv/$HOME 50%%h\n')
+})
+
+test('systemd: a restart that fails is an error with its output', async () => {
+  const s = service(await options('linux'))!
+  const run: RunCommand = async argv => ({ code: argv[2] === 'restart' ? 1 : 0, stdout: '', stderr: 'boom' })
+  await expect(install(s, run)).rejects.toThrow(/systemctl --user restart just-standards-runner.service` failed \(1\): boom/)
 })
 
 test('Windows has no service', async () => {

@@ -4,7 +4,7 @@
 import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { env, toolEnv } from '../env/index.ts'
+import { env, toolEnv, which } from '../env/index.ts'
 import { exec, supervised } from '../shell/index.ts'
 
 /**
@@ -119,8 +119,8 @@ async function versionOf(bin: string) {
  * Start this path, not the name: from the judged checkout a relative name or PATH entry would find the checkout's own.
  */
 export async function judgeBin(): Promise<{ bin: string } | { refused: string }> {
-  const { STANDARDS_CLAUDE_BIN, PATH } = env()
-  const found = Bun.which(STANDARDS_CLAUDE_BIN, { PATH })
+  const { STANDARDS_CLAUDE_BIN } = env()
+  const found = which(STANDARDS_CLAUDE_BIN)
   if (!found) return { refused: `claude (Claude Code) is not installed where this check ran: no ${STANDARDS_CLAUDE_BIN} to run` }
   const bin = resolve(found)
   try {

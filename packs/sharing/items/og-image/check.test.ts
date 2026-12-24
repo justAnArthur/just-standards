@@ -1,8 +1,12 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { imageSize } from 'just-standards/sdk/image'
+import { setEnv } from 'just-standards/sdk/testing/repo'
 import { html, site } from 'just-standards/sdk/testing/web'
 import { files, flat, hex, jpeg, page, png, realPng, webp } from '../../fixture.ts'
 import ogImage from './check.ts'
+
+// a page that fails is asked for again after this long
+afterAll(setEnv({ STANDARDS_RETRY_MS: '10' }))
 
 describe('imageSize', () => {
   test('reads PNG, JPEG (past other segments), WebP in all three forms and GIF', () => {

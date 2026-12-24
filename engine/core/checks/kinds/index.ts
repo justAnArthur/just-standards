@@ -12,11 +12,12 @@ import { repo } from './repo.ts'
 import { script } from './script.ts'
 import { AiBudgetSpent, AiNotDeclared } from '../budget.ts'
 import { noteLeftOut } from '../web/index.ts'
+import { inRun } from '../scan-run.ts'
 
 export type { Context } from '../context.ts'
 
 export async function runCheck(ctx: Context): Promise<Outcome> {
-  return noteLeftOut(() => dispatch(ctx))
+  return inRun(() => noteLeftOut(() => dispatch(ctx)))
 }
 
 async function dispatch(given: Context): Promise<Outcome> {

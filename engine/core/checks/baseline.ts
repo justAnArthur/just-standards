@@ -61,14 +61,18 @@ export async function defaultBranchBaseline(root: string): Promise<Baseline | un
   const head = await run(['git', 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], root)
   if (!head.ok) throw new BaselineError(`${root} has no default branch to hold its baseline to (git remote set-head origin --auto)`)
   const branch = head.stdout.trim()
-  const resolved = await run(['git', 'rev-parse', '--verify', '--quiet', `${branch}^{commit}`], root)
+  const resolved = await run(['git', 'rev-parse', '--verify', '--quiet', '--end-of-options', `${branch}^{commit}`], root)
   if (!resolved.ok) throw new BaselineError(`${branch}, the default branch, isn't fetched in ${root}: fetch it to hold the baseline to it`)
   const prefix = await run(['git', 'rev-parse', '--show-prefix'], root)
-  const path = `${branch}:${prefix.stdout.trim()}${BASELINE}`
-  // the branch exists: no file there is "no baseline yet", any other failure to read it is an error
-  if (!(await run(['git', 'cat-file', '-e', path], root)).ok) return undefined
-  const shown = await run(['git', 'show', path], root)
-  if (!shown.ok) throw new BaselineError(`can't read ${path}: ${shown.stderr.trim()}`)
+  const path = `${prefix.stdout.trim()}${BASELINE}`
+  const at = `${branch}:${path}`
+  // only a tree that doesn't list the file has no baseline yet: a tree or a file git can't read is an error
+  const listed = await run(['git', 'ls-tree', '-z', '--full-tree', resolved.stdout.trim(), '--', path], root)
+  if (!prefix.ok || !listed.ok) throw new BaselineError(`can't read ${at}: ${(prefix.ok ? listed : prefix).stderr}`)
+  if (!listed.stdout) return undefined
+  const [, , object = ''] = listed.stdout.split(/\s/)
+  const shown = await run(['git', 'cat-file', 'blob', object], root)
+  if (!shown.ok) throw new BaselineError(`can't read ${at}: ${shown.stderr}`)
   return parse(shown.stdout, `${BASELINE} on ${branch}`)
 }
 

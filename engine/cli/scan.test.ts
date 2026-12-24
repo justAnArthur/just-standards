@@ -5,7 +5,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from '../sdk/testing/loopback.ts'
-import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks } from '../core/workspace/index.ts'
+import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks, SiteTiming } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
@@ -42,10 +42,12 @@ function shapeOf(values: Json[]): Shape {
 /**
  * Where `value` leaves the sample's shape: a key it lacks or adds, a type it changes. A finding's `basis` is the item's
  * typed basis, whose optional fields (a source's `section`, a practice's `references`) a sample may not show: it is held
- * to the `Basis` schema instead.
+ * to the `Basis` schema instead. So is `site_timing` to `SiteTiming`: a median is absent where nothing was timed, which one
+ * sample can't show.
  */
 function mismatches(value: Json, shape: Shape, at = '$'): string[] {
   if (/\.basis$/.test(at)) return Basis.safeParse(value).success ? [] : [`${at} is not a Basis`]
+  if (at === '$.site_timing') return SiteTiming.safeParse(value).success ? [] : [`${at} is not a SiteTiming`]
   const type = typeOf(value)
   if (!shape.types.has(type)) return [`${at} is ${type}, the sample has ${[...shape.types].join(' or ')}`]
   if (type === 'object' && shape.keys) {
@@ -234,37 +236,42 @@ const alive = (pid: number) => {
   }
 }
 
-test('Ctrl-C ends a limited scan and the judge it started', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'standards-stop-'))
-  const site = quick()
-  try {
-    const claude = join(dir, 'claude')
-    await Bun.write(
-      claude,
-      `#!/bin/sh\n[ "$1" = --version ] && echo '2.1.299 (Claude Code)' && exit\ntrap '' TERM INT\necho $$ >> "${dir}/pids"\nwhile :; do sleep 1; done\n`,
-    )
-    await chmod(claude, 0o755)
-    const env = { ...process.env, ...site.env, STANDARDS_CLAUDE_BIN: claude, STANDARDS_AI_RUN_USD: '1' }
-    const proc = Bun.spawn(['bun', CLI, 'scan', `${site.url}/`, '--json', '--max-seconds', '90'], { stdout: 'ignore', stderr: 'ignore', env })
-    // read anew each time: a Bun.file keeps the size it first saw
-    const pids = () =>
-      Bun.file(join(dir, 'pids'))
-        .text()
-        .catch(() => '')
-    const deadline = performance.now() + 80_000
-    while (!(await pids()).includes('\n') && performance.now() < deadline) await Bun.sleep(200)
-    expect(await pids()).toContain('\n')
-    proc.kill('SIGINT')
-    expect(await proc.exited).toBe(130)
-    const running = async () => (await pids()).trim().split('\n').map(Number).filter(alive)
-    // a killed process is gone once the system has reaped it
-    for (let waited = 0; waited < 5000 && (await running()).length; waited += 100) await Bun.sleep(100)
-    expect(await running()).toEqual([])
-  } finally {
-    site.stop()
-    await rm(dir, { recursive: true, force: true })
-  }
-}, 120_000)
+for (const [signal, code, limit] of [
+  ['SIGINT', 130, ['--max-seconds', '90']],
+  ['SIGTERM', 143, []],
+  ['SIGHUP', 129, []],
+] as const)
+  test(`${signal} ends a scan ${limit.length ? 'with a time limit' : 'without one'} and the judge it started`, async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'standards-stop-'))
+    const site = quick()
+    try {
+      const claude = join(dir, 'claude')
+      await Bun.write(
+        claude,
+        `#!/bin/sh\n[ "$1" = --version ] && echo '2.1.299 (Claude Code)' && exit\ntrap '' TERM INT\necho $$ >> "${dir}/pids"\nwhile :; do sleep 1; done\n`,
+      )
+      await chmod(claude, 0o755)
+      const env = { ...process.env, ...site.env, STANDARDS_CLAUDE_BIN: claude, STANDARDS_AI_RUN_USD: '1' }
+      const proc = Bun.spawn(['bun', CLI, 'scan', `${site.url}/`, '--json', ...limit], { stdout: 'ignore', stderr: 'ignore', env })
+      // read anew each time: a Bun.file keeps the size it first saw
+      const pids = () =>
+        Bun.file(join(dir, 'pids'))
+          .text()
+          .catch(() => '')
+      const deadline = performance.now() + 80_000
+      while (!(await pids()).includes('\n') && performance.now() < deadline) await Bun.sleep(200)
+      expect(await pids()).toContain('\n')
+      proc.kill(signal)
+      expect(await proc.exited).toBe(code)
+      const running = async () => (await pids()).trim().split('\n').map(Number).filter(alive)
+      // a killed process is gone once the system has reaped it
+      for (let waited = 0; waited < 5000 && (await running()).length; waited += 100) await Bun.sleep(100)
+      expect(await running()).toEqual([])
+    } finally {
+      site.stop()
+      await rm(dir, { recursive: true, force: true })
+    }
+  }, 120_000)
 
 test('--max-seconds holds when the name lookup hangs: nothing is asked, and every check says the time ran out', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'standards-dns-'))
@@ -279,6 +286,22 @@ test('--max-seconds holds when the name lookup hangs: nothing is asked, and ever
     await rm(dir, { recursive: true, force: true })
   }
 }, 120_000)
+
+test('an option of scan alone is refused by every other command, not ignored', async () => {
+  for (const option of [
+    ['--interval', 'daily'],
+    ['--coverage'],
+    ['--owner-agreed'],
+    ['--check-bypass'],
+    ['--max-seconds', '5'],
+    ['--stream'],
+    ['--screenshot', 'shots'],
+  ]) {
+    const proc = Bun.spawn(['bun', CLI, 'check', ...option, '--workspace', tmpdir()], { stdout: 'pipe', stderr: 'pipe' })
+    expect(await proc.exited).toBe(1)
+    expect(await new Response(proc.stderr).text()).toBe(`${option[0]} is for standards scan, not standards check\n`)
+  }
+})
 
 test('--max-seconds that is no number of seconds is refused', async () => {
   // the last is more than a timer holds: it would fire at once

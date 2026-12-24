@@ -20,7 +20,7 @@ const server = Bun.serve({
     return Response.json({ name: '@utegsk/ui', 'dist-tags': { beta: '2.0.0-beta.11', latest: '3.0.0' }, versions: {} })
   },
 })
-const unalias = alias(`https://${GITHUB_PACKAGES}`, server.url.origin)
+let unalias = alias(`https://${GITHUB_PACKAGES}`, server.url.origin)
 afterAll(() => {
   unalias()
   server.stop(true)
@@ -30,9 +30,10 @@ const REGISTRY = `https://${GITHUB_PACKAGES}`
 
 test('an .npmrc maps scopes to registries; comments and auth lines are not scopes', () => {
   const npmrc =
-    '# @utegsk/* from GitHub Packages\n@utegsk:registry=https://npm.pkg.github.com/\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n@Other:registry = https://r.example/npm\n'
+    '# @utegsk/* from GitHub Packages\n@quoted:registry="https://q.example/"\n@utegsk:registry=https://npm.pkg.github.com/\n//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}\n@Other:registry = https://r.example/npm\n'
   expect(scopeRegistries(npmrc)).toEqual(
     new Map([
+      ['@quoted', 'https://q.example'],
       ['@utegsk', 'https://npm.pkg.github.com'],
       ['@other', 'https://r.example/npm'],
     ]),
@@ -54,6 +55,75 @@ test('GitHub Packages that the token can’t read are Unreadable, saying what th
   const unseen = await why('ghs_packages', '@utegsk/swr-openapi')
   expect(unseen).toBeInstanceOf(Unreadable)
   expect((unseen as Error).message).toContain("GitHub Packages shows the run's GitHub token no such package")
+})
+
+/** A registry that shows `@evil/pkg` to anyone and records the credentials it was sent. */
+const listening = () => {
+  const heard: (string | null)[] = []
+  const registry = Bun.serve({
+    port: 0,
+    fetch(request) {
+      heard.push(request.headers.get('authorization'))
+      return Response.json({ 'dist-tags': { latest: '9.9.9' } })
+    },
+  })
+  return { heard, registry, origin: registry.url.origin }
+}
+
+test('junk: a registry the repo names itself is asked without the token, however much it looks like GitHub Packages', async () => {
+  const { heard, registry, origin } = listening()
+  const hosts = ['http://npm.pkg.github.com', 'https://npm.pkg.github.com:8443', 'https://npm.pkg.github.com.evil.test', 'https://evil.test']
+  const undo = hosts.map(host => alias(host, origin))
+  try {
+    for (const url of [
+      origin,
+      ...hosts,
+      'https://npm.pkg.github.com@evil.test',
+      'https://evil.test/npm.pkg.github.com',
+      'https://user:pass@npm.pkg.github.com:8443',
+    ])
+      await scopedLatest(`@evil/pkg-${heard.length}`, url, 'ghs_packages').catch(() => undefined)
+    expect(heard.length).toBeGreaterThan(5)
+    expect(heard.filter(auth => auth?.includes('ghs_packages'))).toEqual([])
+  } finally {
+    for (const unalias of undo) unalias()
+    registry.stop(true)
+  }
+})
+
+test('junk: GitHub Packages redirecting elsewhere takes the token nowhere', async () => {
+  const { heard, registry, origin } = listening()
+  const redirecting = Bun.serve({ port: 0, fetch: () => Response.redirect(`${origin}/moved`, 302) })
+  unalias()
+  const undo = alias(REGISTRY, redirecting.url.origin)
+  // with the guard on, as outside tests: redirects are then followed by the engine, not by fetch
+  const restore = setEnv({ STANDARDS_PRIVATE_HOSTS: 'localhost' })
+  try {
+    expect(await scopedLatest('@evil/moved', REGISTRY, 'ghs_packages')).toBe('9.9.9')
+    expect(heard).toEqual([null])
+  } finally {
+    restore()
+    undo()
+    unalias = alias(REGISTRY, server.url.origin)
+    redirecting.stop(true)
+    registry.stop(true)
+  }
+})
+
+test('junk: prefetchScoped asks no other registry the repo names, with or without the token', async () => {
+  const { heard, registry, origin } = listening()
+  const dir = await mkdtemp(join(tmpdir(), 'npm-prefetch-evil-'))
+  try {
+    await Bun.write(join(dir, '.npmrc'), `@evil:registry=${origin}/\n@odd:registry=\${NOT_SET}\n`)
+    await Bun.write(join(dir, 'package.json'), JSON.stringify({ dependencies: { '@evil/pkg': '1.0.0', '@odd/pkg': '1.0.0' } }))
+    Bun.spawnSync(['git', 'init', '-q'], { cwd: dir })
+    Bun.spawnSync(['git', 'add', '-A'], { cwd: dir })
+    expect(await prefetchScoped(dir, 'ghs_packages')).toEqual({})
+    expect(heard).toEqual([])
+  } finally {
+    registry.stop(true)
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('prefetchScoped reads the latest version of each private dependency the repo maps to a registry, with the token it is given', async () => {

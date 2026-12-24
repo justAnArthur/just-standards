@@ -14,7 +14,8 @@ import {
   videoInfo,
 } from './web/index.ts'
 import { env } from '../env/index.ts'
-import { ASKS, jittered, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
+import { blanked, blankedResponse, bypassFor, bypassNow, carrier, hasCarried, inBypass, twin } from './bypass.ts'
+import { ASKS, jittered, noteLimited, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
 const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
 
@@ -23,13 +24,6 @@ const extraHeaders = new Map<string, Record<string, string>>()
 /** Headers `get` sends with every request to `origin`, such as a preview deployment's protection bypass. */
 export function authorize(origin: string, headers: Record<string, string>) {
   extraHeaders.set(new URL(origin).origin, headers)
-}
-
-/** An origin's twin: `www.` added, or taken off. */
-const twin = (origin: string) => {
-  const url = new URL(origin)
-  url.hostname = url.hostname.startsWith('www.') ? url.hostname.slice(4) : `www.${url.hostname}`
-  return url.origin
 }
 
 /** The header a site owner's firewall rule bypasses its challenge for: its value is the asset's own `check_bypass` secret. */
@@ -65,7 +59,7 @@ export function checkedSite(url: string, secret?: string) {
 /**
  * The extra headers a request to `url` carries: what `authorize` set for its origin and, on a checked site with a
  * bypass secret, CHECK_HEADER (unless `token` is false: the browser's subresources, whose redirects it can't see before
- * they are followed).
+ * they are followed). In a scan the secret is the scan's own (`withBypass`), never one the process knows from a workspace.
  */
 export function headersFor(url: string, { token = true } = {}) {
   let origin: string
@@ -74,7 +68,7 @@ export function headersFor(url: string, { token = true } = {}) {
   } catch {
     return undefined
   }
-  const value = token ? sites.get(origin) : undefined
+  const value = !token ? undefined : inBypass() ? bypassFor(origin) : sites.get(origin)
   const extra = extraHeaders.get(origin)
   if (!value) return extra
   return { [CHECK_HEADER]: value, [VERCEL_BYPASS_HEADER]: value, ...extra }
@@ -99,8 +93,11 @@ export function alias(production: string, preview: string) {
   }
 }
 
-/** Whether any request is redirected to a preview or carries extra headers: the browser then routes every request through `local` and `headersFor`. */
-export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || [...sites.values()].some(Boolean)
+/**
+ * Whether any request is redirected to a preview or carries extra headers: the browser then routes every request through
+ * `local` and `headersFor`. A scan's own secret isn't counted: the browser adds it another way (`carryBypass`).
+ */
+export const rewriting = () => aliases.size > 0 || extraHeaders.size > 0 || (!inBypass() && [...sites.values()].some(Boolean))
 
 /** Whether `url` is on a preview being checked: previews send `x-robots-tag: noindex` of their own. */
 export const isPreview = (url: string) => {
@@ -132,13 +129,26 @@ const isSite = (origin: string) => sites.has(origin) || previews.has(origin)
 const limitOf = (origin: string) => (isSite(origin) ? env().STANDARDS_PER_SITE : env().STANDARDS_PER_ORIGIN)
 const queues = new Map<string, { active: number; waiting: (() => void)[] }>()
 
-/** A turn at the origin, after those already waiting for one, or `ahead` of them. */
-async function slot(origin: string, ahead = false) {
+/** A turn at the origin, after those already waiting for one, or `ahead` of them. Throws `signal`'s reason, and waits no more, once it ends. */
+async function slot(origin: string, ahead = false, signal?: AbortSignal | null) {
+  signal?.throwIfAborted()
   const queue = queues.get(origin) ?? { active: 0, waiting: [] }
   queues.set(origin, queue)
   // a finished request hands its turn to the next waiting one, so no newcomer takes it in between
-  if (queue.active >= limitOf(origin)) await new Promise<void>(resolve => (ahead ? queue.waiting.unshift(resolve) : queue.waiting.push(resolve)))
-  else queue.active++
+  if (queue.active >= limitOf(origin)) {
+    const { promise, resolve, reject } = Promise.withResolvers<void>()
+    const leave = () => {
+      const at = queue.waiting.indexOf(resolve)
+      // one that was given its turn meanwhile has to give it back itself
+      if (at < 0) return
+      queue.waiting.splice(at, 1)
+      reject(signal?.reason)
+    }
+    if (ahead) queue.waiting.unshift(resolve)
+    else queue.waiting.push(resolve)
+    signal?.addEventListener('abort', leave, { once: true })
+    await promise.finally(() => signal?.removeEventListener('abort', leave))
+  } else queue.active++
   return () => {
     const next = queue.waiting.shift()
     if (next) next()
@@ -150,13 +160,13 @@ async function slot(origin: string, ahead = false) {
 const nextStart = new Map<string, number>()
 
 /** Waits until a request to `origin` may start: requests to a checked site start STANDARDS_SITE_GAP_MS apart, jittered. */
-async function paced(origin: string) {
+async function paced(origin: string, signal = scanRun()?.signal) {
   const gap = env().STANDARDS_SITE_GAP_MS
   if (!gap || !isSite(origin)) return
   const now = Date.now()
   const at = Math.max(now, nextStart.get(origin) ?? 0)
   nextStart.set(origin, at + jittered(gap))
-  if (at > now) await pause(at - now, scanRun()?.signal)
+  if (at > now) await pause(at - now, signal)
 }
 
 /**
@@ -203,8 +213,12 @@ export function firewallOf(headers: Pick<Headers, 'get'>) {
   if (headers.get('x-sucuri-block')) return 'Sucuri'
 }
 
-/** Whether requests to `url` carry its site's bypass secret (CHECK_HEADER), so its firewall lets the checker through. */
-export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER]
+/**
+ * Whether a firewall may have let the checker in at `url` for a site's bypass secret (CHECK_HEADER): requests there carry it, or
+ * one asked for there carried it on a hop it was redirected to (`http://` to the site's `https://`, one site to another). The
+ * second is known only once it was asked for, so a check asks this after its requests.
+ */
+export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER] || hasCarried(url) || hasCarried(local(url))
 
 /**
  * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
@@ -273,6 +287,22 @@ async function stillRefused(page: string) {
   }
 }
 
+/** A signal that ends with the first of these to end. */
+const either = (...signals: (AbortSignal | null | undefined)[]) => {
+  const given = signals.filter(one => !!one)
+  return given.length > 1 ? AbortSignal.any(given) : given[0]
+}
+
+/** Waits for work the checks share; throws `signal`'s reason once it ends, while the work goes on for the others. */
+async function orGivenUp(shared: Promise<void>, signal?: AbortSignal | null) {
+  if (!signal) return shared
+  const { promise, reject } = Promise.withResolvers<never>()
+  const leave = () => reject(signal.reason)
+  signal.addEventListener('abort', leave, { once: true })
+  if (signal.aborted) leave()
+  await Promise.race([shared, promise]).finally(() => signal.removeEventListener('abort', leave))
+}
+
 /** Sends a request in its turn; `page` when it reads a page of the site, whose refusal may be the site's. */
 async function request(url: string, init: RequestInit, { ahead = false, page = false } = {}): Promise<{ response: Response; ms: number }> {
   const target = local(url)
@@ -280,23 +310,28 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
   const method = (init.method ?? 'GET').toUpperCase()
   const retryable = isSite(origin) && (method === 'GET' || method === 'HEAD')
   const run = scanRun()
+  const ended = either(run?.signal, init.signal)
   const backoff = run?.backoff.covers(target) ? run.backoff : undefined
   const asksForPage = page || !!backoff?.isScannedPage(target)
   // asked under another name (a crawler's, a phone's), the question is what that name gets: always asked, and no word on the site
   const own = !new Headers(init.headers).has('user-agent')
   const read = `${method} ${target}`
+  /** the scan's wait this request was sent again after */
+  let waited: ReturnType<NonNullable<typeof backoff>['wait']>
   for (let attempt = 0; ; attempt++) {
     run?.signal?.throwIfAborted()
-    const release = await slot(origin, ahead)
+    const release = await slot(origin, ahead, init.signal)
     let response: Response
     let ms: number
     try {
-      await backoff?.over()
+      await backoff?.over(ended)
+      // a wait the caller ended is its own reason, whatever became of the site meanwhile
+      init.signal?.throwIfAborted()
       if (own && backoff?.withholds('requests', read)) {
         noteWithheld(target)
         throw marked(new Withheld(target), 'refused')
       }
-      await paced(origin)
+      await paced(origin, ended)
       const started = performance.now()
       try {
         response = await send(target, init)
@@ -316,17 +351,23 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
     // a scan waits for the site in both its lanes, then asks again; a 429 of another host it redirected to is that host's
     if (backoff?.covers(response.url || target)) {
       const limited = response.status === 429
-      if (attempt > 0 && !asksForPage) backoff.waited(limited)
+      if (waited && !asksForPage) backoff.waited(waited, limited)
       if (limited) {
-        if (retryable && attempt + 1 < ASKS && backoff.wait(response.headers, asksForPage)) {
+        waited = retryable && attempt + 1 < ASKS ? backoff.wait(response.headers, asksForPage, attempt) : undefined
+        if (waited) {
           await response.body?.cancel()
           // it has waited for its turn already
           ahead = true
           continue
         }
         if (attempt > 0) retriedHeaders.add(response.headers)
+        noteLimited()
         const refusal = { url: target, headers: response.headers, page: asksForPage, asked: attempt + 1 }
-        if (retryable && own && backoff.refuse('requests', read, refusal)) await backoff.confirm('requests', () => stillRefused(backoff.url))
+        if (retryable && own && backoff.refuse('requests', read, refusal))
+          await orGivenUp(
+            backoff.confirm('requests', () => stillRefused(backoff.url)),
+            init.signal,
+          )
         return { response, ms }
       }
       if (own) backoff.answered('requests')
@@ -342,7 +383,7 @@ async function request(url: string, init: RequestInit, { ahead = false, page = f
       return { response, ms }
     }
     await response.body?.cancel()
-    await pause(backoffOf(response), run?.signal)
+    await pause(backoffOf(response), ended)
   }
 }
 
@@ -451,18 +492,24 @@ const lasting = ({ status, headers }: Response) => status < 500 && !refused(stat
  * The response, as sent. Within one anonymous scan, an identical read (the same GET: URL and headers) is sent
  * once and each check gets the answer as a response of its own; `cache: 'no-store'` asks for a request of its own,
  * for a check whose measure is the answer being fresh (its cookies, its cache headers, a comparison of two answers).
+ * `signal` ends the request, in its wait for a turn at the site and in its body too: `get` throws the signal's reason, which says
+ * nothing about the site (`whyUnanswered` is undefined). A request with one is its own.
  * Outside a scan every call is a request. In one, a URL the site refused for longer than the scan can wait isn't asked for
  * again: `get` throws (`Withheld`, `whyUnanswered` says `refused`), and the check couldn't be measured (`heard`).
  */
 export const get = (url: string, init: RequestInit = {}) => reading(url, init, false)
 
-/** `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. */
-export const getPage = (url: string) => reading(url, {}, true)
+/**
+ * `get` for a page of the checked site, as the crawl reads it: several of them refused may mean the site refuses the checker. An
+ * answer is shared as `get`'s are. `signal` ends a request this sends; a check that waited for its answer then asks for itself. Where
+ * another check is already asking for the page, this waits for that answer, however `signal` ends: the caller stops waiting itself.
+ */
+export const getPage = (url: string, signal?: AbortSignal) => reading(url, {}, true, signal)
 
-async function reading(url: string, { cache, ...init }: RequestInit, page: boolean) {
+async function reading(url: string, { cache, ...init }: RequestInit, page: boolean, signal?: AbortSignal) {
   const read = cache === 'no-store' ? undefined : readOf(url, init)
   const run = scanRun()
-  const send = () => ask(url, init, page)
+  const send = () => ask(url, signal ? { ...init, signal } : init, page)
   return run && read ? run.answers.share(read, send, lasting) : send()
 }
 
@@ -518,16 +565,25 @@ async function guardRefusal(response: Response) {
   throw guarded(new Error((await response.text()).trim()))
 }
 
+const CREDENTIALS = ['authorization', 'cookie', 'proxy-authorization']
+const hasCredentials = (headers: RequestInit['headers']) => CREDENTIALS.some(name => new Headers(headers).has(name))
+const withoutCredentials = (headers: RequestInit['headers']) => Object.fromEntries([...new Headers(headers)].filter(([name]) => !CREDENTIALS.includes(name)))
+
 /**
  * Sends the request. Redirects are followed here, hop by hop, when the guard is on (each hop is checked) or the request
- * carries extra headers (CHECK_HEADER, a preview's bypass): fetch would carry those on to wherever the site redirects,
- * a third party included, and each hop gets only its own.
+ * carries credentials or extra headers (CHECK_HEADER, a preview's bypass): fetch would carry the extra ones on to
+ * wherever the site redirects, a third party included, and each hop gets only its own. The caller's credentials stop at
+ * the first redirect to another origin (another scheme or port too), as a browser's fetch has it. With a scan's secret every redirect is followed here: a later hop
+ * may be the one that gets it.
  */
 async function send(target: string, init: RequestInit) {
   const timeUp = scanRun()?.signal
   const deadline = AbortSignal.timeout(20_000)
-  const signal = timeUp ? AbortSignal.any([deadline, timeUp]) : deadline
+  const signal = either(deadline, timeUp, init.signal)!
+  /** The caller gave the request up: that says nothing of the site. */
+  const givenUp = () => !!init.signal?.aborted && signal.reason === init.signal.reason
   const follows = (init.redirect ?? 'follow') === 'follow'
+  const carries = carrier(target)
   let url = target
   let request = init
   for (let hop = 0; ; hop++) {
@@ -537,7 +593,8 @@ async function send(target: string, init: RequestInit) {
       throw (error as { code?: string }).code === 'ENOTFOUND' ? marked(error, 'unavailable') : error
     })
     const extra = headersFor(url)
-    const manual = follows && (!!extra || !!guard.proxy)
+    if (extra?.[CHECK_HEADER]) carries()
+    const manual = follows && (!!extra || !!guard.proxy || !!bypassNow() || hasCredentials(request.headers))
     const response = await guardRefusal(
       await fetch(url, {
         redirect: 'follow',
@@ -547,11 +604,11 @@ async function send(target: string, init: RequestInit) {
         signal,
         ...guard,
       }).catch(error => {
-        throw sitesFault(error, url) ? marked(error, 'unavailable') : error
+        throw !givenUp() && sitesFault(error, url) ? marked(error, 'unavailable') : error
       }),
     )
     const next = manual ? redirectTarget(url, response.status, response.headers.get('location')) : undefined
-    if (!next) return response
+    if (!next) return blankedResponse(response)
     await response.body?.cancel()
     if (hop >= MAX_REDIRECTS) throw marked(new Error(`${target} redirects more than ${MAX_REDIRECTS} times`), 'unavailable')
     // as fetch does: a 303, and a 301 or 302 of a POST, is followed with a GET
@@ -559,7 +616,8 @@ async function send(target: string, init: RequestInit) {
     if ((response.status === 303 && method !== 'HEAD') || ((response.status === 301 || response.status === 302) && method === 'POST')) {
       request = { ...request, method: 'GET', body: undefined }
     }
-    url = next
+    if (new URL(next).origin !== new URL(url).origin) request = { ...request, headers: withoutCredentials(request.headers) }
+    url = blanked(next)
   }
 }
 

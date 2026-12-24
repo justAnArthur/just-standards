@@ -2,12 +2,14 @@ import { mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { runJudge } from '../../judge/index.ts'
+import { hostEnv } from '../../env/index.ts'
 import { exec } from '../../shell/index.ts'
 import { get, reasonOf, refused, whyUnanswered } from '../expect.ts'
 import { type Check, type CouldntMeasureReason, expandHome, type Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { AiNotDeclared } from '../budget.ts'
-import { scanBill, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
+import { splitDetector } from '../bypass.ts'
+import { billOf, scanRun, STOP_GRACE_MS } from '../scan-run.ts'
 import { hidesByStyle, unseenDepth } from '../web/hidden.ts'
 import { decode, normalize, resolve, streamed } from '../web/index.ts'
 
@@ -120,8 +122,11 @@ const MAY_ADDRESS_JUDGE = [
   /\bsystem prompt\b/i,
 ]
 
-// Markers of a Claude Code session this process may run inside; a nested `claude` would join it.
-export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(CLAUDE|ANTHROPIC_)/.test(name)))
+/**
+ * The environment of a `claude` that works in a repo: `hostEnv()`, so no registry token and no site's secret reaches it or what
+ * it runs, without the markers of a Claude Code session this process may run inside, which a nested `claude` would join.
+ */
+export const cleanEnv = () => Object.fromEntries(Object.entries(hostEnv()).filter(([name]) => !/^(CLAUDE|ANTHROPIC_)/.test(name)))
 
 /** A page's HTML with what a reader doesn't see left out: scripts, styles, SVG, comments, class names; whitespace collapsed. */
 export async function readable(html: string) {
@@ -520,15 +525,15 @@ function unreadable({ asset }: Context, asked: number, pages: number) {
 }
 
 /**
- * Asks the AI judge. It refuses an item that doesn't declare `cost: model` (AiNotDeclared), and on an anonymous scan
- * (`ctx.ai`) holds its share of the AI budget first (AiBudgetSpent when none is left) and runs on the scan's model (O9); `runCheck` turns either
- * into an `error`, a spent budget with the reason `budget`.
+ * Asks the AI judge. It refuses an item that doesn't declare `cost: model` (AiNotDeclared), and where a budget is set
+ * (`ctx.ai`) holds its share of it first (AiBudgetSpent when none is left), on an anonymous scan on the scan's model
+ * (O9); `runCheck` turns either into an `error`, a spent budget with the reason `budget`.
  */
 export async function ai(check: AiCheck, ctx: Context): Promise<Outcome> {
   if (ctx.item.cost !== 'model') throw new AiNotDeclared(`${ctx.item.key ?? 'this item'} asks the AI judge but doesn't declare \`cost: model\` in its item.yml`)
   // the call's share is held before it starts, so calls at once can't overshoot the budget; settled at what it cost
-  const hold = await ctx.ai?.budget.reserve()
-  const billed = hold && scanBill()?.hold(hold.usd)
+  const hold = await ctx.ai?.budget.reserve(ctx.ai.model ?? check.model)
+  const billed = hold && billOf()?.hold(hold.usd)
   // a judge that threw, or never said what it cost, may have been paid for at up to its share: charged that, never nothing
   let cost: number | undefined
   try {
@@ -546,6 +551,10 @@ interface Judgement {
   outcome: Outcome
   usd?: number
 }
+/** Every string a value holds, as it is: JSON would write a line break in one as two characters more. */
+const textsIn = (value: unknown): string[] =>
+  typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(textsIn) : []
+
 /** What stopped a check before its judge was asked: nothing was spent. */
 const unasked = (outcome: Outcome): Judgement => ({ outcome, usd: 0 })
 
@@ -558,6 +567,16 @@ async function judge(check: AiCheck, ctx: Context, maxUsd?: number): Promise<Jud
     if ('error' in page) return unasked({ state: 'error', ...reasonOf(page.reason), evidence: `${page.url} ${page.error}` })
     pages.push(page)
   }
+
+  // blanked where the page says it in one piece (`get`); split over its markup, it is whole again in the text taken from it
+  const shows = splitDetector()
+  const telling = pages.find(page => [page.fields, ...Object.values(page.fields)].some(part => shows(textsIn(part).join(' '))))
+  if (telling)
+    return unasked({
+      state: 'error',
+      reason: 'error',
+      evidence: `${telling.url} shows its visitors their request headers, the checker's bypass secret among them, so the judge wasn't asked`,
+    })
 
   const missing = unreadable(ctx, check.pages.length, pages.length)
   if (missing) return unasked({ state: 'error', reason: 'prerequisite', evidence: missing })
@@ -599,6 +618,17 @@ async function asked(
   })
   const usd = !judged.ok && judged.reason === 'prerequisite' ? 0 : judged.reported_usd
   const cost = usd ? { cost_usd: usd } : {}
+  // a command's budget gives each call a limit the item has without one: stopped there, it is the limit that kept it from measuring
+  if (!judged.ok && judged.overBudget && ctx.ai && !ctx.ai.model)
+    return {
+      outcome: {
+        state: 'error',
+        reason: 'budget',
+        evidence: `the AI judge (${check.model}) stopped at the $${maxUsd?.toFixed(2)} one call may spend, before it answered: STANDARDS_AI_CALL_USD raises it`,
+        ...cost,
+      },
+      usd,
+    }
   if (!judged.ok) return { outcome: { state: 'error', reason: judged.reason, evidence: judged.error, ...cost }, usd }
   const files = ctx.asset.path ? await checkoutFiles(cwd, judged.output.source, root) : []
   const outcome = verdictOf(

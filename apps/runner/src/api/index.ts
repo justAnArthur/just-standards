@@ -44,6 +44,15 @@ export const PairPoll = z.discriminatedUnion('status', [
 ])
 export type PairPoll = z.infer<typeof PairPoll>
 
+/** Why a job doesn't run here: what the app acts on (`reason`, `repos`), and a sentence for the person. */
+export interface Refusal {
+  /** `untrusted`: something isn't marked. `unverified`: GitHub couldn't say what something is, and nothing else is unmarked: worth another try. */
+  reason: 'untrusted' | 'unverified'
+  /** Every one that isn't let in, not only the first. `commit` for a pack source. */
+  repos: { kind: 'repo' | 'pack'; repo: string; commit?: string; why: 'not-marked' | 'owner-changed' | 'new-commit' | 'unknown' }[]
+  message: string
+}
+
 export interface Profile {
   configDir: string
   label: string
@@ -61,8 +70,13 @@ export interface HeartbeatBody {
   platform: Platform
   profiles: Profile[]
   checkouts: Checkout[]
-  /** What this runner does besides fixes: `check` runs check runs, so the app sends this machine its owner's. */
+  /**
+   * What this runner does besides fixes: `check` runs check runs, so the app sends this machine its owner's; `trust` runs only
+   * what is marked as trusted here, and refuses the rest.
+   */
   capabilities: string[]
+  /** What is marked here, by GitHub's number of the repo: for the app to know before it sends a job. The runner decides, whatever the app does with it. */
+  trusted: { repos: { id: number; repo: string }[]; packs: { id: number; repo: string; commit: string }[] }
 }
 
 /** A worker preset the owner keeps for this machine (used to run fixes in step 3b). */
@@ -77,22 +91,35 @@ export const Worker = z.object({
 })
 export type Worker = z.infer<typeof Worker>
 
+/** A run's id: it names folders here, so it is one name and nothing that leads out of its folder. */
+const RunId = z.string().regex(/^[\w-]{1,80}$/)
+
 /** A fix run this machine claimed: the engine workspace to write, and what `standards fix` takes. */
 export const Job = z.object({
-  id: z.string().min(1),
-  business: z
-    .object({
-      id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
-      name: z.string(),
-      packs: z.array(z.string()),
-      assets: z.array(z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/), kind: z.string(), repo: z.string() }).loose()).length(1),
-    })
-    .loose(),
+  id: RunId,
+  business: z.object({
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+    name: z.string(),
+    packs: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*(@\d+)?$/)),
+    waivers: z.array(z.object({ item: z.string(), asset: z.string().optional(), reason: z.string(), until: z.string().optional() })).optional(),
+    // only what the engine needs of them: a field this runner doesn't know (a path, a secret's name) goes no further
+    assets: z
+      .array(
+        z.object({
+          id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+          kind: z.enum(['website', 'repo']),
+          repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+          url: z.url({ protocol: /^https?$/ }).optional(),
+          stack: z.string().max(200).optional(),
+        }),
+      )
+      .length(1),
+  }),
   asset: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
   repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
   items: z.array(z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)).min(1),
-  /** The engine's worker, as `workers.yml` holds it. */
-  worker: z.object({ id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/) }).loose(),
+  /** The engine's worker, as the app sends it: checked when the job runs, so that the run can say what was wrong with it (jobs/worker.ts). */
+  worker: z.unknown(),
   sources: z.array(z.object({ id: z.string().regex(/^[\w-]+$/), repo: z.string().regex(/^[\w.-]+\/[\w.-]+$/), sha: z.string().regex(/^[0-9a-f]{7,40}$/) })),
 })
 export type Job = z.infer<typeof Job>
@@ -103,7 +130,7 @@ const itemKey = z.string().regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)
 
 /** A check run this machine claimed: the engine's business and assets, the cells to fill, and the run's tokens. */
 export const CheckJob = z.object({
-  id: z.string().regex(/^[\w-]{1,80}$/),
+  id: RunId,
   request: z.object({
     business: z.object({
       id: slug,
@@ -200,6 +227,11 @@ export interface Api {
   report(token: string, run: string, report: { from: number; lines: { kind: LineKind; line: string }[]; acked: string[] }): Promise<ReportAnswer>
   /** How a run ended, when `standards fix` couldn't say. */
   finish(token: string, run: string, state: 'done' | 'failed' | 'stopped', error?: string): Promise<void>
+  /**
+   * This machine doesn't run the job, with why: the app sends it elsewhere. False when the app doesn't know refusals yet: the
+   * run is then finished as failed, saying the same. Asked again after an answer that was lost, the app answers the same.
+   */
+  refuse(token: string, kind: 'job' | 'check', run: string, refusal: Refusal): Promise<boolean>
   /** The oldest check run waiting for this machine, now running; undefined when none waits. */
   claimCheck(token: string): Promise<CheckJob | undefined>
   /**
@@ -264,6 +296,17 @@ export function api(baseUrl: string, fetchFn: Fetch = fetch): Api {
     },
     finish: async (token, run, state, error) => {
       await post(`/api/v1/runner/jobs/${encodeURIComponent(run)}/finish`, { state, ...(error ? { error } : {}) }, z.object({ ok: z.literal(true) }), { token })
+    },
+    refuse: async (token, kind, run, refusal) => {
+      try {
+        await post(`/api/v1/runner/${kind === 'job' ? 'jobs' : 'checks'}/${encodeURIComponent(run)}/refuse`, refusal, z.object({ ok: z.literal(true) }), {
+          token,
+        })
+        return true
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return false
+        throw error
+      }
     },
     claimCheck: async token => {
       const body = await post('/api/v1/runner/checks/claim', {}, z.union([z.object({ job: CheckJob }), z.undefined()]), { token, accept: new Set([200, 204]) })

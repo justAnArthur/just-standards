@@ -25,10 +25,10 @@ bun run format
 ```
 
 ```bash
-bun test ./engine ./packs
+bun run test
 ```
 
-There is no build for the engine: Bun runs the TypeScript. The runner in `apps/runner` is a Bun workspace (`bun --cwd apps/runner test`, `bun --cwd apps/runner check`).
+Tests run only through `bun run test [paths]` (`engine/core/env/test-run.ts`): a temporary HOME and git config, no network but this machine, no Claude Code of yours; a bare `bun test` is refused. There is no build for the engine: Bun runs the TypeScript. The runner in `apps/runner` is a Bun workspace (`bun --cwd apps/runner run test`, `bun --cwd apps/runner check`).
 
 This repo is the open part: what users run (the CLI and check runner, the SDK and pack format, the packs, local fix runs, the runner). The hosted product (the web app, the free scan service, hosted runs, the deploy gate) is private and consumes this repo only through the published `just-standards` package and its exports; what it needs from the engine is exported here, never copied there.
 
@@ -40,7 +40,9 @@ engine/core/workspace/  the model: schema, loading a workspace and its packs and
 engine/core/checks/     running a check: context, expectations, cells and status; kinds/ (one runner per check kind), web/ (browser, crawl, HTML, consent, trackers)
 engine/core/guard/      the private-address guard: which URLs and addresses a check (or a scan a host starts) may reach
 engine/core/catalog/    validating and watching packs: recipes, self-contained imports, cited sources
+engine/core/report/     the v1 scan result as data: its shape, order and counts, and results of several scans joined into one (just-standards/report); no Bun, no files
 engine/core/fix/        fix runs: prompt, Claude Code process, runs, PR labels, preview checks, the MCP finish tool
+engine/core/install/    installing a checked repo's dependencies so that none of its settings is given a token (just-standards/install)
 engine/core/shell/      running programs: run, gh, reading process output
 engine/core/judge/      running claude -p as a judge: a schema, read-only tools or none, the checkout's settings shut out
 engine/core/secrets/    what is a secret: a credential by its issuer's format, a URL's password, a blank to fill (just-standards/sdk/secrets)

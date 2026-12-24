@@ -1,6 +1,6 @@
-// What one anonymous scan has to itself while it runs: its time limit, the answers its checks share, what it remembers of
-// the site, and the quiet its timings need. `standards check`, a preview's re-checks and a watch run outside a scan, where
-// there is none of it: every read is asked for again.
+// A run is one look at the assets: what its checks read is remembered until it ends, and no longer (`runMemory`). An
+// anonymous scan is a run that also has to itself its time limit, the answers its checks share and the quiet its timings
+// need. `standards check`, a preview's re-check and a baseline are runs without those (`inRun`).
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Outcome, SiteTiming } from '../workspace/index.ts'
 import { env } from '../env/index.ts'
@@ -12,11 +12,17 @@ export class ScanRun {
   readonly backoff: Backoff
   /** How the scanned site answered: what tells a slow site from the scan's own time limit. */
   readonly site = new SiteTimes()
-  /** Fires when the scan's time is up; none when it has no limit. */
-  readonly signal?: AbortSignal
-  /** `url` is the page scanned; `endsAt` (`performance.now()`) is when `signal` fires. */
-  constructor({ url, signal, endsAt }: { url: string; signal?: AbortSignal; endsAt?: number }) {
+  /**
+   * Fires when the scan's time is up; never when it has no limit. Always there, so a program a check starts runs in a group
+   * of its own (`supervised`), which `killGroups` reaches when the scan's command is stopped.
+   */
+  readonly signal: AbortSignal
+  /** When `signal` fires (`performance.now()`); undefined without a time limit. */
+  readonly endsAt: number | undefined
+  /** `url` is the page scanned. */
+  constructor({ url, signal = new AbortController().signal, endsAt }: { url: string; signal?: AbortSignal; endsAt?: number }) {
     this.signal = signal
+    this.endsAt = endsAt
     this.backoff = new Backoff(url, signal, endsAt)
   }
 }
@@ -111,6 +117,14 @@ export function retryAfterMs(header: string | null) {
   return ms > 0 ? ms : undefined
 }
 
+/** One wait of a scan: every request the site turned away before it ends waits for the same one. */
+interface Wait {
+  /** when it ends (`performance.now()`); a later refusal may ask for longer */
+  until: number
+  /** a file or an endpoint answered 429 again after it */
+  vain?: true
+}
+
 const withoutHash = (url: string) => url.replace(/#.*$/, '')
 const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
 
@@ -122,7 +136,7 @@ const hostOf = (url: string) => new URL(url).hostname.replace(/^www\./, '')
  * error (`expect.ts`), never as an answer.
  */
 class Backoff {
-  #until = 0
+  #wait: Wait = { until: 0 }
   /** the most the scan may spend waiting, and what is left of it */
   readonly #most: number
   #allowance: number
@@ -132,8 +146,8 @@ class Backoff {
   #confirming = new Map<Reader, Promise<void>>()
   /** waits in a row after which a file or an endpoint still answered 429 */
   #inVain = 0
-  /** files of pages waited for once, until when; and those that answered 429 again after it */
-  #waitedFor = new Map<string, number>()
+  /** files of pages waited for once, with the wait; and those that answered 429 again after it */
+  #waitedFor = new Map<string, Wait>()
   #limitedFiles = new Set<string>()
 
   constructor(
@@ -155,30 +169,40 @@ class Backoff {
   }
 
   /**
-   * Holds back new requests for as long as the answer asks; false when that is more than the scan has left for waiting, or
-   * when waiting for what isn't a `page` has changed nothing so far.
+   * Holds back new requests for as long as the answer asks, and returns that wait; undefined when it is more than the scan
+   * has left for waiting, or when waiting for what isn't a `page` has changed nothing so far. `asked` is how often this was
+   * asked before: a Retry-After that proved too short is doubled each time, as far as what is left for waiting goes.
    */
-  wait(headers: Headers, page: boolean) {
-    if (!page && this.#inVain >= WAITS_IN_VAIN) return false
+  wait(headers: Headers, page: boolean, asked = 0): Wait | undefined {
+    if (!page && this.#inVain >= WAITS_IN_VAIN) return undefined
     const now = performance.now()
-    const until = now + (retryAfterMs(headers.get('retry-after')) ?? jittered(env().STANDARDS_RETRY_MS))
+    const from = Math.max(this.#wait.until, now)
+    const ms = retryAfterMs(headers.get('retry-after')) ?? jittered(env().STANDARDS_RETRY_MS)
+    const latest = from + this.#allowance
+    if (now + ms > latest) return undefined
+    const until = Math.min(now + ms * 2 ** asked, latest)
+    if (this.#wait.until <= now) this.#wait = { until: now }
     // only what this adds to the wait under way
-    const more = until - Math.max(this.#until, now)
-    if (more <= 0) return true
-    if (more > this.#allowance) return false
-    this.#allowance -= more
-    this.#until = until
-    return true
+    if (until > from) {
+      this.#allowance -= until - from
+      this.#wait.until = until
+    }
+    return this.#wait
   }
 
-  /** What a file or an endpoint answered when asked again after a wait: 429 still, or not. */
-  waited(stillLimited: boolean) {
-    this.#inVain = stillLimited ? this.#inVain + 1 : 0
+  /** What a file or an endpoint answered when asked again after `wait`: 429 still, or not. However many did, it is one wait in vain. */
+  waited(wait: Wait, stillLimited: boolean) {
+    if (!stillLimited) this.#inVain = 0
+    else if (!wait.vain) {
+      wait.vain = true
+      this.#inVain++
+    }
   }
 
-  /** Resolves when the site may be asked again. */
-  async over() {
-    for (let left = this.#until - performance.now(); left > 0 && !this.signal?.aborted; left = this.#until - performance.now()) await pause(left, this.signal)
+  /** Resolves when the site may be asked again, or once `signal` ends: then the others go on waiting. */
+  async over(signal = this.signal) {
+    const left = () => this.#wait.until - performance.now()
+    while (left() > 0 && !signal?.aborted) await pause(left(), signal)
   }
 
   /**
@@ -220,18 +244,21 @@ class Backoff {
   fileLimited(url: string, headers: Headers) {
     if (this.#limitedFiles.has(url)) return false
     const waited = this.#waitedFor.get(url)
-    const again = waited !== undefined && performance.now() >= waited
-    if (again) this.waited(true)
-    if (again || !this.wait(headers, false)) {
+    const again = waited !== undefined && performance.now() >= waited.until
+    if (again) this.waited(waited, true)
+    const wait = again ? undefined : this.wait(headers, false)
+    if (!wait) {
       this.#limitedFiles.add(url)
       return false
     }
-    this.#waitedFor.set(url, this.#until)
+    this.#waitedFor.set(url, wait)
     return true
   }
 
   fileAnswered(url: string) {
-    if (this.#waitedFor.delete(url)) this.waited(false)
+    const waited = this.#waitedFor.get(url)
+    if (waited) this.waited(waited, false)
+    this.#waitedFor.delete(url)
     this.#limitedFiles.delete(url)
   }
 }
@@ -285,11 +312,12 @@ class Quiet {
 }
 
 interface Checking {
-  run: ScanRun
+  /** what this run's reads are remembered under: the scan, or an object of the check run's own */
+  run: object
+  /** the scan this run is, when it is one */
+  scan?: ScanRun
   /** the quiet this check's timings hold, from its first one to its end */
   held?: Promise<() => void>
-  /** what its AI judges cost */
-  readonly bill: Bill
 }
 
 /** What one check's AI judges cost, kept apart from its outcome: a check the limit stopped, or one that threw, has none. */
@@ -297,15 +325,27 @@ export class Bill {
   #reported = 0
   #uncounted = 0
   #running = 0
+  readonly #open = new Set<Promise<void>>()
 
   /** A judge starts, holding `usd`; returns what records how it ended: its cost, or undefined when it never said. */
   hold(usd: number) {
     this.#running += usd
+    const { promise, resolve } = Promise.withResolvers<void>()
+    this.#open.add(promise)
     return (cost: number | undefined) => {
       this.#running -= usd
+      this.#open.delete(promise)
+      // shares added and taken away again leave a hair that isn't money
+      if (!this.#open.size) this.#running = 0
+      resolve()
       if (cost === undefined) this.#uncounted += usd
       else this.#reported += cost
     }
+  }
+
+  /** Once none of the judges started so far runs: a check that asked several may end at the first that failed, while the others still spend. */
+  async closed() {
+    while (this.#open.size) await Promise.all(this.#open)
   }
 
   /** For the result: what was reported, and the shares of judges that never said, or still run. */
@@ -318,16 +358,24 @@ export class Bill {
 const checking = new AsyncLocalStorage<Checking>()
 
 /** The scan this code runs in; undefined anywhere else. */
-export const scanRun = () => checking.getStore()?.run
+export const scanRun = () => checking.getStore()?.scan
 
-/** The bill of the check this code runs in; undefined outside a scan. */
-export const scanBill = () => checking.getStore()?.bill
+/** Runs `fn` as one run: its reads are shared and forgotten with it. Inside a run or a scan it is part of that one. */
+export const inRun = <T>(fn: () => Promise<T>): Promise<T> => (checking.getStore() ? fn() : checking.run({ run: {} }, fn))
+
+const bills = new AsyncLocalStorage<Bill>()
+
+/** The bill of the check this code runs in; undefined where nobody keeps one. */
+export const billOf = () => bills.getStore()
+
+/** Runs one check with `bill`, which gets what its AI judges cost. */
+export const billed = <T>(bill: Bill, fn: () => Promise<T>): Promise<T> => bills.run(bill, fn)
 
 /** Runs one check (or a read of the site) as part of `run`; `bill` gets what its AI judges cost. */
 export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new Bill()): Promise<T> {
-  const check: Checking = { run, bill }
+  const check: Checking = { run, scan: run }
   try {
-    return await checking.run(check, fn)
+    return await checking.run(check, () => billed(bill, fn))
   } finally {
     // not waited for: a check the limit stopped may still be waiting for its quiet
     void check.held?.then(release => release())
@@ -337,14 +385,17 @@ export async function inScan<T>(run: ScanRun, fn: () => Promise<T>, bill = new B
 /** In a scan, waits until no page of the site is loading, and keeps it so until the check ends: true then. Elsewhere there is nothing to keep, and it is false. */
 export async function quietly() {
   const check = checking.getStore()
-  if (!check) return false
-  await (check.held ??= check.run.quiet.hold())
+  if (!check?.scan) return false
+  await (check.held ??= check.scan.quiet.hold())
   return true
 }
 
-/** What a check was kept from asking: a URL the site had refused. Its own, or that of a read it shares. */
+/** What the site kept from a check: its own reads, and those it shares. */
 interface Note {
+  /** a URL it had refused, which wasn't asked for again */
   withheld?: string
+  /** an answer of 429, after the waits */
+  limited?: true
 }
 const notes = new AsyncLocalStorage<Note>()
 
@@ -354,19 +405,31 @@ export function noteWithheld(url: string) {
   if (note) note.withheld ??= url
 }
 
-/** Runs `fn`, whose answers the check can do without (which pages to sample): what it was kept from asking isn't the check's. */
+/** Notes that the site answered the check this code runs in 429 still, after the waits. */
+export function noteLimited() {
+  const note = notes.getStore()
+  if (note) note.limited = true
+}
+
+/**
+ * Runs `fn`, whose answers the check can do without (which pages to sample, one link of many): what it was kept from asking
+ * isn't the check's. A check that reads this way says in its evidence what it didn't read.
+ */
 export const aside = <T>(fn: () => Promise<T>): Promise<T> => (notes.getStore() ? notes.run({}, fn) : fn())
 
 /**
  * `measure`'s outcome, held to what it could read: a check that was kept from asking the site for something measured
- * nothing, whatever it made of the error, which many take for a page that doesn't answer.
+ * nothing, whatever it made of the error, which many take for a page that doesn't answer. A reason it gave itself is kept
+ * (an AI judge paused for its budget). One that says none, and was answered 429, couldn't measure for that: which check meets
+ * the 429 itself, and which is only kept from asking after it, is a matter of their order.
  */
 export async function heard(measure: () => Promise<Outcome>): Promise<Outcome> {
   if (!scanRun()) return measure()
   const note: Note = {}
   const outcome = await notes.run(note, measure)
+  if (note.limited && outcome.state === 'error' && !outcome.reason) return { ...outcome, reason: 'refused' }
   if (!note.withheld || outcome.reason === 'jurisdiction') return outcome
-  if (outcome.state === 'error') return { ...outcome, reason: 'refused' }
+  if (outcome.state === 'error') return { ...outcome, reason: outcome.reason ?? 'refused' }
   const evidence = `${note.withheld} wasn't asked for again: the site had answered 429, and refuses the checker for longer than the scan can wait`
   return { state: 'error', reason: 'refused', evidence, ...(outcome.cost_usd ? { cost_usd: outcome.cost_usd } : {}) }
 }
@@ -377,18 +440,18 @@ interface Kept<V> {
 }
 
 /**
- * What a run remembers of a site, by key: a scan's own, else the process's, which is one check run (nothing, with
- * `scanOnly`). Two scans in one process never read each other's pages, nor a read the other's limit cut short. Every check
- * that reads what is remembered learns what its maker was kept from asking. `keeps` says which values are worth keeping.
+ * What a run remembers of a site, by key, until it ends; outside a run nothing, so a second look at an address reads it
+ * again. With `scanOnly`, only a scan remembers. Two runs in one process never read each other's pages, nor a read the
+ * other's limit cut short. Every check that reads what is remembered learns what its maker was kept from asking. `keeps`
+ * says which values are worth keeping.
  */
 export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnly?: boolean; keeps?: (value: V) => boolean } = {}) {
-  const ofProcess = new Map<string, Kept<V>>()
-  const ofScans = new WeakMap<ScanRun, Map<string, Kept<V>>>()
+  const ofRuns = new WeakMap<object, Map<string, Kept<V>>>()
   return async (key: string, make: () => Promise<V>): Promise<V> => {
-    const run = scanRun()
-    if (!run && scanOnly) return make()
-    const memory = run ? (ofScans.get(run) ?? new Map<string, Kept<V>>()) : ofProcess
-    if (run) ofScans.set(run, memory)
+    const check = checking.getStore()
+    if (!check || (scanOnly && !check.scan)) return make()
+    const memory = ofRuns.get(check.run) ?? new Map<string, Kept<V>>()
+    ofRuns.set(check.run, memory)
     let kept = memory.get(key)
     if (!kept) {
       const note: Note = {}
@@ -397,6 +460,7 @@ export function runMemory<V>({ scanOnly = false, keeps = () => true }: { scanOnl
     }
     const value = await kept.value
     if (kept.note.withheld) noteWithheld(kept.note.withheld)
+    if (kept.note.limited) noteLimited()
     if (!keeps(value) && memory.get(key) === kept) memory.delete(key)
     return value
   }

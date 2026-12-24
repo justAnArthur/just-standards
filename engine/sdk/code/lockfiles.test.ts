@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { markDev, parseLockfile } from './lockfiles.ts'
+import { rm } from 'node:fs/promises'
+import { refuseRepoCode } from '../../core/shell/index.ts'
+import { contextOf, gitRepo } from '../testing/repo.ts'
+import { type Checkout, checkout } from './checkout.ts'
+import { markDev, parseLockfile, readDirect } from './lockfiles.ts'
 
 describe('lockfiles', () => {
   test('package-lock.json v3, with an alias, a nested copy, a workspace link and dev flags', () => {
@@ -99,4 +103,26 @@ describe('lockfiles', () => {
     const berry = `__metadata:\n  version: 8\n\n"@babel/code-frame@npm:^7.0.0, @babel/code-frame@npm:^7.10.4":\n  version: 7.12.13\n  resolution: "@babel/code-frame@npm:7.12.13"\n\n"app@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "app@workspace:."\n`
     expect(parseLockfile('yarn.lock', berry).map(p => `${p.name}@${p.version}`)).toEqual(['@babel/code-frame@7.12.13'])
   })
+})
+
+test('a bun.lockb is printed by a bun started outside the checked repo: the guard that refuses a program started inside one lets it through', async () => {
+  const dir = await gitRepo({
+    'package.json': '{"name":"app","dependencies":{"dep":"file:./dep"}}',
+    'dep/package.json': '{"name":"dep","version":"1.0.0"}',
+    'bunfig.toml': '[install]\nsaveTextLockfile = false\n',
+  })
+  try {
+    // a bun.lockb, as an older bun wrote it
+    const install = Bun.spawnSync([process.execPath, 'install', '--no-progress'], { cwd: dir, timeout: 30_000 })
+    expect(install.exitCode).toBe(0)
+    // the guard every engine command passes refuses a program started in a checked repo
+    refuseRepoCode([dir])
+    const co = (await checkout(contextOf({ path: dir }))) as Checkout
+    // read, not a reason it couldn't be
+    const read = await readDirect(co, 'bun.lockb')
+    expect(typeof read === 'string' ? read : 'read').toBe('read')
+  } finally {
+    refuseRepoCode([])
+    await rm(dir, { recursive: true, force: true })
+  }
 })

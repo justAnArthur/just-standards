@@ -5,11 +5,21 @@ import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import axe from 'axe-core'
-import { type Browser, type BrowserContext, chromium, type LaunchOptions, type Page, type Request as PlaywrightRequest } from 'playwright-core'
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  type Frame,
+  type LaunchOptions,
+  type Page,
+  type Request as PlaywrightRequest,
+  type Route,
+} from 'playwright-core'
 import { CHECK_HEADER, challengedBy, headersFor, local, pageTurn, rewriting, staysWith } from '../expect.ts'
 import { siteOf, trackerOf, trackingCookie } from './trackers.ts'
 import { assertPublic, guarding, guardProxy, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
-import { env, hostEnv } from '../../env/index.ts'
+import { browserEnv, env } from '../../env/index.ts'
+import { blanker, bypassNow, carrier, detector, splitDetector } from '../bypass.ts'
 import { ASKS, scanRun } from '../scan-run.ts'
 import type { ComputedStyleOf, DomDocument, DomElement, DomField, StyleSheetConstructor } from './dom.ts'
 
@@ -98,6 +108,18 @@ function candidates(): LaunchOptions[] {
   return [...(chromium ? [{ executablePath: chromium }] : []), {}, ...installed().map(executablePath => ({ executablePath })), { channel: 'chrome' }]
 }
 
+/**
+ * Why a Chromium didn't start, without the files and folders of this machine: where a launch error names one (`doesn't exist
+ * at …`, `is not found at …`, `spawn … ENOENT`), all of it after that, which may hold spaces; and where something else still
+ * starts like a path of a machine, the whole message. Other text, an address included, stays as it is.
+ */
+export function withoutPaths(text: string) {
+  const named = text
+    .replace(/\b(doesn't exist at|is not found at|does not exist at)\s.*$/i, '$1 a path here')
+    .replace(/\bspawn\s.*?\s(E[A-Z]+)\b.*$/, 'spawn a path here $1')
+  return /(^|[\s'"(=])(~?\/(?!\/)|[A-Za-z]:\\|\\\\)/.test(named) ? 'it could not be started' : named
+}
+
 let launched: Promise<Browser> | undefined
 let working: LaunchOptions | undefined
 
@@ -112,20 +134,68 @@ async function guardOptions(): Promise<LaunchOptions> {
   return { proxy: { server: await guardProxy() }, args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'] }
 }
 
+/**
+ * A page's frames of other sites stay in its process, as in the headless shell: in a full Chromium they would be targets of
+ * their own, whose requests `carryBypass` couldn't see. Every context here is fresh and holds no one's session.
+ */
+const ONE_PROCESS = '--disable-site-isolation-trials'
+
+/**
+ * What says Chromium's own sandbox couldn't start (no user namespaces, no working setuid helper: Docker, some CI):
+ * Playwright's own text, which replaces Chromium's log when it knows it, and Chromium's.
+ */
+const NO_SANDBOX =
+  /Chromium sandboxing failed|No usable sandbox|SUID sandbox helper binary|crbug\.com\/(357670|638180)|Failed to move to new namespace|sandbox_host_linux/i
+
+/**
+ * What every Chromium is started with: its own sandbox, unless STANDARDS_CHROMIUM_NO_SANDBOX says the container is the
+ * boundary; `browserEnv`, so no token, key or bypass secret (the routes add a site's own); the guard's proxy.
+ */
+export async function launchOptions(): Promise<LaunchOptions> {
+  const guarded = await guardOptions()
+  return {
+    ...guarded,
+    args: [...(guarded.args ?? []), ONE_PROCESS],
+    chromiumSandbox: env().STANDARDS_CHROMIUM_NO_SANDBOX !== '1',
+    env: browserEnv(),
+    headless: true,
+  }
+}
+
 async function launch() {
-  const guard = await guardOptions()
-  // Chromium loads the checked sites only, but gets no token or bypass secret either: the routes add a site's own.
-  if (working) return chromium.launch({ ...working, ...guard, env: hostEnv(), headless: true })
+  // once, before any candidate: a guard that can't start is said as itself, not as "no Chromium"
+  const shared = await launchOptions()
   const tried: string[] = []
-  for (const options of candidates()) {
+  let sandboxless = false
+  // what each is, by name: the paths of this machine go into no result
+  const named = (options: LaunchOptions) =>
+    options === working
+      ? 'the one that worked before'
+      : options.executablePath === env().STANDARDS_CHROMIUM && options.executablePath
+        ? 'STANDARDS_CHROMIUM'
+        : options.executablePath
+          ? 'a build another Playwright left'
+          : options.channel
+            ? 'Google Chrome'
+            : "playwright-core's own build"
+  // the one that worked before first; should it fail now, the others
+  const same = (a: LaunchOptions, b: LaunchOptions) => a.executablePath === b.executablePath && a.channel === b.channel
+  for (const options of working ? [working, ...candidates().filter(options => !same(options, working!))] : candidates()) {
     try {
-      const browser = await chromium.launch({ ...options, ...guard, env: hostEnv(), headless: true })
+      const browser = await chromium.launch({ ...options, ...shared })
       working = options
       return browser
     } catch (error) {
-      tried.push(`${options.executablePath ?? options.channel ?? 'bundled'}: ${(error as Error).message.split('\n')[0]}`)
+      const message = (error as Error).message
+      // said whatever the others say after it: no Chromium is started without its sandbox unasked
+      if (NO_SANDBOX.test(message)) sandboxless = true
+      tried.push(`${named(options)}: ${withoutPaths(message.split('\n')[0]!)}`)
     }
   }
+  if (sandboxless)
+    throw new Error(
+      `Chromium's own sandbox couldn't start here (no user namespaces?), and no Chromium is started without it. Where the container is itself the boundary, set STANDARDS_CHROMIUM_NO_SANDBOX=1. Tried ${tried.join('; ')}`,
+    )
   throw new Error(
     `no Chromium could be launched (run \`bunx playwright-core install chromium-headless-shell\`, or set STANDARDS_CHROMIUM). Tried ${tried.join('; ')}`,
   )
@@ -281,6 +351,11 @@ export interface Visit {
   withheld?: true
   /** the checker's own private-address guard refused the page (its proxy's 403, or a tunnel it refused): not the site's answer */
   guarded?: true
+  /**
+   * a request of the page that goes through the checker wasn't passed on (`error` says which and how), so what the page lacks
+   * says nothing of the site: the mistake is `ours`, or its cause `unknown`
+   */
+  lost?: 'ours' | 'unknown'
   viewport: Viewport
   dpr: number
   /** every request until the visit ended, in order */
@@ -352,18 +427,19 @@ async function politely<T>(url: string, fn: () => Promise<T>) {
 const limited = new WeakMap<Visit, { refusal?: Headers; again: boolean }>()
 
 /** Whether the browser is still refused the scanned page, asked once more. */
-const stillRefused = async (url: string) => limited.get(await politely(url, () => visitNow(url, { viewport: 'desktop' }, true)))?.refusal !== undefined
+const stillRefused = async (url: string) =>
+  limited.get(await politely(url, () => visitNow(url, { viewport: 'desktop' }, { anyway: true })))?.refusal !== undefined
 
 /**
  * A visit; in a scan, again when the site's wait is over if it answered 429: for the page up to ASKS times in all, as a
  * request is, for a file of it once more. A refusal that outlasts that is the visit's answer.
  */
 async function visitPatiently(url: string, options: VisitOptions) {
-  const ask = () => politely(url, () => visitNow(url, options))
+  const ask = (asked = 0) => politely(url, () => visitNow(url, options, { asked }))
   const backoff = scanRun()?.backoff
   if (!backoff) return ask()
   for (let asked = 1; ; asked++) {
-    const seen = await ask()
+    const seen = await ask(asked - 1)
     const hit = limited.get(seen)
     if (hit?.again && asked < (hit.refusal ? ASKS : 2)) continue
     if (hit?.refusal) {
@@ -403,9 +479,13 @@ export type Capture = { written: true; path: string } | { written: false; reason
 export async function capture(url: string, viewport: Viewport, path: string, signal?: AbortSignal): Promise<Capture> {
   // an earlier picture at `path` would pass for this one when nothing is written
   await rm(path, { force: true })
-  const visiting = visit(url, { viewport, signal, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) })
+  // no Chromium to take it with is no picture, said as such: what the scan reads goes on without one
+  const visiting = visit(url, { viewport, signal, probe: page => page.screenshot({ type: 'jpeg', quality: 70 }) }).catch((error: Error) => ({
+    launch: withoutPaths(error.message),
+  }))
   // a browser that hangs while it starts has no page to close: the visit isn't waited for then
   const seen = await (signal ? Promise.race([visiting, fired(signal)]) : visiting)
+  if (seen && 'launch' in seen) return { written: false, reason: seen.launch }
   if (!seen) return { written: false, reason: STOPPED }
   if (seen.challenged) return { written: false, reason: `${seen.challenged} answered with a challenge instead of the page` }
   if (seen.error) return { written: false, reason: seen.error }
@@ -419,14 +499,177 @@ export async function capture(url: string, viewport: Viewport, path: string, sig
 /** What a visit stopped by its signal says it was. */
 const STOPPED = 'stopped: its time ran out'
 
-/** One visit; `anyway` when a refused page is asked for again on purpose. */
-async function visitNow(url: string, options: VisitOptions, anyway = false): Promise<Visit> {
+/**
+ * Has the pages of `context` carry a scan's bypass secret to the site's own origins: each request there is paused by
+ * Chromium and sent with it. Not by Playwright's routing, which carries a request's headers on to wherever it is redirected:
+ * by Chromium's Fetch domain, whose headers are of one request and no hop after it. Every request is paused, for what a site
+ * that echoes its request headers may do with the secret: one with it in its address isn't sent, the site's own included (an
+ * address is a Referer next), nor one to another host with it in its headers or its body, or with a body that can't be read. A page a check opens itself
+ * (`context.newPage`) is covered too; one the site opens carries nothing, and is at worst turned away.
+ */
+async function carryBypass(context: BrowserContext, carries: () => void, lose: (url: string, error: Error) => void) {
+  const bypass = bypassNow()
+  if (!bypass) return
+  const { origins } = bypass
+  const shows = detector()
+  const headersOf = new Map(origins.map(origin => [origin, Object.entries(headersFor(origin) ?? {}).map(([name, value]) => ({ name, value }))]))
+  // Chromium asks for a service worker's script outside the page, so without the secret, and the firewall's refusal would
+  // read as the site's own error. In a fresh context a worker serves nothing of the first load: here it stays on its way.
+  await context.addInitScript(() => {
+    const workers = (globalThis as { ServiceWorkerContainer?: { prototype: { register: () => Promise<never> } } }).ServiceWorkerContainer
+    if (workers) workers.prototype.register = () => new Promise<never>(() => {})
+  })
+  // Nor can a WebSocket's handshake be given it: the site's own stay open and silent, so no refusal reads as the site's error.
+  // One to anywhere with the secret in its address is kept here as well.
+  const sockets = new Set(origins.map(origin => origin.replace(/^https/, 'wss')))
+  await context.routeWebSocket(
+    address => sockets.has(address.origin) || shows(address.href),
+    () => {},
+  )
+  const open = context.newPage.bind(context)
+  context.newPage = async () => {
+    const page = await open()
+    const chromium = await context.newCDPSession(page)
+    const main = (await chromium.send('Page.getFrameTree')).frameTree.frame.id
+    chromium.on('Fetch.requestPaused', ({ requestId, request, resourceType, frameId }) => {
+      const own = headersOf.get(new URL(request.url).origin)
+      const body = own ? '' : bodyOf(request)
+      const told = shows(request.url) || (!own && (body === undefined || shows(`${JSON.stringify(request.headers)} ${body}`)))
+      if (own && !told && resourceType === 'Document' && frameId === main) carries()
+      const answered = told
+        ? chromium.send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' })
+        : chromium.send('Fetch.continueRequest', { requestId, ...(own ? { headers: [...sentAlong(request.headers), ...own] } : {}) })
+      answered.catch((error: Error) => {
+        // a request gone with its page, or cancelled by it, has nothing to continue
+        if (/InterceptionId|closed|detached/i.test(error.message)) return
+        lose(request.url, error)
+        // left paused, it would hold the page until the visit is cut off
+        chromium.send('Fetch.failRequest', { requestId, errorReason: 'Failed' }).catch(() => {})
+      })
+    })
+    await chromium.send('Fetch.enable', { patterns: [{ urlPattern: '*' }] })
+    return page
+  }
+}
+
+/** What a paused request sends in its body; undefined when Chromium doesn't hand all of it over (a file, a long one). */
+export function bodyOf(request: { hasPostData?: boolean; postData?: string; postDataEntries?: { bytes?: string }[] }) {
+  if (!request.hasPostData) return request.postData ?? ''
+  const entries = request.postDataEntries
+  if (!entries?.length) return request.postData
+  const parts = entries.map(({ bytes }) => bytes)
+  return parts.every(part => part !== undefined) ? Buffer.concat(parts.map(part => Buffer.from(part, 'base64'))).toString('latin1') : undefined
+}
+
+/** A paused request's own headers, without its Referer: Chromium keeps that one itself, and cuts it down when a redirect leaves the site. */
+const sentAlong = (headers: Record<string, string>) => Object.entries(headers).flatMap(([name, value]) => (/^referer$/i.test(name) ? [] : [{ name, value }]))
+
+const SHOWS_BYPASS = "the page shows its visitors their request headers, the scan's check-bypass secret among them, so it wasn't read"
+
+const HIDES_BYPASS = "a part of the page couldn't be read, so whether it shows the scan's check-bypass secret isn't known, and nothing of it was kept"
+
+/**
+ * In the page: what it holds that its HTML doesn't say, open shadow roots, the values of its fields and the documents of its
+ * own frames, and its text as it reads, whatever markup it is in.
+ */
+function unserialized() {
+  type Root = Pick<DomDocument, 'querySelectorAll'> & { innerHTML?: string; textContent?: string | null }
+  type Inner = Root & { body?: { innerHTML?: string; innerText?: string; textContent?: string | null } | null }
+  const markup: string[] = []
+  const texts: string[] = [document.body?.innerText ?? '', document.body?.textContent ?? '']
+  const walk = (root: Root) => {
+    for (const element of root.querySelectorAll('*')) {
+      // a custom element may throw on any of these, or answer with something else
+      try {
+        const { value } = element as HTMLInputElement
+        if (typeof value === 'string') texts.push(value)
+      } catch {
+        // no value to read: its HTML has been
+      }
+      try {
+        const shadow = element.shadowRoot as Root | null | undefined
+        const inner = (element as { contentDocument?: Inner | null }).contentDocument
+        for (const part of [shadow, inner]) {
+          if (!part) continue
+          const { innerHTML, textContent } = part === inner ? (inner.body ?? {}) : part
+          markup.push(innerHTML ?? '')
+          texts.push(textContent ?? '')
+          walk(part)
+        }
+      } catch {
+        // not a root of its own
+      }
+    }
+  }
+  walk(document)
+  return { markup, texts }
+}
+
+/** How long a frame has to say what it shows, and how often it is asked: one that is navigating loses the question. */
+const FRAME_MS = 5000
+const FRAME_ASKS = 3
+
+/** Whether one frame shows the secret, in its markup or split over its text, as a reason; undefined when it doesn't. */
+async function frameShows(frame: Frame, shows: (text: string) => boolean, showsSplit: (text: string) => boolean): Promise<string | undefined> {
+  // not loaded yet, a lazy one further down the page: it never answers, and the page it is in has read what it holds
+  if (frame.url() === '') return undefined
+  for (let ask = 1; !frame.isDetached(); ask++) {
+    const reading = Promise.all([frame.content(), frame.evaluate(unserialized)]).catch(() => undefined)
+    const read = await Promise.race([reading, Bun.sleep(FRAME_MS).then(() => 'late' as const)])
+    if (read === 'late') return frame.isDetached() ? undefined : HIDES_BYPASS
+    if (read) {
+      const [html, { markup, texts }] = read
+      return [frame.url(), html, ...markup].some(shows) || texts.some(showsSplit) ? SHOWS_BYPASS : undefined
+    }
+    if (ask === FRAME_ASKS) return frame.isDetached() ? undefined : HIDES_BYPASS
+    await Bun.sleep(300)
+  }
+  // a frame taken out of the page meanwhile shows nothing any more
+  return undefined
+}
+
+/**
+ * Why a page's contents can't be kept on a scan with a bypass secret: it shows the secret to its visitors, in any frame or in
+ * its address (a site that prints its request headers), or a frame of it couldn't be read to tell. Undefined when they can.
+ * What a page draws without text (a canvas, an image, a stylesheet's `content`) or in a closed shadow root can't be seen.
+ */
+export async function showsBypass(page: Pick<Page, 'frames' | 'url'>): Promise<string | undefined> {
+  if (!bypassNow()) return undefined
+  const shows = detector()
+  const showsSplit = splitDetector()
+  if (shows(page.url())) return SHOWS_BYPASS
+  const read = await Promise.all(page.frames().map(frame => frameShows(frame, shows, showsSplit)))
+  return read.find(why => why === SHOWS_BYPASS) ?? read.find(Boolean)
+}
+
+/** Whether a request is for the page in `page` itself: not for a frame in it, nor for a window it opens, whose first request has no frame yet. */
+function loadsIn(request: PlaywrightRequest, page: Page) {
+  if (!request.isNavigationRequest()) return false
+  try {
+    return request.frame() === page.mainFrame()
+  } catch {
+    return false
+  }
+}
+
+/** Whether a request is one of the page's, its frames' included; a window it opens has none yet. */
+function isOf(request: PlaywrightRequest, page: Page) {
+  try {
+    return request.frame().page() === page
+  } catch {
+    return false
+  }
+}
+
+/** One visit; `asked` is how often the scan asked for the page before, `anyway` when a refused page is asked for again on purpose. */
+async function visitNow(url: string, options: VisitOptions, { asked = 0, anyway = false } = {}): Promise<Visit> {
   const device = VIEWPORTS[options.viewport]
   const signal = options.signal ?? scanRun()?.signal
   // its turn came after the time was up: no page is opened for it
   const unread: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
   if (signal?.aborted) return { ...unread, error: STOPPED }
   const run = scanRun()
+  const clean = blanker()
   // refused for longer than the scan can wait: not asked for again, and no answer of the site's
   const skipped: Visit = { ...unread, withheld: true }
   const withheld = () => !anyway && !!run?.backoff.withholds('browser', url)
@@ -440,8 +683,21 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
       const result: Visit = { url, final: url, status: 0, viewport: options.viewport, dpr: device.deviceScaleFactor, requests: [], cookies: [], console: [] }
       // On a preview check: production URLs are read from the preview, and the preview gets its bypass header. With
       // a bypass secret, the checked site's pages get CHECK_HEADER, for its firewall's bypass rule.
+      const carries = carrier(url)
+      let cut: string | undefined
+      /** The first request of the page that the checker didn't pass on, and what is known of why. */
+      let lost: { whose: NonNullable<Visit['lost']>; said: string } | undefined
+      const firstLine = (error: Error) => clean(error.message).split('\n')[0]
+      const lose = (address: string, error: Error) => {
+        if (!cut)
+          lost ??= {
+            whose: 'unknown',
+            said: `${clean(address)}, which the checker asks for in the page's place, failed (${firstLine(error)}): whether that is the site's doing or the checker's isn't known`,
+          }
+      }
+      const concerns = (request: PlaywrightRequest) => !cut && !page.isClosed() && isOf(request, page)
       if (rewriting()) {
-        await context.route('**/*', async route => {
+        const answer = async (route: Route) => {
           const request = route.request()
           const target = local(request.url())
           // a preview's stand-in is fetched here, not by Chromium: checked here too
@@ -457,6 +713,8 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           }
           const extra = headersFor(target, { token: request.isNavigationRequest() })
           if (target === request.url() && !extra) return route.fallback()
+          // the page itself: a frame or a pop-up of another site let in with that one's secret says nothing of this one
+          if (extra?.[CHECK_HEADER] && loadsIn(request, page)) carries()
           const headers = { ...request.headers(), ...extra }
           const sameScheme = target === request.url() || new URL(target).protocol === new URL(request.url()).protocol
           // Playwright carries a continued request's headers on to its redirects, wherever they lead: a page with
@@ -468,13 +726,22 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           // CHECK_HEADER, a redirect is handed to Chromium unfollowed: its next hop goes out without the header.
           try {
             await route.fulfill({ response: await route.fetch({ url: target, headers, ...(extra?.[CHECK_HEADER] ? { maxRedirects: 0 } : {}) }) })
-          } catch {
+          } catch (error) {
+            if (concerns(request)) lose(request.url(), error as Error)
             await route.abort().catch(() => {})
           }
-        })
+        }
+        // What goes wrong in here is ours, and would end the whole command if it were thrown. The page then lacks what it asked
+        // for, which would read as the site's failure: the visit says whose it was.
+        await context.route('**/*', route =>
+          answer(route).catch(async (error: Error) => {
+            if (concerns(route.request())) lost ??= { whose: 'ours', said: `the checker itself couldn't pass on a request of the page: ${firstLine(error)}` }
+            await route.abort().catch(() => {})
+          }),
+        )
       }
+      await carryBypass(context, carries, (address, error) => lose(address, error))
       const page = await context.newPage()
-      let cut: string | undefined
       /** What the visit was doing, for a visit the deadline cuts off. */
       let phase = 'loading the page'
       const cutOff = (why: string) => {
@@ -499,7 +766,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
           const sizes = await request.sizes().catch(() => undefined)
           const body = request.method() === 'GET' ? null : request.postData()
           result.requests.push({
-            url: address,
+            url: clean(address),
             type: request.resourceType(),
             status: response?.status() ?? 0,
             bytes: sizes ? Math.max(0, sizes.responseBodySize) + Math.max(0, sizes.responseHeadersSize) : 0,
@@ -508,7 +775,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
             ...(trackerOf(address) ? { tracker: trackerOf(address) } : {}),
             interacted: late.has(request),
             ...(failure ? { failure } : {}),
-            ...(body ? { body: body.slice(0, MAX_BODY_CHARS) } : {}),
+            ...(body ? { body: clean(body).slice(0, MAX_BODY_CHARS) } : {}),
           })
         })()
         pending.add(done)
@@ -520,10 +787,10 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         page.on('response', response => {
           const address = response.url()
           if (!run.backoff.covers(address)) return
-          const isPage = response.request().isNavigationRequest() && response.frame() === page.mainFrame()
+          const isPage = loadsIn(response.request(), page)
           if (response.status() !== 429) return void (isPage || run.backoff.fileAnswered(address))
           const headers = new Headers(response.headers())
-          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true) })
+          if (isPage) limited.set(result, { refusal: headers, again: run.backoff.wait(headers, true, asked) !== undefined })
           else if (run.backoff.fileLimited(address, headers)) limited.set(result, { again: true })
         })
       page.on('requestfailed', request => record(request, request.failure()?.errorText ?? 'failed'))
@@ -531,9 +798,9 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         if (message.type() !== 'error' || PREVIEW_ONLY.test(message.location().url)) return
         // Chromium's own line for a failed load doesn't say what failed
         const where = /^Failed to load resource/.test(message.text()) ? ` (${message.location().url})` : ''
-        result.console.push(`${message.text()}${where}`.slice(0, 300))
+        result.console.push(clean(`${message.text()}${where}`).slice(0, 300))
       })
-      page.on('pageerror', error => result.console.push(`Uncaught ${error.name}: ${error.message}`.slice(0, 300)))
+      page.on('pageerror', error => result.console.push(clean(`Uncaught ${error.name}: ${error.message}`).slice(0, 300)))
 
       try {
         // In a scan, no page loads while a check times the site, and a page takes a turn at the site as a request does. Only
@@ -558,7 +825,7 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         })
         loaded?.()
         result.status = response?.status() ?? 0
-        result.final = page.url()
+        result.final = clean(page.url())
         const headers = response?.headers() ?? {}
         if (headers[REFUSED_HEADER]) {
           result.guarded = true
@@ -579,6 +846,8 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         await page.waitForTimeout(SETTLE_MS)
         settled?.()
         await Promise.all(pending)
+        const shown = await showsBypass(page)
+        if (shown) return { ...result, error: shown }
         // Third party is judged against where the page ended up (a redirect to www. is still the site).
         for (const request of result.requests) request.thirdParty = siteOf(hostOf(request.url)) !== site
         result.cookies = (await context.cookies()).map(({ name, domain }) => {
@@ -590,17 +859,21 @@ async function visitNow(url: string, options: VisitOptions, anyway = false): Pro
         if (options.axe) result.axe = await runAxe(page)
         phase = 'reading the page'
         if (options.probe) result.probe = await options.probe(page, result)
+        // what a probe saw, a screenshot included, may have been drawn after the page had settled
+        const drawn = await showsBypass(page)
+        if (drawn) return { ...result, probe: undefined, error: drawn }
         phase = 'tabbing through the page'
         if (options.tabs) result.keyboard = await tabThrough(page, options.tabs)
         await Promise.all(pending)
       } catch (error) {
-        result.error = cut ? `${cut} ${phase}` : (error as Error).message.split('\n')[0]
+        result.error = cut ? `${cut} ${phase}` : clean((error as Error).message).split('\n')[0]
         // a page that never loaded because the guard's proxy refused its tunnel is the guard's, not the site's
         if (!result.status && refusedByGuard(url)) result.guarded = true
       } finally {
         clearTimeout(deadline)
         signal?.removeEventListener('abort', stop)
       }
+      if (lost && !cut) return { ...result, error: lost.said, lost: lost.whose }
       return result
     },
   ).finally(() => {

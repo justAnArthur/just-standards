@@ -3,9 +3,11 @@ import { writeFileSync } from 'node:fs'
 import { chmod, mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { withBypass } from '../bypass.ts'
 import type { Context } from '../context.ts'
 import type { LoadedItem } from '../../workspace/index.ts'
 import { env, setEnv } from '../../env/index.ts'
+import { commandBudget } from '../budget.ts'
 import { ai, checkoutFiles, fieldsOf, verdictOf } from './ai.ts'
 import { judgeEnv, judgeFailure } from '../../judge/index.ts'
 
@@ -282,6 +284,7 @@ describe('ai check against a page that talks to the judge', () => {
   let dir: string
   let server: ReturnType<typeof Bun.serve>
   const path = process.env.PATH
+  let bin = () => {}
   // it records its prompt, arguments and environment, and answers what `judge` wrote
   const FAKE = () =>
     `#!/bin/sh\n${SAYS_VERSION}\ncat > "${dir}/prompt.txt"\nprintf '%s\\n' "$@" > "${dir}/args.txt"\nenv > "${dir}/env.txt"\n{ pwd; ls -A | wc -l | tr -d ' '; } > "${dir}/cwd.txt"\ncat "${dir}/output.json"\n`
@@ -291,6 +294,7 @@ describe('ai check against a page that talks to the judge', () => {
     await Bun.write(fake, FAKE())
     await chmod(fake, 0o755)
     process.env.PATH = `${dir}:${path}`
+    bin = setEnv({ STANDARDS_CLAUDE_BIN: fake })
     server = Bun.serve({
       port: 0,
       fetch: () =>
@@ -304,6 +308,7 @@ describe('ai check against a page that talks to the judge', () => {
   })
   afterAll(async () => {
     process.env.PATH = path
+    bin()
     await server.stop(true)
     await rm(dir, { recursive: true, force: true })
   })
@@ -487,6 +492,51 @@ describe('ai check against a page that talks to the judge', () => {
       expect(settled).toEqual([0.019, 0, 0.02])
     } finally {
       restore()
+    }
+  })
+
+  test("a command's budget: the item keeps its own model, its judge the limit that model needs, and one stopped there says budget", async () => {
+    const limited = (): Context => ({ ...ctx(), ai: { budget: commandBudget({ usd: 1, callUsd: 0.02 }) } })
+    const sonnet = { kind: 'ai' as const, model: 'sonnet', prompt: 'Judge.', pages: ['/'] }
+    judge({ state: 'pass', evidence: 'Fine.', quote: 'Some text.' })
+    expect((await ai(sonnet, limited())).state).toBe('pass')
+    const args = (await Bun.file(join(dir, 'args.txt')).text()).split('\n')
+    expect(args[args.indexOf('--model') + 1]).toBe('sonnet')
+    expect(args[args.indexOf('--max-budget-usd') + 1]).toBe('0.1')
+    const fake = join(dir, 'stopped-claude')
+    await Bun.write(
+      fake,
+      `#!/bin/sh\n${SAYS_VERSION}\ncat > /dev/null\necho '{"is_error":true,"subtype":"error_max_budget_usd","total_cost_usd":0.11}'\nexit 1\n`,
+    )
+    await chmod(fake, 0o755)
+    const restore = setEnv({ STANDARDS_CLAUDE_BIN: fake })
+    try {
+      expect(await ai(sonnet, limited())).toEqual({
+        state: 'error',
+        reason: 'budget',
+        evidence: 'the AI judge (sonnet) stopped at the $0.10 one call may spend, before it answered: STANDARDS_AI_CALL_USD raises it',
+        cost_usd: 0.11,
+      })
+    } finally {
+      restore()
+    }
+  })
+
+  test('a page that shows the bypass secret split by a line break, written as one or as an escape, reaches no judge', async () => {
+    const secret = '5ecre7ForTheFirewall0123456789ab'
+    const [start, end] = [secret.slice(0, 11), secret.slice(11, 22)]
+    for (const body of [`<h1>Cars</h1><pre>${start}\n${end}</pre>`, `<h1>Cars</h1><script type="application/ld+json">{"name":"${start}\\n${end}"}</script>`]) {
+      const shown = Bun.serve({ port: 0, fetch: () => new Response(page(body), { headers: { 'content-type': 'text/html' } }) })
+      await rm(join(dir, 'prompt.txt'), { force: true })
+      try {
+        const asked = { ...ctx(), asset: { ...ctx().asset, url: shown.url.href } }
+        const outcome = await withBypass(shown.url.href, secret, () => ai({ kind: 'ai', model: 'haiku', prompt: 'Judge.', pages: ['/'] }, asked))
+        expect(outcome.state).toBe('error')
+        expect(outcome.evidence).toContain("so the judge wasn't asked")
+        expect(await Bun.file(join(dir, 'prompt.txt')).exists()).toBe(false)
+      } finally {
+        shown.stop(true)
+      }
     }
   })
 

@@ -2,7 +2,164 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
-## Next minor
+## 0.16.0 (not released yet)
+
+### For hosts
+
+- **Chromium starts with its own sandbox.** On Linux that needs unprivileged user namespaces; where it
+  can't start (Docker's default seccomp profile, Ubuntu 23.10+ with AppArmor's restriction, some CI), browser items are `error` with a
+  message that says so, and no Chromium is started without the sandbox. Upgrade step: allow user namespaces, or set
+  `CHROME_DEVEL_SANDBOX` to a root-owned setuid `chrome_sandbox` (mode 4755), or, only in a container
+  that is itself the boundary, set `STANDARDS_CHROMIUM_NO_SANDBOX=1` (`0` by default; any other value is refused). For a runner's
+  service, set it in the shell before `service install`. Chromium's environment is now an allowlist: PATH, home, user, temp, locale,
+  `TZ`, Fontconfig's and the library path, `CHROME_DEVEL_SANDBOX`, and proxy variables without an `@` in their value. A proxy that needs a sign-in isn't passed.
+- **A pack's folder is named by its id.** A `pack.yml` whose `id` isn't its folder's name is refused when the workspace loads, in the
+  engine, a pack source and a workspace's own `packs/` alike. Upgrade step: rename such a folder to the pack's id. A pack source may not be
+  called `built-in` or `workspace`, and a pack source's item may not alias a key of another origin: one in a pack the built-in packs or
+  another source supply, a key an item of theirs has, or an old key one of their items already lists. An alias into a pack nobody else
+  supplies is fine, so a source can rename or retire its own packs, but a source's item may not have a key that another origin's item
+  lists as an old key. The aliases of built-in and workspace items are as they were.
+- **A partial scan: `standards scan <url> --item <pack/item>…` and `--interval daily|weekly|monthly…`**, and `items` and `intervals` in
+  `scan()`. Only those items run, with what decides their results: the items an `implies` ties to them, and `ai-visibility/reachable`
+  when the site refused any. Each result is the one a full scan gives. A name a scan can't run is refused before anything is asked.
+  Without either, a scan is what it was. Before, `scan` took `--item` and ignored it.
+- **`coverage` on the v1 result of a partial scan and of joined results** (additive, on a full scan's only with `--coverage`): when each item was checked
+  and at which version, and the items of the standard that weren't. Upgrade step: a strict reader adds `coverage: Coverage.optional()`
+  (from `just-standards/report`) before it asks for a partial scan (engine/contract/sample-result.md).
+- **`just-standards/report`**: the v1 result's types, `Coverage`, and `joinResults(results)`, one valid result of several scans of a site.
+  It needs no Bun.
+- **`--owner-agreed`** (`ownerAgreed`): the named items that need the site owner's agreement run, after everything else. Never without it,
+  and never by an interval.
+- **`--check-bypass`** (`bypass` in `scan()`): the site's firewall secret, from `STANDARDS_SECRET_CHECK_BYPASS` (packs/README.md).
+- **`which(program, cwd?)`** (`just-standards/sdk`): where a program is on the engine's PATH, without its relative and empty entries,
+  which name folders of whatever a program is started in. Upgrade step: use it in a check instead of `Bun.which`.
+- Stopping `standards scan` (TERM, HUP) without `--max-seconds` stops its AI judges too.
+- **`standards check` keeps to `STANDARDS_AI_RUN_USD`**: one budget for the whole command, whatever businesses and items it checks. An
+  item it has no money for is `error` with the reason `budget`; `0` asks no judge. Each item keeps its own model, and a call starts only
+  when all it may need is free: `STANDARDS_AI_CALL_USD` ($0.02) on Haiku, 5 times that on Sonnet, 10 on Opus, 20 on any other. So a budget
+  under $0.02 judges nothing. With it set, results also carry `uncounted_usd`, as a scan's do. Claude Code checks its limit after each
+  response, so every judge running at that moment can still end over its own share by one. Unset, nothing changes. From code: `commandBudget` and the last argument of
+  `checkBusiness`.
+- **When looking up a package's latest version, the engine sends the GitHub token to `https://npm.pkg.github.com` alone.** Upgrade step: none for GitHub Packages. A scope an `.npmrc` maps to any other
+  registry is asked there without a token, and `npm-latest.ts` no longer reads it ahead.
+- **jscpd 5.4.3 is a dependency of the package**, for `code-quality/duplication`. Upgrade step: install the optional dependencies (its binary is
+  one per platform); a jscpd of your own on PATH is no longer used, and can go.
+
+### Changed
+
+- **What a check reads is remembered for its check run only** (`runMemory`: crawls, pages, sitemaps, visits, PageSpeed
+  answers, GitHub metadata). Before, a process kept them by address until it exited, outside a scan. In 0.15.0, `standards fix`
+  could judge its re-check of a preview that kept its address by pages read before the fix, `runs sync` could do the same for
+  two runs on one address, and a library caller of `crawl`, `page`, `survey`, `sitemapUrls` or `runCheck` got the first read
+  back on every later call. Now a command, a check and a preview look share their reads in their run and forget them after;
+  a call outside a run reads the site each time. Upgrade step: a check that reads the crawl twice compares pages by URL, not
+  by object.
+- **A dependency's version is read anew by each look** (`stacks`, `applies_when.dependency`). Before, a process kept it by
+  folder, so a library caller that looked again after an upgrade in that folder got the old version.
+- **An install with scripts off runs none with Yarn 3 and newer** (`installDeps`, the runner's check runs): `--mode=skip-build`.
+  Before, the repo's own `postinstall` still ran, and in a fix run ran twice. A repo that pins another pnpm version in
+  `packageManager`, or has pnpm `configDependencies`, installs when the user's `.npmrc` holds a token for that registry. Yarn 2, not
+  known here to keep them off (`--mode=skip-build` is tested from Yarn 3), installs nothing and says so. A repo's programs get the proxy variables (one with a sign-in in
+  it is left out, and the install's note names the variable) and `COREPACK_ENABLE_NETWORK`, and an isolated install keeps the user's
+  `no_proxy`. A `yarn --version` that fails is an error: nothing is installed.
+- In a scan of a site that limits its visitors: a check's own `reason` is kept when it was also kept from asking; a `Retry-After` that
+  proved too short is doubled; a file is given up after two waits in vain, not after two requests that waited for the same one; and a
+  crawl's evidence says how many pages weren't asked for.
+- **A check that read a crawl neither passes nor is `na` when not every page could be read**: the site turned the checker away from some (a
+  429 or a firewall's challenge, or pages not asked for after one), a page its sitemap lists answered 401, 403, a server error or nothing, or most
+  pages found by links did. It is `error` (`refused`, or `unavailable` when nothing refused the checker) and names them, in `standards check` too.
+  A page that answers 403, a server error or nothing is asked for once more first, after its `Retry-After`, as long as that gets somewhere. All second
+  asks of a crawl together, with their waits, get a sixth of the time the scan has left, or 45 s without a limit: a page whose first answer took longer
+  than what is left isn't asked for again, and a second answer that comes too late is dropped: the first one counts. None is after three that got no page, or after a 429, a challenge or a page that hung. A login or a broken page found by a link alone is named and costs nothing. What fails without them still fails.
+- **`bypassed(url)`** (`just-standards/sdk/firewall`) also says yes once a request for `url` carried a site's secret on a hop it was redirected
+  to. Ask it after the check's requests.
+- **A script check that runs the checked repo's own programs says so**: `check: { kind: script, runs_repo_code: true }`. `standards check
+  --repo-code skip|only` keeps those items apart from the rest, so that no process beside them holds a token; `only` refuses to start with one.
+  Upgrade step for packs: say it on each such item. In `skip`, `exec`, `run` and `installDeps` throw when they would start a program of the checked repo,
+  or any but git and gh in its folder, so an item that doesn't say it is `error` there.
+- **`standards` starts outside the folder it is given in** (its command is now `engine/cli/standards.sh`): in a checked repo, `bunfig.toml`,
+  `tsconfig.json` and `.env` chose code to run and variables. Upgrade step: set variables such as `PSI_KEY` in the shell. `bun engine/cli/standards.ts` from a checkout of this repo still reads them.
+- **`standards check`** without `--repo-code` says on stderr, once, when the repo's own linter or tsc runs beside a token. Nothing else changes.
+- A worker's `allow` rule can't start with `-`.
+- **`installDeps`** gives a repo's settings no token: private packages of the registries the user's `.npmrc` signs in to come through a registry
+  on this machine, for the install alone. A package that can't be read is named in the error.
+- **`engine/cli/install.ts <checkout> [<app folder>] --token-file <file>`** does that install for a sandbox run: the file is deleted before
+  anything of the repo runs, and the token is in no environment. Upgrade step for hosts: run `standards check --repo-code skip` with the tokens,
+  then this, then `--repo-code only` without any. `installLocked` (`just-standards/install`) is the same from code.
+- **`standards fix --base <commit>`** starts the fix from that commit rather than origin's default branch as it is fetched.
+- **The Claude Code of a fix or an `ai` check no longer gets the engine's registry tokens and keys**: `NODE_AUTH_TOKEN`, `NPM_TOKEN`,
+  `YARN_NPM_AUTH_TOKEN`, `BUN_AUTH_TOKEN`, `PSI_KEY` and every `STANDARDS_SECRET_*` stay with the engine; `GH_TOKEN` still reaches a fix,
+  which pushes and opens its pull request. Upgrade step: a recipe whose fix ran a command that needed one of them (an install of private
+  packages, a call with the key) leaves the install to the engine, which installs a fix's checkout itself, or drops that step.
+- **No git runs in a checkout whose own config has a setting outside a short list of plain ones** (`run`, `exec`, `untrustedGit`, and gh
+  started in a checkout): a remote's address, a branch's upstream, the user's name and signing key, sparse checkout, LFS's format version
+  and GitHub sign-in, the token header and `includeIf "gitdir:…"` files `actions/checkout` writes, and the like. Its `lfs: true`
+  sets LFS's filters in the checkout (as `git lfs install --local` does), which are refused: `git lfs uninstall --local`, then
+  `git lfs install`. Each is judged by its key, its
+  remote's or branch's name and its value; an included file's settings by the same rule, whether its condition holds now or not. The rest, such as `core.sshCommand`, `core.pager`, an alias, a filter or diff driver, a credential helper, `url.*`, hooks in
+  config or a remote address of the form `<helper>::<address>`, can name a program or an address of the repo's choosing, so the command
+  ends with an error that names the key and its file, and a check is `error`. Names and refs from a repo or GitHub reach git after
+  `--end-of-options`. The config is read again before each call, its included files too, and
+  one git can't read (another owner's folder) is refused the same way. A partial clone is fine when its promisor remote is on github.com,
+  and a submodule's `core.worktree` where git wrote it. Upgrade step: remove such a key from the checkout's config, or move it to your own
+  `~/.gitconfig`, which this never reads; git 2.31 or newer, an older one is refused with a message that says so. The rule reduces
+  what a checkout's own settings can make git do; it doesn't make a checkout from someone you don't trust safe to run in: clone such a
+  repo yourself rather than run checks or fixes in a folder that came with its `.git`.
+- **git gets the GitHub token only to reach a remote on github.com**, over https or ssh, and gh gets it; no other program, folder or host
+  does, whoever started it. git runs none of the checkout's hooks or its file-system monitor, never recurses into submodules, and checks
+  out LFS files from the origin's GitHub LFS address: a commit whose `.lfsconfig` names another address is refused before it is checked out,
+  and so is a tree with files that git's attributes hand to git-lfs (the tree's `.gitattributes`, `info/attributes`,
+  `core.attributesFile`) whose origin isn't on GitHub, even if only images are in LFS: lint and type checks included. A fix's
+  worktree, a pack source and `standards clone` fetch private LFS files with the GitHub token for that address alone; the
+  checkout and its filters get none. The download runs as the command it is for, with its sign-in and its stop, and shares its one
+  deadline; `standards` ends a download on Ctrl-C or SIGTERM (`scan` and `review-pr` on SIGHUP too). Neither `GIT_LFS_SKIP_SMUDGE` nor `git lfs install --skip-smudge`
+  leaves pointers in a checkout from a GitHub origin. The host's token is added only where that command has no sign-in of its own. In a partial clone, what this needs is fetched
+  in batches, never file by file. Every `git worktree add` through `run` or
+  `exec` fetches them first, so a fix's, a review's and a lint worktree get them alike; a tree git can't read is an error, not one
+  without LFS files.
+- **A baseline is "none yet" only when the file isn't in the commit**; a missing object is an error, so the ratchet doesn't loosen.
+- **Programs are looked up on `PATH` without its relative and empty entries**, so a repo's own `node_modules/.bin` or current folder
+  never stands in for a program the engine runs, such as git, gh or claude. `which(program)` from `just-standards/env` is that lookup.
+- **An isolated install's local registry serves only the packages its lockfile names**, and pnpm itself where the repo pins a
+  version; any other name gets a 404. That is no boundary: the repo writes its own lockfile, so it can name any private package the token
+  reads. With `scripts`, a bun or yarn install downloads as before and then runs the scripts offline with the user's own `HOME`, so what a
+  `postinstall` puts there (a browser, a binary) stays. No token is passed to the scripts, but they run as the user and can read the
+  user's files, signed-in tools included.
+- An item with `stacks` reads a dependency's version from the lockfile when it isn't installed, and applies to one declared without a version
+  (`catalog:`), which used to leave it out until an install.
+- **`scopedLatest(name, registry, token)`** sends `token` to GitHub Packages over HTTPS only, and asks any other registry without one.
+- **`get(url, { signal })`** obeys the signal, which it ignored before: the request ends with it, in its wait for a turn at the site and in its
+  body too, and `get` throws the signal's reason. That says nothing about the site: `whyUnanswered` is undefined, where a site that
+  doesn't answer is `unavailable`. Such a request is its own, shared with no other check. The engine's own limit of 20 s stays.
+- **`get`** drops a request's `authorization`, `cookie` and `proxy-authorization` at a redirect to another origin, as a browser's fetch does.
+- `ctx.ai.model` is optional: without it, each check's own model judges.
+
+### Added
+
+- **`directVersions(file, text)`** and **`readDirect(co, file)`** from `just-standards/sdk/lockfiles`: which locked version a manifest itself gets, not a
+  copy something else brought in; `LINKED` for a workspace of the repo.
+- `npmLatest` rejects with `Unreadable` for a package npm's registry doesn't have (404).
+- **`withSettings(env, settings)`** from `just-standards/sdk/exec`: git settings added on the command scope (`GIT_CONFIG_COUNT`), after
+  the ones `env` already has, so a host's git signs in without writing into a checkout's config.
+- **`ownTool('jscpd')`** from `just-standards/sdk/exec`: the command of a tool the engine brings, never the checked repo's.
+- **`alias(from, to)`** from `just-standards/sdk/testing/repo`: serves one origin from a local server in a test.
+- **`aside(fn)`** from `just-standards/sdk`: runs reads a check can do without, such as one link of many. In a scan, one the site had
+  refused throws (`whyUnanswered` says `refused`) without making the whole check `refused`. `seo/internal-links` reads its links so.
+
+## 0.15.0
+
+### Added
+
+- **What repo checks kept re-deriving** (additive). `inRepo(ctx, judge)` and its `Verdict` (`just-standards/sdk/checkout`)
+  run a judge on the asset's checkout and turn `{ fail }`, `{ pass }`, `{ na }` or `{ error, reason? }` into the
+  outcome; `sdk/next`'s `Finding` is now its fail-or-pass part (the same type). `isDeployed(path)`
+  (`just-standards/sdk/modules`) is source outside test, fixture and mock folders, and outside tests, mocks, examples and
+  scripts folders at a package's root (deeper they can be routes: `app/scripts/page.tsx`); `NOT_DEPLOYED` is those
+  folders alone, for config files. `listed` and `plural` (`just-standards/sdk/evidence`) word evidence; `listed` from
+  `just-standards/sdk/exec` is the same function, `sdk/next`'s `listed` a different one with a fixed `, ` format. Upgrade
+  step: none; a pack source that copied them imports them instead.
+
+## 0.9.0 to 0.14.0
 
 ### Breaking for hosts and code that reads results
 
@@ -58,15 +215,6 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **`homePage(ctx, init?)`** passes `init` to `get`, for a check that compares the home page with another answer.
 
 ### Added
-
-- **What repo checks kept re-deriving** (additive). `inRepo(ctx, judge)` and its `Verdict` (`just-standards/sdk/checkout`)
-  run a judge on the asset's checkout and turn `{ fail }`, `{ pass }`, `{ na }` or `{ error, reason? }` into the
-  outcome; `sdk/next`'s `Finding` is now its fail-or-pass part (the same type). `isDeployed(path)`
-  (`just-standards/sdk/modules`) is source outside test, fixture and mock folders, and outside tests, mocks, examples and
-  scripts folders at a package's root (deeper they can be routes: `app/scripts/page.tsx`); `NOT_DEPLOYED` is those
-  folders alone, for config files. `listed` and `plural` (`just-standards/sdk/evidence`) word evidence; `listed` from
-  `just-standards/sdk/exec` is the same function, `sdk/next`'s `listed` a different one with a fixed `, ` format. Upgrade
-  step: none; a pack source that copied them imports them instead.
 
 - **Settings: input an item's check can't read from the asset** (additive). An item declares them in `item.yml` as
   `settings:`, a JSON Schema of an object; an asset sets them under the item's key (`settings: { <pack/item>: {…} }`),

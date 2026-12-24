@@ -29,7 +29,7 @@
     "apps/*"
   ],
   "bin": {
-    "standards": "./engine/cli/standards.ts"
+    "standards": "./engine/cli/standards.sh"
   },
   "files": [
     "engine",
@@ -41,7 +41,7 @@
   ],
   "scripts": {
     "check": "tsc -p . --noEmit",
-    "test": "bun test ./engine ./packs",
+    "test": "bun engine/core/env/test-run.ts",
     "standards": "bun engine/cli/standards.ts",
     "lint": "eslint .",
     "format": "bun fmt 'engine/**/*.{ts,tsx}' 'packs/**/*.ts' 'apps/runner/src/**/*.ts'",
@@ -50,6 +50,7 @@
   "dependencies": {
     "@justanarthur/kit-claude-code": "0.2.0-canary.0",
     "axe-core": "^4.14.1",
+    "jscpd": "5.4.3",
     "playwright-core": "^1.65.1",
     "zod": "^4.1.0"
   },
@@ -65,7 +66,10 @@
     "./contract/*": "./engine/contract/*",
     "./env": "./engine/core/env/index.ts",
     "./guard": "./engine/core/guard/index.ts",
+    "./install": "./engine/core/install/index.ts",
+    "./report": "./engine/core/report/index.ts",
     "./schema": "./engine/core/workspace/schema.ts",
+    "./started-in": "./engine/core/env/started-in.ts",
     "./sdk": "./engine/sdk/index.ts",
     "./sdk/checkout": "./engine/sdk/code/checkout.ts",
     "./sdk/exec": "./engine/sdk/code/exec.ts",

@@ -1,7 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { get, getPage, local, sameUrl, Withheld, whyUnanswered } from '../expect.ts'
-import { aside, runMemory } from '../scan-run.ts'
-import type { CouldntMeasureReason } from '../../workspace/index.ts'
+import { get, getPage, local, refused, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
+import { env } from '../../env/index.ts'
+import { aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
+import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
 import { select, streamed } from './html.ts'
 
 const CHILD_SITEMAPS = 5
@@ -102,17 +103,20 @@ export interface Page {
   listed?: boolean
 }
 
+/** How many pages a crawl would have read and a scan didn't ask for, the site having refused them: by the crawl's pages. */
+const unasked = new WeakMap<Page[], number>()
+
 /** The page, or why it didn't answer; undefined for one a scan doesn't ask for, the home page aside: without it there is no crawl. */
-async function fetchPage(url: string, via: Page['via']): Promise<Page | undefined> {
+async function fetchPage(url: string, via: Page['via'], signal?: AbortSignal): Promise<Page | undefined> {
   try {
-    const response = await (via === 'home' ? getPage(url) : aside(() => getPage(url)))
+    const response = await (via === 'home' ? getPage(url, signal) : aside(() => getPage(url, signal)))
     const sent = /html/.test(response.headers.get('content-type') ?? '') ? await response.text() : ''
     if (!sent) await response.body?.cancel()
     return { url, final: response.url || url, status: response.status, headers: response.headers, html: streamed(sent), sent, via }
   } catch (error) {
     if (error instanceof Withheld && via !== 'home') return undefined
     const unanswered = whyUnanswered(error)
-    return {
+    const page: Page = {
       url,
       final: url,
       status: 0,
@@ -123,6 +127,8 @@ async function fetchPage(url: string, via: Page['via']): Promise<Page | undefine
       ...(unanswered ? { unanswered } : {}),
       via,
     }
+    if ((error as Error).name === 'TimeoutError') hung.add(page)
+    return page
   }
 }
 
@@ -165,14 +171,84 @@ async function pageLinks(page: Page, base: string) {
   return links
 }
 
-async function fetchAll(urls: string[], via: Page['via']) {
+/** Second asks of a crawl that got no page either: after these, the site is shut or down, and the rest isn't asked again. */
+const IN_VAIN = 3
+/** The share of the time a scan has left that a crawl may give its second asks, their waits and their answers together. */
+const AGAIN_SHARE = 1 / 6
+/** The same where there is no time limit. */
+const AGAIN_MS = 45_000
+/** Pages that kept their request waiting until it was given up: asking again would cost as much again. */
+const hung = new WeakSet<Page>()
+
+/**
+ * Whether a page's answer may be a moment's: a 403, a server error or none at all. A 401 is a login; a 429 and a challenge
+ * were asked again already, and what the checker's own guard refused stays refused.
+ */
+const momentary = ({ status, headers, unanswered }: Page) =>
+  (status === 403 && !turnedAway({ status, headers }) && refused(status, headers)) || status >= 500 || (status === 0 && unanswered === 'unavailable')
+
+/** What a crawl has left for asking again: how often that got no page, and the time for it. */
+interface Again {
+  vain: number
+  ms: number
+}
+
+/**
+ * Asks once more, after a pause and then one at a time, for the pages that gave such an answer: their second one counts. The
+ * pause is the longest a page's Retry-After asks for. A page whose first answer, or wait, took more than there is time left for
+ * (`took`) keeps the first, and so does one whose second answer doesn't come in that time.
+ */
+async function askAgain(pages: Map<string, Page | undefined>, took: Map<string, number>, via: Page['via'], again: Again) {
+  const signal = scanRun()?.signal
+  if (again.vain >= IN_VAIN) return
+  const waits = [...pages].flatMap(([url, page]) => {
+    if (!page || !momentary(page) || hung.has(page)) return []
+    const ms = retryAfterMs(page.headers.get('retry-after')) ?? 0
+    // a wait leaves at least a quarter of the time to ask in
+    return ms + Math.max(took.get(url) ?? 0, again.ms / 4) <= again.ms ? [{ url, ms }] : []
+  })
+  if (!waits.length) return
+  const until = performance.now() + again.ms
+  const left = () => until - performance.now()
+  try {
+    // where no page names a wait, ours takes at most half of what the slowest first answer, come as slowly again, leaves of the time
+    const slowest = Math.max(...waits.map(({ url }) => took.get(url) ?? 0))
+    await pause(Math.max(...waits.map(({ ms }) => ms)) || Math.min(jittered(env().STANDARDS_RETRY_MS), (again.ms - slowest) / 2), signal)
+    for (const { url } of waits) {
+      if (again.vain >= IN_VAIN || signal?.aborted) return
+      if ((took.get(url) ?? 0) > left()) continue
+      const late = Symbol('late')
+      const answered = new AbortController()
+      const ended = signal ? AbortSignal.any([signal, answered.signal]) : answered.signal
+      const second = await Promise.race([fetchPage(url, via, answered.signal), pause(left(), ended).then(() => late)])
+      // no timer outlives the answer, which would keep the command from ending, and no request the time for it, which would keep its turn at the site
+      answered.abort()
+      if (typeof second === 'symbol') return
+      // not asked for, as the site refuses everything by now: the first answer is the one there is
+      if (second) pages.set(url, second)
+      if (!second || second.status === 0 || second.status >= 400) again.vain++
+      // the site takes no more requests, or lets them hang
+      if (second && (hung.has(second) || turnedAway(second))) again.vain = IN_VAIN
+    }
+  } finally {
+    again.ms = Math.max(0, left())
+  }
+}
+
+async function fetchAll(urls: string[], via: Page['via'], again: Again) {
   const pages = new Map<string, Page | undefined>()
+  const took = new Map<string, number>()
   const queue = [...urls]
   const worker = async () => {
-    for (let url = queue.shift(); url; url = queue.shift()) pages.set(url, await fetchPage(url, via))
+    for (let url = queue.shift(); url; url = queue.shift()) {
+      const started = performance.now()
+      pages.set(url, await fetchPage(url, via))
+      took.set(url, performance.now() - started)
+    }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
-  return urls.flatMap(url => pages.get(url) ?? [])
+  await askAgain(pages, took, via, again)
+  return { read: urls.flatMap(url => pages.get(url) ?? []), unasked: [...pages.values()].filter(page => !page).length }
 }
 
 /** How many link levels below the home page a crawl follows. */
@@ -187,12 +263,16 @@ async function crawlFresh(base: string, count: number) {
   // On a preview, the sitemap lists production URLs: they are read from the preview.
   const own = [...new Set((sitemap ?? []).map(local).filter(url => hostOf(url) === host))].filter(url => !sameUrl(url, home) && !sameUrl(url, base))
   const seen = new Set([keyOf(home)])
-  const [homePage] = await fetchAll([home], 'home')
-  const pages: Page[] = [homePage as Page]
-  seen.add(keyOf((homePage as Page).final))
+  const limit = scanRun()?.endsAt
+  const again: Again = { vain: 0, ms: limit === undefined ? AGAIN_MS : Math.max(0, limit - performance.now()) * AGAIN_SHARE }
+  const homePage = (await fetchAll([home], 'home', again)).read[0] as Page
+  const pages: Page[] = [homePage]
+  let left = 0
+  seen.add(keyOf(homePage.final))
   // A page that redirects to one already in the sample is the same page: it is left out.
-  const add = (fetched: Page[]) => {
-    const kept = fetched.filter(page => {
+  const add = (fetched: Awaited<ReturnType<typeof fetchAll>>) => {
+    left += fetched.unasked
+    const kept = fetched.read.filter(page => {
       // a page that ended where it was asked for (on a preview, the alias's spelling of the same URL) was counted when asked
       if (page.final === page.url || keyOf(page.final) === keyOf(page.url)) return true
       const key = keyOf(page.final)
@@ -209,9 +289,9 @@ async function crawlFresh(base: string, count: number) {
   const budget = count - 1
   const fromSitemap = spread(own, Math.min(own.length, budget - Math.floor(budget / 2)))
   for (const url of fromSitemap) seen.add(keyOf(url))
-  add(await fetchAll(fromSitemap, 'sitemap'))
+  add(await fetchAll(fromSitemap, 'sitemap', again))
 
-  let frontier = [homePage as Page]
+  let frontier = [homePage]
   for (let depth = 0; depth < DEPTH && pages.length < count && frontier.length; depth++) {
     const found: string[] = []
     for (const page of frontier) {
@@ -221,17 +301,18 @@ async function crawlFresh(base: string, count: number) {
         found.push(link)
       }
     }
-    frontier = add(await fetchAll(found, 'link'))
+    frontier = add(await fetchAll(found, 'link', again))
   }
   // Too few links: more of the sitemap.
   if (pages.length < count) {
     const rest = own.filter(url => !seen.has(keyOf(url)))
-    add(await fetchAll(spread(rest, count - pages.length), 'sitemap'))
+    add(await fetchAll(spread(rest, count - pages.length), 'sitemap', again))
   }
   if (sitemap) {
     const listed = new Set(sitemap.map(keyOf))
     for (const page of pages) page.listed = listed.has(keyOf(page.url)) || listed.has(keyOf(page.final))
   }
+  if (left) unasked.set(pages, left)
   return pages
 }
 
@@ -267,16 +348,60 @@ export const robotsOf = (base: string) => robotsFiles(base, async () => (await t
  * link that the site keeps out of search (noindex, a canonical elsewhere): a login or a filtered list isn't a page of
  * the site's content, and pages that redirect to another host. The home page and the sitemap's pages on the site count.
  */
-/** While a check runs: the crawled pages its sample left out for landing on another host, by path. */
-const leftOut = new AsyncLocalStorage<Map<string, string>>()
+interface LeftOut {
+  /** the crawled pages the check's sample left out for landing on another host, by path */
+  elsewhere: Map<string, string>
+  /** how many pages of its crawl a scan didn't ask for */
+  unasked: number
+  /** the crawled pages, the home page aside, whose request the site's limit or firewall answered instead, by path */
+  limited: Set<string>
+  /** the crawled pages the sitemap lists, so the site wants them read, that answered 401, 403 or a server error, or nothing: path and answer */
+  listed: Map<string, string>
+  /** such pages found by a link alone: a login, or a page `internal-links` reports as broken */
+  linked: Map<string, string>
+  /** whether one of `listed` or `linked` refused the checker, rather than failing */
+  refused: boolean
+  /** how many pages the crawl has, the home page aside */
+  pages: number
+}
+/** While a check runs: what its sample of pages lacks. */
+const leftOut = new AsyncLocalStorage<LeftOut>()
 
 /**
- * Runs a check, then says in its evidence which crawled pages its sample left out for redirecting to another host: a
- * page dropped without a word would read as one the check judged.
+ * Runs a check, then says in its evidence what its sample of crawled pages lacks: those that redirect to another host, and
+ * those the site didn't let the checker read (answered 429 or a firewall's challenge, or not asked for after that, or a
+ * 401, a 403, a server error or no answer). A page dropped without a word would read as one the check judged. Those unread
+ * may be the ones that don't meet the standard, or that it applies to: neither `pass` nor `na` rests on the others, and
+ * becomes couldn't measure; what fails without them fails. Pages found by a link alone that don't open (a login, a broken
+ * link) are only named, unless they are most of the crawl: they may be no pages for the public.
  */
-export async function noteLeftOut<T extends { evidence: string }>(run: () => Promise<T>): Promise<T> {
-  const left = new Map<string, string>()
-  const outcome = await leftOut.run(left, run)
+export async function noteLeftOut(run: () => Promise<Outcome>): Promise<Outcome> {
+  const lacks: LeftOut = { elsewhere: new Map(), unasked: 0, limited: new Set(), listed: new Map(), linked: new Map(), refused: false, pages: 0 }
+  let outcome = await leftOut.run(lacks, run)
+  if (lacks.unasked) {
+    const pages = lacks.unasked === 1 ? "1 page wasn't asked for" : `${lacks.unasked} pages weren't asked for`
+    outcome = { ...outcome, evidence: `${outcome.evidence}; ${pages}: the site had answered 429` }
+  }
+  if (lacks.limited.size) {
+    const [first, ...more] = lacks.limited
+    const pages = more.length ? `${first} and ${more.length} more pages` : first
+    outcome = { ...outcome, evidence: `${outcome.evidence}; the site turned the checker away from ${pages} (429 or a challenge), not read` }
+  }
+  const shut = [...lacks.listed, ...lacks.linked]
+  if (shut.length) {
+    const named = shut.slice(0, 3).map(([path, said]) => `${path} (${said})`)
+    const more = shut.length > named.length ? ` and ${shut.length - named.length} more` : ''
+    outcome = { ...outcome, evidence: `${outcome.evidence}; not read: ${named.join(', ')}${more}` }
+  }
+  const limited = lacks.unasked > 0 || lacks.limited.size > 0
+  if ((outcome.state === 'pass' || outcome.state === 'na') && (limited || lacks.listed.size || lacks.linked.size * 2 > lacks.pages))
+    outcome = {
+      ...outcome,
+      state: 'error',
+      reason: limited || lacks.refused ? 'refused' : 'unavailable',
+      evidence: `not every page could be read: ${outcome.evidence}`,
+    }
+  const left = lacks.elsewhere
   if (!left.size) return outcome
   const which = [...left]
     .slice(0, 3)
@@ -293,7 +418,7 @@ export async function sampled(pages: Page[]) {
     if (!page.html || page.status === 0 || page.status >= 400) continue
     // a link that lands on another host (an identity provider's sign-in page) has left the site
     if (page !== pages[0] && hostOf(local(page.final)) !== site) {
-      leftOut.getStore()?.set(pathOf(page.url), new URL(page.final).hostname)
+      leftOut.getStore()?.elsewhere.set(pathOf(page.url), new URL(page.final).hostname)
       continue
     }
     if (page.via === 'link' && (await outOfIndex(page))) continue
@@ -336,9 +461,25 @@ const crawls = runMemory<Page[]>()
  * The home page first, then up to `count - 1` pages on the base URL's host: half sampled across the sitemap, half found
  * by following links from the home page (up to three levels down), each marked with how it was found and whether the
  * sitemap lists it. One run crawls each site once: every crawl item of a check run reads the same pages. A page a scan
- * doesn't ask for, because the site had refused it, isn't in the sample.
+ * doesn't ask for, because the site had refused it, isn't in the sample: the evidence of the check that asked says how many.
  */
-export const crawl = (base: string, count = 20) => crawls(`${base} ${count}`, () => crawlFresh(base, count))
+export async function crawl(base: string, count = 20) {
+  const pages = await crawls(`${base} ${count}`, () => crawlFresh(base, count))
+  const lacks = leftOut.getStore()
+  if (lacks) {
+    lacks.unasked = Math.max(lacks.unasked, unasked.get(pages) ?? 0)
+    lacks.pages = Math.max(lacks.pages, pages.length - 1)
+    for (const page of pages.slice(1)) {
+      if (turnedAway(page)) lacks.limited.add(pathOf(page.url))
+      else if (refused(page.status, page.headers) || page.status === 0 || page.status >= 500) {
+        const shut = page.via === 'sitemap' || page.listed ? lacks.listed : lacks.linked
+        shut.set(pathOf(page.url), `${page.status || 'no answer'}`)
+        lacks.refused ||= refused(page.status, page.headers)
+      }
+    }
+  }
+  return pages
+}
 
 /** A page's path for evidence: shorter than its URL. */
 export const pathOf = (url: string) => {

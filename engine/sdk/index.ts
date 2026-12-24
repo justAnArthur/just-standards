@@ -20,6 +20,11 @@ export { BROWSER_UA, CRAWLER_UA, sameForUa } from '../core/checks/index.ts'
 export type { Page } from '../core/checks/index.ts'
 export { installDeps, managerOf } from '../core/checks/index.ts'
 export { get, local, sameUrl, timed, whyUnanswered } from '../core/checks/index.ts'
+/**
+ * Runs reads the check can do without, such as one link of many: in a scan, one the site had refused throws
+ * (`whyUnanswered` says `refused`) without making the whole check `refused`. Say in the evidence what wasn't read.
+ */
+export { aside } from '../core/checks/index.ts'
 export { decode, select, streamed } from '../core/checks/index.ts'
 export type { Element } from '../core/checks/index.ts'
 export { expandHome } from '../core/workspace/index.ts'
@@ -28,4 +33,4 @@ export { Item } from '../core/workspace/index.ts'
 export type { Asset, Business, Check, CouldntMeasureReason, Finding, Outcome } from '../core/workspace/index.ts'
 export { siteOf, trackingCookie } from '../core/checks/index.ts'
 export { SDK_VERSION } from '../core/workspace/index.ts'
-export { env, Env, hostEnv, toolEnv } from '../core/env/index.ts'
+export { env, Env, hostEnv, toolEnv, which } from '../core/env/index.ts'

@@ -80,16 +80,29 @@ describe('api', () => {
       profiles: [],
       checkouts: [],
       capabilities: ['check'],
+      trusted: { repos: [], packs: [] },
     })
     expect(beat).toEqual({ machineId: 'm-1', workers, pollAfter: 30 })
     expect(f.calls[0]?.url).toBe('https://app.test/api/v1/runner/heartbeat')
     expect((f.calls[0]?.init.headers as Record<string, string>).authorization).toBe('Bearer jsr_abc')
   })
 
+  test('a refusal goes to the run it is of; an app that has no such answer yet is no error', async () => {
+    const refusal = { reason: 'untrusted' as const, repos: [{ kind: 'repo' as const, repo: 'acme/site', why: 'not-marked' as const }], message: 'not here' }
+    const f = fakeFetch([200, { ok: true }], [200, { ok: true }], [404, { error: 'Not found' }], [500, { error: 'down' }])
+    const client = api('https://app.test', f)
+    expect(await client.refuse('jsr_abc', 'check', 'run-1', refusal)).toBe(true)
+    expect(await client.refuse('jsr_abc', 'job', 'run-2', refusal)).toBe(true)
+    expect(f.calls.map(call => call.url)).toEqual(['https://app.test/api/v1/runner/checks/run-1/refuse', 'https://app.test/api/v1/runner/jobs/run-2/refuse'])
+    expect(JSON.parse(f.calls[0]!.init.body as string)).toEqual(refusal)
+    expect(await client.refuse('jsr_abc', 'job', 'run-3', refusal)).toBe(false)
+    await expect(client.refuse('jsr_abc', 'job', 'run-4', refusal)).rejects.toThrow('down')
+  })
+
   test('heartbeat 401: disconnected, saying to connect again', async () => {
     const client = api('https://app.test', fakeFetch([401, { error: 'Unknown token.' }]))
     const error = await client
-      .heartbeat('jsr_old', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [], capabilities: ['check'] })
+      .heartbeat('jsr_old', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [], capabilities: ['check'], trusted: { repos: [], packs: [] } })
       .catch((e: unknown) => e)
     expect(error).toBeInstanceOf(Disconnected)
     expect((error as Error).message).toBe('this machine was disconnected; run `just-standards-runner connect` again')
@@ -98,7 +111,7 @@ describe('api', () => {
   test('a 401 that isn’t the app’s own (a proxy, deployment protection) is an error to back off from, not a disconnect', async () => {
     const f: Fetch = async () => new Response('<html>Authentication Required</html>', { status: 401 })
     const error = await api('https://app.test', f)
-      .heartbeat('jsr_x', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [], capabilities: ['check'] })
+      .heartbeat('jsr_x', { version: '0.1.0', platform: 'linux', profiles: [], checkouts: [], capabilities: ['check'], trusted: { repos: [], packs: [] } })
       .catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).not.toBeInstanceOf(Disconnected)
@@ -107,5 +120,28 @@ describe('api', () => {
   test('an unexpected body is an error, not a crash', async () => {
     const client = api('https://app.test', fakeFetch([200, { hello: 'world' }]))
     await expect(client.pairStart({ name: 'x', platform: 'linux' })).rejects.toThrow(/unexpected body/)
+  })
+
+  test('a job with a run id or an asset that leads elsewhere is not taken', async () => {
+    const job = {
+      id: 'run-1',
+      business: { id: 'acme', name: 'Acme', packs: ['seo'], assets: [{ id: 'www', kind: 'website', repo: 'acme/site', vercel_bypass: 'x', path: '/etc' }] },
+      asset: 'www',
+      repo: 'acme/site',
+      items: ['seo/title'],
+      worker: {},
+      sources: [],
+    }
+    const taken = await api('https://app.test', fakeFetch([200, { job }])).claim('jsr_abc')
+    // what this runner doesn't know of an asset goes no further
+    expect(taken!.business.assets).toEqual([{ id: 'www', kind: 'website', repo: 'acme/site' }])
+    for (const over of [
+      { id: '../../victim' },
+      { id: '..' },
+      { asset: '../x' },
+      { items: ['--worker'] },
+      { sources: [{ id: '../x', repo: 'a/b', sha: 'abc1234' }] },
+    ])
+      await expect(api('https://app.test', fakeFetch([200, { job: { ...job, ...over } }])).claim('jsr_abc')).rejects.toThrow('unexpected body')
   })
 })
