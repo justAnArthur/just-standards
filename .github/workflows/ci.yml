@@ -29,7 +29,7 @@ jobs:
           corepack install --global --cache-only pnpm@10.33.2
           corepack install --global pnpm@12.21.0
           # pnpm 12 fetches its binary for this platform when it first runs: here, not in a test without network
-          (cd "$RUNNER_TEMP" && pnpm --version)
+          (cd "$RUNNER_TEMP" && bin/pnpm --version)
       - run: bun install --frozen-lockfile
       - run: bun engine/cli/standards.ts validate
       - run: bun run check
@@ -57,6 +57,6 @@ jobs:
           corepack install --global --cache-only pnpm@10.33.2
           corepack install --global pnpm@12.21.0
           # pnpm 12 fetches its binary for this platform when it first runs: here, not in a test without network
-          (cd "$RUNNER_TEMP" && pnpm --version)
+          (cd "$RUNNER_TEMP" && bin/pnpm --version)
       - run: bun install --frozen-lockfile
       - run: bun run test ./engine/cli/hostile-folder.test.ts ./engine/cli/install.test.ts ./engine/cli/repo-code.test.ts ./engine/core/install ./engine/core/shell ./engine/core/env --max-concurrency 2
