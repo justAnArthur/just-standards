@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, readResults } from '../checks/index.ts'
+import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, JUDGE_SHARE, readResults } from '../checks/index.ts'
 import { lines, run, RunError } from '../shell/index.ts'
 import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
-import { JUDGE_SHARE, REVIEW_SHARE, runBudget } from './budget.ts'
+import { leastReview, REVIEW_SHARE, runBudget } from './budget.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
-import { review } from './review.ts'
+import { review, reviewerModel } from './review.ts'
 import { cellsOfRun, placedAt } from './preview.ts'
 import { fixPrompt } from './prompt.ts'
 import { readRecord, runsDir, writeRecord } from './runs.ts'
@@ -30,6 +30,8 @@ export interface FixOptions {
   signal?: AbortSignal
   /** The commit the worktree starts from, in place of origin's default branch as it is fetched. */
   base?: string
+  /** What a look at the items right before the run cost (USD): it counts in the worker's `max_cost_usd`, and in the run's record. */
+  beforeUsd?: number
   emit: (event: RunEvent) => void
 }
 
@@ -82,6 +84,13 @@ const wordsOf = (thrown: unknown) => (thrown instanceof Error ? thrown.message |
 const stoppedBy = (signal: AbortSignal) => `stopped by ${String(signal.reason ?? 'abort')}`
 const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 
+/** Whether a line of Claude Code's repeats what it was told (`--replay-user-messages`): it takes that up now. */
+function repeats(message: ReturnType<typeof parse>, told: string) {
+  if (message?.type !== 'user') return false
+  const content = message.message?.content
+  return typeof content === 'string' ? content === told : !!content?.some(part => part.text === told)
+}
+
 function killGroup(pid: number, signal: NodeJS.Signals) {
   try {
     process.kill(-pid, signal)
@@ -92,7 +101,7 @@ function killGroup(pid: number, signal: NodeJS.Signals) {
 
 function parse(line: string) {
   try {
-    return JSON.parse(line) as { type?: string; subtype?: string; session_id?: string }
+    return JSON.parse(line) as { type?: string; subtype?: string; session_id?: string; message?: { content?: string | { text?: string }[] } }
   } catch {
     return undefined
   }
@@ -208,7 +217,8 @@ function payable(worker: Worker, cells: Cell[]): number {
   const judged = cells.filter(({ item }) => item.cost === 'model' && item.preview)
   // a check in code names its model itself: the cheapest is the least it takes
   const look = judged.reduce((sum, { item }) => sum + callShare('model' in item.check ? item.check.model : 'haiku', callUsd), 0)
-  const needed = Math.ceil((look / JUDGE_SHARE) * 100) / 100
+  // whole cents, and no cent for the hair that shares added up leave
+  const needed = Math.ceil(Number(((look / JUDGE_SHARE) * 100).toFixed(6))) / 100
   if (worker.max_cost_usd < needed)
     throw new RunError(
       `${judged.map(({ item }) => item.key).join(', ')}: judged by AI, which takes a max_cost_usd of at least $${needed}; ${worker.id}'s is $${worker.max_cost_usd}`,
@@ -279,7 +289,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     state: 'running',
     stage: 'working',
   }
-  const budget = runBudget(record, worker.max_cost_usd, mode, lookUsd)
+  const budget = runBudget(record, worker.max_cost_usd, mode, { lookUsd, beforeUsd: options.beforeUsd })
   /** Keeps the record as it is now, and tells whoever follows the run. */
   const save = async (stage?: RunRecord['stage']) => {
     if (stage) record.stage = stage
@@ -288,8 +298,11 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   }
 
   let ended = false
+  /** The worker's session goes on, and nobody has heard yet what its turn costs. */
+  let awaited = false
   /** `why` is the engine's own words; what anything else `said` comes after it, as others may read it (`shown`). */
   const finish = async (state: RunRecord['state'], why?: string, said?: { text: string; max: number }) => {
+    await budget.judgesDone(options.signal)
     const finished = new Date()
     const error = [why, said && (await shown(ws, said.text, said.max))].filter(Boolean).join(' ') || undefined
     Object.assign(record, { finished_at: finished.toISOString(), ms: finished.getTime() - started.getTime(), state, error, stage: undefined })
@@ -303,6 +316,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   // The caller gets the error itself, so one of this step's own is only printed.
   begun.breakOff = async thrown => {
     if (ended) return
+    if (awaited) budget.workerSilent()
     try {
       await (options.signal?.aborted ? finish('stopped', stoppedBy(options.signal)) : finish('failed', undefined, { text: wordsOf(thrown), max: MAX_SAID }))
     } catch (failure) {
@@ -372,16 +386,30 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   await writeFile(transcript, '', { mode: 0o600 })
   const events = Bun.file(transcript).writer()
   const output = lines(proc.stdout)[Symbol.asyncIterator]()
-  /** Claude Code's output up to its next result, recorded and passed on; undefined when it ends first. */
-  async function nextResult(): Promise<Result | undefined> {
+  /**
+   * Claude Code's output up to the result of what it was last told, recorded and passed on; undefined when it ends first. After a
+   * send-back that is the first one after Claude Code repeats the message: a turn it took by itself before (a task of its own that ended)
+   * has a result too, which is no answer, and only its cost counts.
+   */
+  async function nextResult(sentBack?: string): Promise<Result | undefined> {
+    let heard = sentBack === undefined
     for (let next = await output.next(); !next.done; next = await output.next()) {
       const line = next.value
       events.write(`${line}\n`)
       events.flush()
       options.emit({ type: 'claude', line })
       const message = parse(line)
-      if (message?.type === 'system' && message.subtype === 'init') record.session_id = message.session_id
-      if (message?.type === 'result') return message as Result
+      if (message?.type === 'system' && message.subtype === 'init') {
+        record.session_id = message.session_id
+        awaited = true
+      }
+      if (sentBack !== undefined && repeats(message, sentBack)) heard = true
+      if (message?.type === 'result') {
+        const result = message as Result
+        awaited = !heard
+        if (heard) return result
+        budget.worked(result.total_cost_usd, true)
+      }
     }
     return undefined
   }
@@ -393,15 +421,25 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     return finished
   }
 
-  const say = (text: string) => send(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null }))
+  /** Sends the worker back, and waits for its result. */
+  const sendBack = (text: string) => {
+    awaited = true
+    send(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text }] }, parent_tool_use_id: null }))
+    return nextResult(text)
+  }
   const readProposal = async () =>
     (await Bun.file(proposalFile(ws.dir, id))
       .json()
       .catch(() => undefined)) as Propose | undefined
   const evidenceOf = () => Object.fromEntries((record.preview?.results ?? []).map(r => [r.item, `${r.state}: ${r.evidence}`]))
   const atMaximum = (why: string) => Object.assign(record, { max_cost_reached: true, error: why })
+  const OVER = `over the run's cost cap of $${worker.max_cost_usd}`
   /** Whether the worker may be sent back; the record says why not. */
   const mayGoOn = () => {
+    if (result?.subtype === OVER_BUDGET) {
+      atMaximum(OVER)
+      return false
+    }
     const another = budget.another()
     if (another === 'too_big') atMaximum(`another round doesn't fit in what is left of the run's cost cap of $${worker.max_cost_usd}`)
     if (another === 'unsaid') record.error = "the worker didn't say what it cost, so it wasn't sent back"
@@ -420,16 +458,17 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     // A proposal instead of code: asked for (fix: propose), or the worker found another layer owns the fix.
     const proposal = await readProposal()
     const told = { finish: finished, said: result.result ?? '', proposed: !!proposal, judges: budget.judges, signal: options.signal }
-    if (result.subtype === OVER_BUDGET && !proposal) {
-      atMaximum(`over the run's cost cap of $${worker.max_cost_usd}`)
+    // its limit ended it after it had said that it was finished, or had proposed: it had done what it had to
+    const complete = result.subtype === OVER_BUDGET && (!!proposal || (mode === 'fix' && !!finished?.pr_url))
+    if (result.subtype === OVER_BUDGET && !complete) {
+      atMaximum(OVER)
       // what it opened so far is kept with the run
       if (mode === 'fix') await target.deliver(record, { ...told, check: false })
     }
-    // one that its limit ended after it had proposed has said what it had to
-    const ended = result.is_error || result.subtype !== 'success'
-    if (ended && !(proposal && result.subtype === OVER_BUDGET)) break
+    if ((result.is_error || result.subtype !== 'success') && !complete) break
     await save('checking')
     const delivered: Delivered = mode === 'fix' ? await target.deliver(record, { ...told, check: true }) : { state: 'nothing' }
+    await budget.judgesDone(options.signal)
     if (proposal) {
       record.proposal = { reason: mode === 'propose' ? 'propose' : 'layer', file: 'proposal.md', summary: proposal.problem.slice(0, 300) }
       record.outcome = 'proposal'
@@ -444,8 +483,9 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     failing = record.preview?.results.filter(stillFails).map(r => r.item) ?? []
     await save()
     if (stopped) break
-    // no work of the worker's makes these pass: their judge wasn't asked, or its call was cut off
-    if (record.preview?.results.some(result => result.reason === 'budget')) {
+    // no work of the worker's makes the others pass: their judge wasn't asked, or its call was cut off
+    const mendable = record.preview?.results.filter(result => stillFails(result) && result.reason !== 'budget') ?? []
+    if (failing.length > mendable.length && !mendable.length) {
       if (budget.judgeRefused()) atMaximum(`too little is left of the run's cost cap of $${worker.max_cost_usd} for its AI-judged checks`)
       else record.error = 'an AI-judged check needed more than one of its calls may cost (STANDARDS_AI_CALL_USD)'
       break
@@ -459,8 +499,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       record.rounds = (record.rounds ?? 0) + 1
       await unlink(finishFile(ws.dir, id)).catch(() => {})
       await save('working')
-      say(target.sendBack({ preview: record.preview!, missing: record.missing }))
-      result = await nextResult()
+      result = await sendBack(target.sendBack({ preview: { ...record.preview!, results: mendable }, missing: record.missing }))
       continue
     }
     // Nothing was checked, or not everything could be yet: not every check passed, so no review yet.
@@ -474,8 +513,10 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     }
     // The check passes: is it a real solution?
     const max_usd = budget.reviewLeft()
-    if (!max_usd) {
-      atMaximum(`nothing is left of the run's cost cap of $${worker.max_cost_usd} for its review`)
+    // what the last one cost says best what one takes
+    const least = Math.min(leastReview(reviewerModel(worker, picked)), record.reviews?.at(-1)?.cost_usd ?? Infinity)
+    if (!max_usd || max_usd < least) {
+      atMaximum(`too little is left of the run's cost cap of $${worker.max_cost_usd} for its review`)
       break
     }
     attempt++
@@ -516,8 +557,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     if (!mayGoOn()) break
     await unlink(finishFile(ws.dir, id)).catch(() => {})
     await save('working')
-    say(target.sendBack({ review: verdict }))
-    result = await nextResult()
+    result = await sendBack(target.sendBack({ review: verdict }))
   }
   open = false
   try {
@@ -525,7 +565,11 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   } catch {
     // already closed
   }
-  while (!(await output.next()).done);
+  // a turn it took by itself since then costs too
+  for (let last = await output.next(); !last.done; last = await output.next()) {
+    const message = parse(last.value)
+    if (message?.type === 'result') budget.worked((message as Result).total_cost_usd, true)
+  }
   await events.end()
   const code = await proc.exited
 
@@ -543,7 +587,9 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     await target.settle(record, failing.length ? failing : items)
     if (record.preview?.results.length) Object.assign(record, { verified: false, unverified: failing.length ? failing : items })
   }
-  if (record.outcome !== 'proposal' && (result.is_error || result.subtype !== 'success'))
+  // one that its limit ended has its reason, unless it was finished by then
+  const broken = result.subtype === OVER_BUDGET ? record.max_cost_reached && !record.outcome : result.is_error || result.subtype !== 'success'
+  if (record.outcome !== 'proposal' && broken)
     return record.error ? finish('failed', record.error) : finish('failed', undefined, { text: result.result || result.subtype, max: MAX_SAID })
   const undelivered = await target.settle(record, failing)
   if (record.outcome === 'proposal') return finish('done')

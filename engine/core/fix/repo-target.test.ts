@@ -48,12 +48,17 @@ beforeAll(async () => {
   const write = (path: string, text: string) => Bun.write(join(dir, 'ws', path), text)
   await Bun.write(join(dir, 'gh'), GH(join(dir, 'gh.log')))
   await chmod(join(dir, 'gh'), 0o755)
-  await write('packs/kit/pack.yml', 'id: kit\nversion: 1\ntitle: Kit\nitems: [ignores, answers, live, judged, unsaid, second, sonnet, opus, later, over]\n')
+  await write(
+    'packs/kit/pack.yml',
+    'id: kit\nversion: 1\ntitle: Kit\nitems: [ignores, answers, live, judged, unsaid, second, sonnet, sonnet2, sonnet3, opus, later, over]\n',
+  )
   for (const [id, cost, model, extra] of [
     ['judged', '0.5', 'haiku', ''],
     ['unsaid', '-', 'haiku', ''],
     ['second', '0.01', 'haiku', ''],
     ['sonnet', '0.01', 'sonnet', ''],
+    ['sonnet2', '0.01', 'sonnet', ''],
+    ['sonnet3', '0.01', 'sonnet', ''],
     ['opus', '0.01', 'opus', ''],
     ['later', '0.01', 'opus', 'preview: false\n'],
     ['over', 'over', 'haiku', ''],
@@ -657,7 +662,7 @@ test('with nothing left for a review, none is started', async () => {
   const { run, reviewers } = await capped({ ...PASSES, FAKE_COSTS: '0.2' })
   expect(reviewers).toEqual([])
   expect(run).toMatchObject({ state: 'failed', max_cost_reached: true, pr: { url: PR } })
-  expect(run.error).toBe("nothing is left of the run's cost cap of $0.2 for its review")
+  expect(run.error).toBe("too little is left of the run's cost cap of $0.2 for its review")
   expect(run.reviews).toBeUndefined()
 }, 20_000)
 
@@ -675,7 +680,7 @@ test('no second reviewer is started where the worker went over and nothing is le
   const fake = { ...PASSES, FAKE_COSTS: '0.01,0.17', FAKE_REVIEW_COSTS: '0.04', FAKE_REVIEWS: 'reject' }
   const { run, reviewers } = await capped(fake)
   expect(reviewers).toHaveLength(1)
-  expect(run).toMatchObject({ state: 'failed', max_cost_reached: true, error: "nothing is left of the run's cost cap of $0.2 for its review" })
+  expect(run).toMatchObject({ state: 'failed', max_cost_reached: true, error: "too little is left of the run's cost cap of $0.2 for its review" })
 }, 20_000)
 
 test('a run tells what it is doing as it changes, and finishes once, with no stage', async () => {
@@ -808,6 +813,8 @@ test('a cap too small to pay for one look at the AI-judged items is refused befo
     // two items add up; one only production shows doesn't count
     [['kit/judged', 'kit/second'], 'at-0-39', '0.4'],
     [['kit/judged', 'kit/later'], 'at-0-19', '0.2'],
+    // three times 0.1 is a hair over 0.3: no cent for that
+    [['kit/sonnet', 'kit/sonnet2', 'kit/sonnet3'], 'at-1', '3'],
   ]
   const before = branches()
   for (const [items, worker, needed] of refused) await expect(fixing(items, {}, undefined, { worker })).rejects.toThrow(`at least $${needed}; ${worker}'s is $`)
@@ -868,3 +875,54 @@ test('a run of code items only waits for no deployment', async () => {
   expect(run.preview?.results).toHaveLength(1)
   expect(await judgeCalls()).toBe(1)
 }, 30_000)
+
+test('a worker’s turn of its own counts and is no answer: before it takes up the send-back, and once the run listens no more', async () => {
+  const { run, heard } = await fixing(['kit/ignores'], { ...FIXES, FAKE_COSTS: '1,2.5', FAKE_LATE_COST: '1.5', FAKE_LAST_COST: '4', FAKE_REVIEW_COSTS: '0.5' })
+  expect(heard).toHaveLength(1)
+  // taken as the answer, the late result would have found the item failing still
+  expect(run).toMatchObject({ state: 'done', outcome: 'accepted', rounds: 1, cost_usd: 4, review_cost_usd: 0.5 })
+  expect(run.spent).toEqual([{ worker_usd: 1.5 }, { worker_usd: 2.5, review_usd: 0.5 }])
+}, 20_000)
+
+test('a worker that its limit ended after it had finished has its change checked and reviewed', async () => {
+  const done = { FAKE_FINISH: JSON.stringify({ pr_url: PR, summary: 'Done.' }), FAKE_COSTS: '0.12', FAKE_OVER_BUDGET: '1' }
+  const { run, reviewers } = await capped({ ...PASSES, ...done })
+  expect(reviewers).toHaveLength(1)
+  expect(run).toMatchObject({ state: 'done', outcome: 'accepted', verified: true, cost_usd: 0.12 })
+  expect(run.max_cost_reached).toBeUndefined()
+  // and one whose change doesn't pass is not sent back: its session is over
+  const failing = await capped({ ...done, FAKE_FIX: '', FAKE_FIX_FIRST: '' })
+  expect(failing.heard).toEqual([])
+  expect(failing.run).toMatchObject({ state: 'failed', max_cost_reached: true, error: "over the run's cost cap of $0.2", verified: false })
+}, 40_000)
+
+test('a judge that its call’s limit ended doesn’t end the run while another item can be mended, and stays unverified', async () => {
+  const { run, heard } = await fixing(['kit/ignores', 'kit/over'], FIXES)
+  expect(heard).toHaveLength(1)
+  expect(heard[0]).toContain('- `kit/ignores`')
+  expect(heard[0]).not.toContain('- `kit/over`')
+  expect(run).toMatchObject({ state: 'failed', rounds: 1, verified: false, unverified: ['kit/over'] })
+  expect(run.error).toBe('an AI-judged check needed more than one of its calls may cost (STANDARDS_AI_CALL_USD)')
+}, 20_000)
+
+test('no review starts on less than one can give a verdict with', async () => {
+  // 0.04 is left of the cap, and Sonnet reviews
+  const { run, reviewers } = await capped({ ...PASSES, FAKE_COSTS: '0.16' })
+  expect(reviewers).toEqual([])
+  expect(run).toMatchObject({ state: 'failed', max_cost_reached: true, verified: true, pr: { url: PR } })
+  expect(run.review_cost_usd).toBeUndefined()
+}, 20_000)
+
+test('a run that breaks off while its worker is at work counts what that may have used', async () => {
+  const { saved } = await brokenOff(false)
+  expect(saved.uncounted_usd).toBe(6)
+}, 20_000)
+
+test('the worker of an app in a monorepo is told its folder', async () => {
+  let told = ''
+  const onEvent = (event: RunEvent) => {
+    if (event.type === 'claude') told ||= JSON.parse(event.line).prompt ?? ''
+  }
+  await fixing(['kit/live'], {}, onEvent, { asset: 'www' })
+  expect(told).toContain('- Its folder: `apps/www`.')
+}, 20_000)

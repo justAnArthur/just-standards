@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test'
-import { AiBudgetSpent } from '../checks/index.ts'
+import { AiBudgetSpent, commandBudget, lookUsd } from '../checks/index.ts'
 import type { RunRecord } from '../workspace/index.ts'
-import { runBudget } from './budget.ts'
+import { leastReview, runBudget } from './budget.ts'
 
 /** A run's record so far, as far as its budget reads it, and the budget over it. */
-function run(maxUsd: number, mode: 'fix' | 'propose' = 'fix') {
+function run(maxUsd: number, mode: 'fix' | 'propose' = 'fix', looks?: Parameters<typeof runBudget>[3]) {
   const record = {} as RunRecord
-  return { record, budget: runBudget(record, maxUsd, mode) }
+  return { record, budget: runBudget(record, maxUsd, mode, looks) }
 }
 
 test('the worker is given 60% of the cap, and all of it in a proposal run, which nobody reviews', () => {
@@ -43,11 +43,13 @@ test('a cost that isn’t reported changes nothing that was counted', () => {
   budget.worked(undefined)
   budget.reviewed({})
   expect(record.cost_usd).toBeUndefined()
-  expect(record.spent).toEqual([{ worker_usd: 0, review_usd: 0 }])
+  expect(record.review_cost_usd).toBeUndefined()
+  // left out, not 0: nobody knows what it was
+  expect(record.spent).toEqual([{}])
   budget.worked(2)
   budget.worked(undefined)
   expect(record.cost_usd).toBe(2)
-  expect(record.spent?.at(-1)).toEqual({ worker_usd: 0 })
+  expect(record.spent?.at(-1)).toEqual({})
   expect(budget.reviewLeft()).toBe(4)
   // it may have used all of it
   expect(budget.another()).toBe('unsaid')
@@ -103,9 +105,11 @@ test('the AI judges take from the reviews’ part, at most a tenth of the cap ov
   expect(record.check_cost_usd).toBeCloseTo(0.02, 10)
   expect(budget.reviewLeft()).toBeCloseTo(0.38, 10)
   await budget.judges.spend(0.07)
-  // 0.01 of 0.1 is free, and a call holds 0.02
+  // 0.01 of the tenth is free: one more call starts, and what it needs beyond that is the reviews'
+  const last = await budget.judges.reserve('claude-haiku-5')
+  await last.settle(0.015)
   await expect(budget.judges.reserve('claude-haiku-5')).rejects.toBeInstanceOf(AiBudgetSpent)
-  expect(record.check_cost_usd).toBeCloseTo(0.09, 10)
+  expect(record.check_cost_usd).toBeCloseTo(0.105, 10)
 })
 
 test('what never said its cost is uncounted with the most it can have been, and takes from the reviews’ part unless the worker’s', () => {
@@ -147,10 +151,15 @@ test('a judge whose call holds more than the reviews’ part has left is refused
 
 test('judges asked at once share what the reviews’ part has left', async () => {
   const { budget } = run(1)
-  // 0.03 is left: one call of 0.02 fits in it, not two
+  // 0.03 is left: one call of 0.02 fits in it, not two, and the second waits for what the first gives back
   budget.reviewed({ uncounted_usd: 0.37 })
-  await budget.judges.reserve('claude-haiku-5')
-  await expect(budget.judges.reserve('claude-haiku-5')).rejects.toBeInstanceOf(AiBudgetSpent)
+  const first = await budget.judges.reserve('claude-haiku-5')
+  const second = budget.judges.reserve('claude-haiku-5')
+  const third = budget.judges.reserve('claude-haiku-5')
+  expect(await Promise.race([second.then(() => 'started'), Bun.sleep(20).then(() => 'waits')])).toBe('waits')
+  await first.settle(0.002)
+  await (await second).settle(0.015)
+  await expect(third).rejects.toBeInstanceOf(AiBudgetSpent)
 })
 
 test('another round asks that a look like the last one still fits the judges’ tenth of the cap', async () => {
@@ -162,4 +171,79 @@ test('another round asks that a look like the last one still fits the judges’ 
   }
   expect(await after(0.5)).toBe('fits')
   expect(await after(0.51)).toBe('too_big')
+})
+
+test('at the smallest cap a check that asks a judge for each of four languages has them all answer, one after another', async () => {
+  const { record, budget } = run(0.2)
+  let [running, most] = [0, 0]
+  await Promise.all(
+    [1, 2, 3, 4].map(async () => {
+      const hold = await budget.judges.reserve('haiku')
+      most = Math.max(most, ++running)
+      await Bun.sleep(5)
+      running--
+      await hold.settle(0.002)
+    }),
+  )
+  expect(most).toBe(1)
+  expect(record.check_cost_usd).toBeCloseTo(0.008, 10)
+  expect(budget.judgeRefused()).toBe(false)
+})
+
+test('a command’s budget lets a call wait for those under way, and never passes its sum', async () => {
+  const budget = commandBudget({ usd: 0.03, callUsd: 0.02 })
+  const first = await budget.reserve('haiku')
+  const second = budget.reserve('haiku')
+  await first.settle(0.005)
+  await (await second).settle(0.01)
+  // 0.015 is left: less than a call may need, and nothing under way gives any back
+  await expect(budget.reserve('haiku')).rejects.toBeInstanceOf(AiBudgetSpent)
+})
+
+test('a hold given back twice counts once', async () => {
+  const { record, budget } = run(1)
+  const hold = await budget.judges.reserve('haiku')
+  await hold.settle(0.01)
+  await hold.settle(0.01)
+  expect(record.check_cost_usd).toBeCloseTo(0.01, 10)
+})
+
+test('judges still under way are waited for; of a stopped run’s, what never says counts with all it holds', async () => {
+  const { record, budget } = run(10)
+  const hold = await budget.judges.reserve('sonnet')
+  setTimeout(() => void hold.settle(0.03), 30)
+  await budget.judgesDone()
+  expect(record).toMatchObject({ check_cost_usd: 0.03 })
+  await budget.judges.reserve('sonnet')
+  await budget.judgesDone(AbortSignal.abort())
+  expect(record.uncounted_usd).toBeCloseTo(0.1, 10)
+}, 10_000)
+
+test('a session’s cost never goes down, and a late one adds to the round before', () => {
+  const { record, budget } = run(10)
+  budget.worked(3)
+  budget.worked(2)
+  expect(record.cost_usd).toBe(3)
+  expect(record.spent).toEqual([{ worker_usd: 3 }, { worker_usd: 0 }])
+  budget.worked(3.5, true)
+  expect(record.cost_usd).toBe(3.5)
+  expect(record.spent).toEqual([{ worker_usd: 3 }, { worker_usd: 0.5 }])
+})
+
+test('what a look before the run cost is part of its cap, and not of the judges’ tenth', async () => {
+  const { record, budget } = run(1, 'fix', { beforeUsd: 0.1 })
+  expect(record.check_cost_usd).toBe(0.1)
+  expect(budget.reviewLeft()).toBeCloseTo(0.3, 10)
+  await (await budget.judges.reserve('haiku')).settle(0.01)
+  expect(record.check_cost_usd).toBeCloseTo(0.11, 10)
+})
+
+test('a review starts with half of what a judge’s call on its model may need, or not at all', () => {
+  expect([leastReview('haiku'), leastReview('claude-sonnet-5-6'), leastReview('opus')]).toEqual([0.01, 0.05, 0.1])
+})
+
+test('an item’s look before a run gets what is left of the judges’ tenth, and one call on Haiku', () => {
+  expect(lookUsd(1.2, 0)).toBeCloseTo(0.14, 10)
+  expect(lookUsd(1.2, 0.11)).toBeCloseTo(0.03, 10)
+  expect(lookUsd(1.2, 0.12)).toBe(0)
 })

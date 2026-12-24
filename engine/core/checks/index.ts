@@ -14,7 +14,19 @@ export {
 } from './cells.ts'
 export type { Cell, CellState, CellStatus, Count, Selection, Tally } from './cells.ts'
 export type { AiSettings, Context } from './context.ts'
-export { AiBudgetSpent, AiNotDeclared, budgetFromEnv, callShare, commandBudget, commandBudgetFromEnv, dailyBudget, noBudget, runBudget } from './budget.ts'
+export {
+  AiBudgetSpent,
+  AiNotDeclared,
+  budgetFromEnv,
+  callShare,
+  commandBudget,
+  commandBudgetFromEnv,
+  dailyBudget,
+  JUDGE_SHARE,
+  lookUsd,
+  noBudget,
+  runBudget,
+} from './budget.ts'
 export type { AiBudget, AiHold } from './budget.ts'
 export { MAX_SECONDS, needsOwner, scan, scanItems, SCAN_MODEL, selectItems, urlItems, within } from './scan.ts'
 export { BypassError, withBypass } from './bypass.ts'

@@ -6,6 +6,7 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { lookUsd } from 'just-standards/budget'
 import { withoutTokens } from 'just-standards/env'
 import { type Api, ApiError, type Checkout, Disconnected, type Job, type LineKind, RunEnded } from '../api/index.ts'
 import { checkEnv, expandHome } from '../env/index.ts'
@@ -182,6 +183,16 @@ function checkNote(text: string): string | undefined {
     if (value.type !== 'result') return undefined
     const evidence = (value.evidence ?? '').replace(/\s+/g, ' ').slice(0, 300)
     return `${value.item} on ${value.asset}: ${value.state}${evidence ? `, ${evidence}` : ''}`
+  } catch {
+    return undefined
+  }
+}
+
+/** What a result line of `standards check --json` says its AI judges cost, or may have; undefined for any other line. */
+function costIn(text: string): number | undefined {
+  try {
+    const value = JSON.parse(text) as { type?: string; cost_usd?: number; uncounted_usd?: number }
+    return value.type === 'result' ? (value.cost_usd ?? 0) + (value.uncounted_usd ?? 0) : undefined
   } catch {
     return undefined
   }
@@ -420,22 +431,26 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     }
     const base = ['--json', '--workspace', ws]
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
-    // the look before the fix, beside the run's cap: as much as the engine gives the judges of the whole run (its JUDGE_SHARE)
-    const judgesUsd = here.worker.max_cost_usd && here.worker.max_cost_usd * 0.1
+    /** What the checks before the fix cost: it is part of what the person confirmed. */
+    let spentUsd = 0
     for (const item of job.items) {
       if (ended) break
+      const mayUsd = lookUsd(here.worker.max_cost_usd, spentUsd)
+      let cost: number | undefined
       proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], {
         cwd: ws,
         // as a check run's: none of the runner's other variables
-        env: checkEnv(ctx.environment ?? process.env, judgesUsd ? { STANDARDS_AI_RUN_USD: String(judgesUsd / job.items.length) } : {}),
+        env: checkEnv(ctx.environment ?? process.env, { STANDARDS_AI_RUN_USD: String(mayUsd) }),
         onlyEnv: true,
         group: true,
       })
       for await (const text of proc.lines) {
         const note = checkNote(text)
         if (note) push('check', note)
+        cost = costIn(text) ?? cost
       }
-      await proc.exited
+      // one that broke off without a result may have used all it had
+      spentUsd += cost ?? ((await proc.exited) === 0 ? 0 : mayUsd)
       // whatever it started and left running goes with it, before its folder does
       proc.kill()
       if (!(await proc.gone(GONE_MS))) say('its checks were still exiting: cleaning up anyway')
@@ -456,7 +471,21 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     }
     say(`fixing with ${here.worker.id}`)
     proc = ctx.spawn(
-      [...ctx.standards, 'fix', job.business.id, job.asset, ...job.items, '--worker', here.worker.id, '--base', from, '--interactive', ...base],
+      [
+        ...ctx.standards,
+        'fix',
+        job.business.id,
+        job.asset,
+        ...job.items,
+        '--worker',
+        here.worker.id,
+        '--base',
+        from,
+        '--spent',
+        spentUsd.toFixed(6),
+        '--interactive',
+        ...base,
+      ],
       {
         cwd: ws,
         // the engine's fetch and Claude Code's push sign in with your gh

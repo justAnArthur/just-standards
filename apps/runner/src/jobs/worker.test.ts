@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { isNarrow, workerHere } from './worker.ts'
 
-const worker = { id: 'careful', runtime: 'claude-code', profile: '~/.claude', model: 'opus', permission_mode: 'manual', allow: [] as string[] }
+const worker = {
+  id: 'careful',
+  runtime: 'claude-code',
+  profile: '~/.claude',
+  model: 'opus',
+  permission_mode: 'manual',
+  allow: [] as string[],
+  max_cost_usd: 10,
+}
 const here = (over: object, bypass = false) => workerHere({ ...worker, ...over }, bypass, ['~/.claude', '~/.claude-work'])
 
 describe('the worker the app sends', () => {

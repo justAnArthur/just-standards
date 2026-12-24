@@ -864,9 +864,9 @@ export interface RunRecord {
   outcome?: RunOutcome
   proposal?: ProposalRef
   review_cost_usd?: number
-  /** What each round cost (USD): the worker's part, and its review's when it had one. */
-  spent?: { worker_usd: number; review_usd?: number }[]
-  /** What its AI-judged checks cost (USD), all rounds; a judge that never said counts with all it was given. */
+  /** What each round cost (USD): the worker's part, and its review's when it had one. A part that never said its cost is left out here and counts in `uncounted_usd`. */
+  spent?: { worker_usd?: number; review_usd?: number }[]
+  /** What its AI-judged checks cost (USD), all rounds and the look before the run when its caller had one; a judge that never said counts with all it was given. */
   check_cost_usd?: number
   /** The most that can have been spent beside the costs above (USD), by parts that never said what they cost: a worker that was stopped, a review that died. */
   uncounted_usd?: number

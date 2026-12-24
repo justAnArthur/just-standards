@@ -27,6 +27,9 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
   each review could take half of it on top, so a run could cost up to twice as much. 60% is the worker's own limit now, and no round starts
   that wouldn't fit, taken to cost what the last one did. An item judged by AI needs a cap of $0.20 (Haiku), $1 (Sonnet) or $2 (Opus) at least, or the run is refused. Upgrade step: raise
   `max_cost_usd` where runs now end at their maximum.
+- **A look before a fix is part of its cap**: `standards fix --spent <usd>` takes what a check right before it cost. The runner says it, and refuses a
+  fix without a `max_cost_usd`. `just-standards/budget` has the budgets of the AI judge for a host that starts checks itself.
+- **A command's AI budget lets a call wait for those under way** instead of refusing it: a check that asks a judge for each language gets all its answers.
 - **`run.json` says what a run cost and where it is** (additive): `spent` per round, `check_cost_usd`, `uncounted_usd`, `max_cost_reached`,
   `stage`, `app_dir`. `standards fix --json` tells each change with a `run` line whose `event` is `changed`, between `started` and
   `finished`. Upgrade step: a reader that takes any `run` line for the end looks at `event`.

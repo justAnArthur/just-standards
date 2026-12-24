@@ -184,7 +184,23 @@ test('a job: the workspace, the check, then the fix, its lines reported and the 
 
   expect(h.spawned).toEqual([
     ['standards', 'check', 'acme', '--asset', 'www', '--item', 'seo/title', '--json', '--workspace', ws],
-    ['standards', 'fix', 'acme', 'www', 'seo/title', '--worker', 'careful', '--base', sha('a'), '--interactive', '--json', '--workspace', ws],
+    [
+      'standards',
+      'fix',
+      'acme',
+      'www',
+      'seo/title',
+      '--worker',
+      'careful',
+      '--base',
+      sha('a'),
+      '--spent',
+      '0.000000',
+      '--interactive',
+      '--json',
+      '--workspace',
+      ws,
+    ],
   ])
   const sent = h.reports.flat()
   expect(sent.map(l => l.kind)).toEqual(['runner', 'check', 'run', 'claude', 'run'])
@@ -600,9 +616,9 @@ test('a fix that did not get to its end says where its work is, before the recor
 })
 
 /** The job's repo as a real origin, and the runner's real git and processes on it. */
-async function onRealOrigin(files: Record<string, string>, procs: Proc[] = []) {
+async function onRealOrigin(files: Record<string, string>, procs: Proc[] = [], links?: Record<string, string>) {
   const made = await harness(procs)
-  const origin = await localOrigin(made.home, 'acme/site', files)
+  const origin = await localOrigin(made.home, 'acme/site', files, links)
   made.github.repos[0] = { ...SITE, main: [origin.head] }
   return { ...made, ...origin, ctx: { ...made.ctx, git: bunGit } }
 }
@@ -736,6 +752,18 @@ test('a fix whose app has no folder in the repo, or only a file of that name, fa
   }
 })
 
+test('a fix whose app’s folder is a link out of the repo ends before anything runs in it', async () => {
+  const { h, ctx, restore } = await onRealOrigin({ 'README.md': 'root\n' }, [], { 'apps/out': tmpdir() })
+  try {
+    const assets = [{ ...job.business.assets[0]!, appDir: 'apps/out' }]
+    await runJob({ ...job, sources: [], business: { ...job.business, assets } }, ctx)
+    expect(h.finished).toEqual([{ state: 'failed', error: 'the folder apps/out of acme/site leads out of it' }])
+    expect(h.spawned).toEqual([])
+  } finally {
+    restore()
+  }
+})
+
 test('a fix of an app in a monorepo: checked and fixed in its folder of the runner’s own copy', async () => {
   const { h, ctx, home, restore } = await onRealOrigin({ 'apps/www/README.md': 'app\n' }, [
     fakeProc([]),
@@ -786,16 +814,32 @@ test('the engine fixes an app of a monorepo from the runner’s own copy, and le
   }
 }, 60_000)
 
-test('the check before the fix gets a tenth of the worker’s maximum for its judges, divided by the items; none without a maximum', async () => {
-  const shared = async (worker: object, items: string[]) => {
-    const procs = [...items.map(() => fakeProc([])), fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })])]
+test('the checks before the fix share the judges’ part of the maximum in turn, and the fix is told what they cost', async () => {
+  const before = async (max_cost_usd: number, costs: object[]) => {
+    const items = costs.map((_, i) => `seo/${i}`)
+    const result = (cost: object) => fakeProc([JSON.stringify({ type: 'result', item: 'seo/x', asset: 'www', state: 'fail', ...cost })])
+    const procs = [...costs.map(result), fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })])]
     const { h, ctx } = await harness(procs)
-    await runJob({ ...job, sources: [], items, worker }, ctx)
-    expect(h.spawned.map(argv => argv[1])).toEqual([...items.map(() => 'check'), 'fix'])
-    return h.options.slice(0, items.length).map(options => options.env?.STANDARDS_AI_RUN_USD)
+    await runJob({ ...job, sources: [], items, worker: { ...job.worker, max_cost_usd } }, ctx)
+    const fix = h.spawned.at(-1)!
+    return {
+      given: h.options.slice(0, items.length).map(options => Number(Number(options.env?.STANDARDS_AI_RUN_USD).toFixed(6))),
+      spent: fix[fix.indexOf('--spent') + 1],
+    }
   }
-  const { max_cost_usd, ...unlimited } = job.worker as { max_cost_usd: number }
-  expect(await shared({ ...unlimited, max_cost_usd }, ['seo/title'])).toEqual(['1'])
-  expect(await shared({ ...unlimited, max_cost_usd }, ['seo/title', 'seo/robots'])).toEqual(['0.5', '0.5'])
-  expect(await shared(unlimited, ['seo/title'])).toEqual([undefined])
+  // a tenth, and one more call on Haiku: a check may ask one for each language
+  expect(await before(10, [{}])).toEqual({ given: [1.02], spent: '0.000000' })
+  // Haiku, then Sonnet, at a maximum of $1.20: what Haiku left is enough for a Sonnet call of 0.1
+  expect(await before(1.2, [{ cost_usd: 0.002 }, { cost_usd: 0.05 }])).toEqual({ given: [0.14, 0.138], spent: '0.052000' })
+  // an item without AI takes nothing from the others; one that never said counts with what it may have been
+  expect(await before(10, [{}, {}, { cost_usd: 0.1, uncounted_usd: 0.2 }, {}])).toEqual({ given: [1.02, 1.02, 1.02, 0.72], spent: '0.300000' })
+  expect((await before(1, [{ cost_usd: 0.1 }, {}])).given).toEqual([0.12, 0])
+})
+
+test('a fix nobody confirmed a maximum for doesn’t start', async () => {
+  const { max_cost_usd: _, ...worker } = job.worker as { max_cost_usd: number }
+  const { h, ctx } = await harness([])
+  await runJob({ ...job, sources: [], worker }, ctx)
+  expect(h.spawned).toEqual([])
+  expect(h.finished).toMatchObject([{ state: 'failed', error: expect.stringContaining('max_cost_usd') }])
 })

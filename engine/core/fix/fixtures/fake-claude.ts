@@ -15,6 +15,8 @@
 // Started as a judge of an AI check (`--json-schema`), it fails the check at the cost its prompt names (`cost=0.5`; `cost=-`
 // says none), or at its --max-budget-usd when that is less; with `cost=over` that limit ends it. `log=<file>` in the prompt
 // gets a line for each call: a judge gets none of the variables above. FAKE_REVIEW_HANGS=1 never ends a review.
+// FAKE_LATE_COST and FAKE_LAST_COST are the session's cost after a turn the worker takes by itself: before it takes up the first
+// send-back, and once its stdin is closed.
 import { appendFileSync } from 'node:fs'
 import { lines } from '../../shell/index.ts'
 
@@ -104,6 +106,7 @@ say({
   cwd: process.cwd(),
   model: argAfter('--model'),
   argv: Bun.argv.slice(2),
+  prompt,
   config_dir: process.env.CLAUDE_CONFIG_DIR ?? null,
   leaked: Object.keys(process.env).filter(
     name => /^(CLAUDE|ANTHROPIC_|NODE_AUTH_TOKEN$|NPM_TOKEN$|PSI_KEY$|STANDARDS_SECRET_)/.test(name) && name !== 'CLAUDE_CONFIG_DIR',
@@ -216,9 +219,17 @@ for (let message = await next(); message; message = await next()) {
   if (message.type !== 'user') continue
   turn++
   const text: string = message.message.content[0].text
+  // a turn it took by itself while nobody waited: its result comes before the message is taken up
+  if (process.env.FAKE_LATE_COST && turn === 2)
+    say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: Number(process.env.FAKE_LATE_COST), result: 'a task of mine ended' })
+  // Claude Code repeats what it is told (--replay-user-messages)
+  say({ ...message, session_id, isReplay: true })
   // `heard` keeps the whole message, for tests to read what the worker was sent back with
   say({ type: 'assistant', session_id, heard: text, message: { role: 'assistant', content: [{ type: 'text', text: `Again: ${text.split('\n')[0]}` }] } })
   await fixTurn(turn)
   if (process.env.FAKE_FINISH) await callFinish(JSON.parse(process.env.FAKE_FINISH))
   endTurn(turn, 0.0123 * turn, 2 * turn, `Fixed it.\n${PR}`)
 }
+// one more turn of its own, after everybody stopped listening
+if (process.env.FAKE_LAST_COST)
+  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: Number(process.env.FAKE_LAST_COST), result: 'one more' })

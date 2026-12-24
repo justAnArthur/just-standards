@@ -74,7 +74,8 @@ test('junk: both businesses share one budget, and calls at once never pass it to
   // $0.02 is held for each call: two at once, and one more once those settled at $0.015, whichever business asks
   expect(calls).toHaveLength(3)
   expect(spent).toBeCloseTo(calls.length * COST)
-  for (const id of ['acme', 'globex']) expect(results.some(result => result.business === id && result.reason === 'budget')).toBe(true)
+  // one after another, as they asked: the first business’s three are judged, and nothing is left for the other
+  expect(results.filter(result => result.reason === 'budget').map(result => result.business)).toEqual(['globex', 'globex', 'globex'])
   expect(spent).toBeLessThanOrEqual(0.05)
   const paused = results.filter(result => result.reason === 'budget')
   expect(paused).toHaveLength(results.length - calls.length)
