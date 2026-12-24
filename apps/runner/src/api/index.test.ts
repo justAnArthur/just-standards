@@ -135,12 +135,18 @@ describe('api', () => {
     const taken = await api('https://app.test', fakeFetch([200, { job }])).claim('jsr_abc')
     // what this runner doesn't know of an asset goes no further
     expect(taken!.business.assets).toEqual([{ id: 'www', kind: 'website', repo: 'acme/site' }])
+    const inFolder = { ...job, business: { ...job.business, assets: [{ id: 'www', kind: 'website', repo: 'acme/site', appDir: 'apps/www' }] } }
+    const app = await api('https://app.test', fakeFetch([200, { job: inFolder }])).claim('jsr_abc')
+    expect(app!.business.assets[0]!.appDir).toBe('apps/www')
     for (const over of [
       { id: '../../victim' },
       { id: '..' },
       { asset: '../x' },
       { items: ['--worker'] },
       { sources: [{ id: '../x', repo: 'a/b', sha: 'abc1234' }] },
+      ...['../x', 'apps/../../x', '/etc', 'apps/', ''].map(appDir => ({
+        business: { ...job.business, assets: [{ id: 'www', kind: 'website', repo: 'acme/site', appDir }] },
+      })),
     ])
       await expect(api('https://app.test', fakeFetch([200, { job: { ...job, ...over } }])).claim('jsr_abc')).rejects.toThrow('unexpected body')
   })

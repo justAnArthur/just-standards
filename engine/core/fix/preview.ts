@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
-import { alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor, inRun } from '../checks/index.ts'
+import { join } from 'node:path'
+import { type AiBudget, alias, authorize, type Cell, CHECK_HEADER, cellsOf, checkCell, checkedSite, headersFor, inRun } from '../checks/index.ts'
 import { ghBin, run } from '../shell/index.ts'
-import { type Preview, resolveKey, type RunRecord, secretOf, type Workspace } from '../workspace/index.ts'
+import { type Business, type Preview, resolveKey, type RunRecord, secretOf, type Workspace } from '../workspace/index.ts'
 
 const BYPASS_HEADER = 'x-vercel-protection-bypass'
 
@@ -53,26 +54,24 @@ export async function hasPreviews(repo: string) {
  * stands in for production (see `alias`); a repo's items from the run's worktree, which holds the PR's branch. Items only
  * production can show are skipped. One run: a re-check reads the preview anew, at the same address or another.
  */
-export function checkPreview(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
-  return inRun(() => lookAtPreview(ws, record, sha))
+export function checkPreview(ws: Workspace, record: RunRecord, sha: string, judges?: AiBudget): Promise<Preview> {
+  return inRun(() => lookAtPreview(ws, record, sha, judges))
 }
 
-async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
+async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string, judges?: AiBudget): Promise<Preview> {
   const checked_at = new Date().toISOString()
   const business = ws.businesses.find(b => b.id === record.business)
   const asset = business?.assets.find(a => a.id === record.asset)
   if (!business || !asset?.repo) return { sha, checked_at, results: [], note: `${record.business}/${record.asset} is gone, or has no repo` }
 
-  // a record written before an item moved names it by its old key
-  const items = record.items.map(key => resolveKey(ws, key))
-  const all = cellsOf(business, ws).filter(cell => cell.asset.id === asset.id && items.includes(cell.item.key))
+  const all = cellsOfRun(ws, business, asset.id, record)
   const cells = all.filter(cell => cell.item.preview)
   const skipped = all.filter(cell => !cell.item.preview).map(cell => cell.item.key)
   const base = { sha, checked_at, ...(skipped.length ? { skipped } : {}) }
   if (cells.length === 0) return { ...base, results: [], note: 'only production can show these: they are checked after the merge' }
-  const path = existsSync(record.worktree) ? record.worktree : asset.path
+  const path = existsSync(record.worktree) ? join(record.worktree, record.app_dir ?? '') : asset.path
   const check = (cells: Cell[], url = asset.url) =>
-    Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, path, url }, item: cell.item }, ws.dir)))
+    Promise.all(cells.map(cell => checkCell(business, { asset: { ...asset, path, url }, item: cell.item }, ws.dir, undefined, judges)))
 
   // An item that reads the code is checked in the worktree, whether or not the asset is also served somewhere.
   const code = await check(cells.filter(cell => readsCode(cell.item)))
@@ -99,6 +98,18 @@ async function lookAtPreview(ws: Workspace, record: RunRecord, sha: string): Pro
   } finally {
     unalias()
   }
+}
+
+function cellsOfRun(ws: Workspace, business: Business, assetId: string, record: RunRecord) {
+  // a record written before an item moved names it by its old key
+  const items = record.items.map(key => resolveKey(ws, key))
+  return cellsOf(business, ws).filter(cell => cell.asset.id === assetId && items.includes(cell.item.key))
+}
+
+/** Whether any of the run's items is read from its preview deployment. */
+export function readsSite(ws: Workspace, record: RunRecord) {
+  const business = ws.businesses.find(b => b.id === record.business)
+  return !!business && cellsOfRun(ws, business, record.asset, record).some(cell => cell.item.preview && !readsCode(cell.item))
 }
 
 /** An item that reads the repo (AGENTS.md, a lockfile, CI config), not the served site: the PR's worktree shows it. */

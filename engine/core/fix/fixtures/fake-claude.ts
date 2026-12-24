@@ -8,11 +8,35 @@
 // FAKE_CONTEXT=1 calls `context` first; FAKE_PROPOSE=1 calls `propose` instead of opening a PR.
 // Started as a reviewer (its MCP server has `--role reviewer`), it calls `review` with the next verdict of FAKE_REVIEWS
 // (`reject,accept`; accept when unset), counting reviews in the file FAKE_REVIEW_COUNT.
+// Costs: FAKE_COSTS is the session's cost after each of the worker's turns (`0.1,0.2`; `-` reports none), FAKE_REVIEW_COSTS
+// each review's. FAKE_OVER_BUDGET=<turn> ends that turn of the worker by its --max-budget-usd, FAKE_REVIEW_OVER_BUDGET=1 a
+// review by its own, without a verdict, FAKE_REVIEW_DIES=1 kills a review before any word of it. FAKE_FIX_FIRST=1 does FAKE_FIX in the first turn too. FAKE_HANG_TURN=<turn> never
+// ends that turn, FAKE_CRASH_TURN=<turn> dies in it.
+// Started as a judge of an AI check (`--json-schema`), it fails the check at the cost its prompt names (`cost=0.5`; `cost=-`
+// says none), or at its --max-budget-usd when that is less; with `cost=over` that limit ends it. `log=<file>` in the prompt
+// gets a line for each call: a judge gets none of the variables above. FAKE_REVIEW_HANGS=1 never ends a review.
+import { appendFileSync } from 'node:fs'
 import { lines } from '../../shell/index.ts'
 
 // the reviewer's claude is asked its version first
 if (Bun.argv.includes('--version')) {
   console.log('2.1.299 (Claude Code)')
+  process.exit(0)
+}
+
+if (Bun.argv.includes('--json-schema')) {
+  const asked = await Bun.stdin.text()
+  const cost = asked.match(/cost=([\d.]+|-|over)/)?.[1]
+  const log = asked.match(/log=(\S+)/)?.[1]
+  if (log) appendFileSync(log, `${cost}\n`)
+  // as Claude Code does, a judge that was given a limit keeps to it
+  const limit = Bun.argv.includes('--max-budget-usd') ? Number(Bun.argv[Bun.argv.indexOf('--max-budget-usd') + 1]) : Infinity
+  if (cost === 'over') {
+    console.log(JSON.stringify({ type: 'result', subtype: 'error_max_budget_usd', is_error: true, total_cost_usd: limit }))
+    process.exit(0)
+  }
+  const structured_output = { state: 'fail', evidence: 'the judge says no', quote: '', source: '' }
+  console.log(JSON.stringify({ is_error: false, result: '', structured_output, ...(cost === '-' ? {} : { total_cost_usd: Math.min(Number(cost), limit) }) }))
   process.exit(0)
 }
 
@@ -23,6 +47,23 @@ const PR = 'https://github.com/acme/widgets/pull/7'
 
 const say = (message: object) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const argAfter = (flag: string) => Bun.argv[Bun.argv.indexOf(flag) + 1]!
+
+/** The `nth` (from 0) cost of the list in `name`; `usd` without one, undefined for `-`. */
+const costOf = (name: string, nth: number, usd: number) => {
+  const listed = process.env[name]?.split(',')[nth]
+  if (listed === '-') return undefined
+  return listed === undefined ? usd : Number(listed)
+}
+const overBudget = { type: 'result', subtype: 'error_max_budget_usd', is_error: true, session_id }
+
+/** What FAKE_FIX has the worker do in its `turn`: a little different each time, so a commit always has something in it. */
+async function fixTurn(turn: number) {
+  if (!process.env.FAKE_FIX) return
+  await Bun.write(process.env.FAKE_FIX, `.env*\nnode_modules/\ndist/\n${'# again\n'.repeat(turn)}`)
+  if (!process.env.FAKE_COMMIT) return
+  Bun.spawnSync(['git', 'add', '-A'])
+  Bun.spawnSync(['git', '-c', 'user.name=fake', '-c', 'user.email=fake@example.com', 'commit', '-qm', `fix: turn ${turn}`])
+}
 
 /** Speaks MCP to the configured `standards` server: initialize, tools/list, then a call to `tool`. */
 async function callTool(tool: string, args: object) {
@@ -84,8 +125,15 @@ if (argAfter('--mcp-config').includes('"reviewer"')) {
   const verdict = (process.env.FAKE_REVIEWS ?? 'accept').split(',')[done] ?? 'accept'
   const reasons =
     verdict === 'reject' ? [{ rule: 'R1', file: '.gitignore', line: 1, why: 'the same entry as before' }] : [{ rule: 'A1', why: 'in the repo root' }]
+  if (process.env.FAKE_REVIEW_DIES) process.exit(1)
+  if (process.env.FAKE_REVIEW_HANGS) await new Promise(() => setInterval(() => {}, 1000))
+  if (process.env.FAKE_REVIEW_OVER_BUDGET) {
+    say({ ...overBudget, total_cost_usd: Number(argAfter('--max-budget-usd')), num_turns: 1 })
+    process.exit(0)
+  }
   await callTool('review', { verdict, reasons })
-  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.5, num_turns: 1, result: verdict, heard: prompt })
+  const total_cost_usd = costOf('FAKE_REVIEW_COSTS', done, 0.5)
+  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd, num_turns: 1, result: verdict, heard: prompt })
   process.exit(0)
 }
 if (process.env.FAKE_CONTEXT) {
@@ -109,7 +157,7 @@ if (process.env.FAKE_PROPOSE) {
   }
   await callTool('propose', proposal)
   await callFinish({ summary: 'Proposed.' })
-  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.01, num_turns: 1, result: 'Proposed.' })
+  endTurn(1, 0.01, 1, 'Proposed.')
   process.exit(0)
 }
 
@@ -150,15 +198,17 @@ if (process.env.FAKE_FINISH) {
   const text = await callFinish(input)
   say({ type: 'user', session_id, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.id, content: text }] } })
 }
-say({
-  type: 'result',
-  subtype: 'success',
-  is_error: false,
-  session_id,
-  total_cost_usd: 0.0123,
-  num_turns: 2,
-  result: mode === 'no-pr' ? 'Could not open a pull request.' : `Opened the pull request.\n${PR}`,
-})
+/** The result that ends the worker's `turn`, as its limit or its work ends it. */
+function endTurn(turn: number, usd: number, num_turns: number, result: string) {
+  if (Number(process.env.FAKE_CRASH_TURN) === turn) process.exit(1)
+  // stdin is still read, so the session stays open
+  if (Number(process.env.FAKE_HANG_TURN) === turn) return say({ type: 'system', subtype: 'fake_hang' })
+  const total_cost_usd = costOf('FAKE_COSTS', turn - 1, usd)
+  if (Number(process.env.FAKE_OVER_BUDGET) === turn) say({ ...overBudget, total_cost_usd, num_turns })
+  else say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd, num_turns, result })
+}
+if (process.env.FAKE_FIX_FIRST) await fixTurn(1)
+endTurn(1, 0.0123, 2, mode === 'no-pr' ? 'Could not open a pull request.' : `Opened the pull request.\n${PR}`)
 
 // The session only ends when stdin closes; each user message until then is another turn.
 let turn = 1
@@ -168,14 +218,7 @@ for (let message = await next(); message; message = await next()) {
   const text: string = message.message.content[0].text
   // `heard` keeps the whole message, for tests to read what the worker was sent back with
   say({ type: 'assistant', session_id, heard: text, message: { role: 'assistant', content: [{ type: 'text', text: `Again: ${text.split('\n')[0]}` }] } })
-  if (process.env.FAKE_FIX) {
-    // each turn a little different, so a commit always has something in it
-    await Bun.write(process.env.FAKE_FIX, `.env*\nnode_modules/\ndist/\n${'# again\n'.repeat(turn)}`)
-    if (process.env.FAKE_COMMIT) {
-      Bun.spawnSync(['git', 'add', '-A'])
-      Bun.spawnSync(['git', '-c', 'user.name=fake', '-c', 'user.email=fake@example.com', 'commit', '-qm', `fix: turn ${turn}`])
-    }
-  }
+  await fixTurn(turn)
   if (process.env.FAKE_FINISH) await callFinish(JSON.parse(process.env.FAKE_FINISH))
-  say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.0123 * turn, num_turns: 2 * turn, result: `Fixed it.\n${PR}` })
+  endTurn(turn, 0.0123 * turn, 2 * turn, `Fixed it.\n${PR}`)
 }

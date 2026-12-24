@@ -183,7 +183,8 @@ describe('standards fix', () => {
     ])
     // edits, commits and PRs wait for the context note
     expect(init.argv.at(-6)).toBe('--settings')
-    expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '10'])
+    // 40% of the cap of 10 is kept for the reviews
+    expect(init.argv.slice(-4, -2)).toEqual(['--max-budget-usd', '6'])
     const hook = JSON.parse(init.argv.at(-5)).hooks.PreToolUse[0]
     expect(hook.matcher).toBe('Edit|Write|MultiEdit|NotebookEdit|Bash')
     // both start away from the worktree, whose files would have a say in what Bun runs
@@ -472,6 +473,8 @@ describe('reviewed runs', () => {
     const run = finished(seen)
     expect(run.outcome).toBe('unreviewed')
     expect(run.reviews?.[0]).toMatchObject({ verdict: 'error', error: expect.stringContaining('this one is 2.1.298') })
+    // it never started, so it can have cost nothing
+    expect(run.uncounted_usd).toBeUndefined()
     expect(seen.some(l => l.type === 'reviewer')).toBe(false)
   })
 
@@ -499,6 +502,8 @@ describe('reviewed runs', () => {
     const [init, text] = claudeLines(seen)
     expect(init.argv).toEqual(expect.arrayContaining(['--disallowedTools', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit']))
     expect(text.message.content[0].text).toContain('Propose how Acme / widgets should meet these standards')
+    // nobody reviews a proposal: its worker may spend the whole cap
+    expect(init.argv[init.argv.indexOf('--max-budget-usd') + 1]).toBe('10')
   })
 
   test('status reads the runs: a proposal shows as one', async () => {

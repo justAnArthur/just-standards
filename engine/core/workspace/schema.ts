@@ -704,7 +704,7 @@ export const Worker = z.object({
   permission_mode: z.preprocess(mode => (mode === 'default' ? 'manual' : mode), PermissionMode.default('acceptEdits')),
   /** Claude Code's permission rules, each an argument of its own: one that starts with `-` would be read as a flag. */
   allow: z.array(z.string().regex(/^(?!-)/, 'an allow rule can’t start with -')).default([]),
-  /** A run stops once the worker and its reviews have cost this much (USD). */
+  /** The most a run may cost (USD), its worker, its reviews and every round of them together. */
   max_cost_usd: z.number().positive().default(10),
   /**
    * Tokens of context past which Claude Code compacts the worker's session (`--autocompact`, at least 100k). Each turn
@@ -832,6 +832,8 @@ export interface Review {
   sha: string
   at: string
   cost_usd?: number
+  /** What it may have cost at most, when it ran and never said. */
+  uncounted_usd?: number
   error?: string
 }
 
@@ -862,6 +864,16 @@ export interface RunRecord {
   outcome?: RunOutcome
   proposal?: ProposalRef
   review_cost_usd?: number
+  /** What each round cost (USD): the worker's part, and its review's when it had one. */
+  spent?: { worker_usd: number; review_usd?: number }[]
+  /** What its AI-judged checks cost (USD), all rounds; a judge that never said counts with all it was given. */
+  check_cost_usd?: number
+  /** The most that can have been spent beside the costs above (USD), by parts that never said what they cost: a worker that was stopped, a review that died. */
+  uncounted_usd?: number
+  /** The run ended because its worker's `max_cost_usd` was reached, or because another round didn't fit in what was left. */
+  max_cost_reached?: true
+  /** What it is doing now; left out once it ended. */
+  stage?: 'working' | 'checking' | 'reviewing'
   id: string
   business: string
   asset: string
@@ -871,6 +883,8 @@ export interface RunRecord {
   model: string
   branch: string
   worktree: string
+  /** The asset's folder in the worktree, in a repo that holds more than it (`frontend/apps/www`). */
+  app_dir?: string
   started_at: string
   finished_at?: string
   /** Left out while it runs. */
@@ -878,7 +892,7 @@ export interface RunRecord {
   state: 'running' | 'done' | 'failed' | 'stopped'
   pr?: { url: string; number: number; state: 'open' | 'merged' | 'closed'; draft?: boolean }
   /** How the worktree got its dependencies; left out when it has no lockfile. */
-  setup?: { command: string; ok: boolean; error?: string; note?: string }
+  setup?: { command: string; ok: boolean; error?: string; note?: string; dir?: string }
   /** The run's items checked on the PR's preview deployment. */
   preview?: Preview
   cost_usd?: number

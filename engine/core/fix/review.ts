@@ -100,6 +100,8 @@ interface ReviewOptions {
   /** the run's worktree, holding the fix's commits */
   worktree: string
   attempt: number
+  /** The most it may cost, USD. */
+  max_usd: number
   evidence: Record<string, string>
   signal?: AbortSignal
   /** each line the reviewer prints, for the run's transcript */
@@ -136,6 +138,7 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
   await unlink(reviewFile(ws.dir, record.id)).catch(() => {})
   const [command, ...args] = ownBun(CLI, 'mcp', '--run', record.id, '--role', 'reviewer', '--workspace', ws.dir)
   const mcp = JSON.stringify({ mcpServers: { standards: { type: 'stdio', command, args } } })
+  let started = false
   let cost: number | undefined
   let tail: string | undefined
   try {
@@ -152,12 +155,13 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
         // only these built-in tools exist for it, confined to the base checkout (symlinks followed), only this MCP
         // server, and no settings from the profile or the repo that could allow more: the diff may hold text written to
         // steer it
-        extraArgs: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--restricted', '--max-budget-usd', String(worker.max_cost_usd / 2)],
+        extraArgs: ['--tools', 'Read,Grep,Glob', '--strict-mcp-config', '--restricted', '--max-budget-usd', String(options.max_usd)],
       }),
       // it only reads, so it gets no token; an `@path` in the diff stays text
       env: cleanEnv(withoutTokens(hostEnv()), { profile: resolve(expandHome(worker.profile)), extra: { CLAUDE_CODE_DISABLE_FILE_MENTIONS: '1' } }),
       cwd: base,
     })
+    started = true
     const stop = () => void proc.stop()
     options.signal?.addEventListener('abort', stop, { once: true })
     try {
@@ -189,6 +193,7 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
       .json()
       .catch(() => undefined),
   )
-  if (!written.success) return { ...(await failed('the reviewer gave no verdict', tail, -200)), cost_usd: cost }
-  return { attempt, model, ...written.data, sha: head, at: at(), cost_usd: cost }
+  const costs = cost === undefined && started ? { uncounted_usd: options.max_usd } : { cost_usd: cost }
+  if (!written.success) return { ...(await failed('the reviewer gave no verdict', tail, -200)), ...costs }
+  return { attempt, model, ...written.data, sha: head, at: at(), ...costs }
 }

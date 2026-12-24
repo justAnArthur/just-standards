@@ -1,10 +1,12 @@
 // A fix run's target when the asset has a repo: a worktree of its checkout, and a pull request checked on its preview.
-import { installDeps, managerOf } from '../checks/index.ts'
+import { existsSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { type AiBudget, installDeps, installFolder, managerOf } from '../checks/index.ts'
 import { env } from '../env/index.ts'
-import { ghBin, run } from '../shell/index.ts'
+import { ghBin, run, RunError } from '../shell/index.ts'
 import { type Asset, expandHome, type Preview, type Review, type RunRecord, type Workspace } from '../workspace/index.ts'
 import { labelPr } from './labels.ts'
-import { hasPreviews } from './preview.ts'
+import { hasPreviews, previewUrl, readsSite } from './preview.ts'
 import { createWorktree, previewOf } from './runs.ts'
 import { type Delivered, type FixTarget, stillFails } from './target.ts'
 
@@ -20,17 +22,17 @@ const PR_TOOLS = ['Bash(gh pr checks *)', 'Bash(gh run view *)']
 const PREVIEW_WAIT_MS = 10 * 60_000
 
 /** The run's items on the preview of its PR's head commit, waiting a while for the deployment. */
-async function verify(ws: Workspace, asset: RepoAsset, record: RunRecord, signal?: AbortSignal) {
+async function verify(ws: Workspace, asset: RepoAsset, record: RunRecord, judges: AiBudget, signal?: AbortSignal) {
   const head = await run([ghBin(), 'pr', 'view', record.pr!.url, '--json', 'headRefOid'], record.worktree)
   const sha = head.ok ? (JSON.parse(head.stdout) as { headRefOid?: string }).headRefOid : undefined
   if (!sha) return record.preview
-  const deadline = Date.now() + (asset.url && (await hasPreviews(asset.repo)) ? PREVIEW_WAIT_MS : 0)
-  for (;;) {
-    const preview = await previewOf(ws, record, sha)
-    const waiting = preview.note?.startsWith('no preview deployment')
-    if (!waiting || Date.now() >= deadline || signal?.aborted) return preview
-    await Bun.sleep(previewPollMs())
+  // the deployment is waited for before anything is checked: each check of the code asks its judge again
+  if (asset.url && readsSite(ws, record) && (await hasPreviews(asset.repo))) {
+    const deadline = Date.now() + PREVIEW_WAIT_MS
+    while (Date.now() < deadline && !signal?.aborted && !(await previewUrl(asset.repo, sha))) await Bun.sleep(previewPollMs())
   }
+  // a stopped run asks no judge any more
+  return signal?.aborted ? record.preview : previewOf(ws, record, sha, judges)
 }
 
 const previewPollMs = () => env().STANDARDS_PREVIEW_POLL_MS
@@ -95,29 +97,49 @@ function rejectedBack(review: Review) {
 const deliveredAs = (preview?: Preview): Delivered =>
   preview?.results.length && !preview.note?.startsWith('no preview deployment') ? { state: 'checked', preview } : { state: 'waiting', preview }
 
+/** The asset's folder in its repo, `''` for the root: its path may name an app of a monorepo. */
+const appDirOf = async (checkout: string) => (await revParse('--show-prefix', checkout)).replace(/\/$/, '')
+const topOf = (checkout: string) => revParse('--show-toplevel', checkout)
+
+async function revParse(what: string, checkout: string) {
+  const said = await run(['git', 'rev-parse', what], checkout)
+  if (!said.ok) throw new RunError(`git rev-parse ${what} in ${checkout}: ${said.stderr}`)
+  return said.stdout.trim()
+}
+
 export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
   const checkout = expandHome(asset.path)
   return {
     async open(name, { base, signal }) {
-      const { branch, worktree } = await createWorktree(checkout, name, base, signal)
+      const app_dir = (existsSync(checkout) && (await appDirOf(checkout))) || undefined
+      // the worktree is of the whole repo, beside the others of its root
+      const root = app_dir ? await topOf(checkout) : checkout
+      const { branch, worktree } = await createWorktree(root, name, base, signal)
+      if (app_dir && !statSync(join(worktree, app_dir), { throwIfNoEntry: false })?.isDirectory()) {
+        await removeWorktree(root, worktree, branch)
+        throw new RunError(`${asset.repo} has no folder ${app_dir} where the run starts from`)
+      }
       const base_sha = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim() || undefined
-      return { checkout, worktree, branch, base_sha }
+      return { checkout: root, worktree, branch, base_sha, ...(app_dir ? { app_dir } : {}) }
     },
 
     // Without dependencies the worker can't run the repo's typecheck or tests, and finds out only from CI. Its install
     // scripts run: the worker gets the repo as its developers have it (a generated client, a built workspace package).
     async prepare(worktree, signal) {
-      const setup = await installDeps(worktree, { scripts: true, signal })
-      return { setup, session: { allow: [...PR_TOOLS, ...(managerOf(worktree)?.tools ?? [])] } }
+      const at = installFolder(join(worktree, await appDirOf(checkout)), worktree) ?? worktree
+      const setup = await installDeps(at, { scripts: true, signal })
+      const dir = relative(worktree, at)
+      return { setup: setup && dir ? { ...setup, dir } : setup, session: { allow: [...PR_TOOLS, ...(managerOf(at)?.tools ?? [])] } }
     },
 
-    async deliver(record, { finish, said, proposed, signal }) {
+    async deliver(record, { finish, said, proposed, check, judges, signal }) {
       // A PR given to `finish` wins over one in the text; a run that proposes may still have opened one for another item.
       record.pr ??= await findPr(finish?.pr_url ?? said, record.branch, record.worktree)
       if (!record.pr || proposed) return { state: 'nothing' }
       // The labels say which standards the PR touches; after it is merged and deployed, only those are checked again.
       if (!record.rounds && !record.reviews) await labelPr(record.pr.url, ws, record.items, record.worktree)
-      return deliveredAs(await verify(ws, asset, record, signal))
+      if (!check) return { state: 'nothing' }
+      return deliveredAs(await verify(ws, asset, record, judges, signal))
     },
 
     sendBack: why => ('review' in why ? rejectedBack(why.review) : failingBack(why.preview, why.missing)),

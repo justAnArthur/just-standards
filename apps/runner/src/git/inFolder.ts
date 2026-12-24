@@ -1,5 +1,5 @@
 // git as the runner runs it in folders that others wrote into.
-import { readdir, rm, stat } from 'node:fs/promises'
+import { readdir, realpath, rm, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { commonGitDir, readText } from '../machine/index.ts'
 
@@ -35,6 +35,14 @@ export async function forgetWorktrees(checkout: string, root: string): Promise<b
     forgot = true
   }
   return forgot
+}
+
+/** An app's folder in a checkout; undefined when it leads out of it: a folder of the repo may be a link, and an install would follow it. */
+export async function appFolder(checkout: string, appDir: string): Promise<string | undefined> {
+  const app = join(checkout, appDir)
+  const real = await realpath(app).catch(() => undefined)
+  const root = await realpath(checkout)
+  return real && real !== root && !real.startsWith(`${root}/`) ? undefined : app
 }
 
 /** git in a checkout: none of the programs its own settings name (husky's hooks, a file-system monitor). The arguments after `git`. */

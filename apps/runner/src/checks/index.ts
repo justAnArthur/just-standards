@@ -11,7 +11,7 @@ import { ownBun, withoutTokens } from 'just-standards/env'
 import { installLocked } from 'just-standards/install'
 import { type Api, ApiError, type CheckJob, type CheckOutcome, Disconnected, ReportOutOfStep } from '../api/index.ts'
 import { checkEnv } from '../env/index.ts'
-import { checksOut, forgetWorktrees, gitAuthEnv, gitIn, guardedGit } from '../git/index.ts'
+import { appFolder, checksOut, forgetWorktrees, gitAuthEnv, gitIn, guardedGit } from '../git/index.ts'
 import { privateFolder, runFolder } from '../machine/index.ts'
 import { type Proc, refuseJob, type Spawn } from '../jobs/index.ts'
 import type { Admitted, Gate, Known, Wanted } from '../trust/index.ts'
@@ -653,12 +653,7 @@ async function checkoutOf(
     }
   }
   if (!asset.appDir) return into
-  // a folder of the repo may be a link, and an install would follow it
-  const app = join(into, asset.appDir)
-  const real = await realpath(app).catch(() => undefined)
-  if (real && real !== (await realpath(into)) && !real.startsWith(`${await realpath(into)}/`))
-    return { cantRead: `${repo} wasn't checked: its folder ${asset.appDir} leads out of the repo` }
-  return app
+  return (await appFolder(into, asset.appDir)) ?? { cantRead: `${repo} wasn't checked: its folder ${asset.appDir} leads out of the repo` }
 }
 
 /** Why a checkout's code isn't the marked repo's own, as GitHub says; undefined when it is. */

@@ -29,6 +29,16 @@ export interface Setup {
   error?: string
   /** What the install was not given (`proxyNote`). */
   note?: string
+  /** The folder it ran in, when that isn't the worktree's root. */
+  dir?: string
+}
+
+/** The folder of the nearest lockfile at or above `dir`, no higher than `root`: a monorepo installs at its workspace root. */
+export function installFolder(dir: string, root: string): string | undefined {
+  for (let at = dir; ; at = dirname(at)) {
+    if (managerOf(at)) return at
+    if (at === root || dirname(at) === at) return undefined
+  }
 }
 
 /** The version the nearest lockfile at or above `dir` gives `name`, within its repo; undefined where none says. */

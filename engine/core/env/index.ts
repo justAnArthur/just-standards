@@ -65,7 +65,7 @@ export const Env = z.object({
   STANDARDS_AI_RUN_USD: z.coerce.number().nonnegative().optional(),
   /**
    * What each AI judge call holds of the budget while it runs, so calls at once can't overshoot it; settled at its cost. It
-   * is a Haiku call's: in `standards check`, where each item keeps its model, Sonnet holds 5 times it, Opus 10, any other 20.
+   * is a Haiku call's: in `standards check` and a fix run, where each item keeps its model, Sonnet holds 5 times it, Opus 10, any other 20.
    */
   STANDARDS_AI_CALL_USD: z.coerce.number().positive().default(0.02),
 

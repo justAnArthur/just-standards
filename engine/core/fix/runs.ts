@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { open, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { AiBudget } from '../checks/index.ts'
 import { ghBin, run, RunError } from '../shell/index.ts'
 import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
 import { shown } from './shown.ts'
@@ -113,9 +114,9 @@ async function cleanUp(record: RunRecord) {
 }
 
 /** The preview check, or a note saying why there is none: it must not stop a sync. */
-export async function previewOf(ws: Workspace, record: RunRecord, sha: string): Promise<Preview> {
+export async function previewOf(ws: Workspace, record: RunRecord, sha: string, judges?: AiBudget): Promise<Preview> {
   try {
-    return await checkPreview(ws, record, sha)
+    return await checkPreview(ws, record, sha, judges)
   } catch (error) {
     return { sha, checked_at: new Date().toISOString(), results: [], note: await shown(ws, (error as Error).message) }
   }

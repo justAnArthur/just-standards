@@ -92,6 +92,8 @@ interface Background {
   /** `propose`: investigate and file a proposal; change nothing. */
   mode?: 'fix' | 'propose'
   setup?: Setup
+  /** The asset's folder in the worktree, when it isn't all of it. */
+  app_dir?: string
   /** Programs the items need, checked to be installed. */
   tools?: string[]
   /** `portable` unless the worker runs on this machine. */
@@ -101,7 +103,7 @@ interface Background {
 }
 
 /** What every brief starts with: the asset, the sites it shares a repo with, the business context and the notes of its packs. */
-async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, tools = [] }: Background = {}) {
+async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, tools = [], app_dir }: Background = {}) {
   const asset = cells[0]!.asset
   const siblings = business.assets.filter(other => other.id !== asset.id && other.repo && other.repo.toLowerCase() === asset.repo?.toLowerCase())
   const facts = [
@@ -109,13 +111,15 @@ async function intro(ws: Workspace, business: Business, cells: Cell[], { setup, 
     `- Asset: ${asset.id} (${asset.kind}${asset.stack ? `, stack ${asset.stack}` : ''})`,
     asset.url && `- Live URL: ${asset.url}`,
     asset.repo && `- GitHub: ${asset.repo}`,
+    app_dir &&
+      `- Its folder: \`${app_dir}\`. The checks read the code there; you are at the root of the whole repo, whose shared packages and rules hold for it too.`,
     siblings.length > 0 &&
       `- The same repo also serves: ${siblings.map(other => `${other.id}${other.url ? ` (${other.url})` : ''}`).join(', ')}. A change to shared code changes them too: keep them working.`,
-    setup?.ok && `- Dependencies: installed with \`${setup.command}\``,
+    setup?.ok && `- Dependencies: installed with \`${setup.command}\`${setup.dir ? ` in \`${setup.dir}\`` : ''}`,
     setup?.note && `- ${setup.note}`,
     setup &&
       !setup.ok &&
-      `- Dependencies: \`${setup.command}\` failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,
+      `- Dependencies: \`${setup.command}\`${setup.dir ? ` in \`${setup.dir}\`` : ''} failed, so install them yourself before running the repo's checks:\n\n\`\`\`text\n${setup.error}\n\`\`\``,
     tools.length > 0 && `- Installed for these standards: ${tools.map(tool => `\`${tool}\``).join(', ')}`,
   ].filter(Boolean)
   const context = await readText(contextFile(ws, business.id))

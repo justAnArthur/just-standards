@@ -1,4 +1,4 @@
-import { type Setup } from '../checks/index.ts'
+import type { AiBudget, Setup } from '../checks/index.ts'
 import type { Preview, Result, Review, RunRecord } from '../workspace/index.ts'
 import type { Finish } from './mcp.ts'
 
@@ -7,11 +7,11 @@ import type { Finish } from './mcp.ts'
  * (prompt.ts), which reads it from the asset.
  */
 export interface FixTarget {
-  open(name: string, options: { base?: string; signal?: AbortSignal }): Promise<{ checkout: string; worktree: string; branch: string; base_sha?: string }>
+  open(name: string, options: { base?: string; signal?: AbortSignal }): Promise<Opened>
   /** Once the run is recorded: what the worktree needs before the worker starts, and what the worker may use. */
   prepare(worktree: string, signal?: AbortSignal): Promise<{ setup?: Setup; session: Session }>
   /** After each round of a run that fixes; one that only proposes delivers nothing. With a proposal filed, nothing is checked. */
-  deliver(record: RunRecord, round: { finish?: Finish; said: string; proposed: boolean; signal?: AbortSignal }): Promise<Delivered>
+  deliver(record: RunRecord, round: Round): Promise<Delivered>
   /** The message that sends the worker back: items still failing, or the reviewer's reject. */
   sendBack(why: { preview: Preview; missing?: string[] } | { review: Review }): string
   /** What stays of a change two reviews rejected, in a sentence for the proposal. */
@@ -20,6 +20,26 @@ export interface FixTarget {
   setAside(record: RunRecord): Promise<void>
   /** The end of a run nobody stopped and nothing broke: how its change is left. Returns why there is nothing to show, if so. */
   settle(record: RunRecord, failing: string[]): Promise<string | undefined>
+}
+
+export interface Opened {
+  checkout: string
+  worktree: string
+  branch: string
+  base_sha?: string
+  /** Where the asset is in the worktree, when it isn't all of it. */
+  app_dir?: string
+}
+
+export interface Round {
+  finish?: Finish
+  said: string
+  proposed: boolean
+  /** False for a worker that its limit ended: its change is recorded, and nothing is checked. */
+  check: boolean
+  /** What the AI judges of its checks keep to. */
+  judges: AiBudget
+  signal?: AbortSignal
 }
 
 export interface Session {

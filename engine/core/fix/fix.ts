@@ -2,9 +2,10 @@ import { existsSync } from 'node:fs'
 import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { blockersOf, type Cell, cellsOf, cleanEnv, readResults } from '../checks/index.ts'
+import { blockersOf, callShare, type Cell, cellsOf, cleanEnv, readResults } from '../checks/index.ts'
 import { lines, run, RunError } from '../shell/index.ts'
 import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
+import { JUDGE_SHARE, REVIEW_SHARE, runBudget } from './budget.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
 import { review } from './review.ts'
 import { fixPrompt } from './prompt.ts'
@@ -15,7 +16,7 @@ import { targetOf } from './targetOf.ts'
 import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
-  | { type: 'run'; event: 'started' | 'finished'; run: RunRecord }
+  | { type: 'run'; event: 'started' | 'changed' | 'finished'; run: RunRecord }
   | { type: 'claude'; line: string }
   | { type: 'reviewer'; attempt: number; line: string }
   | { type: 'review'; review: Review }
@@ -42,6 +43,8 @@ interface Result {
 const KILL_AFTER_MS = 5000
 /** How much a record's error quotes of what something else said. */
 const MAX_SAID = 300
+/** How Claude Code's result says that its own limit ended the session. */
+const OVER_BUDGET = 'error_max_budget_usd'
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
 /** What every run needs besides the worker's own rules and its target's. */
@@ -100,7 +103,16 @@ const mcpConfig = (ws: Workspace, id: string) => {
   return JSON.stringify({ mcpServers: { standards: { type: 'stdio', command, args } } })
 }
 
-function args(worker: Worker, interactive: boolean, packDirs: string[], mcp: string, tools: string[], mode: 'fix' | 'propose', settings: string) {
+function args(
+  worker: Worker,
+  interactive: boolean,
+  packDirs: string[],
+  mcp: string,
+  tools: string[],
+  mode: 'fix' | 'propose',
+  settings: string,
+  maxUsd: number,
+) {
   return [
     claudeBin(),
     ...['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', worker.model],
@@ -113,8 +125,8 @@ function args(worker: Worker, interactive: boolean, packDirs: string[], mcp: str
     ...['--mcp-config', mcp],
     ...['--allowedTools', ...new Set([...worker.allow, ...RUN_TOOLS, ...tools])],
     ...(mode === 'propose' ? ['--disallowedTools', ...EDIT_TOOLS] : ['--settings', settings]),
-    // Claude Code stops the session itself at the run's cost cap; reviews are counted against it between turns
-    ...['--max-budget-usd', String(worker.max_cost_usd)],
+    // Claude Code stops the session itself there, over all its rounds
+    ...['--max-budget-usd', String(maxUsd)],
     // a recipe can point at files in its pack (the repo pack's skill), which live outside the worktree
     ...packDirs.flatMap(dir => ['--add-dir', dir]),
   ]
@@ -166,7 +178,27 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
   const tools = [...new Set(picked.flatMap(cell => cell.item.tools))]
   const missing = missingTools(tools)
   if (missing.length) throw new RunError(`${items.join(', ')} needs ${missing.join(', ')}, which isn't installed (brew install ${missing.join(' ')})`)
-  return { worker, target, tools, picked, mode: modeOf(picked) }
+  const mode = modeOf(picked)
+  // a proposal asks no judge
+  const lookUsd = mode === 'fix' ? payable(worker, picked) : 0
+  return { worker, target, tools, picked, mode, lookUsd }
+}
+
+/**
+ * What one look at the items' AI judges has to hold. Refuses a run whose cap can't pay for it: the worker would be paid for, and nobody
+ * could say what it did.
+ */
+function payable(worker: Worker, cells: Cell[]): number {
+  const { STANDARDS_AI_CALL_USD: callUsd } = settings()
+  const judged = cells.filter(({ item }) => item.cost === 'model' && item.preview)
+  // a check in code names its model itself: the cheapest is the least it takes
+  const look = judged.reduce((sum, { item }) => sum + callShare('model' in item.check ? item.check.model : 'haiku', callUsd), 0)
+  const needed = Math.ceil((look / JUDGE_SHARE) * 100) / 100
+  if (worker.max_cost_usd < needed)
+    throw new RunError(
+      `${judged.map(({ item }) => item.key).join(', ')}: judged by AI, which takes a max_cost_usd of at least $${needed}; ${worker.id}'s is $${worker.max_cost_usd}`,
+    )
+  return look
 }
 
 /**
@@ -204,10 +236,10 @@ interface Begun {
 
 async function runFix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions, begun: Begun) {
   const items = keys.map(key => resolveKey(ws, key))
-  const { worker, target, tools: needed, picked, mode } = await validate(ws, business, assetId, items, options.worker)
+  const { worker, target, tools: needed, picked, mode, lookUsd } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
-  const { checkout, branch, worktree, base_sha } = await target.open(name, { base: options.base, signal: options.signal })
+  const { checkout, branch, worktree, base_sha, app_dir } = await target.open(name, { base: options.base, signal: options.signal })
 
   const started = new Date()
   const id = await newRunDir(ws, `${stamp(started)}-${business.id}-${name}`)
@@ -220,10 +252,19 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     model: worker.model,
     branch,
     worktree,
+    ...(app_dir ? { app_dir } : {}),
     mode,
     base_sha,
     started_at: started.toISOString(),
     state: 'running',
+    stage: 'working',
+  }
+  const budget = runBudget(record, worker.max_cost_usd, mode, lookUsd)
+  /** Keeps the record as it is now, and tells whoever follows the run. */
+  const save = async (stage?: RunRecord['stage']) => {
+    if (stage) record.stage = stage
+    await writeRecord(ws, record)
+    options.emit({ type: 'run', event: 'changed', run: record })
   }
 
   let ended = false
@@ -231,7 +272,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   const finish = async (state: RunRecord['state'], why?: string, said?: { text: string; max: number }) => {
     const finished = new Date()
     const error = [why, said && (await shown(ws, said.text, said.max))].filter(Boolean).join(' ') || undefined
-    Object.assign(record, { finished_at: finished.toISOString(), ms: finished.getTime() - started.getTime(), state, error })
+    Object.assign(record, { finished_at: finished.toISOString(), ms: finished.getTime() - started.getTime(), state, error, stage: undefined })
     options.signal?.removeEventListener('abort', stop)
     await writeRecord(ws, record)
     ended = true
@@ -255,8 +296,8 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   const setup = installed?.error ? { ...installed, error: await shown(ws, installed.error) } : installed
   record.setup = setup
   if (options.signal?.aborted) return finish('stopped', stoppedBy(options.signal))
-  await writeRecord(ws, record)
-  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local' })
+  await save()
+  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local', app_dir })
   // What the target gives the worker, and the programs the items need.
   const tools = [...session.allow, ...needed.map(tool => `Bash(${tool} *)`)]
 
@@ -264,7 +305,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   let open = true
   let proc: Bun.Subprocess<'pipe', 'pipe', 'pipe'>
   try {
-    proc = Bun.spawn(args(worker, !!options.interactive, packDirsOf(ws, items), mcpConfig(ws, id), tools, mode, hookSettings(ws, id)), {
+    proc = Bun.spawn(args(worker, !!options.interactive, packDirsOf(ws, items), mcpConfig(ws, id), tools, mode, hookSettings(ws, id), budget.workerUsd), {
       cwd: worktree,
       env: env(worker),
       stdin: 'pipe',
@@ -338,7 +379,14 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       .json()
       .catch(() => undefined)) as Propose | undefined
   const evidenceOf = () => Object.fromEntries((record.preview?.results ?? []).map(r => [r.item, `${r.state}: ${r.evidence}`]))
-  const overBudget = () => (record.cost_usd ?? 0) + (record.review_cost_usd ?? 0) > worker.max_cost_usd
+  const atMaximum = (why: string) => Object.assign(record, { max_cost_reached: true, error: why })
+  /** Whether the worker may be sent back; the record says why not. */
+  const mayGoOn = () => {
+    const another = budget.another()
+    if (another === 'too_big') atMaximum(`another round doesn't fit in what is left of the run's cost cap of $${worker.max_cost_usd}`)
+    if (another === 'unsaid') record.error = "the worker didn't say what it cost, so it wasn't sent back"
+    return another === 'fits'
+  }
 
   let result = await nextResult()
   let failing: string[] = []
@@ -347,15 +395,21 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   // pass, an independent reviewer reads the diff, and a first reject sends the worker back once more.
   for (let round = 0; result && !stopped;) {
     const finished = await readFinish()
-    record.cost_usd = result.total_cost_usd ?? record.cost_usd
+    budget.worked(result.total_cost_usd)
     record.session_id = result.session_id ?? record.session_id
-    if (result.is_error || result.subtype !== 'success') break
     // A proposal instead of code: asked for (fix: propose), or the worker found another layer owns the fix.
     const proposal = await readProposal()
-    const delivered: Delivered =
-      mode === 'fix'
-        ? await target.deliver(record, { finish: finished, said: result.result ?? '', proposed: !!proposal, signal: options.signal })
-        : { state: 'nothing' }
+    const told = { finish: finished, said: result.result ?? '', proposed: !!proposal, judges: budget.judges, signal: options.signal }
+    if (result.subtype === OVER_BUDGET && !proposal) {
+      atMaximum(`over the run's cost cap of $${worker.max_cost_usd}`)
+      // what it opened so far is kept with the run
+      if (mode === 'fix') await target.deliver(record, { ...told, check: false })
+    }
+    // one that its limit ended after it had proposed has said what it had to
+    const ended = result.is_error || result.subtype !== 'success'
+    if (ended && !(proposal && result.subtype === OVER_BUDGET)) break
+    await save('checking')
+    const delivered: Delivered = mode === 'fix' ? await target.deliver(record, { ...told, check: true }) : { state: 'nothing' }
     if (proposal) {
       record.proposal = { reason: mode === 'propose' ? 'propose' : 'layer', file: 'proposal.md', summary: proposal.problem.slice(0, 300) }
       record.outcome = 'proposal'
@@ -368,19 +422,23 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     record.preview = delivered.preview
     // not applicable any more (the tracker is gone) is done, not failing; nor is one a person must review (manual)
     failing = record.preview?.results.filter(stillFails).map(r => r.item) ?? []
-    await writeRecord(ws, record)
+    await save()
     if (stopped) break
-    if (overBudget()) {
-      record.error = `over the worker's cost cap of $${worker.max_cost_usd}`
+    // no work of the worker's makes these pass: their judge wasn't asked, or its call was cut off
+    if (record.preview?.results.some(result => result.reason === 'budget')) {
+      if (budget.judgeRefused()) atMaximum(`too little is left of the run's cost cap of $${worker.max_cost_usd} for its AI-judged checks`)
+      else record.error = 'an AI-judged check needed more than one of its calls may cost (STANDARDS_AI_CALL_USD)'
       break
     }
     // Sent back while it fails, until the rounds are used up. Naming something `missing` doesn't stop it: workers put
     // work there they could do (a nonce CSP, a soft 404), so they are sent back and asked again.
     if (failing.length > 0) {
       if (round >= MAX_ROUNDS) break
+      if (!mayGoOn()) break
       round++
       record.rounds = (record.rounds ?? 0) + 1
       await unlink(finishFile(ws.dir, id)).catch(() => {})
+      await save('working')
       say(target.sendBack({ preview: record.preview!, missing: record.missing }))
       result = await nextResult()
       continue
@@ -395,13 +453,20 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       break
     }
     // The check passes: is it a real solution?
+    const max_usd = budget.reviewLeft()
+    if (!max_usd) {
+      atMaximum(`nothing is left of the run's cost cap of $${worker.max_cost_usd} for its review`)
+      break
+    }
     attempt++
+    await save('reviewing')
     const verdict = await review(ws, record, {
       worker,
       cells: picked,
       checkout,
       worktree,
       attempt,
+      max_usd,
       evidence: evidenceOf(),
       signal: options.signal,
       onLine: line => {
@@ -410,14 +475,16 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       },
     })
     record.reviews = [...(record.reviews ?? []), verdict]
-    record.review_cost_usd = (record.review_cost_usd ?? 0) + (verdict.cost_usd ?? 0)
-    await writeRecord(ws, record)
+    budget.reviewed(verdict)
+    await save()
     options.emit({ type: 'review', review: verdict })
     if (verdict.verdict === 'accept') {
       record.outcome = 'accepted'
       break
     }
     if (verdict.verdict === 'error') {
+      // one that its limit ended gives no verdict
+      if ((verdict.cost_usd ?? 0) >= max_usd) record.max_cost_reached = true
       record.outcome = 'unreviewed'
       break
     }
@@ -426,11 +493,9 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       record.outcome = 'proposal'
       break
     }
-    if (overBudget()) {
-      record.error = `over the worker's cost cap of $${worker.max_cost_usd}`
-      break
-    }
+    if (!mayGoOn()) break
     await unlink(finishFile(ws.dir, id)).catch(() => {})
+    await save('working')
     say(target.sendBack({ review: verdict }))
     result = await nextResult()
   }
@@ -448,10 +513,18 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   const rejected = record.outcome !== 'proposal' && record.reviews?.at(-1)?.verdict === 'reject'
   if (rejected) record.outcome = 'rejected'
   await target.setAside(record)
+  // it was under way when it ended: a session that never began cost nothing
+  if (!result && record.session_id) budget.workerSilent()
   // The last moment a stop counts: from here on the run has its result, and closing it changes nothing of that.
   if (stopped) return finish('stopped', `stopped by ${stopped}`)
   if (!result) return finish('failed', `claude exited ${code} without a result`, { text: await stderr, max: -MAX_SAID })
-  if (result.is_error || result.subtype !== 'success') return finish('failed', undefined, { text: result.result || result.subtype, max: MAX_SAID })
+  if (record.max_cost_reached && result.subtype === OVER_BUDGET && mode === 'fix') {
+    // unfinished work reads as a draft
+    await target.settle(record, failing.length ? failing : items)
+    if (record.preview?.results.length) Object.assign(record, { verified: false, unverified: failing.length ? failing : items })
+  }
+  if (record.outcome !== 'proposal' && (result.is_error || result.subtype !== 'success'))
+    return record.error ? finish('failed', record.error) : finish('failed', undefined, { text: result.result || result.subtype, max: MAX_SAID })
   const undelivered = await target.settle(record, failing)
   if (record.outcome === 'proposal') return finish('done')
   if (mode === 'propose') return finish('failed', 'no proposal: the worker never called propose')
@@ -487,7 +560,8 @@ async function proposalFromRejects(ws: Workspace, record: RunRecord, kept: strin
 }
 /**
  * The independent review of a run's diff, again or for the first time (a run from before reviews): its worktree must
- * still hold the change. The verdict is added to the record, and a verdict sets its outcome.
+ * still hold the change. The verdict is added to the record, and a verdict sets its outcome. A person starts it, apart from the run's
+ * cost cap: it may cost what a run keeps for its reviews.
  */
 export async function reviewRun(ws: Workspace, id: string, options: { worker?: string; emit?: (event: RunEvent) => void } = {}) {
   const record = await readRecord(ws, id)
@@ -509,11 +583,13 @@ export async function reviewRun(ws: Workspace, id: string, options: { worker?: s
     checkout: expandHome(asset.path),
     worktree: record.worktree,
     attempt,
+    max_usd: worker.max_cost_usd * REVIEW_SHARE,
     evidence,
     onLine: line => options.emit?.({ type: 'reviewer', attempt, line }),
   })
   record.reviews = [...(record.reviews ?? []), verdict]
   record.review_cost_usd = (record.review_cost_usd ?? 0) + (verdict.cost_usd ?? 0)
+  if (verdict.uncounted_usd) record.uncounted_usd = (record.uncounted_usd ?? 0) + verdict.uncounted_usd
   if (verdict.verdict === 'accept') record.outcome = 'accepted'
   if (verdict.verdict === 'reject') record.outcome = 'rejected'
   await writeRecord(ws, record)

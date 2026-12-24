@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
@@ -8,7 +8,10 @@ import { type Api, ApiError, type Job, type LineKind, type ReportAnswer, RunEnde
 import { type FakeRepo, fakeGithub, hungLfs, lfsFiles, listener, localOrigin, marks, sha } from '../testing/fixtures.ts'
 import { gate } from '../trust/index.ts'
 import { env, ownBun, setEnv } from 'just-standards/env'
-import { bunGit, bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn } from './index.ts'
+import { appFolder } from '../git/index.ts'
+import { unpushed } from '../git/copies.ts'
+import { bunGit, bunSpawn, lineOf, type Proc, proposalOf, runJob, type Spawn, writeWorkspace } from './index.ts'
+import type { JobWorker } from './worker.ts'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -650,4 +653,108 @@ test.skipIf(!gitLfs && !env().CI)('a repo whose .lfsconfig names a server outsid
     restore()
     server.stop()
   }
+})
+
+test('the workspace has the asset at the path it is given, and nothing of appDir, which the engine doesn’t know', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-app-'))
+  dirs.push(home)
+  const assets = [{ ...job.business.assets[0]!, appDir: 'apps/www' }]
+  const ctx = { dataDir: join(home, 'data'), git: bunGit }
+  const ws = await writeWorkspace(
+    { ...job, worker: job.worker as JobWorker, sources: [], business: { ...job.business, assets } },
+    '/x/apps/www',
+    new Map(),
+    ctx,
+  )
+  const written = JSON.parse(await readFile(join(ws, 'businesses', 'acme.yml'), 'utf8')) as { assets: object[] }
+  expect(written.assets).toEqual([{ ...job.business.assets[0]!, path: '/x/apps/www' }])
+})
+
+test('an app’s folder that is a link out of the checkout is no folder of it', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'runner-app-'))
+  dirs.push(home)
+  const checkout = join(home, 'checkout')
+  await mkdir(join(checkout, 'apps/www'), { recursive: true })
+  await mkdir(join(home, 'elsewhere'))
+  await symlink(join(home, 'elsewhere'), join(checkout, 'apps/out'))
+  expect(await appFolder(checkout, 'apps/www')).toBe(join(checkout, 'apps/www'))
+  expect(await appFolder(checkout, 'apps/out')).toBeUndefined()
+})
+
+test('a fix whose app has no folder in the repo, or only a file of that name, fails before anything of it is checked', async () => {
+  for (const appDir of ['apps/gone', 'README.md']) {
+    const { h, ctx, restore } = await onRealOrigin({ 'README.md': 'root\n' }, [])
+    try {
+      const assets = [{ ...job.business.assets[0]!, appDir }]
+      await runJob({ ...job, sources: [], business: { ...job.business, assets } }, ctx)
+      expect(h.finished).toEqual([{ state: 'failed', error: `acme/site has no folder ${appDir}` }])
+      expect(h.spawned).toEqual([])
+    } finally {
+      restore()
+    }
+  }
+})
+
+test('a fix of an app in a monorepo: checked and fixed in its folder of the runner’s own copy', async () => {
+  const { h, ctx, home, restore } = await onRealOrigin({ 'apps/www/README.md': 'app\n' }, [
+    fakeProc([]),
+    fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })]),
+  ])
+  try {
+    const assets = [{ ...job.business.assets[0]!, appDir: 'apps/www' }]
+    await runJob({ ...job, sources: [], business: { ...job.business, assets } }, ctx)
+    expect(h.finished).toEqual([])
+    expect(h.spawned.map(argv => argv[1])).toEqual(['check', 'fix'])
+    expect(h.paths).toEqual([join(home, 'data/checks', job.id, '.worktrees/std-www/apps/www'), join(home, 'data/repos/1/apps/www')])
+    // the folders that only said where the app is are gone: nothing in the copy reads as work of its own
+    expect(await unpushed(join(home, 'data/repos/1'), { repo: 'acme/site' }, ctx.git)).toEqual([])
+  } finally {
+    restore()
+  }
+}, 30_000)
+
+test('the engine fixes an app of a monorepo from the runner’s own copy, and leaves no folder of its own in it', async () => {
+  const { h, ctx, home, restore } = await onRealOrigin({ 'apps/www/README.md': 'app\n' })
+  const claude = join(home, 'claude')
+  await writeFile(claude, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+  const unset = setEnv({ STANDARDS_CLAUDE_BIN: claude })
+  try {
+    const assets = [{ id: 'site', kind: 'repo' as const, repo: 'acme/site', appDir: 'apps/www' }]
+    await runJob(
+      {
+        ...job,
+        sources: [],
+        business: { id: 'acme', name: 'Acme', packs: ['security-source'], assets },
+        asset: 'site',
+        items: ['security-source/tracked-secrets'],
+      },
+      { ...ctx, spawn: bunSpawn, standards: ownBun(Bun.resolveSync('just-standards/cli', import.meta.dir)), environment: process.env },
+    )
+    const copy = join(home, 'data/repos/1')
+    const record = h.reports.flat().find(line => line.kind === 'run')
+    expect(record).toBeDefined()
+    const { run } = JSON.parse(record!.line) as { run: { worktree: string; app_dir?: string } }
+    expect(run.app_dir).toBe('apps/www')
+    // git names the root it is at, links resolved
+    expect(run.worktree).toStartWith(join(await realpath(copy), '.worktrees/std-'))
+    expect(await Bun.file(join(copy, 'apps/www/README.md')).exists()).toBe(false)
+    expect(await unpushed(copy, { repo: 'acme/site' }, ctx.git)).toEqual([])
+  } finally {
+    unset()
+    restore()
+  }
+}, 60_000)
+
+test('the check before the fix gets a tenth of the worker’s maximum for its judges, divided by the items; none without a maximum', async () => {
+  const shared = async (worker: object, items: string[]) => {
+    const procs = [...items.map(() => fakeProc([])), fakeProc([JSON.stringify({ type: 'run', event: 'finished', run: { id: 'r', state: 'done' } })])]
+    const { h, ctx } = await harness(procs)
+    await runJob({ ...job, sources: [], items, worker }, ctx)
+    expect(h.spawned.map(argv => argv[1])).toEqual([...items.map(() => 'check'), 'fix'])
+    return h.options.slice(0, items.length).map(options => options.env?.STANDARDS_AI_RUN_USD)
+  }
+  const { max_cost_usd, ...unlimited } = job.worker as { max_cost_usd: number }
+  expect(await shared({ ...unlimited, max_cost_usd }, ['seo/title'])).toEqual(['1'])
+  expect(await shared({ ...unlimited, max_cost_usd }, ['seo/title', 'seo/robots'])).toEqual(['0.5', '0.5'])
+  expect(await shared(unlimited, ['seo/title'])).toEqual([undefined])
 })

@@ -23,6 +23,15 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 ### For hosts
 
+- **A worker's `max_cost_usd` is the most a whole fix run may cost**: worker, reviews, AI-judged checks and every round together. Before,
+  each review could take half of it on top, so a run could cost up to twice as much. 60% is the worker's own limit now, and no round starts
+  that wouldn't fit, taken to cost what the last one did. An item judged by AI needs a cap of $0.20 (Haiku), $1 (Sonnet) or $2 (Opus) at least, or the run is refused. Upgrade step: raise
+  `max_cost_usd` where runs now end at their maximum.
+- **`run.json` says what a run cost and where it is** (additive): `spent` per round, `check_cost_usd`, `uncounted_usd`, `max_cost_reached`,
+  `stage`, `app_dir`. `standards fix --json` tells each change with a `run` line whose `event` is `changed`, between `started` and
+  `finished`. Upgrade step: a reader that takes any `run` line for the end looks at `event`.
+- **A fix works in an app's folder of a monorepo**: an asset whose `path` is a folder of a repo gets a worktree of the whole repo, with
+  its dependencies installed at the nearest lockfile and its checks read in that folder.
 - **Chromium starts with its own sandbox.** On Linux that needs unprivileged user namespaces; where it
   can't start (Docker's default seccomp profile, Ubuntu 23.10+ with AppArmor's restriction, some CI), browser items are `error` with a
   message that says so, and no Chromium is started without the sandbox. Upgrade step: allow user namespaces, or set

@@ -2,14 +2,14 @@
 // --interactive`, whose lines go to the web app in batches; the app's answers to Claude Code's permission questions
 // come back and go to the run's stdin. Only the public CLI is used.
 import { allow, deny } from '@justanarthur/kit-claude-code/protocol'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { withoutTokens } from 'just-standards/env'
 import { type Api, ApiError, type Checkout, Disconnected, type Job, type LineKind, RunEnded } from '../api/index.ts'
 import { checkEnv, expandHome } from '../env/index.ts'
-import { checksOut, committer, freshClone, ghSignInEnv, type Git, guardedGit, quietArgs } from '../git/index.ts'
+import { appFolder, checksOut, committer, freshClone, ghSignInEnv, type Git, guardedGit, quietArgs } from '../git/index.ts'
 import { runFolder, skippedLink } from '../machine/index.ts'
 import type { Admitted, Gate } from '../trust/index.ts'
 import { refuseJob } from './refuse.ts'
@@ -96,7 +96,8 @@ export async function writeWorkspace(
 ): Promise<string> {
   const dir = workspaceOf(ctx.dataDir, job.business.id)
   await mkdir(join(dir, 'businesses'), { recursive: true })
-  const business = { ...job.business, assets: job.business.assets.map(asset => ({ ...asset, path })) }
+  const [{ appDir: _, ...asset }] = job.business.assets as [Job['business']['assets'][number]]
+  const business = { ...job.business, assets: [{ ...asset, path }] }
   // JSON is YAML: the engine reads these as its own files.
   await writeFile(join(dir, 'businesses', `${job.business.id}.yml`), `${JSON.stringify(business, null, 2)}\n`)
   await writeFile(join(dir, 'workers.yml'), `${JSON.stringify([job.worker], null, 2)}\n`)
@@ -388,7 +389,18 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     push('runner', note)
     const into = join(folder, '.worktrees', `std-${job.asset}`)
     await mkdir(join(into, '..'), { recursive: true })
+    /** Where the app would be in the runner's own copy, which is never checked out. */
+    let place = repoDir
     remove = async () => {
+      // left there, the empty folders would read as work of its own (unpushed)
+      for (let at = place; at !== repoDir; at = dirname(at))
+        if (
+          !(await rmdir(at).then(
+            () => true,
+            () => false,
+          ))
+        )
+          break
       await ctx.git(quietArgs(repoDir, 'worktree', 'remove', '--force', into))
       await rm(folder, { recursive: true, force: true })
       await ctx.git(quietArgs(repoDir, 'worktree', 'prune'))
@@ -397,19 +409,25 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     const added = git(quietArgs(repoDir, 'worktree', 'add', '--detach', '--quiet', into, from), ghSignInEnv(own[0]))
     await must(added, `make a worktree of ${known.repo}`)
     const worker = { ...job, worker: here.worker }
-    const ws = await writeWorkspace(worker, into, asked.admitted.packs, { ...ctx, git })
+    const appDir = job.business.assets[0]!.appDir
+    const app = appDir ? await appFolder(into, appDir) : into
+    if (!app) throw new Error(`the folder ${appDir} of ${job.repo} leads out of it`)
+    if (appDir && !(await stat(app).catch(() => undefined))?.isDirectory()) throw new Error(`${job.repo} has no folder ${appDir}`)
+    const ws = await writeWorkspace(worker, app, asked.admitted.packs, { ...ctx, git })
     for (const { known: pack, commit } of asked.admitted.packs.values()) {
       const why = await ctx.gate.packStands(pack, commit, own)
       if (why) throw new Error(`the packs of ${pack.repo} weren’t run: ${why}`)
     }
     const base = ['--json', '--workspace', ws]
     say(`checking ${job.items.join(', ')} on ${job.asset}`)
+    // the look before the fix, beside the run's cap: as much as the engine gives the judges of the whole run (its JUDGE_SHARE)
+    const judgesUsd = here.worker.max_cost_usd && here.worker.max_cost_usd * 0.1
     for (const item of job.items) {
       if (ended) break
       proc = ctx.spawn([...ctx.standards, 'check', job.business.id, '--asset', job.asset, '--item', item, ...base], {
         cwd: ws,
         // as a check run's: none of the runner's other variables
-        env: checkEnv(ctx.environment ?? process.env, {}),
+        env: checkEnv(ctx.environment ?? process.env, judgesUsd ? { STANDARDS_AI_RUN_USD: String(judgesUsd / job.items.length) } : {}),
         onlyEnv: true,
         group: true,
       })
@@ -425,7 +443,10 @@ export async function runJob(job: Job, ctx: JobContext): Promise<void> {
     if (!ended) {
       await stands()
       // the fix makes its own worktree in that copy, from the same commit
-      await writeWorkspace(worker, repoDir, asked.admitted.packs, { ...ctx, git })
+      // that copy is never checked out: its folder only says where in the repo the app is
+      place = join(repoDir, appDir ?? '')
+      await mkdir(place, { recursive: true })
+      await writeWorkspace(worker, place, asked.admitted.packs, { ...ctx, git })
     }
     // asked right before it starts: a stop finds only what runs
     if (ended) {

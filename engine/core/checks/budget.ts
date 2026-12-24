@@ -47,6 +47,8 @@ const SHARES: [RegExp, number][] = [
 ]
 /** Fable's and Mythos's, and any name not known here: the dearest. */
 const DEAREST = 20
+/** The most one judge call on `model` holds of a command's budget (`commandBudget`). */
+export const callShare = (model: string | undefined, callUsd = CALL_USD) => callUsd * shareOf(model)
 const shareOf = (model: string | undefined) => SHARES.find(([name]) => name.test(model ?? ''))?.[1] ?? DEAREST
 
 /** Sums of shares such as 0.1 + 0.2 land a hair over the cap they fill. */
@@ -152,7 +154,7 @@ export function commandBudget({ usd, callUsd = CALL_USD }: { usd: number; callUs
   return {
     // nothing is awaited between reading what is left and holding it
     async reserve(model) {
-      const share = callUsd * shareOf(model)
+      const share = callShare(model, callUsd)
       if (left() <= ROUNDING || share > left() + ROUNDING)
         throw new AiBudgetSpent(
           `AI checks paused: $${left().toFixed(4)} of this run's AI budget ($${usd.toFixed(2)}) is free, and a call${model ? ` on ${model}` : ''} may need $${share.toFixed(2)}`,
