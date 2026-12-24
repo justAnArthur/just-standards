@@ -1,6 +1,6 @@
 // A page's share images, each fetched once and judged by its bytes: shared by sharing/og-image and sharing/og-image-shape.
 import { get, type Page, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 import { imageSize } from 'just-standards/sdk/image'
 import { pngSameColour } from './blank.ts'
 
@@ -35,7 +35,7 @@ async function readUpTo(response: Response, limit: number) {
 export interface Inspected {
   /** why no platform would show it: it doesn't answer, isn't an image, is too large or a blank placeholder */
   problem?: string
-  /** why it couldn't be read: it answered 401 or 403 to the checker, which a firewall gives an unknown client */
+  /** why it couldn't be read: the host refused the checker */
   unread?: string
   /** a hash of its bytes, which tells the same picture under two URLs */
   hash?: string
@@ -50,9 +50,10 @@ export async function inspect(url: string): Promise<Inspected> {
   } catch (error) {
     return { problem: `${url} did not answer (${(error as Error).message})` }
   }
-  if (response.status !== 200) {
+  const turnedAway = !!refusal(response)
+  if (turnedAway || response.status !== 200) {
     await response.body?.cancel()
-    if ([401, 403].includes(response.status) || challenged(response)) return { unread: `${url} answered ${response.status} to the checker` }
+    if (turnedAway) return { unread: `${url} answered ${response.status} to the checker` }
     return { problem: `${url} answered ${response.status}` }
   }
   const bytes = await readUpTo(response, MAX_BYTES)

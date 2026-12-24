@@ -1,4 +1,5 @@
 import { type Context, get, hostOf, type Outcome, type Page, pathOf, resolve, sameUrl, sitemapOf, sitemapPages, spread } from 'just-standards/sdk'
+import { refusalAt, refused } from 'just-standards/sdk/firewall'
 import { htmlPages } from 'just-standards/sdk/seo'
 import { decoded, some } from 'just-standards/sdk/site'
 import { allowed, parseRobots, type Robots, rulesFor } from '../../robots.ts'
@@ -24,13 +25,15 @@ async function health(own: string[]) {
       try {
         const response = await get(url, { redirect: 'manual' })
         await response.body?.cancel()
-        return { url, status: response.status }
+        return { url, status: response.status, refused: refused(response.status, response.headers) }
       } catch {
-        return { url, status: 0 }
+        return { url, status: 0, refused: false }
       }
     }),
   )
-  const broken = statuses.filter(entry => entry.status !== 200)
+  // a URL that refused the checker wasn't read: it leaves the sample, named in the evidence
+  const unread = statuses.filter(entry => entry.refused)
+  const broken = statuses.filter(entry => entry.status !== 200 && !entry.refused)
   const problem =
     broken.length > 0
       ? `${broken.length} of ${checked.length} sampled URLs don't answer 200: ${broken
@@ -38,7 +41,7 @@ async function health(own: string[]) {
           .map(b => `${b.url} → ${b.status || 'no answer'}`)
           .join(', ')}`
       : undefined
-  return { checked: checked.length, problem }
+  return { checked: checked.length - unread.length, problem, unread: unread.map(entry => `${pathOf(entry.url)} (${entry.status})`) }
 }
 
 /**
@@ -114,7 +117,15 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
   if (!Array.isArray(pages)) return pages
   const robots = parseRobots(await robotsOf(asset.url))
   const listed = await listedOf(asset.url, robots)
-  if (!listed) return { state: 'fail', evidence: `no sitemap: robots.txt names none and ${resolve('/sitemap.xml', asset.url)} doesn't answer` }
+  if (!listed) {
+    // a sitemap the host didn't let the checker read is not a missing one
+    const root = robots.sitemaps[0] ?? (await sitemapOf(asset.url))
+    const response = await get(root)
+    await response.body?.cancel()
+    const turnedAway = await refusalAt(response, root, asset.url)
+    if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${root}: ${turnedAway}` }
+    return { state: 'fail', evidence: `no sitemap: robots.txt names none and ${resolve('/sitemap.xml', asset.url)} doesn't answer` }
+  }
   if (listed.length === 0) return { state: 'fail', evidence: 'the sitemap lists no URLs' }
 
   const host = hostOf(asset.url)
@@ -126,7 +137,7 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
     }
   })
   const own = listed.filter(url => !foreign.includes(url))
-  const { checked, problem: broken } = await health(own)
+  const { checked, problem: broken, unread } = await health(own)
   const missing = unlisted(pages, robots)
   const problems = [
     foreign.length > 0 && `${foreign.length} of ${listed.length} URLs on another host (e.g. ${foreign[0]})`,
@@ -135,7 +146,9 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
     ...hygiene(listed),
   ].filter((entry): entry is string => !!entry)
   const linked = pages.filter(page => page.via === 'link').length
-  const sample = `${listed.length} URLs, ${checked} sampled; ${linked} pages found by links`
+  const named = unread.length ? `; ${some(unread, 5, ', ')} refused the checker, not read` : ''
+  const sample = `${listed.length} URLs, ${checked} sampled; ${linked} pages found by links${named}`
   if (problems.length > 0) return { state: 'fail', evidence: `the sitemap: ${some(problems, 6)} (${sample})` }
+  if (!checked && unread.length) return { state: 'error', reason: 'refused', evidence: `no sitemap URL was read (${sample})` }
   return { state: 'pass', evidence: `the sitemap: ${sample}, all listed; every sampled URL answers 200 on the site's host, each page once, under one spelling` }
 }

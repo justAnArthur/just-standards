@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 
 const MAX = 10
 /** Lighthouse fails a page reached through two redirects or more: each is a round trip before the first byte. */
@@ -21,7 +21,7 @@ async function chainOf(url: string): Promise<Chain> {
     const at = urls.at(-1)!
     const response = await get(at, { redirect: 'manual' })
     await response.body?.cancel()
-    const challenge = challenged(response)
+    const challenge = refusal(response, true)
     if (challenge) return { from: url, urls, status: response.status, challenge }
     const location = response.headers.get('location')
     if (response.status < 300 || response.status >= 400 || !location) return { from: url, urls, status: response.status }
@@ -62,7 +62,8 @@ export default async function redirects({ asset }: Context): Promise<Outcome> {
     }
   }
   const turnedAway = chains.find(chain => chain.challenge)
-  if (turnedAway) return { state: 'error', evidence: `${turnedAway.urls.at(-1)}: ${turnedAway.challenge}` }
+  if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${turnedAway.urls.at(-1)}: ${turnedAway.challenge}` }
+  if (main.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${main.urls.at(-1)} answered ${main.status}` }
   const problems: string[] = []
   for (const chain of chains) {
     const hops = chain.urls.length - 1

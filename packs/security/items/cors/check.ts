@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { challenged, unreadReason } from 'just-standards/sdk/firewall'
 
 /** An origin no site trusts: a page there asking for the site's responses with the visitor's cookies. */
 export const PROBE_ORIGIN = 'https://cors-probe.standards.invalid'
@@ -45,13 +45,18 @@ export default async function cors({ asset }: Context): Promise<Outcome> {
     await response.body?.cancel()
     const blocked = challenged(response)
     if (blocked) {
-      if (path === '/') return { state: 'error', evidence: blocked }
+      if (path === '/') return { state: 'error', reason: 'refused', evidence: blocked }
       skipped.push(`${new URL(url).pathname} challenged`)
       continue
     }
     // a refusal (403 from a bot filter, 429, a 5xx) holds no visitor's data and says nothing about the real responses
     if (response.status >= 400 && response.status !== 404) {
-      if (path === '/') return { state: 'error', evidence: `${url} answered ${response.status} to the checker, so its real headers couldn't be read` }
+      if (path === '/')
+        return {
+          state: 'error',
+          ...unreadReason(response),
+          evidence: `${url} answered ${response.status} to the checker, so its real headers couldn't be read`,
+        }
       skipped.push(`${new URL(url).pathname} ${response.status}`)
       continue
     }

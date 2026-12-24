@@ -69,6 +69,12 @@ export const Env = z.object({
    */
   STANDARDS_AI_CALL_USD: z.coerce.number().positive().default(0.02),
 
+  /**
+   * The name every request of the checker sends: alone as a plain request's user agent, after a browser's or a crawler's
+   * name. A host lets it through, or keeps it out, by this text (CHECKER.md). Whoever runs scans for others sets their own.
+   */
+  STANDARDS_CHECKER: z.string().min(1).default('just-standards (+https://github.com/justAnArthur/just-standards/blob/main/CHECKER.md)'),
+
   /** Tuning. */
   STANDARDS_OBSERVATORY_GRADE: z.string().optional(),
   STANDARDS_OBSERVATORY_RETRY_MS: ms(5_000),

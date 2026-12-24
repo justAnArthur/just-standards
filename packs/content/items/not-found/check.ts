@@ -16,7 +16,7 @@ export function statusProblem({ url, status, final }: Answer): string | undefine
 export default async function notFound({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const answers = await askUnknown(asset.url)
-  if (!Array.isArray(answers)) return { state: 'error', evidence: answers.error }
+  if (!Array.isArray(answers)) return { state: 'error', ...(answers.reason ? { reason: answers.reason } : {}), evidence: answers.error }
   const problems = answers.flatMap(answer => statusProblem(answer) ?? [])
   if (problems.length) return { state: 'fail', evidence: problems.join('; ') }
   const other = answers.filter(answer => answer.status !== 404 && answer.status !== 410)

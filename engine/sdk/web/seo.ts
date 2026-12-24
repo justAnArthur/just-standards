@@ -1,4 +1,4 @@
-import { type Context, crawl, type Page, reasonOf, sampled } from '../../core/checks/index.ts'
+import { answerOf, type Context, crawl, type Page, pathOf, reasonOf, refused, sampled } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 
 export { isHome, pool, some } from './site.ts'
@@ -13,9 +13,20 @@ export async function htmlPages({ asset }: Context): Promise<Page[] | Outcome> {
   const home = pages[0]
   if (!home || home.status === 0)
     return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  // 401, 403 and 429 are a firewall turning the checker away: no page was read, so nothing can pass.
-  if (home.status >= 500 || [401, 403, 429].includes(home.status))
-    return { state: 'error', reason: home.status >= 500 ? 'unavailable' : 'refused', evidence: `${home.url} answered ${home.status}` }
+  const answer = answerOf(home.status, home.headers, { wide: true })
+  if (answer === 'refused')
+    return { state: 'error', reason: 'refused', evidence: `${home.url} answered ${home.status}: the host refused the checker, so the page wasn't read` }
+  if (answer === 'unavailable') return { state: 'error', reason: 'unavailable', evidence: `${home.url} answered ${home.status}` }
   // pages found by a link that the site keeps out of search (a login, a filtered list) aren't held to page standards
-  return sampled(pages)
+  const read = await sampled(pages)
+  if (read.length) return read
+  // no page to judge is never a pass
+  const turnedAway = pages.filter(page => refused(page.status, page.headers)).map(page => `${pathOf(page.url)} (${page.status})`)
+  return {
+    state: 'error',
+    reason: turnedAway.length ? 'refused' : 'prerequisite',
+    evidence: turnedAway.length
+      ? `no page was read: ${turnedAway.slice(0, 5).join(', ')} refused the checker`
+      : `no HTML page to read: ${home.url} answered ${home.status}`,
+  }
 }

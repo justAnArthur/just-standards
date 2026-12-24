@@ -1,6 +1,6 @@
 import { lookup } from 'node:dns/promises'
 import { type Context, get, type Outcome } from 'just-standards/sdk'
-import { refusal } from 'just-standards/sdk/firewall'
+import { refusal, refused } from 'just-standards/sdk/firewall'
 
 /** Permanent redirects: 308 is what Vercel and Next send, and a crawler reads it like a 301. */
 const PERMANENT = [301, 308]
@@ -41,6 +41,8 @@ async function follow(url: string, origin: string, limit: number) {
       return { chain, reached: false, error: `${current}: ${(error as Error).message}` }
     }
     await response.body?.cancel()
+    const turnedAway = refused(response.status, response.headers) ? refusal(response) : undefined
+    if (turnedAway) return { chain, reached: false, turnedAway: `${current}: ${turnedAway}` }
     const location = response.headers.get('location') ?? undefined
     chain.push({ status: response.status, location })
     if (response.status < 300 || response.status >= 400 || !location) return { chain, reached: false }
@@ -56,9 +58,13 @@ const show = (chain: Hop[]) => chain.map(hop => `${hop.status}${hop.location ? `
  * One problem with an alias, or a note when it reaches the canonical origin but not as Google prefers it (a temporary
  * redirect, a chain): both still land there, so they are reported to improve. Undefined when it is as it should be.
  */
-async function judgeAlias(alias: string, canonical: URL): Promise<string | { dns: true; problem: string } | { note: string } | undefined> {
+async function judgeAlias(
+  alias: string,
+  canonical: URL,
+): Promise<string | { dns: true; problem: string } | { note: string } | { refused: string } | undefined> {
   const limit = allowedHops(new URL(alias), canonical)
-  const { chain, reached, error } = await follow(alias, canonical.origin, LOOP)
+  const { chain, reached, error, turnedAway } = await follow(alias, canonical.origin, LOOP)
+  if (turnedAway) return { refused: turnedAway }
   const first = chain[0]
   if (!first) {
     const host = new URL(alias).hostname
@@ -84,7 +90,8 @@ export const DEEP = '/standards-check/deep-link?ref=shared'
 /** A problem when the alias sends a deep link to the home page (or anywhere but its own path) on the canonical origin. */
 async function keepsPath(alias: string, canonical: URL) {
   const deep = new URL(DEEP, alias).href
-  const { chain, reached } = await follow(deep, canonical.origin, LOOP)
+  const { chain, reached, turnedAway } = await follow(deep, canonical.origin, LOOP)
+  if (turnedAway) return { refused: turnedAway }
   const last = chain.at(-1)?.location
   if (!reached || !last) return `${deep} does not reach ${canonical.origin}: ${show(chain)}`
   const landed = new URL(last, deep)
@@ -103,8 +110,9 @@ export async function judgeHosts(start: string, aliases: string[]): Promise<Outc
     return { state: 'error', evidence: `${start} did not answer (${(error as Error).message})` }
   }
   await landed.body?.cancel()
-  const refused = refusal(landed)
-  if (refused) return { state: 'error', evidence: `${start}: ${refused}` }
+  const shut = refusal(landed, true)
+  if (shut) return { state: 'error', reason: 'refused', evidence: `${start}: ${shut}` }
+  if (landed.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${start} answered ${landed.status}` }
   if (landed.status !== 200) return { state: 'fail', evidence: `${start} answered ${landed.status}, so no host serves the site` }
   const canonical = new URL(landed.url || start)
 
@@ -113,11 +121,13 @@ export async function judgeHosts(start: string, aliases: string[]): Promise<Outc
   const notes: string[] = []
   // a host without DNS is named once, not once per scheme
   const unresolved = new Set<string>()
+  const unread: string[] = []
   for (const alias of others) {
     const host = new URL(alias).hostname
     if (unresolved.has(host)) continue
     const judged = await judgeAlias(alias, canonical)
     if (typeof judged === 'string') problems.push(judged)
+    else if (judged && 'refused' in judged) unread.push(judged.refused)
     else if (judged && 'dns' in judged) {
       unresolved.add(host)
       problems.push(judged.problem)
@@ -125,6 +135,7 @@ export async function judgeHosts(start: string, aliases: string[]): Promise<Outc
   }
   const also = notes.length ? `; to improve: ${notes.join('; ')}` : ''
   if (problems.length > 0) return { state: 'fail', evidence: `${problems.join('; ')}${also}` }
+  if (unread.length) return { state: 'error', reason: 'refused', evidence: `${unread.join('; ')}${also}` }
   const redirect = others.length === 1 ? 'redirects' : 'redirect'
   return { state: 'pass', evidence: `${canonical.href} answers 200; ${others.join(', ')} ${redirect} to it, keeping the path${also}` }
 }

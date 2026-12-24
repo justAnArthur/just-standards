@@ -1,5 +1,5 @@
 id: performance
-version: 12
+version: 13
 strict: true
 title: Performance
 description: 'How fast the site is for real visitors on a phone: Core Web Vitals and Lighthouse through PageSpeed Insights on saved sites (an optional `psi-key` in secrets.yml lifts its rate limit); on any URL, time to first byte, redirects, and caching and compression of what the home page loads, and in a real browser the page''s weight, the LCP image, render-blocking third parties, image formats and dimensions, and web fonts.'
@@ -21,6 +21,10 @@ items:
   - { id: page-weight, since: 2 }
   - ttfb
 changelog:
+  - version: 13
+    date: 2026-12-24
+    change: fixed-false-positive
+    notes: "A host that refuses the checker (401, 403, 429, 454, 455, 466 or a firewall's challenge; on the home page any 4xx but 404 and 410) has not shown the page, so it is couldn't measure, never not met. ttfb, static-cache and redirects read a refusal so, and a home page answering a server error is couldn't measure for them."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive

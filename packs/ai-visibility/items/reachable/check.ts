@@ -1,19 +1,21 @@
 import { type Context, get, type Outcome, pathOf, type Visit, whyUnanswered } from 'just-standards/sdk'
-import { bypassed, challengeMarked, firewallOf, refused } from 'just-standards/sdk/firewall'
+import { bypassed, challengeMarked, firewallOf, knownRefusal } from 'just-standards/sdk/firewall'
 
 /**
- * What the home page gave one reader: the page, a refusal (401, 403, or a firewall's challenge), a rate limit (a 429
- * without a challenge: a busy moment, not a wall), or nothing to judge.
+ * What the home page gave one reader: the page, a refusal hosts are known to give (`knownRefusal`), a rate limit (a 429
+ * without a challenge: a busy moment, not a wall), an error of the site's own, or no answer.
  */
 export interface Answer {
   kind: 'loaded' | 'refused' | 'limited' | 'broken'
   /** what it answered, for the evidence: `403 with a challenge`, `200`, `no answer (timeout)` */
   said: string
+  /** the status the host answered; absent without an answer */
+  status?: number
   /** the bot protection that said, in a header of its own, that it answered instead of the site */
   firewall?: string
   /** the CDN the answer was served through, by its server header: it may be the site's own answer */
   via?: string
-  /** for `broken`: no page, for a cause that may be the site, the network or the checker; an error status is the site's */
+  /** for `broken` with no status: no page, for a cause that may be the site, the network or the checker */
   unexplained?: true
 }
 
@@ -29,26 +31,27 @@ export function servedThrough(headers: Pick<Headers, 'get'>) {
 
 /** The checker's browser on the home page, as the scan's visit recorded it. */
 export function browserAnswer(visit: Visit): Answer {
-  if (visit.challenged) return { kind: 'refused', said: `${visit.status} with a challenge`, firewall: visit.challenged }
-  if (visit.error || visit.status === 0) return { kind: 'broken', said: `no page (${visit.error ?? 'no answer'})`, unexplained: true }
-  if (visit.status === 429) return { kind: 'limited', said: '429' }
-  if (refused(visit.status)) return { kind: 'refused', said: `${visit.status}` }
-  if (visit.status >= 200 && visit.status < 400) return { kind: 'loaded', said: `${visit.status}` }
-  return { kind: 'broken', said: `${visit.status}` }
+  const { status } = visit
+  if (visit.challenged) return { kind: 'refused', said: `${status} with a challenge`, status, firewall: visit.challenged }
+  if (visit.error || status === 0) return { kind: 'broken', said: `no page (${visit.error ?? 'no answer'})`, unexplained: true }
+  if (status === 429) return { kind: 'limited', said: '429', status }
+  if (knownRefusal(status, undefined, true)) return { kind: 'refused', said: `${status}`, status }
+  if (status >= 200 && status < 400) return { kind: 'loaded', said: `${status}`, status }
+  return { kind: 'broken', said: `${status}`, status }
 }
 
 /** A plain request for the home page, as an agent's or a crawler's fetch sends it (redirects followed). */
 export function plainAnswer(response: Pick<Response, 'status' | 'headers'>): Answer {
-  const firewall = firewallOf(response.headers)
-  const via = servedThrough(response.headers)
-  const names = { ...(firewall ? { firewall } : {}), ...(via ? { via } : {}) }
+  const { status, headers } = response
+  const firewall = firewallOf(headers)
+  const via = servedThrough(headers)
+  const names = { status, ...(firewall ? { firewall } : {}), ...(via ? { via } : {}) }
   // a challenge is the firewall's page, whatever status it carries
-  const marked = challengeMarked(response.headers)
-  if (marked) return { kind: 'refused', said: `${response.status} with a challenge`, ...names }
-  if (response.status === 429) return { kind: 'limited', said: '429', ...names }
-  if (refused(response.status, response.headers)) return { kind: 'refused', said: `${response.status}`, ...names }
-  if (response.status >= 200 && response.status < 400) return { kind: 'loaded', said: `${response.status}` }
-  return { kind: 'broken', said: `${response.status}` }
+  if (challengeMarked(headers)) return { kind: 'refused', said: `${status} with a challenge`, ...names }
+  if (status === 429) return { kind: 'limited', said: '429', ...names }
+  if (knownRefusal(status, headers, true)) return { kind: 'refused', said: `${status}`, ...names }
+  if (status >= 200 && status < 400) return { kind: 'loaded', said: `${status}`, status }
+  return { kind: 'broken', said: `${status}`, ...names }
 }
 
 /** Who turned the checker away, as far as the answers say: a firewall that named itself, else the host (and its CDN). */
@@ -61,33 +64,40 @@ function whoOf(browser: Answer, plain: Answer) {
 
 /**
  * Whether an unverified automated reader gets the home page. Both readers refused is not met: the site turns away a
- * real browser and a plain fetch alike, as it does an AI agent browsing for a person that isn't on a verified list. One
- * refused and the other let in is a person's to look at: a rule on the checker's user agent, or a challenge a browser
- * solves and a fetch can't, isn't every agent shut out. A rate limit, an outage or a timeout says nothing about the
- * site's policy: couldn't measure, never met, never not met, with the reason (`refused` for the rate limit, `unavailable`
- * when the site answered with an error or didn't answer the plain request; none when a cause can't be told).
+ * real browser and a plain fetch alike, as it does an AI agent browsing for a person that isn't on a verified list. An error
+ * status to both that no host is known to refuse with is not met too: the home page is broken or suspended for visitors.
+ * One refused and the other answered is a person's to look at: a rule on the checker's user agent, or a challenge a
+ * browser solves and a fetch can't, isn't every agent shut out. A rate limit or a request with no answer says nothing
+ * about the site's policy: couldn't measure. `answer` says what the home page answered, and whether that is a refusal.
  */
 export function judge(path: string, browser: Answer, plain: Answer): Outcome {
   const both = `a browser got ${browser.said}, a plain request ${plain.said}`
   if (browser.kind === 'loaded' && plain.kind === 'loaded') return { state: 'pass', evidence: `${path} loads for the checker: ${both}` }
   if (browser.kind === 'limited' || plain.kind === 'limited')
     return { state: 'error', reason: 'refused', evidence: `${path} was rate limited (${both}): try again later` }
+  const answered = (answer: Answer) => (answer.status === undefined ? {} : { answer: { status: answer.status, refusal: answer.kind === 'refused' } })
   if (browser.kind === 'refused' && plain.kind === 'refused')
     return {
       state: 'fail',
+      ...answered(plain),
       evidence: `${whoOf(browser, plain)} turned the checker away from ${path} (${both}), as it turns away AI agents that browse for a person without being on a verified list: they can't read the site; verified crawlers and visitors' own browsers may still get through`,
     }
-  if (browser.kind === 'broken' || plain.kind === 'broken')
+  const silent = [browser, plain].some(answer => answer.kind === 'broken' && (answer.status === undefined || answer.unexplained))
+  if (browser.kind === 'broken' && plain.kind === 'broken' && !silent)
+    return { state: 'fail', ...answered(plain), evidence: `the home page answers ${plain.status} (${path}: ${both}): no visitor or assistant reads it` }
+  const shut = browser.kind === 'refused' ? browser : plain.kind === 'refused' ? plain : undefined
+  if (!shut || silent)
     return {
       state: 'error',
       // the site's when every reader that got no page knows it was the site; else no reason, never a guess
       ...([browser, plain].some(answer => answer.kind === 'broken' && answer.unexplained) ? {} : { reason: 'unavailable' as const }),
       evidence: `${path} couldn't be read (${both}): that is the site or the network, not its bot protection`,
     }
-  const [shut, open] = browser.kind === 'refused' ? ['a browser', 'a plain request'] : ['a plain request', 'a browser']
+  const [turned, other] = shut === browser ? ['a browser', 'a plain request'] : ['a plain request', 'a browser']
   return {
     state: 'manual',
-    evidence: `${whoOf(browser, plain)} turned ${shut} away from ${path} but let ${open} in (${both}): check that the public pages don't challenge or block unverified automated readers`,
+    ...answered(shut),
+    evidence: `${whoOf(browser, plain)} turned ${turned} away from ${path} and not ${other} (${both}): check that the public pages don't challenge or block unverified automated readers`,
   }
 }
 

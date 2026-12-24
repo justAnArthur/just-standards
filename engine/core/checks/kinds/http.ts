@@ -1,4 +1,4 @@
-import { assertValue, get, isPreview, mitigation, reasonOf, refused, wasRetried, whyUnanswered } from '../expect.ts'
+import { answerOf, assertValue, challengeMarked, get, isPreview, mitigation, reasonOf, refusedAt, wasRetried, whyUnanswered } from '../expect.ts'
 import {
   decode,
   jsonLdNodes,
@@ -145,27 +145,19 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     } catch (error) {
       return { state: 'error', ...reasonOf(whyUnanswered(error)), evidence: `${url} did not respond (${(error as Error).message})` }
     }
-    if (response.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${url} answered ${response.status}` }
-    // a firewall's bot challenge (Vercel, Cloudflare) is not the site: its page has a viewport and a theme-color of its own
+    // nor is a refusal, unless the item asks for exactly that answer; a firewall's marked answer is never the site's
     const mitigated = mitigation(response.headers)
-    const after = wasRetried(response.headers) ? ' after retry' : ''
-    if (mitigated) {
-      await response.body?.cancel()
-      return {
-        state: 'error',
-        reason: 'refused',
-        evidence: `${url} answered ${response.status}: the host's firewall challenged the checker${after} (${mitigated})`,
-      }
-    }
-    // nor is a refusal (401, 403, 429), unless the item asks for exactly that answer
     const asked = request.expect.some(expect => 'status' in expect && expect.status === response.status)
-    if (refused(response.status, response.headers) && !asked) {
+    const marked = !!mitigated || challengeMarked(response.headers)
+    if (!marked && answerOf(response.status, response.headers) === 'unavailable')
+      return { state: 'error', reason: 'unavailable', evidence: `${url} answered ${response.status}` }
+    if (marked || (!asked && (await refusedAt(response, url, asset.url)))) {
       await response.body?.cancel()
-      return {
-        state: 'error',
-        reason: 'refused',
-        evidence: `${url} answered ${response.status}: the host refused the checker${after}, so the page wasn't read`,
-      }
+      const after = wasRetried(response.headers) ? ' after retry' : ''
+      const why = mitigated
+        ? `the host's firewall challenged the checker${after} (${mitigated})`
+        : `the host refused the checker${after}, so the page wasn't read`
+      return { state: 'error', reason: 'refused', evidence: `${url} answered ${response.status}: ${why}` }
     }
     // a page's HTML is read as visitors see it: React's streamed content swapped into place
     const text = await response.text()

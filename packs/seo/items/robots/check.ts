@@ -1,4 +1,5 @@
 import { type Context, get, hostOf, type Outcome, pathOf, resolve, sitemapLocs, sitemapText, sitemapUrls } from 'just-standards/sdk'
+import { refusalAt } from 'just-standards/sdk/firewall'
 import { some } from 'just-standards/sdk/site'
 import { allowed, parseRobots, ruleFor, rulesFor, SEARCH_CRAWLERS } from '../../robots.ts'
 
@@ -8,9 +9,9 @@ const HTML = /<(!doctype|html|head|body)\b/i
 async function fetchText(url: string) {
   try {
     const response = await get(url)
-    return { status: response.status, type: response.headers.get('content-type') ?? '', body: await response.text() }
+    return { status: response.status, headers: response.headers, type: response.headers.get('content-type') ?? '', body: await response.text() }
   } catch (error) {
-    return { status: 0, type: '', body: '', error: (error as Error).message }
+    return { status: 0, headers: new Headers(), type: '', body: '', error: (error as Error).message }
   }
 }
 
@@ -49,6 +50,8 @@ export default async function robots({ asset }: Context): Promise<Outcome> {
   const url = resolve('/robots.txt', asset.url)
   const file = await fetchText(url)
   if (file.status === 0) return { state: 'error', evidence: `${url} did not respond (${file.error})` }
+  const refused = await refusalAt(file, url, asset.url)
+  if (refused) return { state: 'error', reason: 'refused', evidence: `${url}: ${refused}` }
   if (file.status >= 500) return { state: 'fail', evidence: `${url} answered ${file.status}: crawlers read an erroring robots.txt as disallow all` }
   if (file.status >= 400)
     return { state: 'pass', evidence: `${url} answered ${file.status}: with no robots.txt every crawler may fetch every page; to improve: no Sitemap: line` }

@@ -791,6 +791,9 @@ export interface Finding {
   line?: number
 }
 
+export const HomeAnswer = z.object({ status: z.number().int().nonnegative(), refusal: z.boolean() })
+export type HomeAnswer = z.infer<typeof HomeAnswer>
+
 export interface Outcome {
   state: State
   evidence: string
@@ -807,6 +810,11 @@ export interface Outcome {
   uncounted_usd?: number
   /** Why, where the state alone doesn't say (see Reason). */
   reason?: Reason
+  /**
+   * On a check that judged the home page's answer itself (ai-visibility/reachable): the status the host answered, and
+   * whether it is a refusal hosts are known to give (`knownRefusal`) or an error of the site's own.
+   */
+  answer?: HomeAnswer
   /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */
   jurisdiction?: string
 }

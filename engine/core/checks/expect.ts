@@ -17,7 +17,11 @@ import { env } from '../env/index.ts'
 import { blanked, blankedResponse, bypassFor, bypassNow, carrier, hasCarried, inBypass, twin } from './bypass.ts'
 import { ASKS, jittered, noteLimited, noteWithheld, pause, quietly, scanRun } from './scan-run.ts'
 
-const USER_AGENT = 'just-standards/0.1 (+https://github.com/justAnArthur/just-standards)'
+/** The name every request of the checker sends (env `STANDARDS_CHECKER`): a host lets it through, or keeps it out, by this text. */
+export const checker = () => env().STANDARDS_CHECKER
+
+/** A user agent that isn't the checker's own (a browser's, a crawler's), with the checker's name after it. */
+export const withChecker = (userAgent: string) => `${userAgent}; ${checker()}`
 
 const extraHeaders = new Map<string, Record<string, string>>()
 
@@ -186,19 +190,49 @@ export async function pageTurn(url: string) {
   }
 }
 
-/** The answers a host gives a client it won't serve: unauthorized, forbidden, rate limited. */
-const REFUSALS = new Set([401, 403, 429])
+/** The statuses hosts are known to refuse a client with: 454 and 455 from a shared host, 466 seen from one. */
+export const HOST_REFUSALS = new Set([401, 403, 429, 454, 455, 466])
+/** Refusals of ModSecurity and AWS WAF that a site's own code answers by mistake too: read as one only under the wide rule. */
+const WIDE_REFUSALS = new Set([405, 406])
 
-/** What a firewall (Vercel, Cloudflare) marked its own answer as, rather than the site's: `challenge`, `deny`, …; undefined for the site's. */
-export const mitigation = (headers?: Pick<Headers, 'get'>) => headers?.get('x-vercel-mitigated') ?? headers?.get('cf-mitigated') ?? undefined
+/** What a firewall (Vercel, Cloudflare, AWS WAF) marked its own answer as, rather than the site's: `challenge`, `deny`, …; undefined for the site's. */
+export const mitigation = (headers?: Pick<Headers, 'get'>) =>
+  headers?.get('x-vercel-mitigated') ?? headers?.get('cf-mitigated') ?? headers?.get('x-amzn-waf-action') ?? undefined
 
-/** An answer a firewall (Vercel, Cloudflare) marks as its challenge rather than the site's. */
-export const challengeMarked = (headers?: Pick<Headers, 'get'>) => [headers?.get('x-vercel-mitigated'), headers?.get('cf-mitigated')].includes('challenge')
-
-/** Which firewall marked the answer as its challenge: Vercel's or Cloudflare's; undefined for the site's own answer. */
+/** Which firewall marked the answer as its challenge; undefined for the site's own answer. */
 export function challengedBy(headers: Pick<Headers, 'get'>) {
   if (headers.get('x-vercel-mitigated') === 'challenge') return "Vercel's firewall"
   if (headers.get('cf-mitigated') === 'challenge') return 'Cloudflare'
+  if (['challenge', 'captcha'].includes(headers.get('x-amzn-waf-action') ?? '')) return 'AWS WAF'
+}
+
+/** An answer a firewall marks as its challenge rather than the site's, whatever its status. */
+export const challengeMarked = (headers?: Pick<Headers, 'get'>) => !!headers && challengedBy(headers) !== undefined
+
+/**
+ * Whether an answer is a refusal hosts are known to give: a firewall's marked challenge or HOST_REFUSALS, and with `wide`
+ * (see `answerOf`) 405 and 406. The guard's own refusal (its proxy's 403, marked REFUSED_HEADER) is never the host's.
+ */
+export function knownRefusal(status: number, headers?: Pick<Headers, 'get'>, wide = false) {
+  if (headers?.get(REFUSED_HEADER)) return false
+  return challengeMarked(headers) || HOST_REFUSALS.has(status) || (wide && WIDE_REFUSALS.has(status))
+}
+
+/** What an answer is: the guard's own refusal, the host's, a server that didn't serve, a page that isn't there, or a page. */
+export type Answer = 'guarded' | 'refused' | 'unavailable' | 'missing' | 'page'
+
+/**
+ * What `status` and `headers` come to; the one place that decides it. `wide` is for the home page, and for any answer of a
+ * site whose home page was refused: there every 4xx but 404 and 410, and any number over 599, is a refusal. On another
+ * page of a site that let the checker in, only a known refusal is, so that a broken link is still a finding.
+ */
+export function answerOf(status: number, headers?: Pick<Headers, 'get'>, { wide = false } = {}): Answer {
+  if (headers?.get(REFUSED_HEADER)) return 'guarded'
+  if (knownRefusal(status, headers, wide)) return 'refused'
+  const gone = status === 404 || status === 410
+  if (wide && !gone && ((status >= 400 && status < 500) || status > 599)) return 'refused'
+  if (status === 0 || (status >= 500 && status <= 599)) return 'unavailable'
+  return gone ? 'missing' : 'page'
 }
 
 /**
@@ -221,21 +255,30 @@ export function firewallOf(headers: Pick<Headers, 'get'>) {
 export const bypassed = (url: string) => !!headersFor(url)?.[CHECK_HEADER] || hasCarried(url) || hasCarried(local(url))
 
 /**
- * Whether the host refused the checker instead of answering for the page: a 401, 403 or 429, or an error its firewall
- * marks as a challenge (Vercel, Cloudflare). Nothing of the page was read, so a check can't say it is met or not met.
- * The guard's own refusal (its proxy's 403, marked REFUSED_HEADER) is the checker's, not the host's: never refused.
+ * Whether the host refused the checker instead of answering for the page (`answerOf`): nothing of the page was read, so a
+ * check can't say it is met or not met.
  */
-export function refused(status: number, headers?: Pick<Headers, 'get'>) {
-  if (headers?.get(REFUSED_HEADER)) return false
-  return REFUSALS.has(status) || (status >= 400 && challengeMarked(headers))
+export const refused = (status: number, headers?: Pick<Headers, 'get'>, wide = false) => answerOf(status, headers, { wide }) === 'refused'
+
+/**
+ * Whether `response`, the answer for `url` of the site whose home page is `home`, refuses the checker. A 4xx that only the
+ * home page is read that widely for counts once the home page itself is refused, which is then asked for.
+ */
+export async function refusedAt({ status, headers }: Pick<Response, 'status' | 'headers'>, url: string, home: string) {
+  if (refused(status, headers)) return true
+  if (!refused(status, headers, true)) return false
+  if (sameUrl(url, home)) return true
+  const door = await get(home)
+  await door.body?.cancel()
+  return refused(door.status, door.headers, true)
 }
 
 /**
- * A firewall turning the checker away for now, worth asking once more later: a 429, or a 403 marked as a challenge. A
- * plain 401 or 403 is refused too, but it is the host's final answer (a /.git or /.env a server denies): never asked again.
+ * A firewall turning the checker away for now, worth asking once more later: a 429, or a marked challenge. Any other
+ * refusal is the host's final answer (a /.git a server denies, a shared host's 466): never asked again.
  */
 export function turnedAway(response: Pick<Response, 'status' | 'headers'>) {
-  return response.status === 429 || (response.status === 403 && challengeMarked(response.headers))
+  return response.status === 429 || challengeMarked(response.headers)
 }
 
 /** How long to wait before asking again: the site's Retry-After (up to 30 s), else STANDARDS_RETRY_MS, jittered. */
@@ -600,7 +643,7 @@ async function send(target: string, init: RequestInit) {
         redirect: 'follow',
         ...request,
         ...(manual ? { redirect: 'manual' as const } : {}),
-        headers: { 'user-agent': USER_AGENT, ...extra, ...request.headers },
+        headers: { 'user-agent': checker(), ...extra, ...request.headers },
         signal,
         ...guard,
       }).catch(error => {

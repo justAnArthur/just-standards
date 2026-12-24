@@ -1,4 +1,5 @@
 import { aside, type Context, get, hostOf, type Outcome, pathOf, resolve, spread, whyUnanswered } from 'just-standards/sdk'
+import { refused } from 'just-standards/sdk/firewall'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 import { anchorsOf } from 'just-standards/sdk/site'
 
@@ -8,9 +9,6 @@ const CONCURRENCY = 6
 const MAX_HOPS = 1
 /** Google's crawlers follow up to 10 redirect hops: past them, or in a loop, the link leads nowhere. */
 const LOOP = 10
-/** Answers to a page behind a login, or a firewall's to the checker: the page may well be there for its visitors. */
-const GATED = [401, 403]
-
 /** What a scan didn't ask the site for, which had answered 429 and wanted a longer wait than the scan has. */
 const LIMITED = 429
 
@@ -18,6 +16,8 @@ interface Probe {
   url: string
   /** 0 without an answer; LIMITED also for a link the checker wasn't let ask for */
   status: number
+  /** refused by the host (a login, a firewall): the page may well be there for its visitors */
+  gated: boolean
   hops: string[]
 }
 
@@ -25,19 +25,20 @@ interface Probe {
  * HEAD, and GET when HEAD answers an error: some servers don't implement HEAD, or answer it differently. A link that wasn't
  * asked for is one of many: it is counted as rate-limited, and the others are judged (`aside`).
  */
-async function request(url: string): Promise<{ status: number; location: string | null }> {
+async function request(url: string): Promise<{ status: number; gated: boolean; location: string | null }> {
   try {
     const head = await aside(() => get(url, { method: 'HEAD', redirect: 'manual' }))
-    if (head.status < 400) return { status: head.status, location: head.headers.get('location') }
+    if (head.status < 400) return { status: head.status, gated: false, location: head.headers.get('location') }
   } catch {
     // HEAD failed or isn't allowed: try GET below
   }
   try {
     const response = await aside(() => get(url, { redirect: 'manual' }))
     await response.body?.cancel()
-    return { status: response.status, location: response.headers.get('location') }
+    const gated = response.status !== LIMITED && refused(response.status, response.headers)
+    return { status: response.status, gated, location: response.headers.get('location') }
   } catch (error) {
-    return { status: whyUnanswered(error) === 'refused' ? LIMITED : 0, location: null }
+    return { status: whyUnanswered(error) === 'refused' ? LIMITED : 0, gated: false, location: null }
   }
 }
 
@@ -50,11 +51,11 @@ async function probe(url: string): Promise<Probe> {
   const host = hostOf(url)
   let current = url
   for (;;) {
-    const { status, location } = await request(current)
-    if (status < 300 || status >= 400 || !location || hops.length >= LOOP) return { url, status, hops }
+    const { status, gated, location } = await request(current)
+    if (status < 300 || status >= 400 || !location || hops.length >= LOOP) return { url, status, gated, hops }
     current = new URL(location, current).href
     hops.push(current)
-    if (hostOf(current) !== host) return { url, status, hops }
+    if (hostOf(current) !== host) return { url, status, gated, hops }
   }
 }
 
@@ -88,10 +89,10 @@ const GONE = [404, 410]
  */
 async function softNotFound(base: string): Promise<{ problem?: string; unread?: { said: string; reason?: 'refused' | 'unavailable' } }> {
   const url = resolve(MISSING, base)
-  const { status, hops } = await probe(url)
+  const { status, gated, hops } = await probe(url)
   if (GONE.includes(status)) return {}
   if (status !== 200) {
-    const reason = status === LIMITED || GATED.includes(status) ? 'refused' : status >= 500 ? 'unavailable' : undefined
+    const reason = status === LIMITED || gated ? 'refused' : status >= 500 ? 'unavailable' : undefined
     return { unread: { said: status === LIMITED ? 'rate-limited (429)' : `${status || "didn't answer"}`, ...(reason ? { reason } : {}) } }
   }
   const after = hops.length ? ` after ${hops.length} redirects` : ''
@@ -117,12 +118,11 @@ export default async function internalLinks(ctx: Context): Promise<Outcome> {
   const origin = new URL(ctx.asset.url as string).origin
   const shown = (url: string) => (new URL(url).origin === origin ? pathOf(url) : url)
   const soft = await softNotFound(ctx.asset.url as string)
-  const gated = probes.filter(p => GATED.includes(p.status))
-  const problems = probes.flatMap(({ url, status, hops }) => {
+  const gated = probes.filter(p => p.gated)
+  const problems = probes.flatMap(({ url, status, gated, hops }) => {
     const source = `(on ${from.get(url)})`
     if (status === 0) return [`${shown(url)} didn't answer ${source}`]
-    if (status >= 400 && status !== LIMITED && !GATED.includes(status))
-      return [`${shown(url)} → ${status}${hops.length ? ` after ${hops.length} redirects` : ''} ${source}`]
+    if (status >= 400 && status !== LIMITED && !gated) return [`${shown(url)} → ${status}${hops.length ? ` after ${hops.length} redirects` : ''} ${source}`]
     if (hops.length >= LOOP) return [`${shown(url)} redirects ${LOOP} times or in a loop ${source}`]
     return []
   })

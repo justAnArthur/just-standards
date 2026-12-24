@@ -1,6 +1,7 @@
 import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { linksOf, PRIVACY, PRIVACY_HREF } from 'just-standards/sdk/links'
 import { legalLinksOf } from '../../language.ts'
+import { unreadReason } from 'just-standards/sdk/firewall'
 import {
   baselineOf,
   companyIds,
@@ -122,7 +123,7 @@ export default async function privacyPolicy({ asset }: Context): Promise<Outcome
   const pages = await crawl(asset.url)
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (home.status >= 400) return { state: 'error', ...unreadReason(home), evidence: `${home.url} answered ${home.status}` }
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',

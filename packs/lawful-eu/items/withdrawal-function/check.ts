@@ -2,6 +2,7 @@ import { type Context, crawl, type Outcome, pathOf, select } from 'just-standard
 import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { linksOf } from 'just-standards/sdk/links'
 import { salesSign } from '../../sells.ts'
+import { unreadReason } from 'just-standards/sdk/firewall'
 
 const SHOWN = 3
 
@@ -38,7 +39,7 @@ export default async function withdrawalFunction({ asset }: Context): Promise<Ou
   const pages = await crawl(asset.url)
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (home.status >= 400) return { state: 'error', ...unreadReason(home), evidence: `${home.url} answered ${home.status}` }
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',

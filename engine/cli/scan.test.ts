@@ -5,7 +5,7 @@ import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { loopback } from 'just-standards/sdk/testing/loopback'
-import { Basis, BUNDLED_PACKS, CouldntMeasureReason, loadPacks, SiteTiming } from '../core/workspace/index.ts'
+import { Basis, BUNDLED_PACKS, CouldntMeasureReason, HomeAnswer, loadPacks, SiteTiming } from '../core/workspace/index.ts'
 import type { Finding, ScanReport } from '../core/fix/index.ts'
 
 const CLI = join(import.meta.dir, 'standards.ts')
@@ -101,9 +101,16 @@ test('standards scan --json has the sample result’s structure and keeps its ru
     expect(CouldntMeasureReason.options).toContain(finding.reason!)
   }
   expect(scanned.findings.some(f => f.reason === 'budget')).toBe(true)
+  // `answer`, additive too: only where a check judged the home page's answer itself
+  for (const finding of scanned.findings) {
+    if (!('answer' in finding)) continue
+    expect(finding.item).toBe('ai-visibility/reachable')
+    expect(HomeAnswer.safeParse(finding.answer).success).toBe(true)
+  }
+  const additive = new Set(['reason', 'answer'])
   const result: ScanReport = {
     ...scanned,
-    findings: scanned.findings.map(finding => Object.fromEntries(Object.entries(finding).filter(([key]) => key !== 'reason')) as unknown as Finding),
+    findings: scanned.findings.map(finding => Object.fromEntries(Object.entries(finding).filter(([key]) => !additive.has(key))) as unknown as Finding),
   }
 
   // keys and types, as the sample has them

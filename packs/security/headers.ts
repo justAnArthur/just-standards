@@ -35,10 +35,10 @@ export async function sample({ asset }: Pick<Context, 'asset'>, { notFound = fal
   const first = pages[0]
   if (!first || first.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${first?.error ? ` (${first.error})` : ''}` }
   const blocked = pages.find(page => challenged(page))
-  if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
-  if (first.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${first.status}` }
-  const refusedHome = refusal(first)
-  if (refusedHome) return { state: 'error', evidence: `${pathOf(first.url)}: ${refusedHome}` }
+  if (blocked) return { state: 'error', reason: 'refused', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
+  const refusedHome = refusal(first, true)
+  if (refusedHome) return { state: 'error', reason: 'refused', evidence: `${pathOf(first.url)}: ${refusedHome}` }
+  if (first.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${asset.url} answered ${first.status}` }
   // A page that redirects to another host (a sign-in at accounts.<brand>.com, a partner) ends on that host's response:
   // its headers are that site's, not this one's.
   const own = ownHosts(asset.url)
@@ -70,12 +70,12 @@ export async function home({ asset }: Pick<Context, 'asset'>): Promise<Served | 
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
-  const blocked = refusal(response)
+  const blocked = refusal(response, true)
   if (blocked) {
     await response.body?.cancel()
-    return { state: 'error', evidence: `${asset.url}: ${blocked}` }
+    return { state: 'error', reason: 'refused', evidence: `${asset.url}: ${blocked}` }
   }
-  if (response.status >= 500) return { state: 'error', evidence: `${asset.url} answered ${response.status}` }
+  if (response.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${asset.url} answered ${response.status}` }
   const url = response.url || asset.url
   return { url, path: pathOf(url), status: response.status, headers: response.headers, html: await response.text() }
 }

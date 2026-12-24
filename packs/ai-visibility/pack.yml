@@ -1,5 +1,5 @@
 id: ai-visibility
-version: 16
+version: 17
 title: AI visibility
 description: What AI assistants and their crawlers need to find, read and quote a site correctly; the site is built for search and AI alike.
 kind: outcome
@@ -15,6 +15,10 @@ items:
   # content
   - answers
 changelog:
+  - version: 17
+    date: 2026-12-24
+    change: [tightened, fixed-false-positive]
+    notes: "reachable v2 (tightened): a home page that answers both readers an error no host is known to refuse with (400, 402, 404, 451, a server error) is not met, as broken for visitors; before, it was couldn't measure. The finding carries `answer`: the status, and whether it is a known refusal (401, 403, 405, 406, 429, 454, 455, 466 or a firewall's challenge). server-rendered no longer asks for the home page as Googlebot and GPTBot and no longer remarks on what they get; its verdicts are unchanged."
   - version: 16
     date: 2026-12-16
     change: tightened

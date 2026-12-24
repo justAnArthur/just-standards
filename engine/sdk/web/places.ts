@@ -423,7 +423,7 @@ export function survey(ctx: Context): Promise<Survey | undefined> {
 
 async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefined> {
   const home = await page(url)
-  if (home.status !== 200 || !home.html) return undefined
+  if (home.status !== 200 || !home.html || refused(home.status, home.headers, true)) return undefined
   const host = hostOf(home.final)
   const homeLinks = await linksOf(home.html, home.final)
   // on a preview, the sitemap and the JSON-LD name production URLs: they are read from the preview
@@ -539,6 +539,7 @@ export async function unreachable(ctx: Context) {
   const home = await page(ctx.asset.url as string)
   const why = home.status === 0 ? 'did not respond' : home.status === 200 ? 'answered 200 without HTML' : `answered ${home.status}`
   // an error status is the site's: a refusal, or a page it didn't serve; no answer or no HTML can't be told apart here
-  const reason = home.status === 0 || home.status === 200 ? undefined : refused(home.status, home.headers) ? ('refused' as const) : ('unavailable' as const)
+  const shut = refused(home.status, home.headers, true)
+  const reason = shut ? ('refused' as const) : home.status === 0 || home.status === 200 ? undefined : ('unavailable' as const)
   return { state: 'error' as const, ...(reason ? { reason } : {}), evidence: `${ctx.asset.url} ${why}` }
 }

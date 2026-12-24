@@ -16,7 +16,9 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   on every other finding and when the cause is unknown, so a v1 reader that ignores unknown keys keeps working. Hosts read it
   instead of the evidence's wording. `CouldntMeasureReason` in `just-standards/schema` is its zod enum:
   - `budget`: an AI-judged item paused because the AI budget is spent; the checker's limit, not the site.
-  - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot challenge,
+  - `refused`: the host refused the checker instead of answering for the page: a 401, 403, 429, 454, 455 or 466, a firewall's
+    bot challenge, on the home page (or on any page once the home page was refused) any other 4xx but 404 and 410 or a number
+    over 599,
     or a deployment behind Vercel's sign-in.
   - `unavailable`: the site didn't serve the page: no answer to a request (a network error, a timeout, a name that doesn't
     exist, endless redirects), a server error (5xx), or another error status that isn't a refusal.
@@ -29,6 +31,11 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
   No reason is given for the checker's own private-address guard refusing a request, a temporary failure of our resolver, or
   a page that never loaded for a cause the engine can't tell. A host that validates strictly (unknown keys refused) adds the
   optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
+- `answer` (additive to v1, optional): only on a finding whose check judged the home page's answer itself
+  (`ai-visibility/reachable`): `{ status, refusal }`, the HTTP status the host answered, and whether that is a refusal hosts are
+  known to give (401, 403, 405, 406, 429, 454, 455, 466 or a firewall's challenge) rather than the site's own error. Absent on
+  every other finding, so a v1 reader that ignores unknown keys keeps working. A host that validates strictly (unknown keys
+  refused) adds the optional key before it upgrades to an engine that emits it (engine/sdk/CHANGELOG.md).
 - `site_timing` (additive to v1, optional): how the site answered the scan, as the scan timed it, so a host can tell a slow
   site, or one that stopped answering, from the scan's own time limit when it ran out. `requests`: the checker's own
   requests to the scanned page's host, `answered` with their `median_ms` from sending to the response's headers (never the

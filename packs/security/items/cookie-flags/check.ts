@@ -1,5 +1,5 @@
 import { type Context, crawl, get, hostOf, type Outcome, pathOf, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { challenged, unreadReason } from 'just-standards/sdk/firewall'
 import { PAGES } from '../../headers.ts'
 
 const SHOWN = 5
@@ -123,8 +123,8 @@ export default async function cookieFlags({ asset }: Context): Promise<Outcome> 
   const first = pages[0]
   if (!first || first.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${first?.error ? ` (${first.error})` : ''}` }
   const blocked = pages.find(page => challenged(page))
-  if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
-  if (first.status >= 400) return { state: 'error', evidence: `${first.url} answered ${first.status}` }
+  if (blocked) return { state: 'error', reason: 'refused', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
+  if (first.status >= 400) return { state: 'error', ...unreadReason(first), evidence: `${first.url} answered ${first.status}` }
 
   // where each header came from: the page's own answer, every hop when it was redirected
   const sets: { header: string; where: string }[] = []

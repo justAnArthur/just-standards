@@ -1,5 +1,8 @@
 // Results of several scans joined into one valid v1 result: each item's newest, with its own date.
 import { describe, expect, test } from 'bun:test'
+import { z } from 'zod'
+import { Area, Basis, CouldntMeasureReason, HomeAnswer, Severity } from 'just-standards/schema'
+import sample from '../../contract/sample-result.json'
 import { assemble, Coverage, coveredBy, type Finding, type FindingState, JoinError, joinResults as joinAt, type ScanReport } from './index.ts'
 
 /** Every scan of these tests is past. */
@@ -266,4 +269,38 @@ test('a host without Bun can import it', async () => {
   expect(built.success).toBe(true)
   const code = await built.outputs[0]!.text()
   expect(code).not.toMatch(/\bBun\.|node:fs|node:child_process/)
+})
+
+describe('a finding with `answer`, additive to v1', () => {
+  /** A finding as a host that refuses unknown keys wrote v1 down before `answer`. */
+  const frozen = z.strictObject({
+    item: z.string(),
+    title: z.string(),
+    area: Area,
+    severity: Severity,
+    state: z.enum(['met', 'not_met', 'manual', 'couldnt_measure']),
+    evidence: z.string(),
+    reason: CouldntMeasureReason.optional(),
+    basis: Basis,
+    checked_at: z.string(),
+    fix_prompt: z.string().optional(),
+  })
+  const answer = { status: 400, refusal: false }
+  const carrying = { ...sample.findings[0]!, answer }
+
+  test('is taken by a reader that ignores keys it does not know', () => {
+    expect(z.looseObject(frozen.shape).safeParse(carrying).success).toBe(true)
+  })
+
+  test('is refused by the frozen strict shape until that adds the key', () => {
+    expect(frozen.safeParse(sample.findings[0]).success).toBe(true)
+    expect(frozen.safeParse(carrying).error?.issues).toMatchObject([{ code: 'unrecognized_keys', keys: ['answer'] }])
+    expect(frozen.extend({ answer: HomeAnswer.optional() }).safeParse(carrying).success).toBe(true)
+  })
+
+  test('stays on the finding through a join', () => {
+    const scan = scanned({ at: '2026-12-16', checked: { a: 'not_met' }, rest: {} })
+    const joined = joinResults([{ ...scan, findings: scan.findings.map(finding => ({ ...finding, answer })) }])
+    expect(joined.findings.map(finding => finding.answer)).toEqual([answer])
+  })
 })

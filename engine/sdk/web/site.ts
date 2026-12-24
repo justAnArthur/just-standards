@@ -1,7 +1,7 @@
 // What checks of a website share: its home page, the links and images of a page, and short evidence.
-import { type Context, decode, get, hostOf, reasonOf, refused, whyUnanswered } from '../../core/checks/index.ts'
+import { type Context, decode, get, hostOf, reasonOf, whyUnanswered } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
-import { challenged } from './firewall.ts'
+import { challenged, refusal } from './firewall.ts'
 
 /**
  * The asset's home page, answering 200; else the error to return: no url, no answer, the host's firewall, or another
@@ -16,10 +16,22 @@ export async function homePage({ asset }: Pick<Context, 'asset'>, init: RequestI
   } catch (error) {
     return { state: 'error', ...reasonOf(whyUnanswered(error)), evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
-  if (response.status === 200) return response
+  const turnedAway = refusal(response, true)
+  if (response.status === 200 && !turnedAway) return response
   await response.body?.cancel()
-  const turnedAway = challenged(response) !== undefined || refused(response.status, response.headers)
-  return { state: 'error', reason: turnedAway ? 'refused' : 'unavailable', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
+  return {
+    state: 'error',
+    reason: turnedAway ? 'refused' : 'unavailable',
+    evidence: challenged(response) ?? `${asset.url} answered ${response.status}`,
+  }
+}
+
+/** The error for a check that found no page to read at the asset's home: `homePage`'s, with why where the answer says. */
+export async function unreadHome(ctx: Pick<Context, 'asset'>): Promise<Outcome> {
+  const home = await homePage(ctx)
+  if (!(home instanceof Response)) return home
+  await home.body?.cancel()
+  return { state: 'error', evidence: `${ctx.asset.url} did not serve its home page` }
 }
 
 /**

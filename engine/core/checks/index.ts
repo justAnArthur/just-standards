@@ -27,15 +27,21 @@ export { type DirectVersion, directVersions, LINKED } from '../install/index.ts'
 export { PrivateAddressError } from './web/index.ts'
 export {
   alias,
+  answerOf,
   authorize,
   bypassed,
   challengeMarked,
   challengedBy,
   CHECK_HEADER,
   checkedSite,
+  checker,
   firewallOf,
   get,
   headersFor,
+  HOST_REFUSALS,
+  knownRefusal,
+  refusedAt,
+  withChecker,
   isPreview,
   local,
   mitigation,
@@ -48,6 +54,7 @@ export {
   refusedByTheGuard,
   whyUnanswered,
 } from './expect.ts'
+export type { Answer } from './expect.ts'
 export { ai, cleanEnv, closeBrowser, http, lookup, readable, remoteFile, remoteFiles, runCheck } from './kinds/index.ts'
 export type { DnsType } from './kinds/index.ts'
 export {

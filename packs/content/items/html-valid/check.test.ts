@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { Context } from 'just-standards/sdk'
+import { type Context, withChecker } from 'just-standards/sdk'
 import { spaced } from 'just-standards/sdk/exec'
 import { setEnv } from 'just-standards/sdk/testing/repo'
 import htmlValid, { localChecker } from './check.ts'
@@ -73,7 +73,7 @@ test('errors on the home page and the sampled pages fail, named by path and line
   })
   expect(posted).toHaveLength(3)
   expect(posted[0]!.type).toBe('text/html; charset=utf-8')
-  expect(posted[0]!.agent).toStartWith('just-standards/')
+  expect(posted[0]!.agent).toBe(withChecker('html-valid (one page a second at most)'))
 })
 
 test('valid pages pass; a sampled page that does not answer is named, not validated', async () => {
@@ -86,7 +86,7 @@ test('a home page behind a rate limit, or a checker that is down, is an error', 
   const limited = site({ '/': page('<p>ok</p>') }, { '/': 429 })
   const fine = site({ '/': page('<p>ok</p>') })
   servers.push(limited, fine)
-  expect(await check(limited.url.origin)).toEqual({ state: 'error', evidence: 'the host answered 429 (rate limited) instead of the page' })
+  expect(await check(limited.url.origin)).toEqual({ state: 'error', reason: 'refused', evidence: 'the host answered 429 (rate limited) instead of the page' })
   process.env.STANDARDS_NU_URL = 'http://127.0.0.1:1/nu/'
   const down = await check(fine.url.origin)
   process.env.STANDARDS_NU_URL = `${nu.url.origin}/nu/`

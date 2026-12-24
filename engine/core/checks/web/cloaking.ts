@@ -1,5 +1,5 @@
 import type { CouldntMeasureReason, Crawler } from '../../workspace/index.ts'
-import { get, mitigation, refused } from '../expect.ts'
+import { get, mitigation, refused, withChecker } from '../expect.ts'
 import { select } from './html.ts'
 import { normalize, visibleText } from './text.ts'
 
@@ -46,7 +46,7 @@ async function snapshot(url: string, userAgent: string): Promise<Snapshot | stri
   let response: Response
   try {
     // a request of its own: the two answers are compared, so neither may be one a check got minutes ago
-    response = await get(url, { headers: { 'user-agent': userAgent }, cache: 'no-store' })
+    response = await get(url, { headers: { 'user-agent': withChecker(userAgent) }, cache: 'no-store' })
   } catch (error) {
     return `did not respond (${(error as Error).message})`
   }
@@ -89,7 +89,7 @@ export async function sameForUa(crawlers: Crawler[], url: string) {
   const browser = await snapshot(url, BROWSER_UA)
   if (typeof browser === 'string') return `${url} ${browser}`
   // A firewall that turns the checker's browser away leaves nothing to compare with.
-  if (browser.challenged || refused(browser.status))
+  if (browser.challenged || refused(browser.status, undefined, true))
     throw new Unverifiable(`${url} answered a browser ${browser.status}: the host's firewall turned the checker away`, 'refused')
   for (const crawler of crawlers) {
     const bot = await snapshot(url, CRAWLER_UA[crawler])

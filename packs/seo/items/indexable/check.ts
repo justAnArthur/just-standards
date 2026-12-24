@@ -1,4 +1,4 @@
-import { type Context, get, isPreview, type Outcome, type Page, pathOf, select } from 'just-standards/sdk'
+import { type Context, get, isPreview, type Outcome, type Page, pathOf, select, withChecker } from 'just-standards/sdk'
 import { challenged } from 'just-standards/sdk/firewall'
 import { htmlPages, isHome, pool, some } from 'just-standards/sdk/seo'
 
@@ -44,7 +44,7 @@ async function noindexOf(url: string, html: string, headers: Headers) {
  */
 async function asGooglebot(page: Page) {
   try {
-    const response = await get(page.final, { headers: { 'user-agent': GOOGLEBOT } })
+    const response = await get(page.final, { headers: { 'user-agent': withChecker(GOOGLEBOT) } })
     if (response.status !== 200 || challenged(response)) {
       await response.body?.cancel()
       return undefined

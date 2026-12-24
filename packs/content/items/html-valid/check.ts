@@ -1,15 +1,14 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Context, crawl, env, get, type Outcome, type Page, pathOf, which } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { type Context, crawl, env, get, type Outcome, type Page, pathOf, which, withChecker } from 'just-standards/sdk'
+import { challenged, unreadReason } from 'just-standards/sdk/firewall'
 import { short } from 'just-standards/sdk/site'
 import { exec, listed, spaced } from 'just-standards/sdk/exec'
 
 /** The home page and five pages of the crawl: half from the sitemap, half found by following links. */
 const PAGES = 6
 const SHOWN = 5
-const USER_AGENT = 'just-standards/0.1 html-valid (+https://github.com/justAnArthur/just-standards; one page a second at most)'
 const LOCAL_TIMEOUT_MS = 120_000
 const nuUrl = () => env().STANDARDS_NU_URL
 /** The public checker asks for no excessive load: one request a second at most, from the whole process. */
@@ -48,7 +47,7 @@ async function post(html: string) {
   return get(url.href, {
     method: 'POST',
     body: html,
-    headers: { 'content-type': 'text/html; charset=utf-8', 'user-agent': USER_AGENT, 'accept-encoding': 'gzip' },
+    headers: { 'content-type': 'text/html; charset=utf-8', 'user-agent': withChecker('html-valid (one page a second at most)'), 'accept-encoding': 'gzip' },
   })
 }
 
@@ -121,10 +120,11 @@ export default async function htmlValid({ asset }: Context): Promise<Outcome> {
   const crawled = await crawl(asset.url, PAGES)
   const [home] = crawled
   const blocked = home && challenged(home)
-  if (blocked) return { state: 'error', evidence: blocked }
+  if (blocked) return { state: 'error', reason: 'refused', evidence: blocked }
   if (!home || home.error || home.status !== 200 || !home.html) {
     return {
       state: 'error',
+      ...(home?.status ? unreadReason(home) : {}),
       evidence: `the home page could not be read (${home?.error ?? `${home?.status}, ${home?.html ? 'HTML' : 'not HTML'}`}); nothing was validated`,
     }
   }

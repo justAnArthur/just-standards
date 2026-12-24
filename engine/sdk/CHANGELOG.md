@@ -2,7 +2,36 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
-## 0.16.0 (not released yet)
+## 0.16.1 (not released yet)
+
+A host that refuses the checker is not measured, and every request names the checker.
+
+### For people who run it themselves
+
+The checker now sends the name `just-standards (+https://github.com/justAnArthur/just-standards/blob/main/CHECKER.md)`: a plain
+request sends it alone, a browser's, a crawler's or a phone's user agent carries it after its own. Set your own with
+`STANDARDS_CHECKER`. A site whose home page refuses the checker (any 4xx but 404 and 410, or a firewall's challenge) now gets
+"couldn't measure" instead of "not met", and the checks that need a page never pass on zero pages read.
+
+### For hosts
+
+- **A finding in the v1 scan result gains an optional `answer` key**, `{ status, refusal }`, on `ai-visibility/reachable` only
+  (engine/contract/sample-result.md). Upgrade step: a strict reader adds `answer: HomeAnswer.optional()` (from
+  `just-standards/schema`) to a finding before it takes this version. `Outcome.answer` and `Result.answer` are new too.
+- **`reachable` is not met for a home page that answers an error no host is known to refuse with** (400, 402, 404, 451, a
+  server error), where it was couldn't measure before.
+
+### For pack authors
+
+- `just-standards/sdk`: `checker()`, the name the checker sends, and `withChecker(userAgent)`. Send a user agent of your own
+  through `withChecker`.
+- `just-standards/sdk/firewall`: `answerOf` (what a status and headers come to), `knownRefusal` and `HOST_REFUSALS`,
+  `refusedAt` and `refusalAt` (an answer for a file of a site, read more widely once its home page was refused) and
+  `unreadReason`. `refused` and `refusal` take `wide`, for the home page. A refusal now includes 454, 455, 466, AWS WAF's
+  challenge and a firewall's marked challenge at any status; a 466 is never asked again.
+- `just-standards/sdk/site`: `unreadHome(ctx)`, the error of a check that found no home page to read.
+- `htmlPages` is an error when no page was read, never an empty list.
+
 
 ### For hosts
 

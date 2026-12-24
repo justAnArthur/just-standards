@@ -27,7 +27,7 @@ export default async function unknownLocale(ctx: Context): Promise<Outcome> {
     }
     await response.body?.cancel()
     const blocked = challenged(response)
-    if (blocked) return { state: 'error', evidence: `${path}: ${blocked}` }
+    if (blocked) return { state: 'error', reason: 'refused', evidence: `${path}: ${blocked}` }
     const where = response.url && response.url !== url ? ` (redirected to ${new URL(response.url).pathname})` : ''
     answers.push(`${path} ${response.status}`)
     if (response.status === 404 || response.status === 410) continue

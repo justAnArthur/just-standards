@@ -1,5 +1,5 @@
 id: canonical-host
-version: 4
+version: 5
 title: One canonical host, the others redirect to it
 label: canonical host
 why: a site that answers on both www and the bare domain, or on http://, splits its ranking and its share counts between copies until search engines pick one, and a host that doesn't answer loses everyone who types it. Search engines pick a canonical themselves when a site gives none, so this is a should; a temporary redirect or a chain that still lands on the site is reported to improve

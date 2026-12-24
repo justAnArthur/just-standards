@@ -3,6 +3,7 @@ import { htmlOf, linksOf, pathOf, PRIVACY, TERMS, TERMS_HREF } from 'just-standa
 import { baselineOf, type LegalPage, type Lexicon, matchIn, readLanguage, readLegalPage, reads, rendersInBrowser } from 'just-standards/sdk/legal'
 import { legalLinksOf } from '../../language.ts'
 import { salesSign } from '../../sells.ts'
+import { unreadHome } from 'just-standards/sdk/site'
 
 export { salesSign }
 
@@ -92,7 +93,7 @@ export function termsGaps(page: Extract<LegalPage, { text: string }>, lang: stri
 export default async function terms({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const home = await htmlOf(asset.url)
-  if (!home) return { state: 'error', evidence: `${asset.url} did not answer 200` }
+  if (!home) return unreadHome({ asset })
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',

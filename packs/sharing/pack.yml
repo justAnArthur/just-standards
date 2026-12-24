@@ -1,5 +1,5 @@
 id: sharing
-version: 9
+version: 10
 title: Sharing
 description: What a link to any page of the site shows when someone shares it on LinkedIn, Facebook, X, Slack, WhatsApp or iMessage, checked on a crawl of the site.
 kind: outcome
@@ -12,6 +12,10 @@ items:
   # tags
   - og-tags
 changelog:
+  - version: 10
+    date: 2026-12-24
+    change: fixed-false-positive
+    notes: "A share image the host refused the checker (429, 454, 455, 466 too, not 401 and 403 alone) is one it couldn't read, never a broken image."
   - version: 9
     date: 2026-12-12
     change: tightened

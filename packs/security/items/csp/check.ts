@@ -80,6 +80,13 @@ export default async function csp(ctx: Context): Promise<Outcome> {
   const responses = await sample(ctx)
   if (isOutcome(responses)) return responses
   const pages = responses.filter(response => response.html && response.status < 400)
+  // no page to read a policy from is no pass
+  if (!pages.length)
+    return {
+      state: 'error',
+      reason: 'prerequisite',
+      evidence: `no HTML page to read: ${responses.map(response => `${response.path} (${response.status})`).join(', ')}`,
+    }
   const byProblem = new Map<string, string[]>()
   for (const page of pages) {
     const problem = pageProblem(page)

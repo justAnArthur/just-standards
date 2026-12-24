@@ -1,5 +1,5 @@
 id: seo
-version: 13
+version: 14
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -26,6 +26,10 @@ items:
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 14
+    date: 2026-12-24
+    change: fixed-false-positive
+    notes: "A host that refuses the checker (401, 403, 429, 454, 455, 466 or a firewall's challenge; on the home page any 4xx but 404 and 410) has not shown the page, so it is couldn't measure, never not met. robots, sitemap and canonical-host read a refusal so (a robots.txt, a sitemap or a sitemap URL the host refused is not judged, and canonical-host with a home page answering a server error is couldn't measure)."
   - version: 13
     date: 2026-12-16
     change: [fixed-false-positive, tightened]

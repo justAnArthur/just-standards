@@ -1,4 +1,4 @@
-import { reasonOf, refused, sameUrl } from '../expect.ts'
+import { answerOf, reasonOf, refused, sameUrl } from '../expect.ts'
 import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, sitemapUrls, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
@@ -32,9 +32,10 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
   const home = pages[0]
   if (!home || home.status === 0)
     return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${home.url} answered ${home.status}` }
-  if (refused(home.status, home.headers))
+  const answer = answerOf(home.status, home.headers, { wide: true })
+  if (answer === 'refused')
     return { state: 'error', reason: 'refused', evidence: `${home.url} answered ${home.status}: the host refused the checker, so no page was read` }
+  if (answer === 'unavailable') return { state: 'error', reason: 'unavailable', evidence: `${home.url} answered ${home.status}` }
 
   const failures: string[] = []
   // a page that refused the checker wasn't read: it leaves the sample, named in the evidence, and fails nothing
@@ -90,6 +91,9 @@ export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise
     ? `; ${named.join(', ')}${refusing.length > SHOWN ? ` and ${refusing.length - SHOWN} more` : ''} refused the checker, not read`
     : ''
   const sample = `${html.length} pages (the home page, ${fromSitemap} from the sitemap${linked ? `, ${linked} found by links` : ''}${unread})`
+  // no page to hold to the expectations is no pass
+  if (failures.length === 0 && html.length === 0)
+    return { state: 'error', reason: refusing.length ? 'refused' : 'prerequisite', evidence: `no HTML page to check: ${sample}` }
   if (failures.length === 0) return { state: 'pass', evidence: sample }
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
   return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${sample})` }

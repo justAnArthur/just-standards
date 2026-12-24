@@ -1,7 +1,7 @@
 import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
 import { reachable } from 'just-standards/sdk/links'
 import { askAbout, findPages } from 'just-standards/sdk/pages'
-import { short, some } from 'just-standards/sdk/site'
+import { short, some, unreadHome } from 'just-standards/sdk/site'
 import { jsonLdNodes, nodesOfType, propertyText, shownOn, visibleText } from 'just-standards/sdk/text'
 
 /** Where a site answers its customers' questions: the home page, the FAQ, the (rental) terms and the pricing page. */
@@ -38,7 +38,7 @@ export async function unshownAnswers(html: string) {
 export default async function answers(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const pages = await pagesFor(ctx.asset.url)
-  if (!pages) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
+  if (!pages) return unreadHome(ctx)
   const problems: string[] = []
   for (const url of pages) {
     const html = await get(url).then(

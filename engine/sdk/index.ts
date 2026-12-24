@@ -20,6 +20,8 @@ export { BROWSER_UA, CRAWLER_UA, sameForUa } from '../core/checks/index.ts'
 export type { Page } from '../core/checks/index.ts'
 export { installDeps, managerOf } from '../core/checks/index.ts'
 export { get, local, sameUrl, timed, whyUnanswered } from '../core/checks/index.ts'
+/** The name the checker's requests send, and a browser's or crawler's user agent with it after. */
+export { checker, withChecker } from '../core/checks/index.ts'
 /**
  * Runs reads the check can do without, such as one link of many: in a scan, one the site had refused throws
  * (`whyUnanswered` says `refused`) without making the whole check `refused`. Say in the evidence what wasn't read.

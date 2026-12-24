@@ -1,5 +1,6 @@
-import { type Context, get, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { type Context, get, type Outcome, pathOf, select, withChecker } from 'just-standards/sdk'
 import { htmlPages, some } from 'just-standards/sdk/seo'
+import { refused } from 'just-standards/sdk/firewall'
 
 /** A phone's browser: a site that serves phones their own HTML (dynamic serving) is read as a phone gets it. */
 const PHONE = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
@@ -29,16 +30,18 @@ export default async function viewport(ctx: Context): Promise<Outcome> {
   const unread: string[] = []
   const broken: string[] = []
   let read = 0
+  let refusedSome = false
   for (const page of pages) {
     const path = pathOf(page.url)
     if (page.status !== 200) {
       broken.push(`${path} (${page.status})`)
       continue
     }
-    const response = await get(page.final, { headers: { 'user-agent': PHONE } })
+    const response = await get(page.final, { headers: { 'user-agent': withChecker(PHONE) } })
     if (response.status !== 200) {
       await response.body?.cancel()
       unread.push(`${path} (${response.status} to a phone)`)
+      refusedSome ||= refused(response.status, response.headers)
       continue
     }
     read++
@@ -54,6 +57,11 @@ export default async function viewport(ctx: Context): Promise<Outcome> {
   const sample = `${read} pages read as a phone${skipped}`
   // what was read and found wrong stands; a pass has to cover every page, so one the phone couldn't read leaves it open
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 5)} (${sample})` }
-  if (unread.length) return { state: 'error', evidence: `${unread.length} of ${pages.length} pages couldn't be read as a phone (${sample})` }
+  if (unread.length)
+    return {
+      state: 'error',
+      ...(refusedSome ? { reason: 'refused' as const } : {}),
+      evidence: `${unread.length} of ${pages.length} pages couldn't be read as a phone (${sample})`,
+    }
   return { state: 'pass', evidence: `every page has width=device-width and lets the visitor zoom (${sample})` }
 }

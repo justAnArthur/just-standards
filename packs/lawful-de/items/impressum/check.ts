@@ -2,6 +2,7 @@ import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standar
 import { linksOf } from 'just-standards/sdk/links'
 import { visibleText } from 'just-standards/sdk/text'
 import { baselineOf, emailsOf, legalNames, type LegalPage, readLegalPage, rendersInBrowser, validVat } from 'just-standards/sdk/legal'
+import { unreadReason } from 'just-standards/sdk/firewall'
 
 const SHOWN = 3
 /** How a link to the imprint is labelled, or its path: Impressum, Imprint, Anbieterkennzeichnung, Legal notice. */
@@ -50,7 +51,7 @@ export default async function impressum({ asset }: Context): Promise<Outcome> {
   const pages = await crawl(asset.url)
   const home = pages[0]
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (home.status >= 400) return { state: 'error', ...unreadReason(home), evidence: `${home.url} answered ${home.status}` }
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',

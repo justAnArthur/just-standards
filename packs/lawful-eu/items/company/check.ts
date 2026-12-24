@@ -2,6 +2,7 @@ import { ai, type Context, type Outcome } from 'just-standards/sdk'
 import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
 import { companyIds, emailsOf, legalNameBefore, legalNames, publicBody, rendersInBrowser, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
+import { unreadHome } from 'just-standards/sdk/site'
 
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
@@ -157,7 +158,7 @@ export const factsBlock = (facts: Facts) => `\`\`\`json\n${JSON.stringify(facts,
 export default async function companyIdentity(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const urls = await pagesFor(ctx.asset.url)
-  if (!urls) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
+  if (!urls) return unreadHome(ctx)
   const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
   const home = pages[0]?.html ?? ''
   // Art. 5 binds providers of information society services, services normally provided for remuneration (Art. 2(a),
