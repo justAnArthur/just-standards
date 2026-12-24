@@ -187,14 +187,3 @@ export async function review(ws: Workspace, record: RunRecord, options: ReviewOp
   if (!written.success) return { ...failed(`the reviewer gave no verdict${tail ? `: ${tail.slice(-200)}` : ''}`), cost_usd: cost }
   return { attempt, model, ...written.data, sha: head, at: at(), cost_usd: cost }
 }
-
-/** The message that sends a rejected fix back to its worker: the reviewer's reasons, once. */
-export function rejectedBack(review: Review) {
-  return [
-    `An independent reviewer rejected the change (attempt ${review.attempt}). The check passes, but the change has to be a real solution. Its reasons:`,
-    '',
-    ...review.reasons.map(reason => `- ${reason.rule}${reason.file ? ` in \`${reason.file}${reason.line ? `:${reason.line}` : ''}\`` : ''}: ${reason.why}`),
-    '',
-    'Fix it on the same branch, push, wait for the checks, and call `finish` again with the same PR URL. This is the last attempt: a second reject turns the pull request into a proposal for a person. If the right fix is not yours to make (another layer owns it), call `propose` instead.',
-  ].join('\n')
-}

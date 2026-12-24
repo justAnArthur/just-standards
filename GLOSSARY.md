@@ -118,6 +118,10 @@ _Avoid_: agent, bot, runner
 A **Worker** fixing failing **Cells** of one **Asset** in its own worktree, ending in a pull request.
 _Avoid_: job, task, fix
 
+**Fix target**:
+What a **Fix run** changes, as the engine handles it: where its files come from, how its change is delivered and what is left at the end. Today an **Asset**'s repo. In the code only; it never means the asset itself.
+_Avoid_: target (for an **Asset**), destination
+
 **Review**:
 An independent Claude Code process's verdict on a **Fix run**'s diff, against each **Item**'s rubric: accept or reject, with reasons.
 _Avoid_: approval, QA, check

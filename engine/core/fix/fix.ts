@@ -2,25 +2,15 @@ import { existsSync } from 'node:fs'
 import { mkdir, unlink } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { blockersOf, type Cell, cellsOf, cleanEnv, installDeps, managerOf, readResults } from '../checks/index.ts'
-import { ghBin, lines, run, RunError } from '../shell/index.ts'
-import {
-  type Business,
-  expandHome,
-  type ProposalRef,
-  resolveKey,
-  type Result as CheckResult,
-  type Review,
-  type RunRecord,
-  type Worker,
-  type Workspace,
-} from '../workspace/index.ts'
+import { blockersOf, type Cell, cellsOf, cleanEnv, readResults } from '../checks/index.ts'
+import { lines, run, RunError } from '../shell/index.ts'
+import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
-import { rejectedBack, review } from './review.ts'
+import { review } from './review.ts'
 import { fixPrompt } from './prompt.ts'
-import { labelPr } from './labels.ts'
-import { hasPreviews } from './preview.ts'
-import { createWorktree, previewOf, readRecord, runsDir, writeRecord } from './runs.ts'
+import { readRecord, runsDir, writeRecord } from './runs.ts'
+import { type Delivered, stillFails } from './target.ts'
+import { targetOf } from './targetOf.ts'
 import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
@@ -49,20 +39,12 @@ interface Result {
 }
 
 const KILL_AFTER_MS = 5000
-const PR_URL = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/g
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
-/** What every run needs besides the worker's own rules: its tools, and reading its PR's checks and their logs. */
-const RUN_TOOLS = [toolName('finish'), toolName('context'), toolName('propose'), 'Bash(gh pr checks *)', 'Bash(gh run view *)']
+/** What every run needs besides the worker's own rules and its target's. */
+const RUN_TOOLS = [toolName('finish'), toolName('context'), toolName('propose')]
 /** Refused in a proposal run: it changes nothing, commits nothing and opens no PR. */
 const EDIT_TOOLS = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'Bash(git commit *)', 'Bash(git push *)', 'Bash(git apply *)', 'Bash(gh pr create *)']
-
-/** A proposal run's worktree and branch, once it is over: nothing in them to keep. */
-async function removeWorktree(checkout: string, worktree: string, branch: string) {
-  await run(['git', 'worktree', 'remove', '--force', worktree], checkout)
-  await run(['git', 'worktree', 'prune'], checkout)
-  await run(['git', 'branch', '-D', '--end-of-options', branch], checkout)
-}
 
 /**
  * Claude Code settings for a fix run: a PreToolUse hook that refuses edits, commits, pushes and PRs until the run's
@@ -141,23 +123,6 @@ function env(worker: Worker) {
   return profile === join(homedir(), '.claude') ? cleanEnv() : { ...cleanEnv(), CLAUDE_CONFIG_DIR: profile }
 }
 
-async function findPr(text: string, branch: string, worktree: string): Promise<RunRecord['pr']> {
-  const url = [...text.matchAll(PR_URL)].at(-1)
-  if (url) return { url: url[0], number: Number(url[1]), state: 'open' }
-  try {
-    const listed = await run([ghBin(), 'pr', 'list', '--head', branch, '--json', 'url,number'], worktree)
-    const [pr] = listed.ok ? (JSON.parse(listed.stdout) as { url: string; number: number }[]) : []
-    return pr && { url: pr.url, number: pr.number, state: 'open' }
-  } catch {
-    return undefined
-  }
-}
-
-async function markDraft(pr: NonNullable<RunRecord['pr']>, cwd: string) {
-  const undone = await run([ghBin(), 'pr', 'ready', pr.url, '--undo'], cwd)
-  if (undone.ok || /already.*draft/i.test(undone.stderr)) pr.draft = true
-}
-
 /** Two runs of one item started in the same second would share an id. */
 async function newRunDir(ws: Workspace, base: string) {
   await mkdir(runsDir(ws), { recursive: true })
@@ -179,8 +144,7 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
   if (!worker) throw new RunError(`no worker ${workerId} in workers.yml`)
   const asset = business.assets.find(a => a.id === assetId)
   if (!asset) throw new RunError(`${business.id} has no asset ${assetId}`)
-  if (!asset.path) throw new RunError(`${business.id}/${assetId} has no path: no local checkout`)
-  if (!asset.repo) throw new RunError(`${business.id}/${assetId} has no repo`)
+  const target = targetOf(ws, business, asset)
   const cells = cellsOf(business, ws).filter(cell => cell.asset.id === assetId)
   const stray = items.find(key => !cells.some(cell => cell.item.key === key))
   if (stray) throw new RunError(`${stray} does not apply to ${business.id}/${assetId}`)
@@ -195,7 +159,7 @@ async function validate(ws: Workspace, business: Business, assetId: string, item
   const tools = [...new Set(picked.flatMap(cell => cell.item.tools))]
   const missing = missingTools(tools)
   if (missing.length) throw new RunError(`${items.join(', ')} needs ${missing.join(', ')}, which isn't installed (brew install ${missing.join(' ')})`)
-  return { worker, path: expandHome(asset.path), tools, picked, mode: modeOf(picked) }
+  return { worker, target, tools, picked, mode: modeOf(picked) }
 }
 
 /**
@@ -215,14 +179,13 @@ function modeOf(cells: Cell[]): 'fix' | 'propose' {
   )
 }
 
-/** Runs a worker on failing items of one asset, in a fresh worktree, until it opens a PR. Resolves with the final record. */
+/** Runs a worker on failing items of one asset, in files of its own, until its target has a change. Resolves with the final record. */
 export async function fix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions) {
   const items = keys.map(key => resolveKey(ws, key))
-  const { worker, path, tools: needed, picked, mode } = await validate(ws, business, assetId, items, options.worker)
+  const { worker, target, tools: needed, picked, mode } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
   const name = `${assetId}-${items[0]!.split('/')[1]!}`
-  const { branch, worktree } = await createWorktree(path, name, options.base, options.signal)
-  const base_sha = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim() || undefined
+  const { checkout, branch, worktree, base_sha } = await target.open(name, { base: options.base, signal: options.signal })
 
   const started = new Date()
   const id = await newRunDir(ws, `${stamp(started)}-${business.id}-${name}`)
@@ -252,14 +215,13 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     return record
   }
 
-  // Without dependencies the worker can't run the repo's typecheck or tests, and finds out only from CI. Its install
-  // scripts run: the worker gets the repo as its developers have it (a generated client, a built workspace package).
-  record.setup = await installDeps(worktree, { scripts: true, signal: options.signal })
+  const { setup, session } = await target.prepare(worktree, options.signal)
+  record.setup = setup
   if (options.signal?.aborted) return finish('stopped', `stopped by ${String(options.signal.reason ?? 'abort')}`)
   await writeRecord(ws, record)
-  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup: record.setup, tools: needed, mode, packFiles: 'local' })
-  // The repo's package manager, so the worker can run its scripts, and the programs the items need.
-  const tools = [...(managerOf(worktree)?.tools ?? []), ...needed.map(tool => `Bash(${tool} *)`)]
+  const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local' })
+  // What the target gives the worker, and the programs the items need.
+  const tools = [...session.allow, ...needed.map(tool => `Bash(${tool} *)`)]
 
   let stopped: string | undefined
   let open = true
@@ -341,29 +303,29 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   let result = await nextResult()
   let failing: string[] = []
   let attempt = 0
-  // Each round ends with a result. The worker is sent back while its items still fail on the PR's preview; once they
+  // Each round ends with a result. The worker is sent back while its items still fail where its target can check them; once they
   // pass, an independent reviewer reads the diff, and a first reject sends the worker back once more.
   for (let round = 0; result && !stopped;) {
     const finished = await readFinish()
     record.cost_usd = result.total_cost_usd ?? record.cost_usd
     record.session_id = result.session_id ?? record.session_id
     if (result.is_error || result.subtype !== 'success') break
-    // A PR given to `finish` wins over one in the text; a run that proposes may still have opened one for another item.
-    if (mode === 'fix') record.pr ??= await findPr(finished?.pr_url ?? result.result ?? '', branch, worktree)
     // A proposal instead of code: asked for (fix: propose), or the worker found another layer owns the fix.
     const proposal = await readProposal()
+    const delivered: Delivered =
+      mode === 'fix'
+        ? await target.deliver(record, { finish: finished, said: result.result ?? '', proposed: !!proposal, signal: options.signal })
+        : { state: 'nothing' }
     if (proposal) {
       record.proposal = { reason: mode === 'propose' ? 'propose' : 'layer', file: 'proposal.md', summary: proposal.problem.slice(0, 300) }
       record.outcome = 'proposal'
       break
     }
-    if (mode === 'propose' || !record.pr) break
-    // The labels say which standards the PR touches; after it is merged and deployed, only those are checked again.
-    if (round === 0 && attempt === 0) await labelPr(record.pr.url, ws, items, worktree)
+    if (delivered.state === 'nothing') break
     record.context = await Bun.file(contextFile(ws.dir, id))
       .text()
       .catch(() => undefined)
-    record.preview = await verify(ws, record, worktree, options.signal)
+    record.preview = delivered.preview
     // not applicable any more (the tracker is gone) is done, not failing; nor is one a person must review (manual)
     failing = record.preview?.results.filter(stillFails).map(r => r.item) ?? []
     await writeRecord(ws, record)
@@ -379,17 +341,16 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       round++
       record.rounds = (record.rounds ?? 0) + 1
       await unlink(finishFile(ws.dir, id)).catch(() => {})
-      say(sendBack(record.preview!, record.missing))
+      say(target.sendBack({ preview: record.preview!, missing: record.missing }))
       result = await nextResult()
       continue
     }
-    // Nothing was checked, or the site items are still waiting on a preview (no deployment in time, or only production can
-    // show them): not every check passed, so no review yet.
-    if ((record.preview?.results.length ?? 0) === 0 || record.preview?.note?.startsWith('no preview deployment')) break
+    // Nothing was checked, or not everything could be yet: not every check passed, so no review yet.
+    if (delivered.state === 'waiting') break
     // A worker that answered a reject without a new commit is rejected again: a person decides.
     const head = (await run(['git', 'rev-parse', 'HEAD'], worktree)).stdout.trim()
     if (attempt > 0 && record.reviews?.at(-1)?.sha === head) {
-      record.proposal = await proposalFromRejects(ws, record)
+      record.proposal = await proposalFromRejects(ws, record, target.kept(record))
       record.outcome = 'proposal'
       break
     }
@@ -398,7 +359,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     const verdict = await review(ws, record, {
       worker,
       cells: picked,
-      checkout: path,
+      checkout,
       worktree,
       attempt,
       evidence: evidenceOf(),
@@ -421,7 +382,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       break
     }
     if (attempt >= MAX_REVIEWS) {
-      record.proposal = await proposalFromRejects(ws, record)
+      record.proposal = await proposalFromRejects(ws, record, target.kept(record))
       record.outcome = 'proposal'
       break
     }
@@ -430,7 +391,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
       break
     }
     await unlink(finishFile(ws.dir, id)).catch(() => {})
-    say(rejectedBack(verdict))
+    say(target.sendBack({ review: verdict }))
     result = await nextResult()
   }
   open = false
@@ -443,57 +404,40 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   await events.end()
   const code = await proc.exited
 
-  // A rejected change reads as rejected and as a draft however the run ends.
+  // A rejected change reads as rejected however the run ends.
   const rejected = record.outcome !== 'proposal' && record.reviews?.at(-1)?.verdict === 'reject'
-  if (rejected) {
-    record.outcome = 'rejected'
-    if (record.pr) await markDraft(record.pr, worktree)
-  }
-  // A proposal run leaves no branch to keep: its worktree goes.
-  if (!record.pr && record.outcome === 'proposal') await removeWorktree(path, worktree, branch)
+  if (rejected) record.outcome = 'rejected'
+  await target.setAside(record)
+  // The last moment a stop counts: from here on the run has its result, and closing it changes nothing of that.
   if (stopped) return finish('stopped', `stopped by ${stopped}`)
   if (!result) return finish('failed', `claude exited ${code} without a result ${(await stderr).trim().slice(-300)}`.trim())
   if (result.is_error || result.subtype !== 'success') return finish('failed', (result.result || result.subtype).slice(0, 300))
-  if (record.outcome === 'proposal') {
-    // the PR a second reject leaves stays, as a draft, for reference
-    if (record.pr) {
-      await markDraft(record.pr, worktree)
-      await run(
-        [ghBin(), 'label', 'create', PROPOSAL_LABEL, '--color', 'D93F0B', '--description', 'just-standards: rejected twice, a person decides', '--force'],
-        worktree,
-      )
-      await run([ghBin(), 'pr', 'edit', record.pr.url, '--add-label', PROPOSAL_LABEL], worktree)
-    }
-    return finish('done')
-  }
+  const undelivered = await target.settle(record, failing)
+  if (record.outcome === 'proposal') return finish('done')
   if (mode === 'propose') return finish('failed', 'no proposal: the worker never called propose')
-  if (!record.pr) return finish('failed', record.error ?? 'no pull request')
+  if (undelivered) return finish('failed', record.error ?? undelivered)
   const checked = (record.preview?.results.length ?? 0) > 0
   if (checked) record.verified = failing.length === 0
   if (failing.length) record.unverified = failing
   if (!record.outcome && failing.length === 0) record.outcome = 'unreviewed'
-  // A PR that still needs a person, still fails on its preview, or was rejected, reads as a draft, whatever the worker opened.
-  if (record.missing?.length || failing.length || rejected) await markDraft(record.pr, worktree)
   return finish(record.error ? 'failed' : 'done', record.error)
 }
 
-/** How many times a worker is sent back to an item that still fails on the preview. */
+/** How many times a worker is sent back to an item that still fails. */
 const MAX_ROUNDS = 2
 /** Reviews of one run: a first reject sends the worker back once; a second makes the run a proposal. */
 const MAX_REVIEWS = 2
-/** The label a PR gets when two reviews rejected it: kept for reference while a person decides. */
-export const PROPOSAL_LABEL = 'std:proposal'
 
 const reasonLine = (reason: Review['reasons'][number]) =>
   `- ${reason.rule}${reason.file ? ` in \`${reason.file}${reason.line ? `:${reason.line}` : ''}\`` : ''}: ${reason.why}`
 
-/** The proposal a second reject leaves: what the PR tried and both reviews' reasons, for a person to decide on. */
-async function proposalFromRejects(ws: Workspace, record: RunRecord): Promise<ProposalRef> {
+/** The proposal a second reject leaves: what was tried, what is `kept` of it, and both reviews' reasons, for a person to decide on. */
+async function proposalFromRejects(ws: Workspace, record: RunRecord, kept: string): Promise<ProposalRef> {
   const reviews = record.reviews ?? []
   const keys = record.items.map(key => `\`${key}\``).join(', ')
   const body = [
     '## Problem',
-    `A worker made ${keys} pass on ${record.asset}, and an independent reviewer rejected the change twice. The pull request ${record.pr?.url ?? ''} stays as a draft for reference.`,
+    `A worker made ${keys} pass on ${record.asset}, and an independent reviewer rejected the change twice. ${kept}`,
     ...reviews.map(rev => [`## Review ${rev.attempt} (${rev.model})`, ...rev.reasons.map(reasonLine)].join('\n')),
     '## Options',
     "1. Fix it by hand along the reviewers' reasons.\n2. Decide the approach, write it in the business context, and start a new run.\n3. Waive the item for this asset, with a reason.",
@@ -501,51 +445,6 @@ async function proposalFromRejects(ws: Workspace, record: RunRecord): Promise<Pr
   await Bun.write(join(runsDir(ws), record.id, 'proposal.md'), `${body}\n`)
   return { reason: 'rejected', file: 'proposal.md', summary: reviews.at(-1)?.reasons[0]?.why.slice(0, 300) ?? 'rejected twice' }
 }
-/** How long to wait for a preview deployment of the PR's head, in a repo that has deployments. */
-const PREVIEW_WAIT_MS = 10 * 60_000
-
-/** The run's items on the preview of its PR's head commit, waiting a while for the deployment. */
-async function verify(ws: Workspace, record: RunRecord, worktree: string, signal?: AbortSignal) {
-  const head = await run([ghBin(), 'pr', 'view', record.pr!.url, '--json', 'headRefOid'], worktree)
-  const sha = head.ok ? (JSON.parse(head.stdout) as { headRefOid?: string }).headRefOid : undefined
-  if (!sha) return record.preview
-  const asset = ws.businesses.find(b => b.id === record.business)?.assets.find(a => a.id === record.asset)
-  const deadline = Date.now() + (asset?.url && asset.repo && (await hasPreviews(asset.repo)) ? PREVIEW_WAIT_MS : 0)
-  for (;;) {
-    const preview = await previewOf(ws, record, sha)
-    const waiting = preview.note?.startsWith('no preview deployment')
-    if (!waiting || Date.now() >= deadline || signal?.aborted) return preview
-    await Bun.sleep(previewPollMs())
-  }
-}
-
-const previewPollMs = () => settings().STANDARDS_PREVIEW_POLL_MS
-
-/** A preview's result the worker must still fix: not met, or couldn't be measured. Met, not applicable and manual are done. */
-const stillFails = (result: CheckResult) => !['pass', 'na', 'manual'].includes(result.state)
-
-/** The message that sends a worker back: what still fails on the preview, and what to do. */
-function sendBack(preview: NonNullable<RunRecord['preview']>, missing: string[] = []) {
-  const failing = preview.results.filter(stillFails)
-  return [
-    `These standards still fail on the PR's preview (${preview.url ?? 'its worktree'}, commit ${preview.sha.slice(0, 7)}):`,
-    '',
-    ...failing.map(r => `- \`${r.item}\`: ${r.evidence}`),
-    '',
-    ...(missing.length
-      ? [
-          'You named these as missing:',
-          '',
-          ...missing.map(line => `- ${line}`),
-          '',
-          '`missing` is only for what a person must give: a secret, a paid account, a legal fact that is neither on the site nor in the business context. A change that is large, touches many files, needs a framework detail looked up, or "deserves a PR of its own" is work, not missing: do it now, in this PR.',
-          '',
-        ]
-      : []),
-    'Fix them on the same branch, push, wait for the checks again, and call `finish` again with the same PR URL. If only a person can fix one, say exactly what they must give in `missing`.',
-  ].join('\n')
-}
-
 /**
  * The independent review of a run's diff, again or for the first time (a run from before reviews): its worktree must
  * still hold the change. The verdict is added to the record, and a verdict sets its outcome.
