@@ -2,11 +2,12 @@
 // holds wherever the code that delivers a pull request lives.
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { chmod, mkdtemp, rm } from 'node:fs/promises'
+import { chmod, link, mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadWorkspace } from '../workspace/index.ts'
+import { loadWorkspace, type RunRecord } from '../workspace/index.ts'
 import { fix, type RunEvent } from './fix.ts'
+import { readRecord, writeRecord } from './runs.ts'
 
 const PR = 'https://github.com/acme/widgets/pull/7'
 const server = Bun.serve({ port: 0, fetch: () => new Response('<html lang="en"></html>') })
@@ -227,3 +228,138 @@ test('a stop ends the wait for a preview that never comes', async () => {
   const { run } = await fixing(['kit/answers'], fake, stopDuring('deployments?sha='), { asset: 'app', base: firstCommit() })
   expect(run).toMatchObject({ state: 'stopped', error: 'stopped by SIGTERM' })
 }, 20_000)
+
+/** A run whose host fails once its worker is waiting: what the caller gets, the record, and whether the worker is gone. */
+async function brokenOff(stopFirst: boolean) {
+  let record: RunRecord | undefined
+  let pid = 0
+  const run = fixing(['kit/ignores'], { FAKE_CLAUDE: 'deaf' }, (event, stop) => {
+    if (event.type === 'run') record = event.run
+    if (event.type !== 'claude') return
+    pid = JSON.parse(event.line).self ?? 0
+    if (!pid) return
+    if (stopFirst) stop.abort('SIGTERM')
+    throw new Error('the host went away')
+  })
+  const thrown = await run.then(
+    () => undefined,
+    error => error as Error,
+  )
+  const alive = () => {
+    try {
+      return process.kill(pid, 0)
+    } catch {
+      return false
+    }
+  }
+  for (let i = 0; i < 100 && alive(); i++) await Bun.sleep(20)
+  return { thrown, gone: !alive(), saved: await readRecord(await loadWorkspace(join(dir, 'ws')), record!.id) }
+}
+
+test('a run that breaks off ends as failed, with its worker killed and its worktree kept; the caller gets the error', async () => {
+  const { thrown, gone, saved } = await brokenOff(false)
+  expect(thrown?.message).toBe('the host went away')
+  expect(saved).toMatchObject({ state: 'failed', error: 'the host went away' })
+  expect(gone).toBe(true)
+  expect(existsSync(saved.worktree)).toBe(true)
+}, 20_000)
+
+test('the reason a run broke off is in its record and its last event, without secrets', async () => {
+  const finished: RunRecord[] = []
+  const broken = (sha: string) =>
+    fixing(['kit/ignores'], { FAKE_GH_SHA: sha, GH_TOKEN: 'plain-token-value' }, event => {
+      if (event.type === 'run' && event.event === 'finished') finished.push(structuredClone(event.run))
+    })
+  // gh answers with something that isn't JSON
+  await expect(broken('x"y')).rejects.toThrow('JSON')
+  const ws = await loadWorkspace(join(dir, 'ws'))
+  const { id, state, error } = finished[0]!
+  expect([state, error]).toEqual(['failed', expect.stringContaining('JSON')])
+  expect((await readRecord(ws, id)).error).toBe(error)
+
+  const secret = `ghp_${'a1B2c3D4e5'.repeat(4)}`
+  const leaking = fixing(['kit/ignores'], { GH_TOKEN: 'plain-token-value' }, event => {
+    if (event.type === 'run' && event.event === 'finished') finished.push(structuredClone(event.run))
+    if (event.type === 'claude') throw new Error(`refused plain-token-value\nauth ${secret}\nfor good`)
+  })
+  await expect(leaking).rejects.toThrow('refused')
+  expect(finished[1]?.error).toBe('refused ***\n(a line with a secret was left out)\nfor good')
+}, 20_000)
+
+test('whatever is thrown, the run ends: the caller gets it, and the record its words', async () => {
+  for (const [thrown, words] of [
+    ['just a text', 'just a text'],
+    [undefined, 'undefined'],
+    [{ code: 7 }, '[object Object]'],
+    [new TypeError(), 'TypeError'],
+  ] as const) {
+    let last: RunRecord | undefined
+    const run = fixing(['kit/live'], {}, event => {
+      if (event.type === 'run') last = event.run
+      if (event.type === 'claude') throw thrown
+    })
+    const caught = await run.then(
+      () => 'nothing',
+      (error: unknown) => error,
+    )
+    expect(caught).toBe(thrown)
+    expect(await readRecord(await loadWorkspace(join(dir, 'ws')), last!.id)).toMatchObject({ state: 'failed', error: words })
+  }
+}, 30_000)
+
+test('without knowing the secrets to keep out, a run ends without its reason, not without an end', async () => {
+  const file = join(dir, 'ws/secrets.yml')
+  await Bun.write(file, 'a: [unclosed')
+  try {
+    let last: RunRecord | undefined
+    const run = fixing(['kit/live'], {}, event => {
+      if (event.type === 'run') last = event.run
+      if (event.type === 'claude') throw new Error('something with a secret')
+    })
+    await expect(run).rejects.toThrow('something')
+    expect(last).toMatchObject({ state: 'failed', error: expect.stringContaining("the reason isn't shown") })
+  } finally {
+    await rm(file)
+  }
+}, 20_000)
+
+test('a run whose last write failed is written by the next try, not left running', async () => {
+  let id = ''
+  const run = fixing(['kit/ignores'], { FAKE_PROPOSE: '1' }, event => {
+    if (event.type !== 'run' || event.event !== 'started') return
+    id = event.run.id
+    // the live record: writing it as done fails, once
+    let failed = false
+    Object.defineProperty(event.run, 'toJSON', {
+      value(this: RunRecord) {
+        if (this.state !== 'done' || failed) return { ...this }
+        failed = true
+        throw new Error('no space left')
+      },
+    })
+  })
+  await expect(run).rejects.toThrow('no space left')
+  expect(await readRecord(await loadWorkspace(join(dir, 'ws')), id)).toMatchObject({ state: 'failed', error: 'no space left' })
+}, 20_000)
+
+test('a run a person stopped ends as stopped, even where it then breaks off', async () => {
+  const { gone, saved } = await brokenOff(true)
+  expect(saved).toMatchObject({ state: 'stopped', error: 'stopped by SIGTERM' })
+  expect(gone).toBe(true)
+}, 20_000)
+
+test('a record takes the place of the one before whole: the old file is never written into', async () => {
+  const ws = { ...(await loadWorkspace(join(dir, 'ws'))), dir: join(dir, 'records') }
+  const record = { id: 'one', state: 'running' } as RunRecord
+  const folder = join(ws.dir, '.state/runs/one')
+  await Bun.write(join(folder, '.keep'), '')
+  await writeRecord(ws, record)
+  await link(join(folder, 'run.json'), join(folder, 'before.json'))
+  await writeRecord(ws, { ...record, state: 'done' })
+  expect((await readRecord(ws, 'one')).state).toBe('done')
+  expect((await Bun.file(join(folder, 'before.json')).json()).state).toBe('running')
+  expect((await readdir(folder)).sort()).toEqual(['.keep', 'before.json', 'run.json'])
+  // two at once: neither takes the other's file
+  await Promise.all(Array.from({ length: 20 }, () => writeRecord(ws, record)))
+  expect((await readdir(folder)).sort()).toEqual(['.keep', 'before.json', 'run.json'])
+})

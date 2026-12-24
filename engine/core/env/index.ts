@@ -233,6 +233,12 @@ export function hostEnv(): Record<string, string> {
   return inherited(process.env, name => !ENGINE_ONLY.test(name))
 }
 
+/** The values no text may show that others read: the engine's own variables, and GitHub and packages tokens in whatever variable. */
+export const heldSecrets = (): string[] => {
+  const tokens = new Set(tokenVars())
+  return Object.entries(process.env).flatMap(([name, value]) => (value && (ENGINE_ONLY.test(name) || tokens.has(name)) ? [value] : []))
+}
+
 /** Windows names it `Path` too. */
 const PATH_NAME = process.platform === 'win32' ? /^path$/i : /^PATH$/
 

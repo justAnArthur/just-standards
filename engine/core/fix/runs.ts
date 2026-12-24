@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readdir } from 'node:fs/promises'
+import { open, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ghBin, run, RunError } from '../shell/index.ts'
 import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
@@ -15,8 +15,27 @@ export function runDir(ws: Pick<Workspace, 'dir'>, id: string) {
   return join(runsDir(ws), id)
 }
 
+/** Writes a file so that a crash leaves the old one or the new one, never half of it. */
+export async function writeWhole(path: string, text: string) {
+  // two writes at once, of two processes or of one, each have a file of their own
+  const whole = `${path}.${crypto.randomUUID()}.tmp`
+  try {
+    const file = await open(whole, 'w', 0o600)
+    try {
+      await file.writeFile(text)
+      await file.sync()
+    } finally {
+      await file.close()
+    }
+    await rename(whole, path)
+  } catch (error) {
+    await rm(whole, { force: true })
+    throw error
+  }
+}
+
 export async function writeRecord(ws: Workspace, record: RunRecord) {
-  await Bun.write(join(runsDir(ws), record.id, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
+  await writeWhole(join(runsDir(ws), record.id, 'run.json'), `${JSON.stringify(record, null, 2)}\n`)
 }
 
 /** Newest first. */

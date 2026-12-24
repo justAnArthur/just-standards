@@ -202,3 +202,41 @@ export function credentialsIn(line: string, config: boolean): string[] {
   }
   return found
 }
+
+/** A shorter value is no secret worth hiding, and hiding it would take words out of the text ("no space left"). */
+const HELD_MIN = 8
+const PRIVATE_KEY = /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*-----|$)/g
+
+/** A held value as a text may show it: as it is, in a URL, in base64, and with or without its spaces (an application password). */
+function formsOf(value: string): string[] {
+  return [value, value.replace(/\s/g, '')].flatMap(form => {
+    const url = encodeURIComponent(form)
+    const padded = Buffer.from(form).toString('base64')
+    const base64 = [padded, padded.replace(/=+$/, '')]
+    return [
+      ...[form, url, url.replace(/%[0-9A-F]{2}/g, hex => hex.toLowerCase()), url.replaceAll('%20', '+')],
+      ...[...base64, ...base64.map(text => text.replaceAll('+', '-').replaceAll('/', '_'))],
+    ]
+  })
+}
+
+/** Finds a form wherever a line break or a space falls into it. */
+const anywhere = (form: string) => new RegExp([...form.replace(/\s/g, '')].map(char => char.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')).join('\\s*'), 'g')
+
+/**
+ * `text` for others to read, such as an error's words: without the `held` secrets, in any form a text shows them, and
+ * without what looks like one: a private key, a password in an address, a line with a credential in its issuer's format.
+ * Cut a text after this, never before: half a secret isn't found.
+ */
+export function withoutSecrets(text: string, held: readonly string[] = []): string {
+  const forms = held.filter(value => value.trim().length >= HELD_MIN).flatMap(value => formsOf(value.trim()))
+  // the longest first: a login before the password in it
+  const known = [...new Set(forms)].sort((a, b) => b.length - a.length)
+  return known
+    .reduce((rest, form) => rest.replace(anywhere(form), '***'), text)
+    .replace(PRIVATE_KEY, '(a private key was left out)')
+    .split(/\r\n?|\n/)
+    .map(line => urlPasswords(line, true).reduce((rest, { password }) => rest.replaceAll(`:${password}@`, ':***@'), line))
+    .map(line => (credentialsIn(line, true).length ? '(a line with a secret was left out)' : line))
+    .join('\n')
+}

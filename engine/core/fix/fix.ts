@@ -1,16 +1,27 @@
 import { existsSync } from 'node:fs'
-import { mkdir, unlink } from 'node:fs/promises'
+import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { blockersOf, type Cell, cellsOf, cleanEnv, readResults } from '../checks/index.ts'
 import { lines, run, RunError } from '../shell/index.ts'
-import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
+import {
+  type Business,
+  expandHome,
+  type ProposalRef,
+  resolveKey,
+  type Review,
+  secretsHeld,
+  type RunRecord,
+  type Worker,
+  type Workspace,
+} from '../workspace/index.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
 import { review } from './review.ts'
 import { fixPrompt } from './prompt.ts'
 import { readRecord, runsDir, writeRecord } from './runs.ts'
 import { type Delivered, stillFails } from './target.ts'
 import { targetOf } from './targetOf.ts'
+import { withoutSecrets } from '../secrets/index.ts'
 import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
@@ -70,6 +81,9 @@ const hookSettings = (ws: Workspace, id: string) =>
   })
 
 const claudeBin = () => settings().STANDARDS_CLAUDE_BIN
+/** What was thrown, in words. */
+const wordsOf = (thrown: unknown) => (thrown instanceof Error ? thrown.message || thrown.name : String(thrown))
+const stoppedBy = (signal: AbortSignal) => `stopped by ${String(signal.reason ?? 'abort')}`
 const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15)
 
 function killGroup(pid: number, signal: NodeJS.Signals) {
@@ -125,10 +139,11 @@ function env(worker: Worker) {
 
 /** Two runs of one item started in the same second would share an id. */
 async function newRunDir(ws: Workspace, base: string) {
-  await mkdir(runsDir(ws), { recursive: true })
+  // what a run keeps (transcripts, a site's texts) is for this user alone
+  await mkdir(runsDir(ws), { recursive: true, mode: 0o700 })
   for (let n = 1; ; n++) {
     const id = n === 1 ? base : `${base}-${n}`
-    const created = await mkdir(join(runsDir(ws), id)).then(
+    const created = await mkdir(join(runsDir(ws), id), { mode: 0o700 }).then(
       () => true,
       error => (error.code === 'EEXIST' ? false : Promise.reject(error)),
     )
@@ -180,7 +195,22 @@ function modeOf(cells: Cell[]): 'fix' | 'propose' {
 }
 
 /** Runs a worker on failing items of one asset, in files of its own, until its target has a change. Resolves with the final record. */
-export async function fix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions) {
+export async function fix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions): Promise<RunRecord> {
+  const begun: Begun = {}
+  try {
+    return await runFix(ws, business, assetId, keys, options, begun)
+  } catch (error) {
+    await begun.breakOff?.(error)
+    throw error
+  }
+}
+
+/** Set once a run has a record: ends it as failed, with the reason, or as stopped when a person had stopped it. Never throws. */
+interface Begun {
+  breakOff?: (thrown: unknown) => Promise<void>
+}
+
+async function runFix(ws: Workspace, business: Business, assetId: string, keys: string[], options: FixOptions, begun: Begun) {
   const items = keys.map(key => resolveKey(ws, key))
   const { worker, target, tools: needed, picked, mode } = await validate(ws, business, assetId, items, options.worker)
   // The asset in the name: several sites can share one repo, and each gets its own worktree and branch.
@@ -203,21 +233,40 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     started_at: started.toISOString(),
     state: 'running',
   }
-  await writeRecord(ws, record)
-  options.emit({ type: 'run', event: 'started', run: record })
 
-  const finish = async (state: RunRecord['state'], error?: string) => {
+  /** A text for the record and its events, which others read. Without knowing what to keep out of it, none is shown. */
+  const clean = (text: string) =>
+    secretsHeld(ws).then(
+      held => withoutSecrets(text, held),
+      () => "the reason isn't shown: the workspace's secrets.yml can't be read, so a secret in it couldn't be kept out",
+    )
+  let ended = false
+  const finish = async (state: RunRecord['state'], why?: string) => {
     const finished = new Date()
+    const error = why ? await clean(why) : undefined
     Object.assign(record, { finished_at: finished.toISOString(), ms: finished.getTime() - started.getTime(), state, error })
     options.signal?.removeEventListener('abort', stop)
     await writeRecord(ws, record)
+    ended = true
     options.emit({ type: 'run', event: 'finished', run: record })
     return record
   }
 
+  // The caller gets the error itself, so one of this step's own is only printed.
+  begun.breakOff = async thrown => {
+    if (ended) return
+    try {
+      await (options.signal?.aborted ? finish('stopped', stoppedBy(options.signal)) : finish('failed', (await clean(wordsOf(thrown))).slice(0, 300)))
+    } catch (failure) {
+      console.error(`${id}: couldn't record how the run ended: ${wordsOf(failure)}`)
+    }
+  }
+  await writeRecord(ws, record)
+  options.emit({ type: 'run', event: 'started', run: record })
+
   const { setup, session } = await target.prepare(worktree, options.signal)
   record.setup = setup
-  if (options.signal?.aborted) return finish('stopped', `stopped by ${String(options.signal.reason ?? 'abort')}`)
+  if (options.signal?.aborted) return finish('stopped', stoppedBy(options.signal))
   await writeRecord(ws, record)
   const prompt = await fixPrompt(ws, business, assetId, items, branch, { setup, tools: needed, mode, packFiles: 'local' })
   // What the target gives the worker, and the programs the items need.
@@ -238,6 +287,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   } catch (error) {
     return finish('failed', `couldn't start ${claudeBin()}: ${(error as Error).message}`)
   }
+  using _worker = { [Symbol.dispose]: () => void (proc.exitCode === null && proc.signalCode === null && killGroup(proc.pid, 'SIGKILL')) }
   const stderr = new Response(proc.stderr).text()
   void proc.exited.then(() => {
     open = false
@@ -269,7 +319,9 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
     })()
   }
 
-  const events = Bun.file(join(runsDir(ws), id, 'events.ndjson')).writer()
+  const transcript = join(runsDir(ws), id, 'events.ndjson')
+  await writeFile(transcript, '', { mode: 0o600 })
+  const events = Bun.file(transcript).writer()
   const output = lines(proc.stdout)[Symbol.asyncIterator]()
   /** Claude Code's output up to its next result, recorded and passed on; undefined when it ends first. */
   async function nextResult(): Promise<Result | undefined> {
@@ -410,7 +462,7 @@ export async function fix(ws: Workspace, business: Business, assetId: string, ke
   await target.setAside(record)
   // The last moment a stop counts: from here on the run has its result, and closing it changes nothing of that.
   if (stopped) return finish('stopped', `stopped by ${stopped}`)
-  if (!result) return finish('failed', `claude exited ${code} without a result ${(await stderr).trim().slice(-300)}`.trim())
+  if (!result) return finish('failed', `claude exited ${code} without a result ${(await clean((await stderr).trim())).slice(-300)}`.trim())
   if (result.is_error || result.subtype !== 'success') return finish('failed', (result.result || result.subtype).slice(0, 300))
   const undelivered = await target.settle(record, failing)
   if (record.outcome === 'proposal') return finish('done')

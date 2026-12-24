@@ -2,6 +2,22 @@
 
 What changed for pack authors, newest first. The SDK ships in the `just-standards` package; its version is the package's.
 
+## 0.17.0 (not released yet)
+
+### For hosts
+
+- **A fix run that breaks off ends.** When `fix` throws (a host's listener that fails, a full disk), its Claude Code is killed and the
+  record ends as `failed`, with the error's message (cut to 300 characters), or as `stopped` when a person had stopped it. Before, the record said `running` for good
+  and the worker went on.
+- **A run's `run.json` is written whole.** It goes to a file beside it (`run.json.<random>.tmp`) that then takes its place, so a crash
+  leaves the old record or the new one, never half of one.
+
+- **A run's files are for their user alone:** `run.json` and `events.ndjson` have mode 600, their folder 700. Before, everyone on the machine
+  could read them.
+- **A run's `error` shows no secret the engine knows of.** Left out: the values it holds (its own tokens and keys, `STANDARDS_SECRET_*`,
+  GitHub and packages tokens, the workspace's `secrets.yml`; as they are, in an address or in base64, and split by a line break), private
+  keys, passwords in addresses, and lines with a credential in its issuer's format. Values under 8 characters are not looked for.
+
 ## 0.16.0 (not released yet)
 
 ### For hosts
