@@ -68,7 +68,9 @@ withTools('pnpm')(
     })
     const secret = token()
     // whether pnpm then finds the lockfile made for such a file is nothing here: it ran it
-    await run([repo, '--token-file', join(await folder({ token: secret }), 'token')])
+    const { stderr } = await run([repo, '--token-file', join(await folder({ token: secret }), 'token')])
+    // pnpm's own words where it ran no such file
+    expect((await Bun.file(seen).exists()) || stderr).toBe(true)
     const text = await Bun.file(seen).text()
     // yes or no: on a failure the test prints what it compares, and this is every process's environment
     expect([text.length > 100, text.includes(secret)]).toEqual([true, false])

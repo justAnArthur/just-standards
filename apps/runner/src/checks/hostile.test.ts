@@ -170,7 +170,7 @@ test("the repo's own programs find no token in any process; the checks before th
 withTools('pnpm')(
   'a .pnpmfile.cjs, which an install runs, finds no token in any process, and downloads nothing from a test',
   async () => {
-    const { sees, wrote } = await runOn(
+    const { sees, wrote, outcome } = await runOn(
       {
         'package.json': MANIFEST.replace(/,"dependencies".*/, '}'),
         'pnpm-lock.yaml': "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n",
@@ -182,7 +182,8 @@ withTools('pnpm')(
       },
       { githubToken: fake(), packagesToken: fake() },
     )
-    expect(await sees('pnpmfile')).toBe(false)
+    // the run as it ended, with pnpm's own words, where the file never ran
+    expect((await sees('pnpmfile')) ?? outcome).toBe(false)
     // corepack's switch and the launcher's proxy, which goes nowhere, hold in the install too
     expect(await wrote('network')).toBe('0 http://127.0.0.1:9')
   },

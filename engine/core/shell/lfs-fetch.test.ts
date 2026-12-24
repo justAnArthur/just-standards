@@ -8,7 +8,8 @@ import { exec, fetchLfs, run } from './index.ts'
 import { readSources, syncSources } from '../workspace/index.ts'
 
 // A private repository's LFS files with only GH_TOKEN: git-lfs and the repo's filter are stand-ins that note what they
-// were given. ssh is one that serves the repository from a folder, so nothing leaves this machine.
+// were given. ssh is one that serves the repository from a folder, so nothing leaves this machine. git reads no system
+// config, as its filter.lfs.process (`git lfs install --system`) would run the stand-in, which speaks no filter protocol.
 
 const TOKEN = `ghp_${'x'.repeat(36)}`
 const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${'a'.repeat(64)}\nsize 6\n`
@@ -103,9 +104,9 @@ test("a lint worktree, made by `exec` without the host's tokens, gets its LFS fi
   const added = await exec(['git', 'worktree', 'add', '--detach', '--quiet', '--end-of-options', join(checkout, 'lint'), 'origin/main'], {
     cwd: checkout,
     timeoutMs: 60_000,
-    env: { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig') },
+    env: { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' },
   })
-  expect(added.code).toBe(0)
+  expect(added).toMatchObject({ code: 0 })
   expect(await logged()).toEqual(fetchedBeforeSmudge)
 })
 
@@ -120,7 +121,7 @@ async function hungAdd(limits: { timeoutMs: number; signal?: AbortSignal }) {
   await script('hung/git-lfs', 'sleep 30')
   return exec(['git', 'worktree', 'add', '--detach', join(checkout, 'hung'), 'origin/main'], {
     cwd: checkout,
-    env: { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig'), PATH: `${join(dir, 'hung')}${delimiter}${process.env.PATH}` },
+    env: { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', PATH: `${join(dir, 'hung')}${delimiter}${process.env.PATH}` },
     ...limits,
   })
 }
@@ -143,9 +144,9 @@ test('a checkout from GitHub leaves no pointers, whatever the environment or a -
   const added = await exec(['git', 'worktree', 'add', '--detach', '--quiet', join(checkout, 'full'), 'origin/main'], {
     cwd: checkout,
     timeoutMs: 60_000,
-    env: { GIT_CONFIG_GLOBAL: config, GIT_LFS_SKIP_SMUDGE: '1' },
+    env: { GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: '1', GIT_LFS_SKIP_SMUDGE: '1' },
   })
-  expect(added.code).toBe(0)
+  expect(added).toMatchObject({ code: 0 })
   expect((await logged()).at(-1)).toBe('smudge unset')
 })
 
@@ -161,7 +162,7 @@ test("every step draws on the calling command's one deadline", async () => {
   const added = exec(['git', 'worktree', 'add', '--detach', join(checkout, 'twice'), 'origin/main'], {
     cwd: checkout,
     timeoutMs: 3000,
-    env: { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig'), PATH: `${join(dir, 'slow')}${delimiter}${process.env.PATH}` },
+    env: { GIT_CONFIG_GLOBAL: join(dir, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', PATH: `${join(dir, 'slow')}${delimiter}${process.env.PATH}` },
   })
   await expect(added).rejects.toThrow(/git lfs fetch in .*: stopped after 3 s/)
 }, 15_000)
