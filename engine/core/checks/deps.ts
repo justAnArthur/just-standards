@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { env as environment, proxyNote } from '../env/index.ts'
+import { env as environment, heldSecrets, proxyNote } from '../env/index.ts'
 import { directVersions, isBerry, isolated, LINKED, LOCKFILES, type Program, scriptsOff, unfitYarn } from '../install/index.ts'
+import { withoutSecrets } from '../secrets/index.ts'
 import { exec, noRepoCode } from '../shell/index.ts'
 
 const INSTALL_TIMEOUT_MS = 10 * 60_000
@@ -137,6 +138,6 @@ export async function installDeps(dir: string, { scripts, signal }: { scripts: b
   const done = { command, ...(proxy ? { note: proxy } : {}) }
   if (ran.timedOut) return { ...done, ok: false, error: `didn't finish within ${INSTALL_TIMEOUT_MS / 60_000} minutes` }
   if (ran.code === 0) return { ...done, ok: true }
-  const why = `${ran.stdout}\n${ran.stderr}`.trim().slice(-500) || `exited ${ran.code}`
+  const why = withoutSecrets(`${ran.stdout}\n${ran.stderr}`, heldSecrets()).trim().slice(-500) || `exited ${ran.code}`
   return { ...done, ok: false, error: refused.length ? `private packages couldn't be read: ${refused.join(', ')}\n${why}` : why }
 }

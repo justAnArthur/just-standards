@@ -2,6 +2,7 @@
 // Stands in for `claude -p --input-format stream-json --output-format stream-json` in the runs tests.
 // FAKE_CLAUDE=no-pr ends without a PR URL; FAKE_CLAUDE=hang starts a child and waits forever. FAKE_CLAUDE=slow is that, but
 // takes a moment to end on SIGTERM; FAKE_CLAUDE=deaf ignores it.
+// FAKE_CLAUDE=refused ends with an error that says FAKE_SAID; FAKE_CLAUDE=silent prints it to stderr and ends without a result.
 // FAKE_FINISH='<json>' starts the `standards` MCP server from --mcp-config, as Claude Code does, and calls finish with it.
 // A later user message is a send-back: FAKE_FIX=<path> writes that file in the worktree, then the turn ends with a result.
 // FAKE_CONTEXT=1 calls `context` first; FAKE_PROPOSE=1 calls `propose` instead of opening a PR.
@@ -110,6 +111,15 @@ if (process.env.FAKE_PROPOSE) {
   await callFinish({ summary: 'Proposed.' })
   say({ type: 'result', subtype: 'success', is_error: false, session_id, total_cost_usd: 0.01, num_turns: 1, result: 'Proposed.' })
   process.exit(0)
+}
+
+if (mode === 'refused') {
+  say({ type: 'result', subtype: 'error_during_execution', is_error: true, session_id, result: process.env.FAKE_SAID })
+  process.exit(1)
+}
+if (mode === 'silent') {
+  await Bun.write(Bun.stderr, process.env.FAKE_SAID!)
+  process.exit(1)
 }
 
 if (mode === 'hang' || mode === 'slow' || mode === 'deaf') {

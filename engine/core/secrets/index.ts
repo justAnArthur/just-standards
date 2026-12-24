@@ -205,7 +205,7 @@ export function credentialsIn(line: string, config: boolean): string[] {
 
 /** A shorter value is no secret worth hiding, and hiding it would take words out of the text ("no space left"). */
 const HELD_MIN = 8
-const PRIVATE_KEY = /-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*-----|$)/g
+const PRIVATE_KEY = /-----BEGIN [^-\n]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [^-\n]*-----|$)/g
 
 /** A held value as a text may show it: as it is, in a URL, in base64, and with or without its spaces (an application password). */
 function formsOf(value: string): string[] {

@@ -4,24 +4,14 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { blockersOf, type Cell, cellsOf, cleanEnv, readResults } from '../checks/index.ts'
 import { lines, run, RunError } from '../shell/index.ts'
-import {
-  type Business,
-  expandHome,
-  type ProposalRef,
-  resolveKey,
-  type Review,
-  secretsHeld,
-  type RunRecord,
-  type Worker,
-  type Workspace,
-} from '../workspace/index.ts'
+import { type Business, expandHome, type ProposalRef, resolveKey, type Review, type RunRecord, type Worker, type Workspace } from '../workspace/index.ts'
 import { contextFile, type Finish, finishFile, type Propose, proposalFile, toolName } from './mcp.ts'
 import { review } from './review.ts'
 import { fixPrompt } from './prompt.ts'
 import { readRecord, runsDir, writeRecord } from './runs.ts'
+import { shown } from './shown.ts'
 import { type Delivered, stillFails } from './target.ts'
 import { targetOf } from './targetOf.ts'
-import { withoutSecrets } from '../secrets/index.ts'
 import { env as settings, ownBun, which } from '../env/index.ts'
 
 export type RunEvent =
@@ -50,6 +40,8 @@ interface Result {
 }
 
 const KILL_AFTER_MS = 5000
+/** How much a record's error quotes of what something else said. */
+const MAX_SAID = 300
 
 const CLI = join(import.meta.dir, '../../cli/standards.ts')
 /** What every run needs besides the worker's own rules and its target's. */
@@ -139,10 +131,10 @@ function env(worker: Worker) {
 
 /** Two runs of one item started in the same second would share an id. */
 async function newRunDir(ws: Workspace, base: string) {
-  // what a run keeps (transcripts, a site's texts) is for this user alone
-  await mkdir(runsDir(ws), { recursive: true, mode: 0o700 })
+  await mkdir(runsDir(ws), { recursive: true })
   for (let n = 1; ; n++) {
     const id = n === 1 ? base : `${base}-${n}`
+    // what a run keeps (transcripts, a site's texts) is for this user alone
     const created = await mkdir(join(runsDir(ws), id), { mode: 0o700 }).then(
       () => true,
       error => (error.code === 'EEXIST' ? false : Promise.reject(error)),
@@ -234,16 +226,11 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
     state: 'running',
   }
 
-  /** A text for the record and its events, which others read. Without knowing what to keep out of it, none is shown. */
-  const clean = (text: string) =>
-    secretsHeld(ws).then(
-      held => withoutSecrets(text, held),
-      () => "the reason isn't shown: the workspace's secrets.yml can't be read, so a secret in it couldn't be kept out",
-    )
   let ended = false
-  const finish = async (state: RunRecord['state'], why?: string) => {
+  /** `why` is the engine's own words; what anything else `said` comes after it, as others may read it (`shown`). */
+  const finish = async (state: RunRecord['state'], why?: string, said?: { text: string; max: number }) => {
     const finished = new Date()
-    const error = why ? await clean(why) : undefined
+    const error = [why, said && (await shown(ws, said.text, said.max))].filter(Boolean).join(' ') || undefined
     Object.assign(record, { finished_at: finished.toISOString(), ms: finished.getTime() - started.getTime(), state, error })
     options.signal?.removeEventListener('abort', stop)
     await writeRecord(ws, record)
@@ -256,7 +243,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   begun.breakOff = async thrown => {
     if (ended) return
     try {
-      await (options.signal?.aborted ? finish('stopped', stoppedBy(options.signal)) : finish('failed', (await clean(wordsOf(thrown))).slice(0, 300)))
+      await (options.signal?.aborted ? finish('stopped', stoppedBy(options.signal)) : finish('failed', undefined, { text: wordsOf(thrown), max: MAX_SAID }))
     } catch (failure) {
       console.error(`${id}: couldn't record how the run ended: ${wordsOf(failure)}`)
     }
@@ -264,7 +251,8 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   await writeRecord(ws, record)
   options.emit({ type: 'run', event: 'started', run: record })
 
-  const { setup, session } = await target.prepare(worktree, options.signal)
+  const { setup: installed, session } = await target.prepare(worktree, options.signal)
+  const setup = installed?.error ? { ...installed, error: await shown(ws, installed.error) } : installed
   record.setup = setup
   if (options.signal?.aborted) return finish('stopped', stoppedBy(options.signal))
   await writeRecord(ws, record)
@@ -285,7 +273,7 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
       detached: true,
     })
   } catch (error) {
-    return finish('failed', `couldn't start ${claudeBin()}: ${(error as Error).message}`)
+    return finish('failed', `couldn't start ${claudeBin()}:`, { text: wordsOf(error), max: MAX_SAID })
   }
   using _worker = { [Symbol.dispose]: () => void (proc.exitCode === null && proc.signalCode === null && killGroup(proc.pid, 'SIGKILL')) }
   const stderr = new Response(proc.stderr).text()
@@ -462,8 +450,8 @@ async function runFix(ws: Workspace, business: Business, assetId: string, keys: 
   await target.setAside(record)
   // The last moment a stop counts: from here on the run has its result, and closing it changes nothing of that.
   if (stopped) return finish('stopped', `stopped by ${stopped}`)
-  if (!result) return finish('failed', `claude exited ${code} without a result ${(await clean((await stderr).trim())).slice(-300)}`.trim())
-  if (result.is_error || result.subtype !== 'success') return finish('failed', (result.result || result.subtype).slice(0, 300))
+  if (!result) return finish('failed', `claude exited ${code} without a result`, { text: await stderr, max: -MAX_SAID })
+  if (result.is_error || result.subtype !== 'success') return finish('failed', undefined, { text: result.result || result.subtype, max: MAX_SAID })
   const undelivered = await target.settle(record, failing)
   if (record.outcome === 'proposal') return finish('done')
   if (mode === 'propose') return finish('failed', 'no proposal: the worker never called propose')

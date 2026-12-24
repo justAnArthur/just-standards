@@ -3,6 +3,7 @@ import { open, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ghBin, run, RunError } from '../shell/index.ts'
 import type { Preview, RunRecord, Workspace } from '../workspace/index.ts'
+import { shown } from './shown.ts'
 import { checkPreview } from './preview.ts'
 
 type WithPr = RunRecord & { pr: NonNullable<RunRecord['pr']> }
@@ -116,7 +117,7 @@ export async function previewOf(ws: Workspace, record: RunRecord, sha: string): 
   try {
     return await checkPreview(ws, record, sha)
   } catch (error) {
-    return { sha, checked_at: new Date().toISOString(), results: [], note: (error as Error).message }
+    return { sha, checked_at: new Date().toISOString(), results: [], note: await shown(ws, (error as Error).message) }
   }
 }
 

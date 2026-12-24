@@ -34,6 +34,9 @@ describe('withoutSecrets', () => {
     expect(withoutSecrets('read\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow\nIBAAKC\n-----END RSA PRIVATE KEY-----\nand went on')).toBe(
       'read\n(a private key was left out)\nand went on',
     )
+    expect(withoutSecrets('-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQdGBF\n=aB3d\n-----END PGP PRIVATE KEY BLOCK-----\nend')).toBe(
+      '(a private key was left out)\nend',
+    )
     expect(withoutSecrets('cut -----BEGIN PRIVATE KEY-----\nMIIEow')).toBe('cut (a private key was left out)')
     expect(withoutSecrets(`auth ghp_${'a1B2c3D4e5'.repeat(4)}\nfor good`)).toBe('(a line with a secret was left out)\nfor good')
   })

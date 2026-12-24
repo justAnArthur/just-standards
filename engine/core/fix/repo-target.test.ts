@@ -2,18 +2,20 @@
 // holds wherever the code that delivers a pull request lives.
 import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test'
 import { existsSync } from 'node:fs'
-import { chmod, link, mkdtemp, readdir, rm } from 'node:fs/promises'
+import { chmod, link, mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadWorkspace, type RunRecord } from '../workspace/index.ts'
-import { fix, type RunEvent } from './fix.ts'
-import { readRecord, writeRecord } from './runs.ts'
+import { fix, reviewRun, type RunEvent } from './fix.ts'
+import { previewOf, readRecord, writeRecord } from './runs.ts'
 
 const PR = 'https://github.com/acme/widgets/pull/7'
 const server = Bun.serve({ port: 0, fetch: () => new Response('<html lang="en"></html>') })
 const before = { ...process.env }
 let dir = ''
 let checkout = ''
+/** A held secret so long that every cut falls into it. */
+const HELD = 'k3yW'.repeat(100)
 
 // `pr view` answers with FAKE_GH_SHA for its first FAKE_GH_VIEWS calls (every one when unset), and fails after
 const GH = (log: string) => `#!/bin/sh
@@ -69,6 +71,8 @@ beforeAll(async () => {
   git(app, 'add', '-A')
   git(app, 'commit', '-q', '-m', 'first')
   git(dir, 'clone', '-q', app, join(dir, 'app'))
+  await Bun.write(join(app, 'package.json'), manifest(`echo ${HELD}; echo ${'.'.repeat(200)}; exit 1`))
+  git(app, 'commit', '-q', '-a', '-m', 'noisy')
   await Bun.write(join(app, 'package.json'), manifest('touch started; sleep 15; touch installed'))
   git(app, 'commit', '-q', '-a', '-m', 'slow')
 })
@@ -286,6 +290,44 @@ test('the reason a run broke off is in its record and its last event, without se
   expect(finished[1]?.error).toBe('refused ***\n(a line with a secret was left out)\nfor good')
 }, 20_000)
 
+test('what is cut from a long text is cut after the secrets are out: no half of one is left', async () => {
+  const held = { GH_TOKEN: HELD }
+  const refused = await fixing(['kit/ignores'], { ...held, FAKE_CLAUDE: 'refused', FAKE_SAID: `${'.'.repeat(250)} ${HELD} and more` })
+  expect(refused.run).toMatchObject({ state: 'failed', error: `${'.'.repeat(250)} *** and more` })
+  const silent = await fixing(['kit/ignores'], { ...held, FAKE_CLAUDE: 'silent', FAKE_SAID: `it was ${HELD} ${'.'.repeat(250)}` })
+  expect(silent.run).toMatchObject({ state: 'failed', error: `claude exited 1 without a result it was *** ${'.'.repeat(250)}` })
+  const noisy = Bun.spawnSync(['git', 'rev-parse', 'HEAD~1'], { cwd: join(dir, 'app-origin') })
+    .stdout.toString()
+    .trim()
+  const { run } = await fixing(['kit/live'], held, undefined, { asset: 'app', base: noisy })
+  expect(run.setup?.ok).toBe(false)
+  expect(run.setup?.error).toContain('....')
+  expect(run.setup?.error).not.toContain('k3yW')
+}, 30_000)
+
+test('what git says to a review, and what stopped a preview, are without secrets too', async () => {
+  const { run } = await fixing(['kit/live'], { GH_TOKEN: 'plain-token-value' })
+  const ws = await loadWorkspace(join(dir, 'ws'))
+  await writeRecord(ws, { ...run, base_sha: 'plain-token-value' })
+  const { reviews } = await reviewRun(ws, run.id)
+  expect(reviews?.at(-1)?.verdict).toBe('error')
+  expect(reviews?.at(-1)?.error).toMatch(/^git diff: .*\*\*\*/)
+  expect(reviews?.at(-1)?.error).not.toContain('plain-token')
+  const aliases = new Map<string, string>()
+  aliases.get = () => {
+    throw new Error('refused plain-token-value')
+  }
+  expect((await previewOf({ ...ws, aliases }, run, 'abc1234')).note).toBe('refused ***')
+}, 20_000)
+
+test("a run's folder is its user's alone; the workspace's own folders stay as they were", async () => {
+  await rm(join(dir, 'ws/.state'), { recursive: true, force: true })
+  const { run } = await fixing(['kit/live'], {})
+  const modeOf = async (path: string) => (await stat(join(dir, 'ws/.state', path))).mode & 0o777
+  const usual = 0o777 & ~process.umask()
+  expect([await modeOf(''), await modeOf('runs'), await modeOf(`runs/${run.id}`)]).toEqual([usual, usual, 0o700])
+}, 20_000)
+
 test('whatever is thrown, the run ends: the caller gets it, and the record its words', async () => {
   for (const [thrown, words] of [
     ['just a text', 'just a text'],
@@ -318,6 +360,9 @@ test('without knowing the secrets to keep out, a run ends without its reason, no
     })
     await expect(run).rejects.toThrow('something')
     expect(last).toMatchObject({ state: 'failed', error: expect.stringContaining("the reason isn't shown") })
+    // the engine's own words hold none
+    const stopped = await fixing(['kit/live'], {}, (_, stop) => stop.abort('SIGTERM'))
+    expect(stopped.run).toMatchObject({ state: 'stopped', error: 'stopped by SIGTERM' })
   } finally {
     await rm(file)
   }

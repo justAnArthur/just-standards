@@ -14,11 +14,12 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 - **A run's files are for their user alone:** `run.json` and `events.ndjson` have mode 600, their folder 700. Before, everyone on the machine
   could read them.
-- **A run's `error` shows no secret the engine knows of.** Left out: the values it holds (its own tokens and keys, `STANDARDS_SECRET_*`,
-  GitHub and packages tokens, the workspace's `secrets.yml`; as they are, in an address or in base64, and split by a line break), private
+- **What a run's record quotes shows no secret the engine knows of:** its `error`, `setup.error`, a review's `error` and a preview's `note`.
+  Left out, before a long text is cut: the values it holds (its own tokens and keys, `STANDARDS_SECRET_*`,
+  GitHub and packages tokens, the workspace's `secrets.yml`; as they are, in an address, or each alone in base64, and split by a line break), private
   keys, passwords in addresses, and lines with a credential in its issuer's format. Values under 8 characters are not looked for.
 
-## 0.16.0 (not released yet)
+## 0.16.0
 
 ### For hosts
 
