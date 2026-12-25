@@ -6,7 +6,7 @@ import { challengedBy } from '../../expect.ts'
 import { type DomDocument, type DomElement, trackerOf } from '../../web/index.ts'
 import { coverOf, registerCover } from './cover.ts'
 import { type RefusedAction, stopForms, wouldPost } from './forms.ts'
-import { mayOpen } from './robots.ts'
+import { mayOpen, type Rule, rulesOf } from './robots.ts'
 import { type Action, forbiddenAddress, forbiddenButton, forbiddenLink, words } from '../tools.ts'
 
 /** Why something isn't done: a code for the record, and words for the model and the reader. */
@@ -38,8 +38,8 @@ export interface Session {
   browser: CDPSession
   /** the task's start address: the pages a run may go to are its host's */
   site: URL
-  /** the site's robots.txt, kept for every page opened */
-  robots: string
+  /** what the site's robots.txt says to the checker, kept for every page opened */
+  robots: Rule[]
   /** it barred a page the run asked for */
   barredByRobots: boolean
   goal: string
@@ -159,7 +159,7 @@ export async function openSession(context: BrowserContext, site: URL, goal: stri
   await stopForms(context, action => refusedActions.push(action))
   const page = await context.newPage()
   const browser = await context.newCDPSession(page)
-  const opened: Session = { page, browser, site, robots, barredByRobots: false, goal, refused, refusedActions, loads: [], hung: 0 }
+  const opened: Session = { page, browser, site, robots: rulesOf(robots), barredByRobots: false, goal, refused, refusedActions, loads: [], hung: 0 }
   const refuseRequest = (method: string, url: string, document: boolean, barred: Barred) => refused.push({ method, url, document, ...barred })
   const own = (request: Request) => {
     try {

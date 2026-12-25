@@ -1,7 +1,7 @@
 // robots.txt as RFC 9309 reads it, for the pages a journey's browser opens.
 import { checker } from '../../expect.ts'
 
-interface Rule {
+export interface Rule {
   allow: boolean
   pattern: string
 }
@@ -18,8 +18,12 @@ function groupsOf(robots: string) {
   const groups: { agents: string[]; rules: Rule[] }[] = []
   let naming = false
   for (const line of robots.split(/\r\n|\r|\n/)) {
-    const [, field = '', value = ''] = /^\s*([a-z-]+)\s*:\s*([^#]*?)\s*(?:#.*)?$/i.exec(line) ?? []
-    const name = field.toLowerCase()
+    // the site's own text: cut, not matched, so no line of it takes longer than its length
+    const said = line.split('#', 1)[0]!
+    const colon = said.indexOf(':')
+    if (colon < 0) continue
+    const name = said.slice(0, colon).trim().toLowerCase()
+    const value = said.slice(colon + 1).trim()
     if (name === 'user-agent') {
       if (!naming) groups.push({ agents: [], rules: [] })
       groups.at(-1)!.agents.push(value.toLowerCase())
@@ -50,13 +54,17 @@ function matches(pattern: string, path: string) {
   return !anchored || parts.length > 1 || at === path.length
 }
 
-/** Whether robots.txt lets the checker open `url`: its own group, else `*`; the longest rule that matches, Allow on a tie. */
-export function mayOpen(robots: string, url: URL): boolean {
-  if (url.pathname === '/robots.txt') return true
+/** The rules of robots.txt for the checker: its own group's, else those of `*`. */
+export function rulesOf(robots: string): Rule[] {
   const product = checker().split(/[/\s]/)[0]!.toLowerCase()
   const groups = groupsOf(robots)
   const own = groups.filter(group => group.agents.includes(product))
-  const rules = (own.length ? own : groups.filter(group => group.agents.includes('*'))).flatMap(group => group.rules)
+  return (own.length ? own : groups.filter(group => group.agents.includes('*'))).flatMap(group => group.rules)
+}
+
+/** Whether `rules` let the checker open `url`: the longest one that matches, Allow on a tie. */
+export function mayOpen(rules: Rule[], url: URL): boolean {
+  if (url.pathname === '/robots.txt') return true
   const path = spelled(`${url.pathname}${url.search}`)
   const [best] = rules.filter(rule => matches(rule.pattern, path)).sort((a, b) => b.pattern.length - a.pattern.length || Number(b.allow) - Number(a.allow))
   return best?.allow ?? true

@@ -1,9 +1,9 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { canLaunch } from '../../index.ts'
 import { click, testSite } from '../fixtures/harness.ts'
-import { mayOpen } from './robots.ts'
+import { mayOpen, rulesOf } from './robots.ts'
 
-const may = (robots: string, path: string) => mayOpen(robots, new URL(path, 'https://acme.test/'))
+const may = (robots: string, path: string) => mayOpen(rulesOf(robots), new URL(path, 'https://acme.test/'))
 
 describe('mayOpen', () => {
   test('nothing said lets everything, robots.txt always', () => {
@@ -35,6 +35,20 @@ describe('mayOpen', () => {
     expect(may('User-agent: *\nDisallow: /cenník', '/cenn%C3%ADk')).toBe(false)
     expect(may('User-agent: *\nDisallow: /%7euser', '/~user')).toBe(false)
   })
+
+  // the site writes this text, and nothing can interrupt what reads it
+  test.each<[string, string]>([
+    ['blanks, a comment and a line separator', `Disallow:${' '.repeat(20_000)}#\u2028x`],
+    ['blanks inside a value', `Disallow: a${' '.repeat(200_000)}b`],
+  ])(
+    'a line of %s is read at once',
+    (_, line) => {
+      const robots = `User-agent: *\n${line}\nDisallow: /closed`
+      expect(may(robots, '/closed')).toBe(false)
+      expect(may(robots, '/open')).toBe(true)
+    },
+    1000,
+  )
 })
 
 const site = testSite({
