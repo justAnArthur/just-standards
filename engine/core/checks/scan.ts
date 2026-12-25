@@ -278,6 +278,7 @@ async function scanItemsOf(target: string, { partial, limit, packs, items, start
   // last of all: a firewall that takes the probe for an attack may refuse whatever comes after it
   await lanes(items.filter(item => item.intrusive))
 
+  // of what the run remembers, so also when the time is up: a few milliseconds, or about a second for 20 pages of 20,000 links each
   const read = await inScan(run, () => crawlMap(target))
   const map = read && blankedAll(read)
   const urls = new Map(map?.urlOf)
