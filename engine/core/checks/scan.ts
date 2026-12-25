@@ -149,7 +149,8 @@ export interface ScanOptions extends ScanSelection {
   coverage?: boolean
   /**
    * Item keys of this scan that aren't run and ask nothing, of the site or of a model: each is a result that couldn't be
-   * measured for our own limit (`budget`), whose evidence says it was left out on purpose. A key that isn't in the scan is refused.
+   * measured for our own limit (`budget`), whose evidence says it was left out on purpose. A key that isn't in the scan is refused; so is, in a partial scan that doesn't
+   * name it, the check a refused result is read with (`ai-visibility/reachable`), which is added only if the site refuses.
    */
   without?: string[]
   /**

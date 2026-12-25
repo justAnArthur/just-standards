@@ -15,7 +15,9 @@ from it, and `standards scan <url> --json` (row 7) outputs exactly this shape.
 - `reason` (additive to v1, optional): on a `couldnt_measure` finding, why it couldn't be measured, where the engine knows; absent
   on every other finding and when the cause is unknown, so a v1 reader that ignores unknown keys keeps working. Hosts read it
   instead of the evidence's wording. `CouldntMeasureReason` in `just-standards/schema` is its zod enum:
-  - `budget`: an AI-judged item paused because the AI budget is spent, or a check the scan was told to leave out (`--without`), which its evidence says; the checker's limit, not the site.
+  - `budget`: an AI-judged item paused because the AI budget is spent, or any check the scan was told to leave out (`--without`): a host knows
+    those by the list it gave. The checker's limit, not the site. Joined with an earlier result, it is that check's newest one and takes the
+    place of what was measured before, as every couldn't-measure does.
   - `refused`: the host refused the checker instead of answering for the page: a 401, 403, 429, 454, 455 or 466, a firewall's
     bot challenge, on the home page (or on any page once the home page was refused) a 405 or 406, or a deployment behind
     Vercel's sign-in.

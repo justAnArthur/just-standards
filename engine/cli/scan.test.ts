@@ -349,6 +349,7 @@ test('--max-seconds holds when the name lookup hangs: nothing is asked, and ever
 test('an option of scan alone is refused by every other command, not ignored', async () => {
   for (const option of [
     ['--interval', 'daily'],
+    ['--without', 'seo/titles'],
     ['--coverage'],
     ['--owner-agreed'],
     ['--check-bypass'],

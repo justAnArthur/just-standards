@@ -8,7 +8,8 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 
 - **`standards scan --without <pack/item>`** (repeatable; `without` of `scan`) leaves checks out of a scan, full or partial: they aren't run and nothing is asked for them,
   of the site or of a model. Each is in the result as couldn't measure with the reason `budget` and evidence that says it was left out on purpose. A key that
-  isn't in the scan is refused by name. The v1 result's shape is the same, so a strict reader needs nothing.
+  isn't in the scan is refused by name. Joined with an earlier result (`joinResults`), a check left out takes the place of its earlier verdict, as a paused one
+  does. The v1 result's shape is the same, so a strict reader needs nothing.
 
 ## 0.18.0
 
