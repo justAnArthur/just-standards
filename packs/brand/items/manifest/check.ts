@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
 import { homePage } from 'just-standards/sdk/site'
 
@@ -156,8 +157,8 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   let parsed: Manifest
   try {
     const response = await get(url)
-    const blocked = challenged(response)
-    if (blocked) return { state: 'error', evidence: blocked }
+    const blocked = refusal(response)
+    if (blocked) return { state: 'error', reason: 'refused', evidence: `${url}: ${blocked}` }
     if (response.status !== 200) return { state: 'fail', evidence: `the manifest ${url} answered ${response.status}` }
     parsed = (await response.json()) as Manifest
   } catch (error) {
@@ -165,12 +166,19 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   }
   const problems = manifestProblems(parsed)
   const icons = Array.isArray(parsed.icons) ? parsed.icons : []
+  const unread: string[] = []
   for (const size of SIZES) {
     const icon = iconFor(icons, size)
     if (!icon?.src) continue
     const src = new URL(icon.src, url).href
     try {
       const response = await get(src)
+      const turnedAway = refusal(response)
+      if (turnedAway) {
+        await response.body?.cancel()
+        unread.push(`${src}: ${turnedAway}`)
+        continue
+      }
       if (response.status !== 200) {
         await response.body?.cancel()
         problems.push(`the ${size}×${size} icon ${src} answered ${response.status}`)
@@ -185,6 +193,7 @@ export default async function manifest({ asset }: Context): Promise<Outcome> {
   const tags = (await select(html, 'meta[name="theme-color" i]')).map(tag => ({ content: tag.attrs.content, media: tag.attrs.media }))
   problems.push(...themeProblems(tags, parsed.theme_color))
   if (problems.length > 0) return { state: 'fail', evidence: `the manifest ${url}: ${[...new Set(problems)].join(', ')}` }
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: url }, unread)
   return {
     state: 'pass',
     evidence: `${url}: "${parsed.name ?? parsed.short_name}", start_url ${parsed.start_url}, theme ${parsed.theme_color} (and the page's theme-color), 192 and 512 px icons decoded at size`,

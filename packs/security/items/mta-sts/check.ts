@@ -1,4 +1,5 @@
 import { type Context, get, lookup, type Outcome } from 'just-standards/sdk'
+import { refusal } from 'just-standards/sdk/firewall'
 import { notServed } from '../../reach.ts'
 
 /** RFC 8461 §3.2: max_age is at most 31557600 seconds (about a year). */
@@ -83,6 +84,11 @@ export default async function mtaSts({ asset }: Context, urlOf = policyUrl): Pro
     }
     if (gone) return { state: 'fail', evidence: `${url} is not served (${gone}), so senders find no policy` }
     return { state: 'error', evidence: `${url} couldn't be fetched (${message}), so whether ${domain} publishes a policy is unknown` }
+  }
+  const turnedAway = refusal(response)
+  if (turnedAway) {
+    await response.body?.cancel()
+    return { state: 'error', reason: 'refused', evidence: `${url}: ${turnedAway}` }
   }
   const text = await response.text()
   if (response.status !== 200)

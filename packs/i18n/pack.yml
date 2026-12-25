@@ -16,7 +16,7 @@ changelog:
   - version: 12
     date: 2026-12-24
     change: [fixed-false-positive, tightened]
-    notes: "hreflang is couldn't measure, never met, with no HTML page read. unknown-locale, copy-language, locales-reachable and switcher say why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too."
+    notes: "hreflang is couldn't measure, never met, with no HTML page read. unknown-locale, copy-language, locales-reachable and switcher say why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A challenge answered with 200 on the home page no longer reads as a site without languages (not applicable): the items are couldn't measure, refused. hreflang, locales-reachable and unknown-locale are couldn't measure, refused, when the host refused the checker a page they ask for, never not met. hreflang: a sitemap refused to the checker is not a sitemap with no alternates."
   - version: 11
     date: 2026-12-12
     change: tightened

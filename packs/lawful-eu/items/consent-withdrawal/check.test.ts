@@ -45,6 +45,12 @@ const site = serve({
     <button>Cookie settings</button></div>
     <script>if (localStorage.consent) cmp.style.display='none'</script>`),
 })
+// the policy that may hold the control is one the host's firewall keeps from the checker
+const walled = serve({
+  '/': page('<a href="/cookie-policy">Cookie policy</a>'),
+  '/cookie-policy': () => new Response(html('<h1>Checking your browser</h1>'), { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
+})
+afterAll(() => walled.stop())
 afterAll(async () => {
   site.stop()
   await closeBrowser()
@@ -86,5 +92,8 @@ describe.skipIf(!available)('consent-withdrawal', () => {
       state: 'fail',
       evidence: expect.stringContaining('after "Accept all", no way to change or withdraw the choice'),
     })
+  })
+  test("a policy page the host refuses the checker is couldn't measure, never no way to withdraw", async () => {
+    expect(await checkItem('lawful-eu/consent-withdrawal', walled.url('/'))).toMatchObject({ state: 'error', reason: 'refused' })
   })
 })

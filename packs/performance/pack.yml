@@ -24,7 +24,7 @@ changelog:
   - version: 13
     date: 2026-12-24
     change: [fixed-false-positive, tightened]
-    notes: "A host that refuses the checker has not shown the page, so it is couldn't measure, never not met. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A home page that answers an error that is no refusal (400, 402, 404, 410, 451, a server error) is couldn't measure, unavailable, never refused. ttfb, static-cache and redirects read it so: they no longer fail on a home page's error."
+    notes: "A host that refuses the checker has not shown the page, so it is couldn't measure, never not met. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A home page that answers an error that is no refusal (400, 402, 404, 410, 451, a server error) is couldn't measure, unavailable, never refused. ttfb, static-cache and redirects read it so: they no longer fail on a home page's error. image-dimensions, lcp-image, modern-images, page-weight, third-party and web-fonts: a home page that answers a 400 or a 404 is couldn't measure, unavailable, and a challenge answered with 202 is refused. lcp-image: HTML as served that the host refuses the second time is couldn't measure, refused."
   - version: 12
     date: 2026-12-13
     change: fixed-false-positive

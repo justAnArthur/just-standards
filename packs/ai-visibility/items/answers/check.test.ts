@@ -23,7 +23,11 @@ afterAll(() => server.stop(true))
 const base = `http://localhost:${server.port}`
 
 test('answers reads the home page, the FAQ and the rental conditions, leaving out pages that do not answer', async () => {
-  expect(await answerPages(`${base}/`)).toEqual([`${base}/`, `${base}/en/faq`, `${base}/en/services/rental-terms-and-conditions`])
+  expect((await answerPages(`${base}/`))?.pages.map(page => page.url)).toEqual([
+    `${base}/`,
+    `${base}/en/faq`,
+    `${base}/en/services/rental-terms-and-conditions`,
+  ])
 })
 
 const faq = (answer: string) =>

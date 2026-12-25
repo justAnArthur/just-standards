@@ -31,6 +31,7 @@ const POLICIES: Record<string, Response | (() => Response)> = {
   testing: () => new Response(POLICY.replace('enforce', 'testing'), { headers: { 'content-type': 'text/plain' } }),
   narrow: () => new Response(POLICY.replace('*.mail.test', 'mx1.mail.test'), { headers: { 'content-type': 'text/plain' } }),
   moved: () => new Response(null, { status: 301, headers: { location: '/elsewhere' } }),
+  walled: () => new Response('<title>Just a moment</title>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
   html: () => new Response('<!doctype html><title>Acme</title>', { headers: { 'content-type': 'text/html' } }),
 }
 const web = Bun.serve({
@@ -126,4 +127,8 @@ test('a resolver failure (SERVFAIL) is an error, not "no MX" or "no record"', as
   const outcome = await run('servfail.test')
   expect(outcome.state).toBe('error')
   expect(outcome.evidence).toContain('DNS status 2')
+})
+
+test("a policy host that refuses the checker is couldn't measure, never a missing policy", async () => {
+  expect(await run('walled.test')).toMatchObject({ state: 'error', reason: 'refused' })
 })

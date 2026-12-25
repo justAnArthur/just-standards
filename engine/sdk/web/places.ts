@@ -1,8 +1,9 @@
 // What the local-business items share: a page's visible text and links, its JSON-LD, phone numbers and addresses compared
 // loosely, the locations the business context lists, and one survey per site of the pages where locations are told.
+import type { Outcome } from '../../core/workspace/index.ts'
 import { join } from 'node:path'
 import { type Context, decode, get, isPreview, local, refused, resolve, runMemory, select, sitemapOf, sitemapPages, streamed } from '../../core/checks/index.ts'
-import { CONTACT, hostOf, linksOf, pathOf, pick, type Link } from './links.ts'
+import { CONTACT, hostOf, linksOf, pathOf, pick, type Link, unlessUnread } from './links.ts'
 
 export { pathOf } from './links.ts'
 export { some } from './seo.ts'
@@ -10,6 +11,8 @@ export { some } from './seo.ts'
 // ---------------------------------------------------------------------------------------------------------------- pages
 
 export interface Page {
+  /** the host refused the checker instead: nothing of the page was read */
+  refused?: true
   url: string
   /** where it ended up after redirects */
   final: string
@@ -26,9 +29,11 @@ export const page = (url: string): Promise<Page> =>
   pages(local(url), async () => {
     try {
       const response = await get(url)
-      const html = /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
+      // a challenge can carry 200: what it says is the firewall's, not the site's
+      const turnedAway = refused(response.status, response.headers)
+      const html = !turnedAway && /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
       if (!html) await response.body?.cancel()
-      return { url, final: response.url || url, status: response.status, headers: response.headers, html }
+      return { url, final: response.url || url, status: response.status, headers: response.headers, html, ...(turnedAway ? { refused: true as const } : {}) }
     } catch {
       return { url, final: url, status: 0, headers: new Headers(), html: '' }
     }
@@ -411,6 +416,8 @@ export interface Survey {
   links: Link[]
   /** JSON-LD blocks that don't parse, by page path */
   invalid: string[]
+  /** the pages the host refused the checker, by path: what they say isn't known (`locationPage` adds its own) */
+  unread: Set<string>
 }
 
 const surveys = runMemory<Survey | undefined>()
@@ -447,6 +454,8 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
   const businesses: Place[] = []
   const locations: Place[] = []
   const invalid: string[] = []
+  const unread = new Set<string>()
+  if (contact?.refused) unread.add(pathOf(contact.url))
   const take = async (found: Page) => {
     const { nodes, invalid: broken } = await jsonLd(found.html)
     if (broken) invalid.push(pathOf(found.final))
@@ -469,12 +478,13 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
   for (const link of urls) if (LOCATION_PATH.test(pathOf(link)) && !NOT_A_PLACE.test(pathOf(link))) candidates.add(link)
   const extra = [...candidates].filter(link => !read.some(found => found.final === link || found.url === link)).slice(0, MAX_PAGES - read.length)
   for (const found of await Promise.all(extra.map(page))) {
+    if (found.refused) unread.add(pathOf(found.url))
     if (found.status !== 200 || !found.html) continue
     if (read.some(other => other.final === found.final)) continue
     read.push(found)
     await take(found)
   }
-  return { home, contact: read.includes(contact as Page) ? contact : undefined, read, businesses, locations, listed, urls, links, invalid }
+  return { home, contact: read.includes(contact as Page) ? contact : undefined, read, businesses, locations, listed, urls, links, invalid, unread }
 }
 
 /** Words that only say which of a town's branches it is: dropped when no slug names the place in full. */
@@ -520,19 +530,28 @@ export async function locationPage(place: Place, found: Survey, brand: string[])
   const broken: string[] = []
   for (const link of declared) {
     const answer = await page(link)
+    if (answer.refused) found.unread.add(pathOf(answer.url))
     if (answer.status === 200 && answer.html && answer.final !== found.home.final) return { page: answer, broken }
-    if (answer.status !== 200) broken.push(`${pathOf(link)} answers ${answer.status || 'nothing'}`)
+    if (answer.status !== 200 && !answer.refused) broken.push(`${pathOf(link)} answers ${answer.status || 'nothing'}`)
   }
   const others = allLocations(found, brand)
   const match = pageFor(place, found.urls, brand, found.home.final, others) ?? (listed && pageFor(listed, found.urls, brand, found.home.final, others))
   if (match) {
     const answer = await page(match)
+    if (answer.refused) found.unread.add(pathOf(answer.url))
     if (answer.status === 200 && answer.html) return { page: answer, broken }
   }
   return { page: undefined, broken }
 }
 
 export const describe = (place: Place) => `${place.name || '(no name)'}${place.street ? ` (${place.street})` : ''}`
+
+/** `outcome` of a check on the survey's pages, unless the host refused the checker one it could depend on. */
+export const surveyed = (found: Survey, outcome: Outcome) =>
+  unlessUnread(
+    outcome,
+    [...found.unread].map(path => `${path} was refused`),
+  )
 
 /** The error for a site whose home page can't be read: its status (a 403 from a bot checkpoint, a 5xx), not a guess. */
 export async function unreachable(ctx: Context) {

@@ -1,7 +1,7 @@
-import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
+import { type Context, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { linksOf, PRIVACY, PRIVACY_HREF } from 'just-standards/sdk/links'
 import { legalLinksOf } from '../../language.ts'
-import { unreadReason } from 'just-standards/sdk/firewall'
+import { crawledSite } from 'just-standards/sdk/site'
 import {
   baselineOf,
   companyIds,
@@ -119,18 +119,15 @@ export function policyGaps(page: Extract<LegalPage, { text: string }>, lang: str
  * language that names the controller, the purposes and the data subject's rights, not a soft 404 or a line of text.
  */
 export default async function privacyPolicy({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  const pages = await crawl(asset.url)
-  const home = pages[0]
-  if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 400) return { state: 'error', ...unreadReason(home), evidence: `${home.url} answered ${home.status}` }
+  const site = await crawledSite({ asset })
+  if (!('home' in site)) return site
+  const { home, read } = site
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',
       evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
 
-  const read = pages.filter(page => page.status === 200 && page.html)
   const entries: { url: string; final: string; lang?: string; policies: string[]; also?: string }[] = []
   for (const page of read) {
     const { named, also, lang } = await legalLinksOf(page.html, await linksOf(page.html, page.final), PRIVACY, PRIVACY_HREF)
@@ -144,6 +141,8 @@ export default async function privacyPolicy({ asset }: Context): Promise<Outcome
   // one policy read the same way from many pages is said once, with how many pages link it
   const weak = new Map<string, number>()
   const good = new Set<string>()
+  // why a page's policy can't be judged: the host refused the checker a policy it links
+  const unread = new Set<string>()
   for (const entry of entries) {
     if (entry.policies.length === 0) {
       // the crawl follows links, so it reads the policy itself, which needn't link itself
@@ -164,15 +163,18 @@ export default async function privacyPolicy({ asset }: Context): Promise<Outcome
       why.push(`${pathOf(url)} ${gaps.join(', ')}`)
     }
     const reason = why.join('; ')
-    if (reason) weak.set(reason, (weak.get(reason) ?? 0) + 1)
+    if (!reason) continue
+    if (entry.policies.some(url => 'refused' in (policies.get(url) as LegalPage))) unread.add(reason)
+    else weak.set(reason, (weak.get(reason) ?? 0) + 1)
   }
 
   const failures = [...unlinked, ...[...weak].map(([why, count]) => `the privacy policy linked from ${count} page${count > 1 ? 's' : ''}: ${why}`)]
+  if (failures.length === 0 && unread.size) return { state: 'error', reason: 'refused', evidence: [...unread].slice(0, SHOWN).join('; ') }
   if (failures.length === 0) {
     const shown = [...good].slice(0, 2).map(pathOf).join(', ')
-    const unread = [...new Set(entries.map(entry => entry.lang).filter(lang => !reads(PURPOSES, lang)))]
-    const note = unread.length
-      ? `; in ${unread.join(', ')} the purposes and rights were not read (no word list for the language): only the length, the language and the controller were checked`
+    const unworded = [...new Set(entries.map(entry => entry.lang).filter(lang => !reads(PURPOSES, lang)))]
+    const note = unworded.length
+      ? `; in ${unworded.join(', ')} the purposes and rights were not read (no word list for the language): only the length, the language and the controller were checked`
       : ''
     return {
       state: 'pass',

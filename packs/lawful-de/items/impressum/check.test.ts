@@ -84,3 +84,9 @@ test('the operator is the first company with a German legal form, not a processo
     'gives no register number for Acme Versand GmbH (HRB …, HRA …)',
   ])
 })
+
+test("an imprint a firewall challenges under a 200 is couldn't measure, never not met", async () => {
+  const walled = () => new Response('<h1>Just a moment...</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+  const shut = serve({ '/': page('Software'), '/impressum': walled })
+  expect(await impressum(shut.ctx())).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('firewall answered 200') })
+})

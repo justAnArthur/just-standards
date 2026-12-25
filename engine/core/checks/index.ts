@@ -83,6 +83,7 @@ export {
   clickConsent,
   consentButtons,
   crawl,
+  unreadCrawlHome,
   decode,
   streamed,
   dismissConsent,

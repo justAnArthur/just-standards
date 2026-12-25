@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { get, getPage, local, refused, sameUrl, turnedAway, Withheld, whyUnanswered } from '../expect.ts'
+import { answerOf, get, getPage, local, reasonOf, refused, sameUrl, turnedAway, unreadReason, Withheld, whyUnanswered } from '../expect.ts'
 import { env } from '../../env/index.ts'
 import { aside, jittered, pause, retryAfterMs, runMemory, scanRun } from '../scan-run.ts'
 import type { CouldntMeasureReason, Outcome } from '../../workspace/index.ts'
@@ -415,7 +415,8 @@ export async function sampled(pages: Page[]) {
   const kept: Page[] = []
   const site = pages[0] && hostOf(local(pages[0].final))
   for (const page of pages) {
-    if (!page.html || page.status === 0 || page.status >= 400) continue
+    // a refusal is not the site's page, whatever its status: a challenge can carry 200
+    if (!page.html || page.status === 0 || page.status >= 400 || refused(page.status, page.headers)) continue
     // a link that lands on another host (an identity provider's sign-in page) has left the site
     if (page !== pages[0] && hostOf(local(page.final)) !== site) {
       leftOut.getStore()?.elsewhere.set(pathOf(page.url), new URL(page.final).hostname)
@@ -479,6 +480,20 @@ export async function crawl(base: string, count = 20) {
     }
   }
   return pages
+}
+
+/**
+ * The error of a check whose crawl of `base` has no home page to read: none answered, or it was refused or answered an
+ * error. Undefined with a page, and for a missing one (404, 410): that leaves the site's other pages to read.
+ */
+export function unreadCrawlHome(base: string, home: Page | undefined): Outcome | undefined {
+  if (!home || home.status === 0)
+    return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${base} did not respond${home?.error ? ` (${home.error})` : ''}` }
+  if (answerOf(home.status, home.headers) === 'missing') return undefined
+  const unread = unreadReason(home)
+  if (!unread.reason) return undefined
+  const why = unread.reason === 'refused' ? ': the host refused the checker, so no page was read' : ''
+  return { state: 'error', ...unread, evidence: `${home.url} answered ${home.status}${why}` }
 }
 
 /** A page's path for evidence: shorter than its URL. */

@@ -1,4 +1,6 @@
 import { type Context, get, type Outcome, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { visibleText } from 'just-standards/sdk/text'
 import { htmlPages, isHome, some } from 'just-standards/sdk/seo'
 
@@ -17,9 +19,15 @@ const wordsOf = (text: string) =>
   )
 
 /** Whether `url` serves the page `html` is (90 % of the smaller one's words shared); undefined when it can't be read. */
-async function samePage(html: string, url: string) {
+async function samePage(html: string, url: string, unread: string[]) {
   try {
     const response = await get(url)
+    const turnedAway = refusal(response)
+    if (turnedAway) {
+      await response.body?.cancel()
+      unread.push(`${url}: ${turnedAway}`)
+      return 'unread' as const
+    }
     if (response.status !== 200 || !/html/.test(response.headers.get('content-type') ?? '')) {
       await response.body?.cancel()
       return undefined
@@ -92,6 +100,7 @@ export default async function ogTags(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
   const problems: string[] = []
+  const unread: string[] = []
   const notes = new Map<string, string[]>()
   const note = (text: string, path: string) => notes.set(text, [...(notes.get(text) ?? []), path])
   let homeTitle: string | undefined
@@ -107,9 +116,10 @@ export default async function ogTags(ctx: Context): Promise<Outcome> {
     for (const problem of card.problems) problems.push(`${path}: ${problem}`)
     if (card.elsewhere) {
       // the same page under another URL (the root serving a language's home) shares as itself: only another page is wrong
-      const same = await samePage(page.html, card.elsewhere)
-      if (same) note('og:url naming the same page under another URL', path)
-      else problems.push(`${path}: og:url is ${card.elsewhere}, ${same === false ? 'another page than this one' : "which doesn't answer 200 with a page"}`)
+      const same = await samePage(page.html, card.elsewhere, unread)
+      if (same === true) note('og:url naming the same page under another URL', path)
+      else if (same !== 'unread')
+        problems.push(`${path}: og:url is ${card.elsewhere}, ${same === false ? 'another page than this one' : "which doesn't answer 200 with a page"}`)
     }
     for (const text of card.notes) note(text, path)
     if (!home && homeTitle && card.title && normalize(card.title) === normalize(homeTitle)) note("the home page's og:title", path)
@@ -117,5 +127,5 @@ export default async function ogTags(ctx: Context): Promise<Outcome> {
   const warned = [...notes].map(([text, on]) => `${text} (${some(on, 3, ', ')})`)
   const also = warned.length ? `; to improve: ${some(warned)}` : ''
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${pages.length} pages)${also}` }
-  return { state: 'pass', evidence: `every page's Open Graph names that page (${pages.length} pages)${also}` }
+  return unlessUnread({ state: 'pass', evidence: `every page's Open Graph names that page (${pages.length} pages)${also}` }, unread)
 }

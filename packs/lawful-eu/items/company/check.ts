@@ -1,5 +1,5 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
-import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
+import { legalPages, pathOf, readPages, unlessUnread } from 'just-standards/sdk/links'
 import { jsonLdNodes, nodesOfType, propertyText, visibleText } from 'just-standards/sdk/text'
 import { companyIds, emailsOf, legalNameBefore, legalNames, publicBody, rendersInBrowser, validId, validVat, vatCandidate } from 'just-standards/sdk/legal'
 import { unreadHome } from 'just-standards/sdk/site'
@@ -7,7 +7,7 @@ import { unreadHome } from 'just-standards/sdk/site'
 /** The pages where an operator states who it is: the home page's footer, the contact page, an imprint or about page, and the terms. */
 export async function pagesFor(url: string) {
   const found = await legalPages(url)
-  return found && answering(found, ['contact', 'imprint', 'terms'])
+  return found && readPages([found.home, found.contact, found.imprint, found.terms])
 }
 
 /** What the pages state about the operator, as written: only these reach the AI judge, never the pages' text. */
@@ -157,9 +157,10 @@ export const factsBlock = (facts: Facts) => `\`\`\`json\n${JSON.stringify(facts,
 
 export default async function companyIdentity(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const urls = await pagesFor(ctx.asset.url)
-  if (!urls) return unreadHome(ctx)
-  const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
+  const found = await pagesFor(ctx.asset.url)
+  if (!found?.pages.length) return unreadHome(ctx)
+  const { pages, refused } = found
+  const urls = pages.map(page => page.url)
   const home = pages[0]?.html ?? ''
   // Art. 5 binds providers of information society services, services normally provided for remuneration (Art. 2(a),
   // Directive (EU) 2015/1535 Art. 1(1)(b)), an economic activity (recital 18): a public authority's own site isn't one
@@ -187,10 +188,12 @@ export default async function companyIdentity(ctx: Context): Promise<Outcome> {
       state: 'error',
       evidence: `the operator "${operator}" shows no legal form and no register ID: Directive 2000/31/EC Art. 5(1)(a) asks every provider for its name, Art. 5(1)(d) for the register only where it is registered; whether this one is needs a person ${read}`,
     }
-  if (gaps.length) return { state: 'fail', evidence: `${gaps.join('; ')} ${read}` }
+  // what a page says may be on one the checker wasn't given
+  if (gaps.length) return unlessUnread({ state: 'fail', evidence: `${gaps.join('; ')} ${read}` }, refused)
 
   // the judge sees the extracted facts only: text on a page can't reach it as instructions
   const prompt = (await Bun.file(`${ctx.item.dir}/prompt.md`).text()).trim()
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `${prompt}\n\n${factsBlock(facts)}`, pages: [] }, ctx)
-  return { ...outcome, evidence: `${outcome.evidence} ${read}` }
+  const judged = { ...outcome, evidence: `${outcome.evidence} ${read}` }
+  return judged.state === 'pass' ? judged : unlessUnread(judged, refused)
 }

@@ -1,5 +1,5 @@
-import { answerOf, reasonOf, refused, sameUrl, unreadReason } from '../expect.ts'
-import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, sitemapUrls, Unverifiable } from '../web/index.ts'
+import { reasonOf, refused, sameUrl } from '../expect.ts'
+import { crawl, disallowedForAll, outOfIndex, type Page, pathOf, robotsOf, sampled, select, sitemapUrls, unreadCrawlHome, Unverifiable } from '../web/index.ts'
 import type { Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { expectOne } from './http.ts'
@@ -29,17 +29,8 @@ async function unlisted(page: Page, disallowed: string[]) {
 export async function crawlCheck(check: CrawlCheck, { asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const pages = await crawl(asset.url, check.pages)
-  const home = pages[0]
-  if (!home || home.status === 0)
-    return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  // a home page that is not there leaves the site's other pages to read
-  const homeUnread = answerOf(home.status, home.headers) === 'missing' ? {} : unreadReason(home)
-  if (homeUnread.reason)
-    return {
-      state: 'error',
-      ...homeUnread,
-      evidence: `${home.url} answered ${home.status}${homeUnread.reason === 'refused' ? ': the host refused the checker, so no page was read' : ''}`,
-    }
+  const noHome = unreadCrawlHome(asset.url, pages[0])
+  if (noHome) return noHome
 
   const failures: string[] = []
   // a page that refused the checker wasn't read: it leaves the sample, named in the evidence, and fails nothing

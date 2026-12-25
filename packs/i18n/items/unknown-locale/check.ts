@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 import { isOutcome, notMultilingual, siteOf } from '../../locales.ts'
 
 /** Locale prefixes no site has: `xx` is no language, `ZZ` no region; and a page under one, not only its root. */
@@ -26,7 +26,7 @@ export default async function unknownLocale(ctx: Context): Promise<Outcome> {
       return { state: 'error', evidence: `${url} did not respond (${(error as Error).message})` }
     }
     await response.body?.cancel()
-    const blocked = challenged(response)
+    const blocked = refusal(response)
     if (blocked) return { state: 'error', reason: 'refused', evidence: `${path}: ${blocked}` }
     const where = response.url && response.url !== url ? ` (redirected to ${new URL(response.url).pathname})` : ''
     answers.push(`${path} ${response.status}`)

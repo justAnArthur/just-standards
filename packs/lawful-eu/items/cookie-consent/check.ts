@@ -1,4 +1,5 @@
 import type { Page } from 'playwright-core'
+import { refused } from 'just-standards/sdk/firewall'
 import { clickConsent, type ConsentButton, consentButtons, type Context, type Outcome, siteOf, trackingCookie, type Visit } from 'just-standards/sdk'
 import { scrollThrough } from 'just-standards/sdk/probe'
 import type { DomDocument } from 'just-standards/sdk/dom'
@@ -17,6 +18,8 @@ interface Probe {
   unclickable?: string
   /** the inner page visited after rejecting: the choice must hold there too */
   inner?: string
+  /** the inner page the host refused the checker, so the choice wasn't seen to hold there */
+  unread?: string
   /** tracker and third-party cookies after rejecting (on the home page and the inner page), or, without a banner, after scrolling */
   after: { name: string; why: string }[]
   /** `visit.requests` up to here belong to the reject path; after it, to the accept path */
@@ -65,9 +68,11 @@ export async function probe(page: Page, visit: Visit): Promise<Probe> {
     const seen = new Map((await trackingCookies(page)).map(cookie => [cookie.name, cookie]))
     const inner = await page.evaluate(innerLink)
     if (inner) {
-      await page.goto(inner, { waitUntil: 'load' }).catch(() => {})
+      const answer = await page.goto(inner, { waitUntil: 'load' }).catch(() => null)
       await page.waitForTimeout(AFTER_CHOICE_MS)
-      probe.inner = new URL(inner).pathname
+      // a page the host refused the checker is not one it can say anything about
+      const turnedAway = !!answer && refused(answer.status(), new Headers(await answer.allHeaders()))
+      probe[turnedAway ? 'unread' : 'inner'] = new URL(inner).pathname
       for (const cookie of await trackingCookies(page)) seen.set(cookie.name, cookie)
     }
     probe.after = [...seen.values()]
@@ -99,7 +104,7 @@ const named = (requests: Visit['requests']) => [...new Set(requests.flatMap(r =>
  */
 export default async function cookieConsent([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   if (!visit) return { state: 'error', evidence: 'no page was visited' }
-  const { buttons, rejected, unclickable, inner, after, rejectEnd, accepted, afterAccept } = visit.probe as Probe
+  const { buttons, rejected, unclickable, inner, unread, after, rejectEnd, accepted, afterAccept } = visit.probe as Probe
   const accept = buttons.filter(button => button.kind === 'accept')
   const settings = buttons.filter(button => button.kind === 'settings')
   if (buttons.length === 0) {
@@ -128,6 +133,12 @@ export default async function cookieConsent([visit]: Visit[], _ctx: Context): Pr
     ...(fresh.length ? [`after "${rejected}", cookies ${fresh.slice(0, 8).join(', ')}${where}`] : []),
   ]
   if (failures.length) return { state: 'fail', evidence: failures.join('; ') }
+  if (unread)
+    return {
+      state: 'error',
+      reason: 'refused',
+      evidence: `after "${rejected}", the host refused the checker ${unread}, so whether the choice holds past the home page isn't known`,
+    }
   const tracked = [...named(visit.requests.slice(end)), ...afterAccept.map(cookie => `${cookie.name} (${cookie.why})`)]
   const guarded = accepted ? `; after "${accepted}", ${tracked.length ? `${tracked.slice(0, 4).join(', ')} start` : 'nothing tracks either'}` : ''
   return {

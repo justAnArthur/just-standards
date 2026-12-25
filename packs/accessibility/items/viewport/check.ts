@@ -38,7 +38,7 @@ export default async function viewport(ctx: Context): Promise<Outcome> {
       continue
     }
     const response = await get(page.final, { headers: { 'user-agent': withChecker(PHONE) } })
-    if (response.status !== 200) {
+    if (response.status !== 200 || refused(response.status, response.headers)) {
       await response.body?.cancel()
       unread.push(`${path} (${response.status} to a phone)`)
       refusedSome ||= refused(response.status, response.headers)

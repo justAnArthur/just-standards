@@ -2,10 +2,15 @@
 // text, the operator's name, and the shape of company and VAT numbers.
 import { get, select, streamed } from '../../core/checks/index.ts'
 import { compatibleLanguages, detectLanguage } from '../language.ts'
+import { refusal } from './firewall.ts'
 import { jsonLdNodes, nodesOfType, normalize, propertyText, visibleText } from './text.ts'
 
-/** A legal page, read: its visible text and language, or why it isn't a page that could hold a legal text. */
-export type LegalPage = { url: string; final: string; html: string; text: string; words: number; lang?: string } | { url: string; problem: string }
+/**
+ * A legal page, read: its visible text and language, or why it isn't a page that could hold a legal text. `refused` when
+ * the host refused the checker instead: the page wasn't read, so a check can't say what it lacks.
+ */
+export type LegalPage =
+  { url: string; final: string; html: string; text: string; words: number; lang?: string } | { url: string; problem: string; refused?: true }
 
 const wordCount = (text: string) => text.split(/\s+/).filter(word => /\p{L}/u.test(word)).length
 
@@ -40,6 +45,11 @@ export async function readLegalPage(url: string, baseline: string[]): Promise<Le
     response = await get(url, { cache: 'no-store' })
   } catch (error) {
     return { url, problem: `did not respond (${(error as Error).message})` }
+  }
+  const turnedAway = refusal(response)
+  if (turnedAway) {
+    await response.body?.cancel()
+    return { url, problem: `wasn't read: ${turnedAway}`, refused: true }
   }
   const type = response.headers.get('content-type') ?? ''
   if (response.status !== 200 || !/html/.test(type)) {

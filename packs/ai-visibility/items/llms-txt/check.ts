@@ -1,5 +1,6 @@
 import { type Context, get, type Outcome, pathOf, resolve, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { sniff } from 'just-standards/sdk/image'
 import { homePage, pool, short, some } from 'just-standards/sdk/site'
 
@@ -93,12 +94,14 @@ async function softNotFound(origin: string) {
 }
 
 /** What's wrong with a link of the file: it doesn't answer 200 on the site, or answers the home page or the not-found page. */
-async function linkProblem(url: string, home: string, missing: string | undefined) {
+async function linkProblem(url: string, home: string, missing: string | undefined, unread: string[]) {
   try {
     // its body is held to the home page's, read for this check too
     const response = await get(url, { cache: 'no-store' })
-    if (challenged(response)) {
+    const turnedAway = refusal(response)
+    if (turnedAway) {
       await response.body?.cancel()
+      unread.push(`${pathOf(url)}: ${turnedAway}`)
       return undefined
     }
     if (response.status !== 200) {
@@ -151,8 +154,8 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     const missing: string[] = []
     for (const candidate of candidates) {
       const answer = await get(candidate)
-      const blocked = challenged(answer)
-      if (blocked) return { state: 'error', evidence: blocked }
+      const blocked = refusal(answer)
+      if (blocked) return { state: 'error', reason: 'refused', evidence: `${candidate}: ${blocked}` }
       if (answer.status === 200) {
         url = candidate
         response = answer
@@ -202,7 +205,10 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
   ]
   if (own.length < MIN_OWN_LINKS) problems.push(`it links ${own.length} of the site's pages, under ${MIN_OWN_LINKS}`)
   const [homeKey, missing] = [bodyKey(homeHtml), await softNotFound(home)]
-  const broken = (await pool(own.slice(0, LINKS), CONCURRENCY, link => linkProblem(link, homeKey, missing))).filter((problem): problem is string => !!problem)
+  const unread: string[] = []
+  const broken = (await pool(own.slice(0, LINKS), CONCURRENCY, link => linkProblem(link, homeKey, missing, unread))).filter(
+    (problem): problem is string => !!problem,
+  )
   if (broken.length) problems.push(`${broken.length} of its links don't answer: ${some(broken, 3, ', ')}`)
 
   const sections = await sectionsOf(homeHtml, home)
@@ -214,6 +220,7 @@ export default async function llmsTxt(ctx: Context): Promise<Outcome> {
     problems.push(`it links ${covered.length} of the ${sections.length} sections the home page's navigation has (missing ${some(missing, 4, ', ')})`)
   }
   if (problems.length) return { state: 'fail', evidence: `${url}: ${problems.join('; ')}` }
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: url }, unread)
   return {
     state: 'pass',
     evidence: `${url}: "${short(title ?? '')}", ${own.length} links to the site's pages, all answering; it links ${covered.length} of the ${sections.length} sections the home page's navigation has`,

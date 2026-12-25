@@ -1,4 +1,5 @@
 import type { Page } from 'playwright-core'
+import { refused } from 'just-standards/sdk/firewall'
 import { clickConsent, consentButtons, type Context, type Outcome, type Visit } from 'just-standards/sdk'
 import type { ComputedStyleOf, DomDocument, DomElement, DomRoot } from 'just-standards/sdk/dom'
 
@@ -55,6 +56,8 @@ interface Probe {
   found?: { label: string; where: string }
   /** the policy page looked at when the page itself had none */
   policy?: string
+  /** the page the host refused the checker after the choice, so the control couldn't be looked for */
+  unread?: string
 }
 
 /**
@@ -103,6 +106,12 @@ function policyLink(policy: string) {
 
 const lookFor = (page: Page) => page.evaluate(reopenControl, { selectors: MANAGER_SELECTORS, reopen: REOPEN.source }).catch(() => undefined)
 
+/** Opens `url`; true when the host refused the checker instead (a challenge can carry 200). */
+async function turnedAway(page: Page, url: string) {
+  const answer = await page.goto(url, { waitUntil: 'load' }).catch(() => null)
+  return !!answer && refused(answer.status(), new Headers(await answer.allHeaders()))
+}
+
 /**
  * Accepts the banner, comes back as the same visitor, and looks for a way to change the choice: on the page, else on
  * the cookie or privacy policy it links.
@@ -114,13 +123,13 @@ export async function probe(page: Page, visit: Visit): Promise<Probe> {
   if (!accept) return { banner: true }
   if (!(await clickConsent(page, accept))) return { banner: true, unclickable: accept.text }
   await page.waitForTimeout(AFTER_CHOICE_MS)
-  await page.goto(visit.final, { waitUntil: 'load' }).catch(() => {})
+  if (await turnedAway(page, visit.final)) return { banner: true, accepted: accept.text, unread: new URL(visit.final).pathname }
   await page.waitForTimeout(1500)
   const here = await lookFor(page)
   if (here) return { banner: true, accepted: accept.text, found: { label: here, where: new URL(page.url()).pathname } }
   const policy = await page.evaluate(policyLink, POLICY.source).catch(() => undefined)
   if (!policy) return { banner: true, accepted: accept.text }
-  await page.goto(policy, { waitUntil: 'load' }).catch(() => {})
+  if (await turnedAway(page, policy)) return { banner: true, accepted: accept.text, unread: new URL(policy).pathname }
   await page.waitForTimeout(1500)
   const there = await lookFor(page)
   const path = new URL(policy).pathname
@@ -134,7 +143,7 @@ export async function probe(page: Page, visit: Visit): Promise<Probe> {
  */
 export default async function consentWithdrawal([visit]: Visit[], _ctx: Context): Promise<Outcome> {
   if (!visit) return { state: 'error', evidence: 'no page was visited' }
-  const { banner, accepted, unclickable, found, policy } = visit.probe as Probe
+  const { banner, accepted, unclickable, found, policy, unread } = visit.probe as Probe
   if (!banner) return { state: 'na', evidence: 'no cookie banner: no consent was asked, so there is none to withdraw' }
   if (unclickable) return { state: 'error', evidence: `the banner's "${unclickable}" could not be clicked, so the choice after it could not be checked` }
   if (!accepted) return { state: 'na', evidence: 'the cookie banner offers no accept: no consent is given, so there is none to withdraw' }
@@ -142,6 +151,12 @@ export default async function consentWithdrawal([visit]: Visit[], _ctx: Context)
     const where = found.where === new URL(visit.final).pathname ? 'on the page' : `on ${found.where}, which the page links`
     return { state: 'pass', evidence: `after "${accepted}", "${found.label}" reopens the choice ${where}` }
   }
+  if (unread)
+    return {
+      state: 'error',
+      reason: 'refused',
+      evidence: `after "${accepted}", the host refused the checker ${unread}, so whether the choice can be changed there isn't known`,
+    }
   return {
     state: 'fail',
     evidence: `after "${accepted}", no way to change or withdraw the choice: no cookie-settings link or button, and no consent manager's reopen button, on the page${policy ? ` nor on ${policy}` : ' (and no cookie or privacy policy linked)'}`,

@@ -14,6 +14,8 @@ import {
   textOf,
   typesOf,
   unreachable,
+  surveyed,
+  type Survey,
 } from 'just-standards/sdk/places'
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '')
@@ -79,10 +81,7 @@ export function missingOf(node: Node) {
   return missing
 }
 
-export default async function locationsSchema(ctx: Context): Promise<Outcome> {
-  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const found = await survey(ctx)
-  if (!found) return unreachable(ctx)
+async function judge(ctx: Context, found: Survey): Promise<Outcome> {
   const brand = brandOf(ctx)
   const read = `read ${some(
     found.read.map(p => pathOf(p.final)),
@@ -133,4 +132,11 @@ export default async function locationsSchema(ctx: Context): Promise<Outcome> {
     state: 'pass',
     evidence: `${count}, each with a name, a full PostalAddress written on its page, a telephone, geo, opening hours in schema.org's form and a url that answers${broken} (${read})`,
   }
+}
+
+export default async function locationsSchema(ctx: Context): Promise<Outcome> {
+  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
+  const found = await survey(ctx)
+  if (!found) return unreachable(ctx)
+  return surveyed(found, await judge(ctx, found))
 }

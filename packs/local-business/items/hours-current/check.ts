@@ -1,6 +1,6 @@
 import type { Context, Outcome } from 'just-standards/sdk'
 import { askAbout, hostOf, pathOf } from 'just-standards/sdk/links'
-import { allLocations, brandOf, jsonLd, locationPage, page, survey, textOf, unreachable } from 'just-standards/sdk/places'
+import { allLocations, brandOf, jsonLd, locationPage, page, survey, textOf, unreachable, surveyed } from 'just-standards/sdk/places'
 
 /** Links that announce hours: opening hours, holidays, Christmas, Easter, summer or winter hours. */
 export const NOTICE =
@@ -60,13 +60,16 @@ export async function pagesFor(ctx: Context) {
 export default async function hoursCurrent(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
   const pages = await pagesFor(ctx)
-  if (!pages) return unreachable(ctx)
+  const found = await survey(ctx)
+  if (!pages || !found) return unreachable(ctx)
   const today = new Date().toISOString().slice(0, 10)
   const stale: string[] = []
   for (const url of pages) {
     const read = await page(url)
+    if (read.refused) found.unread.add(pathOf(url))
     if (read.html) for (const notice of await staleNotices(read.html, today)) stale.push(`${pathOf(read.final)}: ${notice}`)
   }
   if (stale.length) return { state: 'fail', evidence: `notices of changed hours whose dates have passed (today is ${today}): ${stale.slice(0, 4).join('; ')}` }
+  if (found.unread.size) return surveyed(found, { state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` })
   return askAbout(ctx, pages, `Today is ${today}.`)
 }

@@ -1,5 +1,5 @@
 id: mta-sts
-version: 1
+version: 2
 title: Mail to the domain must arrive over TLS (MTA-STS in enforce mode)
 label: MTA-STS
 why: >-

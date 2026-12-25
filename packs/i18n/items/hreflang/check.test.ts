@@ -124,3 +124,13 @@ test("an alternate that redirects isn't claimed to answer 200", async () => {
   expect(outcome.evidence).not.toContain('every alternate answers 200')
   expect(outcome.evidence).toContain('hreflang sk → /sk redirects (302)')
 })
+
+test("an alternate a firewall challenges under a 200 is couldn't measure, never one that doesn't link back", async () => {
+  const walled = () => new Response('<h1>Just a moment...</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+  const shut = site({ '/': o => html(alt('en', `${o}/`) + alt('sk', `${o}/sk`)), '/sk': walled }, ['/'])
+  try {
+    expect(await hreflang(shut.ctx())).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('firewall answered 200') })
+  } finally {
+    shut.server.stop(true)
+  }
+})

@@ -33,7 +33,7 @@ changelog:
   - version: 11
     date: 2026-12-24
     change: [fixed-false-positive, tightened]
-    notes: "viewport reads pages as a phone under the checker's name. viewport, html-lang and alt-text are couldn't measure, never met, with no HTML page read."
+    notes: "viewport reads pages as a phone under the checker's name. viewport, html-lang and alt-text are couldn't measure, never met, with no HTML page read. contrast, control-names, focusable-content, form-labels, image-alternatives, input-purpose, keyboard, markup, media, reduced-motion, reflow, skip-link and target-size: a home page that answers a 400 or a 404 is couldn't measure, unavailable, not not met, and a challenge answered with 202 is refused. viewport: a challenge answered with 200 to the phone is not read as the site's page."
   - version: 10
     date: 2026-12-13
     change: fixed-false-positive

@@ -1,5 +1,5 @@
-import { type Context, get, type Outcome, pathOf, streamed } from 'just-standards/sdk'
-import { reachable } from 'just-standards/sdk/links'
+import { type Context, type Outcome, pathOf } from 'just-standards/sdk'
+import { readPages, unlessUnread } from 'just-standards/sdk/links'
 import { askAbout, findPages } from 'just-standards/sdk/pages'
 import { short, some, unreadHome } from 'just-standards/sdk/site'
 import { jsonLdNodes, nodesOfType, propertyText, shownOn, visibleText } from 'just-standards/sdk/text'
@@ -7,8 +7,7 @@ import { jsonLdNodes, nodesOfType, propertyText, shownOn, visibleText } from 'ju
 /** Where a site answers its customers' questions: the home page, the FAQ, the (rental) terms and the pricing page. */
 export async function pagesFor(url: string) {
   const found = await findPages(url)
-  if (!found) return undefined
-  return reachable([found.home, found.faq, found.terms, found.pricing])
+  return found && readPages([found.home, found.faq, found.terms, found.pricing])
 }
 
 /**
@@ -37,17 +36,16 @@ export async function unshownAnswers(html: string) {
  */
 export default async function answers(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const pages = await pagesFor(ctx.asset.url)
-  if (!pages) return unreadHome(ctx)
+  const found = await pagesFor(ctx.asset.url)
+  if (!found?.pages.length) return unreadHome(ctx)
+  const { pages, refused } = found
   const problems: string[] = []
-  for (const url of pages) {
-    const html = await get(url).then(
-      async response => streamed(await response.text()),
-      () => '',
-    )
+  for (const { url, html } of pages) {
     const missing = await unshownAnswers(html)
     if (missing.length) problems.push(`${pathOf(url)}: ${missing.length} FAQ answers in JSON-LD aren't on the page (${some(missing, 3, ', ')})`)
   }
   if (problems.length) return { state: 'fail', evidence: problems.join('; ') }
-  return askAbout(ctx, pages)
+  const urls = pages.map(page => page.url)
+  if (refused.length) return unlessUnread({ state: 'na', evidence: `read ${urls.map(pathOf).join(', ')}` }, refused)
+  return askAbout(ctx, urls)
 }

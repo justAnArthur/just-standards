@@ -3,13 +3,14 @@ import type { Context } from 'just-standards/sdk'
 import canonicalHost, { DEEP, judgeHosts, otherHost } from './check.ts'
 
 // Two names for one server: `localhost` serves the site, `127.0.0.1` is the alias, behaving as `alias` says.
-let alias: 'redirect' | 'root' | 'temporary' | 'chain' | 'duplicate' = 'redirect'
+let alias: 'redirect' | 'root' | 'temporary' | 'chain' | 'duplicate' | 'refused' = 'redirect'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
     const { hostname, pathname, search } = new URL(request.url)
     const canonical = `http://localhost:${server.port}`
     if (hostname === 'localhost') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
+    if (alias === 'refused') return new Response('no', { status: 466 })
     if (alias === 'duplicate') return new Response('<h1>Acme</h1>', { headers: { 'content-type': 'text/html' } })
     if (alias === 'temporary') return Response.redirect(`${canonical}${pathname}${search}`, 302)
     if (alias === 'chain' && pathname === '/') return Response.redirect(`http://127.0.0.1:${server.port}/home`, 301)
@@ -53,6 +54,11 @@ describe('judgeHosts', () => {
     expect(outcome.evidence).toBe(
       `${other.slice(0, -1)}${DEEP} redirects to ${site}: the path and query are lost on the way to http://localhost:${server.port}`,
     )
+  })
+
+  test("an alias that refuses the checker is couldn't measure, never not met", async () => {
+    alias = 'refused'
+    expect(await judgeHosts(site, [other])).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('466') })
   })
 
   test('a temporary redirect still lands there: reported, not failed', async () => {

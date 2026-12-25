@@ -6,7 +6,7 @@ import { browserAvailable } from 'just-standards/sdk/testing/browser'
 import { loopback } from 'just-standards/sdk/testing/loopback'
 import { BUNDLED_PACKS, loadPacks, type Result } from '../workspace/index.ts'
 import { noBudget } from './budget.ts'
-import { checker, get, sameForUa, withChecker } from './index.ts'
+import { checker, crawl, get, sampled, sameForUa, withChecker } from './index.ts'
 import { scan } from './scan.ts'
 
 const hasBrowser = await browserAvailable('refusals')
@@ -239,3 +239,49 @@ test('every request carries the checker’s name, a browser’s and a crawler’
     restoreName()
   }
 }, 120_000)
+
+/** The shop, with the pages `marked` names answered as a firewall's challenge under a 200. */
+const challenging =
+  (marked: (path: string) => boolean): Site =>
+  (path, request, origin) => {
+    if (path === '/nu' || path === '/dns' || !marked(path)) return shop(path, request, origin)
+    const page = shop(PAGES.includes(path) ? path : '/', request, origin)
+    page.headers.set('cf-mitigated', 'challenge')
+    return page
+  }
+
+test("a challenge under a 200 on the home page is couldn't measure, never a page without a privacy policy or a site with one language", async () => {
+  answer = challenging(path => path === '/')
+  const items = ['lawful-eu/privacy', 'lawful-eu/terms', 'i18n/hreflang', 'local-business/locations-schema']
+  const { results } = await scan(url, { packs, budget: noBudget('none'), items })
+  const states = Object.fromEntries(results.filter(result => items.includes(result.item)).map(result => [result.item, stateOf(result)]))
+  expect(states).toEqual(Object.fromEntries(items.map(item => [item, 'error refused'])))
+}, 120_000)
+
+test('a challenge under a 200 on a page of the crawl is not sampled', async () => {
+  answer = challenging(path => path === '/fleet')
+  const paths = (await sampled(await crawl(`${url}?challenged`))).map(page => new URL(page.url).pathname)
+  expect(paths).toContain('/contact')
+  expect(paths).not.toContain('/fleet')
+}, 120_000)
+
+test('a challenge under a 200 for a page that does not exist is no soft 404, and for a link it is no page', async () => {
+  answer = challenging(path => path === '/fleet' || !PAGES.includes(path))
+  const { results } = await scan(url, { packs, budget: noBudget('none'), items: ['seo/internal-links'] })
+  const links = results.find(result => result.item === 'seo/internal-links')!
+  expect(stateOf(links)).toBe('error refused')
+  expect(links.evidence).toContain('200 with a challenge')
+  expect(links.evidence).toContain('a login or a firewall')
+  expect(links.evidence).not.toContain('looks alive')
+}, 120_000)
+
+test('the cloaking probe asks under the checker’s name, as the browser and as the crawler', async () => {
+  const sent: string[] = []
+  answer = (path, request, origin) => {
+    sent.push(request.headers.get('user-agent') ?? '')
+    return shop(path, request, origin)
+  }
+  await sameForUa(['oai-searchbot'], `${url}contact`, url)
+  expect(sent.some(name => name.includes('OAI-SearchBot'))).toBe(true)
+  for (const name of sent) expect(name).toEndWith(checker())
+})

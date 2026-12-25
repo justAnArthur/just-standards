@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome, resolve } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 
 /** Bytes read from each answer: enough for every signature, little for a soft 404 that answers the whole home page. */
 const READ = 16_384
@@ -108,14 +108,16 @@ async function head(response: Response) {
   return bytes.slice(0, READ)
 }
 
-type Answer = { path: string; status: number; exposed: boolean; firewall?: boolean } | { path: string; error: string }
+type Answer = { path: string; status: number; exposed: boolean; refused?: boolean } | { path: string; error: string }
 
 async function probe(base: string, { path, looks }: Probe): Promise<Answer> {
   try {
     const response = await get(resolve(path, base))
-    if (response.status !== 200) {
+    // a refusal (a challenge can carry 200) is no sign the file isn't served
+    const refused = refusal(response) !== undefined
+    if (response.status !== 200 || refused) {
       await response.body?.cancel()
-      return { path, status: response.status, exposed: false, firewall: challenged(response) !== undefined }
+      return { path, status: response.status, exposed: false, refused }
     }
     const bytes = await head(response)
     return { path, status: 200, exposed: looks(new TextDecoder().decode(bytes), bytes) }
@@ -126,7 +128,8 @@ async function probe(base: string, { path, looks }: Probe): Promise<Answer> {
 
 /**
  * Files that must never be served: each answers something other than 200, or a 200 that isn't the file (a soft 404 page).
- * The home page is asked first: when the host's firewall already challenges the checker, a 403 says nothing about the files.
+ * A path refused to the checker (401, 403, a challenge…) isn't known either way: with no file served elsewhere, the item
+ * couldn't measure it. The home page is asked first: a host that refuses it says nothing about any file.
  * The probes go one at a time, so they don't arrive as a scanner's burst.
  */
 export default async function exposedFiles({ asset }: Context): Promise<Outcome> {
@@ -135,8 +138,8 @@ export default async function exposedFiles({ asset }: Context): Promise<Outcome>
     // whether the host refuses the checker now: an answer from earlier in a scan doesn't say
     const control = await get(asset.url, { cache: 'no-store' })
     await control.body?.cancel()
-    const blocked = challenged(control)
-    if (blocked) return { state: 'error', evidence: blocked }
+    const blocked = refusal(control, true)
+    if (blocked) return { state: 'error', reason: 'refused', evidence: blocked }
   } catch (error) {
     return { state: 'error', evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
@@ -151,14 +154,16 @@ export default async function exposedFiles({ asset }: Context): Promise<Outcome>
     const what = [...new Set(exposed.map(path => probes.find(p => p.path === path)?.leaks))].join('; ')
     return { state: 'fail', evidence: `served as the real file: ${exposed.join(', ')} (${what})` }
   }
+  const shut = answers.flatMap(answer => ('refused' in answer && answer.refused ? [`${answer.path} (${answer.status})`] : []))
+  if (shut.length > 0)
+    return {
+      state: 'error',
+      reason: 'refused',
+      evidence: `the host refused the checker ${shut.length} of ${probes.length} paths, so whether they are served isn't known: ${shut.join(', ')}; none of the others is served as the real file`,
+    }
   const soft = answers.filter(answer => 'status' in answer && answer.status === 200).length
   const statuses = [...new Set(answers.flatMap(answer => ('status' in answer && answer.status !== 200 ? [answer.status] : [])))].sort()
-  const firewall = answers.filter(answer => 'firewall' in answer && answer.firewall).length
-  const how = [
-    statuses.length > 0 && `answered ${statuses.join('/')}`,
-    soft > 0 && `${soft} answered 200 with a page that isn't the file`,
-    firewall > 0 && `${firewall} were challenged by the host's firewall`,
-  ].filter(Boolean)
+  const how = [statuses.length > 0 && `answered ${statuses.join('/')}`, soft > 0 && `${soft} answered 200 with a page that isn't the file`].filter(Boolean)
   const unanswered = failed.length > 0 ? `; ${failed.length} gave no answer` : ''
   return {
     state: 'pass',

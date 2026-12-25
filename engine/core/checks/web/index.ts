@@ -15,6 +15,7 @@ export { clickConsent, consentButtons, dismissConsent } from './privacy/index.ts
 export type { ConsentButton } from './privacy/index.ts'
 export {
   crawl,
+  unreadCrawlHome,
   disallowedForAll,
   hostOf,
   outOfIndex,

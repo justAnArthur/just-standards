@@ -3,7 +3,8 @@ import { type Answer, askUnknown } from '../../unknown.ts'
 
 /**
  * What's wrong with the status of one unknown URL, or undefined. Google's crawlers treat every 4xx but 429 as "this
- * page doesn't exist", so any of them meets the item; 404 (or 410) is the precise one and the evidence says so.
+ * page doesn't exist", so any of them meets the item; 404 (or 410) is the precise one and the evidence says so. A
+ * refusal (401, 403…) never gets here: it says nothing of the page (`askUnknown`).
  */
 export function statusProblem({ url, status, final }: Answer): string | undefined {
   const where = final ? ` (redirected to ${final})` : ''

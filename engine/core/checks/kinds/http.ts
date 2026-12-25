@@ -1,17 +1,4 @@
-import {
-  answerOf,
-  assertValue,
-  challengeMarked,
-  get,
-  isPreview,
-  mitigation,
-  reasonOf,
-  refusedAt,
-  sameUrl,
-  unreadReason,
-  wasRetried,
-  whyUnanswered,
-} from '../expect.ts'
+import { answerOf, assertValue, get, isPreview, mitigation, reasonOf, refusedAt, sameUrl, unreadReason, wasRetried, whyUnanswered } from '../expect.ts'
 import {
   decode,
   jsonLdNodes,
@@ -161,7 +148,7 @@ export async function http(check: HttpCheck, { asset }: Context): Promise<Outcom
     // nor is a refusal, unless the item asks for exactly that answer; a firewall's marked answer is never the site's
     const mitigated = mitigation(response.headers)
     const asked = request.expect.some(expect => 'status' in expect && expect.status === response.status)
-    const marked = !!mitigated || challengeMarked(response.headers)
+    const marked = !!mitigated
     // a server error serves nothing, nor does a home page that answers any other error that is no refusal
     const unserved =
       answerOf(response.status, response.headers) === 'unavailable' || (!asked && sameUrl(url, asset.url) && unreadReason(response).reason === 'unavailable')

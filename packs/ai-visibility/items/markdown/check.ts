@@ -1,4 +1,6 @@
 import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select } from 'just-standards/sdk'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { sniff } from 'just-standards/sdk/image'
 import { htmlPages, some } from 'just-standards/sdk/seo'
 import { visibleText } from 'just-standards/sdk/text'
@@ -84,7 +86,7 @@ const dotMd = (url: string) => {
  * The page's Markdown version and how it was found, or undefined when it has none: asked for with `Accept: text/markdown`,
  * advertised with `rel="alternate" type="text/markdown"`, or at `<url>.md`.
  */
-async function twinOf(page: Page): Promise<Twin | { problem: string } | undefined> {
+async function twinOf(page: Page): Promise<Twin | { problem: string } | { unread: string } | undefined> {
   const asked = await get(page.final, { headers: { accept: 'text/markdown' } }).catch(() => undefined)
   if (asked?.status === 200 && /text\/markdown/i.test(asked.headers.get('content-type') ?? '')) {
     // the same URL answers HTML or Markdown by the Accept header: a cache that doesn't vary on it serves the wrong one
@@ -94,9 +96,16 @@ async function twinOf(page: Page): Promise<Twin | { problem: string } | undefine
     return { url: page.final, via: 'negotiated', response: asked }
   }
   await asked?.body?.cancel()
+  const shut = asked && refusal(asked)
+  if (shut) return { unread: `${pathOf(page.final)}: ${shut}` }
   const href = await advertised(page)
   if (href) {
     const response = await get(href).catch(() => undefined)
+    const turnedAway = response && refusal(response)
+    if (turnedAway) {
+      await response.body?.cancel()
+      return { unread: `${pathOf(href)}: ${turnedAway}` }
+    }
     if (!response || response.status !== 200) return { problem: `${pathOf(page.final)} advertises ${href}, which answers ${response?.status ?? 'nothing'}` }
     return { url: href, via: 'advertised', response }
   }
@@ -105,7 +114,8 @@ async function twinOf(page: Page): Promise<Twin | { problem: string } | undefine
   // a catch-all route answering its HTML page at any path has no .md version: nothing advertised it
   if (response?.status === 200 && !/html/i.test(response.headers.get('content-type') ?? '')) return { url: md, via: '.md', response }
   await response?.body?.cancel()
-  return undefined
+  const turnedAway = response && refusal(response)
+  return turnedAway ? { unread: `${pathOf(md)}: ${turnedAway}` } : undefined
 }
 
 /** What is wrong with a page's Markdown version: it is HTML, or says something else than the page, or is a stub. */
@@ -136,12 +146,17 @@ export default async function markdown(ctx: Context): Promise<Outcome> {
   const sample = pages.slice(0, PAGES)
   const problems: string[] = []
   const found: string[] = []
+  const unread: string[] = []
   let home: boolean | undefined
   for (const page of sample) {
     const twin = await twinOf(page)
     const isHome = sameUrl(page.final, sample[0]?.final ?? '')
     if (!twin) {
       if (isHome) home = false
+      continue
+    }
+    if ('unread' in twin) {
+      unread.push(twin.unread)
       continue
     }
     if ('problem' in twin) {
@@ -158,5 +173,6 @@ export default async function markdown(ctx: Context): Promise<Outcome> {
       `${pathOf(sample[0]?.final ?? '/')} has no Markdown version: not by Accept: text/markdown, a rel="alternate" link, nor ${pathOf(dotMd(sample[0]?.final ?? '/'))}`,
     )
   if (problems.length) return { state: 'fail', evidence: `${some(problems)} (${sample.length} pages read)` }
+  if (unread.length) return unlessUnread({ state: 'pass', evidence: `${sample.length} pages read` }, unread)
   return { state: 'pass', evidence: `Markdown versions that say what their page says: ${some(found, 4, ', ')} (${sample.length} pages read)` }
 }

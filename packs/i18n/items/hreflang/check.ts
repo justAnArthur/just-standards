@@ -1,4 +1,6 @@
 import { type Context, get, type Outcome, type Page, pathOf, sameUrl, select, sitemapLocs, sitemapOf, sitemapText } from 'just-standards/sdk'
+import { unlessUnread } from 'just-standards/sdk/links'
+import { refusal } from 'just-standards/sdk/firewall'
 import { htmlPages, pool, some } from 'just-standards/sdk/seo'
 import { isOutcome, notMultilingual, primary, siteOf } from '../../locales.ts'
 
@@ -21,6 +23,8 @@ interface Alternate {
   via: Via
 }
 interface Fetched {
+  /** why the host refused the checker instead of answering for the page */
+  refused?: string
   status: number
   lang?: string
   alternates: Alternate[]
@@ -76,10 +80,17 @@ export function sitemapAlternates(xml: string): Map<string, Alternate[]> {
 }
 
 /** The hreflang alternates the site's sitemap (and up to CHILD_SITEMAPS children of an index) lists, by page. */
-async function sitemapMap(base: string) {
+async function sitemapMap(base: string, unread: string[]) {
   const text = async (url: string) => {
     try {
       const response = await get(url)
+      // a sitemap the host didn't let the checker read is not one without alternates
+      const turnedAway = refusal(response)
+      if (turnedAway) {
+        await response.body?.cancel()
+        unread.push(`${pathOf(url)}: ${turnedAway}`)
+        return ''
+      }
       return response.ok ? await sitemapText(response) : (await response.body?.cancel(), '')
     } catch {
       return ''
@@ -113,6 +124,11 @@ function codeProblem(code: string) {
 async function fetchAlternate(url: string, sitemap: Map<string, Alternate[]>): Promise<Fetched> {
   try {
     const response = await get(url, { redirect: 'manual' })
+    const turnedAway = refusal(response)
+    if (turnedAway) {
+      await response.body?.cancel()
+      return { status: response.status, alternates: [], refused: turnedAway }
+    }
     if (response.status !== 200 || !/html/.test(response.headers.get('content-type') ?? '')) {
       await response.body?.cancel()
       return { status: response.status, alternates: [] }
@@ -138,7 +154,8 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
   const declared = site.locales.map(locale => `${locale.code} (${locale.via.join(', ')})`).join(', ')
-  const sitemap = await sitemapMap(ctx.asset.url as string)
+  const unread: string[] = []
+  const sitemap = await sitemapMap(ctx.asset.url as string, unread)
 
   const linked = new Map<Page, Alternate[]>()
   for (const page of pages) {
@@ -146,10 +163,10 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
     if (alternates.length > 0) linked.set(page, alternates)
   }
   if (linked.size === 0)
-    return {
-      state: 'fail',
-      evidence: `the site is in ${declared}, but none of ${pages.length} pages carries hreflang alternates (HTML, Link header or sitemap)`,
-    }
+    return unlessUnread(
+      { state: 'fail', evidence: `the site is in ${declared}, but none of ${pages.length} pages carries hreflang alternates (HTML, Link header or sitemap)` },
+      unread,
+    )
 
   const problems: string[] = []
   const notes: string[] = []
@@ -190,6 +207,11 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
       const index = fetched.get(href)
       if (index === undefined) continue
       const answer = answers[index] as Fetched
+      // an alternate the checker wasn't given says nothing about its way back
+      if (answer.refused) {
+        unread.push(`${path}: hreflang ${code} → ${pathOf(href)}: ${answer.refused}`)
+        continue
+      }
       if (answer.status >= 300 && answer.status < 400) {
         // a redirect from the checker's location may be a redirect by country or language that Google's crawlers don't get
         notes.push(`${path}: hreflang ${code} → ${pathOf(href)} redirects (${answer.status}) from the checker's location`)
@@ -214,7 +236,9 @@ export default async function hreflang(ctx: Context): Promise<Outcome> {
   const order = [...linked.keys()].map(page => pathOf(page.url))
   const byPage = (list: string[]) => [...new Set(list)].sort((a, b) => order.indexOf(a.split(':')[0] as string) - order.indexOf(b.split(':')[0] as string))
   const also = notes.length ? `; to improve: ${some(byPage(notes), 4)}` : ''
+  // what a page leaves out may be in the sitemap the checker wasn't given
   if (problems.length > 0) return { state: 'fail', evidence: `${some(byPage(problems), 8)} (${sample})${also}` }
+  if (unread.length) return { state: 'error', reason: 'refused', evidence: `${some(byPage(unread), 3)} (${sample})${also}` }
   const codes = [...new Set([...linked.values()].flat().map(a => a.code))].join(', ')
   const redirects = notes.some(note => / redirects \(\d+\)/.test(note))
   return {

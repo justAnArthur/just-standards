@@ -1,6 +1,6 @@
 // What a site answers for a page that isn't there: shared by content/not-found (the status) and content/not-found-page (the page).
 import { get, resolve, streamed } from 'just-standards/sdk'
-import { challenged, unreadReason } from 'just-standards/sdk/firewall'
+import { challenged, refusal, unreadReason } from 'just-standards/sdk/firewall'
 
 export interface Answer {
   /** the URL asked for */
@@ -67,7 +67,8 @@ export async function askUnknown(site: string): Promise<Answer[] | Unread> {
     } catch (error) {
       return { error: `${url} did not answer (${(error as Error).message})` }
     }
-    const blocked = challenged(response)
+    // a refusal is the host's answer to the checker, not the status the site gives a page that isn't there
+    const blocked = refusal(response)
     if (blocked) {
       await response.body?.cancel()
       return { reason: 'refused', error: `${url}: ${blocked}` }

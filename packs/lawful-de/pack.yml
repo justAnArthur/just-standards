@@ -14,7 +14,7 @@ changelog:
   - version: 5
     date: 2026-12-24
     change: [fixed-false-positive, tightened]
-    notes: "impressum says why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too."
+    notes: "impressum says why the home page wasn't read: refused only for a refusal, else unavailable. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A challenge answered with 200 is never read as a page of the site: impressum and dispute-resolution are couldn't measure, refused, for one on the home page. An imprint the host refused the checker (a challenge under a 200 too, or a 401 or 403) is couldn't measure, refused, never one that falls short. dispute-resolution never says not met about a page it was refused, nor lists it as read: couldn't measure, refused."
   - version: 4
     date: 2026-12-13
     change: fixed-false-positive

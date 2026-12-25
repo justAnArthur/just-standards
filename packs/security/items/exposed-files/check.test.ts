@@ -37,12 +37,24 @@ afterAll(() => {
 
 const ctx = (url: string) => ({ ...soft.ctx(), asset: { id: 'site', kind: 'website' as const, url } })
 
-test('404s, 403s and soft 404 pages pass', async () => {
+test('404s and soft 404 pages pass', async () => {
   expect((await exposedFiles(soft.ctx())).state).toBe('pass')
   const outcome = await exposedFiles(ctx(`http://localhost:${softAll.port}`))
   expect(outcome.state).toBe('pass')
   expect(outcome.evidence).toContain("answered 200 with a page that isn't the file")
-  expect((await exposedFiles(ctx(`http://localhost:${forbidden.port}`))).evidence).toContain('answered 403')
+})
+
+test('a host refusing the home page too is an error, never met', async () => {
+  expect(await exposedFiles(ctx(`http://localhost:${forbidden.port}`))).toMatchObject({ state: 'error', reason: 'refused' })
+})
+
+test("a refused path is couldn't measure, named, never not served", async () => {
+  const blocked = site({ '/': page, '/.git/HEAD': () => new Response('Forbidden', { status: 403 }) })
+  const outcome = await exposedFiles(blocked.ctx())
+  blocked.server.stop(true)
+  expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
+  expect(outcome.evidence).toContain('/.git/HEAD (403)')
+  expect(outcome.evidence).not.toContain('/.env (')
 })
 
 test('the real files fail, by their content', async () => {

@@ -1,4 +1,4 @@
-import { answerOf, type Context, crawl, type Page, pathOf, reasonOf, refused, sampled, unreadReason } from '../../core/checks/index.ts'
+import { type Context, crawl, type Page, pathOf, refused, sampled, unreadCrawlHome } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
 
 export { isHome, pool, some } from './site.ts'
@@ -10,17 +10,9 @@ export const PAGES = 20
 export async function htmlPages({ asset }: Context): Promise<Page[] | Outcome> {
   if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
   const pages = await crawl(asset.url, PAGES)
-  const home = pages[0]
-  if (!home || home.status === 0)
-    return { state: 'error', ...reasonOf(home?.unanswered), evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  // a home page that is not there leaves the site's other pages to read
-  const homeUnread = answerOf(home.status, home.headers) === 'missing' ? {} : unreadReason(home)
-  if (homeUnread.reason)
-    return {
-      state: 'error',
-      ...homeUnread,
-      evidence: `${home.url} answered ${home.status}${homeUnread.reason === 'refused' ? ": the host refused the checker, so the page wasn't read" : ''}`,
-    }
+  const unread = unreadCrawlHome(asset.url, pages[0])
+  if (unread) return unread
+  const home = pages[0] as Page
   // pages found by a link that the site keeps out of search (a login, a filtered list) aren't held to page standards
   const read = await sampled(pages)
   if (read.length) return read

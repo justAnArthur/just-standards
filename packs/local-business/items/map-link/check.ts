@@ -1,5 +1,19 @@
 import { type Context, type Outcome, select } from 'just-standards/sdk'
-import { allLocations, brandOf, describe, fold, locationPage, type Page, pathOf, type Place, some, survey, unreachable } from 'just-standards/sdk/places'
+import {
+  allLocations,
+  brandOf,
+  describe,
+  fold,
+  locationPage,
+  type Page,
+  pathOf,
+  type Place,
+  some,
+  survey,
+  unreachable,
+  surveyed,
+  type Survey,
+} from 'just-standards/sdk/places'
 
 /** Google Maps, Apple Maps, OpenStreetMap, Mapy.cz, Waze, Bing and HERE, linked or embedded. */
 export const MAP =
@@ -51,10 +65,7 @@ export function pointsAt(url: string, place: Place) {
   return Boolean(town && text.includes(` ${town} `) && name.some(word => text.includes(` ${word} `)))
 }
 
-export default async function mapLink(ctx: Context): Promise<Outcome> {
-  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const found = await survey(ctx)
-  if (!found) return unreachable(ctx)
+async function judge(ctx: Context, found: Survey): Promise<Outcome> {
   const brand = brandOf(ctx)
   const locations = allLocations(found, brand)
 
@@ -90,4 +101,11 @@ export default async function mapLink(ctx: Context): Promise<Outcome> {
   const read = `${pages.size} page${pages.size > 1 ? 's' : ''} for ${locations.length} location${locations.length === 1 ? '' : 's'}`
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)} (${read})` }
   return { state: 'pass', evidence: `every location page links to a map of its location, or embeds one: ${maps} map${maps === 1 ? '' : 's'} (${read})` }
+}
+
+export default async function mapLink(ctx: Context): Promise<Outcome> {
+  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
+  const found = await survey(ctx)
+  if (!found) return unreachable(ctx)
+  return surveyed(found, await judge(ctx, found))
 }

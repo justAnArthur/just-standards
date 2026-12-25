@@ -88,7 +88,8 @@ export function judge(path: string, browser: Answer, plain: Answer): Outcome {
   if (browser.kind === 'broken' && plain.kind === 'broken' && !down)
     return { state: 'fail', ...answered(plain), evidence: `the home page answers ${plain.status} (${path}: ${both}): no visitor or assistant reads it` }
   const shut = browser.kind === 'refused' ? browser : plain.kind === 'refused' ? plain : undefined
-  if (!shut || silent)
+  // one refusal beside an outage says as little: the other reader may be refused too
+  if (!shut || silent || down)
     return {
       state: 'error',
       // the site's when every reader that got no page knows it was the site; else no reason, never a guess

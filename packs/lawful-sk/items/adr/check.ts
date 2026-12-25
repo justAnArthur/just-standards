@@ -1,5 +1,6 @@
 import { ai, type Context, type Outcome } from 'just-standards/sdk'
-import { answering, htmlOf, legalPages, pathOf } from 'just-standards/sdk/links'
+import { unreadHome } from 'just-standards/sdk/site'
+import { legalPages, pathOf, readPages, unlessUnread } from 'just-standards/sdk/links'
 import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -20,13 +21,12 @@ const MAX_CHARS = 400
 /** Where ADR information lives: the terms, the complaints procedure and the home page's footer. */
 export async function pagesFor(url: string) {
   const found = await legalPages(url)
-  return found && answering(found, ['terms', 'complaints'])
+  return found && readPages([found.home, found.terms, found.complaints])
 }
 
 /** The pages that still link the closed ODR platform. */
-export async function odrLinks(pages: string[]) {
-  const html = await Promise.all(pages.map(htmlOf))
-  return pages.filter((_, i) => ODR.test(html[i]?.html ?? ''))
+export function odrLinks(pages: { url: string; html: string }[]) {
+  return pages.filter(page => ODR.test(page.html)).map(page => page.url)
 }
 
 /** The sentences of the pages that speak of out-of-court dispute resolution, with the page each is on: all the judge reads. */
@@ -56,20 +56,22 @@ export function plainNotice(sentences: { page: string; sentence: string }[], pag
  */
 export default async function adrInfo(ctx: Context): Promise<Outcome> {
   if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const urls = await pagesFor(ctx.asset.url)
-  if (!urls) return { state: 'error', evidence: `${ctx.asset.url} did not answer 200` }
+  const found = await pagesFor(ctx.asset.url)
+  if (!found?.pages.length) return unreadHome(ctx)
+  const { pages, refused } = found
+  const urls = pages.map(page => page.url)
   const read = `(read ${urls.map(pathOf).join(', ')})`
-  const stale = await odrLinks(urls)
+  const stale = odrLinks(pages)
   const odr = stale.length ? `; ${stale.map(pathOf).join(', ')} still link the EU ODR platform, closed since 20 July 2025` : ''
 
-  const pages = (await Promise.all(urls.map(async url => ({ url, html: (await htmlOf(url))?.html ?? '' })))).filter(page => page.html)
   if (await rendersInBrowser(pages[0]?.html ?? ''))
     return {
       state: 'error',
       evidence: `${urls[0]} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
   const sentences = await adrSentences(pages)
-  if (sentences.length === 0) return { state: 'fail', evidence: `no page says anything about out-of-court dispute resolution${odr} ${read}` }
+  if (sentences.length === 0)
+    return unlessUnread({ state: 'fail', evidence: `no page says anything about out-of-court dispute resolution${odr} ${read}` }, refused)
   const plain = plainNotice(sentences, pages)
   if (plain) return { state: 'pass', evidence: `${plain.page}: "${plain.sentence}"${odr} ${read}` }
 
@@ -77,5 +79,6 @@ export default async function adrInfo(ctx: Context): Promise<Outcome> {
   const prompt = (await Bun.file(`${ctx.item.dir}/prompt.md`).text()).trim()
   const block = `\`\`\`json\n${JSON.stringify(sentences, null, 1).replaceAll('```', "'''")}\n\`\`\``
   const outcome = await ai({ kind: 'ai', model: 'haiku', prompt: `${prompt}\n\n${block}`, pages: [] }, ctx)
-  return { ...outcome, evidence: `${outcome.evidence}${odr} ${read}` }
+  const judged = { ...outcome, evidence: `${outcome.evidence}${odr} ${read}` }
+  return judged.state === 'pass' ? judged : unlessUnread(judged, refused)
 }

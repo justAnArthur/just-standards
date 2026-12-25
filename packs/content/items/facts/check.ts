@@ -15,6 +15,7 @@ import {
   type Survey,
   typesOf,
   unreachable,
+  surveyed,
 } from 'just-standards/sdk/places'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -85,15 +86,7 @@ export function contactProblem(text: string) {
   return 'no phone number or e-mail address in the visible text of the home and contact pages'
 }
 
-/**
- * The business's name, address, a way to reach it (phone or e-mail) and hours are stated in plain text, and the same in
- * its JSON-LD. The comparison runs in code; whether the text states the facts at all is judged by an AI on the fields of
- * the home and contact pages.
- */
-export default async function facts(ctx: Context): Promise<Outcome> {
-  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const found = await survey(ctx)
-  if (!found) return unreachable(ctx)
+async function judge(ctx: Context, found: Survey): Promise<Outcome> {
   const read = [found.home, ...(found.contact ? [found.contact] : [])]
   const { problems, compared } = await napProblems(found, ctx)
   const unreachableBy = contactProblem(await statedText(found, ctx))
@@ -106,4 +99,16 @@ export default async function facts(ctx: Context): Promise<Outcome> {
   )
   const notes = [compared, found.contact ? '' : 'the home page links no contact page'].filter(Boolean)
   return { ...outcome, evidence: `${outcome.evidence}; ${notes.join('; ')}` }
+}
+
+/**
+ * The business's name, address, a way to reach it (phone or e-mail) and hours are stated in plain text, and the same in
+ * its JSON-LD. The comparison runs in code; whether the text states the facts at all is judged by an AI on the fields of
+ * the home and contact pages.
+ */
+export default async function facts(ctx: Context): Promise<Outcome> {
+  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
+  const found = await survey(ctx)
+  if (!found) return unreachable(ctx)
+  return surveyed(found, await judge(ctx, found))
 }

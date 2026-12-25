@@ -151,3 +151,15 @@ describe('browser', async () => {
     }
   })
 })
+
+test("a crawl that read no HTML page is couldn't measure, never met", async () => {
+  const json = Bun.serve({ port: 0, fetch: () => Response.json({ ok: true }) })
+  try {
+    const check = Check.parse({ kind: 'crawl', expect: [{ select: 'title' }] })
+    const item = { key: 'house/titles', id: 'titles', check } as unknown as LoadedItem
+    const outcome = await runCheck({ business: {} as Business, asset: { id: 'site', kind: 'website', url: `http://localhost:${json.port}/` } as Asset, item })
+    expect(outcome).toMatchObject({ state: 'error', reason: 'unavailable', evidence: expect.stringContaining('no HTML page to check') })
+  } finally {
+    json.stop(true)
+  }
+})

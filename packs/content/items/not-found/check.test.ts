@@ -3,7 +3,9 @@ import type { Context } from 'just-standards/sdk'
 import notFound from './check.ts'
 
 // What the server answers for an unknown path.
-let answer: 'branded' | 'bare-404' | 'forbidden' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' | 'walled' | 'depth-3' = 'branded'
+let answer:
+  'branded' | 'bare-404' | 'forbidden' | 'gone' | 'bad-request' | 'soft' | 'crash' | 'redirect-home' | 'top-only' | 'challenged' | 'walled' | 'depth-3' =
+  'branded'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
@@ -15,6 +17,8 @@ const server = Bun.serve({
     if (answer === 'branded') return html('<h1>Page not found</h1><p>The page you asked for is not here.</p><a href="/">Home</a>')
     if (answer === 'bare-404') return Response.json({ error: 'not found' }, { status: 404 })
     if (answer === 'forbidden') return html('<Error>AccessDenied</Error>', 403)
+    if (answer === 'gone') return html('<h1>Gone</h1>', 410)
+    if (answer === 'bad-request') return html('<h1>No</h1>', 400)
     if (answer === 'top-only') return pathname.split('/').length > 2 ? html('<h1>Acme</h1>', 200) : html('<h1>Not found</h1>')
     if (answer === 'depth-3') return pathname.split('/').length === 4 ? html('<h1>Acme</h1>', 200) : html('<h1>Not found</h1>')
     if (answer === 'soft') return html('<h1>Acme</h1>', 200)
@@ -36,10 +40,24 @@ describe('not-found', () => {
   })
 
   test('passes another client error, saying 404 is the precise status', async () => {
-    answer = 'forbidden'
+    answer = 'bad-request'
     const outcome = await check()
     expect(outcome.state).toBe('pass')
-    expect(outcome.evidence).toContain('answers 403, which crawlers treat as missing too')
+    expect(outcome.evidence).toContain('answers 400, which crawlers treat as missing too')
+  })
+
+  test("a refusal of the unknown URL is couldn't measure, never a page that isn't there", async () => {
+    answer = 'forbidden'
+    const outcome = await check()
+    expect(outcome).toMatchObject({ state: 'error', reason: 'refused' })
+    expect(outcome.evidence).toContain('403')
+  })
+
+  test("the site's own 404 and 410 pass", async () => {
+    for (const own of ['branded', 'gone'] as const) {
+      answer = own
+      expect((await check()).state).toBe('pass')
+    }
   })
 
   test('fails a soft 404, also behind a redirect', async () => {

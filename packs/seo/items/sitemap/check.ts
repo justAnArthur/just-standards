@@ -12,7 +12,8 @@ import {
   spread,
   whyUnanswered,
 } from 'just-standards/sdk'
-import { refusalAt, refused } from 'just-standards/sdk/firewall'
+import { answerOf, refusalAt, refused } from 'just-standards/sdk/firewall'
+import { unlessUnread } from 'just-standards/sdk/links'
 import { htmlPages } from 'just-standards/sdk/seo'
 import { decoded, some } from 'just-standards/sdk/site'
 import { allowed, parseRobots, type Robots, rulesFor } from '../../robots.ts'
@@ -89,10 +90,15 @@ function hygiene(listed: string[]) {
   return problems
 }
 
-/** robots.txt as the site serves it; empty when there is none. */
-async function robotsOf(base: string) {
+/** robots.txt as the site serves it; empty when there is none. `unread` when the host refused it to the checker. */
+async function robotsOf(base: string, unread: string[]) {
   try {
     const response = await get(resolve('/robots.txt', base))
+    if (refused(response.status, response.headers)) {
+      await response.body?.cancel()
+      unread.push('/robots.txt was refused')
+      return ''
+    }
     return response.ok ? await response.text() : (await response.body?.cancel(), '')
   } catch {
     return ''
@@ -128,7 +134,8 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
   // A site that doesn't answer has no sitemap to judge: the shared crawl tells.
   const pages = await htmlPages(ctx)
   if (!Array.isArray(pages)) return pages
-  const robots = parseRobots(await robotsOf(asset.url))
+  const shut: string[] = []
+  const robots = parseRobots(await robotsOf(asset.url, shut))
   const listed = await listedOf(asset.url, robots)
   if (!listed) {
     // a sitemap the host didn't let the checker read is not a missing one
@@ -143,7 +150,8 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
     await response.body?.cancel()
     const turnedAway = await refusalAt(response, root, asset.url)
     if (turnedAway) return { state: 'error', reason: 'refused', evidence: `${root}: ${turnedAway}` }
-    if (response.status >= 500) return { state: 'error', reason: 'unavailable', evidence: `${root} answered ${response.status}` }
+    if (answerOf(response.status, response.headers) === 'unavailable')
+      return { state: 'error', reason: 'unavailable', evidence: `${root} answered ${response.status}` }
     return { state: 'fail', evidence: `no sitemap: robots.txt names none and ${resolve('/sitemap.xml', asset.url)} doesn't answer` }
   }
   if (listed.length === 0) return { state: 'fail', evidence: 'the sitemap lists no URLs' }
@@ -168,7 +176,13 @@ export default async function sitemap(ctx: Context): Promise<Outcome> {
   const linked = pages.filter(page => page.via === 'link').length
   const named = unread.length ? `; ${some(unread, 5, ', ')} refused the checker, not read` : ''
   const sample = `${listed.length} URLs, ${checked} sampled; ${linked} pages found by links${named}`
-  if (problems.length > 0) return { state: 'fail', evidence: `the sitemap: ${some(problems, 6)} (${sample})` }
+  const failed: Outcome = { state: 'fail', evidence: `the sitemap: ${some(problems, 6)} (${sample})` }
+  // a page left out of the sitemap may be one robots.txt disallows
+  if (problems.length > 0) return missing.length ? unlessUnread(failed, shut) : failed
   if (!checked && unread.length) return { state: 'error', reason: 'refused', evidence: `no sitemap URL was read (${sample})` }
-  return { state: 'pass', evidence: `the sitemap: ${sample}, all listed; every sampled URL answers 200 on the site's host, each page once, under one spelling` }
+  // without robots.txt, what it names and disallows isn't known
+  return unlessUnread(
+    { state: 'pass', evidence: `the sitemap: ${sample}, all listed; every sampled URL answers 200 on the site's host, each page once, under one spelling` },
+    shut,
+  )
 }

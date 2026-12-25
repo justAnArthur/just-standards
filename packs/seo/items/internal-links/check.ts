@@ -28,7 +28,7 @@ interface Probe {
 async function request(url: string): Promise<{ status: number; gated: boolean; location: string | null }> {
   try {
     const head = await aside(() => get(url, { method: 'HEAD', redirect: 'manual' }))
-    if (head.status < 400) return { status: head.status, gated: false, location: head.headers.get('location') }
+    if (head.status < 400 && !refused(head.status, head.headers)) return { status: head.status, gated: false, location: head.headers.get('location') }
   } catch {
     // HEAD failed or isn't allowed: try GET below
   }
@@ -91,9 +91,11 @@ async function softNotFound(base: string): Promise<{ problem?: string; unread?: 
   const url = resolve(MISSING, base)
   const { status, gated, hops } = await probe(url)
   if (GONE.includes(status)) return {}
-  if (status !== 200) {
+  // a challenge can carry 200: it says nothing of whether the page exists
+  if (status !== 200 || gated) {
     const reason = status === LIMITED || gated ? 'refused' : status >= 500 ? 'unavailable' : undefined
-    return { unread: { said: status === LIMITED ? 'rate-limited (429)' : `${status || "didn't answer"}`, ...(reason ? { reason } : {}) } }
+    const said = status === LIMITED ? 'rate-limited (429)' : `${status || "didn't answer"}${gated && status === 200 ? ' with a challenge' : ''}`
+    return { unread: { said, ...(reason ? { reason } : {}) } }
   }
   const after = hops.length ? ` after ${hops.length} redirects` : ''
   return { problem: `${pathOf(url)} answers 200${after}: a page that doesn't exist looks alive, so a broken link can't be told from a working one` }

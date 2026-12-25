@@ -27,13 +27,24 @@ challenge) now gets "couldn't measure" instead of "not met", and the checks that
 
 ### For pack authors
 
+- `just-standards/sdk/links`: `readPage(url)` and `readPages(urls)` read pages as `htmlOf` does and say which the host refused
+  the checker; `unlessUnread(outcome, refused)` turns an outcome that could depend on one into couldn't measure, `refused`.
+  Use them wherever a missing page decides a verdict: `htmlOf`, `reachable` and `answering` leave such a page out silently.
+- `just-standards/sdk/places`: a refused page carries `refused: true` and no HTML, `Survey.unread` lists them, and
+  `surveyed(survey, outcome)` is `unlessUnread` for a check on the survey.
+- `just-standards/sdk/dom`: `DomFetch`'s response has `headers`.
 - `just-standards/sdk`: `checker()`, the name the checker sends, and `withChecker(userAgent)`. Send a user agent of your own
   through `withChecker`. `sameForUa` takes the site's home page as a third argument, for a page of the site that isn't it.
 - `just-standards/sdk/firewall`: `answerOf` (what a status and headers come to), `knownRefusal`, `refusalAt` (an answer for a
   file of a site, read more widely once its home page was refused) and `unreadReason`. `refused` and `refusal` take `wide`,
   for the home page. A refusal now includes 454, 455, 466, AWS WAF's challenge and a firewall's marked challenge at any
   status; a 466 is never asked again.
-- `just-standards/sdk/site`: `unreadHome(ctx)`, the error of a check that found no home page to read.
+- `just-standards/sdk/site`: `unreadHome(ctx)`, the error of a check that found no home page to read, and `crawledSite(ctx)`,
+  the home page and the pages read of a crawl for a check of both, or the error to return.
+- **A challenge answered with 200 or 202 is no page of the site.** `sampled` leaves such a page out, and `htmlOf`, `legalPages`
+  and `findPages` give nothing for it. A feature (`applies_when.feature`) or a jurisdiction is no longer read from one.
+- `just-standards/sdk/legal`: `readLegalPage` gives a page the host refused the checker (`answerOf`) a `problem` and
+  `refused: true`. A check says it couldn't measure it, never that the page falls short.
 - `htmlPages` is an error when no page was read, never an empty list.
 
 ## 0.16.0

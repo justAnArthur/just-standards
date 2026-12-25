@@ -1,5 +1,5 @@
 id: exposed-files
-version: 3
+version: 4
 title: No source, secrets or server internals are served
 label: exposed files
 why: a served .git folder (HEAD, config, index, logs) hands out the source and its history, a served .env or a copy of it (.env.bak, .env.old), a database dump or a backup archive hands out database and API keys; bots probe these paths on every site within hours of launch

@@ -2,6 +2,7 @@
 // a way to hand the right pages to an AI check.
 import { ai, type Context, get, rankedLegalLinks, streamed } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
+import { refusal } from './firewall.ts'
 import { anchorsOf } from './site.ts'
 
 export interface Link {
@@ -146,18 +147,54 @@ export async function statusOf(url: string) {
   }
 }
 
-/** The page's HTML, or undefined when it does not answer 200. */
-export async function htmlOf(url: string) {
+export interface PageRead {
+  url: string
+  /** where it ended up */
+  final: string
+  html: string
+}
+
+/**
+ * The page at `url` when it answers 200. `refused` (why, for the evidence) when the host refused the checker instead
+ * (`answerOf`, a challenge that carries 200 too): nothing of the page was read. Undefined when it gave no page.
+ */
+export async function readPage(url: string): Promise<PageRead | { url: string; refused: string } | undefined> {
   try {
     const response = await get(url)
-    if (response.status !== 200) {
+    const turnedAway = refusal(response)
+    if (turnedAway || response.status !== 200) {
       await response.body?.cancel()
-      return undefined
+      return turnedAway ? { url, refused: `${pathOf(url)}: ${turnedAway}` } : undefined
     }
-    return { html: streamed(await response.text()), final: response.url || url }
+    return { url, html: streamed(await response.text()), final: response.url || url }
   } catch {
     return undefined
   }
+}
+
+/** The distinct `urls` read, in order, and why each the host refused the checker wasn't; undefined urls are skipped. */
+export async function readPages(urls: (string | undefined)[]) {
+  const distinct = [...new Set(urls.filter((url): url is string => Boolean(url)))]
+  const answers = await Promise.all(distinct.map(readPage))
+  return {
+    pages: answers.flatMap(answer => (answer && 'html' in answer && answer.html ? [answer] : [])),
+    refused: answers.flatMap(answer => (answer && 'refused' in answer ? [answer.refused] : [])),
+  }
+}
+
+/** The page's HTML; undefined when it gave none, or was refused (`readPage` says which). */
+export async function htmlOf(url: string) {
+  const page = await readPage(url)
+  return page && 'html' in page ? { html: page.html, final: page.final } : undefined
+}
+
+/**
+ * `outcome`, unless the host refused the checker a page it could depend on (`refused`, from `readPages`): then couldn't
+ * measure, `refused`. An outcome that is already an error keeps its own.
+ */
+export function unlessUnread(outcome: Outcome, refused: string[]): Outcome {
+  if (!refused.length || outcome.state === 'error') return outcome
+  return { state: 'error', reason: 'refused', evidence: `not every page could be read: ${refused.join('; ')}; without it: ${outcome.evidence}` }
 }
 
 /**

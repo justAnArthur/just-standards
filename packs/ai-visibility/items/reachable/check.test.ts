@@ -98,7 +98,15 @@ describe('the verdict', () => {
     expect(judge('/', silent, silent)).toMatchObject({ state: 'error', reason: 'unavailable' })
   })
   test("an outage is couldn't measure, never not met", () => {
-    expect(judge('/', refusedBy, { kind: 'broken', said: '503' })).toMatchObject({ state: 'error', reason: 'unavailable' })
+    const erroring = { kind: 'broken', said: '503', status: 503 } as const
+    for (const [browser, plain] of [
+      [refusedBy, erroring],
+      [erroring, refusedBy],
+    ] as const) {
+      const outcome = judge('/', browser, plain)
+      expect(outcome).toMatchObject({ state: 'error', reason: 'unavailable' })
+      expect(outcome).not.toHaveProperty('answer')
+    }
     // no page for a cause that can't be told (the site, the network, the checker): no reason, never a guess
     const unexplained = judge('/', { kind: 'broken', said: 'no page (timeout)', unexplained: true }, loaded)
     expect(unexplained.state).toBe('error')

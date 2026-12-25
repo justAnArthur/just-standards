@@ -12,6 +12,8 @@ import {
   survey,
   textOf,
   unreachable,
+  surveyed,
+  type Survey,
 } from 'just-standards/sdk/places'
 
 /** A time as a page or JSON-LD writes it, compared without the leading zero and the separator: 08:00, 8.00 and 8:00 are one. */
@@ -26,10 +28,7 @@ export function jsonLdTimes(node: Record<string, unknown> | undefined) {
   return timesIn(text)
 }
 
-export default async function locationPages(ctx: Context): Promise<Outcome> {
-  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
-  const found = await survey(ctx)
-  if (!found) return unreachable(ctx)
+async function judge(ctx: Context, found: Survey): Promise<Outcome> {
   const brand = brandOf(ctx)
   const locations = allLocations(found, brand)
   if (locations.length === 0) {
@@ -80,4 +79,11 @@ export default async function locationPages(ctx: Context): Promise<Outcome> {
   const counted = `${locations.length} location${locations.length > 1 ? 's' : ''}: ${sources.filter(Boolean).join(', ')}`
   if (problems.length) return { state: 'fail', evidence: `${some(problems, 4)} (${counted})` }
   return { state: 'pass', evidence: `each of the ${counted} has an indexable page with its address and opening hours (${good} pages)` }
+}
+
+export default async function locationPages(ctx: Context): Promise<Outcome> {
+  if (!ctx.asset.url) return { state: 'error', evidence: `asset ${ctx.asset.id} has no url` }
+  const found = await survey(ctx)
+  if (!found) return unreachable(ctx)
+  return surveyed(found, await judge(ctx, found))
 }

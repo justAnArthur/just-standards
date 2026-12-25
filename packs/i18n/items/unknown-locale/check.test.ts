@@ -35,3 +35,20 @@ test('junk: 404 for the two probed prefixes only, while a real language and a de
 test('a single-language site is not applicable', async () => {
   expect((await unknownLocale(one.ctx())).state).toBe('na')
 })
+
+test("a refusal of a made-up locale, plain or a challenge under a 200, is couldn't measure, never not met", async () => {
+  for (const answer of [
+    () => new Response('no', { status: 403 }),
+    () => new Response('Just a moment...', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
+  ]) {
+    const shut = site({
+      '/': o => `<html lang="sk"><head><link rel="alternate" hreflang="en" href="${o}/en"></head><body></body></html>`,
+      '/xx/': answer,
+    })
+    try {
+      expect(await unknownLocale(shut.ctx())).toMatchObject({ state: 'error', reason: 'refused' })
+    } finally {
+      shut.server.stop(true)
+    }
+  }
+})

@@ -1,5 +1,5 @@
 import { type Context, crawl, get, type Outcome, pathOf, sameForUa, withChecker } from 'just-standards/sdk'
-import { bypassed, challenged, unreadReason } from 'just-standards/sdk/firewall'
+import { answerOf, bypassed, challenged, unreadReason } from 'just-standards/sdk/firewall'
 
 /**
  * What a crawler is for. `search` indexes pages an AI search answers from and cites; `user` fetches a page a person asked
@@ -149,14 +149,15 @@ export default async function aiCrawlers({ asset }: Context): Promise<Outcome> {
     return { state: 'error', evidence: `robots.txt did not respond (${(error as Error).message})` }
   }
   // RFC 9309 §2.3.1.4: a robots.txt that errors means "disallow everything" to a careful crawler
-  if (robots.status >= 500) return { state: 'fail', evidence: `${robots.robots} answered ${robots.status}: crawlers read that as disallow all` }
+  if (answerOf(robots.status) === 'unavailable')
+    return { state: 'fail', evidence: `${robots.robots} answered ${robots.status}: crawlers read that as disallow all` }
 
   const baseline = await fetchAs(asset.url)
-  if (baseline.status !== 200)
+  if (baseline.status !== 200 || baseline.challenged)
     return {
       state: 'error',
       ...(baseline.status ? unreadReason(baseline) : {}),
-      evidence: `${asset.url} answered ${baseline.status || `nothing (${baseline.error})`} to a plain request`,
+      evidence: `${asset.url} answered ${baseline.status || `nothing (${baseline.error})`}${baseline.challenged ? ' with a challenge' : ''} to a plain request`,
     }
 
   const groups = parseRobots(robots.text)

@@ -1,5 +1,5 @@
 import { type Context, get, hostOf, type Outcome, pathOf, resolve, sitemapLocs, sitemapText, sitemapUrls } from 'just-standards/sdk'
-import { refusalAt } from 'just-standards/sdk/firewall'
+import { answerOf, refusalAt } from 'just-standards/sdk/firewall'
 import { some } from 'just-standards/sdk/site'
 import { allowed, parseRobots, ruleFor, rulesFor, SEARCH_CRAWLERS } from '../../robots.ts'
 
@@ -52,7 +52,8 @@ export default async function robots({ asset }: Context): Promise<Outcome> {
   if (file.status === 0) return { state: 'error', evidence: `${url} did not respond (${file.error})` }
   const refused = await refusalAt(file, url, asset.url)
   if (refused) return { state: 'error', reason: 'refused', evidence: `${url}: ${refused}` }
-  if (file.status >= 500) return { state: 'fail', evidence: `${url} answered ${file.status}: crawlers read an erroring robots.txt as disallow all` }
+  if (answerOf(file.status, file.headers) === 'unavailable')
+    return { state: 'fail', evidence: `${url} answered ${file.status}: crawlers read an erroring robots.txt as disallow all` }
   if (file.status >= 400)
     return { state: 'pass', evidence: `${url} answered ${file.status}: with no robots.txt every crawler may fetch every page; to improve: no Sitemap: line` }
   if (file.status !== 200) return { state: 'error', evidence: `${url} answered ${file.status}` }
