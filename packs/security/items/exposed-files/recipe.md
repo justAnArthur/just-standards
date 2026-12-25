@@ -1,5 +1,5 @@
 ## Done when
-The check passes on the PR's preview and on production, and none of the probed paths is served as the real file: the git folder (`/.git/HEAD`, `config`, `index`, `logs/HEAD`) and other version control (`/.svn/entries`, `/.hg/hgrc`), `/.env` and its copies (`.env.local`, `.env.production`, `.env.bak`, `.env.old`, `.env~`…), `/.DS_Store`, `wp-config` backups, `/server-status`, `/phpinfo.php`, `/.vscode/settings.json`, `/.npmrc`, `/.htpasswd`, `/docker-compose.yml`, cloud credentials and SSH keys, SQL dumps and backup archives (`backup.zip`, `<host>.zip`, `<host>.sql`…). Each answers 404 or 403, or the site's own 404 page.
+The check passes on the PR's preview and on production, and none of the probed paths is served as the real file: the git folder (`/.git/HEAD`, `config`, `index`, `logs/HEAD`) and other version control (`/.svn/entries`, `/.hg/hgrc`), `/.env` and its copies (`.env.local`, `.env.production`, `.env.bak`, `.env.old`, `.env~`…), `/.DS_Store`, `wp-config` backups, `/server-status`, `/phpinfo.php`, `/.vscode/settings.json`, `/.npmrc`, `/.htpasswd`, `/docker-compose.yml`, cloud credentials and SSH keys, SQL dumps and backup archives (`backup.zip`, `<host>.zip`, `<host>.sql`…). Each answers 404 (or 410), a plain 401 or 403, or the site's own 404 page. A 403 counts only while the host still answers a path that doesn't exist: one that refuses everything, or answers with a challenge, couldn't be measured.
 
 ## Make what is missing
 - **Find why the file is public.** Usually the whole repo (or the project root) is the web root: a static host pointed at `.` instead of the build output, a Docker image that copies the repo into the server's document root, or `public/` holding a copied `.env` or a backup.
@@ -10,7 +10,7 @@ The check passes on the PR's preview and on production, and none of the probed p
 ## Stacks
 - **Next.js:** only `public/` is served as files; check nothing secret or backed-up sits in `public/`. A block in `middleware.ts` (`matcher` on `/((?!_next|\.well-known).*)`, 404 for paths starting with `/.`) covers a misconfigured proxy too.
 - **Payload + Next:** the same; uploads directories must not be the repo root.
-- **Astro / static:** publish `dist/` only. On nginx: `location ~ /\.(?!well-known) { deny all; }` and turn off `server-status` (`mod_status`) or restrict it to localhost.
+- **Astro / static:** publish `dist/` only. On nginx: `location ~ /\.(?!well-known) { deny all; }` (or `return 404;`) and turn off `server-status` (`mod_status`) or restrict it to localhost.
 - **Docker / Dokploy:** `.dockerignore` lists `.git`, `.env*`, `*.sql`, `*.zip`, `.vscode`; the runtime image copies only the build output.
 
 ## Hand off only when

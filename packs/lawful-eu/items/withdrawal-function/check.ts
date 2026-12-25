@@ -1,7 +1,8 @@
-import { type Context, crawl, type Outcome, pathOf, select } from 'just-standards/sdk'
+import { type Context, type Outcome, pathOf, select } from 'just-standards/sdk'
 import { rendersInBrowser } from 'just-standards/sdk/legal'
 import { linksOf } from 'just-standards/sdk/links'
 import { salesSign } from '../../sells.ts'
+import { crawledSite } from 'just-standards/sdk/site'
 
 const SHOWN = 3
 
@@ -34,11 +35,9 @@ export async function functionsOn(html: string, base: string) {
  * check can see: not applicable.
  */
 export default async function withdrawalFunction({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  const pages = await crawl(asset.url)
-  const home = pages[0]
-  if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  const site = await crawledSite({ asset })
+  if (!('home' in site)) return site
+  const { home, read } = site
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',
@@ -52,7 +51,6 @@ export default async function withdrawalFunction({ asset }: Context): Promise<Ou
         'the home page shows no sign of selling (no price, cart, checkout, booking, price list or Product/Offer data): no distance contracts to withdraw from',
     }
 
-  const read = pages.filter(page => page.status === 200 && page.html)
   const shown: { page: string; label: string }[] = []
   for (const page of read) {
     const found = (await functionsOn(page.html, page.final))[0]

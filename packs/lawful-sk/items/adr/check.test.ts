@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test'
 import type { Context, LoadedItem } from 'just-standards/sdk'
 import { fakeJudge } from 'just-standards/sdk/testing/judge'
 import { html, site } from 'just-standards/sdk/testing/web'
+import { readPages } from 'just-standards/sdk/links'
 import adrInfo, { adrSentences, odrLinks, pagesFor, plainNotice } from './check.ts'
 
 // The AI judge is a stand-in (fakeJudge): these tests cover what it reads, what the check makes of its verdict, and the
@@ -27,7 +28,7 @@ test('reads the terms and the complaints procedure, and extracts only the senten
       '<p>Reklamáciu vybavíme do 30 dní. Spotrebiteľ má právo obrátiť sa na subjekt alternatívneho riešenia sporov, Slovenskú obchodnú inšpekciu, podľa zákona č. 391/2015 Z. z.</p>',
     ),
   })
-  const pages = (await pagesFor(`${fixture.url}/`)) ?? []
+  const pages = (await pagesFor(`${fixture.url}/`))?.pages.map(page => page.url) ?? []
   expect(pages).toEqual([`${fixture.url}/`, `${fixture.url}/sluzby/vseobecne-obchodne-podmienky`, `${fixture.url}/sluzby/reklamacny-poriadok`])
   const read = await Promise.all(pages.map(async url => ({ url, html: await (await fetch(url)).text() })))
   expect(await adrSentences(read)).toEqual([
@@ -74,7 +75,7 @@ test('junk: the only dispute information is a link to the closed ODR platform', 
     '/sluzby/vseobecne-obchodne-podmienky': page('<p>Cena je uvedená v cenníku.</p>'),
     '/sluzby/reklamacny-poriadok': page('<p>Spory: <a href="https://ec.europa.eu/consumers/odr/">platforma RSO</a></p>'),
   })
-  expect(await odrLinks([`${junk.url}/sluzby/reklamacny-poriadok`])).toEqual([`${junk.url}/sluzby/reklamacny-poriadok`])
+  expect(odrLinks((await readPages([`${junk.url}/sluzby/reklamacny-poriadok`])).pages)).toEqual([`${junk.url}/sluzby/reklamacny-poriadok`])
   expect(await run(junk)).toEqual({
     state: 'fail',
     evidence: expect.stringContaining(

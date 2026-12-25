@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { linksOf, reachable } from './links.ts'
+import { htmlPages } from './seo.ts'
 import { npmLatest } from '../code/npm.ts'
 import { anchorsOf, decoded, homePage, imagesOf, isHome, pool, short, some, srcsetUrls, tail } from './site.ts'
 import { html, site } from '../testing/web.ts'
@@ -168,4 +169,13 @@ test('srcsetUrls parses as the HTML standard does: no space after a comma, comma
 test('imagesOf keeps a Cloudinary srcset URL whole: its commas are part of the URL', async () => {
   const images = await imagesOf('<img srcset="https://res.test/upload/w_100,h_100/a.jpg 1x, https://res.test/upload/w_200,h_200/a.jpg 2x">', 'https://a.test/')
   expect(images[0]?.src).toBe('https://res.test/upload/w_100,h_100/a.jpg')
+})
+
+test("htmlPages that read no HTML page is couldn't measure, never an empty list", async () => {
+  const json = site({ '/': () => Response.json({ ok: true }) })
+  try {
+    expect(await htmlPages(json.ctx())).toMatchObject({ state: 'error', reason: 'unavailable', evidence: expect.stringContaining('no HTML page to read') })
+  } finally {
+    json.server.stop(true)
+  }
 })

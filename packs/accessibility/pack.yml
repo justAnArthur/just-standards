@@ -1,5 +1,5 @@
 id: accessibility
-version: 10
+version: 11
 strict: true
 title: Accessibility
 description: 'Whether anyone can use the site, with any ability or device: evidence against the WCAG 2.2 A and AA success criteria, checked in a real browser. The European Accessibility Act points to EN 301 549 V3.2.1, whose web clauses are WCAG 2.1 A and AA; WCAG 2.2 adds a few criteria on top (target size, focus not obscured). axe-core''s rules split by success criterion (contrast, names, image alternatives, labels, markup, keyboard reach, media, target size, autocomplete), the keyboard and visible focus, a skip link, reflow at 320 px, zoom, the page language and motion. Automation finds a part of what WCAG asks: each item lists what a person still checks. The accessibility statement the law asks for is in Lawful (legal-eu/accessibility-statement).'
@@ -30,6 +30,10 @@ items:
   - reduced-motion
   - skip-link
 changelog:
+  - version: 11
+    date: 2026-12-24
+    change: [fixed-false-positive, tightened]
+    notes: "viewport reads pages as a phone under the checker's name. viewport, html-lang and alt-text are couldn't measure, never met, with no HTML page read. contrast, control-names, focusable-content, form-labels, image-alternatives, input-purpose, keyboard, markup, media, reduced-motion, reflow, skip-link and target-size: a home page that answers a 400 or a 404 is couldn't measure, unavailable, not not met, and a challenge answered with 202 is refused. viewport: a challenge answered with 200 to the phone is not read as the site's page."
   - version: 10
     date: 2026-12-13
     change: fixed-false-positive

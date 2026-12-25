@@ -1,5 +1,6 @@
+import { unlessUnread } from 'just-standards/sdk/links'
 import { type Context, crawl, get, hostOf, type Outcome, pathOf, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { challenged, unreadReason, refusal } from 'just-standards/sdk/firewall'
 import { PAGES } from '../../headers.ts'
 
 const SHOWN = 5
@@ -74,7 +75,7 @@ export function cookieProblems(cookie: Cookie): string[] {
 }
 
 /** The Set-Cookie headers of every hop from `url` to its final answer: a redirect's cookie is lost by a fetch that follows it. */
-async function hops(url: string) {
+async function hops(url: string, unread: string[]) {
   const found: string[] = []
   let at = url
   for (let hop = 0; hop < HOPS; hop++) {
@@ -86,6 +87,11 @@ async function hops(url: string) {
       break
     }
     await response.body?.cancel()
+    const turnedAway = refusal(response)
+    if (turnedAway) {
+      unread.push(`${pathOf(at)}: ${turnedAway}`)
+      break
+    }
     found.push(...response.headers.getSetCookie())
     const location = response.headers.get('location')
     if (response.status < 300 || response.status >= 400 || !location) break
@@ -123,19 +129,20 @@ export default async function cookieFlags({ asset }: Context): Promise<Outcome> 
   const first = pages[0]
   if (!first || first.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${first?.error ? ` (${first.error})` : ''}` }
   const blocked = pages.find(page => challenged(page))
-  if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
-  if (first.status >= 400) return { state: 'error', evidence: `${first.url} answered ${first.status}` }
+  if (blocked) return { state: 'error', reason: 'refused', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
+  if (first.status >= 400) return { state: 'error', ...unreadReason(first), evidence: `${first.url} answered ${first.status}` }
 
   // where each header came from: the page's own answer, every hop when it was redirected
   const sets: { header: string; where: string }[] = []
+  const unread: string[] = []
   const answered = pages.filter(page => page.status > 0)
   for (const page of answered) {
     const redirected = page.final !== page.url || page === first
-    const headers = redirected ? await hops(page.url) : page.headers.getSetCookie()
+    const headers = redirected ? await hops(page.url, unread) : page.headers.getSetCookie()
     for (const header of headers) sets.push({ header, where: pathOf(page.url) })
   }
   const logins = await loginPages(first.html, first.final)
-  for (const url of logins) for (const header of await hops(url)) sets.push({ header, where: pathOf(url) })
+  for (const url of logins) for (const header of await hops(url, unread)) sets.push({ header, where: pathOf(url) })
 
   const seen = new Map<string, { cookie: Cookie; where: string }>()
   for (const { header, where } of sets) {
@@ -144,14 +151,16 @@ export default async function cookieFlags({ asset }: Context): Promise<Outcome> 
     seen.set(cookie.name, { cookie, where })
   }
   const read = `${answered.length} pages${logins.length ? ` and ${logins.length} login pages` : ''}, redirect hops included; cookies set by script after consent need a browser and are not read`
-  if (seen.size === 0) return { state: 'pass', evidence: `no cookies set on ${read}` }
+  // a refused page may set the cookie that lacks a flag
+  if (seen.size === 0) return unlessUnread({ state: 'pass', evidence: `no cookies set on ${read}` }, unread, 'missing')
 
   const failures = [...seen.values()].flatMap(({ cookie, where }) => {
     const missing = cookieProblems(cookie)
     return missing.length > 0 ? [`${cookie.name} (set on ${where}) lacks ${missing.join(', ')}`] : []
   })
   const names = [...seen.values()].map(({ cookie }) => `${cookie.name}${roleOf(cookie) === 'session' ? ' (session)' : ''}`).join(', ')
-  if (failures.length === 0) return { state: 'pass', evidence: `${seen.size} cookies (${names}) carry the flags their role needs (${read})` }
+  if (failures.length === 0)
+    return unlessUnread({ state: 'pass', evidence: `${seen.size} cookies (${names}) carry the flags their role needs (${read})` }, unread, 'missing')
   const more = failures.length > SHOWN ? `; and ${failures.length - SHOWN} more` : ''
   return { state: 'fail', evidence: `${failures.slice(0, SHOWN).join('; ')}${more} (${read})` }
 }

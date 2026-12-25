@@ -1,12 +1,12 @@
 // A scan's own bypass secret for the site it scans: whom it goes to, and that it is read back from nowhere. The whole command, with
 // every request recorded, is engine/cli/bypass.test.ts.
 import { afterAll, describe, expect, test } from 'bun:test'
-import { loopback } from '../../sdk/testing/loopback.ts'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 import { noBudget } from './budget.ts'
 import { bypassed, CHECK_HEADER, checkedSite, get, headersFor, VERCEL_BYPASS_HEADER } from './expect.ts'
 import { BypassError, blanked, blankedResponse, splitDetector, withBypass } from './bypass.ts'
 import { scan } from './scan.ts'
-import { bodyOf, showsBypass } from './web/browser.ts'
+import { bodyOf, showsBypass } from './web/index.ts'
 
 const SECRET = 'a'.repeat(8) + '0123456789abcdef'
 

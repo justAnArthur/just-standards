@@ -1,5 +1,5 @@
 import { type Context, get, type Outcome, select } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { refusal } from 'just-standards/sdk/firewall'
 import { imageSize, sniff } from 'just-standards/sdk/image'
 import { homePage } from 'just-standards/sdk/site'
 
@@ -8,7 +8,7 @@ const MIN_BYTES = 100
 /** The touch icon a phone puts on its home screen: Apple's size for current iPhones. */
 const TOUCH = 180
 
-type Fetched = { bytes: Uint8Array } | { problem: string } | { error: string }
+type Fetched = { bytes: Uint8Array } | { problem: string } | { error: string; reason?: 'refused' }
 
 /** An icon's bytes, what's wrong with its answer, or the error when it wasn't read: no answer, or its host's firewall instead. */
 async function fetchIcon(url: string): Promise<Fetched> {
@@ -18,10 +18,10 @@ async function fetchIcon(url: string): Promise<Fetched> {
   } catch (error) {
     return { error: `${url} did not respond (${(error as Error).message})` }
   }
-  const blocked = challenged(response)
+  const blocked = refusal(response)
   if (blocked) {
     await response.body?.cancel()
-    return { error: `${url}: ${blocked}` }
+    return { error: `${url}: ${blocked}`, reason: 'refused' as const }
   }
   if (response.status !== 200) {
     await response.body?.cancel()
@@ -57,10 +57,13 @@ export default async function icons({ asset }: Context): Promise<Outcome> {
   const html = await page.text()
   const problems: string[] = []
   const errors: string[] = []
+  let refused = false
   const read = async (url: string, judge: (bytes: Uint8Array) => string | undefined) => {
     const got = await fetchIcon(url)
-    if ('error' in got) errors.push(got.error)
-    else if ('problem' in got) problems.push(got.problem)
+    if ('error' in got) {
+      errors.push(got.error)
+      refused ||= got.reason === 'refused'
+    } else if ('problem' in got) problems.push(got.problem)
     else {
       const problem = judge(got.bytes)
       if (problem) problems.push(`${url} ${problem}`)
@@ -78,7 +81,7 @@ export default async function icons({ asset }: Context): Promise<Outcome> {
   if (!linked.length && problems.length > before) problems.push('(no <link rel="apple-touch-icon">, so the root icon Safari looks for was read)')
 
   if (problems.length) return { state: 'fail', evidence: problems.join('; ') }
-  if (errors.length) return { state: 'error', evidence: errors.join('; ') }
+  if (errors.length) return { state: 'error', ...(refused ? { reason: 'refused' as const } : {}), evidence: errors.join('; ') }
   return {
     state: 'pass',
     evidence: `${favicons.length === 1 ? 'the favicon is an image' : `${favicons.length} favicons are images`}; the touch icon ${touch.join(', ')}${linked.length ? '' : ' (at the root, no link)'} decodes at ${TOUCH}×${TOUCH} or more`,

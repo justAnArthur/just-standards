@@ -1,5 +1,5 @@
 id: seo
-version: 13
+version: 14
 title: SEO
 description: What a site that lives on search carries on every page, checked on the home page and a crawl of the sitemap and the site's own links (one crawl shared by every item).
 kind: outcome
@@ -26,6 +26,10 @@ items:
   - { id: faq, since: 3 }
   - { id: structured-data, since: 8 }
 changelog:
+  - version: 14
+    date: 2026-12-24
+    change: [fixed-false-positive, tightened]
+    notes: "A host that refuses the checker has not shown the page, so it is couldn't measure, never not met. A refusal is 401, 403, 429, 454, 455, 466 or a firewall's challenge, and on the home page 405 or 406 too. A home page that answers an error that is no refusal (400, 402, 404, 410, 451, a server error) is couldn't measure, unavailable, never refused. robots, sitemap and canonical-host read a refusal so (a robots.txt, a sitemap or a sitemap URL the host refused is not judged); a sitemap that answers a server error or doesn't answer is couldn't measure; canonical-host no longer fails on a home page's error. internal-links counts more statuses as a site shutting the checker out, and asks under the checker's name, as indexable does. Every item that reads the crawl is couldn't measure, never met, with no HTML page read. organization: a home page that answers a 400 or a 404 is couldn't measure, unavailable, and a challenge answered with 202 is refused. A challenge answered with 200 is no page of the site, and internal-links no longer calls one a soft 404. sitemap and robots read a status over 599 as the site's own answer, not an outage. canonical-self and sitemap don't judge by a page or robots.txt refused to the checker. With robots.txt refused, which sitemap the site names isn't known: sitemap is couldn't measure, refused, whatever a guessed file holds, and never says robots.txt names none."
   - version: 13
     date: 2026-12-16
     change: [fixed-false-positive, tightened]

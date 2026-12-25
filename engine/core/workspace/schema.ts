@@ -165,7 +165,7 @@ export type AxeFilter = z.infer<typeof AxeFilter>
  * - `console`: no `console.error` or uncaught exception, except messages matching `ignore`;
  * - `transfer`: bytes over the wire (compressed, headers included) of everything the page loaded, and of its scripts;
  * - `trackers`: before any interaction, no request to a known tracker and no tracker or third-party cookie
- *   (`engine/core/checks/web/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
+ *   (`engine/core/checks/web/privacy/trackers.ts`); `allow_cookies` names cookies that are fine anyway.
  */
 const BrowserExpect = z.union([
   z.object({ axe: AxeFilter }).strict(),
@@ -214,7 +214,7 @@ export const Check = z.discriminatedUnion('kind', [
       /** the item's module: `probe` and a default judge (see above) */
       script: z.string().optional(),
       /**
-       * A page that refused the checker (401, 403, 429) or that a firewall answered with a challenge was never read, so by
+       * A page that refused the checker (`CouldntMeasureReason.refused`) or that a firewall answered with a challenge was never read, so by
        * default (`error`) the check couldn't measure it. `judge` hands those visits to the `script` as they are, for an
        * item whose finding is the refusal itself (ai-visibility/reachable): it needs a `script` and takes no `expect`, which
        * would judge a refusal's page as if it were the site's. Left out, it is `error`.
@@ -742,8 +742,9 @@ export type State = 'pass' | 'fail' | 'error' | 'manual' | 'na'
  *
  * - `budget`: an AI-judged item paused because the daily AI budget is spent ("AI checks paused today"); our limit, not
  *   the site.
- * - `refused`: the host refused the checker instead of answering for the page: a 401, 403 or 429, a firewall's bot
- *   challenge (Vercel, Cloudflare), or a deployment behind Vercel's sign-in.
+ * - `refused`: the host refused the checker instead of answering for the page: a 401, 403, 429, 454, 455 or 466, a
+ *   firewall's bot challenge, on the home page (or on any page once the home page was refused) a 405 or 406, or a deployment
+ *   behind Vercel's sign-in.
  * - `unavailable`: the site didn't serve the page: no answer to a request (a network error, a timeout, a name that
  *   doesn't exist, endless redirects), a server error (5xx), or another error status that isn't a refusal. Not a
  *   temporary failure of our own resolver, and not a browser page that never loaded for a cause the engine can't tell.
@@ -791,6 +792,9 @@ export interface Finding {
   line?: number
 }
 
+export const HomeAnswer = z.object({ status: z.number().int().nonnegative(), refusal: z.boolean() })
+export type HomeAnswer = z.infer<typeof HomeAnswer>
+
 export interface Outcome {
   state: State
   evidence: string
@@ -807,6 +811,11 @@ export interface Outcome {
   uncounted_usd?: number
   /** Why, where the state alone doesn't say (see Reason). */
   reason?: Reason
+  /**
+   * On a check that judged the home page's answer itself (ai-visibility/reachable): the status the host answered, and
+   * whether it is a refusal hosts are known to give (`knownRefusal`) or an error of the site's own.
+   */
+  answer?: HomeAnswer
   /** For an item that names jurisdictions: where the site's business was detected, and from what (R3). */
   jurisdiction?: string
 }

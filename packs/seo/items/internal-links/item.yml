@@ -1,5 +1,5 @@
 id: internal-links
-version: 6
+version: 7
 title: Internal links lead somewhere
 label: internal links
 why: a link to a 404 or a 5xx, or one that redirects past the 10 hops Google's crawlers follow, is a dead end for visitors and crawlers alike; a chain of redirects that ends on a page is slower and wastes crawl budget, so it is reported to improve

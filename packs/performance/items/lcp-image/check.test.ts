@@ -10,6 +10,15 @@ const available = await browserAvailable('performance/lcp-image')
 const png = heavyPng()
 const image = () => new Response(png, { headers: { 'content-type': 'image/png' } })
 const hero = (attrs: string) => html(`<main><img src="/hero.png" ${attrs} alt="A car" width="390" height="390"><p>Rent a car.</p></main>`)
+// lets the browser in, and refuses the page's own second request for its HTML
+const walled = serve({
+  '/': request =>
+    request.headers.get('sec-fetch-dest') === 'empty'
+      ? new Response('no', { status: 403 })
+      : new Response(html('<main><img src="/hero.png" width="800" height="600"></main>'), { headers: { 'content-type': 'text/html' } }),
+  '/hero.png': () => new Response(heavyPng(), { headers: { 'content-type': 'image/png' } }),
+})
+afterAll(() => walled.stop())
 const site = serve({
   '/': hero('fetchpriority="high"'),
   '/lazy/': hero('loading="lazy"'),
@@ -53,6 +62,9 @@ describe.skipIf(!available)('lcp-image', () => {
   })
   test('a page whose largest content is text is not applicable', async () => {
     expect(await checkItem('performance/lcp-image', site.url('/text/'))).toMatchObject({ state: 'na' })
+  })
+  test("HTML as served that is refused the second time is couldn't measure, refused", async () => {
+    expect(await checkItem('performance/lcp-image', walled.url('/'))).toMatchObject({ state: 'error', reason: 'refused' })
   })
 })
 

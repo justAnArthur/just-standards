@@ -203,3 +203,9 @@ test("another site's price list is no sign of selling; this site's own /pricing 
   expect((await terms(brochure.ctx('/own/'))).evidence).toStartWith('the site sells (a link to "see plans")')
   expect((await terms(brochure.ctx('/platform/'))).evidence).toStartWith('the site sells (a link to "/kosik")')
 })
+
+test("terms a firewall challenges under a 200 are couldn't measure, never not met", async () => {
+  const walled = () => new Response('<h1>Just a moment...</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+  const shut = serve({ '/': home('sk', '<a href="/vop">Všeobecné obchodné podmienky</a>'), '/vop': walled })
+  expect(await terms(shut.ctx())).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('firewall answered 200') })
+})

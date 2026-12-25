@@ -3,7 +3,7 @@ import type { Context } from 'just-standards/sdk'
 import notFoundPage from './check.ts'
 
 // What the server answers for an unknown path.
-let answer: 'branded' | 'locale' | 'soft' | 'empty' | 'json' | 'bare' | 'hidden' | 'blank' | 'menu' = 'branded'
+let answer: 'branded' | 'locale' | 'soft' | 'empty' | 'json' | 'bare' | 'hidden' | 'blank' | 'menu' | 'forbidden' = 'branded'
 const server = Bun.serve({
   port: 0,
   fetch(request): Response {
@@ -21,6 +21,7 @@ const server = Bun.serve({
       return html(
         `<h1>Sorry, this page is gone</h1><a href="/">Home</a>${'<a href="/a"><img src="/a.jpg" alt="Why the coalition passed the law overnight"></a><a href="/a">Why the coalition passed the law overnight</a>'.repeat(3)}`,
       )
+    if (answer === 'forbidden') return html(`${message}<a href="/">Home</a>`, 403)
     if (answer === 'blank') return html('<html><body></body></html>')
     if (answer === 'empty') return html('<html><head><script>render()</script></head><body></body></html>')
     return Response.json({ error: 'not found' }, { status: 404 })
@@ -39,6 +40,11 @@ describe('not-found-page', () => {
   test('reads the words outside the links, not the words of every link taken from all the words (alt text counts as a link text)', async () => {
     answer = 'menu'
     expect((await check()).state).toBe('pass')
+  })
+
+  test("a refused unknown URL is couldn't measure: what it shows is not the site's 404 page", async () => {
+    answer = 'forbidden'
+    expect(await check()).toMatchObject({ state: 'error', reason: 'refused' })
   })
 
   test('accepts a link to a locale home under the site path', async () => {

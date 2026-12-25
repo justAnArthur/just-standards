@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { Page } from 'playwright-core'
 import { type AxeViolation, hostOf, pathOf, resolve, sitemapOf, sitemapPages, spread, type Visit, type VisitOptions } from '../web/index.ts'
-import { local, refused, sameUrl } from '../expect.ts'
+import { local, refusedAt, sameUrl } from '../expect.ts'
 import type { AxeFilter, BrowserExpect, Check, Outcome } from '../../workspace/index.ts'
 import type { Context } from '../context.ts'
 import { aside, runMemory } from '../scan-run.ts'
@@ -175,8 +175,11 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
       reason: 'refused',
       evidence: `${challenged.challenged} answered ${pathOf(challenged.url)} with a bot challenge (${challenged.status}): try again later, or let the checks' address through`,
     }
-  // a page that refused the checker (401, 403, 429) wasn't read: the first page refusing is an error, another leaves the sample
-  const refusing = answered.filter(v => v.withheld || refused(v.status))
+  // a page that refused the checker wasn't read: the first page refusing is an error, another leaves the sample
+  const home = asset.url
+  // a visit carries no headers: a challenge and the guard's own refusal are handled above
+  const turnedAway = await Promise.all(answered.map(v => v.withheld || refusedAt({ status: v.status, headers: new Headers() }, v.url, home)))
+  const refusing = answered.filter((_, i) => turnedAway[i])
   const first = answered[0]
   if (first && refusing.includes(first))
     return {
@@ -184,6 +187,9 @@ export async function browserCheck(check: BrowserCheck, ctx: Context): Promise<O
       reason: 'refused',
       evidence: `${pathOf(first.url)} answered ${first.status}: the host refused the checker, so the page wasn't read`,
     }
+  // any other error status of the home page: no page to judge
+  if (first && sameUrl(first.url, home) && first.status >= 400)
+    return { state: 'error', reason: 'unavailable', evidence: `${pathOf(first.url)} answered ${first.status}` }
   const visits = answered.filter(v => !refusing.includes(v))
   const broken = visits.find(v => v.error || v.status === 0 || v.status >= 500)
   if (broken)

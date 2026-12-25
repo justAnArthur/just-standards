@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core'
 import { type Context, decode, type Outcome, pathOf, type Visit } from 'just-standards/sdk'
+import { refused } from 'just-standards/sdk/firewall'
 import { srcsetUrls } from 'just-standards/sdk/site'
 import type { DomFetch, DomLcpEntry, DomLocation, PerformanceObserverConstructor } from 'just-standards/sdk/dom'
 
@@ -17,6 +18,9 @@ export interface Lcp {
    * so a firewall that let the browser in serves the same page, not a challenge. Empty when it couldn't be read.
    */
   html: string
+  /** what that second request was answered with: a firewall may refuse it */
+  status: number
+  headers: [string, string][]
 }
 
 export const probe = (page: Page) =>
@@ -40,9 +44,9 @@ export const probe = (page: Page) =>
             fetchpriority: element?.getAttribute('fetchpriority') ?? null,
           }
           fetch(location.href, { credentials: 'include' })
-            .then(response => (response.ok ? response.text() : ''))
-            .catch(() => '')
-            .then(html => done({ ...seen, html }))
+            .then(async response => ({ status: response.status, headers: [...response.headers], html: response.ok ? await response.text() : '' }))
+            .catch(() => ({ status: 0, headers: [] as [string, string][], html: '' }))
+            .then(again => done({ ...seen, ...again }))
         }, 250)
       }),
   ) as Promise<Lcp | null>
@@ -81,6 +85,8 @@ export default async function lcpImage(visits: Visit[], _ctx: Context): Promise<
   const problems: string[] = []
   if (lcp.loading === 'lazy') problems.push(`it is lazy-loaded (<${lcp.tag} loading="lazy">), so it waits for layout`)
   if (!lcp.url.startsWith('data:')) {
+    if (refused(lcp.status, new Headers(lcp.headers)))
+      return { state: 'error', reason: 'refused', evidence: `${pathOf(visit.final)}: the host refused the checker the HTML as served (${lcp.status})` }
     if (!lcp.html) return { state: 'error', evidence: `${pathOf(visit.final)}: the HTML as served could not be read again from the page` }
     if (!namedIn(lcp.html, visit.final).has(lcp.url))
       problems.push(

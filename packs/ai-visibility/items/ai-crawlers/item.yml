@@ -1,5 +1,5 @@
 id: ai-crawlers
-version: 5
+version: 6
 title: AI search crawlers and assistants are let in
 label: AI crawlers
 why: ChatGPT, Claude and Perplexity only cite and recommend sites their search crawlers can index and their assistants can fetch when a person asks; a robots.txt rule takes the site out of their answers, and so does a CDN's "block AI bots" switch, which the checker can't tell from a firewall refusing an impersonator (it doesn't come from the crawlers' addresses), so a refusal to some crawlers is left to a person and to all of them is an error. A ChatGPT-User block is reported, not failed, since OpenAI says robots.txt may not apply to it and it doesn't decide what ChatGPT search shows. Training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) are the owner's choice and are reported, never required

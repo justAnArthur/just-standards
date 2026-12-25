@@ -1,7 +1,7 @@
 // What a site has that makes an item apply (`applies_when.feature`), read from its home page once per run. Without
 // the feature a cell is not applicable (`na`): visible in the grid, never a pass.
 import { type Asset, type Feature, Jurisdiction, type LoadedItem, type Outcome } from '../workspace/index.ts'
-import { get } from './expect.ts'
+import { get, refused } from './expect.ts'
 import { runMemory } from './scan-run.ts'
 import { jsonLdNodes, localesOf, select, trackerOf, visibleText } from './web/index.ts'
 
@@ -63,7 +63,11 @@ async function fetchHome(url: string): Promise<Home | undefined> {
       current = new URL(location, current).href
       continue
     }
-    if (!response.ok) return undefined
+    // a refusal isn't the home page, whatever its status: a challenge read as it would have no feature
+    if (!response.ok || refused(response.status, response.headers, true)) {
+      await response.body?.cancel()
+      return undefined
+    }
     return { asked: url, url: current, html: await response.text(), cookies }
   }
 }

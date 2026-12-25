@@ -1,5 +1,5 @@
 id: reachable
-version: 1
+version: 2
 title: Public pages are open to AI agents, verified or not
 label: reachable
 why: most AI assistants that browse a site for a person today, in a cloud browser or with a plain fetch, are on no firewall's list of verified bots; a public page that answers them 401, 403 or a bot challenge is broken for the visitor who sent them, since the assistant can't read, compare or buy for them, and every other check of the site reads nothing. A verified-bot allowlist lets search crawlers and a few signed agents in, not the rest, so it doesn't meet this alone. Bot protection stays, as rate limits on public pages and challenges on login, checkout, account pages, APIs and forms
@@ -45,7 +45,8 @@ manual:
   - "what the public pages give an agent from other addresses and networks: the check reads the home page from the checker's address only"
 check:
   # the home page in the scan's browser (shared with the other browser items) and a plain request; both refused or
-  # challenged is not met, both loading is met, one of each is for a person, a rate limit or an outage is couldn't measure
+  # challenged is not met, as is an error status to both (a broken home page), both loading is met, one refused and the
+  # other answered is for a person, a rate limit or no answer is couldn't measure
   kind: browser
   pages: [/]
   viewport: desktop

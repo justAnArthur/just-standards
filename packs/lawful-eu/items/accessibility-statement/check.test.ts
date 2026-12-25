@@ -83,3 +83,13 @@ test('a statement without a status or a contact passes the law and names what th
   )
   expect(await accessibilityStatement(shop.ctx('/broken/'))).toEqual({ state: 'fail', evidence: expect.stringContaining('/pristupnost answered 404') })
 })
+
+test("a statement a firewall challenges under a 200 is couldn't measure, never not met", async () => {
+  const walled = () => new Response('<h1>Just a moment...</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+  const shut = serve({ '/': page(LINK), '/vyhlasenie-o-pristupnosti': walled })
+  expect(await accessibilityStatement(shut.ctx())).toMatchObject({
+    state: 'error',
+    reason: 'refused',
+    evidence: expect.stringContaining('firewall answered 200'),
+  })
+})

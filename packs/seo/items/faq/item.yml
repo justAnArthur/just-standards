@@ -1,5 +1,5 @@
 id: faq
-version: 5
+version: 6
 title: FAQ markup says what the page says
 label: faq schema
 why: FAQPage markup states the page's questions and answers as the site's own words for any reader of structured data; Google's structured data guidelines forbid marking up what readers of the page can't see, and markup whose answers aren't on the page tells machines something the page doesn't. Google no longer shows FAQ rich results (since May 2026), so this is about the markup being true, not a search feature

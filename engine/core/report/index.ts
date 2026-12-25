@@ -2,7 +2,7 @@
 // several scans joined into one. Nothing here runs a check or reads a file, so a host imports it wherever it runs
 // (`just-standards/report`), with or without Bun.
 import { z } from 'zod'
-import { Area, Basis, type CouldntMeasureReason, Interval, Severity, type SiteTiming } from 'just-standards/schema'
+import { Area, Basis, type CouldntMeasureReason, HomeAnswer, Interval, Severity, type SiteTiming } from 'just-standards/schema'
 
 /** The standard a result is checked against: fixed at v1 until releases. */
 const STANDARD = 'v1'
@@ -45,6 +45,11 @@ export interface Finding {
    * `unavailable`, `prerequisite`, `error` or `time`. Additive to v1: absent on every other finding and when the cause is unknown.
    */
   reason?: CouldntMeasureReason
+  /**
+   * Only on a finding whose check judged the home page's answer itself (ai-visibility/reachable): the status the host
+   * answered, and whether it is a refusal hosts are known to give. Additive to v1: absent on every other finding.
+   */
+  answer?: HomeAnswer
   basis: Basis
   checked_at: string
   /** when not met: the brief to paste into a coding agent */
@@ -239,6 +244,7 @@ const Readable = z.looseObject({
       evidence: z.string(),
       basis: Basis,
       checked_at: z.string(),
+      answer: HomeAnswer.optional(),
     }),
   ),
   not_applicable: z.array(z.looseObject({ item: z.string().min(1), title: z.string(), area: Area, reason: z.string() })),

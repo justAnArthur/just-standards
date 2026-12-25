@@ -31,8 +31,14 @@ const good = serve({
   '/fleet': html(`<main><h1>Fleet</h1></main><script>if (localStorage.consent === 'all') { ${ga} }</script>`),
   '/g/collect': gif,
 })
+// the next page is one the host's firewall keeps from the checker
+const innerWalled = serve({
+  '/': html(`<main><h1>Hi</h1><a href="/fleet">Fleet</a></main>${banner(ga)}`),
+  '/fleet': () => new Response(html('<h1>Checking your browser</h1>'), { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } }),
+  '/g/collect': gif,
+})
 afterAll(async () => {
-  for (const site of [scrollTracker, innerLeak, good]) site.stop()
+  for (const site of [innerWalled, scrollTracker, innerLeak, good]) site.stop()
   await closeBrowser()
 })
 
@@ -48,6 +54,9 @@ describe.skipIf(!available)('cookie-consent', () => {
       state: 'fail',
       evidence: expect.stringContaining('after "Reject all", requests to Google Analytics'),
     })
+  })
+  test("a next page the host refuses the checker is couldn't measure, never a reject that holds", async () => {
+    expect(await checkItem('lawful-eu/cookie-consent', innerWalled.url('/'))).toMatchObject({ state: 'error', reason: 'refused' })
   })
   test('a banner whose reject holds on every page passes, naming what accept starts', async () => {
     expect(await checkItem('lawful-eu/cookie-consent', good.url('/'))).toMatchObject({

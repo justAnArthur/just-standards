@@ -5,7 +5,7 @@ import { setEnv } from '../../env/index.ts'
 import { get, refused, refusedByTheGuard, whyUnanswered } from '../expect.ts'
 import { runCheck } from '../kinds/index.ts'
 import { type Business, Check, type LoadedItem } from '../../workspace/index.ts'
-import { loopback } from '../../../sdk/testing/loopback.ts'
+import { loopback } from 'just-standards/sdk/testing/loopback'
 import { canLaunch, closeBrowser, visit } from './browser.ts'
 import { forgetLookups, guardProxy, isPrivateAddress, publicAddress, REFUSED_HEADER, refusedByGuard } from '../../guard/index.ts'
 

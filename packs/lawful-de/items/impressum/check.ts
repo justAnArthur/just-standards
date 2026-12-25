@@ -1,7 +1,8 @@
-import { type Context, crawl, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
+import { type Context, type Outcome, pathOf, sameUrl } from 'just-standards/sdk'
 import { linksOf } from 'just-standards/sdk/links'
 import { visibleText } from 'just-standards/sdk/text'
 import { baselineOf, emailsOf, legalNames, type LegalPage, readLegalPage, rendersInBrowser, validVat } from 'just-standards/sdk/legal'
+import { crawledSite } from 'just-standards/sdk/site'
 
 const SHOWN = 3
 /** How a link to the imprint is labelled, or its path: Impressum, Imprint, Anbieterkennzeichnung, Legal notice. */
@@ -46,18 +47,15 @@ export function imprintGaps(text: string, html: string) {
  * with a postcode and an e-mail address (DDG § 5).
  */
 export default async function impressum({ asset }: Context): Promise<Outcome> {
-  if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
-  const pages = await crawl(asset.url)
-  const home = pages[0]
-  if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
-  if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  const site = await crawledSite({ asset })
+  if (!('home' in site)) return site
+  const { home, read } = site
   if (await rendersInBrowser(home.html))
     return {
       state: 'error',
       evidence: `${home.url} serves no links and almost no text (an app its scripts render in the browser, or a bot challenge): the checker reads the served HTML, so it couldn't check`,
     }
 
-  const read = pages.filter(page => page.status === 200 && page.html)
   const linksFrom = new Map<string, string[]>()
   for (const page of read) linksFrom.set(page.url, [...new Set((await linksOf(page.html, page.final)).map(link => link.href))])
   const imprintLinks = new Set<string>()
@@ -83,7 +81,9 @@ export default async function impressum({ asset }: Context): Promise<Outcome> {
   const good = judged.filter(entry => entry.gaps.length === 0)
   if (good.length === 0) {
     const reasons = judged.slice(0, SHOWN).map(entry => `${pathOf(entry.url)} ${entry.gaps.join(', ')}`)
-    return { state: 'fail', evidence: `the imprint falls short: ${reasons.join('; ')}` }
+    const evidence = `the imprint falls short: ${reasons.join('; ')}`
+    // an imprint the host didn't let the checker read may be the full one
+    return readImprints.some(([, page]) => 'refused' in page) ? { state: 'error', reason: 'refused', evidence } : { state: 'fail', evidence }
   }
 
   // reached in two clicks: the page links the imprint, or links a page that does (a contact page)

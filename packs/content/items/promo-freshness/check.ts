@@ -1,4 +1,5 @@
-import { ai, type Context, decode, get, type Outcome, pathOf, sameUrl, select, streamed } from 'just-standards/sdk'
+import { readPages, unlessUnread } from 'just-standards/sdk/links'
+import { ai, type Context, decode, type Outcome, pathOf, sameUrl, select, streamed } from 'just-standards/sdk'
 import { decoded, homePage, short, some } from 'just-standards/sdk/site'
 import { visibleText } from 'just-standards/sdk/text'
 
@@ -71,21 +72,17 @@ export default async function promoFreshness(ctx: Context, now = new Date()): Pr
   if (!(response instanceof Response)) return response
   const home = response.url || (asset.url as string)
   const homeHtml = streamed(await response.text())
-  const pages = [home, ...(await offerPages(homeHtml, home))]
+  const offers = await readPages(await offerPages(homeHtml, home))
+  const read = [{ url: home, html: homeHtml }, ...offers.pages]
+  const pages = read.map(page => page.url)
 
   // what a visitor reads, hidden text left out: a past campaign or end date fails without asking the AI
   const stale: string[] = []
-  for (const url of pages) {
-    const html =
-      url === home
-        ? homeHtml
-        : await get(url).then(
-            async answer => (answer.ok ? streamed(await answer.text()) : ''),
-            () => '',
-          )
-    for (const claim of staleClaims(await visibleText(html), now)) stale.push(`${pathOf(url)}: ${claim}`)
-  }
+  for (const { url, html } of read) for (const claim of staleClaims(await visibleText(html), now)) stale.push(`${pathOf(url)}: ${claim}`)
   if (stale.length) return { state: 'fail', evidence: `${some(stale)} (read ${pages.map(pathOf).join(', ')})` }
+
+  // an offer on a page the checker wasn't given may have expired
+  if (offers.refused.length) return unlessUnread({ state: 'na', evidence: `read ${pages.map(pathOf).join(', ')}` }, offers.refused, 'missing')
 
   const today = now.toISOString().slice(0, 10)
   const weekday = now.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' })

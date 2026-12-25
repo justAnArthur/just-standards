@@ -1,7 +1,7 @@
 // What checks of a website share: its home page, the links and images of a page, and short evidence.
-import { type Context, decode, get, hostOf, reasonOf, refused, whyUnanswered } from '../../core/checks/index.ts'
+import { type Context, crawl, decode, get, hostOf, type Page, reasonOf, refused, unreadCrawlHome, whyUnanswered } from '../../core/checks/index.ts'
 import type { Outcome } from '../../core/workspace/index.ts'
-import { challenged } from './firewall.ts'
+import { challenged, refusal } from './firewall.ts'
 
 /**
  * The asset's home page, answering 200; else the error to return: no url, no answer, the host's firewall, or another
@@ -16,10 +16,38 @@ export async function homePage({ asset }: Pick<Context, 'asset'>, init: RequestI
   } catch (error) {
     return { state: 'error', ...reasonOf(whyUnanswered(error)), evidence: `${asset.url} did not respond (${(error as Error).message})` }
   }
-  if (response.status === 200) return response
+  const turnedAway = refusal(response, true)
+  if (response.status === 200 && !turnedAway) return response
   await response.body?.cancel()
-  const turnedAway = challenged(response) !== undefined || refused(response.status, response.headers)
-  return { state: 'error', reason: turnedAway ? 'refused' : 'unavailable', evidence: challenged(response) ?? `${asset.url} answered ${response.status}` }
+  return {
+    state: 'error',
+    reason: turnedAway ? 'refused' : 'unavailable',
+    evidence: challenged(response) ?? `${asset.url} answered ${response.status}`,
+  }
+}
+
+/** The error for a check that found no page to read at the asset's home: `homePage`'s, with why where the answer says. */
+export async function unreadHome(ctx: Pick<Context, 'asset'>): Promise<Outcome> {
+  const home = await homePage(ctx)
+  if (!(home instanceof Response)) return home
+  await home.body?.cancel()
+  return { state: 'error', evidence: `${ctx.asset.url} did not serve its home page` }
+}
+
+/**
+ * The crawl of the asset's site for a check that reads its home page and the others: the home page, and the pages `read`
+ * (200 with HTML; a challenge is no page of the site, whatever its status). Else the error to return: no url, no answer,
+ * a refusal or another error of the home page.
+ */
+export async function crawledSite({ asset }: Pick<Context, 'asset'>): Promise<{ pages: Page[]; home: Page; read: Page[] } | Outcome> {
+  if (!asset.url) return { state: 'error', reason: 'prerequisite', evidence: `asset ${asset.id} has no url` }
+  const pages = await crawl(asset.url)
+  const unread = unreadCrawlHome(asset.url, pages[0])
+  if (unread) return unread
+  const home = pages[0] as Page
+  // the site's other pages may be read, but these checks are of what the home page shows
+  if (home.status >= 400) return { state: 'error', reason: 'unavailable', evidence: `${home.url} answered ${home.status}` }
+  return { pages, home, read: pages.filter(page => page.status === 200 && page.html && !refused(page.status, page.headers)) }
 }
 
 /**

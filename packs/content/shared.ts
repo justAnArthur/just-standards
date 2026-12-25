@@ -1,6 +1,6 @@
 // What the content items share: the crawl, a page's visible text, and quoted evidence.
 import { type Context, crawl, decode, type Outcome, type Page, pathOf } from 'just-standards/sdk'
-import { challenged } from 'just-standards/sdk/firewall'
+import { challenged, unreadReason } from 'just-standards/sdk/firewall'
 import { short } from 'just-standards/sdk/site'
 
 /** The crawl's page count: the same as the seo items', so the site is crawled once. */
@@ -17,8 +17,8 @@ export async function htmlPages({ asset }: Context): Promise<Page[] | Outcome> {
   if (!home || home.status === 0) return { state: 'error', evidence: `${asset.url} did not respond${home?.error ? ` (${home.error})` : ''}` }
   // a challenge mid-crawl leaves pages unread: a pass over the rest would claim more than was seen
   const blocked = pages.find(page => challenged(page))
-  if (blocked) return { state: 'error', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
-  if (home.status >= 400) return { state: 'error', evidence: `${home.url} answered ${home.status}` }
+  if (blocked) return { state: 'error', reason: 'refused', evidence: `${pathOf(blocked.url)}: ${challenged(blocked)}` }
+  if (home.status >= 400) return { state: 'error', ...unreadReason(home), evidence: `${home.url} answered ${home.status}` }
   return pages.filter(page => page.status < 400 && page.html)
 }
 

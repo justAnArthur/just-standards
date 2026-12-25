@@ -54,7 +54,7 @@ export async function pageProblem({ url, status, type, html, final }: Answer, si
 export default async function notFoundPage({ asset }: Context): Promise<Outcome> {
   if (!asset.url) return { state: 'error', evidence: `asset ${asset.id} has no url` }
   const answers = await askUnknown(asset.url)
-  if (!Array.isArray(answers)) return { state: 'error', evidence: answers.error }
+  if (!Array.isArray(answers)) return { state: 'error', ...(answers.reason ? { reason: answers.reason } : {}), evidence: answers.error }
   const pages = answers.filter(answer => answer.status >= 400 && answer.status < 500)
   if (pages.length === 0)
     return {

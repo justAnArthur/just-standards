@@ -196,3 +196,9 @@ test('the controller is named by a register number labelled "Company ID" (v7)', 
   )
   expect(order).toContain('names no controller (a company with its legal form or ID)')
 })
+
+test("a policy a firewall challenges under a 200 is couldn't measure, never not met", async () => {
+  const walled = () => new Response('<h1>Just a moment...</h1>', { headers: { 'content-type': 'text/html', 'cf-mitigated': 'challenge' } })
+  const shut = serve({ '/': page('sk', `<a href="/gdpr">Ochrana osobných údajov</a>${FOOTER_SK}`), '/gdpr': walled }, ['/'])
+  expect(await privacyPolicy(shut.ctx())).toMatchObject({ state: 'error', reason: 'refused', evidence: expect.stringContaining('firewall answered 200') })
+})

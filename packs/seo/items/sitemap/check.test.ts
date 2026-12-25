@@ -57,6 +57,22 @@ afterAll(() => {
   none.stop(true)
 })
 
+test("a sitemap that answers a server error is couldn't measure, not a missing one", async () => {
+  const down = Bun.serve({
+    port: 0,
+    fetch: request =>
+      new URL(request.url).pathname === '/'
+        ? new Response('<html><title>Acme</title></html>', { headers: { 'content-type': 'text/html' } })
+        : new Response('down', { status: new URL(request.url).pathname === '/sitemap.xml' ? 503 : 404 }),
+  })
+  try {
+    const ctx = clean.ctx()
+    expect(await sitemap({ ...ctx, asset: { ...ctx.asset, url: `http://localhost:${down.port}/` } })).toMatchObject({ state: 'error', reason: 'unavailable' })
+  } finally {
+    down.stop(true)
+  }
+})
+
 test('every linked page listed, live, spelled one way: passes', async () => {
   const outcome = await sitemap(clean.ctx())
   expect(outcome).toEqual({

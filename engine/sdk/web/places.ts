@@ -1,8 +1,9 @@
 // What the local-business items share: a page's visible text and links, its JSON-LD, phone numbers and addresses compared
 // loosely, the locations the business context lists, and one survey per site of the pages where locations are told.
 import { join } from 'node:path'
+import type { Outcome } from '../../core/workspace/index.ts'
 import { type Context, decode, get, isPreview, local, refused, resolve, runMemory, select, sitemapOf, sitemapPages, streamed } from '../../core/checks/index.ts'
-import { CONTACT, hostOf, linksOf, pathOf, pick, type Link } from './links.ts'
+import { CONTACT, hostOf, linksOf, pathOf, pick, unlessUnread, type Link } from './links.ts'
 
 export { pathOf } from './links.ts'
 export { some } from './seo.ts'
@@ -10,6 +11,8 @@ export { some } from './seo.ts'
 // ---------------------------------------------------------------------------------------------------------------- pages
 
 export interface Page {
+  /** the host refused the checker instead: nothing of the page was read */
+  refused?: true
   url: string
   /** where it ended up after redirects */
   final: string
@@ -26,9 +29,11 @@ export const page = (url: string): Promise<Page> =>
   pages(local(url), async () => {
     try {
       const response = await get(url)
-      const html = /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
+      // a challenge can carry 200: what it says is the firewall's, not the site's
+      const turnedAway = refused(response.status, response.headers)
+      const html = !turnedAway && /html/.test(response.headers.get('content-type') ?? '') ? streamed(await response.text()) : ''
       if (!html) await response.body?.cancel()
-      return { url, final: response.url || url, status: response.status, headers: response.headers, html }
+      return { url, final: response.url || url, status: response.status, headers: response.headers, html, ...(turnedAway ? { refused: true as const } : {}) }
     } catch {
       return { url, final: url, status: 0, headers: new Headers(), html: '' }
     }
@@ -411,6 +416,10 @@ export interface Survey {
   links: Link[]
   /** JSON-LD blocks that don't parse, by page path */
   invalid: string[]
+  /** the pages the host refused the checker while the survey was built (`/path was refused`): what they say isn't known */
+  unread: readonly string[]
+  /** the same line for the contact page, when it was refused: `contact` is then undefined */
+  unreadContact?: string
 }
 
 const surveys = runMemory<Survey | undefined>()
@@ -423,7 +432,7 @@ export function survey(ctx: Context): Promise<Survey | undefined> {
 
 async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefined> {
   const home = await page(url)
-  if (home.status !== 200 || !home.html) return undefined
+  if (home.status !== 200 || !home.html || refused(home.status, home.headers, true)) return undefined
   const host = hostOf(home.final)
   const homeLinks = await linksOf(home.html, home.final)
   // on a preview, the sitemap and the JSON-LD name production URLs: they are read from the preview
@@ -443,10 +452,12 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
   const listed = await contextLocations(ctx)
   const brand = brandOf(ctx)
 
-  const read: Page[] = [home, ...(contact && contact.status === 200 && contact.final !== home.final ? [contact] : [])]
+  const read: Page[] = [home, ...(contact && !contact.refused && contact.status === 200 && contact.final !== home.final ? [contact] : [])]
   const businesses: Place[] = []
   const locations: Place[] = []
   const invalid: string[] = []
+  const unreadContact = contact?.refused ? refusedLine(contact) : undefined
+  const unread = unreadContact ? [unreadContact] : []
   const take = async (found: Page) => {
     const { nodes, invalid: broken } = await jsonLd(found.html)
     if (broken) invalid.push(pathOf(found.final))
@@ -469,12 +480,25 @@ async function surveyFresh(ctx: Context, url: string): Promise<Survey | undefine
   for (const link of urls) if (LOCATION_PATH.test(pathOf(link)) && !NOT_A_PLACE.test(pathOf(link))) candidates.add(link)
   const extra = [...candidates].filter(link => !read.some(found => found.final === link || found.url === link)).slice(0, MAX_PAGES - read.length)
   for (const found of await Promise.all(extra.map(page))) {
+    if (found.refused) unread.push(refusedLine(found))
     if (found.status !== 200 || !found.html) continue
     if (read.some(other => other.final === found.final)) continue
     read.push(found)
     await take(found)
   }
-  return { home, contact: read.includes(contact as Page) ? contact : undefined, read, businesses, locations, listed, urls, links, invalid }
+  return {
+    home,
+    contact: read.includes(contact as Page) ? contact : undefined,
+    read,
+    businesses,
+    locations,
+    listed,
+    urls,
+    links,
+    invalid,
+    unread,
+    unreadContact,
+  }
 }
 
 /** Words that only say which of a town's branches it is: dropped when no slug names the place in full. */
@@ -513,23 +537,46 @@ export function allLocations(found: Survey, brand: string[]) {
   return all
 }
 
-/** The page that is this location's own: its JSON-LD or context `url` if it answers, else one whose slug names it. */
+/** How a page the host refused the checker is named, in `Survey.unread` and `locationPage`'s `refused`. */
+export const refusedLine = (page: Page) => `${pathOf(page.url)} was refused`
+
+/**
+ * The page that is this location's own: its JSON-LD or context `url` if it answers, else one whose slug names it.
+ * `refused` lists the ones tried that the host refused the checker, and the contact page's line when it was refused and
+ * no page of the place's own was found, since the answer would come from there. With any, the location is unknown, another
+ * page found or not: it can be neither at fault nor fine (`locationVerdict`). The survey itself is not written to.
+ */
 export async function locationPage(place: Place, found: Survey, brand: string[]) {
   const listed = found.listed.find(other => samePlace(place, other, brand))
   const declared = [place.url, listed?.url].filter((link): link is string => Boolean(link))
   const broken: string[] = []
+  const shut: string[] = []
   for (const link of declared) {
     const answer = await page(link)
-    if (answer.status === 200 && answer.html && answer.final !== found.home.final) return { page: answer, broken }
-    if (answer.status !== 200) broken.push(`${pathOf(link)} answers ${answer.status || 'nothing'}`)
+    if (answer.refused) shut.push(refusedLine(answer))
+    if (answer.status === 200 && answer.html && answer.final !== found.home.final) return { page: answer, broken, refused: shut }
+    if (answer.status !== 200 && !answer.refused) broken.push(`${pathOf(link)} answers ${answer.status || 'nothing'}`)
   }
   const others = allLocations(found, brand)
   const match = pageFor(place, found.urls, brand, found.home.final, others) ?? (listed && pageFor(listed, found.urls, brand, found.home.final, others))
   if (match) {
     const answer = await page(match)
-    if (answer.status === 200 && answer.html) return { page: answer, broken }
+    if (answer.refused) shut.push(refusedLine(answer))
+    if (answer.status === 200 && answer.html) return { page: answer, broken, refused: shut }
   }
-  return { page: undefined, broken }
+  return { page: undefined, broken, refused: found.unreadContact ? [...shut, found.unreadContact] : shut }
+}
+
+/**
+ * The outcome of a check on the site's locations. `faults` are those of known things only, those no page tried for was
+ * refused; `unknown` are the refused pages of the others (`locationPage`'s `refused`). With a fault, not met, naming only
+ * those; else couldn't measure, `refused`, when anything is unknown or the survey was refused any page (`Survey.unread`,
+ * the contact page's among them): a refused page may state anything about any location; else `met`. A refused sitemap
+ * isn't counted yet: it is not in `unread`.
+ */
+export function locationVerdict(found: Survey, faults: string[], unknown: readonly string[], fail: (faults: string[]) => Outcome, met: Outcome): Outcome {
+  if (faults.length) return fail(faults)
+  return unlessUnread(met, [...new Set([...unknown, ...found.unread])], 'missing')
 }
 
 export const describe = (place: Place) => `${place.name || '(no name)'}${place.street ? ` (${place.street})` : ''}`
@@ -539,6 +586,7 @@ export async function unreachable(ctx: Context) {
   const home = await page(ctx.asset.url as string)
   const why = home.status === 0 ? 'did not respond' : home.status === 200 ? 'answered 200 without HTML' : `answered ${home.status}`
   // an error status is the site's: a refusal, or a page it didn't serve; no answer or no HTML can't be told apart here
-  const reason = home.status === 0 || home.status === 200 ? undefined : refused(home.status, home.headers) ? ('refused' as const) : ('unavailable' as const)
+  const shut = refused(home.status, home.headers, true)
+  const reason = shut ? ('refused' as const) : home.status === 0 || home.status === 200 ? undefined : ('unavailable' as const)
   return { state: 'error' as const, ...(reason ? { reason } : {}), evidence: `${ctx.asset.url} ${why}` }
 }
