@@ -85,6 +85,8 @@ export const Env = z.object({
   STANDARDS_PREVIEW_POLL_MS: ms(20_000),
   /** How long a fix waits for Claude Code to take up what sends its worker back. A turn of its own can come first. */
   STANDARDS_SENT_BACK_MS: ms(15 * 60_000),
+  /** How long a fix that handed its change over waits for each answer: a preview of it and its checks, or a review. */
+  STANDARDS_ANSWER_MS: ms(30 * 60_000),
 
   /** A GitHub token (gh reads it itself): checks also ask GitHub Packages with it, for a repo's private npm packages. */
   GH_TOKEN: z.string().optional(),

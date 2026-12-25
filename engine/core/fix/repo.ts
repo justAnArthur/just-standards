@@ -63,8 +63,8 @@ async function markDraft(pr: NonNullable<RunRecord['pr']>, cwd: string) {
   if (undone.ok || /already.*draft/i.test(undone.stderr)) pr.draft = true
 }
 
-/** The message that sends a worker back: what still fails, `where`, and how it hands over what it does `next`. */
-export function failingBack(preview: Preview, where: string, next: string, missing: string[] = []) {
+/** The message that sends a worker back: what still fails, `where`, what is still to be done `within`, and how it hands over what it does `next`. */
+export function failingBack(preview: Preview, where: string, within: string, next: string, missing: string[] = []) {
   const failing = preview.results.filter(stillFails)
   return [
     `These standards still fail on ${where} (${preview.url ?? 'its worktree'}, commit ${preview.sha.slice(0, 7)}):`,
@@ -77,7 +77,7 @@ export function failingBack(preview: Preview, where: string, next: string, missi
           '',
           ...missing.map(line => `- ${line}`),
           '',
-          '`missing` is only for what a person must give: a secret, a paid account, a legal fact that is neither on the site nor in the business context. A change that is large, touches many files, needs a framework detail looked up, or "deserves a PR of its own" is work, not missing: do it now, in this change.',
+          `\`missing\` is only for what a person must give: a secret, a paid account, a legal fact that is neither on the site nor in the business context. A change that is large, touches many files, needs a framework detail looked up, or "deserves a PR of its own" is work, not missing: do it now, ${within}.`,
           '',
         ]
       : []),
@@ -86,13 +86,13 @@ export function failingBack(preview: Preview, where: string, next: string, missi
 }
 
 /** The message that sends a rejected fix back to its worker: the reviewer's reasons, once. */
-export function rejectedBack(review: Review, next: string) {
+export function rejectedBack(review: Review, what: string, next: string) {
   return [
     `An independent reviewer rejected the change (attempt ${review.attempt}). The check passes, but the change has to be a real solution. Its reasons:`,
     '',
     ...review.reasons.map(reason => `- ${reason.rule}${reason.file ? ` in \`${reason.file}${reason.line ? `:${reason.line}` : ''}\`` : ''}: ${reason.why}`),
     '',
-    `${next} This is the last attempt: a second reject turns the change into a proposal for a person. If the right fix is not yours to make (another layer owns it), call \`propose\` instead.`,
+    `${next} This is the last attempt: a second reject turns the ${what} into a proposal for a person. If the right fix is not yours to make (another layer owns it), call \`propose\` instead.`,
   ].join('\n')
 }
 
@@ -170,10 +170,11 @@ export function repoTarget(ws: Workspace, asset: RepoAsset): FixTarget {
 
     sendBack: why =>
       'review' in why
-        ? rejectedBack(why.review, 'Fix it on the same branch, push, wait for the checks, and call `finish` again with the same PR URL.')
+        ? rejectedBack(why.review, 'pull request', 'Fix it on the same branch, push, wait for the checks, and call `finish` again with the same PR URL.')
         : failingBack(
             why.preview,
             "the PR's preview",
+            'in this PR',
             'Fix them on the same branch, push, wait for the checks again, and call `finish` again with the same PR URL.',
             why.missing,
           ),

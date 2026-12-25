@@ -788,6 +788,9 @@ export async function reviewCommit(
   const stray = items.find(key => !cells.some(cell => cell.item.key === key))
   if (stray) throw new RunError(`${stray} does not apply to ${business.id}/${assetId}`)
   const checkout = expandHome(asset.path)
+  const said = Object.fromEntries(
+    await Promise.all(Object.entries(evidence).map(async ([key, text]) => [resolveKey(ws, key), await shown(ws, text.replace(/\s+/g, ' '), 1000)])),
+  )
   // its verdict comes through a file in a folder like a run's, which is over with it: no run has it
   const id = await newRunDir(ws, `review-${head.slice(0, 12)}`)
   try {
@@ -801,7 +804,7 @@ export async function reviewCommit(
         worktree: checkout,
         attempt: 1,
         max_usd,
-        evidence,
+        evidence: said,
         signal,
         onLine: line => options.emit?.({ type: 'reviewer', attempt: 1, line }),
       },

@@ -33,9 +33,9 @@ What changed for pack authors, newest first. The SDK ships in the `just-standard
 - **What a run may still spend is in `run.json` before it is spent** (`uncounted_usd`), so one that is killed has told of it. It is the most, not what was spent. A fix whose `max_cost_usd` can't pay for its review, or of which the
   check before it left too little (`--spent`), is refused: $0.25 for a `must` item with the default reviewer.
 - **A fix can hand its change over instead of opening a pull request**: `standards fix --hand-over <folder> --base <commit>` writes each round's commits as a git bundle, says so with a `change` line, and waits on
-  its input for a `checked` and, after `review_wanted`, a `reviewed` line. It starts no `gh` and pushes nothing.
+  its input for a `checked` and, after `review_wanted`, a `reviewed` line, at most `STANDARDS_ANSWER_MS` (30 minutes) each. It starts no `gh` and pushes nothing. New lines only with that option; `run.json` and the other lines are as before.
 - **`standards review <business> <asset> <item…> --base <commit> --head <commit> --worker <id> --max-usd <usd>`** reviews any commits of a checkout, without a run.
-- **A worker can sign in with an API key**: `auth: api_key` in `workers.yml` gives it and its reviewer `ANTHROPIC_API_KEY`. Whatever the worker runs can read that key: only for a machine made for one run.
+- **A worker can sign in with an API key**: `auth: api_key` in `workers.yml` gives it and its reviewer `ANTHROPIC_API_KEY`, whose account pays. Without the key the run is refused, never started on the profile's login. Whatever the worker runs can read that key: only for a machine made for one run.
 - **`run.json` says what a run cost and where it is** (additive): `spent` per round, `check_cost_usd`, `uncounted_usd`, `max_cost_reached`,
   `stage`, `app_dir`. `standards fix --json` tells each change with a `run` line whose `event` is `changed`, between `started` and
   `finished`. Upgrade step: a reader that takes any `run` line for the end looks at `event`.

@@ -1,6 +1,7 @@
 import type { AiBudget, Setup } from '../checks/index.ts'
 import type { Preview, Result, Review, RunRecord } from '../workspace/index.ts'
 import type { Finish } from './mcp.ts'
+import type { Delivery } from './prompt.ts'
 import type { ReviewOptions } from './review.ts'
 
 /**
@@ -8,8 +9,7 @@ import type { ReviewOptions } from './review.ts'
  * (prompt.ts), which reads it from the asset and from here.
  */
 export interface FixTarget {
-  /** The prompt's lines on how the worker hands its change over, and how it ends. */
-  delivery: string
+  delivery: Delivery
   /** `accept` is asked once the files are there, with the asset's folder: when it throws, they go again. */
   open(name: string, options: { base?: string; signal?: AbortSignal; accept: (folder: string) => Promise<void> }): Promise<Opened>
   /** Once the run is recorded: what the worktree needs before the worker starts, and what the worker may use. */

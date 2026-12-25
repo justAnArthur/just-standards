@@ -17,7 +17,7 @@
 // gets a line for each call: a judge gets none of the variables above. FAKE_REVIEW_HANGS=1 never ends a review.
 // FAKE_LATE_COST and FAKE_LAST_COST are the session's cost after a turn the worker takes by itself: before it takes up the first
 // send-back, and once its stdin is closed. FAKE_LAST_TURN_DIES=1 begins such a turn there and dies in it. FAKE_DEAF_TO=1 never repeats a send-back.
-// FAKE_OWN_TURN=1 begins a turn by itself once a review has begun.
+// FAKE_OWN_TURN=1 begins a turn by itself once a review has begun (the file FAKE_REVIEW_COUNT is there); `commit` commits in it.
 import { appendFileSync } from 'node:fs'
 import { lines } from '../../shell/index.ts'
 
@@ -217,6 +217,7 @@ if (process.env.FAKE_OWN_TURN)
   void (async () => {
     while (!(await Bun.file(process.env.FAKE_REVIEW_COUNT!).exists())) await Bun.sleep(20)
     say({ type: 'system', subtype: 'init', session_id })
+    if (process.env.FAKE_OWN_TURN === 'commit') await fixTurn(9)
   })()
 
 // The session only ends when stdin closes; each user message until then is another turn.
